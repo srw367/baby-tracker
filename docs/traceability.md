@@ -695,3 +695,17 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-02 | 1 | `manual (system test)` | P-02.5 Add to Home Screen over HTTPS: standalone, offline in airplane mode | manual – iPhone system test |
 | P-01 | 1 | `manual (system test)` | P-01.M1 phone network log shows only the Pages origin | manual – iPhone system test |
 | F-04 | 1 | `manual (system test)` | F-04.M1 two real deploys to Pages with a sleep timer running: the banner appears on Home, Reload applies it, the timer keeps its start, and no further update is offered | manual – iPhone system test |
+
+| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 top level permissions is contents: read only | passing |
+| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 every actions/checkout step sets persist-credentials: false | passing |
+| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 every uses: is pinned to a 40-character hex commit SHA | passing |
+| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 the deploy job permissions are exactly contents: read, pages: write, id-token: write | passing |
+| P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 index.html CSP has connect-src 'none' | passing |
+| P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 built dist/index.html CSP has connect-src 'none' | passing |
+| P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 index.html CSP has require-trusted-types-for 'script' (skipped, pending decision) | skipped (#20, PM decision) |
+| P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S9 under connect-src 'none' the service worker installs, precaches and serves offline | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 1 for fetch( in dist/foo.js | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 1 for fetch( in dist/nested/x.js and names the file | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 1 for fetch( in a .mjs file outside assets | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 0 when fetch( is only in dist/sw.js | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 a file named like sw.js in a subfolder is page JS, not exempt | passing |

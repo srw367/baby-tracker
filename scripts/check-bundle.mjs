@@ -57,9 +57,9 @@ function main() {
       console.error(`External URL in ${file}: ${url}`);
       bad++;
     }
-    // P-09: only the service worker (dist/sw.js) may call fetch; page code lives in dist/assets.
-    if (/\.m?js$/i.test(file) && /(^|[\\/])assets[\\/]/.test(relative(dir, file)) && FETCH_CALL.test(text)) {
-      console.error(`fetch( in page JS ${file}: only sw.js may call fetch (P-09)`);
+    // P-09: only the top-level service worker (dist/sw.js) may call fetch.
+    if (/\.m?js$/i.test(file) && relative(dir, file) !== 'sw.js' && FETCH_CALL.test(text)) {
+      console.error(`fetch( in JS ${file}: only top-level dist/sw.js may call fetch (P-09)`);
       bad++;
     }
     // Precached JS + CSS only: not the worker itself, not source maps.

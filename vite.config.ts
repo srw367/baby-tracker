@@ -1,19 +1,12 @@
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 
-// ADR 0018: the strict policy goes into the production index.html only
-// (the dev server injects inline styles that it would block).
-const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'none'; " +
-  "connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
-
+// ADR 0018: the strict policy lives in index.html. The dev server injects inline
+// styles that it would block, so it is stripped when serving (build keeps it).
 const cspMeta = (): Plugin => ({
   name: 'bt-csp-meta',
-  apply: 'build',
-  transformIndexHtml: {
-    order: 'post',
-    handler: (html) => html.replace(/<meta charset[^>]*>/i, (m) => `${m}\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
-  },
+  apply: 'serve',
+  transformIndexHtml: (html) => html.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/i, ''),
 });
 
 export default defineConfig({

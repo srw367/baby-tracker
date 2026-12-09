@@ -257,3 +257,38 @@ describe('P-09.F1 check-bundle forbids fetch( in page JS, allows it in sw.js', (
     expect(r.status).toBe(0);
   });
 });
+
+// ---- #20 item 4 / P-09: scan all page JS in dist, not only dist/assets; sw.js stays exempt ----
+describe('P-09.F2 check-bundle forbids fetch( in page JS anywhere in dist', () => {
+  function runTree2(files: Record<string, string>) {
+    const dir = mkdtempSync(join(tmpdir(), 'bundle-'));
+    try {
+      writeFileSync(join(dir, 'index.html'), '<html></html>');
+      for (const [rel, c] of Object.entries(files)) {
+        const p = join(dir, ...rel.split('/'));
+        mkdirSync(join(p, '..'), { recursive: true });
+        writeFileSync(p, c);
+      }
+      return spawnSync(process.execPath, [script, dir], { encoding: 'utf8' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  it('P-09.F2 exits 1 for fetch( in dist/foo.js', () => {
+    expect(runTree2({ 'foo.js': 'fetch(u)', 'sw.js': 'x' }).status).toBe(1);
+  });
+  it('P-09.F2 exits 1 for fetch( in dist/nested/x.js and names the file', () => {
+    const r = runTree2({ 'nested/x.js': 'fetch(u)' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('x.js');
+  });
+  it('P-09.F2 exits 1 for fetch( in a .mjs file outside assets', () => {
+    expect(runTree2({ 'lib/y.mjs': 'self.fetch(u)' }).status).toBe(1);
+  });
+  it('P-09.F2 exits 0 when fetch( is only in dist/sw.js', () => {
+    expect(runTree2({ 'foo.js': 'console.log(1)', 'sw.js': 'fetch(e.request)' }).status).toBe(0);
+  });
+  it('P-09.F2 a file named like sw.js in a subfolder is page JS, not exempt', () => {
+    expect(runTree2({ 'nested/sw.js': 'fetch(u)' }).status).toBe(1);
+  });
+});

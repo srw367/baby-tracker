@@ -330,3 +330,25 @@ test('F-04.U4 a running sleep timer survives an applied update with the same sta
   expect(stored.running).toBe(1);
   expect(await timer.locator('.elapsed').textContent()).toMatch(/^(?:[5-9]|[1-5]\d):\d\d$/);
 });
+
+// #20 item 3: connect-src 'none' must not break the service worker (only the SW fetches).
+test("P-09.S9 under connect-src 'none' the service worker installs, precaches and serves offline", async ({ page, context, baseURL }) => {
+  const violations: string[] = [];
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => ((window as unknown as { __v: string[] }).__v ??= []).push(e.violatedDirective + ' ' + e.blockedURI));
+  });
+  await page.goto(baseURL ?? '/');
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  expect(csp).toMatch(/(^|;\s*)connect-src 'none'(;|$)/);
+  await controlled(page);
+  const cached = await page.evaluate(async () => {
+    const name = (await caches.keys()).find((k) => k.startsWith('baby-tracker-shell-'));
+    return name ? (await (await caches.open(name)).keys()).length : 0;
+  });
+  expect(cached).toBeGreaterThan(0);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  violations.push(...((await page.evaluate(() => (window as unknown as { __v?: string[] }).__v ?? [])) as string[]));
+  expect(violations).toEqual([]);
+});
