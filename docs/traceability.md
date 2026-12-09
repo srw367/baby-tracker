@@ -709,3 +709,85 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 1 for fetch( in a .mjs file outside assets | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 0 when fetch( is only in dist/sw.js | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 a file named like sw.js in a subfolder is page JS, not exempt | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.4 %j becomes %j (spaces, controls and line breaks collapse to one space) | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.4 %s is removed | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.4 NFC: e + combining acute becomes the single code point U+00E9 | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.4 U+200D (zero-width joiner) inside an emoji sequence is kept | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.4 a lone surrogate becomes U+FFFD | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.4 normalising twice gives the same result (idempotent) | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.4 wellFormed keeps a valid surrogate pair and replaces only lone ones | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.21 false for %s | passing |
+| F-16 | 1 | `tests/unit/domain/text.test.ts` | F-16.21 true for a letter and for an emoji | passing |
+| F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.5 case and space variants share a key | passing |
+| F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.5 different names have different keys | passing |
+| F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.5 fullwidth letters fold to the plain letters (NFKC) | passing |
+| F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.5 the typographic and straight apostrophes stay different (documented, design 3.2) | passing |
+| F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.16 records that fail validatePlace are dropped, in input order | passing |
+| F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.16 a deleted place is not usable | passing |
+| F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.16 usablePlaces does not throw on any junk and does not mutate its input | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] validatePlace: name with %s -> name/not-normalized | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] validateEntry: location name with %s -> location/not-normalized | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a name with no visible character -> no-visible (place and entry) | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a zero-width-only name is rejected | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a normalised name validates and the old not-trimmed code is gone | passing |
+| F-08 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a comment with CR is rejected as comment/not-normalized | passing |
+| F-08 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a comment with LF and tab is valid | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.6 a case and space variant returns the existing place, created false, nothing written, casing kept | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.7 Home's current name in any case returns place home | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.8 a new name adds one place with a uuid id, normalised name, dirty 1, localSeq 1, rev null | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.8 a %s name is a ValidationError and nothing is written | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.9 a name matching only a removed place creates a new place with a new id; the tombstone is unchanged | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.9 addPlace of the name of a removed place is allowed | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.10 addPlace of a duplicate (case variant) -> ValidationError name/duplicate, nothing written | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.10 addPlace with the name of Home is a duplicate | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.10 renamePlace to another place's name -> duplicate, nothing written | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.10 renaming a place to a case variant of its own name is allowed | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.21 %s with only zero-width characters -> ValidationError no-visible | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.22 80 visible chars plus 10 zero-width chars is accepted and stored as 80 | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.22 81 visible chars is rejected even with zero-width padding | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.22 findOrAddPlace and renamePlace agree with addPlace on the same input | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.20 create stores "Park B" | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.20 update stores "Park B" | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.20 startSleep stores "Park B" | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.20 setTempLocation stores the normalised name | passing |
+| F-08 | 1 | `tests/unit/repo/places.test.ts` | F-16.20 a comment with CRLF is stored with LF (normalizeComment) | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.16 listPlaces ignores them and leaves them unchanged | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.16 findOrAddPlace does not throw, ignores them (a bad name never matches) and leaves them unchanged | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.16 addPlace and renamePlace duplicate checks ignore them | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.16 resolveDefaultLocation does not throw: Home, or Home's default when the Home record is bad | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.16 a temp default pointing at a bad place record returns the stored snapshot, without throwing | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.18 home wins over an older place with the same key; no write | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.18 otherwise the oldest createdAt wins, whatever the id order | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.18 then the smallest id wins when createdAt is equal | passing |
+| F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.18 addPlace's duplicate check still rejects, and listPlaces still lists every usable place | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.4 after a rename getTempLocation and getDefaultLocation return the new name | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.4 a removed temp place returns the stored snapshot | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.4 a placeId null temp returns the stored snapshot | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.5 create, startSleep and startBreastFeed all use the current name | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.6 removePlace of the current temp default -> ConflictError, nothing written; after clearing it succeeds | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.6 removing a place that is not the temp default is unaffected | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.13 %s reads as Home everywhere, never throws, record unchanged | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.13 a valid stored value is still honoured (regression guard) | passing |
+| P-09 | 1 | `tests/unit/repo/places.test.ts` | P-09.S12 ValidationError, ConflictError and NotFoundError messages from place writes omit the sentinel | passing |
+| P-09 | 1 | `tests/unit/repo/places.test.ts` | P-09.S12 entry writes with a sentinel place name and comment raise errors without it | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.11 selected first, then the default, then Home, then the rest by key | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.11 when the selection is the default, Home follows it, then the rest by key | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.11 default Home and selected Home: Home first, rest by key | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.11 every usable place is listed once, a removed place is not | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.11 a snapshot location not in the list appears as the selected chip, first | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.16 buildPlaceChips does not throw and lists only the usable places | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.16 matchPlace does not throw on bad records and never matches them | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.18 home first | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.18 then the oldest createdAt | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.18 then the smallest id | passing |
+| F-16 | 1 | `tests/unit/ui/places-vm.test.ts` | F-16.18 the chip row still lists every usable place sharing a key | passing |
+| F-19 | 1 | `tests/unit/ui/places-vm.test.ts` | F-19.7 set: visible with "At: X — default for new entries until cleared" | passing |
+| F-19 | 1 | `tests/unit/ui/places-vm.test.ts` | F-19.7 null: hidden | passing |
+| F-16 | 1 | `tests/integration/locations.spec.ts` | F-16.13 Settings > Location: Home first without Remove; add, duplicate message, rename, soft remove | passing |
+| F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.8 "Use as default" shows the banner on Home; not the shell banner on Settings, nor on a log route | passing |
+| F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.9 the banner and default stay after a reload, a closed and reopened page, and home midnight | passing |
+| F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.10 banner Clear is one tap, shows the Undo toast; Undo restores; without Undo the default is Home | passing |
+| F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.11 Remove on the temporary-default place is replaced by "Clear the default first" | passing |
+| P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S11 place names are <bdi>: a right-to-left name does not reorder the surrounding words | passing |
+| P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S12 a sentinel place name never appears in a console message or page error | passing |
+| F-19 | 1 | manual (system test) | F-19.M1 set a temporary default in the evening, force-quit, reopen next morning: banner still shown, new entry defaults to it | manual – iPhone system test |

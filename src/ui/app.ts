@@ -1,26 +1,32 @@
 // Shell layout, router wiring and screen mounting (design 10).
+import type { LocationRef } from '../domain/types';
 import type { AppContext, Route, Screen } from './context';
 import { createNavBar } from './components/nav-bar';
+import { createTempLocationBanner } from './components/temp-location-banner';
+import { createToast } from './components/toast';
 import { createUpdateBanner } from './components/update-banner';
 import { clear, h } from './dom';
 import { formatRoute, parseRoute } from './router';
 import { home } from './screens/home';
 import { placeholder } from './screens/placeholder';
+import { settings } from './screens/settings';
+import { clearTempDefault } from './temp-default';
 
-const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log: placeholder, settings: placeholder };
+const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log: placeholder, settings };
 
-export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav'>): { ready: Promise<void>; destroy(): void } {
+export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast'>): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
+  const toast = createToast();
   const nav = createNavBar();
   const main = h('main', { class: 'screen' });
-  clear(root);
-  root.append(h('header', { class: 'app-header' }, h('h1', {}, 'Baby Tracker')), banner.el, main, nav.el);
 
   let current: Route = parseRoute(location.hash);
+  let temp: LocationRef | null = null;
   let unmount: (() => void) | undefined;
 
   const full: AppContext = {
     ...ctx,
+    toast,
     nav: {
       go: (r) => {
         location.hash = formatRoute(r);
@@ -30,8 +36,23 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav'>): { re
     },
   };
 
+  const tempBanner = createTempLocationBanner((prev) => void clearTempDefault(full, prev));
+  clear(root);
+  root.append(h('header', { class: 'app-header' }, h('h1', {}, 'Baby Tracker')), banner.el, tempBanner.el, main, nav.el, toast.el);
+
   const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log');
   const offUpdate = ctx.update.onChange(syncBanner);
+
+  // The temporary default shows on Home only: Settings has its own status line, log routes stay clear (F-19).
+  const syncTemp = () => tempBanner.update(temp, current.name === 'home');
+  const offTemp = ctx.live.watch(
+    () => ctx.settings.getTempLocation(),
+    (v) => {
+      temp = v;
+      syncTemp();
+    },
+    () => {},
+  );
 
   const mount = () => {
     unmount?.();
@@ -39,6 +60,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav'>): { re
     current = parseRoute(location.hash);
     nav.update(current);
     syncBanner();
+    syncTemp();
     unmount = SCREENS[current.name](main, full, current);
   };
 
@@ -53,6 +75,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav'>): { re
     destroy() {
       window.removeEventListener('hashchange', mount);
       offUpdate();
+      offTemp();
       unmount?.();
     },
   };
