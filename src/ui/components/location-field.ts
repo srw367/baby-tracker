@@ -92,7 +92,11 @@ export function createLocationField(
     chips.append(plus);
     addRow.hidden = !adding;
 
-    const differs = !sameAsDefault();
+    // A saved place that no longer exists can never become the temporary default (F-19.13).
+    const c = state.choice;
+    const removed =
+      c.kind === 'saved' && c.placeId !== 'home' && !places.some((p) => (p as { id?: unknown } | null)?.id === c.placeId);
+    const differs = !sameAsDefault() && !removed;
     defaultRow.hidden = !differs;
     if (differs) {
       const toHome = state.choice.kind === 'saved' && state.choice.placeId === 'home';

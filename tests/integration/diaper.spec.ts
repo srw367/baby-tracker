@@ -55,6 +55,7 @@ async function getAll<R = Record<string, unknown>>(page: Page, store: string): P
 }
 
 interface StoredEntry {
+  id: string;
   kind: string;
   details: { type: string };
   start: number;
@@ -281,7 +282,8 @@ test('F-19.10 (#24 item 6) Clear, Remove that place, then Undo keeps Home', asyn
   await settingsRow(page, 'Grandma').getByRole('button', { name: 'Remove' }).click();
   await settingsRow(page, 'Grandma').getByRole('button', { name: 'Remove' }).click(); // inline confirm
   await expect(settingsRow(page, 'Grandma')).toHaveCount(0);
-  if (await undo.isVisible()) await undo.click(); // within the 6 s window
+  await expect(undo).toBeVisible(); // still inside the 6 s window; Undo is required, not optional
+  await undo.click();
   expect(await readSetting(page, 'tempLocation')).toBeNull();
   await goTo(page, '#/log/diaper');
   await expect(chip(page, 'Home')).toHaveAttribute('aria-pressed', 'true');
@@ -471,6 +473,24 @@ test('P-09.S11 every location chip name is a bdi element; a right-to-left place 
   }
   await expect(chip(page, 'Home')).toBeVisible();
   await expect(page.locator('main bdi', { hasText: hebrew }).first()).toBeVisible();
+  // word order: the name is isolated in its bdi and holds the whole chip text
+  const hebrewChip = chips.filter({ has: page.locator('bdi', { hasText: hebrew }) });
+  const parts = await hebrewChip.first().evaluate((el) => {
+    const b = el.querySelector('bdi')!;
+    return { before: b.previousSibling?.textContent ?? '', after: b.nextSibling?.textContent ?? '', name: b.textContent, tag: b.tagName };
+  });
+  expect(parts).toEqual({ before: '', after: '', name: hebrew, tag: 'BDI' });
+  // a typed new place shows "<name> (new)": the name stays first, the app word "(new)" stays after the bdi
+  const newName = 'שלום חדש';
+  await chip(page, '+ New').click();
+  await page.getByRole('textbox', { name: /new place/i }).fill(newName);
+  await page.getByRole('button', { name: 'Use' }).click();
+  const newChip = chip(page, /\(new\)/);
+  const order = await newChip.evaluate((el) => {
+    const b = el.querySelector('bdi')!;
+    return { nameFirst: el.firstChild === b, after: (b.nextSibling?.textContent ?? '').trim(), name: b.textContent };
+  });
+  expect(order).toEqual({ nameFirst: true, after: '(new)', name: newName });
 });
 
 test('P-09.S12 a sentinel place and comment never appear in a console message or page error, including on a validation error', async ({ page, baseURL }) => {

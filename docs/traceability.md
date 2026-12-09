@@ -791,7 +791,12 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S11 place names are <bdi>: a right-to-left name does not reorder the surrounding words | passing |
 | P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S12 a sentinel place name never appears in a console message or page error | passing |
 | F-19 | 1 | manual (system test) | F-19.M1 set a temporary default in the evening, force-quit, reopen next morning: banner still shown, new entry defaults to it | manual – iPhone system test |
-| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 entry-form-vm applies the default location (deferred from #5, now written) | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 an untouched form carries the default location that is shown (Home) | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 with a temporary default, the form starts on that place | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 saved: the ref is returned and findOrAddPlace is not called | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 new: findOrAddPlace is called exactly once with the typed name and its place is used | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 new with a case variant of a saved place uses the saved place (real repository: no second place) | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 snapshot: the stored ref comes back unchanged (a null id too) and nothing is written | passing |
 | F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.5 the offsets are exactly 5, 15, 30 and 60 minutes | passing |
 | F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.5 now resolves to undefined so the repository stamps now() (start omitted) | passing |
 | F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.5 an offset chip tapped at T gives T - %i min | passing |
@@ -875,6 +880,17 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 every button, chip, input and textarea on the diaper form and its toast is at least 60 px tall; Wet/Dirty/Both and Home quick-log at least 72 | passing |
 | N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 the "until I clear it" checkbox row is at least 60 px tall | passing |
 | N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 a Wet/Dirty/Both button sits in the lower half of the screen (one-handed reach) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.8 the toast Edit opens the edit form; Wet to Dirty then Save updates the one entry, no duplicate | passing |
+| F-06 | 1 | `tests/integration/diaper-edit.spec.ts` | F-06.8 edit reads and writes the picker in the entry own zone (Chicago), not the device zone (New York); startZone is kept | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.1 on the edit screen every button, chip, input and textarea is at least 60 px tall | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on the diaper form (comment open, a place selected so the default row shows) | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on the edit form | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on Settings | passing |
+| F-19 | 1 | `tests/integration/diaper-edit.spec.ts` | F-19.13 an edit of an entry whose place was removed does not offer "until I clear it" (hidden or disabled) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a deleted entry says it was deleted (control case) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the id of an entry of another kind does not say "deleted" | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a load error does not say "deleted" | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the wrong-kind message and the load-error message differ from each other | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S10 a place named <b>x</b> and a comment <img src=x onerror=alert(1)> show as literal text; no element, no dialog | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S11 every location chip name is a bdi element; a right-to-left place name does not reorder app text | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S12 a sentinel place and comment never appear in a console message or page error, including on a validation error | passing |

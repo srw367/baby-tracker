@@ -47,6 +47,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-09 ~21:10 | 56% (resets 23:10) | 22% | 76% | #5–#8 design done and security-reviewed (decisions 92–94); #5 tests written (62 unit defs, 7 e2e, failing as expected); sw-engineer on #5 started (medium) |
 | 2026-12-09 ~21:35 | 70% (resets 23:10) | 25% | 81% | #5 PASS (verifier, security), PR #25 merged. #6 tests written; sw-engineer on #6 started (medium), last agent before the reset |
 | 2026-12-09 ~21:45 | **75%** (resets 23:10) | 25% | 82% | #6 built (1130 unit pass; e2e 52/54, 2 test defects). Wind-down: one low-effort test fix only; #6 verifier and security review after the reset |
+| 2026-12-09 ~22:50 | 79% | 26% | 87% | #6 verifier run on expiring budget: FAIL (4 Sev 2 missing tests) → #26 |
+| 2026-12-09 ~23:15 | 0% (resets 04:10) | 27% | 89% | Window reset; test-engineer on #26 started (medium) |
 
 ## Status
 

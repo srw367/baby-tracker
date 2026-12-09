@@ -25,6 +25,12 @@ const TEXT: Record<string, string> = {
   'comment/not-normalized': NOT_STORABLE,
 };
 
+export const ENTRY_GONE_TEXT = {
+  deleted: 'This entry was deleted.',
+  'wrong-kind': "This entry can't be edited on this screen.",
+  'load-error': "Couldn't load this entry. Try again.",
+} as const;
+
 export const TEMP_DEFAULT_TEXT = 'This place is the default for new entries. Clear the default first.';
 
 export function issueText(issue: Issue, ctx: { unit?: 'oz' | 'ml' } = {}): string {

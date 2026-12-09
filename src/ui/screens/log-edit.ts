@@ -10,7 +10,7 @@ import type { Screen } from '../context';
 import { h } from '../dom';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { DiaperType, FormState } from '../view/entry-form-vm';
-import { issueText } from '../view/issue-text';
+import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
 
@@ -19,17 +19,18 @@ export const logEdit: Screen = (root, ctx, route) => {
   let cleanup: () => void = () => {};
   const id = route.name === 'log' ? route.id : undefined;
 
-  const missing = () => {
+  const missing = (why: keyof typeof ENTRY_GONE_TEXT) => {
     const go = h('button', { type: 'button', class: 'btn' }, 'Home');
     go.addEventListener('click', () => ctx.nav.go({ name: 'home' }));
-    root.append(h('section', { class: 'card' }, h('p', {}, 'This entry was deleted.'), go));
+    root.append(h('section', { class: 'card' }, h('p', {}, ENTRY_GONE_TEXT[why]), go));
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   };
 
   void (async () => {
     const entry: Entry | undefined = id ? await ctx.entries.get(id) : undefined;
     if (disposed) return;
-    if (!entry || entry.kind !== 'diaper') return missing();
+    if (!entry) return missing('deleted');
+    if (entry.kind !== 'diaper') return missing('wrong-kind');
     const e: DiaperEntry = entry;
     const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
@@ -106,7 +107,9 @@ export const logEdit: Screen = (root, ctx, route) => {
       frame.release();
     };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
-  })().catch(missing);
+  })().catch(() => {
+    if (!disposed) missing('load-error');
+  });
   return () => {
     disposed = true;
     cleanup();
