@@ -372,9 +372,9 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows the exact XLink namespace | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows localhost and 127.0.0.1 | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 1 for a wss:// WebSocket | passing |
-| P-02 | 3 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title (smoke only; runs over http://localhost, so it does not verify HTTPS) | written, CI-only |
+| P-02 | 3 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title (smoke only; runs over http://localhost, so it does not verify HTTPS) | passing (CI and local WebKit) |
 | P-02 | 3 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | manual – pending first deploy |
-| P-09 | 3 | `tests/integration/smoke.spec.ts` | P-09 every network request goes to the local preview origin only | written, CI-only |
+| P-09 | 3 | `tests/integration/smoke.spec.ts` | P-09 every network request goes to the local preview origin only | passing (CI and local WebKit) |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes: %s | passing |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2027 spring-forward instant (New York 07:00Z) | passing |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2027 fall-back instant (New York 06:00Z) | passing |
@@ -648,19 +648,19 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: button labels are at least 3:1 | passing |
 | P-09 | 1 | `tests/unit/ui/tokens.test.ts` | P-09.S4 no @font-face and no url( except a relative path in src/ui/styles/*.css | passing |
-| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.8 offline reload works after the first load | written, CI-only |
-| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.9 offline reload: every precached URL is cached and no request fails | written, CI-only |
-| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.10 first usable screen appears within 1,000 ms of navigation start, online and offline | written, CI-only |
-| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.11 first activation does not reload the page | written, CI-only |
-| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.3 dark mode follows prefers-color-scheme: black page, no bright text or fills | written, CI-only |
-| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.4 light mode uses the light background | written, CI-only |
-| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.5 switching the phone colour scheme while open changes the background without a reload | written, CI-only |
-| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.6 index.html has color-scheme and light and dark theme-color metas | written, CI-only |
-| P-02 | 1 | `tests/integration/pwa-shell.spec.ts` | P-02.1 the manifest is linked and valid | written, CI-only |
-| P-02 | 1 | `tests/integration/pwa-shell.spec.ts` | P-02.2 every manifest icon and the apple-touch-icon is a PNG of the declared size | written, CI-only |
-| P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | written, CI-only |
-| P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | written, CI-only |
-| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.12 with IndexedDB unavailable the error screen shows no-indexeddb and a Try again button | written, CI-only |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.8 offline reload works after the first load | passing (CI and local WebKit) |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.9 offline reload: every precached URL is cached and no request fails | passing (CI and local WebKit) |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.10 first usable screen appears within 1,000 ms of navigation start, online and offline | passing (CI and local WebKit) |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.11 first activation does not reload the page | passing (CI and local WebKit) |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.3 dark mode follows prefers-color-scheme: black page, no bright text or fills | passing (CI and local WebKit) |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.4 light mode uses the light background | passing (CI and local WebKit) |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.5 switching the phone colour scheme while open changes the background without a reload | passing (CI and local WebKit) |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.6 index.html has color-scheme and light and dark theme-color metas | passing (CI and local WebKit) |
+| P-02 | 1 | `tests/integration/pwa-shell.spec.ts` | P-02.1 the manifest is linked and valid | passing (CI and local WebKit) |
+| P-02 | 1 | `tests/integration/pwa-shell.spec.ts` | P-02.2 every manifest icon and the apple-touch-icon is a PNG of the declared size | passing (CI and local WebKit) |
+| P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | passing (CI and local WebKit) |
+| P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | passing (CI and local WebKit) |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.12 with IndexedDB unavailable the error screen shows no-indexeddb and a Try again button | passing (CI and local WebKit) |
 | F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start with a waiting worker posts SKIP_WAITING and records the loop-guard time | passing |
 | F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start: the controllerchange that follows reloads once | passing |
 | F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start: if controllerchange never comes it gives up after 1 s, resolves false, banner state is ready | passing |
@@ -679,18 +679,19 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U4 a running sleep timer survives an applied update with the same start | passing (e2e, WebKit) |
 | P-09 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | passing (skips if dist/ is missing, so not enforced in CI; see check-bundle rows) |
 | P-01 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | passing (skips if dist/ is missing) |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 1 when a page JS file in dist/assets contains fetch( | failing – #19 item 4, rule not yet in check-bundle.mjs |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI reports the offending file and fetch( on stderr | failing – #19 item 4 |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 1 for fetch( in a nested dist/assets chunk and for window.fetch( | failing – #19 item 4 |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 1 when a page JS file in dist/assets contains fetch( | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI reports the offending file and fetch( on stderr | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 1 for fetch( in a nested dist/assets chunk and for window.fetch( | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 0 when fetch( appears only in dist/sw.js | passing (regression guard, must stay green once the rule lands) |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 0 when page JS merely contains the word fetch without a call | passing (regression guard) |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no real file under src/db or src/repo matches the whitespace-tolerant HARD_DELETE regex | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no file under src/db or src/repo calls .%s( (whitespace tolerant) | passing |
 | N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 malformed or unknown hash %j -> home | passing |
 | P-01 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains %s (XMLHttpRequest, WebSocket, sendBeacon, EventSource) [no network calls in source] | passing |
-| P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | written, CI-only |
-| P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | written, CI-only |
+| P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | passing (CI and local WebKit) |
+| P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | passing (CI and local WebKit) |
 | N-04 | 1 | `manual (system test)` | N-04.14 cold open on the iPhone < 2 s, online and offline, 5 runs each | manual – iPhone system test |
 | N-02 | 1 | `manual (system test)` | N-02.7 phone setting followed; status bar and launch screen not bright in dark mode | manual – iPhone system test |
 | P-02 | 1 | `manual (system test)` | P-02.5 Add to Home Screen over HTTPS: standalone, offline in airplane mode | manual – iPhone system test |
 | P-01 | 1 | `manual (system test)` | P-01.M1 phone network log shows only the Pages origin | manual – iPhone system test |
+| F-04 | 1 | `manual (system test)` | F-04.M1 two real deploys to Pages with a sleep timer running: the banner appears on Home, Reload applies it, the timer keeps its start, and no further update is offered | manual – iPhone system test |

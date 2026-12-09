@@ -228,3 +228,9 @@ node_modules/
 # Test output
 test-results/
 playwright-report/
+
+# Real data exports must never be committed (public repo)
+*export*.json
+*.csv
+baby-tracker-*.json
+!tests/fixtures/**
