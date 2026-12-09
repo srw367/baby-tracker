@@ -13,8 +13,7 @@ export interface TimerVm {
 export interface HomeVm {
   dayKey: DayKey;
   quick: Array<{ kind: EntryKind; label: string }>;
-  /** Indexable without undefined so callers (and tests) can read timers[0] directly. */
-  timers: TimerVm[] & { 0: TimerVm };
+  timers: TimerVm[];
 }
 
 const QUICK: HomeVm['quick'] = [
@@ -34,6 +33,6 @@ export function buildHomeVm(i: { now: UtcMs; zone: IanaZone; running: Entry[] })
       label: label(e.kind),
       start: e.start,
       elapsedMs: Math.max(0, i.now - e.start),
-    })) as HomeVm["timers"],
+    })),
   };
 }

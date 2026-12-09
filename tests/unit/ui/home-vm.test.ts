@@ -17,8 +17,8 @@ describe('N-04.5 / F-04 home view model', () => {
   });
   it('F-04 elapsed grows with now and is never negative (clock behind start)', () => {
     const s = buildRunningSleep({ start: S0 });
-    expect(buildHomeVm({ now: S0 + 2 * HOUR, zone: NY, running: [s] }).timers[0].elapsedMs).toBe(7_200_000);
-    expect(buildHomeVm({ now: S0 - 5000, zone: NY, running: [s] }).timers[0].elapsedMs).toBe(0);
+    expect(buildHomeVm({ now: S0 + 2 * HOUR, zone: NY, running: [s] }).timers[0]!.elapsedMs).toBe(7_200_000);
+    expect(buildHomeVm({ now: S0 - 5000, zone: NY, running: [s] }).timers[0]!.elapsedMs).toBe(0);
   });
   it('N-04.5 the day is the local calendar day in the zone (2027-01-16 03:00Z is Jan 15 in New York)', () => {
     expect(buildHomeVm({ now: NOW, zone: NY, running: [] }).dayKey).toBe('2027-01-15');

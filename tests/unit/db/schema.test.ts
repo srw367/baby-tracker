@@ -194,4 +194,34 @@ describe('D-07 storage persistence is requested at open', () => {
     expect((await db.deviceMeta.get('persisted'))?.value).toBe(false);
     db.close();
   }, 3000);
+
+  test('N-04.7 awaitPersistence:false resolves without waiting for a persist() that never settles', async () => {
+    const opts = {
+      name: freshName(),
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+      storage: { persist: () => new Promise<boolean>(() => {}) },
+      persistTimeoutMs: 1500,
+      awaitPersistence: false,
+    };
+    const started = Date.now();
+    const db = await openDb(opts as Parameters<typeof openDb>[0]);
+    expect(Date.now() - started).toBeLessThan(1000);
+    db.close();
+  }, 5000);
+
+  test('N-04.7 default awaitPersistence (true) waits up to persistTimeoutMs, then resolves', async () => {
+    const opts = {
+      name: freshName(),
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+      storage: { persist: () => new Promise<boolean>(() => {}) },
+      persistTimeoutMs: 300,
+    };
+    const started = Date.now();
+    const db = await openDb(opts as Parameters<typeof openDb>[0]);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(250);
+    expect((await db.deviceMeta.get('persisted'))?.value).toBe(false);
+    db.close();
+  }, 5000);
 });

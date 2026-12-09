@@ -34,7 +34,8 @@ test('N-04.9 offline reload: every precached URL is cached and no request fails'
   await controlled(page);
   await context.setOffline(true);
   const failed: string[] = [];
-  page.on('requestfailed', (r) => failed.push(r.url()));
+  // The browser's own offline update check of sw.js is expected to fail; it is not an app request.
+  page.on('requestfailed', (r) => void (new URL(r.url()).pathname === '/baby-tracker/sw.js' || failed.push(r.url())));
   await page.reload();
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
   const missing = await page.evaluate(async () => {
@@ -204,4 +205,83 @@ test('N-04.12 with IndexedDB unavailable the error screen shows no-indexeddb and
   await expect(retry).toBeVisible();
   expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(60);
   await expect(app).not.toContainText(/\bat .*:\d+/);
+});
+
+// F-04.U4 / F-04.U5. A waiting worker is simulated by serving sw.js with an appended comment
+// (same length class, different bytes) and calling registration.update(). CI only (decision 41).
+async function installAndSimulateUpdate(page: Page, context: import('@playwright/test').BrowserContext, baseURL: string) {
+  await page.goto(baseURL);
+  await controlled(page);
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  await context.route('**/sw.js', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()) + '\n// bt-test-update\n' });
+  });
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.update();
+  });
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+}
+
+test('F-04.U5 the update banner shows on Home when a worker is waiting and never on an entry form', async ({ page, context, baseURL }) => {
+  await installAndSimulateUpdate(page, context, baseURL ?? '/');
+  const banner = page.locator('.banner');
+  await expect(banner).toBeVisible();
+  await page.evaluate(() => (location.hash = '#/log/diaper'));
+  await expect(banner).toBeHidden();
+  for (const kind of ['feed', 'sleep']) {
+    await page.evaluate((k) => (location.hash = `#/log/${k}`), kind);
+    await expect(banner).toBeHidden();
+  }
+  await page.evaluate(() => (location.hash = '#/'));
+  await expect(banner).toBeVisible();
+});
+
+test('F-04.U4 a running sleep timer survives an applied update with the same start', async ({ page, context, baseURL }) => {
+  await page.goto(baseURL ?? '/');
+  await controlled(page);
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  const start = Date.now() - 5 * 60_000;
+  const id = await page.evaluate(async (startMs) => {
+    const id = crypto.randomUUID();
+    const open = indexedDB.open('baby-tracker');
+    const db: IDBDatabase = await new Promise((res, rej) => {
+      open.onsuccess = () => res(open.result);
+      open.onerror = () => rej(open.error);
+    });
+    const tx = db.transaction('entries', 'readwrite');
+    tx.objectStore('entries').put({
+      id, kind: 'sleep', schemaVersion: 1, createdBy: crypto.randomUUID(), createdAt: startMs, updatedAt: startMs,
+      rev: null, deleted: 0, start: startMs, startZone: 'America/New_York', end: null, endZone: null, running: 1,
+      location: { placeId: 'home', name: 'Home' }, comment: '', details: { type: 'nap', rating: null, settleMinutes: null },
+    });
+    await new Promise<void>((res, rej) => {
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+    db.close();
+    return id;
+  }, start);
+  await page.reload();
+  const timer = page.locator('a.timer');
+  await expect(timer).toHaveCount(1);
+  await expect(timer).toHaveAttribute('href', new RegExp(id));
+
+  await installAndSimulateUpdate(page, context, baseURL ?? '/');
+  await page.locator('.banner').getByRole('button', { name: /reload/i }).click();
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  await expect(timer).toHaveCount(1);
+  await expect(timer).toHaveAttribute('href', new RegExp(id));
+  const stored = await page.evaluate(async (eid) => {
+    const open = indexedDB.open('baby-tracker');
+    const db: IDBDatabase = await new Promise((res) => (open.onsuccess = () => res(open.result)));
+    const r = db.transaction('entries').objectStore('entries').get(eid);
+    const e = await new Promise<{ start: number; running: number }>((res) => (r.onsuccess = () => res(r.result)));
+    db.close();
+    return e;
+  }, id);
+  expect(stored.start).toBe(start);
+  expect(stored.running).toBe(1);
+  expect(await timer.locator('.elapsed').textContent()).toMatch(/^(?:[5-9]|[1-5]\d):\d\d$/);
 });

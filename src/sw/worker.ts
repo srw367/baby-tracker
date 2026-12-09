@@ -21,8 +21,8 @@ sw.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        // bracket form: the source scan forbids the dotted call on principle (D-05.4); this is cache housekeeping
-        if (isOwnCache(name) && name !== CACHE) await caches['delete'](name);
+        // remove caches left by older app versions (cache housekeeping, not user data)
+        if (isOwnCache(name) && name !== CACHE) await caches.delete(name);
       }
       await sw.clients.claim();
     })(),

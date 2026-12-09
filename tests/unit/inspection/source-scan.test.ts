@@ -36,9 +36,67 @@ describe('N-07 / ADR 0010 the domain layer is storage-free', () => {
   });
 });
 
-describe('D-05.4 no hard-delete calls in src/', () => {
-  test.each(['.delete(', '.clear(', '.bulkDelete('])('D-05.4 no file under src/ contains %s', (needle) => {
-    expect(offenders(needle)).toEqual([]);
+// Decision 60: the hard-delete ban covers the data layer (src/db, src/repo) only.
+const HARD_DELETE = /\.\s*(delete|bulkDelete|clear)\s*\(/;
+const inDataLayer = (file: string) => /^(db|repo)\//.test(file);
+const DB_DESTROY = /(indexedDB\s*\.\s*deleteDatabase|Dexie\s*\.\s*delete)\b/;
+const BRACKET_DELETE = /\[\s*['"`]delete['"`]\s*\]/;
+
+describe('D-05.4 no hard-delete calls in the data layer (src/db, src/repo)', () => {
+  test('D-05.4 the data layer has files to scan', () => {
+    expect(contents.filter((c) => inDataLayer(c.file)).length).toBeGreaterThan(0);
+  });
+
+  test('D-05.4 no real file under src/db or src/repo matches the whitespace-tolerant HARD_DELETE regex', () => {
+    const bad = contents.filter((c) => inDataLayer(c.file) && HARD_DELETE.test(c.text)).map((c) => c.file);
+    expect(bad).toEqual([]);
+  });
+
+  test.each([
+    ['delete', /\.\s*delete\s*\(/],
+    ['clear', /\.\s*clear\s*\(/],
+    ['bulkDelete', /\.\s*bulkDelete\s*\(/],
+  ])('D-05.4 no file under src/db or src/repo calls .%s( (whitespace tolerant)', (_n, re) => {
+    const bad = contents.filter((c) => inDataLayer(c.file) && re.test(c.text)).map((c) => c.file);
+    expect(bad).toEqual([]);
+  });
+
+  test('D-05.4 the narrowed rule flags a synthetic table.delete(id) in a src/repo-like fixture', () => {
+    expect(HARD_DELETE.test('await db.entries.delete(id);')).toBe(true);
+    expect(HARD_DELETE.test('table.delete(id)')).toBe(true);
+  });
+
+  test('D-05.4 the narrowed rule flags a synthetic bulkDelete and clear', () => {
+    expect(HARD_DELETE.test('await db.entries.bulkDelete(ids);')).toBe(true);
+    expect(HARD_DELETE.test('await db.entries.clear();')).toBe(true);
+  });
+
+  test('D-05.4 the narrowed rule does not flag soft deletes', () => {
+    expect(HARD_DELETE.test('await db.entries.update(id, { deleted: 1 });')).toBe(false);
+  });
+
+  test('D-05.4 the data-layer path filter covers db/ and repo/ but not sw/', () => {
+    expect(inDataLayer('repo/entries.ts')).toBe(true);
+    expect(inDataLayer('db/open.ts')).toBe(true);
+    expect(inDataLayer('sw/worker.ts')).toBe(false);
+  });
+
+  test('D-05.4 no indexedDB.deleteDatabase or Dexie.delete anywhere in src/', () => {
+    expect(contents.filter((c) => DB_DESTROY.test(c.text)).map((c) => c.file)).toEqual([]);
+    expect(DB_DESTROY.test('indexedDB.deleteDatabase("x")')).toBe(true);
+    expect(DB_DESTROY.test('Dexie.delete("x")')).toBe(true);
+  });
+
+  test('D-05.4 (decision 60) caches.delete( is allowed in src/sw/worker.ts (cache cleanup, not user data)', () => {
+    const sw = contents.find((c) => c.file === 'sw/worker.ts');
+    expect(sw).toBeDefined();
+    expect(inDataLayer('sw/worker.ts')).toBe(false);
+    expect(sw!.text).toMatch(/caches\.delete\(/);
+  });
+
+  test("D-05.4 (decision 60) no bracket-notation ['delete'] anywhere in src/ (it would dodge the scan)", () => {
+    expect(contents.filter((c) => BRACKET_DELETE.test(c.text)).map((c) => c.file)).toEqual([]);
+    expect(BRACKET_DELETE.test("caches['delete'](name)")).toBe(true);
   });
 });
 

@@ -340,8 +340,18 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 opening the db calls persist() once and records persisted = true when it resolves true | passing |
 | D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when persist() resolves false | passing |
 | D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when storage persistence is not available | passing |
-| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no file under src/ contains %s (.delete(, .clear(, .bulkDelete() | passing |
-| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains %s (fetch(, XMLHttpRequest, WebSocket, sendBeacon, EventSource) | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the data layer has files to scan | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no file under src/db or src/repo contains %s (.delete(, .clear(, .bulkDelete() | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule flags a synthetic table.delete(id) in a src/repo-like fixture | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule flags a synthetic bulkDelete and clear | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule does not flag soft deletes | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the data-layer path filter covers db/ and repo/ but not sw/ | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no indexedDB.deleteDatabase or Dexie.delete anywhere in src/ | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 (decision 60) caches.delete( is allowed in src/sw/worker.ts (cache cleanup, not user data) | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 (decision 60) no bracket-notation ['delete'] anywhere in src/ (it would dodge the scan) | passing |
+| N-04 | 1 | `tests/unit/db/schema.test.ts` | N-04.7 awaitPersistence:false resolves without waiting for a persist() that never settles | passing |
+| N-04 | 1 | `tests/unit/db/schema.test.ts` | N-04.7 default awaitPersistence (true) waits up to persistTimeoutMs, then resolves | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains %s (XMLHttpRequest, WebSocket, sendBeacon, EventSource) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains an http:// or https:// URL | passing |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a CDN script src | passing |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a fetch to an API | passing |
@@ -545,61 +555,61 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a running entry started after the day end does not overlap; one started in the day still does after now passes the end | passing |
 
 <!-- Issue #4 PWA shell (test-engineer) -->
-| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 lists index, assets, manifest and icons, sorted | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 excludes sw.js, source maps and dotfiles | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 input order does not matter | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 is 16 hex chars and stable for identical input | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 changes when one byte changes | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 changes when a file name changes | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 ignores excluded files (sw.js does not change the version) | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 apply() posts SKIP_WAITING to the waiting worker | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 reloads on controllerchange after apply() when there was a controller | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 a controllerchange without apply() does not reload | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 first install (no controller at load): no reload on controllerchange, no SKIP_WAITING | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 nothing waiting: apply() posts nothing | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 is throttled to once per 30 minutes | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 never throws when update() rejects (offline) | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 an unsupported browser (no container) is a quiet no-op | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 sends an in-scope navigation to the shell | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 a precached path returns its key | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 the query string is ignored for the key | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 non-GET passes through, even for a navigation | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 another origin passes through | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 same origin outside the scope (another Pages site) passes through, navigation included | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 a sibling path sharing the scope prefix is not in scope | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 an unknown path in scope passes through | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.4 cacheName prefixes the version and isOwnCache recognises it | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.4 a cache from another app is not ours | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 nothing waiting -> none, in any phase | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 first install (no controller at load) -> none | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 cold start with a waiting worker -> apply | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 cold start right after an auto-apply -> offer (loop guard) | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, main screen, clean, user tapped Reload -> apply | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, main screen, user did not ask -> offer (banner) | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running on an entry form -> none, even when the user asked | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, dirty form flag, user asked -> offer, not apply (guard) | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 while running, no combination without userAsked gives apply (never applied mid-use) | failing – not implemented (#4) |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 scripts/bundle-allowlist.json exists and every entry has url, library and reason | failing – not implemented (#4) |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 the default list (no argument) lets the two Dexie links through | failing – not implemented (#4) |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a listed URL passes | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 lists index, assets, manifest and icons, sorted | passing |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 excludes sw.js, source maps and dotfiles | passing |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 input order does not matter | passing |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 is 16 hex chars and stable for identical input | passing |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 changes when one byte changes | passing |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 changes when a file name changes | passing |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 ignores excluded files (sw.js does not change the version) | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 apply() posts SKIP_WAITING to the waiting worker | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 reloads on controllerchange after apply() when there was a controller | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 a controllerchange without apply() does not reload | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 first install (no controller at load): no reload on controllerchange, no SKIP_WAITING | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 nothing waiting: apply() posts nothing | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 is throttled to once per 30 minutes | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 never throws when update() rejects (offline) | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 an unsupported browser (no container) is a quiet no-op | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 sends an in-scope navigation to the shell | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 a precached path returns its key | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 the query string is ignored for the key | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 non-GET passes through, even for a navigation | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 another origin passes through | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 same origin outside the scope (another Pages site) passes through, navigation included | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 a sibling path sharing the scope prefix is not in scope | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 an unknown path in scope passes through | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.4 cacheName prefixes the version and isOwnCache recognises it | passing |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.4 a cache from another app is not ours | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 nothing waiting -> none, in any phase | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 first install (no controller at load) -> none | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 cold start with a waiting worker -> apply | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 cold start right after an auto-apply -> offer (loop guard) | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, main screen, clean, user tapped Reload -> apply | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, main screen, user did not ask -> offer (banner) | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running on an entry form -> none, even when the user asked | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, dirty form flag, user asked -> offer, not apply (guard) | passing |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 while running, no combination without userAsked gives apply (never applied mid-use) | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 scripts/bundle-allowlist.json exists and every entry has url, library and reason | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 the default list (no argument) lets the two Dexie links through | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a listed URL passes | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a near-miss, same host but another path, fails | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a near-miss, another host with the same path, fails | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a listed URL as a prefix of a longer URL still fails (exact match, not startsWith) | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a different scheme for a listed URL fails | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 an empty list allows nothing | passing |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 allowed and forbidden URLs in one text: only the forbidden one is reported | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 allowed and forbidden URLs in one text: only the forbidden one is reported | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 the allow-list does not weaken the existing namespace rule | passing |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags "//"+host | failing – not implemented (#4) |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | failing – not implemented (#4) |
-| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags "//"+host | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~130 kB over) | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 100 kB gzip of JS | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 100 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts | passing |
-| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file that fetches (same-origin fallback) | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file that fetches (same-origin fallback) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains innerHTML | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains outerHTML | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains insertAdjacentHTML | passing |
@@ -607,38 +617,38 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains eval( | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains new Function | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S3 dexie (and dexie/ subpaths) is imported only from db/, repo/ and ui/live.ts | passing |
-| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 non-Error throws are unknown | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 every kind has a title and a help line, with no stack-trace text | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 no help text offers to delete data (D-07) | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a promise that never settles rejects as db-timeout at 4000 ms, not before | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a promise that settles in time passes its value through | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a rejection in time keeps its own error | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 %s -> %s | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: three quick-log buttons in Feed, Sleep, Diaper order and no timers | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 a running sleep started 1 h before now shows 3,600,000 ms elapsed | failing – not implemented (#4) |
-| F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 elapsed grows with now and is never negative (clock behind start) | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 the day is the local calendar day in the zone (2027-01-16 03:00Z is Jan 15 in New York) | failing – not implemented (#4) |
-| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.1 is standalone with start_url, scope and id of ./ | failing – not implemented (#4) |
-| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.1 lists icons 192, 512 and maskable 512 with relative srcs | failing – not implemented (#4) |
-| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.4 every listed icon exists with a PNG signature and the declared pixel size | failing – not implemented (#4) |
-| P-09 | 1 | `tests/unit/ui/manifest.test.ts` | P-09 the manifest has no absolute or external URL | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/manifest.test.ts` | N-02 background and theme colours are black (no white flash on launch in dark mode) | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/manifest.test.ts` | N-02.6 color-scheme meta and two theme-color metas with light and dark media | failing – not implemented (#4) |
-| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.3 iOS install tags, manifest link and viewport-fit=cover | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/manifest.test.ts` | N-04 the static skeleton is present: #app with data-state="loading" | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 formats the documented hashes | failing – not implemented (#4) |
-| N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 round-trips %s | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 non-Error throws are unknown | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 every kind has a title and a help line, with no stack-trace text | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 no help text offers to delete data (D-07) | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a promise that never settles rejects as db-timeout at 4000 ms, not before | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a promise that settles in time passes its value through | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a rejection in time keeps its own error | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 %s -> %s | passing |
+| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: three quick-log buttons in Feed, Sleep, Diaper order and no timers | passing |
+| F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 a running sleep started 1 h before now shows 3,600,000 ms elapsed | passing |
+| F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 elapsed grows with now and is never negative (clock behind start) | passing |
+| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 the day is the local calendar day in the zone (2027-01-16 03:00Z is Jan 15 in New York) | passing |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.1 is standalone with start_url, scope and id of ./ | passing |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.1 lists icons 192, 512 and maskable 512 with relative srcs | passing |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.4 every listed icon exists with a PNG signature and the declared pixel size | passing |
+| P-09 | 1 | `tests/unit/ui/manifest.test.ts` | P-09 the manifest has no absolute or external URL | passing |
+| N-02 | 1 | `tests/unit/ui/manifest.test.ts` | N-02 background and theme colours are black (no white flash on launch in dark mode) | passing |
+| N-02 | 1 | `tests/unit/ui/manifest.test.ts` | N-02.6 color-scheme meta and two theme-color metas with light and dark media | passing |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.3 iOS install tags, manifest link and viewport-fit=cover | passing |
+| N-04 | 1 | `tests/unit/ui/manifest.test.ts` | N-04 the static skeleton is present: #app with data-state="loading" | passing |
+| N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 formats the documented hashes | passing |
+| N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 round-trips %s | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02 luminance: black 0, white 1, #808080 = 0.2159 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02 contrast: white on black 21:1, #767676 on white 4.54:1 | passing |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 the dark palette is defined and the page background is true black | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 surfaces and the primary fill are at most 0.012 | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no text, border, accent or danger colour exceeds 0.40 | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no #ffffff anywhere in the dark palette | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: button labels are at least 3:1 | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | failing – not implemented (#4) |
-| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: button labels are at least 3:1 | failing – not implemented (#4) |
-| P-09 | 1 | `tests/unit/ui/tokens.test.ts` | P-09.S4 no @font-face and no url( except a relative path in src/ui/styles/*.css | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 the dark palette is defined and the page background is true black | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 surfaces and the primary fill are at most 0.012 | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no text, border, accent or danger colour exceeds 0.40 | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no #ffffff anywhere in the dark palette | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: button labels are at least 3:1 | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: button labels are at least 3:1 | passing |
+| P-09 | 1 | `tests/unit/ui/tokens.test.ts` | P-09.S4 no @font-face and no url( except a relative path in src/ui/styles/*.css | passing |
 | N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.8 offline reload works after the first load | written, CI-only |
 | N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.9 offline reload: every precached URL is cached and no request fails | written, CI-only |
 | N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.10 first usable screen appears within 1,000 ms of navigation start, online and offline | written, CI-only |
@@ -652,3 +662,31 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | written, CI-only |
 | P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | written, CI-only |
 | N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.12 with IndexedDB unavailable the error screen shows no-indexeddb and a Try again button | written, CI-only |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start with a waiting worker posts SKIP_WAITING and records the loop-guard time | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start: the controllerchange that follows reloads once | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start: if controllerchange never comes it gives up after 1 s, resolves false, banner state is ready | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 loop guard: a second cold start within 10 s applies nothing and offers the banner | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 loop guard: a cold start 10 s after the last auto-apply applies again | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start with nothing waiting applies nothing and sets no guard | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start on first install (no controller) applies nothing | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 cold start in an unsupported browser resolves false | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U5 on an entry form with a waiting worker, apply() posts nothing even when the parent asked | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U5 a dirty form blocks apply() on the main screen too | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U5 the real form guard reports dirty only while a registered form is dirty, and forgets it on unregister | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U5 apply() with the real form guard: dirty form blocks, clean form allows | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 calling refresh() several times leaves at most one updatefound listener | failing – bug #18 item 9 |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 one updatefound event adds at most one statechange watcher | failing – bug #18 item 9 |
+| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U5 the update banner shows on Home when a worker is waiting and never on an entry form | written, CI-only |
+| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U4 a running sleep timer survives an applied update with the same start | written, CI-only |
+| P-09 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | failing – bug #18 item 7 (needs build.modulePreload.polyfill: false; skips if dist/ is missing) |
+| P-01 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | failing – bug #18 item 7 |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no real file under src/db or src/repo matches the whitespace-tolerant HARD_DELETE regex | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no file under src/db or src/repo calls .%s( (whitespace tolerant) | passing |
+| N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 malformed or unknown hash %j -> home | passing |
+| P-01 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains %s (XMLHttpRequest, WebSocket, sendBeacon, EventSource) [no network calls in source] | passing |
+| P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | written, CI-only |
+| P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | written, CI-only |
+| N-04 | 1 | `manual (system test)` | N-04.14 cold open on the iPhone < 2 s, online and offline, 5 runs each | manual – iPhone system test |
+| N-02 | 1 | `manual (system test)` | N-02.7 phone setting followed; status bar and launch screen not bright in dark mode | manual – iPhone system test |
+| P-02 | 1 | `manual (system test)` | P-02.5 Add to Home Screen over HTTPS: standalone, offline in airplane mode | manual – iPhone system test |
+| P-01 | 1 | `manual (system test)` | P-01.M1 phone network log shows only the Pages origin | manual – iPhone system test |

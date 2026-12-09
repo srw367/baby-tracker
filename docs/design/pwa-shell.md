@@ -431,7 +431,7 @@ Initial values; tests check the rules in 8.2, not the hex codes.
 | `--text` | `#1c1c1e` | `#a6a6a6` | body text |
 | `--text-muted` | `#5f5f63` | `#858585` | secondary text |
 | `--accent` | `#8a4b12` | `#b77a3c` | accent text and borders (dark: never a large fill) |
-| `--primary-bg` / `--primary-fg` | `#8a4b12` / `#ffffff` | `#2b1d10` / `#b77a3c` | Save button |
+| `--primary-bg` / `--primary-fg` | `#8a4b12` / `#ffffff` | `#241709` / `#b77a3c` (decision 61: was #2b1d10, which failed the luminance ceiling) | Save button |
 | `--danger` | `#a1261b` | `#b0574e` | delete |
 | `--tap-min` | 60px | 60px | minimum touch target [N-01] |
 | `--tap-quick` | 72px | 72px | quick-log buttons (wireframe) [N-01] |

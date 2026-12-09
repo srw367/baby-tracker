@@ -5,7 +5,10 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173/baby-tracker/' },
   projects: [{ name: 'webkit-iphone-13', use: { ...devices['iPhone 13'] } }],
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+    // CI serves the dist that check:bundle already scanned (decision 46); never rebuild there.
+    command: process.env.CI
+      ? 'npm run preview -- --port 4173 --strictPort'
+      : 'npm run build && npm run preview -- --port 4173 --strictPort',
     url: 'http://localhost:4173/baby-tracker/',
     reuseExistingServer: !process.env.CI,
   },

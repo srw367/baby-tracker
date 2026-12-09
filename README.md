@@ -26,6 +26,15 @@ npm run check:bundle
 
 `check:bundle` fails if the built output references any external URL.
 
+## Installing and updating on the iPhone
+
+- Open the site in Safari, tap Share, then "Add to Home Screen".
+- After that the app works fully offline.
+- A new version applies on the next cold start (close the app, open it again),
+  or when you tap "Reload" in the "New version ready" banner.
+- An update is never applied while an entry form is open, so nothing you are typing is lost.
+- See `docs/decisions/0014-app-update-strategy.md`.
+
 ## Deploy
 
 Pushing to `main` runs CI and, if it passes, deploys `dist/` to GitHub Pages. One-time repo setting: Settings -> Pages -> Source: GitHub Actions.

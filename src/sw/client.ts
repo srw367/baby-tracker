@@ -75,6 +75,7 @@ export function createUpdateClient(env: UpdateClientEnv): UpdateClient {
     if (hadController && applyRequested) env.reload();
   });
 
+  let listenedReg: unknown;
   async function refresh(): Promise<void> {
     if (!c) return;
     try {
@@ -84,10 +85,13 @@ export function createUpdateClient(env: UpdateClientEnv): UpdateClient {
     }
     if (!reg) return;
     if (state !== 'applying') set(reg.waiting && hadController ? 'ready' : 'none');
-    reg.addEventListener('updatefound', () => {
-      const w = reg?.installing;
-      w?.addEventListener?.('statechange', () => void refresh());
-    });
+    if (listenedReg !== reg) {
+      listenedReg = reg;
+      reg.addEventListener('updatefound', () => {
+        const w = reg?.installing;
+        w?.addEventListener?.('statechange', () => void refresh());
+      });
+    }
   }
 
   async function check(): Promise<void> {

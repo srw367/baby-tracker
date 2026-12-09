@@ -19,5 +19,6 @@ const cspMeta = (): Plugin => ({
 export default defineConfig({
   base: '/baby-tracker/',
   plugins: [cspMeta()],
-  build: { assetsInlineLimit: 0, sourcemap: false },
+  define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0') },
+  build: { assetsInlineLimit: 0, sourcemap: false, modulePreload: { polyfill: false } },
 });
