@@ -1,0 +1,295 @@
+// Pure validation (design 5.1, 2.4, 2.4.1). No db, no clock: `now` comes in.
+// The input is `unknown`-shaped on purpose: imports and edits can hand us
+// anything, and validation must report issues rather than throw.
+import { isValidZone } from '../time/zones';
+import {
+  BOTTLE_MAX,
+  COMMENT_MAX,
+  EARLIEST_TIME_MS,
+  FUTURE_TOLERANCE_MS,
+  MAX_INTERVAL_MS,
+  PLACE_NAME_MAX,
+  SEGMENTS_MAX,
+  SETTLE_MAX_MINUTES,
+} from './limits';
+import { SCHEMA_VERSION } from './schema-version';
+import type { Entry, PlaceRecord, UtcMs } from './types';
+
+export interface Issue {
+  field: string;
+  code: string;
+}
+
+export interface ValidationContext {
+  now: UtcMs;
+  /** 'import' (and later remote records) skips the "not in the future" checks. */
+  mode: 'user' | 'import';
+}
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+type Rec = Record<string, unknown>;
+
+const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID_V4.test(v);
+const isFlag = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
+
+/** A UTC ms value: safe integer, not before 2020, and (user mode) not in the future. */
+function checkTime(issues: Issue[], field: string, v: unknown, ctx: ValidationContext): v is number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v)) {
+    issues.push({ field, code: 'not-integer' });
+    return false;
+  }
+  if (v < EARLIEST_TIME_MS) {
+    issues.push({ field, code: 'too-early' });
+    return false;
+  }
+  if (ctx.mode === 'user' && v > ctx.now + FUTURE_TOLERANCE_MS) {
+    issues.push({ field, code: 'future' });
+    return false;
+  }
+  return true;
+}
+
+function checkZone(issues: Issue[], field: string, v: unknown): void {
+  if (typeof v !== 'string' || !isValidZone(v)) issues.push({ field, code: 'bad-zone' });
+}
+
+/** Trimmed text of 1..max chars. */
+function checkName(issues: Issue[], field: string, v: unknown, max: number): void {
+  if (typeof v !== 'string') {
+    issues.push({ field, code: 'not-string' });
+  } else if (v !== v.trim()) {
+    issues.push({ field, code: 'not-trimmed' });
+  } else if (v.length < 1 || v.length > max) {
+    issues.push({ field, code: 'length' });
+  }
+}
+
+export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
+  const e = entry as unknown as Rec;
+  const issues: Issue[] = [];
+  if (!isRec(e)) return [{ field: 'entry', code: 'not-object' }];
+
+  if (!isUuid(e.id)) issues.push({ field: 'id', code: 'bad-uuid' });
+  if (e.kind !== 'diaper' && e.kind !== 'feed' && e.kind !== 'sleep') {
+    issues.push({ field: 'kind', code: 'unknown-kind' });
+  }
+  if (e.schemaVersion !== SCHEMA_VERSION) issues.push({ field: 'schemaVersion', code: 'mismatch' });
+  if (!isUuid(e.createdBy)) issues.push({ field: 'createdBy', code: 'bad-uuid' });
+
+  const createdOk = isStoredTime(issues, 'createdAt', e.createdAt);
+  const updatedOk = isStoredTime(issues, 'updatedAt', e.updatedAt);
+  if (createdOk && updatedOk && (e.updatedAt as number) < (e.createdAt as number)) {
+    issues.push({ field: 'updatedAt', code: 'before-created' });
+  }
+
+  if (e.rev !== null && !(typeof e.rev === 'number' && Number.isInteger(e.rev) && e.rev > 0)) {
+    issues.push({ field: 'rev', code: 'bad-rev' });
+  }
+  if (!isFlag(e.deleted)) issues.push({ field: 'deleted', code: 'not-flag' });
+  if (!isFlag(e.running)) issues.push({ field: 'running', code: 'not-flag' });
+
+  // Times of the entry itself.
+  const startOk = checkTime(issues, 'start', e.start, ctx);
+  checkZone(issues, 'startZone', e.startZone);
+  if (e.end === null) {
+    if (e.endZone !== null) issues.push({ field: 'endZone', code: 'zone-without-end' });
+  } else {
+    const endOk = checkTime(issues, 'end', e.end, ctx);
+    if (startOk && endOk) {
+      if ((e.end as number) < (e.start as number)) {
+        issues.push({ field: 'end', code: 'before-start' });
+      } else if ((e.end as number) - (e.start as number) > MAX_INTERVAL_MS) {
+        issues.push({ field: 'end', code: 'too-long' });
+      }
+    }
+    if (e.endZone === null) issues.push({ field: 'endZone', code: 'missing' });
+    else checkZone(issues, 'endZone', e.endZone);
+  }
+
+  // Location and comment.
+  if (!isRec(e.location)) {
+    issues.push({ field: 'location', code: 'not-object' });
+  } else {
+    checkName(issues, 'location', e.location.name, PLACE_NAME_MAX);
+    const p = e.location.placeId;
+    if (!(p === null || p === 'home' || isUuid(p))) issues.push({ field: 'location', code: 'bad-place-id' });
+  }
+  if (typeof e.comment !== 'string') {
+    issues.push({ field: 'comment', code: 'not-string' });
+  } else if (e.comment !== e.comment.trim()) {
+    issues.push({ field: 'comment', code: 'not-trimmed' });
+  } else if (e.comment.length > COMMENT_MAX) {
+    issues.push({ field: 'comment', code: 'too-long' });
+  }
+
+  // Per kind.
+  const details = e.details;
+  switch (e.kind) {
+    case 'diaper': {
+      if (!isRec(details) || !(details.type === 'wet' || details.type === 'dirty' || details.type === 'both')) {
+        issues.push({ field: 'details.type', code: 'bad-value' });
+      }
+      if (e.end !== null) issues.push({ field: 'end', code: 'must-be-null' });
+      if (e.running !== 0) issues.push({ field: 'running', code: 'not-a-timer' });
+      break;
+    }
+    case 'sleep': {
+      validateSleep(issues, details);
+      validateTimerEnd(issues, e);
+      break;
+    }
+    case 'feed': {
+      if (!isRec(details) || (details.method !== 'breast' && details.method !== 'bottle')) {
+        issues.push({ field: 'details.method', code: 'bad-value' });
+      } else if (details.method === 'bottle') {
+        validateBottle(issues, details);
+        if (e.running !== 0) issues.push({ field: 'running', code: 'not-a-timer' });
+      } else {
+        validateBreast(issues, e, details, ctx);
+        validateTimerEnd(issues, e);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+
+  return issues;
+}
+
+function isStoredTime(issues: Issue[], field: string, v: unknown): boolean {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v)) {
+    issues.push({ field, code: 'not-integer' });
+    return false;
+  }
+  if (v < EARLIEST_TIME_MS) {
+    issues.push({ field, code: 'too-early' });
+    return false;
+  }
+  return true;
+}
+
+/** Timer kinds: running needs end null; not running needs an end. */
+function validateTimerEnd(issues: Issue[], e: Rec): void {
+  if (e.running === 1) {
+    if (e.end !== null) issues.push({ field: 'end', code: 'running-with-end' });
+  } else if (e.running === 0 && e.end === null) {
+    issues.push({ field: 'end', code: 'required' });
+  }
+}
+
+function validateSleep(issues: Issue[], details: unknown): void {
+  if (!isRec(details)) {
+    issues.push({ field: 'details', code: 'not-object' });
+    return;
+  }
+  if (details.type !== 'nap' && details.type !== 'night') issues.push({ field: 'details.type', code: 'bad-value' });
+  const r = details.rating;
+  if (r !== null && !(typeof r === 'number' && Number.isInteger(r) && r >= 1 && r <= 5)) {
+    issues.push({ field: 'details.rating', code: 'bad-value' });
+  }
+  const m = details.settleMinutes;
+  if (m !== null && !(typeof m === 'number' && Number.isInteger(m) && m >= 0 && m <= SETTLE_MAX_MINUTES)) {
+    issues.push({ field: 'details.settleMinutes', code: 'bad-value' });
+  }
+}
+
+function validateBottle(issues: Issue[], details: Rec): void {
+  if (details.milk !== 'breast_milk' && details.milk !== 'formula') {
+    issues.push({ field: 'details.milk', code: 'bad-value' });
+  }
+  const amount = details.amount;
+  if (!isRec(amount)) {
+    issues.push({ field: 'details.amount', code: 'required' });
+    return;
+  }
+  const unit = amount.unit;
+  if (unit !== 'oz' && unit !== 'ml') {
+    issues.push({ field: 'details.amount.unit', code: 'bad-value' });
+    return;
+  }
+  const v = amount.value;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > BOTTLE_MAX[unit]) {
+    issues.push({ field: 'details.amount.value', code: 'out-of-range' });
+  } else if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-7) {
+    issues.push({ field: 'details.amount.value', code: 'too-many-decimals' });
+  }
+}
+
+function validateBreast(issues: Issue[], e: Rec, details: Rec, ctx: ValidationContext): void {
+  const segs = details.segments;
+  if (!Array.isArray(segs) || segs.length < 1 || segs.length > SEGMENTS_MAX) {
+    issues.push({ field: 'details.segments', code: 'count' });
+    return;
+  }
+
+  let prevEnd: number | null = null; // end of the previous segment, when it is closed and valid
+  segs.forEach((raw: unknown, i: number) => {
+    const f = `details.segments[${i}]`;
+    if (!isRec(raw)) {
+      issues.push({ field: f, code: 'not-object' });
+      prevEnd = null;
+      return;
+    }
+    const isLast = i === segs.length - 1;
+    if (raw.side !== 'left' && raw.side !== 'right') issues.push({ field: `${f}.side`, code: 'bad-value' });
+
+    const startOk = checkTime(issues, `${f}.start`, raw.start, ctx);
+    checkZone(issues, `${f}.startZone`, raw.startZone);
+    let endOk = false;
+    if (raw.end === null) {
+      if (raw.endZone !== null) issues.push({ field: `${f}.endZone`, code: 'zone-without-end' });
+      if (!isLast) issues.push({ field: `${f}.end`, code: 'open-not-last' });
+    } else {
+      endOk = checkTime(issues, `${f}.end`, raw.end, ctx);
+      if (startOk && endOk && (raw.end as number) < (raw.start as number)) {
+        issues.push({ field: `${f}.end`, code: 'before-start' });
+      }
+      if (raw.endZone === null) issues.push({ field: `${f}.endZone`, code: 'missing' });
+      else checkZone(issues, `${f}.endZone`, raw.endZone);
+    }
+
+    // Order and overlap against the previous segment.
+    if (startOk && prevEnd !== null && (raw.start as number) < prevEnd) {
+      issues.push({ field: `${f}.start`, code: 'overlap' });
+    }
+    prevEnd = endOk ? (raw.end as number) : null;
+  });
+
+  const first = segs[0] as unknown;
+  const last = segs[segs.length - 1] as unknown;
+  if (!isRec(first) || !isRec(last)) return;
+
+  // Running <=> the last segment is open.
+  if (e.running === 1 && last.end !== null) issues.push({ field: 'details.segments', code: 'running-but-closed' });
+  if (e.running === 0 && last.end === null) issues.push({ field: 'details.segments', code: 'open-but-stopped' });
+
+  // The entry mirrors the first and last segment (2.4.1 rule 6).
+  if (e.start !== first.start) issues.push({ field: 'start', code: 'mirror-mismatch' });
+  if (e.startZone !== first.startZone) issues.push({ field: 'startZone', code: 'mirror-mismatch' });
+  if (e.end !== last.end) issues.push({ field: 'end', code: 'mirror-mismatch' });
+  if (e.endZone !== last.endZone) issues.push({ field: 'endZone', code: 'mirror-mismatch' });
+}
+
+export function validatePlace(place: PlaceRecord | Omit<PlaceRecord, 'dirty' | 'localSeq'>, ctx: ValidationContext): Issue[] {
+  void ctx;
+  const p = place as unknown as Rec;
+  const issues: Issue[] = [];
+  if (!isRec(p)) return [{ field: 'place', code: 'not-object' }];
+  if (!(p.id === 'home' || isUuid(p.id))) issues.push({ field: 'id', code: 'bad-id' });
+  checkName(issues, 'name', p.name, PLACE_NAME_MAX);
+  if (p.schemaVersion !== SCHEMA_VERSION) issues.push({ field: 'schemaVersion', code: 'mismatch' });
+  if (!isUuid(p.createdBy)) issues.push({ field: 'createdBy', code: 'bad-uuid' });
+  const createdOk = isStoredTime(issues, 'createdAt', p.createdAt);
+  const updatedOk = isStoredTime(issues, 'updatedAt', p.updatedAt);
+  if (createdOk && updatedOk && (p.updatedAt as number) < (p.createdAt as number)) {
+    issues.push({ field: 'updatedAt', code: 'before-created' });
+  }
+  if (p.rev !== null && !(typeof p.rev === 'number' && Number.isInteger(p.rev) && p.rev > 0)) {
+    issues.push({ field: 'rev', code: 'bad-rev' });
+  }
+  if (!isFlag(p.deleted)) issues.push({ field: 'deleted', code: 'not-flag' });
+  return issues;
+}

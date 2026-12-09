@@ -1,0 +1,1141 @@
+# Design: sync-ready data model and local storage (Phase 1, task 1)
+
+- Date: 2026-12-09
+- Status: accepted; revised 2026-12-09 with the product owner's answers
+  (section 11). Main change: a breast feed is one entry with side segments.
+- Scope: entry shapes for diaper, feed (breast, bottle) and sleep; time
+  representation; IndexedDB storage via Dexie; settings storage; schema
+  versioning; repository API; tooling and folder layout.
+- Out of scope here: UI and UI framework, service worker, export/import screen
+  and CSV column details, unit conversion UI, anything from Phase 2+ beyond
+  reserving the shape. Solids (rest of F-01, F-18) is Phase 3.
+- Decisions: ADR 0002 to 0011 in `docs/decisions/` (all accepted).
+
+Requirement IDs appear in brackets on each design element, e.g. [D-10].
+
+---
+
+## 1. Overview
+
+```
+ UI (framework TBD)                       pure, no I/O                 storage
+ ───────────────────        ─────────────────────────────────      ─────────────
+ screens, timers ──calls──▶ repo/entries.ts ──uses──▶ domain/validate.ts
+                            repo/settings.ts          domain/summary.ts
+                            repo/undo.ts              time/zones.ts, time/days.ts
+                                 │
+                                 └──Dexie transactions──▶ db/schema.ts ──▶ IndexedDB
+                                                          db/migrations/*
+ Injected dependencies (repo/deps.ts): now(), zone(), uuid(), deviceId
+```
+
+Rules for the layers:
+
+- UI framework, boot sequence and service worker: see
+  `docs/design/pwa-shell.md` (issue #4, ADRs 0012–0018, proposed).
+- Only `src/repo/*` and `src/db/*` touch Dexie. UI never calls Dexie directly
+  except to wrap repository reads in `liveQuery` for live updates [S-13].
+- `src/domain/*` and `src/time/*` are pure functions: no Dexie, no clock, no
+  host time zone. Everything they need (now, zones) is passed in. This is what
+  makes TZ-02 and TZ-04 unit-testable [D-10, D-11].
+- No module makes a network call [P-09]. Phase 2 adds `src/sync/*`, which talks
+  to the repository's reserved sync hooks (section 6.4), not to Dexie.
+
+---
+
+## 2. Data shapes
+
+### 2.1 Scalar conventions [D-03, D-10, ADR 0007, ADR 0009]
+
+```ts
+type UtcMs    = number;   // integer ms since 1970-01-01T00:00:00Z; Number.isSafeInteger
+type IanaZone = string;   // e.g. 'America/New_York'; must be accepted by Intl.DateTimeFormat
+type DayKey   = string;   // 'YYYY-MM-DD', a calendar day in the HOME zone
+type Flag     = 0 | 1;    // IndexedDB cannot index booleans, so every flag is 0/1
+type Uuid     = string;   // lowercase RFC 4122 v4, from crypto.randomUUID()
+```
+
+### 2.2 Entry (synced shape) [D-03, D-04, D-05, D-10, F-08, F-09, F-16]
+
+This is the shape that is exported (D-09) and, in Phase 2, sent to and from the
+server. Field order here is the canonical order for exports.
+
+```ts
+type EntryKind = 'diaper' | 'feed' | 'sleep';          // Phase 1 only
+
+interface LocationRef {                                 // [F-16, F-19]
+  placeId: 'home' | Uuid | null;  // saved place id; null = typed, not saved
+  name: string;                   // snapshot of the name at logging time, 1–80 chars
+}
+
+interface EntryCommon {
+  id: Uuid;                 // made on the phone [D-03]
+  kind: EntryKind;
+  schemaVersion: number;    // shape version this record conforms to [N-07]
+  createdBy: Uuid;          // deviceId of the phone that created it [D-03, F-09]
+  createdAt: UtcMs;         // phone clock at creation; display only [D-03]
+  updatedAt: UtcMs;         // phone clock at last local write; display only, never
+                            // used to order or resolve conflicts [D-03, D-04]
+  rev: number | null;       // server revision; null until synced; Phase 1 never
+                            // changes it [D-04]
+  deleted: Flag;            // 1 = tombstone; records are never hard-deleted [D-05]
+  start: UtcMs;             // event time (point) or start (interval) [D-10, F-06]
+  startZone: IanaZone;      // zone of the phone when start was recorded [D-10]
+  end: UtcMs | null;        // see kind rules, 2.4 [D-10]
+  endZone: IanaZone | null; // zone of the phone when end was recorded; null iff end null
+  running: Flag;            // 1 = timer running: end is null and elapsed = now − start [F-04]
+  location: LocationRef;    // default Home or the temporary default [F-16, F-19]
+  comment: string;          // '' when none; trimmed; ≤ 1000 chars [F-08]
+}
+
+interface DiaperEntry extends EntryCommon {             // [F-03]
+  kind: 'diaper';
+  details: { type: 'wet' | 'dirty' | 'both' };
+}
+
+interface FeedEntry extends EntryCommon {               // [F-01 minus solids]
+  kind: 'feed';
+  details: BreastFeed | BottleFeed;
+}
+interface BreastFeed {                                  // one feed = one entry [ADR 0011]
+  method: 'breast';
+  segments: BreastSegment[];      // ordered by time; ≥ 1; see 2.4.1
+}
+interface BreastSegment {                               // one stretch on one side
+  side: 'left' | 'right';
+  start: UtcMs;
+  startZone: IanaZone;            // zone of the phone when this side started [D-10]
+  end: UtcMs | null;              // null only for the last segment of a running feed
+  endZone: IanaZone | null;       // null iff end null
+}
+interface BottleFeed {
+  method: 'bottle';
+  milk: 'breast_milk' | 'formula';
+  amount: { value: number; unit: 'oz' | 'ml' };         // as entered [F-13, ADR 0008]
+}
+
+interface SleepEntry extends EntryCommon {              // [F-02, F-15, F-17]
+  kind: 'sleep';
+  details: {
+    type: 'nap' | 'night';
+    rating: 1 | 2 | 3 | 4 | 5 | null;   // put-down rating; null = not rated [F-15]
+    settleMinutes: number | null;       // time to put down, whole minutes [F-17]
+  };
+}
+
+type Entry = DiaperEntry | FeedEntry | SleepEntry;
+```
+
+### 2.3 Stored record (Entry + local-only state) [D-07, ADR 0009]
+
+```ts
+interface LocalState {
+  dirty: Flag;       // 1 = changed locally since the last server ack (always 1 in Phase 1)
+  localSeq: number;  // +1 on every local write to this record; Phase 2 ack guard
+}
+type EntryRecord = Entry & LocalState;
+```
+
+`dirty` and `localSeq` are never part of an export's entry data and are never
+sent to the server as data.
+
+### 2.4 Kind rules: point vs interval [F-01, F-02, F-03, F-04, D-10]
+
+| Kind / subtype | Shape | `end` / `endZone` | `running` allowed | Timer [F-04] |
+| --- | --- | --- | --- | --- |
+| diaper | point | always null | never (0) | no |
+| feed, `breast` | interval made of side segments (2.4.1); entry `start`/`end` mirror the first/last segment | required when `running = 0`; null when running | yes | yes, with side switching |
+| feed, `bottle` | point with optional end | optional (null = no end recorded) | never (0) (Q2, resolved) | no |
+| sleep | interval | required when `running = 0`; null when running | yes | yes |
+
+Derived values (computed, never stored):
+
+```ts
+effectiveEnd(e, now) = e.running ? now : (e.end ?? e.start)
+durationMs(e, now)   = effectiveEnd(e, now) − e.start      // pure UTC subtraction [D-10]
+isPoint(e)           = e.running === 0 && (e.end === null || e.end === e.start)
+```
+
+At most one running entry per kind (`sleep`, `feed`) at a time on one phone.
+Starting a second is a `ConflictError`; the UI offers to stop the first.
+
+#### 2.4.1 Breast-feed segments [F-01, F-04, F-05, D-10, ADR 0011]
+
+One breast feed is one entry, however many times it switches sides (Q1,
+resolved). `details.segments` is the ordered list of stretches on one side.
+
+Invariants (checked by validation, 5.1):
+
+1. At least one segment; at most `SEGMENTS_MAX` (20, a typo guard).
+2. Each `side` is `left` or `right`. Two segments in a row may be on the same
+   side (e.g. a pause, then the same side again).
+3. Each segment: `start ≤ end` when `end` is set; `endZone` null iff `end` null.
+4. In order, no overlap: `segments[i].end ≤ segments[i+1].start`. Gaps are
+   allowed (burping, a pause).
+5. Only the last segment may be open (`end = null`), and only while the entry
+   is running. Running ⇔ last segment open.
+6. The entry mirrors the segments: `start`/`startZone` = first segment's,
+   `end`/`endZone` = last segment's (both null while running). The repository
+   derives these; validation rejects a mismatch. This keeps the `start`,
+   `[kind+start]` and `running` indexes and every day query unchanged.
+7. The whole feed still obeys `end − start ≤ MAX_INTERVAL_MS`.
+
+Running feed and side switching [F-04]: `startBreastFeed(side)` saves the entry
+with one open segment. `switchSide(id)` closes the open segment at `now()` with
+`endZone = zone()` and opens a segment on the other side starting at the same
+instant with `startZone = zone()`. `stopTimer(id)` closes the open segment and
+the entry. Each step is a committed write, so the current side and every
+switch survive an app close; elapsed times are recomputed from UTC on reopen.
+
+Derived values (pure, `src/domain/time-rules.ts`):
+
+```ts
+segmentMs(s, now)    = (s.end ?? now) − s.start
+sideMs(e, side, now) = Σ segmentMs(s, now) for s in e.details.segments where s.side === side
+feedingMs(e, now)    = Σ segmentMs(s, now) over all segments    // excludes gaps
+durationMs(e, now)   = effectiveEnd(e, now) − e.start            // includes gaps (as above)
+currentSide(e)       = e.running ? last segment's side : null
+```
+
+Example: left 9:00–9:12 PM, pause, right 9:15–9:25 PM. Entry 9:00–9:25 PM;
+`durationMs` 25 min, `feedingMs` 22 min, `sideMs(left)` 12 min,
+`sideMs(right)` 10 min; it counts as one feed and "time since last feed"
+starts at 9:00 PM. If a feed crosses home midnight, per-day side time is the
+overlap of each segment with the day (`overlapMs`); the feed is counted on the
+day of its start.
+
+### 2.5 Settings and meta [F-09, F-13, F-16, F-19, D-11]
+
+Two stores, split by whether the value is shared by both phones:
+
+**`deviceMeta`** (this phone only, never synced):
+
+```ts
+type DeviceMeta =
+  | { key: 'deviceId';  value: Uuid }               // made once on first open [D-03, F-09]
+  | { key: 'units';     value: 'us' | 'metric' }    // default 'us' [F-13] (see Q7)
+  | { key: 'persisted'; value: boolean };           // result of navigator.storage.persist() [D-07]
+// Reserved for Phase 2 (not written in Phase 1): 'lastPulledRev', 'deviceToken', 'lastSyncAt'
+```
+
+**`sharedSettings`** (synced in Phase 2; one last-writer-wins register per key):
+
+```ts
+interface SharedSetting<K extends string, V> {
+  key: K;
+  value: V;
+  schemaVersion: number;
+  updatedAt: UtcMs;      // display only
+  rev: number | null;
+  dirty: Flag;
+  localSeq: number;
+}
+// Keys:
+//   'homeZone'           → IanaZone, default 'America/New_York'           [D-11]
+//   'tempLocation'       → LocationRef | null, default null (Home applies) [F-19]
+//   'parentName:<uuid>'  → string, display name for a deviceId           [F-09]
+```
+
+**`places`** (saved places, synced) [F-16, F-19]:
+
+```ts
+interface PlaceRecord {
+  id: 'home' | Uuid;     // Home has the fixed id 'home' so both phones agree
+  name: string;          // 1–80 chars
+  schemaVersion: number;
+  createdBy: Uuid; createdAt: UtcMs; updatedAt: UtcMs;
+  rev: number | null; deleted: Flag; dirty: Flag; localSeq: number;
+}
+```
+
+Home is seeded on first open (`{ id: 'home', name: 'Home' }`) and cannot be
+deleted. Renaming a place does not rewrite old entries; entries keep the name
+snapshot, and `placeId` keeps the link (S-16 later groups by `placeId`,
+Home vs away = `placeId === 'home'`).
+
+Default location for a new entry [F-16, F-19]:
+`tempLocation ?? { placeId: 'home', name: <current name of place 'home'> }`.
+The temporary default has no expiry: it stays across restarts and midnight
+until cleared.
+
+---
+
+## 3. Time handling [D-10, D-11, ADR 0006, ADR 0007]
+
+### 3.1 Rules
+
+1. Every instant is stored as UTC epoch ms. Durations are UTC subtraction,
+   nothing else.
+2. Each endpoint stores the IANA zone of the phone at the moment it was
+   recorded: `startZone` when the entry is created or a timer started;
+   `endZone` when the timer is stopped (TZ-02) or the end first set. Breast-feed
+   segments do the same per segment endpoint: a side switch after a zone
+   change records the new zone on both the closed and the new segment [F-01].
+3. The device zone is read fresh at each write via the injected `zone()`
+   dependency (default `Intl.DateTimeFormat().resolvedOptions().timeZone`). It
+   is never cached by the app.
+4. Editing a time keeps that endpoint's zone. A wall time typed into an editor
+   is interpreted in the zone of the endpoint being edited; for a new entry, in
+   the device zone (Q6, resolved). Adding an end where there was none (bottle)
+   uses `startZone` for `endZone`. An edited segment keeps its zones; a segment
+   added by an edit takes the entry's `startZone`.
+5. Home zone (`sharedSettings.homeZone`) is applied only at read time: timeline
+   day, today totals, display. Nothing stored depends on it, so changing it
+   re-buckets everything at once [D-11].
+6. Day membership in the home zone:
+   - point entry: the day containing `start`;
+   - interval entry (including running, with end = now): every day it overlaps;
+   - counts (feeds, diapers) and bottle volume: the day of `start`; a breast
+     feed with several segments is one feed;
+   - durations (sleep totals, per-side feeding time): split at home-zone
+     midnights; the parts sum to the whole duration, so there is no gap or
+     overlap (TZ-04). Q4, resolved: split.
+7. Display: times show in the home zone. An endpoint also shows its own local
+   time when the UTC offset of its zone at that instant differs from the home
+   zone's offset at that instant [D-11]. (Zones with the same offset, e.g.
+   America/Detroit vs America/New_York, show no second time.)
+8. Typed local time to UTC (`fromLocal`) uses "compatible" disambiguation: a
+   time inside a spring-forward gap moves forward by the gap length; a time
+   inside a fall-back overlap resolves to the earlier instant.
+9. No code may use the host's implicit local time zone. CI runs the unit suite
+   with `TZ=UTC` and with `TZ=Asia/Kolkata` (+05:30) to catch it.
+
+### 3.2 Module boundary and signatures
+
+```ts
+// src/time/zones.ts — Intl wrappers; pure except deviceZone()
+export function deviceZone(): IanaZone;                       // default zone() dependency
+export function isValidZone(zone: string): boolean;
+export function offsetMinutes(instant: UtcMs, zone: IanaZone): number;  // e.g. −300 for EST
+export interface LocalParts { year: number; month: number; day: number;   // month 1–12
+                              hour: number; minute: number; second: number; weekday: number }
+export function toLocalParts(instant: UtcMs, zone: IanaZone): LocalParts;
+export function fromLocal(p: Omit<LocalParts, 'weekday'|'second'> & { second?: number },
+                          zone: IanaZone): UtcMs;            // rule 8
+
+// src/time/days.ts — home-zone calendar days; pure
+export function dayKeyOf(instant: UtcMs, homeZone: IanaZone): DayKey;
+export interface Bounds { start: UtcMs; end: UtcMs }          // half-open [start, end)
+export function dayBounds(day: DayKey, homeZone: IanaZone): Bounds;
+  // start = first instant of the day: local 00:00, or the first instant after a
+  // gap if 00:00 does not exist in that zone on that day
+export function addDays(day: DayKey, n: number): DayKey;     // calendar arithmetic, zone-free
+export function overlapMs(a: Bounds, b: Bounds): number;
+export function splitByDay(interval: Bounds, homeZone: IanaZone):
+  Array<{ day: DayKey; start: UtcMs; end: UtcMs }>;          // parts sum to interval length
+
+// src/time/format.ts — display helpers; pure
+export function formatClock(instant: UtcMs, zone: IanaZone): string;     // '9:00 PM'
+export function zoneAbbrev(instant: UtcMs, zone: IanaZone): string;      // 'EST', 'CST'
+export function needsLocalTime(instant: UtcMs, zone: IanaZone, homeZone: IanaZone): boolean; // rule 7
+
+// src/domain/time-rules.ts — entry-level derived time; pure
+export function effectiveEnd(e: Entry, now: UtcMs): UtcMs;
+export function durationMs(e: Entry, now: UtcMs): number;
+export function overlapsDay(e: Entry, day: Bounds, now: UtcMs): boolean;
+export function segmentMs(s: BreastSegment, now: UtcMs): number;          // 2.4.1
+export function sideMs(e: FeedEntry, side: 'left' | 'right', now: UtcMs): number;
+export function feedingMs(e: FeedEntry, now: UtcMs): number;              // excludes gaps
+export function currentSide(e: FeedEntry): 'left' | 'right' | null;
+```
+
+### 3.3 Worked example: TZ-02 (travel during a timer)
+
+Home zone `America/New_York`. Fake clock and fake zone injected into the
+repository.
+
+| Step | Clock (UTC) | `zone()` | Action | Stored |
+| --- | --- | --- | --- | --- |
+| 1 | 2027-01-15T02:00:00Z (`Date.UTC(2027,0,15,2,0)`) | America/New_York | `startSleep({type:'night', rating:null, settleMinutes:null})` | start = 02:00Z, startZone = America/New_York, end = null, running = 1 |
+| 2 | 2027-01-15T03:00:00Z | America/Chicago | (phone changes zone; nothing written) | unchanged; elapsed shown = 1 h |
+| 3 | 2027-01-15T04:00:00Z | America/Chicago | `stopTimer(id)` | end = 04:00Z, endZone = America/Chicago, running = 0 |
+
+Expected:
+
+- `durationMs = 7_200_000` (2 h).
+- Start shows "9:00 PM" in its own zone (EST). End shows "10:00 PM" in its own
+  zone (CST).
+- Timeline (home zone, Eastern): 9:00 PM – 11:00 PM on day `2027-01-14`; the
+  end also shows local "10:00 PM CST" because offsets differ (−360 vs −300).
+- `listByDay('2027-01-14')` contains the entry; `listByDay('2027-01-15')` does
+  not.
+
+Variant across home midnight: start 2027-01-15T04:30Z (11:30 PM EST, Jan 14),
+switch to Chicago, stop 2027-01-15T06:30Z (1:30 AM EST = 12:30 AM CST, Jan 15).
+Duration 2 h; `splitByDay` gives 30 min on `2027-01-14` and 90 min on
+`2027-01-15`; the entry is listed on both days.
+
+Breast-feed variant: `startBreastFeed('left')` at 2027-01-15T02:00Z in New
+York; the phone switches to Chicago; `switchSide(id)` at 02:10Z; `stopTimer(id)`
+at 02:25Z. Segments: left 02:00Z–02:10Z (startZone New York, endZone Chicago),
+right 02:10Z–02:25Z (both zones Chicago). Entry startZone New York, endZone
+Chicago; `sideMs` left 10 min, right 15 min; `durationMs` 25 min.
+
+Point variant: a diaper logged in Chicago at 2027-01-15T05:30Z (11:30 PM CST on
+Jan 14) belongs to home day `2027-01-15` and shows "12:30 AM" with local
+"11:30 PM CST".
+
+### 3.4 Worked example: TZ-04 (daylight saving nights)
+
+Home zone `America/New_York`. 2027 US DST: spring forward Sunday 14 March
+(02:00 EST → 03:00 EDT); fall back Sunday 7 November (02:00 EDT → 01:00 EST).
+
+Day bounds:
+
+| Day | `dayBounds(...).start` | `.end` | Length |
+| --- | --- | --- | --- |
+| 2027-03-13 | 2027-03-13T05:00Z | 2027-03-14T05:00Z | 24 h |
+| 2027-03-14 | 2027-03-14T05:00Z | 2027-03-15T04:00Z | 23 h |
+| 2027-11-06 | 2027-11-06T04:00Z | 2027-11-07T04:00Z | 24 h |
+| 2027-11-07 | 2027-11-07T04:00Z | 2027-11-08T05:00Z | 25 h |
+
+Spring night: 10:00 PM 13 Mar (EST) to 6:00 AM 14 Mar (EDT)
+= 2027-03-14T03:00Z to 2027-03-14T10:00Z.
+
+- `durationMs = 25_200_000` (7 h).
+- `splitByDay`: `2027-03-13` → 2 h (03:00Z–05:00Z); `2027-03-14` → 5 h
+  (05:00Z–10:00Z); sum 7 h.
+- Display: "10:00 PM" – "6:00 AM".
+
+Fall night: 10:00 PM 6 Nov (EDT) to 6:00 AM 7 Nov (EST)
+= 2027-11-07T02:00Z to 2027-11-07T11:00Z.
+
+- `durationMs = 32_400_000` (9 h).
+- `splitByDay`: `2027-11-06` → 2 h (02:00Z–04:00Z); `2027-11-07` → 7 h
+  (04:00Z–11:00Z); sum 9 h.
+
+Typed-time edge cases (`fromLocal`, zone New York):
+
+| Typed local time | Situation | Result (UTC) |
+| --- | --- | --- |
+| 2027-03-14 02:30 | in the spring gap | 2027-03-14T07:30Z (shown as 3:30 AM EDT) |
+| 2027-11-07 01:30 | in the fall overlap | 2027-11-07T05:30Z (the earlier, EDT one) |
+| 2027-11-07 01:30 EST (second occurrence) | via an instant, not a typed time | 2027-11-07T06:30Z; sorts after the EDT 1:30 |
+
+"No gap or overlap": for every day of 2027, `dayBounds(d).end ===
+dayBounds(addDays(d, 1)).start`, and day lengths are 24 h except 23 h on
+14 March and 25 h on 7 November.
+
+Both cases should be run twice: as pure tests on `src/time/*` and as
+repository tests (start/stop a timer with a fake clock and zone, then
+`listByDay` and `summarizeDay`).
+
+---
+
+## 4. Storage (Dexie / IndexedDB)
+
+### 4.1 Database and tables [D-01, D-07, ADR 0008]
+
+Database name `baby-tracker` (tests pass their own name and factory).
+
+```ts
+// src/db/schema.ts
+export const SCHEMA_VERSION = 1;
+
+db.version(1).stores({
+  entries:        'id, start, [kind+start], running, dirty',
+  places:         'id, dirty',
+  sharedSettings: 'key, dirty',
+  deviceMeta:     'key',
+});
+```
+
+Only indexed fields appear in the store strings; all other fields are stored
+as-is.
+
+| Index | Used by | Requirement |
+| --- | --- | --- |
+| `id` (primary) | get, update, delete, import merge | D-03, F-07 |
+| `start` | day timeline: range `[dayStart − MAX_INTERVAL_MS, dayEnd)` | F-11, S-13, D-11 |
+| `[kind+start]` | latest of a kind (reverse, first not deleted) | F-05 |
+| `running` | running timers of any age | F-04 |
+| `dirty` | pending changes (count now, push list in Phase 2) | D-06, D-07 |
+
+### 4.2 Queries
+
+```
+listByDay(day, homeZone):
+  b = dayBounds(day, homeZone)
+  A = entries.where('start').between(b.start − MAX_INTERVAL_MS, b.end, incl, excl)
+  B = entries.where('running').equals(1)            // timers started any time ago
+  result = (A ∪ B by id)
+           .filter(deleted === 0)
+           .filter(point ? b.start ≤ start < b.end
+                         : start < b.end && effectiveEnd(e, now) > b.start)
+           .sort(start, then createdAt, then id)     // stable order
+latestByKind(kind):
+  entries.where('[kind+start]').between([kind, MIN], [kind, MAX]).reverse()
+         .filter(deleted === 0).first()
+listRunning():
+  entries.where('running').equals(1).filter(deleted === 0)
+countPending():
+  sum over entries, places, sharedSettings of where('dirty').equals(1).count()
+```
+
+`MAX_INTERVAL_MS = 24 h` is a validation rule (an interval longer than that
+cannot be saved; see Q5), so the widened range finds every completed interval
+that overlaps the day. Running timers are found by the `running` index
+whatever their age.
+
+Today totals are not a query: `summarizeDay` (5.3) runs on the result of
+`listByDay(today)`.
+
+### 4.3 Opening the database [D-07, N-07]
+
+```ts
+// src/db/open.ts
+export function openDb(opts?: {
+  name?: string;                                 // default 'baby-tracker'
+  indexedDB?: IDBFactory; IDBKeyRange?: typeof IDBKeyRange;   // tests inject fake-indexeddb
+}): Promise<AppDb>;
+```
+
+On open: Dexie runs any pending upgrades; seed `deviceId`, place `home` and
+`homeZone` if missing (in one transaction, idempotent); call
+`navigator.storage.persist()` once when available and store the result in
+`deviceMeta.persisted` [D-07]. (Proposed in `pwa-shell.md` §9.3: an additive
+`awaitPersistence` option so the app shell does not wait for this answer.) On a `versionchange` event (a newer app version
+opened in another tab) close the db and reload.
+
+### 4.4 Size estimate [N-10]
+
+One entry is about 350–450 bytes of structured data (a breast feed adds
+about 120 bytes per side segment); with four secondary
+indexes, budget about 1 KB per entry in IndexedDB. Two years of synthetic data
+(~15,000 events, S-08) ≈ 15 MB, well under 100 MB. Tombstones are kept forever
+(D-05) and are included in that count.
+
+---
+
+## 5. Domain rules (pure)
+
+### 5.1 Validation [F-01, F-02, F-03, F-06, F-08, F-15, F-16, F-17, D-03, D-10]
+
+`validateEntry(e: Entry, ctx: { now: UtcMs; mode: 'user' | 'import' }): Issue[]`
+returns a list of `{ field, code }` issues; empty means valid. `mode: 'import'`
+(and Phase 2 remote records) skips the "not in the future" checks, since the
+other phone's clock may be ahead (SYNC-06).
+
+Constants live in `src/domain/limits.ts`:
+
+```ts
+EARLIEST_TIME_MS     = Date.UTC(2020, 0, 1)  // catches seconds-vs-ms and zero bugs
+FUTURE_TOLERANCE_MS  = 5 * 60_000            // user input may be at most 5 min ahead
+MAX_INTERVAL_MS      = 24 * 3_600_000        // Q5 (resolved)
+COMMENT_MAX          = 1000
+PLACE_NAME_MAX       = 80
+BOTTLE_MAX           = { oz: 32, ml: 1000 }  // typo guard; Q13 (resolved)
+SETTLE_MAX_MINUTES   = 240                   // typo guard; Q13 (resolved)
+SEGMENTS_MAX         = 20                    // breast-feed side segments; typo guard
+```
+
+Common rules:
+
+| Field | Rule |
+| --- | --- |
+| `id` | lowercase UUID v4 pattern |
+| `kind` | one of `diaper`, `feed`, `sleep` (anything else, including Phase 3 kinds, is rejected in Phase 1) |
+| `schemaVersion` | equals `SCHEMA_VERSION` after migration |
+| `createdBy` | UUID |
+| `createdAt`, `updatedAt` | safe integers ≥ `EARLIEST_TIME_MS`; `updatedAt ≥ createdAt` |
+| `rev` | null or a positive integer |
+| `deleted`, `running` | 0 or 1 |
+| `start` | safe integer ≥ `EARLIEST_TIME_MS`; in user mode ≤ now + `FUTURE_TOLERANCE_MS` |
+| `startZone` | `isValidZone` |
+| `end` | null, or safe integer with `start ≤ end`, `end − start ≤ MAX_INTERVAL_MS`; in user mode ≤ now + tolerance |
+| `endZone` | null exactly when `end` is null; else `isValidZone` |
+| `running` | 1 only for timer kinds (2.4), and then `end` must be null |
+| `location` | name trimmed, 1–80 chars; `placeId` is `'home'`, a UUID, or null |
+| `comment` | string, trimmed, ≤ 1000 chars |
+
+Per-kind rules:
+
+| Kind | Rules |
+| --- | --- |
+| diaper | `details.type` ∈ wet, dirty, both; `end` null; `running` 0 |
+| feed / breast | `segments` is an array of 1–`SEGMENTS_MAX` items; each `side` ∈ left, right; each segment's `start`/`end` follow the same time rules as the entry's (safe integers, ≥ `EARLIEST_TIME_MS`, not in the future in user mode, `start ≤ end`) and its zones are valid with `endZone` null iff `end` null; segments in order with no overlap (`seg[i].end ≤ seg[i+1].start`, gaps allowed); only the last segment may be open, and it is open iff `running = 1`; entry `start`/`startZone` equal the first segment's and `end`/`endZone` equal the last segment's; not running ⇒ `end` required (2.4.1) |
+| feed / bottle | `milk` ∈ breast_milk, formula; `amount.unit` ∈ oz, ml; `amount.value` finite, > 0, ≤ `BOTTLE_MAX[unit]`, at most 2 decimals; `running` 0; `end` optional |
+| sleep | `type` ∈ nap, night; `rating` null or integer 1–5; `settleMinutes` null or integer 0–240; not running ⇒ `end` required |
+| feed (any) | `details.method` ∈ breast, bottle (solids rejected in Phase 1) |
+
+The rating prompt for night sleep (F-15) is UI; the data rule is only that the
+rating is optional for both types and editable at any time, including while
+the timer runs.
+
+### 5.2 Time since last [F-05]
+
+```ts
+// src/domain/summary.ts
+timeSinceLast(latest: Entry | undefined, now: UtcMs):
+  | null                                        // no entry of that kind
+  | { state: 'running'; since: UtcMs }          // timer running since `since`
+  | { state: 'ago'; since: UtcMs; ms: number }  // ms = now − since
+```
+
+Anchor (`since`) per kind (Q3, resolved): feed → entry `start`, which for a
+breast feed is the start of its first segment (side switches never reset it;
+a running breast feed shows `state: 'running'` since that start, and the UI can
+show `currentSide`); bottle → its `start`; sleep → `end` (time awake), or
+running; diaper → `start`. Deleted entries never count (`latestByKind` skips
+them).
+
+### 5.3 Today totals [S-13]
+
+```ts
+summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'us' | 'metric'): {
+  sleepMs: number;            // Σ overlap of each sleep with the day, running up to now
+  napSleepMs: number; nightSleepMs: number;
+  feedCount: number;          // feed entries whose start is in the day; one entry = one feed,
+                              // however many side segments it has (Q1)
+  bottleVolume: { value: number; unit: 'oz' | 'ml' };  // bottles started in the day, in display unit
+  breastMs: { left: number; right: number };  // Σ overlap of each segment with the day, open segment up to now
+  diapers: { total: number; wet: number; dirty: number };  // 'both' counts in wet and dirty (Q14)
+}
+```
+
+`breastMs` is cheap to provide and makes per-side time testable now; whether
+the home screen shows it is a UI choice.
+
+Time outside (also on the S-13 card list) needs outings, which are Phase 3; the
+card is hidden in Phase 1 (Q8, resolved).
+
+### 5.4 Units [F-13]
+
+`src/domain/units.ts`: `ozToMl`, `mlToOz` (1 oz = 29.5735295625 ml), returning
+unrounded numbers; rounding to 2 decimals happens only when displaying. Weight
+and temperature conversions come with Phase 3 kinds.
+
+---
+
+## 6. Repository API (the UI's boundary)
+
+### 6.1 Dependencies [D-03, D-10]
+
+```ts
+// src/repo/deps.ts
+interface Deps {
+  now(): UtcMs;            // default Date.now
+  zone(): IanaZone;        // default deviceZone()
+  uuid(): Uuid;            // default crypto.randomUUID() (ADR 0005)
+  deviceId: Uuid;          // loaded from deviceMeta at startup
+}
+createEntryRepository(db: AppDb, deps: Deps): EntryRepository;
+createSettingsRepository(db: AppDb, deps: Deps): SettingsRepository;
+```
+
+### 6.2 Entries
+
+```ts
+// Input form of a segment: zones may be omitted and are filled by the repository.
+type SegmentInput = Omit<BreastSegment, 'startZone' | 'endZone'>
+                  & { startZone?: IanaZone; endZone?: IanaZone | null };
+type DetailsInput =
+  | DiaperEntry['details'] | SleepEntry['details'] | BottleFeed
+  | { method: 'breast'; segments: SegmentInput[] };
+
+interface NewEntryInput {
+  kind: EntryKind;
+  details: DetailsInput;
+  start?: UtcMs;                  // default now() [F-06]; must be omitted for breast feeds
+  end?: UtcMs | null;             // default null; must be omitted for breast feeds
+  location?: LocationRef;         // default tempLocation ?? Home [F-16, F-19]
+  comment?: string;               // default '' [F-08]
+}
+type EntryPatch = Partial<{
+  start: UtcMs; end: UtcMs | null;  // not for breast feeds (edit segments instead)
+  location: LocationRef; comment: string;
+  details: DetailsInput;          // replaced whole; must match the entry's kind
+}>;
+type TimerInput = { location?: LocationRef; comment?: string };
+interface UndoToken { id: Uuid; before: Entry | null }   // null = the action was a create
+interface WriteResult { entry: Entry; undo: UndoToken }
+
+interface EntryRepository {
+  // writes — each one: one Dexie rw transaction, updatedAt = now(), dirty = 1,
+  // localSeq + 1, full validation; throws ValidationError | NotFoundError | ConflictError
+  create(input: NewEntryInput): Promise<WriteResult>;                       // F-01–03, F-06
+  update(id: Uuid, patch: EntryPatch): Promise<WriteResult>;               // F-07
+  softDelete(id: Uuid): Promise<WriteResult>;                              // F-07, D-05
+  restore(id: Uuid): Promise<WriteResult>;                                 // N-09 (undo delete)
+  startSleep(details: SleepEntry['details'], input?: TimerInput): Promise<WriteResult>;   // F-02, F-04
+  startBreastFeed(side: 'left' | 'right', input?: TimerInput): Promise<WriteResult>;     // F-01, F-04
+  switchSide(id: Uuid, at?: UtcMs): Promise<WriteResult>;                  // F-01, F-04; at default now()
+  stopTimer(id: Uuid, at?: UtcMs): Promise<WriteResult>;                   // F-04; sleep or breast feed
+  undoLast(): Promise<WriteResult | null>;                                 // N-09
+
+  // reads — never return tombstones unless asked
+  get(id: Uuid, opts?: { includeDeleted?: boolean }): Promise<Entry | undefined>;
+  listByDay(day: DayKey, homeZone: IanaZone): Promise<Entry[]>;            // F-11, D-11
+  latestByKind(kind: EntryKind): Promise<Entry | undefined>;               // F-05
+  listRunning(): Promise<Entry[]>;                                         // F-04
+  countPending(): Promise<number>;                                         // D-06 (shown in Phase 2)
+}
+```
+
+Write rules:
+
+- `create`: fills `id = uuid()`, `createdBy = deviceId`,
+  `createdAt = updatedAt = now()`, `rev = null`, `deleted = 0`, `running = 0`,
+  `startZone = zone()`, `endZone = end ? zone() : null`, `dirty = 1`,
+  `localSeq = 1`, `schemaVersion = SCHEMA_VERSION`, then validates.
+  For a breast feed (a past feed typed in, F-06), `start`/`end` must not be
+  given: segment zones left out become `zone()`, and the entry's
+  `start`/`startZone`/`end`/`endZone` are copied from the first and last
+  segment. `create` always makes a stopped entry; every segment must be closed.
+- `startSleep`: as `create` with `running = 1`, `end = null`.
+- `startBreastFeed(side)`: as `create` with `running = 1`, `end = null` and
+  `segments = [{ side, start: now(), startZone: zone(), end: null, endZone: null }]`.
+- Both timer starts reject with `ConflictError` if a non-deleted running entry
+  of the same kind (`sleep` or `feed`) exists (checked inside the same
+  transaction).
+- `switchSide(id, at = now())`: the entry must be a non-deleted, running breast
+  feed, else `ConflictError`. Closes the open segment (`end = at`,
+  `endZone = zone()`) and appends `{ side: other side, start: at,
+  startZone: zone(), end: null, endZone: null }`; the entry stays running.
+  Validation applies (so `at` cannot be before the open segment's start or in
+  the future, and the segment count cannot pass `SEGMENTS_MAX`).
+- `stopTimer(id, at = now())`: the entry must be running, else `ConflictError`;
+  sets `end = at`, `endZone = zone()`, `running = 0`; for a breast feed it also
+  closes the open segment with the same `at` and zone. Validates (so
+  `end − start ≤ MAX_INTERVAL_MS`). There is no separate `stopFeed`.
+- `update`: cannot change `id`, `kind`, `createdBy`, `createdAt`, `rev`,
+  `deleted`, `running`, `schemaVersion`. Cannot set `end` on a running entry
+  (use `stopTimer`). Rejects a deleted entry (`restore` first). Zones of edited
+  endpoints are unchanged; an end added where there was none takes
+  `endZone = startZone`.
+- `update` of a breast feed: `start`/`end` in the patch are rejected; the patch
+  replaces `details.segments` whole, and the entry's times are re-derived from
+  the segments. A segment's omitted zones are taken from the existing segment
+  at the same index, or from the entry's `startZone` for an added segment.
+  While the feed is running, `details` cannot be patched (use `switchSide` /
+  `stopTimer`); location and comment can. Changing `method` (breast ↔ bottle)
+  is allowed on a stopped feed, with the new details validated whole.
+- `softDelete`: sets `deleted = 1` (and leaves every other field as it was). A
+  running entry is deleted as is; it then no longer counts as running.
+- `restore`: sets `deleted = 0` on a tombstone. Allowed when `rev === null`
+  (always true in Phase 1). For `rev !== null` Phase 2 decides (Q9, resolved:
+  tombstones are final once synced; undo of a synced delete is a Phase 2
+  design item).
+- No repository function removes a record from any table. There is no
+  `hardDelete` [D-05].
+- Undo [N-09]: the repository keeps the last `UndoToken` in memory (one level,
+  lost on app close). `undoLast()` is itself a normal write: undo of a create
+  soft-deletes; undo of an update, `switchSide` or `stopTimer` writes the
+  `before` fields back (so undoing a side switch reopens the previous segment
+  and drops the new one; undoing a stop makes the timer run again); undo of a
+  delete restores. After `undoLast()` the slot is empty. Undo is in memory
+  only (Q12, resolved).
+
+### 6.3 Settings
+
+```ts
+interface SettingsRepository {
+  getDeviceId(): Promise<Uuid>;
+  getHomeZone(): Promise<IanaZone>;              setHomeZone(z: IanaZone): Promise<void>;   // D-11
+  getUnits(): Promise<'us' | 'metric'>;          setUnits(u): Promise<void>;                // F-13
+  getTempLocation(): Promise<LocationRef | null>; setTempLocation(l: LocationRef | null): Promise<void>; // F-19
+  getDefaultLocation(): Promise<LocationRef>;    // tempLocation ?? Home                     // F-16
+  listPlaces(): Promise<PlaceRecord[]>;          // not deleted, Home first
+  addPlace(name: string): Promise<PlaceRecord>;  renamePlace(id, name): Promise<void>;
+  removePlace(id): Promise<void>;                // soft; 'home' cannot be removed
+  getParentName(deviceId: Uuid): Promise<string | null>; setParentName(deviceId, name): Promise<void>; // F-09
+}
+```
+
+Writes to `sharedSettings` and `places` follow the same write rules: bump
+`updatedAt`, `dirty = 1`, `localSeq + 1`, never hard-delete.
+
+### 6.4 Reserved for Phase 2 (names only; not built in Phase 1) [D-02, D-04, D-05]
+
+```ts
+listPending(limit: number): Promise<EntryRecord[]>;            // dirty = 1
+markSynced(id: Uuid, pushedLocalSeq: number, rev: number): Promise<void>;
+  // sets rev; clears dirty only if localSeq === pushedLocalSeq (ADR 0009)
+applyRemote(records: Entry[]): Promise<void>;
+  // server-origin writes: set rev, keep the remote updatedAt, dirty = 0,
+  // do not bump localSeq, validate in 'import' mode
+```
+
+Push sends each dirty record with its current `rev` as the base revision; the
+server assigns the new `rev` (D-04 compares revisions, never `updatedAt`).
+
+### 6.5 Flow of a write (example: stop a sleep timer)
+
+```
+UI "Stop" ──▶ repo.stopTimer(id)
+  1. t = deps.now(); z = deps.zone()
+  2. db.transaction('rw', entries):
+       a. rec = entries.get(id)            → NotFoundError if missing
+       b. rec.deleted === 0 && rec.running === 1, else ConflictError
+       c. before = synced fields of rec     (for the undo token)
+       d. next = { ...rec, end: t, endZone: z, running: 0,
+                   updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 }
+       e. issues = validateEntry(next, { now: t, mode: 'user' })
+          → ValidationError(issues) aborts the transaction, nothing written
+       f. entries.put(next)
+  3. undo slot = { id, before }
+  4. return { entry: next (synced fields), undo }
+  ▶ Dexie liveQuery re-runs listByDay / latestByKind / listRunning → UI updates (S-13)
+  ▶ Phase 2: the sync module sees dirty = 1 and pushes (D-02)
+```
+
+For a breast feed, step 2d also closes the open segment
+(`segments[last].end = t`, `segments[last].endZone = z`).
+
+Second flow: switch sides on a running breast feed [F-01, F-04]:
+
+```
+UI "Switch to right" ──▶ repo.switchSide(id)
+  1. t = deps.now(); z = deps.zone()
+  2. db.transaction('rw', entries):
+       a. rec = entries.get(id)            → NotFoundError if missing
+       b. rec.deleted === 0 && rec.running === 1 && rec.kind === 'feed'
+          && rec.details.method === 'breast', else ConflictError
+       c. before = synced fields of rec
+       d. open = last segment; segs = [...closed segments,
+            { ...open, end: t, endZone: z },
+            { side: other(open.side), start: t, startZone: z, end: null, endZone: null }]
+          next = { ...rec, details: { method: 'breast', segments: segs },
+                   updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 }
+          (entry start/end unchanged: still running, end null)
+       e. validateEntry(next, { now: t, mode: 'user' }) → abort on issues
+       f. entries.put(next)
+  3. undo slot = { id, before }; 4. return { entry, undo }
+```
+
+Every write resolves only after the IndexedDB transaction commits, so a saved
+entry survives an immediate app close [D-01, D-07].
+
+---
+
+## 7. Schema versioning and migrations [N-07, ADR 0010]
+
+- `SCHEMA_VERSION` (an integer, starts at 1) equals the Dexie version. Any
+  change to tables, indexes or record shape bumps it by one.
+- Every record (`entries`, `places`, `sharedSettings`) and every export carries
+  `schemaVersion`.
+- Each step N→N+1 has a pure function in `src/db/migrations/vNNN.ts`:
+  `migrate(record: unknown, table: 'entries' | 'places' | 'sharedSettings'): unknown`.
+  Dexie's `db.version(N+1).stores(...).upgrade(tx => ...)` maps every record
+  through it; the importer runs the same chain on older exports.
+- All released versions stay declared in `src/db/schema.ts`.
+- Import refuses an export whose `schemaVersion` is greater than the app's.
+
+### 7.1 Export envelope (JSON) [D-09]
+
+```ts
+interface ExportFile {
+  format: 'baby-tracker-export';
+  schemaVersion: number;
+  exportedAt: UtcMs;
+  exportedBy: Uuid;          // deviceId
+  appVersion: string;
+  entries: Entry[];          // all, including tombstones; no dirty/localSeq
+  places: Omit<PlaceRecord, 'dirty' | 'localSeq'>[];
+  sharedSettings: Omit<SharedSetting<string, unknown>, 'dirty' | 'localSeq'>[];
+}
+```
+
+Import: parse → check `format` and version → migrate each record to current →
+validate each in `'import'` mode → in one transaction insert every record whose
+`id`/`key` is not already present, with `dirty = 1`, `localSeq = 1`; existing
+ids are kept unchanged and counted as skipped. Any invalid record aborts the
+whole import with nothing written. (CSV export columns are designed in the
+export task; CSV import is not required by D-09.)
+
+### 7.2 What a v1→v2 migration test looks like (illustration only)
+
+Suppose v2 adds `details.leak: boolean` to diapers (default `false`) and an
+index on `updatedAt`.
+
+1. Pure function: `migrateV1toV2(v1Diaper)` returns the same record with
+   `details.leak = false`, `schemaVersion = 2`, every other field equal;
+   non-diaper records only change `schemaVersion`.
+2. Database: with a fresh `IDBFactory`, open a Dexie built from the frozen
+   `tests/fixtures/schema/v1.ts` (version 1 stores string), add the synthetic
+   records from `tests/fixtures/exports/v1-sample.json` (including a tombstone
+   and a running timer), close. Open the same name and factory with the app's
+   `openDb()`. Expect: same record count and ids in every table; every record
+   `schemaVersion = 2`; diaper `leak = false`; tombstone still `deleted = 1`;
+   running timer still found by `listRunning()`; `dirty`/`localSeq` unchanged;
+   the new index answers a query.
+3. Import: importing `v1-sample.json` into an empty v2 database gives the same
+   result as step 2.
+4. Guard: Dexie's version equals `SCHEMA_VERSION`; a migration file exists for
+   every step from 1 to `SCHEMA_VERSION`.
+
+---
+
+## 8. Tooling (ADRs 0002–0006)
+
+| Concern | Choice | ADR |
+| --- | --- | --- |
+| Language | TypeScript, `strict`; `tsc --noEmit` in CI | 0002 |
+| Build / dev server | Vite (`base` = Pages sub-path in Phase 1) | 0003 |
+| Unit tests | Vitest, Node environment, `fake-indexeddb` | 0004 |
+| Integration tests | Playwright, WebKit with an iPhone device profile; `vite preview` as web server | CLAUDE.md |
+| Ids | `crypto.randomUUID()` via injected `uuid()` | 0005 |
+| Time zones | `Intl` only, behind `src/time/*` | 0006 |
+| Storage | Dexie 4 over IndexedDB (only runtime dependency so far) | requirements |
+
+Dependencies: runtime `dexie`; dev `typescript`, `vite`, `vitest`,
+`fake-indexeddb`, `@playwright/test`. Versions pinned by `package-lock.json`.
+Node 22 LTS for development and CI.
+
+Test hints for the test-engineer:
+
+- Each unit test that touches storage gets `new IDBFactory()` and a unique db
+  name; "restart" = close the db and `openDb()` again on the same factory.
+- Use fake `now()`/`zone()`/`uuid()`; never `vi.useFakeTimers()` on the host
+  zone.
+- CI runs `vitest run` twice: `TZ=UTC` and `TZ=Asia/Kolkata`.
+- Playwright TZ-02: Playwright fixes `timezoneId` per browser context, so use a
+  persistent context (`launchPersistentContext`) on one user-data directory:
+  start the timer with `timezoneId: 'America/New_York'`, close, relaunch with
+  `'America/Chicago'`, use `page.clock` to move 2 h, stop. TZ-04: install
+  `page.clock` at 10 PM on each DST night and run the timer to 6 AM.
+
+---
+
+## 9. Folder layout
+
+```
+package.json, package-lock.json, tsconfig.json, vite.config.ts,
+vitest.config.ts, playwright.config.ts
+index.html
+public/                       icons, manifest (PWA task)
+src/
+  main.ts                     bootstrap: openDb, load deviceId, build repos, mount UI
+  domain/
+    types.ts                  all shapes from section 2
+    limits.ts                 validation constants (5.1)
+    validate.ts               validateEntry, validatePlace
+    time-rules.ts             effectiveEnd, durationMs, overlapsDay
+    summary.ts                timeSinceLast, summarizeDay
+    units.ts                  oz/ml conversions
+  time/
+    zones.ts                  deviceZone, isValidZone, offsetMinutes, toLocalParts, fromLocal
+    days.ts                   dayKeyOf, dayBounds, addDays, overlapMs, splitByDay
+    format.ts                 formatClock, zoneAbbrev, needsLocalTime
+  db/
+    schema.ts                 SCHEMA_VERSION, AppDb (Dexie subclass), every version()
+    open.ts                   openDb, seeding, persist()
+    migrations/
+      index.ts                migration chain runner
+      (v002.ts …)             one file per step, from v2 on
+  repo/
+    deps.ts                   Deps, defaults
+    errors.ts                 ValidationError, NotFoundError, ConflictError
+    entries.ts                EntryRepository
+    settings.ts               SettingsRepository
+    undo.ts                   single-slot undo
+  io/                         export/import (D-09 task)
+  ui/                         (UI task; layout in pwa-shell.md §3)
+  sw/                         service worker (PWA task; pwa-shell.md §3, §5)
+tests/
+  unit/
+    setup.ts                  import 'fake-indexeddb/auto'
+    time/zones.test.ts, time/days.test.ts, time/format.test.ts
+    domain/validate.test.ts, domain/summary.test.ts, domain/units.test.ts
+    db/schema.test.ts, db/migrations.test.ts
+    repo/entries.test.ts, repo/timers.test.ts, repo/breast-feed.test.ts, repo/settings.test.ts, repo/undo.test.ts
+    tz/tz-02.test.ts, tz/tz-04.test.ts
+  integration/
+    *.spec.ts                 Playwright, mobile viewport
+  fixtures/
+    builders.ts               entry builders with fixed ids/times
+    schema/                   frozen Dexie schema per released version (v1.ts …)
+    exports/                  frozen synthetic exports per version (v1-sample.json …)
+```
+
+Fixtures are synthetic only; the repo is public (ADR 0001).
+
+---
+
+## 10. Testable behaviours (for the test-engineer)
+
+Unit unless marked (I) for integration. Test names should start with the ID.
+
+**D-03 ids and timestamps**
+- D-03.1 `create` assigns a lowercase UUID v4 `id`; 1,000 creates give 1,000 distinct ids.
+- D-03.2 `create` sets `createdBy = deviceId`, `createdAt = updatedAt = now()`, `rev = null`, `deleted = 0`, `schemaVersion = SCHEMA_VERSION`.
+- D-03.3 `update` changes `updatedAt` to the new `now()` and leaves `createdAt`, `createdBy`, `id`, `rev` unchanged; patching those fields is rejected.
+
+**D-01 / D-07 saved immediately, survives restart**
+- D-01.1 After `create` resolves, a new db instance on the same factory returns the entry.
+- D-07.1 Entries with `dirty = 1` are still dirty after a restart; `countPending()` is unchanged.
+- D-07.2 A running timer is still returned by `listRunning()` after a restart.
+- D-01.2 (I) In airplane/offline mode, log an entry, reload: it is there.
+
+**D-05 soft delete**
+- D-05.1 `softDelete` keeps the record in the table with `deleted = 1`, `dirty = 1`, bumped `updatedAt`; table count unchanged.
+- D-05.2 Deleted entries are excluded from `get` (default), `listByDay`, `latestByKind`, `listRunning`, `summarizeDay`; `get(id, {includeDeleted: true})` returns it.
+- D-05.3 `update` on a deleted entry is rejected.
+- D-05.4 (Inspection) No code under `src/` calls Dexie `delete`, `bulkDelete` or `clear` on a data table.
+
+**D-04 readiness (Phase 1 part)**
+- D-04.1 No Phase 1 write changes `rev`.
+- D-04.2 (Inspection) No ordering or conflict logic uses `updatedAt`/`createdAt`.
+
+**D-06 / ADR 0009 pending**
+- D-06.1 Every write (create, update, delete, restore, start, stop, setting, place) sets `dirty = 1` and increments `localSeq` by 1.
+- D-06.2 `countPending()` counts dirty records across entries, places and shared settings.
+
+**F-01 feeds (no solids)**
+- F-01.1 A past breast feed created with segments left 9:00–9:12 PM and right 9:15–9:25 PM saves as one entry; entry `start` = 9:00 PM and `end` = 9:25 PM are derived from the segments with their zones; omitted segment zones become `zone()`.
+- F-01.2 Bottle feed saves `milk` and `amount {value, unit}` exactly as entered, for oz and ml; value 0, negative, > max or with 3 decimals is rejected.
+- F-01.3 `method: 'solids'` and unknown kinds are rejected.
+- F-01.4 (I) Log each feed type, a feed that switches sides, and a bottle amount; stored fields match the input.
+- F-01.5 Segment validation rejects: no segments; more than 20; a side other than left/right; a segment with `end < start`; segments out of order or overlapping; an open segment that is not the last; an open last segment on a stopped entry; a closed last segment on a running entry; entry `start`/`end`/zones that do not match the first/last segment; `start`/`end` passed to `create` for a breast feed. A gap between segments and two segments in a row on the same side are accepted.
+- F-01.6 `sideMs`, `feedingMs` and `durationMs` for the 2.4.1 example: left 12 min, right 10 min, feeding 22 min, duration 25 min; with an open segment, its time runs to `now`.
+- F-01.7 `update` of a stopped breast feed replaces the segments and re-derives entry `start`/`end`; zones of unchanged segments are kept; `start`/`end` in the patch are rejected; patching `details` of a running feed is rejected.
+
+**F-02 sleep**
+- F-02.1 Nap and night sleep save with start, end and type; a non-running sleep without end is rejected.
+- F-02.2 An interval longer than `MAX_INTERVAL_MS` is rejected.
+
+**F-03 diapers**
+- F-03.1 Wet, dirty and both save as point entries (`end = null`, `running = 0`); an `end` or `running = 1` is rejected.
+- F-03.2 (I) Timestamp within 1 s of the tap.
+
+**F-04 timers**
+- F-04.1 `startSleep` saves an entry with `running = 1`, `end = null`, `startZone = zone()`.
+- F-04.2 Elapsed time = `now − start`, computed after a restart with the clock moved 10 min: exactly 600,000 ms.
+- F-04.3 A second `startSleep` while a sleep runs, or a second `startBreastFeed` while a feed runs → `ConflictError`; a feed timer may run while a sleep timer runs.
+- F-04.4 `stopTimer` sets `end = now`, `endZone = zone()`, `running = 0`; stopping a non-running entry → `ConflictError`.
+- F-04.5 There is no way to start a timer for a bottle feed or a diaper: an entry of those kinds with `running = 1` is rejected by validation.
+- F-04.6 Stopping a timer older than `MAX_INTERVAL_MS` without a corrected end is rejected with a validation issue on `end`.
+- F-04.7 `startBreastFeed('left')` saves a running feed with one open left segment starting at `now()` in `zone()`; `currentSide` = left.
+- F-04.8 `switchSide` closes the open segment at `now()` with `endZone = zone()` and opens a right segment at the same instant; the entry stays running with `end = null`; switching again opens left.
+- F-04.9 After start, switch, restart (new db instance on the same factory) and clock + 5 min, the feed is still running on the right side and per-side times are correct to the millisecond; `stopTimer` then closes the open segment and the entry with the same `end`.
+- F-04.10 `switchSide` on a stopped feed, a deleted feed, a bottle feed or a sleep → `ConflictError`; `switchSide` with `at` before the open segment's start → `ValidationError`.
+
+**F-05 time since last**
+- F-05.1 Fixture: `timeSinceLast` per kind uses the anchors in 5.2; a running sleep gives `state: 'running'`; no entries gives `null`.
+- F-05.2 A deleted latest entry is skipped in favour of the previous one.
+- F-05.3 Time since last feed for a breast feed with three segments is measured from the first segment's start; switching sides does not change it; a running breast feed gives `state: 'running'` since its first segment's start.
+
+**F-06 time defaults to now**
+- F-06.1 `create` without `start` stores `now()`.
+- F-06.2 An entry 3 h in the past saves and appears in the right position in `listByDay`.
+- F-06.3 `start` more than 5 min in the future is rejected in user mode and accepted in import mode.
+- F-06.4 `fromLocal` gap and overlap cases in 3.4.
+
+**F-07 edit and delete**
+- F-07.1 `update` of start, end, location, comment and details persists after restart.
+- F-07.2 `details` for the wrong kind (e.g. sleep details on a diaper) is rejected.
+
+**F-08 comment**
+- F-08.1 A comment saves on each kind; it is trimmed; default `''`; over 1000 chars is rejected.
+
+**F-09 who logged it**
+- F-09.1 `createdBy` equals the device's `deviceId`; `getParentName(createdBy)` returns the name set for that device.
+- F-09.2 `deviceId` is created once and is the same after a restart.
+
+**F-11 timeline of any day**
+- F-11.1 `listByDay` returns point entries of that home day, sorted by `start`, then `createdAt`, then `id`.
+- F-11.2 A sleep from 9 PM to 6 AM appears on both days.
+- F-11.3 A running timer started two days ago appears today.
+- F-11.4 Two diapers at 1:30 AM EDT and 1:30 AM EST on 2027-11-07 sort by UTC (EDT first).
+
+**F-13 units**
+- F-13.1 `ozToMl`/`mlToOz` correct to 2 decimals; round trip of 4 oz gives 4.00.
+- F-13.2 `summarizeDay` sums a 4 oz and a 120 ml bottle in the display unit (8.06 oz / 238.29 ml).
+- F-13.3 Units default to `us`.
+
+**F-15 put-down rating**
+- F-15.1 Ratings 1–5 save on nap and night; 0, 6, 2.5 are rejected; null is allowed for both types.
+- F-15.2 Rating can be set by `update` on a running sleep and changed after it ends.
+
+**F-16 location**
+- F-16.1 With no temporary default, a new entry of each kind saves `{placeId: 'home', name: 'Home'}`.
+- F-16.2 A saved place and a typed place (`placeId: null`) both store their names.
+- F-16.3 Place `home` exists after first open and cannot be removed.
+
+**F-17 time to put down**
+- F-17.1 Sleep saves with and without `settleMinutes`; value stored as whole minutes; −1, 241 and 2.5 are rejected.
+
+**F-19 temporary default location**
+- F-19.1 After `setTempLocation(X)`, new entries default to X; after a restart and after the clock passes home midnight they still do.
+- F-19.2 After `setTempLocation(null)`, new entries default to Home.
+- F-19.3 The setting is a `sharedSettings` record with `dirty = 1`.
+
+**S-13 today totals**
+- S-13.1 Fixture day: `summarizeDay` sleep includes only the part after midnight of a sleep that began yesterday, and a running sleep up to `now`.
+- S-13.2 Feed count and bottle volume use start day; diapers: total, wet (wet + both), dirty (dirty + both).
+- S-13.4 A breast feed with three segments counts as one feed; `breastMs` left/right sum the segments' overlap with the day, including an open segment up to `now`; a feed crossing home midnight is counted on its start day while its side time is split across both days.
+- S-13.3 (I) Log events; today's cards update at once and match.
+
+**D-09 export / import (storage side)**
+- D-09.1 Export contains `format`, `schemaVersion`, all entries including tombstones, places, shared settings; no `dirty`/`localSeq`.
+- D-09.2 Export, wipe (new factory), import: entries, places and settings deep-equal the originals.
+- D-09.3 Import into a db that already holds some ids skips those ids and changes nothing about them.
+- D-09.4 One invalid record aborts the import; nothing is written.
+- D-09.5 An export with a higher `schemaVersion` is refused.
+
+**D-10 UTC + zone, durations (TZ-02, TZ-04)**
+- D-10.1 TZ-02 as in 3.3, both pure and through the repository (fake zone switches mid-timer).
+- D-10.2 TZ-02 midnight variant, breast-feed variant (segment zones New York → Chicago) and point variant in 3.3.
+- D-10.3 TZ-04 spring and fall nights in 3.4: durations 7 h and 9 h; per-day splits 2 h + 5 h and 2 h + 7 h.
+- D-10.4 Day bounds table in 3.4, and contiguity for all of 2027.
+- D-10.5 The unit suite passes under host `TZ=UTC` and `TZ=Asia/Kolkata`.
+- D-10.6 (I) TZ-02 and TZ-04 through the UI with Playwright (section 8 hints).
+
+**D-11 home zone**
+- D-11.1 `dayKeyOf` and `dayBounds` use the given home zone, not the device or host zone.
+- D-11.2 Changing `homeZone` re-buckets without rewriting data: an entry at 2027-01-15T04:30Z is on `2027-01-14` in both New York and Los Angeles; one at 2027-01-15T06:30Z is on `2027-01-15` in New York and on `2027-01-14` in Los Angeles; no stored record changes when `setHomeZone` is called (other than the setting itself).
+- D-11.3 `needsLocalTime` is true for Chicago vs New York, false for Detroit vs New York.
+- D-11.4 Home zone defaults to `America/New_York`.
+
+**N-07 migrations**
+- N-07.1 Dexie version equals `SCHEMA_VERSION`; each record written carries `schemaVersion`.
+- N-07.2 (I/unit) The v1→v2 pattern in 7.2 is the template for every future version; with v1 only, test that opening an existing v1 db with the current code keeps every record.
+
+**N-09 undo**
+- N-09.1 Undo after create soft-deletes the entry.
+- N-09.2 Undo after update restores the previous fields (and bumps `updatedAt`, `dirty`).
+- N-09.3 Undo after delete restores the entry; after stopTimer, the timer runs again.
+- N-09.5 Undo after `switchSide` reopens the previous segment and removes the new one; the feed stays running on the previous side.
+- N-09.4 Only the last action is undoable; a second `undoLast()` returns null.
+
+**N-10 storage size**
+- N-10.1 (Analysis) Section 4.4; system-level measurement belongs to the system test.
+
+**P-09 no network**
+- P-09.1 (Inspection) `src/domain`, `src/time`, `src/db`, `src/repo` contain no `fetch`, `XMLHttpRequest`, `WebSocket` or URLs.
+
+---
+
+## 11. Resolved questions
+
+All answered by the product owner on 2026-12-09 (relayed by the PM). Each
+answer is reflected in the sections listed.
+
+| # | Question | Requirement | Answer (2026-12-09) | Where applied |
+| --- | --- | --- | --- | --- |
+| Q1 | A breast feed that switches sides: one entry per side, or one entry covering both sides? | F-01, F-04, F-05, S-02, S-13 | One entry per feed, with an ordered list of side segments (the draft's one-entry-per-side proposal was rejected), so feed counts are natural. A running feed can switch sides; the whole feed persists across app close. | 2.2, 2.4.1, 3.1, 3.3, 5.1–5.3, 6.2, 6.5, 10; ADR 0011 |
+| Q2 | Bottle feeds: point entries with an optional end, or timed? Amount always required? | F-01, F-04 | As proposed: point with an optional end, amount required, no timer. | 2.4, 5.1 |
+| Q3 | "Time since last" anchors | F-05 | As proposed: feed from its start (for a breast feed, the first segment's start); sleep from its end, or "sleeping" if running; diaper from its time. | 5.2 |
+| Q4 | Sleep across midnight in daily totals | S-01, S-13, TZ-04 | As proposed: split at home-zone midnight. | 3.1, 3.4, 5.3; ADR 0007 |
+| Q5 | Longest allowed interval | F-02, F-04 | As proposed: 24 h; a forgotten timer needs a real end time before it can be stopped. | 4.2, 5.1; ADR 0008 |
+| Q6 | Time picker zone when travelling | F-06, D-10, D-11 | As proposed: a new entry uses the phone's current zone; edits use the entry's own zone. | 3.1 |
+| Q7 | Units per phone or shared | F-13 | As proposed: per phone (`deviceMeta.units`). | 2.5 |
+| Q8 | S-13 "time outside" card in Phase 1 | S-13, F-14 | As proposed: hidden until Phase 3. | 5.3 |
+| Q9 | Meaning of "edit made last" (SYNC-03); delete vs edit (SYNC-04); undo of a synced delete | D-04, D-05, N-09 | As proposed: order by arrival at the server (server revision); tombstones are final once synced; undo of a synced delete is designed in Phase 2. | 6.2, 6.4 |
+| Q10 | Parent display name | F-09 | As proposed: each phone asks for a name once, stored as `parentName:<deviceId>`. | 2.5, 6.3 |
+| Q11 | Minimum OS versions | ADR 0005 | As proposed: iOS 15.4+ / Chrome 92+ assumed met. | ADR 0005 |
+| Q12 | Undo survives closing the app? | N-09 | As proposed: no; in memory, last action only. | 6.2 |
+| Q13 | Typo guards | F-01, F-17 | As proposed: bottle ≤ 32 oz / 1000 ml; time to put down ≤ 240 min. | 5.1 |
+| Q14 | "Both" diaper in wet/dirty counts | S-03, S-13 | As proposed: counts once in the total, and in both wet and dirty. | 5.3 |
+
+No conflicts with the requirements were found. Notes for the PM:
+
+- The V&V plan lists TZ-02 and TZ-04 at integration level for D-10; this
+  design makes them unit tests as well (section 10, D-10.1–D-10.6). No
+  requirement change is needed.
+- Phase 3 must decide whether solids is a feed `method` or its own `kind`;
+  either fits this model without changing the common fields.
+- Breast-feed segments store a zone on each endpoint (not optional as in the
+  product owner's sketch), because D-10 requires every stored time to carry
+  its zone; the zones are optional only in the repository's input and are
+  filled in automatically.
