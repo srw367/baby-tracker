@@ -82,7 +82,7 @@ Numbers are rows in `docs/decision-log.md`.
 
 ## Needs the PO on return (second away period, from ~20:45 UTC 2026-12-09)
 
-1. **Entry-logging design questions** (decision 92; details in `docs/design/entry-logging-ui.md` §12). Safe readings are applied, so nothing is blocked:
+1. ~~Entry-logging design questions~~ **Answered 2026-12-09 (99–102).** (decision 92; details in `docs/design/entry-logging-ui.md` §12). Safe readings are applied, so nothing is blocked:
    - Q1 "2 taps": starting a timer is the log; Repeat last bottle is 2 taps, a new bottle amount is 3. OK?
    - Q2 one-tap past times: chips for 5, 15, 30, 60 min ago. Right offsets?
    - Q3 night put-down rating: asked once right after night sleep starts (Skip allowed), not again at Stop. OK, or also ask at Stop if skipped?

@@ -1039,7 +1039,7 @@ Each has a safe reading already applied in this design.
 - **Q2. F-06 "one tap to a past time".** Applied: one-tap chips for 5, 15, 30
   and 60 minutes ago; any other time uses the iPhone picker (a few taps).
   Are these four offsets right?
-- **Q3. F-15 "prompted by default for night sleep".** Applied: Phase 1 always
+- **Q3 (answered, decision 100: if skipped at the start, ask again once at Stop; §-level rule overrides the text below).** F-15 "prompted by default for night sleep".** Applied: Phase 1 always
   prompts right after a night sleep starts (Skip available), and does not ask
   again at Stop. "By default" suggests a setting to turn it off; that would be a
   Phase 3 settings item. Confirm, and say if you also want a second prompt at

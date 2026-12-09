@@ -1,7 +1,7 @@
 # 0019. Entry time: "Now" plus one-tap past offsets, and the native picker for any other time
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review (decision 92)
+- Status: accepted (PO confirmed 2026-12-09, decisions 99 and 101)
 - Requirements: F-06, D-10, D-11, N-01, N-03
 
 ## Context
