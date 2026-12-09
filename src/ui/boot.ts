@@ -1,0 +1,106 @@
+// Boot sequence (design 9, ADR 0017): skeleton -> checks -> update at cold start -> openDb -> render.
+import { openDb } from '../db/open';
+import { createEntryRepository } from '../repo/entries';
+import { defaultDeps } from '../repo/deps';
+import { createSettingsRepository } from '../repo/settings';
+import { createUpdateClient } from '../sw/client';
+import type { ServiceWorkerContainerLike, UpdateClient } from '../sw/client';
+import { createApp } from './app';
+import { classifyBootError, withWatchdog } from './boot-error';
+import type { BootErrorKind } from './boot-error';
+import { createFormGuard } from './form-guard';
+import { watch } from './live';
+import { parseRoute } from './router';
+import { renderError } from './screens/error';
+import { createTicker } from './ticker';
+
+export interface BootEnv {
+  root: HTMLElement;
+  container: ServiceWorkerContainerLike | undefined;
+  session: Pick<Storage, 'getItem' | 'setItem'>;
+  reload(): void;
+  now(): number;
+  hasIndexedDb(): boolean;
+  hasRandomUuid(): boolean;
+  registerSw: (() => void) | undefined;
+}
+
+export function defaultBootEnv(): BootEnv {
+  const base = import.meta.env.BASE_URL;
+  return {
+    root: document.getElementById('app') as HTMLElement,
+    container: 'serviceWorker' in navigator ? (navigator.serviceWorker as unknown as ServiceWorkerContainerLike) : undefined,
+    session: sessionStorage,
+    reload: () => location.reload(),
+    now: () => Date.now(),
+    hasIndexedDb: () => !!globalThis.indexedDB,
+    hasRandomUuid: () => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function',
+    registerSw:
+      import.meta.env.PROD && 'serviceWorker' in navigator
+        ? () => void navigator.serviceWorker.register(base + 'sw.js', { scope: base, updateViaCache: 'none' }).catch(() => {})
+        : undefined,
+  };
+}
+
+const named = (name: string, msg: string) => Object.assign(new Error(msg), { name });
+
+export async function boot(env: BootEnv): Promise<void> {
+  const { root } = env;
+  let update: UpdateClient | undefined;
+  let done = false;
+
+  const fail = (e: unknown) => {
+    if (done) return;
+    done = true;
+    const kind: BootErrorKind = classifyBootError(e);
+    renderError(root, kind, () => env.reload());
+    if (kind === 'db-too-new') void update?.check();
+  };
+  const onRejection = (ev: PromiseRejectionEvent) => fail(ev.reason);
+  const onError = (ev: ErrorEvent) => fail(ev.error);
+  window.addEventListener('unhandledrejection', onRejection);
+  window.addEventListener('error', onError);
+
+  try {
+    if (!env.hasIndexedDb()) throw named('MissingAPIError', 'indexedDB is missing');
+    if (!env.hasRandomUuid()) throw named('NoCryptoUuidError', 'crypto.randomUUID is missing');
+
+    const forms = createFormGuard();
+    update = createUpdateClient({
+      container: env.container,
+      session: env.session,
+      reload: env.reload,
+      now: env.now,
+      forms,
+      screen: () => (parseRoute(location.hash).name === 'log' ? 'form' : 'main'),
+    });
+    await update.applyAtBoot();
+
+    const db = await withWatchdog(openDb({ awaitPersistence: false }), 4000);
+    // The device id is stored by openDb's seeding; the dependency here is never used for writes.
+    const deviceId = await createSettingsRepository(db, defaultDeps('00000000-0000-4000-8000-000000000000')).getDeviceId();
+    const deps = defaultDeps(deviceId);
+    const settings = createSettingsRepository(db, deps);
+    const entries = createEntryRepository(db, deps);
+
+    const app = createApp(root, { entries, settings, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone });
+    await app.ready;
+    if (done) return;
+    root.dataset.state = 'ready';
+    performance.mark('bt:usable');
+    done = true;
+    window.removeEventListener('unhandledrejection', onRejection);
+    window.removeEventListener('error', onError);
+
+    const u = update;
+    setTimeout(() => {
+      env.registerSw?.();
+      void u.check();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void u.check();
+      });
+    }, 0);
+  } catch (e) {
+    fail(e);
+  }
+}

@@ -1,0 +1,30 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.4;
+  touch-action: manipulation;
+}
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1 { font-size: 1.3rem; margin: 0; }
+h2 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+p { margin: 0 0 0.5rem; }
+a { color: var(--accent); }
+.muted { color: var(--text-muted); }
+.code { font-size: 0.8rem; }
+.elapsed, .timer { font-variant-numeric: tabular-nums; }
+.skeleton-title { padding: 16px; }
+.skeleton-quick { margin: 16px; height: var(--tap-quick); border-radius: 12px; background: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
