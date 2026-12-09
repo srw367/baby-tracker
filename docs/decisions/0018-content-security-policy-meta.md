@@ -48,3 +48,16 @@ attributes in markup (setting `el.style.x` from code is allowed), no `eval` or
   session and expects none, so the app's own code stays compliant.
 - The service worker is not covered by the page's CSP (it would need a
   header); its rules are in ADR 0013 and the source scan.
+
+## Amendment (2026-12-09, #20, decisions 87–88)
+
+- The CSP meta now lives in the source `index.html`, right after
+  `<meta charset>` (charset must come first). A serve-only Vite plugin
+  (`apply: 'serve'`) strips it for the dev server; production builds keep it
+  untouched. Test P-09.S7 checks the built file.
+- `connect-src` is now `'none'` for Phase 1: the page makes no requests at all;
+  the service worker's own `fetch` is unaffected. Phase 2 changes it back to
+  `'self'` when the Pi serves the sync API (this needs its own decision).
+- Trusted Types (`require-trusted-types-for 'script'`) was tried and left out:
+  WebKit enforces it and 8 of 18 e2e tests failed (likely the plain-string
+  service worker URL). Follow-up in #21.

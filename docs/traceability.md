@@ -695,7 +695,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-02 | 1 | `manual (system test)` | P-02.5 Add to Home Screen over HTTPS: standalone, offline in airplane mode | manual – iPhone system test |
 | P-01 | 1 | `manual (system test)` | P-01.M1 phone network log shows only the Pages origin | manual – iPhone system test |
 | F-04 | 1 | `manual (system test)` | F-04.M1 two real deploys to Pages with a sleep timer running: the banner appears on Home, Reload applies it, the timer keeps its start, and no further update is offered | manual – iPhone system test |
-
+| P-09 | 1 | `manual (system test)` | P-09.M2 on the iPhone, with `connect-src 'none'`: app installs, logs, works offline in airplane mode, and Safari Web Inspector shows no CSP violations | manual – iPhone system test |
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 top level permissions is contents: read only | passing |
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 every actions/checkout step sets persist-credentials: false | passing |
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 every uses: is pinned to a 40-character hex commit SHA | passing |
