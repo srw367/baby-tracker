@@ -42,7 +42,7 @@ Check what is in scope for the task:
   - TLS via `tailscale serve`, and no port exposed beyond the tailnet
   - SQL injection
   - backup file permissions
-  - baby data never in InfluxDB
+  - baby data never in another service's database on the Pi
   - PIN lock strength and lockout
 
 Rules:

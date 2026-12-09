@@ -46,20 +46,16 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-| Issue | Stage | State |
-| --- | --- | --- |
-| #1 Data model and storage | Architect ✅ → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Committed on PR #17 (draft); issue closes when the PR merges |
-| #15 Verifier findings on #1 (Sev 3) | Round 1 ✅ → re-verify ❌ → round 2 ✅ → re-verify ✅ (PM fixed traceability) | Committed on PR #17 (draft); issue closes when the PR merges |
-| #3 Tooling, CI, Pages | test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Committed on PR #17 (draft); issue closes when the PR merges |
-| #16 Verifier findings on #3 (Sev 3) | test-engineer ✅ → sw-engineer ✅ → re-verify ✅ (PM fixed traceability) | Committed on PR #17 (draft); issue closes when the PR merges |
-| #4 PWA shell | architect ✅ → test-engineer ✅ → sw-engineer ✅ (860/860, 41.7 kB gzip) → fixes (scan workaround, test typing, awaitPersistence test, README) → verifier | Paused for the usage reset (17:40 UTC); fixes listed on #4 |
-| #2 Time zone rules | (design §3 already done) → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Committed on PR #17 (draft); issue closes when the PR merges |
-| #5–#14 | — | Not started |
+| Issue | State |
+| --- | --- |
+| #1, #2, #3, #4, #15, #16, #18, #19, #20 | Done: merged in PR #17 on 2026-12-09, issues closed |
+| #21 Trusted Types policy | Not started (Sev 3 hardening) |
+| #5–#14 | Not started |
 
 ## Blocked / needs the product owner
 
-- The PO is away (from ~13:35 UTC, 2026-12-09) and asked the PM to keep going, decide where needed, and log it. Every decision the PM makes while the PO is away is marked **[PO review]** in the decision log. On return the PM asks about each one.
-- Work is on draft PR #17. Issues close when it merges; merging waits for #4 verification and Pages being turned on.
+- The PO is back (2026-12-09 ~18:15 UTC) and has answered or approved every [PO review] decision (86). Nothing is blocked.
+- PR #17 merged; the app deploys from `main` to https://srw367.github.io/baby-tracker/.
 
 ## Questions for the PO on return
 
@@ -67,7 +63,7 @@ Numbers are rows in `docs/decision-log.md`.
 
 **Needs an answer (blocking or soon):**
 1. ~~Commit and push~~ **Answered 2026-12-09: yes.** Committed and pushed; draft PR #17 (63).
-2. ~~iPhone model~~ **Answered 2026-12-09: iPhone 15, iOS 27.2.1 (76).**
+2. ~~iPhone model~~ **Answered 2026-12-09: iPhone 15, current iOS (76).**
 3. ~~Pages origin~~ **Answered 2026-12-09: yes, rule adopted (81).**
 4. ~~Turn on Pages~~ **Done by the PO 2026-12-09.** ~~WebKit download~~ **Answered 2026-12-09: installed (71).**
 
