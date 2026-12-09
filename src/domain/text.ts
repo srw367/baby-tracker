@@ -1,7 +1,7 @@
 // Text normalisation for place names and comments (design entry-logging-ui 3.2). Pure.
 // Names are one visible line; comments keep LF and tab. Both are stored NFC with no
 // control, bidi or lone-surrogate characters, so they are safe in the UI and in a CSV.
-// No literal or escaped invisible characters in the source: classes and code points only.
+// No literal invisible characters in the source: classes and \u escapes only.
 
 const ZWJ = 0x200d; // zero-width joiner, kept in names (emoji sequences)
 
@@ -45,8 +45,8 @@ export function normalizePlaceName(raw: string): string {
 
 /** True when `s` has at least one character a person can see. */
 export function hasVisibleChar(s: string): boolean {
-  // U+3164 and U+115F (Hangul fillers) and U+2800 (blank braille) render as blanks.
-  return /[^\p{White_Space}\p{Cc}\p{Cf}\p{M}ㅤᅟ⠀]/u.test(s);
+  // Blank-looking characters, written as escapes: U+3164, U+115F, U+1160 and U+FFA0 (Hangul fillers) and U+2800 (blank braille).
+  return /[^\p{White_Space}\p{Cc}\p{Cf}\p{M}\u3164\u115F\u1160\uFFA0\u2800]/u.test(s);
 }
 
 /** What is stored as a comment. */

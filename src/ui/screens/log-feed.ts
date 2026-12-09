@@ -1,0 +1,247 @@
+// Log a feed (#7, design 6.2, 6.3): the chooser. Left and Right start a timer, "Repeat last bottle" saves at once,
+// "Bottle..." and "Past feed..." open their forms. A running breast feed is shown on top instead of Left and Right.
+import type { Entry, FeedEntry, LocationRef, Side } from '../../domain/types';
+import type { TimerInput } from '../../repo/entries';
+import { ConflictError, ValidationError } from '../../repo/errors';
+import { formatClock } from '../../time/format';
+import { createEntryFields } from '../components/entry-fields';
+import { createFormFrame } from '../components/form-frame';
+import { createTimerCard } from '../components/timer-card';
+import type { TimerCard } from '../components/timer-card';
+import type { Screen } from '../context';
+import { h } from '../dom';
+import { buildRepeatBottleInput, repeatBottleLabel } from '../view/bottle-vm';
+import { buildTimerInput, checkCommon, resolveLocation } from '../view/entry-form-vm';
+import type { FormState } from '../view/entry-form-vm';
+import { checkTimerStart } from '../view/feed-vm';
+import { issueText } from '../view/issue-text';
+import { resolveTime } from '../view/time-vm';
+import { sideText } from '../view/timer-vm';
+import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+
+export const runningFeed = (list: Entry[]): FeedEntry | undefined =>
+  list.find((e): e is FeedEntry => e.kind === 'feed' && e.running === 1 && e.details.method === 'breast');
+
+export const logFeed: Screen = (root, ctx) => {
+  let disposed = false;
+  let cleanup: () => void = () => {};
+  void (async () => {
+    const [defaultLocation, homeZone, running0, bottle0] = await Promise.all([
+      ctx.settings.getDefaultLocation(),
+      ctx.settings.getHomeZone(),
+      ctx.entries.listRunning(),
+      ctx.entries.latestBottle(),
+    ]);
+    if (disposed) return;
+    let running = runningFeed(running0);
+    let lastBottle = bottle0;
+
+    const fields = createEntryFields(ctx, { defaultLocation, zone: ctx.zone(), homeZone });
+    const frame = createFormFrame(ctx, { title: 'Feed', isDirty: () => fields.isDirty() });
+    const runningBox = h('div', { class: 'running-box' });
+    const actions = h('div', { class: 'actions' });
+    const bar = h('div', { class: 'confirm-bar' });
+    bar.hidden = true;
+    frame.body.append(runningBox, fields.el, bar, actions);
+    root.append(frame.el);
+
+    let busy = false;
+    let buttons: HTMLButtonElement[] = [];
+    const setBusy = (v: boolean) => {
+      busy = v;
+      for (const b of buttons) b.disabled = v;
+    };
+
+    // ---- the running feed on top
+    let card: TimerCard | undefined;
+    const paintRunning = (now: number) => {
+      if (!running) {
+        runningBox.replaceChildren();
+        card = undefined;
+        return;
+      }
+      if (card && card.update(running, now)) return;
+      card = createTimerCard(ctx, running, now);
+      const open = h('button', { type: 'button', class: 'btn' }, 'Open');
+      const id = running.id;
+      open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'feed', id }));
+      runningBox.replaceChildren(card.el, open);
+    };
+
+    // ---- the action buttons
+    const showConflict = async (side: Side, input: TimerInput, state: FormState, loc: LocationRef) => {
+      const old = runningFeed(await ctx.entries.listRunning());
+      const since = old ? ` since ${formatClock(old.start, ctx.zone())}` : '';
+      const open = h('button', { type: 'button', class: 'btn' }, 'Open it');
+      const replace = h('button', { type: 'button', class: 'btn' }, 'Stop it and start new');
+      open.addEventListener('click', () => {
+        if (old) ctx.nav.go({ name: 'log', kind: 'feed', id: old.id });
+        else bar.hidden = true;
+      });
+      replace.addEventListener('click', () => {
+        replace.disabled = true;
+        void (async () => {
+          try {
+            if (old) await ctx.entries.stopTimer(old.id);
+            const { entry } = await ctx.entries.startBreastFeed(side, input);
+            frame.release();
+            try {
+              await applyMakeDefault(ctx, state, loc);
+            } catch {
+              // the feed is running; the default stays as it was
+            }
+            ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id });
+          } catch {
+            replace.disabled = false;
+            frame.showError(SAVE_FAILED);
+          }
+        })();
+      });
+      bar.replaceChildren(h('p', {}, `A feed is already running${since}.`), h('div', { class: 'row-actions' }, open, replace));
+      bar.hidden = false;
+    };
+
+    const start = async (side: Side) => {
+      if (busy) return;
+      setBusy(true);
+      frame.showError('');
+      bar.hidden = true;
+      let done = false;
+      try {
+        const state = fields.state();
+        const issues = [...checkCommon(state, ctx.now()), ...checkTimerStart(resolveTime(state.time), ctx.now())];
+        if (issues.length > 0) {
+          fields.showIssues(issues);
+          return;
+        }
+        fields.showIssues([]);
+        const loc = await resolveLocation(state.location.choice, ctx.settings);
+        const input = buildTimerInput(state, loc);
+        let id: string;
+        try {
+          id = (await ctx.entries.startBreastFeed(side, input)).entry.id;
+        } catch (e) {
+          if (e instanceof ConflictError) {
+            await showConflict(side, input, state, loc);
+            return;
+          }
+          throw e;
+        }
+        done = true;
+        frame.release();
+        try {
+          await applyMakeDefault(ctx, state, loc);
+        } catch {
+          // the feed is running; the default stays as it was
+        }
+        ctx.nav.go({ name: 'log', kind: 'feed', id });
+      } catch (e) {
+        if (e instanceof ValidationError) {
+          const rest = fields.showIssues(e.issues);
+          if (rest[0]) frame.showError(issueText(rest[0]));
+        } else frame.showError(SAVE_FAILED);
+      } finally {
+        if (!done) setBusy(false);
+      }
+    };
+
+    const repeat = async (last: FeedEntry) => {
+      if (busy) return;
+      setBusy(true);
+      frame.showError('');
+      let done = false;
+      try {
+        const state = fields.state();
+        const issues = checkCommon(state, ctx.now());
+        if (issues.length > 0) {
+          fields.showIssues(issues);
+          return;
+        }
+        fields.showIssues([]);
+        const loc = await resolveLocation(state.location.choice, ctx.settings);
+        const { entry } = await ctx.entries.create(buildRepeatBottleInput(last, state, loc));
+        done = true;
+        frame.release();
+        let note = '';
+        try {
+          await applyMakeDefault(ctx, state, loc);
+        } catch {
+          note = ". Couldn't set the default place.";
+        }
+        ctx.toast.show({
+          parts: [`Bottle logged · ${formatClock(entry.start, ctx.zone())}${note}`],
+          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }) },
+        });
+        ctx.nav.go({ name: 'home' });
+      } catch (e) {
+        if (e instanceof ValidationError) {
+          const rest = fields.showIssues(e.issues);
+          if (rest[0]) frame.showError(issueText(rest[0]));
+        } else frame.showError(SAVE_FAILED);
+      } finally {
+        if (!done) setBusy(false);
+      }
+    };
+
+    let sig = '';
+    const paintActions = () => {
+      const next = `${running?.id ?? ''}|${lastBottle?.id ?? ''}|${lastBottle?.updatedAt ?? ''}`;
+      if (next === sig) return;
+      sig = next;
+      buttons = [];
+      const add = (label: string, cls: string, onClick: () => void) => {
+        const b = h('button', { type: 'button', class: cls }, label);
+        b.addEventListener('click', onClick);
+        b.disabled = busy;
+        buttons.push(b);
+        return b;
+      };
+      if (!running) {
+        for (const side of ['left', 'right'] as const) add(sideText(side), 'btn btn-primary btn-action', () => void start(side));
+      }
+      if (lastBottle) {
+        const last = lastBottle;
+        add(repeatBottleLabel(last), 'btn btn-primary btn-action', () => void repeat(last));
+      }
+      add('Bottle…', 'btn btn-action', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'bottle' }));
+      add('Past feed…', 'btn btn-action', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'past' }));
+      actions.replaceChildren(...buttons);
+    };
+
+    paintRunning(ctx.now());
+    paintActions();
+    const stopRunWatch = ctx.live.watch(
+      () => ctx.entries.listRunning(),
+      (v) => {
+        running = runningFeed(v);
+        paintRunning(ctx.now());
+        paintActions();
+      },
+      () => {},
+    );
+    const stopBottleWatch = ctx.live.watch(
+      () => ctx.entries.latestBottle(),
+      (v) => {
+        lastBottle = v;
+        paintActions();
+      },
+      () => {},
+    );
+    const stopTick = ctx.ticker.onTick((n) => paintRunning(n));
+
+    cleanup = () => {
+      stopRunWatch();
+      stopBottleWatch();
+      stopTick();
+      fields.dispose();
+      frame.release();
+    };
+    root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
+  })().catch(() => {
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+  });
+  return () => {
+    disposed = true;
+    cleanup();
+  };
+};

@@ -936,6 +936,7 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-19.9 | P | The banner and the default stay after a reload, after closing and reopening the page in the same context, and after `page.clock` passes home midnight |
 | F-19.10 | P | Banner Clear (1 tap) hides the banner and shows the Undo toast; Undo restores it; without Undo the next entry defaults to Home |
 | F-19.11 | P | Remove on the temp-default place is replaced by "Clear the default first" |
+| F-19.15 | V | `setTempLocation` refuses a saved place (`placeId` not `home`, not null) that is missing from `places` or soft-deleted: it rejects with a `ValidationError` (`location/place-unavailable`, no user text in the message), writes nothing and keeps the previous default; an existing place, `home`, a typed (null) place and `null` are still accepted (#27) |
 | F-19.M1 | M | On the iPhone: set a temporary default in the evening, force-quit, reopen the next morning: banner still shown, new entry defaults to it |
 
 ### #6 Diaper and the shared form [F-03, F-06, F-08, F-16, N-01, N-03]
@@ -968,6 +969,7 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-06.16 | P | Dirty form (comment typed) + Back → "Discard this entry?"; Keep editing stays; Discard leaves; `history.back()` while dirty is also caught |
 | F-04.U6 | P | The nav bar and the update banner are absent on every `log` route (extends F-04.U5) |
 | F-07.8 | P | Toast Edit opens the edit form; change Wet → Dirty, Save: the entry is updated, not duplicated |
+| F-07.9 | P | The edit route gives each failure its own exact message: an entry that is deleted or missing → "This entry was deleted."; an entry of another kind → "This entry can't be edited on this screen."; a load error (forced failure of the entries read) → "Couldn't load this entry. Try again.". Each test waits for the route to settle and checks that the other two messages and the edit form are absent (#27) |
 | P-09.S10 | P | A place named `<b>x</b>` and a comment `<img src=x onerror=alert(1)>` show as literal text (`textContent` equals the input); no `b` or `img` element is created; no dialog; no `securitypolicyviolation` |
 | P-09.S11 | P | User text is isolated: the place name in the temp banner, each location chip, the Settings place rows and the save toast is the text of a `bdi` element; a right-to-left name (synthetic Hebrew letters) does not change the order of the surrounding app words |
 | P-09.S12 | V | No user text in errors: `ValidationError`, `ConflictError` and `NotFoundError` raised by settings and entry writes with a sentinel name/comment ("ZZSENTINEL") have messages without the sentinel; the boot error screen text and `issueText` output never include field values. (P) During an e2e session with the sentinel as a place and a comment, no `console` message contains it |
@@ -991,6 +993,11 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-01.16 | P | Past feed: start 1 h ago, Left 12, Right 10 → one entry, two segments, as F-01.11 |
 | F-04.14 | P | With a breast feed running, the feed chooser shows it instead of Left/Right; a forced `ConflictError` shows "already running" with Open / Stop it and start new |
 | F-04.15 | P | Stop with "Ended −5 min" stores `end` = tap time − 5 min on the entry and the last segment |
+| F-01.17 | P | The feed chooser, bottle form and past form offer breast and bottle only: no "solid" text and no solids, puree or cereal button (F-01 excludes solids) |
+| F-04.19 | P | A double tap on Left or Right starts exactly one feed (one write at a time per screen) |
+| F-04.20 | P | Back from a running screen leaves at once, with no discard prompt (every control saved as you go); the timer keeps running and shows on Home |
+| F-04.21 | P | From the Home card, Switch is one tap and Stop is one tap; Stop shows a "stopped" toast with Edit |
+| F-04.22 | P | A feed running 25 h (raw data): the Home card says "Running over 24 h" and its button opens the running screen; a stop at a picked time inside 24 h saves, on the entry and on the last segment |
 | D-10.7 | P | TZ-02 breast variant: start in a New York persistent context; relaunch with `timezoneId: 'America/Chicago'`; Switch; Stop: segment zones New York → Chicago as data-model §3.3 |
 
 ### #8 Sleep [F-02, F-04, F-15, F-17, TZ-02]
@@ -1013,6 +1020,40 @@ Playwright reads stored entries with the raw IndexedDB API in
 | D-10.8 | P | TZ-02 through the UI: start a night sleep in a New York persistent context; relaunch with Chicago; clock + 2 h; Stop: duration 2 h, `startZone` New York, `endZone` Chicago |
 | D-10.9 | P | TZ-04 through the UI: night sleep 10 PM → 6 AM on 2027-03-13/14 and 2027-11-06/07 (`page.clock`): stored `end − start` = 7 h and 9 h |
 | F-04.M2 | M | On the iPhone: start a night sleep, force-close 10 min, reopen: elapsed correct ±1 s (vv F-04 system case) |
+
+### Decisions for #7
+
+Gaps the tests left open; each is the simplest option that fits this design.
+
+- **Refused `setTempLocation`.** A `ValidationError` with `{ field: 'location', code: 'place-unavailable' }`
+  (same error family as every other refused write; the message carries the field and code only, never the
+  name). `issueText`: "That place is no longer saved." The check runs in one transaction over `places` and
+  `sharedSettings`. Home and typed (`placeId: null`) places need no place record.
+- **"Use Past feed" message.** `{ field: 'start', code: 'too-old' }` from `checkTimerStart`, text "Use Past feed
+  for older feeds." (feed wording; #8 adds its own code for sleep). Past-feed form codes: `start/not-set` ("Set
+  when the feed started."), `details.segments/required` ("Add at least one side."),
+  `details.segments/count`, `details.segments.minutes/out-of-range` ("Minutes are 1 to 120 for each side."),
+  and `end/too-long` and `end/future` as in the §4.5 table. Bottle: `details.amount/bad-value` ("Enter the
+  amount as a number.") and `details.amount.value/too-many-decimals` ("Use up to 2 decimal places.").
+- **Edit-screen titles.** Edit forms: "Edit diaper", "Edit bottle", "Edit feed", with toasts "Diaper updated",
+  "Bottle updated", "Feed updated". The running screen's title is "Breast feed · running". A route whose entry
+  kind differs from the route's kind shows "This entry can't be edited on this screen."
+- **Past-feed row markup.** One `div.field.past-row[role=group][aria-label="Side N"]` per row: a `.chips` pair
+  of `button.chip[aria-pressed]` (Left, Right), then a stepper (`input[type=text][inputmode=numeric]
+  [aria-label="Minutes"]` between "−" and "+" buttons, step 5, 1 to 120), then a "Remove" button when there is
+  more than one row. "+ Add side" sits under the rows and is hidden at 20 rows. Row 1 starts as Left, 10 min;
+  an added row is the other side than the last, 10 min.
+- **Also decided.**
+  - The past-feed start is required: the time field stays on "Now" and the form says "Set when the feed
+    started." until a chip or the picker sets a time.
+  - The Home timer card (`timer-card.ts`) is built once per timer and only its texts change on each tick, so a
+    tap is never lost to a repaint. It serves sleep too (link and Stop); #8 adds the sleep screens.
+  - The location field creates its "New place" input only while "+ New" is open, so an edit screen for a
+    stopped breast feed has no text input (F-07.11). That edit screen has no time field (its times come from
+    its segments); location and comment can change.
+  - The running screen saves location and comment as you go (comment on blur and on leaving the screen).
+  - Not built: the bottle form's optional "Add finish time" (§6.3); a bottle is a point in time, as the issue
+    says.
 
 ---
 

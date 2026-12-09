@@ -16,6 +16,7 @@ import type {
   Entry,
   EntryKind,
   EntryRecord,
+  FeedEntry,
   IanaZone,
   LocationRef,
   SleepEntry,
@@ -62,7 +63,7 @@ export type EntryPatch = Partial<{
   details: DetailsInput; // replaced whole; must match the entry's kind
 }>;
 
-export type TimerInput = { location?: LocationRef; comment?: string };
+export type TimerInput = { start?: UtcMs; location?: LocationRef; comment?: string }; // start default now()
 export interface UndoToken {
   id: Uuid;
   before: Entry | null; // null = the action was a create
@@ -85,6 +86,8 @@ export interface EntryRepository {
   get(id: Uuid, opts?: { includeDeleted?: boolean }): Promise<Entry | undefined>;
   listByDay(day: DayKey, homeZone: IanaZone): Promise<Entry[]>;
   latestByKind(kind: EntryKind): Promise<Entry | undefined>;
+  /** The newest non-deleted bottle (design 6.3), for "Repeat last bottle" and the prefill. */
+  latestBottle(): Promise<FeedEntry | undefined>;
   listRunning(): Promise<Entry[]>;
   countPending(): Promise<number>;
 }
@@ -223,14 +226,15 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
   ): Promise<WriteResult> {
     const t = deps.now();
     const z = deps.zone();
+    const begin = input?.start === undefined ? t : input.start; // may be in the past (the "-15 min" chip)
     return tx(async () => {
       if (await hasRunning(kind)) throw new ConflictError(`A ${kind} timer is already running`);
       const location =
         input?.location !== undefined ? normalizeLocation(input.location) : await defaultLocation();
       const entry: Rec = {
         ...fresh(t, kind, location, input?.comment),
-        details: makeDetails(t, z),
-        start: t,
+        details: makeDetails(begin, z),
+        start: begin,
         startZone: z,
         end: null,
         endZone: null,
@@ -442,6 +446,16 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .filter((r) => r.deleted === 0)
         .first();
       return rec ? toEntry(rec) : undefined;
+    },
+
+    async latestBottle() {
+      const rec = await db.entries
+        .where('[kind+start]')
+        .between(['feed', -Infinity], ['feed', Infinity], true, true)
+        .reverse()
+        .filter((r) => r.deleted === 0 && r.kind === 'feed' && r.details.method === 'bottle')
+        .first();
+      return rec ? (toEntry(rec) as FeedEntry) : undefined;
     },
 
     async listByDay(day, homeZone) {

@@ -1,0 +1,94 @@
+// Bottle view model (design entry-logging-ui 4.5, 6.3). Pure. A bottle is a point in time with a required amount
+// and a milk type; the amount is stored as typed, in its own unit (F-13 hook: no conversion here).
+import { BOTTLE_MAX } from '../../domain/limits';
+import type { BottleFeed, FeedEntry } from '../../domain/types';
+import type { Issue } from '../../domain/validate';
+import type { NewEntryInput } from '../../repo/entries';
+import { normalizeComment } from '../../domain/text';
+import { resolveTime } from './time-vm';
+import type { FormState } from './entry-form-vm';
+import type { LocationRef } from '../../domain/types';
+
+export type Milk = BottleFeed['milk'];
+export type VolumeUnit = BottleFeed['amount']['unit'];
+export type VolumeInput = { unit: 'oz'; step: 0.5; min: 0.5; max: 32 } | { unit: 'ml'; step: 10; min: 5; max: 1000 };
+
+export const MILK_TEXT: Record<Milk, string> = { breast_milk: 'breast milk', formula: 'formula' };
+
+export function volumeInput(units: 'us' | 'metric'): VolumeInput {
+  return units === 'metric' ? { unit: 'ml', step: 10, min: 5, max: BOTTLE_MAX.ml } : { unit: 'oz', step: 0.5, min: 0.5, max: BOTTLE_MAX.oz };
+}
+const spec = (unit: VolumeUnit): VolumeInput => volumeInput(unit === 'ml' ? 'metric' : 'us');
+
+const NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
+
+/** "4", "4.5" and "4,5" are numbers; blank is "required"; anything else is an issue. Never echoes the text. */
+export function parseAmount(text: string, unit: VolumeUnit): { value: number } | { issue: Issue } {
+  const t = text.trim();
+  if (t === '') return { issue: { field: 'details.amount', code: 'required' } };
+  const norm = t.replace(',', '.');
+  if (!NUMBER.test(norm)) return { issue: { field: 'details.amount', code: 'bad-value' } };
+  const value = Number(norm);
+  const s = spec(unit);
+  if (!Number.isFinite(value) || value < s.min || value > s.max) {
+    return { issue: { field: 'details.amount.value', code: 'out-of-range' } };
+  }
+  if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) {
+    return { issue: { field: 'details.amount.value', code: 'too-many-decimals' } };
+  }
+  return { value };
+}
+
+export function checkBottle(d: { milk: Milk | null; amountText: string }, unit: VolumeUnit): Issue[] {
+  const issues: Issue[] = [];
+  const a = parseAmount(d.amountText, unit);
+  if ('issue' in a) issues.push(a.issue);
+  if (d.milk !== 'breast_milk' && d.milk !== 'formula') issues.push({ field: 'details.milk', code: 'bad-value' });
+  return issues;
+}
+
+/** One stepper tap on the amount text: blank or unreadable text starts at 4 oz / 90 ml, then it moves by the unit's step, clamped. */
+export function stepAmount(text: string, dir: 1 | -1, unit: VolumeUnit): string {
+  const s = spec(unit);
+  const a = parseAmount(text, unit);
+  const start = unit === 'ml' ? 90 : 4;
+  const value = 'value' in a ? a.value + dir * s.step : dir > 0 ? start : s.min;
+  return String(Math.min(s.max, Math.max(s.min, Math.round(value * 100) / 100)));
+}
+
+function bottleInput(details: BottleFeed, state: FormState, location: LocationRef): NewEntryInput {
+  const start = resolveTime(state.time);
+  return {
+    kind: 'feed',
+    details: { method: 'bottle', milk: details.milk, amount: { value: details.amount.value, unit: details.amount.unit } },
+    ...(start !== undefined ? { start } : {}),
+    location,
+    comment: normalizeComment(state.comment),
+  };
+}
+
+export function buildBottleInput(d: { milk: Milk; amount: BottleFeed['amount'] }, state: FormState, location: LocationRef): NewEntryInput {
+  return bottleInput({ method: 'bottle', milk: d.milk, amount: d.amount }, state, location);
+}
+
+function bottleOf(last: FeedEntry): BottleFeed {
+  if (last.details.method !== 'bottle') throw new Error('not a bottle');
+  return last.details;
+}
+
+/** Milk and amount copied exactly; the time, location and comment are the chooser's. */
+export function buildRepeatBottleInput(last: FeedEntry, state: FormState, location: LocationRef): NewEntryInput {
+  return bottleInput(bottleOf(last), state, location);
+}
+
+export function repeatBottleLabel(last: FeedEntry): string {
+  const b = bottleOf(last);
+  return `Repeat last bottle · ${b.amount.value} ${b.amount.unit} ${MILK_TEXT[b.milk]}`;
+}
+
+/** The Bottle... form starts from the last bottle; an amount in the other unit is left empty, never converted. */
+export function prefillBottle(last: FeedEntry | undefined, unit: VolumeUnit): { milk: Milk | null; amountText: string } {
+  if (!last || last.details.method !== 'bottle') return { milk: null, amountText: '' };
+  const b = last.details;
+  return { milk: b.milk, amountText: b.amount.unit === unit ? String(b.amount.value) : '' };
+}

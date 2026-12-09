@@ -1,0 +1,109 @@
+// Home card for a running timer (design 6.5). The body opens the running screen; Switch and Stop are one tap each.
+// The card is built once per timer and its texts are updated on every tick, so a tap is never lost to a repaint.
+import type { Entry } from '../../domain/types';
+import { durationMs } from '../../domain/time-rules';
+import { ConflictError, ValidationError } from '../../repo/errors';
+import type { AppContext } from '../context';
+import { formatElapsed, h } from '../dom';
+import { formatRoute } from '../router';
+import { buildTimerCard, sideText } from '../view/timer-vm';
+import type { TimerCardVm } from '../view/timer-vm';
+
+export const OVER_LIMIT_TEXT = 'Running over 24 h. Set the end time.';
+
+export interface TimerCard {
+  el: HTMLElement;
+  /** Updates the texts; returns false when the card must be rebuilt (the buttons or side changed). */
+  update(e: Entry, now: number): boolean;
+}
+
+const signature = (vm: TimerCardVm): string => `${vm.title}|${vm.overLimit}`;
+
+export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone'>, e: Entry, now: number): TimerCard {
+  const vm0 = buildTimerCard(e, now);
+  const route = { name: 'log', kind: vm0.kind, id: e.id } as const;
+  const title = h('span', {}, vm0.title);
+  const elapsed = h('span', { class: 'elapsed' }, formatElapsed(vm0.elapsedMs));
+  const sides = h('p', { class: 'muted timer-sides' });
+  sides.hidden = vm0.sides === undefined;
+  const over = h('p', { class: 'field-error' }, OVER_LIMIT_TEXT);
+  over.hidden = !vm0.overLimit;
+  const buttons: HTMLButtonElement[] = [];
+  const actions = h('div', { class: 'row-actions' });
+
+  let busy = false;
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    busy = true;
+    for (const b of buttons) b.disabled = true;
+    try {
+      await fn();
+    } finally {
+      busy = false;
+      for (const b of buttons) b.disabled = false;
+    }
+  };
+
+  if (vm0.switchLabel && !vm0.overLimit) {
+    const sw = h('button', { type: 'button', class: 'btn' }, vm0.switchLabel);
+    sw.addEventListener('click', () =>
+      run(async () => {
+        try {
+          await ctx.entries.switchSide(e.id);
+        } catch (err) {
+          if (!(err instanceof ConflictError)) ctx.toast.show({ parts: ["Couldn't switch sides. Try again."] });
+        }
+      }),
+    );
+    buttons.push(sw);
+  }
+  const stop = h('button', { type: 'button', class: 'btn btn-primary' }, vm0.overLimit ? 'Set the end time' : 'Stop');
+  stop.addEventListener('click', () =>
+    run(async () => {
+      if (vm0.overLimit) {
+        ctx.nav.go(route); // a stop at now would be over 24 h: the running screen takes the end time
+        return;
+      }
+      try {
+        const { entry } = await ctx.entries.stopTimer(e.id);
+        const noun = entry.kind === 'sleep' ? 'Sleep' : 'Breast feed';
+        ctx.toast.show({
+          parts: [`${noun} stopped · ${formatElapsed(durationMs(entry, entry.end ?? 0))}`],
+          action: { label: 'Edit', run: () => ctx.nav.go(route) },
+        });
+      } catch (err) {
+        if (err instanceof ValidationError) ctx.nav.go(route);
+        else if (!(err instanceof ConflictError)) ctx.toast.show({ parts: ["Couldn't stop. Try again."] });
+      }
+    }),
+  );
+  buttons.push(stop);
+  actions.append(...buttons);
+
+  let sig = signature(vm0);
+  const el = h(
+    'div',
+    { class: 'timer-card' },
+    h('a', { class: 'card timer', href: formatRoute(route) }, title, elapsed),
+    sides,
+    over,
+    actions,
+  );
+
+  const paint = (vm: TimerCardVm) => {
+    title.textContent = vm.title;
+    elapsed.textContent = formatElapsed(vm.elapsedMs);
+    if (vm.sides) sides.textContent = `${sideText('left')} ${formatElapsed(vm.sides.left)} · ${sideText('right')} ${formatElapsed(vm.sides.right)}`;
+  };
+  paint(vm0);
+
+  return {
+    el,
+    update(next, at) {
+      const vm = buildTimerCard(next, at);
+      if (signature(vm) !== sig) return false;
+      paint(vm);
+      return true;
+    },
+  };
+}

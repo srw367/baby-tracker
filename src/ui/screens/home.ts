@@ -1,10 +1,10 @@
-// Home (#4): date, running timers (read only) and the three quick-log buttons.
-// The buttons route to the placeholder until #6-#8 replace it.
-import type { Entry } from '../../domain/types';
+// Home (#4, #7): date, running timer cards (Stop and Switch) and the three quick-log buttons.
+import type { Entry, Uuid } from '../../domain/types';
+import { createTimerCard } from '../components/timer-card';
+import type { TimerCard } from '../components/timer-card';
 import { buildHomeVm } from '../view/home-vm';
 import type { Screen } from '../context';
-import { formatRoute } from '../router';
-import { clear, formatElapsed, h } from '../dom';
+import { h } from '../dom';
 
 export const home: Screen = (root, ctx) => {
   let running: Entry[] = [];
@@ -21,20 +21,29 @@ export const home: Screen = (root, ctx) => {
     quick.append(b);
   }
 
+  // One card per running entry, kept between ticks so a tap is never lost to a repaint.
+  const cards = new Map<Uuid, TimerCard>();
   const paint = (now: number) => {
-    const vm = buildHomeVm({ now, zone: ctx.zone(), running });
     date.textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: ctx.zone() }).format(now);
-    clear(timers);
-    for (const t of vm.timers) {
-      timers.append(
-        h(
-          'a',
-          { class: 'card timer', href: formatRoute({ name: 'log', kind: t.kind, id: t.id }) },
-          h('span', {}, `${t.label} running`),
-          h('span', { class: 'elapsed' }, formatElapsed(t.elapsedMs)),
-        ),
-      );
+    const live = new Set(running.map((e) => e.id));
+    for (const [id, c] of cards) {
+      if (!live.has(id)) {
+        c.el.remove();
+        cards.delete(id);
+      }
     }
+    running.forEach((e, i) => {
+      let card = cards.get(e.id);
+      if (card && !card.update(e, now)) {
+        card.el.remove();
+        card = undefined;
+      }
+      if (!card) {
+        card = createTimerCard(ctx, e, now);
+        cards.set(e.id, card);
+      }
+      if (timers.children[i] !== card.el) timers.insertBefore(card.el, timers.children[i] ?? null); // moves nothing when in place
+    });
   };
 
   const stopWatch = ctx.live.watch(

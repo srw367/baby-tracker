@@ -197,7 +197,7 @@ test.describe('N-01.2 dark mode scan', () => {
   });
 });
 
-test('F-19.13 an edit of an entry whose place was removed does not offer "until I clear it" (hidden or disabled)', async ({ page, baseURL }) => {
+test('F-19.14 an edit of an entry whose place was removed does not offer "until I clear it" (hidden or disabled)', async ({ page, baseURL }) => {
   await withPlaces(page, baseURL, 'Park');
   await goTo(page, '#/log/diaper');
   await chip(page, 'Park').click();
@@ -216,57 +216,69 @@ test('F-19.13 an edit of an entry whose place was removed does not offer "until 
   if (await box.isVisible()) await expect(box).toBeDisabled();
 });
 
+// #27 item 4: exact messages, and each test waits for the edit route to settle before it reads text, so the
+// previous screen's text can never satisfy an assertion. The wording is the app's own (not user text).
 test.describe('F-07.9 the edit screen gives each failure its own message', () => {
   const DELETED = 'This entry was deleted.';
+  const WRONG_KIND = "This entry can't be edited on this screen.";
+  const LOAD_ERROR = "Couldn't load this entry. Try again.";
+  const failLoads = (page: Page) =>
+    page.evaluate(() => {
+      const orig = IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...a: Parameters<IDBObjectStore['get']>) {
+        if (this.name === 'entries') throw new DOMException('synthetic failure', 'UnknownError');
+        return orig.apply(this, a);
+      };
+    });
+  /** Go to the edit route and wait until the route is current and exactly one of the three messages (or the form) is on screen. */
+  async function openEdit(page: Page, id: string) {
+    await goTo(page, `#/log/diaper/${id}`);
+    await expect.poll(() => new URL(page.url()).hash).toBe(`#/log/diaper/${id}`);
+    await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  }
+  const only = async (page: Page, shown: string) => {
+    await expect(page.locator('main').getByText(shown, { exact: true })).toBeVisible();
+    for (const other of [DELETED, WRONG_KIND, LOAD_ERROR].filter((m) => m !== shown)) {
+      await expect(page.locator('main').getByText(other, { exact: true })).toHaveCount(0);
+    }
+    await expect(page.getByText('Edit diaper')).toHaveCount(0); // not the edit form
+  };
 
-  test('F-07.9 a deleted entry says it was deleted (control case)', async ({ page, baseURL }) => {
+  test('F-07.9 a deleted entry says exactly "This entry was deleted." (control case)', async ({ page, baseURL }) => {
     const first = await logWet(page, baseURL);
     await patchStored(page, first.id, { deleted: 1 });
-    await goTo(page, `#/log/diaper/${first.id}`);
-    await expect(page.getByText(DELETED)).toBeVisible();
+    await openEdit(page, first.id);
+    await only(page, DELETED);
   });
 
-  test('F-07.9 the id of an entry of another kind does not say "deleted"', async ({ page, baseURL }) => {
+  test('F-07.9 the id of an entry of another kind says the wrong-kind message (cannot be edited on this screen)', async ({ page, baseURL }) => {
     const first = await logWet(page, baseURL);
     await patchStored(page, first.id, { kind: 'feed', details: { type: 'bottle' } });
-    await goTo(page, `#/log/diaper/${first.id}`);
-    await expect(page.locator('main')).toContainText(/\S/);
-    await expect(page.getByText(DELETED)).toHaveCount(0);
+    await openEdit(page, first.id);
+    await only(page, WRONG_KIND);
   });
 
-  test('F-07.9 a load error does not say "deleted"', async ({ page, baseURL }) => {
+  test('F-07.9 a load error says the load-error message (could not load this entry, try again)', async ({ page, baseURL }) => {
     const first = await logWet(page, baseURL);
     await open(page, baseURL);
-    await page.evaluate(() => {
-      const orig = IDBObjectStore.prototype.get;
-      IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...a: Parameters<IDBObjectStore['get']>) {
-        if (this.name === 'entries') throw new DOMException('synthetic failure', 'UnknownError');
-        return orig.apply(this, a);
-      };
-    });
-    await goTo(page, `#/log/diaper/${first.id}`);
-    await expect(page.locator('main')).toContainText(/\S/);
-    await expect(page.getByText(DELETED)).toHaveCount(0);
+    await failLoads(page);
+    await openEdit(page, first.id);
+    await only(page, LOAD_ERROR);
   });
 
-  test('F-07.9 the wrong-kind message and the load-error message differ from each other', async ({ page, baseURL }) => {
+  test('F-07.9 the wrong-kind message and the load-error message are different texts, each with a Home button', async ({ page, baseURL }) => {
     const first = await logWet(page, baseURL);
     await patchStored(page, first.id, { kind: 'feed', details: { type: 'bottle' } });
-    await goTo(page, `#/log/diaper/${first.id}`);
-    await expect(page.locator('main')).toContainText(/\S/);
-    const wrongKind = (await page.locator('main').innerText()).trim();
+    await openEdit(page, first.id);
+    await only(page, WRONG_KIND);
+    await expect(page.locator('main').getByRole('button', { name: 'Home' })).toBeVisible();
     await patchStored(page, first.id, { kind: 'diaper', details: { type: 'wet' } });
-    await page.evaluate(() => {
-      const orig = IDBObjectStore.prototype.get;
-      IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...a: Parameters<IDBObjectStore['get']>) {
-        if (this.name === 'entries') throw new DOMException('synthetic failure', 'UnknownError');
-        return orig.apply(this, a);
-      };
-    });
+    await failLoads(page);
     await goTo(page, '#/');
-    await goTo(page, `#/log/diaper/${first.id}`);
-    await expect(page.locator('main')).toContainText(/\S/);
-    const loadError = (await page.locator('main').innerText()).trim();
-    expect(loadError).not.toBe(wrongKind);
+    await expect(page.getByRole('button', { name: 'Diaper' })).toBeVisible(); // left the edit route
+    await openEdit(page, first.id);
+    await only(page, LOAD_ERROR);
+    await expect(page.locator('main').getByRole('button', { name: 'Home' })).toBeVisible();
+    expect(WRONG_KIND).not.toBe(LOAD_ERROR);
   });
 });

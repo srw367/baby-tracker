@@ -886,12 +886,162 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on the diaper form (comment open, a place selected so the default row shows) | passing |
 | N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on the edit form | passing |
 | N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on Settings | passing |
-| F-19 | 1 | `tests/integration/diaper-edit.spec.ts` | F-19.13 an edit of an entry whose place was removed does not offer "until I clear it" (hidden or disabled) | passing |
-| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a deleted entry says it was deleted (control case) | passing |
-| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the id of an entry of another kind does not say "deleted" | passing |
-| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a load error does not say "deleted" | passing |
-| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the wrong-kind message and the load-error message differ from each other | passing |
+| F-19 | 1 | `tests/integration/diaper-edit.spec.ts` | F-19.14 an edit of an entry whose place was removed does not offer "until I clear it" (hidden or disabled) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a deleted entry says exactly "This entry was deleted." (control case) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the id of an entry of another kind says the wrong-kind message (cannot be edited on this screen) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a load error says the load-error message (could not load this entry, try again) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the wrong-kind message and the load-error message are different texts, each with a Home button | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S10 a place named <b>x</b> and a comment <img src=x onerror=alert(1)> show as literal text; no element, no dialog | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S11 every location chip name is a bdi element; a right-to-left place name does not reorder app text | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S12 a sentinel place and comment never appear in a console message or page error, including on a validation error | passing |
 | F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U6 the update banner and nav bar stay hidden on the diaper form even with a dirty form (#6 form guard) | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 startBreastFeed("left", { start: now - 10 min }) stores one open left segment and the entry starting then, in zone() | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 the start takes the zone from zone() at the write (Chicago phone: startZone Chicago) | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 elapsed time counts from the stored start: 10 min offset plus 10 min after the tap = 20 min | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 start omitted still means now() (regression guard for the 2-tap quick log) | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 a start exactly 5 min ahead is accepted | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 a start 5 min + 1 ms ahead, or 1 h ahead, is a ValidationError and nothing is written | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 a non-integer start or one in seconds (before 2020) is a ValidationError | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 startSleep takes the same start: stored on the entry in zone() | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 startSleep with a start more than 5 min ahead is a ValidationError | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 a start does not bypass "one feed timer at a time": a second feed timer is still a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 the start survives a restart and the timer can be stopped after it | passing |
+| F-01 | 1 | `tests/unit/repo/feed-start.test.ts` | F-01.8 with no feed at all, and with only breast feeds, it is undefined | passing |
+| F-01 | 1 | `tests/unit/repo/feed-start.test.ts` | F-01.8 it returns the newest bottle by start, with milk and amount as stored | passing |
+| F-01 | 1 | `tests/unit/repo/feed-start.test.ts` | F-01.8 it skips a newer breast feed | passing |
+| F-01 | 1 | `tests/unit/repo/feed-start.test.ts` | F-01.8 it skips a newer deleted bottle | passing |
+| F-01 | 1 | `tests/unit/repo/feed-start.test.ts` | F-01.8 when the only bottle is deleted it is undefined | passing |
+| F-01 | 1 | `tests/unit/repo/feed-start.test.ts` | F-01.8 it does not return the local-only fields (dirty, localSeq) | passing |
+| F-01 | 1 | `tests/unit/repo/feed-start.test.ts` | F-01.8 a bottle logged through create is found, and a later one replaces it | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 us units: oz, step 0.5, from 0.5 to 32 | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 metric units: ml, step 10, from 5 to 1000 | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 oz text %j is %s | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 ml text %j is %s | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 blank text %j is the "required" issue (message "Enter the amount.") | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 oz text %j is out of range (amount must be positive, 0.5 to 32) | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 ml text %j is out of range (5 to 1,000) | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 non-numeric text %j gives an issue, never a number | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 the out-of-range message names the unit in use | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 no amount -> "required"; the form can not save | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 no milk chosen -> details.milk bad-value ("Choose breast milk or formula.") | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 both missing -> both issues | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 4 oz formula and 90 ml breast milk are clean | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 40 oz is out of range | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 4 oz formula builds { kind: feed, details: bottle } with the common fields and no timer fields | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 a time chip sets start; metric bottle keeps its unit exactly (no conversion) | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.13 the built input saves as a valid, non-running bottle (user mode), 4 oz formula | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.10 milk and amount are copied exactly; start is omitted (now); the chooser location and comment are used | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.10 the copy keeps the unit of the last bottle even when it is ml (no conversion) | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.10 the chooser time chip applies to the repeat (-15 min) | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.10 the input does not carry the old entry id, times or comment | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.10 the repeat saves as a second bottle equal to the first, and is valid | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.10 the label shows amount and milk: "Repeat last bottle · 4 oz formula" | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 same unit: amount and milk come from the last bottle | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 a decimal amount shows with a point | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 the last bottle is in the other unit: the amount is empty (never converted or mislabelled) | passing |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 no previous bottle: no milk chosen and no amount | passing |
+| F-04 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-04.11 time "now" omits start, so the repository stamps now() (2-tap quick log) | passing |
+| F-06 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-06.5 chip -%s min tapped at NOW gives start = NOW - that many minutes | passing |
+| F-08 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-08.2 the comment is normalised (trimmed) and the location is passed through | passing |
+| F-08 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-08.2 a whitespace-only comment is an empty comment | passing |
+| F-04 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-04.11 the input starts a valid running feed when handed to startBreastFeed | passing |
+| F-04 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-04.11 no start (now), a start 1 h ago and exactly 24 h ago are accepted | passing |
+| F-04 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-04.11 24 h + 1 ms ago is refused with "Use Past feed for older feeds." | passing |
+| F-04 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-04.11 a start 3 days ago is refused | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 segments are T-T+12 and T+12-T+22, and the input has no start or end (derived by the repository) | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 one row builds one segment | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 three rows with the same side twice stay in row order (L 5, R 6, L 4 = 15 min, contiguous) | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 the location and a normalised comment ride along | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 saved through the repository: ONE entry, start T, end T+22, left 12 min and right 10 min | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 addSide adds a row for the other side than the last row | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 a feed that started 1 h ago with Left 12 and Right 10 is clean | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 rows of 1 and 120 minutes are accepted | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 a row of %s minutes is refused | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 no rows is refused | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 the start is required: "now" is not a past feed start | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 a feed that ends more than 5 min in the future is refused (start 10 min ago, 22 min of feeding) | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 a start in the future is refused | passing |
+| F-01 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-01.11 a whole feed over 24 h is refused (13 rows of 120 min = 26 h) | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 title "Breast · Right", total elapsed, per-side ms with the open segment to now, "Switch to Left" | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 the open segment keeps growing with now: 1 minute later right is 11 min and total 26 min | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 a feed that has only one open left segment: "Breast · Left", right 0, "Switch to Right" | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 two segments on the same side add up (L 5 min, R 3 min, L open 4 min: left 9, right 3) | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 a clock behind the start never gives a negative time | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 overLimit: exactly 24 h is not over, 24 h + 1 ms is | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 a stopped feed handed to the card does not throw (a stale Home list never crashes the screen) | passing |
+| D-10 | 1 | `tests/unit/ui/timer-vm.test.ts` | TZ-02 breast variant: Left starts in New York (02:00Z), the phone moves to Chicago, Right starts 03:00Z; at 03:30Z total 90 min, left 60, right 30 | passing |
+| D-10 | 1 | `tests/unit/ui/timer-vm.test.ts` | TZ-04 spring forward mid-feed: start 06:30Z (1:30 AM EST), Switch 07:10Z (3:10 AM EDT), now 07:40Z (3:40 AM EDT): total 70 min, left 40, right 30 (wall clock would say 130) | passing |
+| D-10 | 1 | `tests/unit/ui/timer-vm.test.ts` | TZ-04 fall back mid-feed: start 05:30Z (1:30 AM EDT), Switch 06:10Z (1:10 AM EST), now 06:40Z (1:40 AM EST): total 70 min, left 40, right 30 (wall clock would say 10) | passing |
+| D-10 | 1 | `tests/unit/ui/timer-vm.test.ts` | TZ-04 a night feed that straddles the fall-back hour and never switches: 05:50Z to 06:50Z is 60 min, not 0 | passing |
+| F-04 | 1 | `tests/unit/ui/timer-vm.test.ts` | F-04.12 kind sleep: elapsed from start, no sides, no switch label | passing |
+| N-04 | 1 | `tests/unit/ui/router-variants.test.ts` | N-04.5 %s parses and formats back to the same hash | passing |
+| N-04 | 1 | `tests/unit/ui/router-variants.test.ts` | N-04.5 the running-feed route #/log/feed/<uuid> is still an id route, not a variant | passing |
+| N-04 | 1 | `tests/unit/ui/router-variants.test.ts` | N-04.5 %s is not a route, so Home | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | D-10.7 start 02:00Z New York, Switch 03:00Z Chicago, Stop 03:30Z Chicago: 90 min total, left 60, right 30; zones kept per segment | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | D-10.7 the zone change survives an app restart between Switch and Stop, and the running side is still right | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 spring forward: 1:30 AM EST to 3:40 AM EDT is 70 min of real time (wall clock reads 130); left 40, right 30 | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 fall back: 1:30 AM EDT to 1:40 AM EST is 70 min of real time (wall clock reads 10); left 40, right 30 | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 a one-sided feed across the fall-back hour: 1:50 AM EDT to 1:50 AM EST is 60 min, not 0 | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 a timer left running across spring forward and read after a restart: elapsed is real time | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.12 / F-04 Home > Feed > Left: two taps start a running feed with one open left segment | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.12 Right starts a right segment in two taps | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.12 Left, Switch to Right, reload, still Right; Stop: segments left then right, both closed, entry end = last segment end | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.12 switching sides several times keeps one entry with a segment per switch (L, R, L) | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.13 start a feed, close the page, move the clock 10 min, open a new page: the Home card shows 10:00 | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.13 the running screen after a reload also resumes from the stored UTC start (10:00 after 10 min) | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.21 from the Home card: Switch is one tap, Stop is one tap; Stop shows a toast with Edit | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.15 Stop with "Ended -5 min" stores end = the tap time - 5 min on the entry and on the last segment | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.15 an end before the start is refused with "The end is before the start." and the timer keeps running | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.20 Back from a running screen leaves at once (it saves as you go); the timer keeps running and shows on Home | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.19 a double tap on Left starts exactly one feed | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.14 with a feed running, the chooser shows it (side, Switch, Stop, Open) instead of Left and Right | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.14 a forced conflict (a feed already running that this screen did not know about): tapping Left shows "already running"; nothing is stopped without a tap | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.14 "Stop it and start new" stops the old feed and starts the new one on the chosen side; only one feed is running | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.14 "Open it" opens the running feed | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.14 a bottle can be logged while a breast feed is running (only one RUNNING feed; a bottle has no timer) | passing |
+| F-06 | 1 | `tests/integration/feed.spec.ts` | F-06.17 chip -%s min then Left: the feed and its first segment start at the tap time - %s min | passing |
+| F-06 | 1 | `tests/integration/feed.spec.ts` | F-06.17 the chooser time defaults to Now (pressed), the time chips are 5, 15, 30 and 60 minutes and a picker | passing |
+| F-06 | 1 | `tests/integration/feed.spec.ts` | F-06.18 a picker time 3 h ago starts the feed then; startZone is the device zone | passing |
+| F-06 | 1 | `tests/integration/feed.spec.ts` | F-06.18 a start 25 h ago says "Use Past feed for older feeds." and saves nothing | passing |
+| F-06 | 1 | `tests/integration/feed.spec.ts` | F-06.12 a start 10 min in the future shows "That time is in the future." and saves nothing | passing |
+| F-08 | 1 | `tests/integration/feed.spec.ts` | F-08.7 a comment typed on the chooser is stored trimmed on the new feed | passing |
+| F-08 | 1 | `tests/integration/feed.spec.ts` | F-08.7 a comment typed on the running screen is saved when the field loses focus, without a Save button | passing |
+| F-08 | 1 | `tests/integration/feed.spec.ts` | F-08.7 a comment typed on the bottle form is stored; whitespace only is stored as empty | passing |
+| P-09 | 1 | `tests/integration/feed.spec.ts` | P-09.S10 a feed comment <img src=x onerror=alert(1)> shows as literal text; no element, no dialog | passing |
+| F-19 | 1 | `tests/integration/feed.spec.ts` | F-19.8 a temporary default place is the default for a new breast feed and a new bottle | passing |
+| F-16 | 1 | `tests/integration/feed.spec.ts` | F-16.14 one tap on a saved place chip on the chooser selects it; the new feed is saved there | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 Bottle...: Save without an amount shows "Enter the amount." and saves nothing | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 a first bottle with no milk chosen says "Choose breast milk or formula." and saves nothing | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 4 oz formula saves { value: 4, unit: oz }, milk formula, as a point in time with no timer | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 breast milk, and a decimal typed with a comma ("4,5") is 4.5 oz | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 the amount must be positive and at most 32 oz: 0, 0.4 and 40 are refused with the range message and save nothing | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 text that is not a number is refused and saves nothing | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 a double tap on Save stores exactly one bottle | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 a time chip applies to the bottle: -30 min stores start = tap time - 30 min | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.13 a dirty bottle form + Back asks "Discard this entry?"; Discard saves nothing | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.14 with units set to metric the bottle form is in ml, saves unit ml, and refuses over 1,000 ml | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.15 Repeat last bottle: two taps from Home; amount and milk equal the previous bottle; start within 1 s of the tap | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.15 Repeat last bottle is not offered before any bottle exists, and not after the only bottle is a breast feed | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.15 the label follows the newest bottle (breast milk 3.5 oz), skipping a newer breast feed | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.15 a new amount is 3 taps: Feed, Bottle..., Save, with the amount and milk prefilled from the last bottle | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.16 Past feed: start 1 h ago, Left 12, Right 10 saves ONE entry with two contiguous segments | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.16 a past feed that would end in the future is refused and saves nothing (start 10 min ago, 22 min of feeding) | passing |
+| F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.17 the feed screens offer breast and bottle only: no solids anywhere on the chooser, bottle form or past form | passing |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.10 the toast Edit on a bottle opens the edit form; 4 oz to 5 oz and Save updates the one entry | passing |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.11 a stopped breast feed opens the edit form with its segments read only; the comment can be changed and saved | passing |
+| F-04 | 1 | `tests/integration/feed.spec.ts` | F-04.22 a feed running 25 h (raw data): the Home card says "Running over 24 h", its button opens the running screen, and a stop at a picked time inside 24 h saves | passing |
+| F-06 | 1 | `tests/integration/feed.spec.ts` | F-06.16 a feed chooser with a typed comment + Back asks "Discard this entry?"; Discard leaves with no feed saved | passing |
+| N-01 | 1 | `tests/integration/feed.spec.ts` | N-01.1 every button, chip, input and textarea on the feed chooser, running screen, bottle form and past form is at least 60 px tall; Left, Right and Repeat at least 72 | passing |
+| N-01 | 1 | `tests/integration/feed.spec.ts` | N-01.1 Left and Right sit in the lower half of the screen (one-handed reach) | passing |
+| D-10 | 1 | `tests/integration/feed.spec.ts` | D-10.7 TZ-02 breast variant: start in New York, relaunch in Chicago, Switch, Stop: 90 min; segment zones New York then Chicago | passing |
+| D-10 | 1 | `tests/integration/feed.spec.ts` | D-10.9 TZ-04 breast variant, %s: Left, Switch after 40 min, Stop after 30 more: 70 min of real time, shown as 1:10:00 | passing |
+| N-01 | 1 | `tests/integration/feed.spec.ts` | N-01.2 dark scan on the feed chooser, the bottle form, the past form, the running screen and the Home card | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.25 hasVisibleChar is false for %s alone, in a run and between spaces | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.25 a mix of all five blank-looking characters is not visible; one real letter makes it visible | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.25 validatePlace refuses such a name with no-visible, in both modes | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.25 findOrAddPlace, addPlace and renamePlace refuse these names and write nothing | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 a saved placeId that is not in the places table is refused; nothing is written | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 a place that was removed (soft-deleted) is refused; nothing is written | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 a refused call leaves the previous default in place | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 an existing saved place, a typed (null) place, place home and null are still accepted | passing |
+| F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 the refusal message carries no user text (P-09.S12) | passing |

@@ -22,22 +22,26 @@ export interface EntryFields {
 
 export function createEntryFields(
   ctx: Pick<AppContext, 'ticker' | 'now' | 'live' | 'settings'>,
-  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void },
+  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void; showTime?: boolean },
 ): EntryFields {
   const initial = o.initial ?? initialFormState(o.defaultLocation);
   let state: FormState = structuredClone(initial);
   const changed = () => o.onChange?.();
 
-  const time = createTimeField(ctx, {
-    label: 'Time',
-    zone: o.zone,
-    homeZone: o.homeZone,
-    initial: initial.time,
-    onChange: (c) => {
-      state = { ...state, time: c };
-      changed();
-    },
-  });
+  // showTime false: the time is not editable here (a stopped breast feed's times come from its segments).
+  const time =
+    o.showTime === false
+      ? undefined
+      : createTimeField(ctx, {
+          label: 'Time',
+          zone: o.zone,
+          homeZone: o.homeZone,
+          initial: initial.time,
+          onChange: (c) => {
+            state = { ...state, time: c };
+            changed();
+          },
+        });
   const location = createLocationField(ctx, {
     defaultLocation: o.defaultLocation,
     initial: initial.location,
@@ -55,20 +59,20 @@ export function createEntryFields(
   });
 
   return {
-    el: h('div', { class: 'entry-fields' }, time.el, location.el, comment.el),
+    el: h('div', { class: 'entry-fields' }, time?.el, location.el, comment.el),
     initial,
     state: () => state,
     isDirty: () => isDirty(state, initial),
     showIssues(issues) {
       const byField = (f: string) => issues.find((i) => i.field === f);
       const msg = (i: Issue | undefined) => (i ? issueText(i) : '');
-      time.showError(msg(byField('start')));
+      time?.showError(msg(byField('start')));
       location.showError(msg(byField('location')));
       comment.showError(msg(byField('comment')));
       return issues.filter((i) => !['start', 'location', 'comment'].includes(i.field));
     },
     dispose() {
-      time.dispose();
+      time?.dispose();
       location.dispose();
     },
   };

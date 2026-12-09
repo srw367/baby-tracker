@@ -97,3 +97,43 @@ describe('F-16.24 #24 blank-looking characters are not visible', () => {
     expect(place.name).toBe(`${cp(0x2800)}Z`);
   });
 });
+
+// #27 item 2 (security review of #6): two more Hangul fillers render as blanks. Code points only, never literals.
+describe('F-16.25 #27 U+FFA0 and U+1160 are not visible', () => {
+  test.each([
+    ['U+FFA0 halfwidth hangul filler', 0xffa0],
+    ['U+1160 hangul jungseong filler', 0x1160],
+  ])('F-16.25 hasVisibleChar is false for %s alone, in a run and between spaces', (_n, code) => {
+    expect(hasVisibleChar(String.fromCodePoint(code))).toBe(false);
+    expect(hasVisibleChar(String.fromCodePoint(code, code, code))).toBe(false);
+    expect(hasVisibleChar(` ${String.fromCodePoint(code)} `)).toBe(false);
+  });
+  test('F-16.25 a mix of all five blank-looking characters is not visible; one real letter makes it visible', () => {
+    const blanks = String.fromCodePoint(0x3164, 0x115f, 0x2800, 0xffa0, 0x1160);
+    expect(hasVisibleChar(blanks)).toBe(false);
+    expect(hasVisibleChar(`${blanks}A`)).toBe(true);
+  });
+  test('F-16.25 validatePlace refuses such a name with no-visible, in both modes', () => {
+    for (const mode of ['user', 'import'] as const) {
+      for (const code of [0xffa0, 0x1160]) {
+        const issues = validatePlace(
+          { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: String.fromCodePoint(code), schemaVersion: 1, createdBy: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', createdAt: NOW, updatedAt: NOW, rev: null, deleted: 0, dirty: 0, localSeq: 1 } as never,
+          { now: NOW, mode },
+        );
+        expect(issues).toContainEqual({ field: 'name', code: 'no-visible' });
+      }
+    }
+  });
+  test('F-16.25 findOrAddPlace, addPlace and renamePlace refuse these names and write nothing', async () => {
+    const h = await openHarness();
+    const park = await h.settings.addPlace('Park');
+    const before = await h.db.places.count();
+    for (const code of [0xffa0, 0x1160]) {
+      const blank = String.fromCodePoint(code, code);
+      await expect(h.settings.findOrAddPlace(blank)).rejects.toMatchObject({ issues: [{ field: 'name', code: 'no-visible' }] });
+      await expect(h.settings.addPlace(blank)).rejects.toMatchObject({ issues: [{ field: 'name', code: 'no-visible' }] });
+      await expect(h.settings.renamePlace(park.id, blank)).rejects.toMatchObject({ issues: [{ field: 'name', code: 'no-visible' }] });
+    }
+    expect(await h.db.places.count()).toBe(before);
+  });
+});

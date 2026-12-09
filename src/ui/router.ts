@@ -1,10 +1,12 @@
 // Hash routing (ADR 0012). parseRoute/formatRoute are pure.
 import type { DayKey, EntryKind, Uuid } from '../domain/types';
-import type { Route } from './context';
+import type { LogVariant, Route } from './context';
 
 const KINDS: readonly EntryKind[] = ['diaper', 'feed', 'sleep'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HOME: Route = { name: 'home' };
+/** The only variant routes (design 8.1). */
+const VARIANTS: Partial<Record<EntryKind, readonly LogVariant[]>> = { feed: ['bottle', 'past'], sleep: ['past'] };
 
 function validDay(s: string): s is DayKey {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -27,7 +29,10 @@ export function parseRoute(hash: string): Route {
   if (head === 'log' && a !== undefined && (KINDS as readonly string[]).includes(a)) {
     const kind = a as EntryKind;
     if (parts.length === 2) return { name: 'log', kind };
-    if (parts.length === 3 && b !== undefined && UUID.test(b)) return { name: 'log', kind, id: b as Uuid };
+    if (parts.length === 3 && b !== undefined) {
+      if (UUID.test(b)) return { name: 'log', kind, id: b as Uuid };
+      if (VARIANTS[kind]?.includes(b as LogVariant)) return { name: 'log', kind, variant: b as LogVariant };
+    }
   }
   return HOME;
 }
@@ -39,7 +44,8 @@ export function formatRoute(r: Route): string {
     case 'timeline':
       return r.day ? `#/timeline/${r.day}` : '#/timeline';
     case 'log':
-      return r.id ? `#/log/${r.kind}/${r.id}` : `#/log/${r.kind}`;
+      if (r.id) return `#/log/${r.kind}/${r.id}`;
+      return r.variant ? `#/log/${r.kind}/${r.variant}` : `#/log/${r.kind}`;
     case 'settings':
       return '#/settings';
   }

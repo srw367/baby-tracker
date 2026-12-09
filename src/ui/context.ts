@@ -4,10 +4,13 @@ import type { EntryRepository } from '../repo/entries';
 import type { SettingsRepository } from '../repo/settings';
 import type { FormGuard, UpdateClient } from '../sw/client';
 
+/** A named form under a log route: the bottle form and the "past" forms (design 8.1). */
+export type LogVariant = 'bottle' | 'past';
+
 export type Route =
   | { name: 'home' }
   | { name: 'timeline'; day?: DayKey }
-  | { name: 'log'; kind: EntryKind; id?: Uuid }
+  | { name: 'log'; kind: EntryKind; id?: Uuid; variant?: LogVariant }
   | { name: 'settings' };
 
 export interface ToastInput {
