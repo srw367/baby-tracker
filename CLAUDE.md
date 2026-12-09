@@ -121,11 +121,12 @@ Scope (requirement IDs in the build plan):
 
 ## Later phases (do not build yet)
 
-- Phase 2: Raspberry Pi server (Python, FastAPI, SQLite) on port 8090, HTTPS via
-  `tailscale serve`; two-phone sync; app hosting moves to the Pi; nightly
-  SQLite backup to a USB drive. The Pi runs Raspberry Pi OS and already has
-  ESPHome (6052), InfluxDB (8086), Grafana (3000) and Tailscale. Baby data never
-  goes into InfluxDB.
+- Phase 2: Raspberry Pi server (Python, FastAPI, SQLite) on its own port, HTTPS
+  via `tailscale serve`; two-phone sync; app hosting moves to the Pi; nightly
+  SQLite backup to a USB drive. The Pi already runs other home services; baby
+  data stays in its own SQLite file and never goes into any of their databases
+  or dashboards. Host details (ports, services) are kept out of this public
+  repo; the PM keeps them in its private notes.
 - Phase 3: solids (liking, reaction, amount, mixed-with), pumping, medicine
   (Tylenol and Motrin presets), temperature (with method), outings, growth,
   settings, PIN lock.

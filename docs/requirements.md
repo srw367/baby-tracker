@@ -152,7 +152,7 @@ Phones write to their own local store first, then sync both ways with the Pi.
 ## Decisions
 
 - **Remote access:** Tailscale, so both phones sync from anywhere.
-- **Server:** Raspberry Pi 4, Raspberry Pi OS on SD card, nightly backups to an attached USB drive. Also runs ESPHome (6052), InfluxDB (8086), Grafana (3000); baby app uses port 8090.
+- **Server:** Raspberry Pi 4, Raspberry Pi OS on SD card, nightly backups to an attached USB drive. Also runs other home services; the baby app uses its own port and its own SQLite file.
 - **Feeding:** both breast and bottle.
 - **Units:** US (oz, lb, °F).
 - **Home time zone:** Eastern.
