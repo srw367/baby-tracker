@@ -1,0 +1,1058 @@
+# Design: entry logging UI and locations (Phase 1, issues #5 to #8)
+
+- Date: 2026-12-09
+- Status: proposed (ADRs 0019–0022 proposed); revised 2026-12-09 after the
+  security review (text normalisation and validation in §3.2, defensive reads
+  and tie-break in §3.3, `<bdi>` in §8.2, no user text in errors in §4.6,
+  tests in §10; data-model §5.1 amended)
+- Issues, in build order:
+  - #5 Locations: F-16, F-19
+  - #6 Log a diaper, plus the shared entry form: F-03, F-06, F-08, N-01, N-03
+  - #7 Log a feed: F-01 (no solids), F-04, F-06, F-08
+  - #8 Log sleep: F-02, F-04, F-15, F-17, TZ-02
+- Also touches: N-02 (dark mode), D-01, D-07, D-10, D-11, N-07 (no schema
+  change), N-09 (undo hook only), P-09 (user text), F-13 (units hook only)
+- Builds on: `docs/design/data-model-and-storage.md` (§2.2 Entry, §2.4 kinds,
+  §2.4.1 segments, §2.5 settings and places, §3.1 time rules, §5.1
+  validation, §6 repository API) and `docs/design/pwa-shell.md` (§2 module
+  rules, §6 update policy, §8 tokens, §10 UI frame)
+- Out of scope: the timeline, delete and undo (#11); the units setting and
+  conversions (#9); export and import (#12); "time since" cards and today's
+  totals (#10). This design leaves hooks for each of them (§11).
+
+Requirement IDs appear in brackets on each design element.
+
+---
+
+## 1. Decisions at a glance
+
+| # | Choice | ADR | Requirements |
+| --- | --- | --- | --- |
+| 1 | Time control: "Now" plus one-tap past offsets (−5, −15, −30, −60 min) inline on the form; any other time from a native `datetime-local` input; wall time typed in the device zone (new) or the entry's own zone (edit) | 0019 | F-06, D-10, N-01, N-03 |
+| 2 | Quick log: the choice buttons save (Wet/Dirty/Both; Left/Right; Nap/Night; "Repeat last bottle"); running entries save each change at once; saved places are an inline row of chips, one tap each. Deviates from the wireframe's "big Save" on quick-log screens only | 0020 | N-01, N-03, F-03, F-04, F-15, F-16 |
+| 3 | A typed place becomes a saved place. Names are normalised; duplicates are found by a case- and space-insensitive key; a removed place is never revived | 0021 | F-16, D-05 |
+| 4 | Temporary default: the existing `tempLocation` shared setting; its name is resolved from the place at read time; a place cannot be removed while it is the temporary default; Clear is one tap, with an Undo toast | 0022 | F-19, F-16 |
+| — | No schema change. `SCHEMA_VERSION` stays 1 (§3.5) | ADR 0010 | N-07 |
+
+---
+
+## 2. Module boundaries
+
+```
+ Home (screens/home.ts)                         app.ts (shell)
+  quick-log buttons ─┐                          ├─ update banner (never on log routes, U5)
+  timer cards ───────┤ Stop / Switch            ├─ temp-location banner (home route only) [F-19]
+                     │                          ├─ toast (after save / stop / clear)
+                     ▼                          └─ nav bar (hidden on log routes)
+ screens/log.ts (dispatcher for route 'log')
+  ├─ log-diaper.ts   #6   chooser = shared fields + Wet/Dirty/Both
+  ├─ log-feed.ts     #7   chooser (Left/Right/Repeat bottle/Bottle…/Past feed), running feed
+  ├─ log-bottle.ts   #7   bottle form
+  ├─ log-feed-past.ts #7  past breast feed form
+  ├─ log-sleep.ts    #8   chooser (Nap/Night/Past sleep…), running sleep, past sleep form
+  └─ log-edit.ts     #6–#8 edit form for a stopped entry (common fields + simple details)
+ screens/settings.ts #5  Location section (#9 and #12 add their sections later)
+        │ uses
+        ▼
+ components/ (DOM, thin)                  view/ (pure, Vitest)
+  entry-fields.ts  time + location + comment   entry-form-vm.ts  state, dirty, to input, client checks
+  time-field.ts    ADR 0019                     time-vm.ts        chips, labels, picker value <-> UtcMs
+  location-field.ts ADR 0020/0021               places-vm.ts      chip order, match, selection
+  comment-field.ts                              issue-text.ts     Issue -> message
+  choice-buttons.ts  big save/toggle buttons    timer-vm.ts       running card and running screen
+  rating.ts  stepper.ts                         feed-vm.ts, bottle-vm.ts, sleep-vm.ts
+  timer-card.ts  temp-location-banner.ts        home-vm.ts (extended)
+  toast.ts  confirm-bar.ts
+        │ calls (never Dexie)
+        ▼
+ ctx.entries (repo/entries.ts)    ctx.settings (repo/settings.ts)    ctx.live.watch (ui/live.ts)
+ src/domain/places.ts (pure: normalizePlaceName, placeKey) ◀── used by repo/settings.ts and view/places-vm.ts
+```
+
+Rules (on top of `pwa-shell.md` §2):
+
+- Screens and components never import Dexie or `src/db`. They read through
+  `ctx.live.watch(() => ctx.entries.…)` / `ctx.settings.…` and write through
+  the repository only.
+- All logic that can be pure is in `src/ui/view/*` and `src/domain/places.ts`
+  (Vitest). Render code is thin and covered by Playwright.
+- Text goes into the DOM only through `h()` children (text nodes),
+  `textContent`, or the `value` property of inputs. Never `innerHTML` and
+  friends (ADR 0012, existing scan P-09.S2). Never pass `style`, `href`, `src`
+  or any `on*` key built from user text to `h()` props; `style` attributes are
+  blocked by the CSP anyway (ADR 0018).
+- Every screen's unmount cancels every `watch`, `onTick` and form-guard
+  registration it made (pwa-shell §10).
+
+---
+
+## 3. Locations (#5) [F-16, F-19]
+
+### 3.1 What is stored (unchanged shapes, data-model §2.2, §2.5)
+
+```ts
+interface LocationRef { placeId: 'home' | Uuid | null; name: string }  // on every entry
+interface PlaceRecord { id: 'home' | Uuid; name: string; deleted: Flag; … }  // table `places`
+sharedSettings['tempLocation'].value: LocationRef | null                // F-19
+```
+
+- Home is the seeded place `{ id: 'home', name: 'Home' }`; it can be renamed,
+  never removed (data-model §2.5, decision 24) [F-16].
+- An entry stores a snapshot `{ placeId, name }`. Renaming a place does not
+  rewrite old entries [F-16, S-16 later groups by `placeId`].
+- The UI always produces a `placeId` (a saved place). `placeId: null` stays
+  valid in storage (older data, imports, Phase 2 records) but the Phase 1 UI
+  never creates it (ADR 0021).
+
+### 3.2 Name and comment rules (pure, `src/domain/text.ts`, `src/domain/places.ts`) [F-16, F-08, ADR 0021]
+
+```ts
+// src/domain/text.ts
+/** Lone UTF-16 surrogates become U+FFFD. Hand-written (no reliance on String.prototype.toWellFormed). */
+export function wellFormed(s: string): string;
+
+/** What is stored as a place name (also LocationRef.name). */
+export function normalizePlaceName(raw: string): string;
+//  1. wellFormed, then normalize('NFC')
+//  2. replace with a space: C0/C1 controls (\p{Cc}: U+0000–U+001F, U+007F–U+009F),
+//     U+2028, U+2029
+//  3. remove every format character (\p{Cf}: zero-width space/non-joiner U+200B/U+200C,
+//     word joiner U+2060, BOM U+FEFF, soft hyphen U+00AD, bidi controls U+200E, U+200F,
+//     U+202A–U+202E, U+2066–U+2069, …) EXCEPT U+200D (zero-width joiner, used in emoji)
+//  4. collapse every run of whitespace to one space; trim
+export function hasVisibleChar(s: string): boolean;
+//  true when s has at least one char matching /[^\p{White_Space}\p{Cc}\p{Cf}\p{M}]/u
+//  A valid place name: name === normalizePlaceName(name), hasVisibleChar(name),
+//  and 1–PLACE_NAME_MAX (80) UTF-16 code units, all measured AFTER normalisation.
+
+/** What is stored as a comment. */
+export function normalizeComment(raw: string): string;
+//  1. wellFormed, then normalize('NFC')
+//  2. CRLF and lone CR → LF
+//  3. remove C0/C1 controls except LF (U+000A) and tab (U+0009); remove U+2028/U+2029
+//  4. remove bidi controls (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069)
+//  5. trim
+//  A valid comment: comment === normalizeComment(comment), ≤ COMMENT_MAX (1000).
+
+// src/domain/places.ts
+/** Equality key for duplicates. Never stored. */
+export function placeKey(name: string): string;
+//  normalizePlaceName(name).normalize('NFKC').toLowerCase()
+//  ('Grandma’s  House' and "grandma’s house" share a key; the apostrophe kind is NOT
+//   folded: ’ vs ' stay different, which is acceptable)
+
+/** A place record usable by the UI and the resolver: passes validatePlace and deleted === 0. */
+export function usablePlaces(records: unknown[]): PlaceRecord[];
+```
+
+Case rule: matching is case-insensitive; the stored name keeps the casing it
+was first typed with; when a typed name matches a place, the existing place
+(and its casing) is used.
+
+Validation (data-model §5.1, amended): `validateEntry` and `validatePlace`
+require a normalised name (`not-normalized`) and a visible character
+(`no-visible`) for `location.name` and `place.name`, and a normalised comment
+(`comment/not-normalized`), **in both user and import mode**. So an import
+(D-09, #12) cannot bring line breaks, bidi or zero-width characters into a
+place name, nor CR or controls into a comment. The repository normalises
+before validating on every write (create, update, timer input, `addPlace`,
+`findOrAddPlace`, `renamePlace`, `setTempLocation`), so user input is cleaned,
+not rejected; only data that arrives already stored (import, Phase 2 sync) is
+rejected when it is not normalised.
+
+### 3.3 Repository changes (`src/repo/settings.ts`, `src/repo/entries.ts`)
+
+| Function | Change | Why |
+| --- | --- | --- |
+| `findOrAddPlace(name): Promise<{ place: PlaceRecord; created: boolean }>` | **new**. Normalise; check visible char and length (after normalising); in one rw transaction on `places`: among `usablePlaces` with the same `placeKey`, return the winner (tie-break below) with no write; else add a new place exactly as `addPlace` does | F-16 typed place, ADR 0021 |
+| `addPlace(name)` | normalise with `normalizePlaceName`; reject a name whose key matches a usable place: `ValidationError([{ field: 'name', code: 'duplicate' }])`, nothing written | F-16, ADR 0021 |
+| `renamePlace(id, name)` | normalise; reject when another usable place has the key (`duplicate`); a case-only change of the same place is allowed | F-16, ADR 0021 |
+| `removePlace(id)` | reject with `ConflictError('temp-default')` when the (validated) `tempLocation.placeId === id`; nothing written | F-19, ADR 0022 |
+| `listPlaces()` | returns `usablePlaces` only (skips any record that fails `validatePlace`), Home first, then `createdAt`, then id (as today) | F-16, security review |
+| `getTempLocation()` | read the record **without a cast**: the value must pass the `cleanLocation` rules (an object with exactly a `placeId` that is `'home'`, a UUID v4 or null, and a `name` that is a valid place name per §3.2). Invalid, missing or `null` → return `null` (= Home). Never throws. Then, when `placeId` is not null and a usable place with that id exists, return `{ placeId, name: place.name }` (current name); otherwise the validated snapshot | F-19, ADR 0022, security review |
+| `getDefaultLocation()` and the entry repository's internal `defaultLocation()` | both use one helper `resolveDefaultLocation(db)` in new `src/repo/locations.ts` (temp, validated and resolved as above, else Home with its current name; if the Home record is unusable, `{ placeId: 'home', name: 'Home' }`). Never throws. The entry repository calls it inside its write transaction (it already spans `places` and `sharedSettings`) | F-16, F-19 |
+| `setTempLocation(loc)` | normalises the name with `normalizePlaceName` (via `cleanLocation`). The UI passes `null` to mean Home (§3.6) | F-19 |
+
+A matched place returned by `findOrAddPlace` is not written, so no `dirty`,
+`localSeq` or `updatedAt` change. A removed place is never revived: typing its
+name again creates a new place with a new id (tombstones stay final, D-05,
+ADR 0021).
+
+**Bad records never break the screens.** A place record that fails
+`validatePlace` (for example a broken import in a later version, or a
+hand-edited database) is skipped by `usablePlaces`, and so by `listPlaces`,
+`findOrAddPlace`, `placeKey` comparisons, `places-vm` and the resolver. It
+stays in the table untouched (D-05: never deleted). A bad `tempLocation`
+value reads as Home.
+
+**Tie-break when several usable places share a key** (possible after an
+import, or from two phones in Phase 2): `findOrAddPlace`, `addPlace`'s
+duplicate check and `places-vm` matching pick, in this order, place `home`,
+then the oldest `createdAt`, then the smallest id (string compare). The chip
+row still lists every usable place.
+
+Existing tests stay valid: the temp-default tests use a place id that does not
+exist in `places` and valid names, so they get the snapshot back; `addPlace`
+tests use distinct names. The existing `not-trimmed` codes for names and
+comments in `validate.ts` are replaced by `not-normalized` (no current test
+asserts `not-trimmed`).
+
+### 3.4 Location field on every entry form (ADR 0020) [F-16, N-01, N-03]
+
+```
+ Location
+ [ Grandma's house ✓ ] [ Home ] [ Daycare ] [ Park ] [ + New ]        ← chips, ≥ 60 px tall, wrap
+ ( New place: [______________] [Use] )                                 ← only after "+ New"
+ [ ] Use for all new entries until I clear it                          ← only when the selection
+                                                                         differs from the default
+```
+
+- Chip order (`places-vm.ts`, pure): the selected location first, then the
+  current default (temporary or Home) if different, then Home if not yet
+  listed, then every other usable place (§3.3) by `placeKey`. The ✓ chip has
+  `aria-pressed="true"`. Each chip's name is a `<bdi>` element (§9). The view
+  model takes raw records and filters them with `usablePlaces` itself, so a
+  bad record cannot throw in `placeKey` or in rendering.
+- Initial selection = `settings.getDefaultLocation()` read when the screen
+  mounts [F-16, F-19].
+- One tap on a chip selects it; nothing else is needed [F-16 "one tap"].
+- "+ New" reveals a text input (`maxlength="80"`, `autocomplete="off"`,
+  `enterkeyhint="done"`) and a "Use" button. "Use" (or Enter) closes the input
+  and shows a selected chip with the typed text and the suffix "(new)". If the
+  name matches a saved place (`placeKey`, tie-break as in §3.3), that place's
+  chip is selected instead and no "(new)" chip appears. The place is created only when the entry
+  is saved (§3.7), so a cancelled form leaves no place behind.
+- In edit mode, an entry whose stored location is not in the list (removed
+  place, renamed place, or `placeId: null`) shows its snapshot name as the
+  selected chip; it is saved back unchanged unless the parent picks another.
+- The "until I clear it" checkbox is off by default. When on, the save also
+  sets the temporary default (§3.6). Choosing Home with the box on clears the
+  temporary default; the label then reads "Go back to Home for new entries".
+
+State (pure, `entry-form-vm.ts`):
+
+```ts
+type LocationChoice =
+  | { kind: 'saved'; placeId: 'home' | Uuid; name: string }   // chip tapped or default
+  | { kind: 'new'; name: string }                             // typed, not yet a place
+  | { kind: 'snapshot'; ref: LocationRef };                   // edit mode, not in the list
+interface LocationFieldState { choice: LocationChoice; makeDefault: boolean }
+```
+
+### 3.5 No schema change [N-07, ADR 0010]
+
+Nothing new is stored: no new table, index or record field. The stricter
+name and comment rules (§3.2) change validation, not shape: a v1 record that
+breaks them is not migrated or rewritten; it is skipped (places), read as Home
+(`tempLocation`), or refused on import. Phase 1 has stored no typed names
+before this lands (the UI could not create places), so no existing data is
+affected. The duplicate key
+is computed, not stored (the `places` table holds a handful of rows, so a full
+scan inside the transaction is cheap). `SCHEMA_VERSION` stays 1; no migration.
+If a later issue wants "most recently used" place ordering, that needs a new
+field and a v2 migration under ADR 0010; it is not designed here.
+
+### 3.6 Temporary default (ADR 0022) [F-19]
+
+- Stored: `sharedSettings.tempLocation = LocationRef | null` (existing). No
+  expiry, no day key: it survives restarts and midnight until cleared
+  (data-model §2.5; tests F-19.1 already cover the repository side).
+- Set from:
+  1. any entry form: the "until I clear it" checkbox (§3.4);
+  2. Settings → Location → a place row → "Use as default".
+- Cleared from: the home banner's Clear button, Settings → Location → Clear, or
+  by choosing Home with the checkbox on. Clearing writes `null` (a register
+  value, never a delete; F-19.3).
+- Home is never stored as a temporary default: the UI sends `null` instead.
+- Banner (`components/temp-location-banner.ts`, mounted in the shell's banner
+  slot under the update banner, visible on the **home route only**):
+
+  ```
+  At: <bdi>Grandma's house</bdi> — default for new entries until cleared        [Clear]
+  ```
+
+  The place name is a `<bdi>` element, so a right-to-left name cannot reorder
+  the surrounding app text (§9).
+
+  Fed by `ctx.live.watch(() => ctx.settings.getTempLocation(), …)`; Dexie's
+  live query re-runs on writes to `sharedSettings` or `places`, so a rename
+  updates the banner at once. Hidden (`hidden` attribute) when null.
+- Clear is one tap. It shows a toast "New entries go to Home again · Undo"
+  for 6 s; Undo calls `setTempLocation(previous)`. This is a settings action,
+  separate from the entry undo slot of N-09 (#11).
+- Removing the place that is the temporary default is refused (§3.3); the
+  Settings row shows "Clear the default first" instead of Remove.
+
+### 3.7 How the default reaches a new entry (flow) [F-16, F-19]
+
+```
+ screen mounts
+   defaultLoc = await ctx.settings.getDefaultLocation()       // temp (resolved) ?? Home
+   state.location = { choice: saved(defaultLoc), makeDefault: false }
+ parent may tap another chip / type a new name / tick "until I clear it"
+ save tapped
+   1. client checks (§4.5); stop on issues
+   2. loc = resolveLocation(choice):
+        saved    → { placeId, name }                                   (no write)
+        new      → (await ctx.settings.findOrAddPlace(name)).place → { placeId: id, name }
+        snapshot → ref unchanged
+   3. result = await ctx.entries.create({ …, location: loc })          // explicit, WYSIWYG
+   4. if makeDefault: await ctx.settings.setTempLocation(loc.placeId === 'home' ? null : loc)
+   5. toast, navigate
+```
+
+- The form always passes `location` explicitly: what was shown is what is
+  saved. The repository's own default (used when `location` is omitted) stays
+  for other callers and tests.
+- Order matters: the entry is written before the temporary default, so a
+  failed save never changes the default. If step 3 fails after step 2 created
+  a place, the place stays (harmless; it is listed and can be removed).
+- Timer starts (`startSleep`, `startBreastFeed`) pass `location` the same way
+  through `TimerInput`.
+
+### 3.8 Settings → Location section (#5)
+
+```
+ Location
+ ┌ At: Grandma's house — default for new entries until cleared   [Clear] ┐   (only when set)
+ Home                      (permanent default)                [Rename]
+ Daycare                   [Use as default] [Rename] [Remove]
+ Grandma's house  ✓ default                  [Rename] [Clear the default first]
+ [ + Add place: ____________ ] [Add]
+```
+
+- Rename is inline (input + Save / Cancel), registered with the form guard
+  while it has unsaved text. Duplicate and length errors show under the input
+  (§4.6).
+- Remove asks inline ("Remove Daycare? Old entries keep the name." [Remove]
+  [Cancel]) and calls `removePlace` (soft delete).
+- #9 (units) and #12 (export) add their own sections to this screen.
+
+---
+
+## 4. The shared entry form [F-06, F-08, F-16, N-01]
+
+Every entry screen is built from `components/entry-fields.ts`, which composes
+the time, location and comment fields and owns their state.
+
+```
+ ‹ Back            Diaper                      ← header; Back = nav.go(home or chooser)
+ Time   [ Now · 9:41 PM ✓ ] [ −5 min ] [ −15 min ] [ −30 min ] [ −1 h ] [ Other time ▾ ]
+ Location  (chips, §3.4)
+ [ Add a comment ]                                ← expands to a textarea
+ ─────────────────────────────────────────────
+ kind-specific part (§6)                           ← action buttons or fields + Save
+```
+
+### 4.1 Time field (ADR 0019) [F-06, D-10]
+
+```ts
+type TimeChoice =
+  | { mode: 'now' }                                   // resolved at the save tap
+  | { mode: 'at'; at: UtcMs; via: 'offset'; offsetMin: 5 | 15 | 30 | 60 }
+  | { mode: 'at'; at: UtcMs; via: 'picker' };
+```
+
+- Default `now`. The chip reads "Now · 9:41 PM" and updates on the 1 s ticker.
+  Saving in `now` mode omits `start`, so the repository stamps `now()` at the
+  write: the time is within 1 s of the save tap [F-03 vv, F-06].
+- One tap on an offset chip sets `at = now − offset` **at the tap** and selects
+  that chip; the label becomes "9:26 PM · 15 min ago" [F-06 "one tap"].
+- "Other time" is a visible `<input type="datetime-local">` styled as a 60 px
+  field (tapping it opens the iOS picker directly; no `showPicker()`). Its
+  value is prefilled with the current choice, minute precision, `max` = now in
+  that zone.
+- Zone of the typed wall time (data-model §3.1 rule 4, Q6): the device zone
+  `ctx.zone()` for a new entry; the endpoint's own zone (`startZone` /
+  `endZone`) when editing. Conversion uses only `toLocalParts` and `fromLocal`
+  (gap → forward, overlap → earlier). Never `new Date(value)` or
+  `valueAsNumber`, which use the host zone or UTC (rule 9).
+- An empty picker value (iOS "Clear") is ignored: the previous choice stays.
+- When the shown zone's offset differs from the home zone's
+  (`needsLocalTime`), the label adds the abbreviation, e.g. "9:41 PM CST"
+  [D-11].
+- The same component is used for end times ("Ended" on a running entry's stop
+  row, "End" on past forms), with "Now" meaning the stop/save tap.
+
+Pure helpers (`time-vm.ts`):
+
+```ts
+export const OFFSETS_MIN = [5, 15, 30, 60] as const;
+export function resolveTime(c: TimeChoice): UtcMs | undefined;            // undefined = now
+export function timeLabel(c: TimeChoice, now: UtcMs, zone: IanaZone, homeZone: IanaZone): string;
+export function toPickerValue(instant: UtcMs, zone: IanaZone): string;     // 'YYYY-MM-DDTHH:mm'
+export function fromPickerValue(v: string, zone: IanaZone): UtcMs | null;  // null for '' or malformed
+export function checkTime(field: string, at: UtcMs | undefined, now: UtcMs): Issue[];
+  // at > now + FUTURE_TOLERANCE_MS → { field, code: 'future' } (same code as validateEntry)
+```
+
+### 4.2 Location field
+
+See §3.4.
+
+### 4.3 Comment field [F-08]
+
+- Collapsed to an "Add a comment" button (60 px) on quick-log screens; open by
+  default on edit forms when the entry has a comment.
+- `<textarea maxlength="1000" autocapitalize="sentences" autocomplete="off">`;
+  a counter appears above 900 characters. Font size ≥ 16 px (iOS zooms
+  smaller inputs).
+- Saved through `normalizeComment` (§3.2) by the repository: NFC, CRLF → LF,
+  controls removed except LF and tab, bidi controls removed, lone surrogates
+  → U+FFFD, trimmed; whitespace only = `''`.
+- Shown elsewhere as text with `white-space: pre-wrap`, inside a `<bdi>`,
+  through `textContent`.
+
+### 4.4 Save, cancel and leaving
+
+- **Save** (or an action button that saves, §5): disables every action button
+  on the screen while the write is in flight (one write per screen at a time;
+  a double tap cannot log twice), then:
+  - success → unregister from the form guard → toast → navigate (§5);
+  - `ValidationError` → show messages (§4.6), re-enable;
+  - `ConflictError` on a timer start → the "already running" bar (§6.5);
+  - anything else → one line "Couldn't save. Your entry is still here; try
+    again." (`role="alert"`), re-enable. The form keeps its state.
+- **Back / Cancel**: a clean form leaves at once. A dirty form shows an inline
+  confirm bar: "Discard this entry?" [Discard] [Keep editing].
+- The nav bar is hidden on `log` routes (wireframe: bottom nav on main screens
+  only), so Back/Cancel are the only in-app exits.
+
+### 4.5 Client checks before the write
+
+Pure, in `entry-form-vm.ts` and the kind view models. They mirror only what
+the parent can fix on the form; `validateEntry` in the repository stays the
+authority.
+
+| Check | Code | Message |
+| --- | --- | --- |
+| time more than 5 min ahead | `start/future`, `end/future` | "That time is in the future." |
+| end before start (past forms, stop-at) | `end/before-start` | "The end is before the start." |
+| interval over 24 h | `end/too-long` | "That's over 24 hours. Check the start and end." |
+| new place name, **measured after `normalizePlaceName`**, empty or over 80 | `location/length` | "Place names are 1 to 80 characters." |
+| new place name with no visible character after normalising (e.g. only zero-width characters) | `location/no-visible` | "Type a place name." |
+| comment, **measured after `normalizeComment`**, over 1000 | `comment/too-long` | "Comments are up to 1,000 characters." |
+| bottle amount missing | `details.amount/required` | "Enter the amount." |
+| bottle amount out of range | `details.amount.value/out-of-range` | "Between 0.5 and 32 oz." / "Between 5 and 1,000 ml." |
+| milk type missing | `details.milk/bad-value` | "Choose breast milk or formula." |
+| sleep type missing (past form) | `details.type/bad-value` | "Choose nap or night." |
+| past sleep start missing | `start/required` | "Set when the sleep started." |
+
+### 4.6 Validation messages
+
+`issue-text.ts` (pure): `issueText(issue: Issue, ctx: { unit?: 'oz' | 'ml' }): string`
+maps every `{ field, code }` that `validateEntry`, `validatePlace` and the
+settings repository can produce to a plain sentence (table above, plus
+`name/duplicate` → "You already have a place with that name.",
+`temp-default` conflict → "This place is the default for new entries. Clear
+the default first.", `no-visible` → "Type a place name.", `not-normalized` →
+"This text has characters the app can't store."). Unknown codes fall back to
+"Please check this field."
+
+- A message shows under its field (`aria-describedby`), the field gets
+  `aria-invalid="true"`, and focus moves to the first invalid field.
+- Issues with a field not on the screen (e.g. `id`) go to the form-level line.
+- Messages are app text, never user text, so no escaping question arises.
+- **Rule: error messages and logs carry only the field, the code and record
+  ids, never user text** (no place name, comment, parent name or amount).
+  This holds for `ValidationError`/`ConflictError`/`NotFoundError` messages
+  (today's `errors.ts` already follows it: `field (code)`), for the on-screen
+  form-level line, for `console` output, and for the boot error screen. A
+  test checks it (P-09.S12).
+
+### 4.7 Form guard (pwa-shell §10) [F-04 U5, ADR 0014]
+
+```ts
+// src/sw/client.ts — additive change to the existing interface
+interface FormGuard {
+  register(isDirty: () => boolean, confirmLeave?: (proceed: () => void) => void): () => void;
+  anyDirty(): boolean;
+  /** app.ts calls this before mounting a new route. If a dirty form registered
+   *  confirmLeave, it is asked (it shows its confirm bar) and false is returned. */
+  guardLeave(proceed: () => void): boolean;
+}
+```
+
+- Every form registers on mount and unregisters on unmount and right after a
+  successful save.
+- `isDirty` (pure, `entry-form-vm.ts`): any field differs from its initial
+  value (time no longer `now` or its edit value; location changed; comment
+  non-empty or changed; any kind-specific field changed). An untouched quick-log
+  screen is not dirty.
+- `app.ts` on `hashchange`: if the current route is `log` and
+  `forms.guardLeave(go)` returns false, it puts the old hash back (with a
+  re-entry flag so this does not loop) and waits; the form's confirm bar calls
+  `proceed` on Discard.
+- The update banner never shows on `log` routes and an update never applies
+  while `anyDirty()` (existing policy, U5). Settings rename inputs register too.
+- Running-entry screens save each change at once (§5.3), so they are dirty
+  only while a comment is being typed and not yet saved.
+
+### 4.8 Edit mode (for #11 to reuse)
+
+`log-edit.ts` renders the same fields with initial values from a stopped
+entry; Save calls `ctx.entries.update(id, patch)` with only the changed
+fields. #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
+of a stopped entry: diaper type, bottle fields, sleep type/rating/settle, and
+the common fields. A stopped breast feed shows its segments read only; editing
+segments, Delete and Undo come with #11.
+
+---
+
+## 5. Quick log within 2 taps (ADR 0020) [N-01, N-03]
+
+### 5.1 Tap counts from app open (Home)
+
+"Logging" a timed event means starting it; stopping is a separate one-tap
+action on the Home timer card (open question Q1).
+
+| Event | Tap 1 (Home) | Tap 2 | Result |
+| --- | --- | --- | --- |
+| Diaper | Diaper | Wet / Dirty / Both | entry saved; back to Home with toast |
+| Breast feed | Feed | Left / Right | timer running; running feed screen |
+| Bottle, same as last | Feed | "Repeat last bottle · 4 oz formula" | entry saved; Home with toast |
+| Bottle, other amount | Feed | Bottle… | form prefilled from the last bottle; Save = tap 3 (Q1) |
+| Nap / night sleep | Sleep | Nap / Night | timer running; running sleep screen |
+| Stop a timer | Stop (on the Home card) | — | 1 tap |
+| Switch sides | Switch to L/R (on the Home card) | — | 1 tap |
+
+Adjusting time, location or comment adds taps before tap 2; that is the
+parent's choice and does not count against N-03. Past entries ("Past
+feed…", "Past sleep…") are forms with Save.
+
+### 5.2 After the save
+
+- Diaper and bottle: toast "Wet diaper logged · 9:41 PM" with an Edit action
+  (opens `log-edit`); navigate Home. #11 adds an Undo action to the same toast.
+- Timer start: navigate to the running entry screen (`#/log/<kind>/<id>`), so
+  the night rating prompt is right there (§6.4).
+- Stop from Home: toast "Night sleep stopped · 7:42:10" with Edit; stay Home.
+
+### 5.3 Running entries save as you go
+
+On a running entry screen each control writes when used: side switch
+(`switchSide`), stop (`stopTimer`), nap/night, rating, location
+(`update`), settle minutes (`update`, 600 ms after the last stepper tap), and
+the comment (`update` on blur and on Back). Nothing is lost if the app is
+closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
+
+### 5.4 Touch targets, text and dark mode [N-01, N-02]
+
+- Every interactive element (buttons, chips, inputs, textarea, stepper
+  buttons, toast action, banner Clear) is at least `--tap-min` (60 px) tall.
+  Action buttons that save (Wet/Dirty/Both, Left/Right, Nap/Night, Repeat
+  bottle) and the Home quick-log buttons use `--tap-quick` (72 px) or more.
+- Rating buttons 1–5: five 60 × 60 px (or wider) buttons in one row on a
+  393 px viewport, with the end labels under 1 and 5.
+- Text: body stays 17 px; action buttons 1.3 rem; the running timer 3 rem with
+  `tabular-nums`; inputs at least 16 px.
+- Colours only from `tokens.css`; no new colour tokens. Selected chip / toggle:
+  `--primary-bg` with `--primary-fg` text and `--accent` border (already within
+  the dark luminance ceilings); errors in `--danger`. The N-02 tests apply to
+  every new screen as they are.
+- New CSS classes in `components.css`: `.chips`, `.chip`,
+  `.chip[aria-pressed="true"]`, `.btn-action`, `.field`, `.field-error`,
+  `.timer-big`, `.stepper`, `.rating`, `.toast`, `.confirm-bar`. No `style`
+  attributes (CSP).
+- Layout: the save buttons sit in the lower half of the screen (thumb reach,
+  one hand) [N-01 "reachable one-handed"].
+
+---
+
+## 6. Kind-specific parts
+
+### 6.1 Diaper (#6) [F-03]
+
+- Chooser `#/log/diaper`: shared fields, then three `btn-action` buttons Wet,
+  Dirty, Both. Each saves `create({ kind: 'diaper', details: { type }, start?,
+  location, comment })`.
+- Edit: the three become a toggle group plus Save.
+
+### 6.2 Breast feed (#7) [F-01, F-04, ADR 0011]
+
+- Chooser `#/log/feed`: shared fields (time = when the feed started), then
+  Left, Right (start a timer on that side), Repeat last bottle (when one
+  exists), Bottle…, Past feed….
+- Start: `startBreastFeed(side, { start?, location, comment })`. **Repository
+  change:** `TimerInput` gains `start?: UtcMs` (default `now()`), used for the
+  first segment's start and the entry's `start`; zone is `zone()`; validation
+  as today (not in the future). Same for `startSleep`. A start older than 24 h
+  is refused by the form with "Use Past feed for older feeds."
+- If a breast feed is already running, the chooser shows it at the top
+  (side, elapsed, Switch, Stop, Open) instead of Left/Right.
+- Running feed `#/log/feed/<id>`:
+
+  ```
+   Breast feed · running
+   RIGHT                               ← current side, large
+   12:03                               ← total elapsed since the first segment (timer-big)
+   Left 10:00 · Right 2:03             ← sideMs, open segment up to now
+   [ Switch to Left ]                  ← switchSide(id)
+   Ended  [ Now ✓ ] [ −5 min ] [ −15 min ] [ Other time ]
+   [ Stop ]                            ← stopTimer(id, at?)
+   Location chips · Comment
+  ```
+
+  The start of a running breast feed is shown read only (it is derived from the
+  segments and cannot be patched while running, data-model §6.2); it can be
+  corrected after stopping (#11).
+- Past feed `#/log/feed/past` (a feed that was not timed): start time, then
+  rows `[Left|Right] [− 10 min +]`, "+ Add side" (adds the other side).
+  Segments are contiguous from the start: row i runs from the end of row i−1
+  for its minutes. Saves `create({ kind: 'feed', details: { method: 'breast',
+  segments } })` with no `start`/`end` (derived). Minutes 1–120 per row; the
+  whole feed ≤ 24 h.
+
+### 6.3 Bottle (#7) [F-01, F-13 hook]
+
+- Form `#/log/feed/bottle`: time; amount stepper with a decimal input
+  (`inputmode="decimal"`; "4,5" is read as 4.5); milk toggle Breast milk |
+  Formula; optional "Add finish time" (end, same time component); location;
+  comment; Save.
+- Unit hook (pure, `bottle-vm.ts`):
+
+  ```ts
+  export function volumeInput(units: 'us' | 'metric'):
+    { unit: 'oz'; step: 0.5; min: 0.5; max: 32 } | { unit: 'ml'; step: 10; min: 5; max: 1000 };
+  ```
+
+  `units` comes from `ctx.settings.getUnits()` (per phone, default `us`). The
+  amount is stored as entered, `{ value, unit }` (data-model §2.2). #9 adds
+  conversion for display (for example a last bottle in the other unit); until
+  then a value is shown in its own unit.
+- Prefill: amount and milk from `latestBottle()` when its unit matches the
+  display unit; otherwise amount empty. With no previous bottle, milk is
+  unselected and must be chosen.
+- **Repository change:** `latestBottle(): Promise<FeedEntry | undefined>` —
+  newest non-deleted feed with `details.method === 'bottle'`, read through the
+  `[kind+start]` index in reverse.
+- Repeat last bottle (chooser): `create({ kind: 'feed', details: { method:
+  'bottle', milk, amount } (copied exactly), start?, location, comment })` with
+  the chooser's time, location and comment. The label shows the amount and
+  milk, e.g. "Repeat last bottle · 4 oz formula".
+
+### 6.4 Sleep (#8) [F-02, F-04, F-15, F-17]
+
+- Chooser `#/log/sleep`: shared fields (time = fell asleep), then Nap, Night
+  (start a timer), Past sleep…. A running sleep shows at the top instead.
+- Start: `startSleep({ type, rating: null, settleMinutes: null }, { start?,
+  location, comment })`, then navigate to the running screen.
+- Running sleep `#/log/sleep/<id>`:
+
+  ```
+   Night sleep · running             [ Nap | Night ✓ ]     ← update details.type
+   1:42:10                                                  ← timer-big
+   Started 9:02 PM  [Change]                                ← time field; update({ start })
+   ┌ How hard was it to put him down?                       ← prompt card (night, unrated)
+   │ [1] [2] [3] [4] [5]                                    ← one tap saves rating
+   │ Went down easily          Very hard          [Skip]
+   └
+   Time to put down (optional)  [ − ] [ 20 min ] [ + ]     ← settleMinutes
+   Ended  [ Now ✓ ] [ −5 min ] [ −15 min ] [ Other time ]
+   [ Stop and save ]                                        ← stopTimer(id, at?)
+   Location chips · Comment
+  ```
+
+- Put-down rating (pure rule, `sleep-vm.ts`) [F-15]:
+  - night and `rating === null` and not skipped this visit → prompt card
+    expanded, above the other fields;
+  - nap → a collapsed row "Rate put-down (optional)"; one tap expands, one tap
+    rates;
+  - rated → the row shows the selection; tapping another number changes it;
+    tapping the selected one clears it (back to `null`).
+  - Each tap is one `update(id, { details })` [F-15 vv: "saves in one tap"].
+  - Labels: 1 "Went down easily", 5 "Very hard" (wireframe); 2–4 show numbers
+    only.
+  - The past-sleep form uses the same rule (prompt expanded for night).
+  - Phase 1 always prompts for night; "by default" implies a later setting
+    (Phase 3 settings), see Q3.
+- Time to put down [F-17]: blank = `null`; + from blank gives 5; steps of 5;
+  the input also takes a typed whole number; range 0–240 (`SETTLE_MAX_MINUTES`).
+- Past sleep `#/log/sleep/past`: type (required, no default), start (required;
+  the time field starts unset with "Set start"), end (default Now), rating,
+  settle, location, comment, Save → `create({ kind: 'sleep', details, start,
+  end })`.
+
+### 6.5 Running timers: display and stop [F-04, D-10]
+
+- Home timer card (`components/timer-card.ts`, view model `timer-vm.ts`):
+
+  ```
+   Night sleep · 1:42:10                     [ Stop ]
+   Breast · Right · 12:03 (L 10:00 · R 2:03)  [ Switch to Left ] [ Stop ]
+  ```
+
+  The card body opens the running screen. Elapsed values are computed on every
+  tick from stored UTC (`now − start`, `sideMs`), never kept in memory; the
+  ticker paints at once when the page becomes visible, so a reopened app shows
+  the right time immediately [F-04, D-10, TZ-02].
+- Stop on the card = `stopTimer(id)` at now. If the timer is older than 24 h
+  (`timer-vm` flag `overLimit`), the card says "Running over 24 h — set the end
+  time" and its button opens the running screen with the Ended field focused
+  instead of stopping (a stop at now would fail validation, data-model Q5).
+- Starting a timer of a kind that is already running (`ConflictError`, for
+  example from a second phone's data in Phase 2 or a stale screen) shows a
+  confirm bar: "A night sleep is already running since 9:02 PM." [Open it]
+  [Stop it and start new]. Nothing is stopped without that tap.
+- A route `#/log/<kind>/<id>` whose entry is no longer running shows the edit
+  form; one that is deleted or missing shows "This entry was deleted." and a
+  Home button.
+
+```ts
+// timer-vm.ts (pure)
+interface TimerCardVm {
+  id: Uuid; kind: 'sleep' | 'feed';
+  title: string;               // 'Night sleep', 'Nap', 'Breast · Right'
+  elapsedMs: number;           // now − start
+  sides?: { left: number; right: number; current: Side };   // breast only
+  switchLabel?: string;        // 'Switch to Left'
+  overLimit: boolean;          // elapsedMs > MAX_INTERVAL_MS
+}
+export function buildTimerCard(e: Entry, now: UtcMs): TimerCardVm;
+```
+
+---
+
+## 7. Flow of a quick-log write (diaper, 2 taps)
+
+```
+Home: tap "Diaper"
+  nav.go({ name: 'log', kind: 'diaper' })
+  app.ts: guardLeave ok (Home has no form) → hide nav bar, hide update banner → mount log-diaper
+  log-diaper:
+    defaultLoc = await settings.getDefaultLocation()          [F-16, F-19]
+    watch(listPlaces) → chips;  ticker → "Now · 9:41 PM"       [F-06]
+    forms.register(isDirty, confirmLeave)
+tap "Wet"
+  1. busy: disable Wet/Dirty/Both
+  2. issues = checkCommon(state, ctx.now())  → none
+  3. loc = resolveLocation(state.location)    (saved: no write)
+  4. { entry } = await entries.create({ kind: 'diaper', details: { type: 'wet' },
+                                       location: loc, comment: '' })      // start omitted → now()
+       repo: one rw transaction; validateEntry; add; commit          [D-01, D-03, D-10]
+  5. if makeDefault → settings.setTempLocation(…)                     [F-19]
+  6. unregister guard; toast("Wet diaper logged · 9:41 PM", Edit)
+  7. nav.go(home) → Home's live queries re-run (Phase 1 cards in #10)  [S-13 hook]
+```
+
+Flow of a stop from Home (1 tap):
+
+```
+tap "Stop" on the sleep card
+  busy (card buttons disabled)
+  vm.overLimit ? nav.go(running screen, focus Ended) : await entries.stopTimer(id)
+     repo: end = now(), endZone = zone(), running = 0; validate; put  [F-04, D-10, TZ-02]
+  ValidationError(end/too-long) → go to running screen with the message
+  ConflictError (already stopped) → nothing; live query repaints
+  toast("Night sleep stopped · 7:42:10", Edit)
+```
+
+---
+
+## 8. Routes and module layout (ADR 0012)
+
+### 8.1 Routes
+
+```ts
+// src/ui/context.ts — additive
+type LogVariant = 'bottle' | 'past';
+type Route =
+  | { name: 'home' }
+  | { name: 'timeline'; day?: DayKey }
+  | { name: 'log'; kind: EntryKind; id?: Uuid; variant?: LogVariant }
+  | { name: 'settings' };
+```
+
+| Hash | Screen | Issue |
+| --- | --- | --- |
+| `#/log/diaper` | diaper chooser | #6 |
+| `#/log/feed` | feed chooser | #7 |
+| `#/log/feed/bottle` | bottle form | #7 |
+| `#/log/feed/past` | past breast feed form | #7 |
+| `#/log/sleep` | sleep chooser | #8 |
+| `#/log/sleep/past` | past sleep form | #8 |
+| `#/log/<kind>/<uuid>` | running entry, else edit form | #6–#8 |
+| `#/settings` | settings (Location section) | #5 |
+
+`parseRoute` accepts `variant` only for those three combinations, and never
+with an id; anything else still goes Home. `formatRoute` round-trips every
+route (existing N-04.5 tests extend).
+
+### 8.2 Files
+
+```
+src/domain/text.ts                   wellFormed, normalizePlaceName, hasVisibleChar,
+                                     normalizeComment (pure)                        #5
+src/domain/places.ts                 placeKey, usablePlaces, tie-break (pure)       #5
+src/domain/validate.ts               names and comments must be normalised, names
+                                     must have a visible char, both modes (§3.2)    #5
+src/repo/locations.ts                resolveDefaultLocation(db) (used in a tx)      #5
+src/repo/settings.ts                 findOrAddPlace; addPlace/renamePlace dedupe;
+                                     removePlace guard; listPlaces skips bad
+                                     records; validated, resolved getTempLocation   #5
+src/repo/entries.ts                  comments through normalizeComment, location
+                                     names through normalizePlaceName              #5
+src/repo/entries.ts                  TimerInput.start; latestBottle; uses locations #7, #8
+src/sw/client.ts                     FormGuard: confirmLeave, guardLeave (additive)  #6
+src/ui/form-guard.ts                 implements the above                           #6
+src/ui/context.ts, router.ts         LogVariant; AppContext.toast                    #6
+src/ui/app.ts                        nav hidden on log; temp banner slot; toast;
+                                     guardLeave on hashchange; SCREENS.log/settings  #5, #6
+src/ui/screens/log.ts                dispatcher by kind / variant / id              #6
+src/ui/screens/log-diaper.ts                                                         #6
+src/ui/screens/log-edit.ts                                                           #6
+src/ui/screens/log-feed.ts, log-bottle.ts, log-feed-past.ts                          #7
+src/ui/screens/log-sleep.ts                                                          #8
+src/ui/screens/settings.ts           Location section                               #5
+src/ui/screens/home.ts               timer cards with Stop/Switch                   #7, #8
+src/ui/components/entry-fields.ts, time-field.ts, comment-field.ts,
+                  choice-buttons.ts, confirm-bar.ts, toast.ts                        #6
+src/ui/components/location-field.ts, temp-location-banner.ts                         #5 (used by #6)
+src/ui/components/stepper.ts                                                         #7
+src/ui/components/rating.ts                                                          #8
+src/ui/components/timer-card.ts                                                      #7
+src/ui/view/entry-form-vm.ts, time-vm.ts, issue-text.ts                              #6
+src/ui/view/places-vm.ts                                                             #5
+src/ui/view/feed-vm.ts, bottle-vm.ts, timer-vm.ts                                    #7
+src/ui/view/sleep-vm.ts                                                              #8
+src/ui/styles/components.css         classes in §5.4
+```
+
+`AppContext` gains one member, `toast` (signature below).
+
+The toast is `role="status"`, shows one message at a time (a new one replaces
+the old), hides after 6 s, and its text is set with `textContent`. Any user
+text in it (a place name in "Logged at Park") is a separate `<bdi>` child:
+
+```ts
+toast: { show(t: { parts: Array<string | { user: string }>; action?: { label: string; run(): void } }): void };
+//  string = app text (text node); { user } = user text, rendered as h('bdi', {}, user)
+```
+
+The same rule applies to the temp-location banner, location chips, Settings
+place rows and anywhere a comment is shown: user text is always its own
+`<bdi>` element, built with `h('bdi', {}, text)`.
+
+Build order note: #5 lands the location field and the settings section before
+any entry screen exists; its Playwright tests use the Settings screen and the
+banner, and its form-level tests run with #6.
+
+---
+
+## 9. Security notes [P-09, ADR 0012, ADR 0018]
+
+- **User text** = place names, comments, parent names. It reaches the DOM only
+  as text nodes, `textContent`, or an input's `value`; never as markup, never
+  in `href`, `src`, `style` or event attributes. It never becomes part of a
+  route (routes carry ids only). The existing source scan (P-09.S2) and the
+  CSP (`script-src 'self'`, no inline) back this up.
+- **Length caps** in two layers: `maxlength` on inputs (80 place, 1000
+  comment) and the repository/validation limits (`PLACE_NAME_MAX`,
+  `COMMENT_MAX`). Both count UTF-16 code units. The limits that decide are
+  measured on the normalised text (client check §4.5 and repository alike);
+  a pasted longer text is cut by the input and still checked by the
+  repository.
+- **Normalised text** (§3.2): place names lose controls, line breaks, bidi
+  controls and zero-width/format characters (except U+200D) and must have a
+  visible character, so a name cannot be blank-looking, spoof its neighbours
+  or break a one-line CSV cell. Comments are NFC, LF-only, without controls
+  (except LF, tab), bidi controls or lone surrogates; they keep line breaks
+  and are shown with `pre-wrap`.
+- **Enforced in validation, both modes**: `validateEntry` and `validatePlace`
+  refuse un-normalised names and comments in user and import mode
+  (data-model §5.1), so imported text (D-09, #12) and, later, synced text
+  cannot carry these characters into the UI or a CSV.
+- **Stored data is read defensively**: `tempLocation` is validated on read
+  (invalid → Home, never a throw); place records that fail `validatePlace` are
+  skipped everywhere the UI reads places (§3.3). One bad record cannot break
+  an entry screen.
+- **`<bdi>` isolation**: every piece of user text in the banner, chips, Settings
+  rows, toasts and comment displays is its own `<bdi>` element (§8.2), so a
+  right-to-left name cannot reorder app text around it.
+- **No user text in errors or logs**: messages and logs carry field, code and
+  ids only (§4.6).
+- **No new storage of secrets or identifiers.** Nothing in this design reads
+  the network, geolocation (GPS is F-14, Phase 3) or the clipboard.
+- **Test data**: fixtures and e2e tests use generic place names ("Place A",
+  "Park", "Daycare") and synthetic comments only; the repo is public
+  (ADR 0001).
+- **Export (#12) needs to know:**
+  - place names and comments are free text: CSV cells must be quoted and
+    escaped, and a cell starting with `=`, `+`, `-`, `@`, tab or CR must be
+    neutralised (decision 79);
+  - comments may contain line breaks (LF only) and tabs; place names never
+    contain either;
+  - import must run `validateEntry` / `validatePlace` in import mode, which
+    now refuses un-normalised names and comments (the whole import aborts, as
+    data-model §7.1 says); the importer does not silently rewrite them;
+  - entries carry location snapshots; the `places` table (including removed
+    places) and the `tempLocation` setting are exported as they are; the
+    duplicate key is derived and is not exported;
+  - an imported place may share a key with a local place (another phone's
+    export). Import keeps both (ids differ, D-09 rule "existing ids are kept").
+    Merging same-named places across phones is a Phase 2 sync question (Q6).
+  - place names and comments are personal data: exports stay out of the repo
+    (`.gitignore` patterns exist).
+
+---
+
+## 10. Testable behaviours
+
+Naming: ID first, e.g. `test('F-16.6 findOrAddPlace returns the existing place for a case variant', …)`.
+Levels: **V** = Vitest (Node, fake-indexeddb, fake `now`/`zone`/`uuid`);
+**P** = Playwright, WebKit, the project's iPhone profile (iPhone 15,
+393 × 852 per decision 76; iPhone 13 until the config moves), against
+`vite preview` of the production build, `timezoneId: 'America/New_York'`
+unless stated, `page.clock` for time; **M** = manual on the iPhone.
+Playwright reads stored entries with the raw IndexedDB API in
+`page.evaluate` (no test hooks in the app).
+
+### #5 Locations [F-16, F-19]
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-16.4 | V | `normalizePlaceName`: trims; collapses spaces, tabs and line breaks to one space; NFC; removes C0/C1 controls, U+2028/2029, bidi controls, U+200B, U+200C, U+2060, U+FEFF, U+00AD; keeps U+200D inside an emoji sequence; a lone surrogate becomes U+FFFD |
+| F-16.21 | V | `hasVisibleChar`: false for '', spaces, only U+200B, only U+200D, only a combining mark; true for "A" and an emoji. `findOrAddPlace`/`addPlace`/`renamePlace` with a name of only zero-width characters → `ValidationError` `no-visible`, nothing written |
+| F-16.22 | V | Length is measured after normalising: 80 visible chars plus 10 zero-width chars is accepted (stored as 80); the client check (§4.5) agrees with the repository on the same inputs |
+| F-16.5 | V | `placeKey`: case and space variants share a key ("Grandma's  HOUSE" vs "grandma's house"); different names differ; fullwidth letters fold (NFKC) |
+| F-16.6 | V | `findOrAddPlace` with a case/space variant returns the existing place with `created: false`; table count, `dirty`, `localSeq`, `updatedAt` unchanged; the stored casing is kept |
+| F-16.7 | V | `findOrAddPlace` with Home's current name in any case returns place `home` |
+| F-16.8 | V | `findOrAddPlace` with a new name adds one place (uuid id, normalised name, `dirty` 1, `localSeq` 1, `rev` null) and returns `created: true`; empty or 81-char names → `ValidationError`, nothing written |
+| F-16.9 | V | A name matching only a removed place creates a new place with a new id; the tombstone is unchanged (D-05) |
+| F-16.10 | V | `addPlace` of a duplicate → `ValidationError` `name/duplicate`, nothing written; `renamePlace` to another place's name → `duplicate`; renaming a place to a case variant of its own name is allowed |
+| F-16.11 | V | `places-vm` chip order: selected, then default, then Home, then the rest by key; a snapshot location not in the list appears selected |
+| F-16.16 | V | Bad place records are skipped, not fatal: with records in `places` that fail `validatePlace` (name not a string, name `''`, name with a line break, `id` not a UUID, missing `deleted`) written through Dexie directly, `listPlaces`, `findOrAddPlace`, `placeKey` matching, `places-vm` and `resolveDefaultLocation` do not throw, ignore those records, and leave them unchanged in the table |
+| F-16.18 | V | Tie-break among usable places sharing a key (written directly): `findOrAddPlace` and `places-vm` matching pick `home` first, then the oldest `createdAt`, then the smallest id; no write |
+| F-16.19 | V | `validatePlace` and `validateEntry` (both `user` and `import` mode) reject a place/location name that is not equal to `normalizePlaceName(name)` (line break, double space, bidi control, zero-width space) with `not-normalized`, and one with no visible character with `no-visible` |
+| F-16.20 | V | The repository normalises instead of rejecting user input: `create`/`update`/`startSleep` with `location.name` "Park​  B" store "Park B" |
+| F-16.12 | V | `entry-form-vm`: untouched form → input carries the default location shown; `new` choice → resolver calls `findOrAddPlace` once; `snapshot` → saved unchanged |
+| F-19.4 | V | `getTempLocation` / `getDefaultLocation` return the current name of a saved temp place after a rename; a removed temp place and a `placeId: null` temp return the stored snapshot |
+| F-19.5 | V | New entries (create, `startSleep`, `startBreastFeed`) get the renamed name of the temp place |
+| F-19.6 | V | `removePlace` of the current temp default → `ConflictError`, nothing written; after `setTempLocation(null)` it succeeds |
+| F-19.13 | V | `tempLocation` validated on read: values written directly as a string, a number, `{}`, `{ placeId: 'x', name: 'A' }`, `{ placeId: null, name: '' }`, `{ placeId: null, name: 'A\nB' }`, `{ placeId: null, name: 42 }` and an extra-key object with a bad name each make `getTempLocation()` return `null` and `getDefaultLocation()` / a new entry use Home; none of them throws; the stored record is not changed |
+| F-19.7 | V | Banner view model: text "At: X — default for new entries until cleared" when set; hidden when null |
+| F-16.13 | P | Settings → Location: Home listed first without Remove; add "Park"; add "park" again → "You already have a place with that name."; rename; remove (soft) |
+| F-19.8 | P | Settings → "Use as default" on a place → Home shows the banner with that name; the shell banner is not shown on Settings (its section shows the status) nor on any `log` route; new diaper, sleep and feed entries default to it (the entry part is added to this test by #6, #7 and #8) |
+| F-19.9 | P | The banner and the default stay after a reload, after closing and reopening the page in the same context, and after `page.clock` passes home midnight |
+| F-19.10 | P | Banner Clear (1 tap) hides the banner and shows the Undo toast; Undo restores it; without Undo the next entry defaults to Home |
+| F-19.11 | P | Remove on the temp-default place is replaced by "Clear the default first" |
+| F-19.M1 | M | On the iPhone: set a temporary default in the evening, force-quit, reopen the next morning: banner still shown, new entry defaults to it |
+
+### #6 Diaper and the shared form [F-03, F-06, F-08, F-16, N-01, N-03]
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-06.5 | V | `resolveTime`: `now` → undefined (start omitted); an offset chip tapped at T gives T − offset; picker choice gives its instant |
+| F-06.6 | V | `toPickerValue`/`fromPickerValue` round-trip in New York and Chicago; DST gap 02:30 → 03:30 EDT, overlap 01:30 → the EDT instant (data-model §3.4); `''` and malformed → null; passes under host `TZ=UTC` and `TZ=Asia/Kolkata` |
+| F-06.7 | V | `checkTime` flags `future` above now + 5 min and accepts now + 5 min |
+| F-06.8 | V | Edit mode reads and writes picker values in the entry's `startZone`, not the device zone (Q6) |
+| F-06.9 | V | `timeLabel`: "Now · 9:41 PM"; "9:26 PM · 15 min ago"; adds "CST" when the zone's offset differs from home |
+| F-08.2 | V | Comment state: whitespace only → `''`; 1001 chars after normalising → `comment/too-long` |
+| F-08.4 | V | `normalizeComment`: NFC; "a\r\nb" and "a\rb" → "a\nb"; keeps LF and tab; removes other C0/C1 controls, U+2028/2029 and bidi controls; a lone surrogate → U+FFFD; trims. The repository stores comments normalised on create, update and timer start |
+| F-08.5 | V | `validateEntry` in both modes rejects a comment not equal to `normalizeComment(comment)` (CR, a bidi control, a NUL) with `comment/not-normalized` |
+| F-03.3 | V | Diaper chooser builds `{ kind: 'diaper', details: { type } }` for each of wet, dirty, both, with the common fields |
+| F-06.13 | V | `isDirty`: untouched chooser false; time, location, comment or kind field change → true; back to the initial value → false |
+| F-06.14 | V | `issueText` returns a non-empty, non-fallback message for every code in the §4.5 table and for `name/duplicate` |
+| F-06.15 | V | `FormGuard.guardLeave`: with no dirty form returns true and does not call `confirmLeave`; with a dirty form returns false and calls its `confirmLeave` once; after unregister it returns true |
+| F-03.4 | P | Home → Diaper → Wet / Dirty / Both: two taps each; the stored entry has that type, `location` Home, `comment` '', `start` within 1 s of the second tap |
+| F-06.10 | P | Diaper with "−15 min" (1 tap) then Wet: stored `start` = the chip tap time − 15 min |
+| F-06.11 | P | "Other time" set to 3 h ago in the picker: stored `start` matches, `startZone` = the context zone |
+| F-06.12 | P | A time 10 min in the future (picker) shows "That time is in the future." and saves nothing |
+| F-08.3 | P | "Add a comment", type text, Wet: the comment is stored trimmed; `maxlength` is 1000 |
+| F-16.14 | P | On the diaper chooser, one tap on a saved place chip selects it (`aria-pressed`); the saved entry has its `placeId` and name |
+| F-16.15 | P | "+ New" "Park" → saved entry points to a new place "Park"; next time "park" selects that place and adds none |
+| F-19.12 | P | "Use for all new entries until I clear it" + Wet → entry saved at that place, banner shown on Home, next entry defaults to it |
+| N-01.1 | P | On every #6 screen, every button, chip, input and textarea in `main` and the toast/banner is ≥ 60 px tall; Wet/Dirty/Both and Home quick-log buttons ≥ 72 px |
+| N-01.2 | P | Dark mode (`colorScheme: 'dark'`): the N-02.3 luminance checks pass on the diaper chooser, edit form and settings |
+| F-03.5 | P | A double tap on Wet stores exactly one entry |
+| F-06.16 | P | Dirty form (comment typed) + Back → "Discard this entry?"; Keep editing stays; Discard leaves; `history.back()` while dirty is also caught |
+| F-04.U6 | P | The nav bar and the update banner are absent on every `log` route (extends F-04.U5) |
+| F-07.8 | P | Toast Edit opens the edit form; change Wet → Dirty, Save: the entry is updated, not duplicated |
+| P-09.S10 | P | A place named `<b>x</b>` and a comment `<img src=x onerror=alert(1)>` show as literal text (`textContent` equals the input); no `b` or `img` element is created; no dialog; no `securitypolicyviolation` |
+| P-09.S11 | P | User text is isolated: the place name in the temp banner, each location chip, the Settings place rows and the save toast is the text of a `bdi` element; a right-to-left name (synthetic Hebrew letters) does not change the order of the surrounding app words |
+| P-09.S12 | V | No user text in errors: `ValidationError`, `ConflictError` and `NotFoundError` raised by settings and entry writes with a sentinel name/comment ("ZZSENTINEL") have messages without the sentinel; the boot error screen text and `issueText` output never include field values. (P) During an e2e session with the sentinel as a place and a comment, no `console` message contains it |
+| N-03.M1 | M | On the iPhone: each quick log in §5.1 takes the listed taps; buttons reachable one-handed (vv N-01, N-03) |
+
+### #7 Feeds [F-01, F-04, F-06, F-08]
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-04.11 | V | `startBreastFeed('left', { start: now − 10 min })` stores the first segment and the entry starting then, in `zone()`; a start > now + 5 min → `ValidationError`; same for `startSleep` |
+| F-01.8 | V | `latestBottle` returns the newest non-deleted bottle, skipping newer breast feeds and deleted bottles; `undefined` with none |
+| F-01.9 | V | `volumeInput('us')` = oz 0.5 step, 0.5–32; `('metric')` = ml 10 step, 5–1000; decimal parsing "4", "4.5", "4,5"; blank → `required` |
+| F-01.10 | V | Repeat-last builds a bottle input with `milk` and `amount` copied exactly and the chooser's time/location/comment |
+| F-01.11 | V | Past breast feed rows (start T; Left 12, Right 10) build contiguous segments T–T+12, T+12–T+22 and no `start`/`end` |
+| F-04.12 | V | `buildTimerCard` for a running breast feed: title "Breast · Right", total elapsed, per-side ms with the open segment to now, "Switch to Left"; `overLimit` above 24 h |
+| F-01.12 | P | Home → Feed → Left: 2 taps, running; Switch to Right; reload; still Right; Stop: stored segments left then right, both closed, entry `end` = last segment end |
+| F-04.13 | P | Start a feed, close the page, `page.clock` + 10 min, open a new page in the same context: elapsed on the Home card is 10:00 ± 1 s |
+| F-01.13 | P | Bottle…: Save without amount shows "Enter the amount."; 4 oz formula saves `{ value: 4, unit: 'oz' }`, `milk: 'formula'` |
+| F-01.14 | P | With `deviceMeta.units = 'metric'` (written through the raw IndexedDB API until #9 has a UI), the bottle form is in ml and saves `unit: 'ml'` |
+| F-01.15 | P | Repeat last bottle: 2 taps; amount and milk equal the previous bottle; `start` within 1 s |
+| F-01.16 | P | Past feed: start 1 h ago, Left 12, Right 10 → one entry, two segments, as F-01.11 |
+| F-04.14 | P | With a breast feed running, the feed chooser shows it instead of Left/Right; a forced `ConflictError` shows "already running" with Open / Stop it and start new |
+| F-04.15 | P | Stop with "Ended −5 min" stores `end` = tap time − 5 min on the entry and the last segment |
+| D-10.7 | P | TZ-02 breast variant: start in a New York persistent context; relaunch with `timezoneId: 'America/Chicago'`; Switch; Stop: segment zones New York → Chicago as data-model §3.3 |
+
+### #8 Sleep [F-02, F-04, F-15, F-17, TZ-02]
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-15.3 | V | `sleep-vm` prompt rule: night + null + not skipped → prompt; nap → collapsed; rated → selected; tapping the selected rating gives null |
+| F-15.4 | V | Rating labels: 1 "Went down easily", 5 "Very hard" |
+| F-17.2 | V | Settle stepper: blank + → 5; steps of 5; clamps 0–240; typed "20" → 20; "2.5" or "abc" → issue; blank → null |
+| F-02.3 | V | Past sleep: type and start required; end defaults to now; end before start and over 24 h give issues |
+| F-04.16 | V | Ended field: offset chip gives tap time − offset; before the start → `end/before-start` |
+| F-02.4 | P | Home → Sleep → Night: 2 taps; a running night sleep is stored; the running screen shows the prompt |
+| F-15.5 | P | Night prompt: tapping 3 saves `rating: 3` in one tap (vv F-15); Skip hides the prompt and leaves null |
+| F-15.6 | P | Nap: no prompt; the collapsed row expands and rates; the rating can be changed after stopping (edit form) |
+| F-17.3 | P | Settle 20 min saves `settleMinutes: 20`; left blank saves null |
+| F-02.5 | P | Nap ↔ Night toggle on the running screen updates `details.type` |
+| F-04.17 | P | Start a night sleep, close the page, clock + 10 min, reopen: elapsed 10:00 ± 1 s; Stop on the Home card (1 tap) stores `end` and `running: 0` |
+| F-04.18 | P | A sleep started 25 h ago (written through the raw IndexedDB API): the Home card says "Running over 24 h"; its button opens the running screen; stopping at a picked time within 24 h saves |
+| F-02.6 | P | Past sleep form saves start, end, type, rating and settle minutes |
+| D-10.8 | P | TZ-02 through the UI: start a night sleep in a New York persistent context; relaunch with Chicago; clock + 2 h; Stop: duration 2 h, `startZone` New York, `endZone` Chicago |
+| D-10.9 | P | TZ-04 through the UI: night sleep 10 PM → 6 AM on 2027-03-13/14 and 2027-11-06/07 (`page.clock`): stored `end − start` = 7 h and 9 h |
+| F-04.M2 | M | On the iPhone: start a night sleep, force-close 10 min, reopen: elapsed correct ±1 s (vv F-04 system case) |
+
+---
+
+## 11. Hooks for later issues
+
+| Issue | Hook here |
+| --- | --- |
+| #9 units | `volumeInput(units)` and the bottle labels; #9 adds conversion of a stored amount for display |
+| #10 home | `home-vm.ts` keeps `quick` and `timers`; #10 adds "time since" and totals cards. Note: today's `buildHomeVm` computes `dayKey` and the date line with the **device** zone (`ctx.zone()`); D-11 needs the home zone. #10 should take `homeZone` from `ctx.settings.getHomeZone()` |
+| #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start |
+| #12 export | §9 notes |
+
+---
+
+## 12. Open questions for the PO
+
+Each has a safe reading already applied in this design.
+
+- **Q1. N-03 "≤ 2 taps".** Applied: starting a timer is the log (2 taps);
+  stopping and switching sides are 1 tap each from the Home card. A bottle with
+  the same amount and milk as last time is 2 taps ("Repeat last bottle"); a new
+  amount is 3 (Feed → Bottle… → Save) because the amount is required. Past
+  entries ("forgot to log") are forms with Save. Confirm.
+- **Q2. F-06 "one tap to a past time".** Applied: one-tap chips for 5, 15, 30
+  and 60 minutes ago; any other time uses the iPhone picker (a few taps).
+  Are these four offsets right?
+- **Q3. F-15 "prompted by default for night sleep".** Applied: Phase 1 always
+  prompts right after a night sleep starts (Skip available), and does not ask
+  again at Stop. "By default" suggests a setting to turn it off; that would be a
+  Phase 3 settings item. Confirm, and say if you also want a second prompt at
+  Stop when it was skipped.
+- **Q4. F-16 typed places.** Applied: a typed place is saved to the places list
+  (so S-16 can group by place later), matched case-insensitively to existing
+  ones (ADR 0021). The alternative is a one-off name that is not saved.
+  Confirm.
+- **Q5. F-19 removing the temporary default place.** Applied: refused until the
+  default is cleared (ADR 0022). Confirm.
+- **Q6. Phase 2 note (no action now).** Two phones can each create "Park" while
+  offline, giving two places with the same name. Sync design should decide
+  whether to merge them; Phase 1 cannot hit this.
+- **Q7. Wireframe deviation.** Quick-log screens save on the choice button
+  instead of a separate big Save (ADR 0020), because Wet → Save would be 3
+  taps. Forms (bottle, past entries, edit) keep the big Save. Confirm.

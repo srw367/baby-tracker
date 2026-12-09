@@ -545,8 +545,8 @@ Common rules:
 | `end` | null, or safe integer with `start ≤ end`, `end − start ≤ MAX_INTERVAL_MS`; in user mode ≤ now + tolerance |
 | `endZone` | null exactly when `end` is null; else `isValidZone` |
 | `running` | 1 only for timer kinds (2.4), and then `end` must be null |
-| `location` | name trimmed, 1–80 chars; `placeId` is `'home'`, a UUID, or null |
-| `comment` | string, trimmed, ≤ 1000 chars |
+| `location` | `name` equals `normalizePlaceName(name)` (`not-normalized`), has a visible character (`no-visible`), 1–80 chars after normalising; `placeId` is `'home'`, a UUID, or null. **Both user and import mode** (amended 2026-12-09, security review of `entry-logging-ui.md` §3.2) |
+| `comment` | string, equals `normalizeComment(comment)` (`not-normalized`: NFC, LF only, no controls except LF and tab, no bidi controls, no lone surrogates, trimmed), ≤ 1000 chars. **Both modes** (amended 2026-12-09) |
 
 Per-kind rules:
 
@@ -557,6 +557,13 @@ Per-kind rules:
 | feed / bottle | `milk` ∈ breast_milk, formula; `amount.unit` ∈ oz, ml; `amount.value` finite, > 0, ≤ `BOTTLE_MAX[unit]`, at most 2 decimals; `running` 0; `end` optional |
 | sleep | `type` ∈ nap, night; `rating` null or integer 1–5; `settleMinutes` null or integer 0–240; not running ⇒ `end` required |
 | feed (any) | `details.method` ∈ breast, bottle (solids rejected in Phase 1) |
+
+`validatePlace` applies the same `name` rule as `location.name` above, in both
+modes. The repository normalises names and comments before validating every
+user write, so user input is cleaned rather than refused; only stored or
+imported data that is not normalised is refused. `normalizePlaceName`,
+`normalizeComment` and `hasVisibleChar` live in `src/domain/text.ts`; see
+`docs/design/entry-logging-ui.md` §3.2 for the exact character rules.
 
 The rating prompt for night sleep (F-15) is UI; the data rule is only that the
 rating is optional for both types and editable at any time, including while
