@@ -1,0 +1,175 @@
+# Verification and Validation Plan
+
+Development follows the V-model: each design level on the left is verified by a
+matching test level on the right, and the user needs are validated by a home
+trial. Test cases for each level are written while that design level is
+written, not after coding. `docs/requirements.md` is the baseline; any change to
+it updates the traceability matrix below.
+
+```
+User needs ─────────── validates ─────────── Acceptance (7-day home trial)
+  System requirements ── verifies ── System test (real Pi, both phones)
+    Architecture ───── verifies ───── Integration test (API, sync, offline)
+      Detailed design ─ verifies ─ Unit test (pytest, Vitest)
+                  Implementation (code, CI on commit)
+```
+
+## User needs
+
+| ID | Need | Requirements that realize it |
+| --- | --- | --- |
+| UN-1 | Log any baby event in seconds, one-handed, at night | F-01 to F-07, F-14 to F-21, N-01 to N-04, N-09 |
+| UN-2 | Both parents always see the same, complete record | D-01 to D-07, D-10, D-11, F-09 |
+| UN-3 | No one outside our household can see the data | P-01 to P-05, P-08, P-09 |
+| UN-4 | Spot patterns and answer pediatrician questions | S-01 to S-17, F-10 to F-13 |
+| UN-5 | Never lose data, with little upkeep and no cost | D-08, D-09, P-06, P-07, N-05 to N-08, N-10 |
+
+## Test levels
+
+| Level | Verifies against | Scope | Tools and environment | Entry | Exit |
+| --- | --- | --- | --- | --- | --- |
+| Unit | Detailed design | Server functions (merge, validation, stats math); client modules (local store, timers, stats) | pytest; Vitest; on the dev PC | Module code complete | All unit tests pass; merge and stats logic ≥ 90% branch coverage |
+| Integration | Architecture | FastAPI + SQLite; PWA ↔ sync API; service worker offline cache | pytest + httpx test client; Playwright with a mobile viewport against a local server | Unit exit met | All interface cases pass, including every SYNC-xx case |
+| System | System requirements | Full stack on the Raspberry Pi over Tailscale, iPhone and Android | Real devices, real network; airplane mode; Pi power-pulls | Integration exit met; build deployed | Every Must requirement verified; no open Sev 1 or 2 defects |
+| Acceptance | User needs | Both parents using it for real | 7-day home trial | System exit met; backup restore tested | All UN-x criteria met |
+
+Automated unit and integration tests run on every commit with GitHub Actions.
+System tests are a manual checklist rerun before each release.
+
+## Verification methods
+
+| Code | Method | Used for | Evidence |
+| --- | --- | --- | --- |
+| T | Test | Behavior with a measurable pass/fail (sync, timers, stats values, performance) | Automated test result or a filled-in system test checklist |
+| D | Demonstration | Behavior seen working on a real phone (tap counts, dark mode, layout) | Screen recording or checklist sign-off |
+| I | Inspection | Properties read from code or configuration (no third-party URLs, systemd unit, migrations) | Review note with file and line |
+| A | Analysis | Properties shown by reasoning or measurement (RAM budget, storage growth) | Short calculation or measurement log |
+
+## Traceability matrix
+
+| Req | Method | Level | Verification case |
+| --- | --- | --- | --- |
+| F-01 | T | Integration | Log each feed type and a bottle amount; stored fields match input |
+| F-02 | T | Integration | Log a nap and a night sleep; start, end and type stored |
+| F-03 | T | Integration | Log wet, dirty and both; timestamp within 1 s of the tap |
+| F-04 | T | System | Start a timer, force-close the app 10 min, reopen; elapsed correct ±1 s |
+| F-05 | T | Unit | Fixture events give correct "time since last" values |
+| F-06 | T | Integration | New entry defaults to now; add an event 3 h in the past; it lands in the right timeline slot |
+| F-07 | T | Integration | Edit and delete each type; change persists after reload and sync |
+| F-08 | D | System | Add a comment to each entry type; visible on both phones |
+| F-09 | T | Integration | An entry from each device shows the right parent |
+| F-10 | T | Integration | Log pumping, medicine, temperature, weight, height with US units |
+| F-11 | D | System | Browse today and a past day on both phones |
+| F-12 | D | System | Create a custom type and log it |
+| F-13 | T | Unit | oz↔ml, lb↔kg, °F↔°C conversions correct to 2 decimals |
+| F-14 | T | Integration | Log an outing and a walk, one with a saved location and one typed; type, times, location and GPS point stored and shown in the timeline |
+| F-15 | T | Integration | Start a night sleep: rating prompt appears and saves in one tap; nap: rating optional; rating editable later |
+| F-16 | T | Integration | New entry of each type saves with location Home; changing to a saved place takes one tap; a typed place is stored |
+| F-17 | T | Integration | Save a sleep with and without time to put down; both save, value stored in minutes |
+| F-18 | T | Integration | Log solids with each reaction level and both amount types (oz and 1–5); all fields stored; reaction defaults to None; each mixed-with option saves |
+| F-19 | T | Integration | Set a temporary location on Phone A: new entries on both phones default to it, including after midnight; once cleared, they default to Home |
+| F-20 | T | Integration | Save a reading with each method and one with none; method stored and shown in the timeline |
+| F-21 | T | Integration | Fresh install lists Tylenol and Motrin; add a third medicine; second dose pre-fills the first's amount; dose links to a temperature reading |
+| S-01 | T | Unit | Fixture week: daily sleep totals and longest stretch match a hand calculation, including sleep across midnight |
+| S-02 | T | Unit | Fixture week: feed counts, bottle volume, mean interval match a hand calculation |
+| S-03 | T | Unit | Fixture week: wet and dirty counts per day correct |
+| S-04 | D | System | 24-hour pattern shows 7 days of fixture data correctly |
+| S-05 | T | Integration | Each range choice filters to the right dates |
+| S-06 | D | System | Generate and print a 14-day pediatrician summary |
+| S-07 | D | System | Entries plot on CDC/WHO percentile curves; 3 points spot-checked against the published tables |
+| S-08 | T | System | Seed 2 years of synthetic data (~15,000 events); stats render < 1 s on each phone |
+| S-09 | T | Unit | Fixture week of outings: time outside, counts and top locations match a hand calculation |
+| S-10 | T | Unit | Fixture week of pumping: daily and per-side volumes correct |
+| S-11 | T | Unit | Fixture doses of 2 medicines: time since last and doses per day correct for each |
+| S-12 | D | System | Fever line shows at 100.4 °F; readings above it stand out; a changed threshold applies |
+| S-13 | T | Integration | Log events; today's cards update at once and match the day's totals |
+| S-14 | T | Unit | Fixture of two weeks: changes and up/down indicators match a hand calculation |
+| S-15 | T | Unit | Fixture of rated nights and naps: averages per night and per nap correct; unrated entries excluded |
+| S-16 | T | Unit | Fixture with sleeps at Home and 2 other places: Home vs away and per-location averages and counts match a hand calculation |
+| S-17 | T | Unit | Fixture of 5 foods, one with a reaction: counts, average liking and amounts correct; reacting food flagged |
+| D-01 | T | Integration | In airplane mode, log an entry; it is there after reload |
+| D-02 | T | Integration | SYNC-01 |
+| D-03 | I | Unit | Schema review; new entries get a UUIDv4 and timestamps |
+| D-04 | T | Integration | SYNC-03, SYNC-06 |
+| D-05 | T | Integration | SYNC-04 |
+| D-06 | D | System | Indicator shows last sync and pending count, offline and online |
+| D-07 | T | System | SYNC-05 |
+| D-08 | I | System | Database file lives on the Pi at the documented path |
+| D-09 | T | Integration | Export JSON, wipe, import; data identical |
+| D-10 | T | Integration | TZ-02, TZ-04 |
+| D-11 | T | System | TZ-01, TZ-03, TZ-05 |
+| P-01 | I | System | No external URLs in the build; phone network log shows only the Pi |
+| P-02 | T | System | Plain HTTP refused; valid certificate on both phones |
+| P-03 | T | System | From cellular without Tailscale, no port on the Pi answers |
+| P-04 | T | System | A device not on the tailnet cannot connect |
+| P-05 | T | Integration | Missing or wrong device token returns 401 |
+| P-06 | T | System | BKP-01 |
+| P-07 | T | System | BKP-02 |
+| P-08 | D | System | PIN asked on every app open |
+| P-09 | I + T | System | No AI or external API calls in the code; network capture while viewing stats shows traffic only to the Pi |
+| N-01 | I | System | Quick-log buttons measure ≥ 60 px |
+| N-02 | D | System | Dark mode follows the phone setting on both phones |
+| N-03 | D | System | Each quick log takes ≤ 2 taps from app open |
+| N-04 | T | System | Cold open < 2 s, online and offline, 5 runs each |
+| N-05 | A | System | Server memory stays < 100 MB over 24 h |
+| N-06 | T | System | Pull the Pi's power; service back up, data intact |
+| N-07 | T | Integration | Migrate a populated v1 database to v2; no data lost |
+| N-08 | I | System | Set up a fresh Pi using only the README |
+| N-09 | T | Integration | Undo works after a create, an edit and a delete |
+| N-10 | A + T | System | With 2 years of synthetic data loaded, browser storage estimate on each phone < 100 MB |
+
+## Key verification cases
+
+Sync, time zones and backups carry the most risk of silent data loss or wrong
+stats, so they get scripted cases run at both integration and system level.
+
+| ID | Scenario | Steps | Expected result |
+| --- | --- | --- | --- |
+| SYNC-01 | Sync triggers | Open app; log an entry; wait 5 min with app open | Sync fires on open, within 5 s of the entry, and on the timer |
+| SYNC-02 | Offline, both phones | Both phones offline; each logs 5 entries; reconnect | Server and both phones hold all 10 entries, no duplicates |
+| SYNC-03 | Concurrent edit | Both phones offline; edit the same entry differently; reconnect A then B | Both phones converge on the edit made last; the other is discarded consistently |
+| SYNC-04 | Delete vs edit | Phone A deletes an entry, Phone B edits it, both offline; reconnect | Same final state on both phones; a deleted entry never reappears after a later sync |
+| SYNC-05 | Crash before sync | Offline, log 3 entries; force-close app; reboot phone; reconnect | All 3 entries survive and sync |
+| SYNC-06 | Clock skew | Set Phone B's clock 10 min fast; repeat SYNC-03 | Ordering still correct (server revisions, not clocks) |
+| SYNC-07 | Interrupted sync | Kill the network mid-sync of 200 entries; reconnect | No partial or duplicate entries; sync completes |
+| BKP-01 | Nightly backup | Let the backup job run 3 nights | 3 dated, readable SQLite copies on USB; files older than 30 days pruned |
+| BKP-02 | Restore | Corrupt or delete the live database; restore last backup | Service up within 15 min; data matches the backup |
+| TZ-01 | Parents in different zones | Phone A on Eastern, Phone B on Pacific; each logs entries; sync | Both phones show every entry in Eastern time, in the same order; Phone B's entries also show their Pacific time |
+| TZ-02 | Travel during a timer | Start a sleep timer on Eastern; switch the phone to Central mid-sleep; stop after 2 h | Duration 2 h; start and end times shown correctly in their own zones |
+| TZ-03 | Trip across zones | Fixture week: 3 days Eastern, 2 days Pacific, back to Eastern, with a night sleep spanning each switch | Each event lands on the right Eastern day; no event counted twice or lost; weekly totals equal the sum of the events |
+| TZ-04 | Daylight saving switch | Night sleep from 10 p.m. to 6 a.m. across the spring-forward and the fall-back nights | Durations 7 h and 9 h of real elapsed time; charts show no gap or overlap |
+| TZ-05 | Stats with mixed zones | View TZ-03's week on a phone set to Eastern and on one set to Pacific | Both phones show identical daily totals, 24-hour pattern and week-vs-week figures |
+
+## Acceptance
+
+A 7-day home trial with both parents validates the user needs; the app is
+accepted when every criterion below holds.
+
+| Need | Acceptance criterion |
+| --- | --- |
+| UN-1 | Every real event that week gets logged in the app; neither parent falls back to paper or memory |
+| UN-2 | Daily spot check: both phones show the same entries for the previous day |
+| UN-3 | Phone network logs show traffic only to the Pi; no third-party requests |
+| UN-4 | We can answer "how much did they eat and sleep this week?" from the stats in under a minute |
+| UN-5 | No data lost; a backup restore during the trial week works; no manual upkeep needed |
+
+At the end of the week, both parents list friction points. Anything that blocks
+a need becomes a defect; nice-to-haves go to the v2 backlog.
+
+## Risks and defect handling
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| Phone clock skew | Wrong edit wins in SYNC-03 | Server assigns a revision number on every write; clients compare revisions, not clock times (D-04), verified by SYNC-06 |
+| iOS clears web app storage | Unsynced entries lost | Phase 1: regular manual export; Phase 2: sync within seconds of each entry (D-02); SYNC-05 at system level |
+| SD card failure on the Pi | Server data lost | Nightly USB backup (P-06), restore drill (P-07); consider USB SSD boot |
+| Tailscale certificate expiry | App can't reach server | `tailscale serve` renews automatically; check covered by system test P-02 |
+| Test data mixed with real data | Wrong stats | Separate database on the Pi for testing; system tests never use the live database |
+
+Defects are logged as GitHub issues with a severity:
+
+- **Sev 1:** data loss or wrong data shown. Blocks release.
+- **Sev 2:** a Must requirement fails. Blocks release.
+- **Sev 3:** a Should or Could fails, or a cosmetic issue. Fix when convenient.
+
+A fixed defect is closed only after its verification case passes again.
