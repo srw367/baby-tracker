@@ -1,0 +1,75 @@
+# Progress
+
+The PM updates this file after each agent hand-back. GitHub Issues remain the
+task list; this file is the running status and the usage budget.
+
+## Usage budget rules
+
+- The PM checks plan usage after every agent hand-back and before starting any agent.
+- **Under 75%** of the 5-hour limit: work normally.
+- **75–90%:** finish the agent in flight; start no new high-effort agents. Only start an agent if the remaining headroom clearly covers it (one high-effort agent is roughly 10% of the window).
+- **90% and over (wrap-up reserve):** start no agents. Use the last 10% only to update this file and the decision log, take in a late agent's report, write the end-of-session status, answer the PO, and make a WIP commit if the PO asks for one. Then stop until the window resets.
+- Saving tokens:
+  - Agents get narrow briefs that point at files rather than restating them.
+  - Agents run in the background; the PM reads their summaries, not their transcripts.
+  - The PM reads large docs by section, not whole.
+  - One issue in flight at a time.
+  - Effort follows CLAUDE.md, and never goes above high.
+
+## Usage log
+
+| Time (UTC) | 5-hour used | Weekly used | Session context | Note |
+| --- | --- | --- | --- | --- |
+| 2026-12-09 ~13:10 | 16% (resets 17:40) | 3% | 31% | Architect done; test-engineer for #1 running |
+| 2026-12-09 ~13:24 | 23% | 4% | 35% | Test-engineer done (323 test definitions, all failing on missing modules); sw-engineer starting |
+| 2026-12-09 ~13:30 | 28% | 5% | 37% | Sw-engineer done: 410/412 pass, also under TZ=Asia/Kolkata; typecheck clean; 2 wrong tests sent back to test-engineer |
+| 2026-12-09 ~13:36 | ~29% | 5% | 38% | Test fixes done: 412/412 pass; verifier for #1 started |
+| 2026-12-09 ~13:40 | 36% | 6% | 40% | Verifier: #1 PASS, 8 Sev 3 findings → #15 and #3; test-engineer on #15 started |
+| 2026-12-09 ~13:45 | 38% | 7% | 42% | #15 code done: 433/433 pass, typecheck clean; test-engineer on #2 started (high) |
+| 2026-12-09 ~13:55 | ~42% | ~7% | 44% | #2 tests written (153 rows, failing on missing modules under UTC and Kolkata); sw-engineer on #2 started (high) |
+| 2026-12-09 ~13:52 | 46% (resets 17:40) | 8% | 45% | #2 implemented: 704/704 pass, also under UTC and Kolkata via test:tz; verifier for #2 and #15 started |
+| 2026-12-09 ~14:00 | ~52% | ~9% | 48% | Verifier: #2 PASS; #15 FAIL (Sev 3: persist can hang, 3 regression tests missing, traceability stale, overlapsDay missing). #15 round 2 test-engineer started (medium) |
+| 2026-12-09 ~14:00 | 54% | 9% | 49% | #15 round 2 tests and code done: 727/727 pass; narrow re-verify started (high) |
+| 2026-12-09 ~14:02 | 55% | 9% | 51% | #15 done (PM fixed last traceability rows); test-engineer on #3 started (medium) |
+| 2026-12-09 ~14:05 | 56% | 10% | 54% | #3 built: 736/736 pass, build and bundle check OK; verifier on #3 started (high) |
+| 2026-12-09 ~14:08 | ~58% | ~10% | 56% | #3 PASS → #16 opened; test-engineer on #16 started (medium) |
+| 2026-12-09 ~14:12 | 59% | 10% | 58% | #16 code done (747/747); verifier on #16 and architect on #4 started in parallel (both high; the architect writes docs only) |
+| 2026-12-09 ~14:16 | 68% (resets 17:40) | 12% | 61% | #16 done; #4 design done (ADRs 0012–0018); test-engineer on #4 started (medium). Plan: sw-engineer only if under 75%; the high-effort verifier waits for the reset |
+| 2026-12-09 ~14:21 | 71% | 12% | 63% | #4 tests done (28 failing, 7 files fail at import, as expected); sw-engineer on #4 started (medium), the last new agent before the reset |
+| 2026-12-09 ~14:30 | **75%** (resets 17:40) | 13% | 65% | #4 built (860/860, build and bundle check OK). Wind-down: no new agents until the reset |
+
+## Status
+
+| Issue | Stage | State |
+| --- | --- | --- |
+| #1 Data model and storage | Architect ✅ → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Done but uncommitted, so the issue stays open |
+| #15 Verifier findings on #1 (Sev 3) | Round 1 ✅ → re-verify ❌ → round 2 ✅ → re-verify ✅ (PM fixed traceability) | Done but uncommitted, so the issue stays open |
+| #3 Tooling, CI, Pages | test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Done but uncommitted; first CI run and Pages deploy need a push |
+| #16 Verifier findings on #3 (Sev 3) | test-engineer ✅ → sw-engineer ✅ → re-verify ✅ (PM fixed traceability) | Done but uncommitted |
+| #4 PWA shell | architect ✅ → test-engineer ✅ → sw-engineer ✅ (860/860, 41.7 kB gzip) → fixes (scan workaround, test typing, awaitPersistence test, README) → verifier | Paused for the usage reset (17:40 UTC); fixes listed on #4 |
+| #2 Time zone rules | (design §3 already done) → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Done but uncommitted, so the issue stays open |
+| #3–#14 | — | Not started |
+
+## Blocked / needs the product owner
+
+- The PO is away (from ~13:35 UTC, 2026-12-09) and asked the PM to keep going, decide where needed, and log it. Every decision the PM makes while the PO is away is marked **[PO review]** in the decision log. On return the PM asks about each one.
+- Nothing is committed or pushed until the PO asks, so issues stay open until their work lands.
+
+## Questions for the PO on return
+
+Numbers are rows in `docs/decision-log.md`.
+
+**Needs an answer (blocking or soon):**
+1. Commit and push: may the PM commit the work on `feat/1-data-model-storage` (one commit per issue), push, and open a PR? Nothing is committed yet (27, 34).
+2. Which iPhone model and iOS version? It sets the N-04 timing device and the launch-image size (56).
+3. Pages origin: OK to adopt the rule "no other GitHub Pages sites on this account during Phase 1"? Other Pages sites would share the origin and could read the app's data (54).
+4. Turn on Pages with "Settings → Pages → Source: GitHub Actions" (one-time, your account), and approve downloading Playwright WebKit locally (~150 MB) or keep e2e CI-only (41, 47).
+
+**Please confirm (already applied):**
+5. Process: verifier re-checks folded into the next run (29); no separate architect pass for #2 and #3 (33, 42); #4 architect run in parallel with a verifier (49).
+6. Storage persistence: opening never blocks; 1 s timeout; the shell doesn't wait at all (30, 31, 38, 53).
+7. Data shape: unknown keys silently dropped (32); `overlapsDay` built as designed (39).
+8. Time details: `listByDay(day, homeZone)`, Sunday = 0, a plain space before AM/PM, GMT-offset fallback (36); `npm run test:tz` (35).
+9. Privacy checks: bundle scan treats scheme-only fragments as leaks (45); deploy exactly the scanned build (46); exact allow-list for library doc links, first 2 from Dexie (50); hard-delete scan scoped to `src/db` and `src/repo` (60).
+10. CI: Node 26 pinned, actions on current majors (44); `configure-pages` dropped (47).
+11. #4 design, ADRs 0012–0018: no UI framework, hand-written service worker, updates only at cold start or "Reload", 100 kB gzip budget (52, 55).

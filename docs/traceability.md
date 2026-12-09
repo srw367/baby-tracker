@@ -1,0 +1,654 @@
+# Traceability
+
+Requirement → test. Full matrix with methods and levels: `docs/vv-plan.md`.
+
+A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test; each row stands for all its cases.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.1 a record already at the current version passes through unchanged | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 a v1 record (every table) migrates to the current version with all v1 fields intact | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 the runner does not mutate its input record | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.3 a record from a newer version than the app is refused | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.3 a record from version 0 (before the first release) is refused | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.4 a migration file exists for every step 2..SCHEMA_VERSION and the runner module exists | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 every table keeps the same record ids and counts (6 entries, 2 places, 2 settings) | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 every record is carried over field for field (v1 -> current) | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 every record now carries schemaVersion = SCHEMA_VERSION | passing |
+| D-05 | 1 | `tests/unit/db/migrations.test.ts` | D-05 / N-07.2 the tombstone is still deleted and still hidden from normal reads | passing |
+| D-07 | 1 | `tests/unit/db/migrations.test.ts` | D-07 / N-07.2 the running timer is still found by listRunning() | passing |
+| D-07 | 1 | `tests/unit/db/migrations.test.ts` | D-07 / N-07.2 the running timer can still be stopped after migration | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 indexed queries still work on migrated data: latestByKind(feed) is the bottle | passing |
+| F-09 | 1 | `tests/unit/db/migrations.test.ts` | F-09.2 / N-07.2 the existing deviceId is kept (not regenerated) | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 seeding does not overwrite existing seed-type records: homeZone stays America/Chicago, Home keeps its createdAt | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 unrelated deviceMeta from v1 (units) is kept | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 the temporary default location survives migration and is still applied to new entries | passing |
+| N-07 | 1 | `tests/unit/db/schema.test.ts` | N-07.1 SCHEMA_VERSION is a positive integer | passing |
+| N-07 | 1 | `tests/unit/db/schema.test.ts` | N-07.1 a freshly opened db is at the Dexie version equal to SCHEMA_VERSION | passing |
+| N-07 | 1 | `tests/unit/db/schema.test.ts` | N-07.1 after a restart the db is still at SCHEMA_VERSION | passing |
+| N-07 | 1 | `tests/unit/db/schema.test.ts` | N-07.1 every record written by the app carries schemaVersion = SCHEMA_VERSION | passing |
+| N-07 | 1 | `tests/unit/db/schema.test.ts` | N-07 the four tables exist | passing |
+| N-07 | 1 | `tests/unit/db/schema.test.ts` | N-07 entries is keyed by id with indexes start, [kind+start], running and dirty | passing |
+| N-07 | 1 | `tests/unit/db/schema.test.ts` | N-07 places and sharedSettings are indexed by dirty; keys are id and key; deviceMeta is keyed by key | passing |
+| F-09 | 1 | `tests/unit/db/schema.test.ts` | F-09.2 first open creates a deviceId (lowercase UUID v4) in deviceMeta | passing |
+| F-16 | 1 | `tests/unit/db/schema.test.ts` | F-16.3 first open seeds place 'home' named Home | passing |
+| D-11 | 1 | `tests/unit/db/schema.test.ts` | D-11.4 first open seeds sharedSettings homeZone = America/New_York | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 seeding is idempotent: reopening keeps one deviceId, one home place, one homeZone | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 two databases on separate factories get different deviceIds | passing |
+| D-06 | 1 | `tests/unit/db/schema.test.ts` | D-06 deviceMeta records are device-local: no dirty or localSeq fields | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01.6 durationMs is entry end minus start and includes the pause: 25 min | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01.6 feedingMs sums the segments and excludes the pause: 22 min | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01.6 sideMs left is 12 min and right is 10 min | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01.6 segmentMs of a closed segment is end minus start, whatever now is | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01.6 currentSide of a stopped feed is null | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01.6 two segments on the same side add up: left 5 + 10 = 15 min | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01.6 with an open segment its time runs to now | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 segment durations are plain UTC subtraction across a zone change: left NY->CHI 10 min, right CHI 15 min | passing |
+| F-04 | 1 | `tests/unit/domain/time-rules.test.ts` | F-04.2 a running sleep started 10 min before now has elapsed exactly 600,000 ms | passing |
+| F-04 | 1 | `tests/unit/domain/time-rules.test.ts` | F-04.2 the elapsed time follows now (+5 min) | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a stopped sleep 7:00-9:00 PM has duration 7,200,000 ms regardless of now | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 duration is pure UTC subtraction when the two ends are in different zones | passing |
+| F-03 | 1 | `tests/unit/domain/time-rules.test.ts` | F-03 a diaper is a point: effectiveEnd = start, duration 0 | passing |
+| F-01 | 1 | `tests/unit/domain/time-rules.test.ts` | F-01 a bottle without an end is a point; with an end its duration is end minus start | passing |
+| D-03 | 1 | `tests/unit/domain/validate.test.ts` | D-03 a valid %s has no issues | passing |
+| D-03 | 1 | `tests/unit/domain/validate.test.ts` | D-03 id must be a lowercase UUID v4 (%s rejected) | passing |
+| D-03 | 1 | `tests/unit/domain/validate.test.ts` | D-03 createdBy must be a UUID | passing |
+| D-03 | 1 | `tests/unit/domain/validate.test.ts` | D-03 updatedAt before createdAt is rejected | passing |
+| D-03 | 1 | `tests/unit/domain/validate.test.ts` | D-03 createdAt in seconds instead of ms (before 2020) is rejected | passing |
+| D-04 | 1 | `tests/unit/domain/validate.test.ts` | D-04 rev %j is rejected (null or a positive integer only) | passing |
+| D-04 | 1 | `tests/unit/domain/validate.test.ts` | D-04 rev %j is accepted | passing |
+| D-05 | 1 | `tests/unit/domain/validate.test.ts` | D-05 deleted %j is rejected (0 or 1 only) | passing |
+| D-05 | 1 | `tests/unit/domain/validate.test.ts` | D-05 a tombstone (deleted = 1) is a valid entry | passing |
+| N-07 | 1 | `tests/unit/domain/validate.test.ts` | N-07 schemaVersion must equal the current SCHEMA_VERSION | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01 unknown kinds (including Phase 3 kinds) are rejected | passing |
+| F-06 | 1 | `tests/unit/domain/validate.test.ts` | F-06 start in seconds instead of ms (before 2020) is rejected | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 start %j (not a safe integer) is rejected | passing |
+| F-06 | 1 | `tests/unit/domain/validate.test.ts` | F-06.3 start exactly 5 min ahead is accepted in user mode | passing |
+| F-06 | 1 | `tests/unit/domain/validate.test.ts` | F-06.3 start 5 min + 1 ms ahead is rejected in user mode | passing |
+| F-06 | 1 | `tests/unit/domain/validate.test.ts` | F-06.3 start 1 h ahead is accepted in import mode | passing |
+| F-06 | 1 | `tests/unit/domain/validate.test.ts` | F-06.3 end more than 5 min ahead is rejected in user mode, accepted in import mode | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 startZone %j is rejected | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 endZone is required when end is set | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 endZone must be null when end is null | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 an invalid endZone is rejected | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 each end can carry a different valid zone (travel) | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 end before start is rejected | passing |
+| F-02 | 1 | `tests/unit/domain/validate.test.ts` | F-02.1 a stopped sleep needs an end | passing |
+| F-02 | 1 | `tests/unit/domain/validate.test.ts` | F-02.1 nap and night both validate | passing |
+| F-02 | 1 | `tests/unit/domain/validate.test.ts` | F-02 an unknown sleep type is rejected | passing |
+| F-02 | 1 | `tests/unit/domain/validate.test.ts` | F-02.2 an interval of exactly 24 h is accepted | passing |
+| F-02 | 1 | `tests/unit/domain/validate.test.ts` | F-02.2 an interval of 24 h + 1 ms is rejected | passing |
+| F-04 | 1 | `tests/unit/domain/validate.test.ts` | F-04 a running sleep must have end null | passing |
+| F-04 | 1 | `tests/unit/domain/validate.test.ts` | F-04 a running sleep with end null validates | passing |
+| F-03 | 1 | `tests/unit/domain/validate.test.ts` | F-03.1 diaper type %s validates | passing |
+| F-03 | 1 | `tests/unit/domain/validate.test.ts` | F-03 an unknown diaper type is rejected | passing |
+| F-03 | 1 | `tests/unit/domain/validate.test.ts` | F-03.1 a diaper with an end is rejected | passing |
+| F-03 | 1 | `tests/unit/domain/validate.test.ts` | F-03.1 / F-04.5 a diaper with running = 1 is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.2 bottle amount %j is accepted | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.2 bottle amount %s is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01 milk %s validates | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01 an unknown milk type is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01 a bottle amount is required | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01 a bottle may carry an end (optional) with its zone | passing |
+| F-04 | 1 | `tests/unit/domain/validate.test.ts` | F-04.5 a bottle feed with running = 1 is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.3 method solids is rejected in Phase 1 | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a valid stopped feed (with a gap between segments) is accepted | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 segments that touch (end = next start) are accepted | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 two segments in a row on the same side are accepted | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 exactly 20 segments are accepted | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 21 segments are rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 no segments is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a side other than left or right is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a segment with end before start is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 segments out of order are rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 overlapping segments are rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 an open segment that is not the last is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 an open last segment on a stopped entry is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a closed last segment on a running entry is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a stopped breast feed without an entry end is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 entry start that differs from the first segment is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 entry end that differs from the last segment is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 entry startZone that differs from the first segment is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 entry endZone that differs from the last segment is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a running feed with a closed segment then an open one is accepted | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a running feed must have entry end null | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 a segment endpoint with an invalid zone is rejected | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 a closed segment with endZone null is rejected | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 segment zones may differ between segments and endpoints (travel mid-feed) | passing |
+| F-06 | 1 | `tests/unit/domain/validate.test.ts` | F-06 a segment start before 2020 is rejected | passing |
+| F-06 | 1 | `tests/unit/domain/validate.test.ts` | F-06 a segment end more than 5 min in the future is rejected in user mode only | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01 / F-02.2 a whole feed longer than 24 h is rejected | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01 a breast feed with an unknown method is rejected | passing |
+| F-08 | 1 | `tests/unit/domain/validate.test.ts` | F-08.1 a comment of exactly 1000 chars is accepted, 1001 is rejected | passing |
+| F-08 | 1 | `tests/unit/domain/validate.test.ts` | F-08.1 a non-string comment is rejected | passing |
+| F-08 | 1 | `tests/unit/domain/validate.test.ts` | F-08.1 a comment validates on a %s entry | passing |
+| F-16 | 1 | `tests/unit/domain/validate.test.ts` | F-16 location with the Home place id validates | passing |
+| F-16 | 1 | `tests/unit/domain/validate.test.ts` | F-16.2 a saved place (uuid) and a typed place (null id) both validate | passing |
+| F-16 | 1 | `tests/unit/domain/validate.test.ts` | F-16 a location name of 80 chars is accepted, 81 is rejected | passing |
+| F-16 | 1 | `tests/unit/domain/validate.test.ts` | F-16 an empty or blank location name %j is rejected | passing |
+| F-16 | 1 | `tests/unit/domain/validate.test.ts` | F-16 a placeId that is neither home, a uuid nor null is rejected | passing |
+| F-15 | 1 | `tests/unit/domain/validate.test.ts` | F-15.1 rating %j validates on nap and night | passing |
+| F-15 | 1 | `tests/unit/domain/validate.test.ts` | F-15.1 rating %j is rejected | passing |
+| F-15 | 1 | `tests/unit/domain/validate.test.ts` | F-15.2 a running sleep may carry a rating | passing |
+| F-17 | 1 | `tests/unit/domain/validate.test.ts` | F-17.1 settleMinutes %j validates | passing |
+| F-17 | 1 | `tests/unit/domain/validate.test.ts` | F-17.1 settleMinutes %j is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.1 two segments save as ONE entry with start 9:00 PM and end 9:25 PM derived from the segments | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.1 omitted segment zones become zone() (and so do the derived entry zones) | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.1 / D-10 explicit segment zones are kept; entry zones mirror the first start and last end | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.1 the stored feed has the derived values from the design example: duration 25, feeding 22, left 12, right 10 min | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.1 a single-side feed (one segment) saves too, and survives a restart | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.1 a gap between segments and two segments in a row on the same side are accepted | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.1 a feed with a comment and a typed location keeps them | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 start passed to create for a breast feed is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 end passed to create for a breast feed is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 no segments is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 more than 20 segments is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 exactly 20 segments is accepted | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 a side other than left or right is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 a segment with end before start is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 segments out of order are rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 overlapping segments are rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 an open segment (end null) is rejected: create always makes a stopped entry | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 an open segment that is not the last is rejected | passing |
+| F-06 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-06.3 a segment more than 5 min in the future is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 a whole feed longer than 24 h is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 update replaces the segments and re-derives entry start/end; zones of unchanged segments are kept | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 the update persists after a restart | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 start or end in the patch of a breast feed is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 patching details of a running feed is rejected; location and comment can still be patched | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 an invalid replacement (overlap) is a ValidationError and changes nothing | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 a stopped breast feed may be changed to a bottle feed (new details validated whole) | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 a bottle feed may be changed to a breast feed; entry times come from the new segments | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.7 startBreastFeed(left) saves a running feed with one open left segment starting at now() in zone() | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.7 startBreastFeed(right) opens a right segment | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.7 the running feed shows in listRunning and as latestByKind(feed) | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.7 startBreastFeed takes a location and comment | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switchSide closes the open segment at now() with endZone = zone() and opens a right segment at the same instant | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switching again opens left; the entry stays one entry and stays running | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switchSide(id, at) closes and opens at the given instant, not now() | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 the result carries the updated entry (running, two segments) | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.9 start, switch, restart, +5 min: still running on the right; per-side times exact to the ms | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.9 stopTimer then closes the open segment and the entry with the same end and zone | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.9 stopping with no switch closes the single open segment | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.9 stopTimer(id, at) closes the open segment and the entry at the given instant | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.9 stopping a feed older than 24 h without a corrected end is a ValidationError and it keeps running | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 switchSide on a stopped feed is a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 switchSide on a deleted running feed is a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 switchSide on a bottle feed is a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 switchSide on a running sleep is a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 switchSide on an unknown id is a NotFoundError | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 switchSide with `at` before the open segment's start is a ValidationError and changes nothing | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 switchSide with `at` more than 5 min in the future is a ValidationError | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 switching past 20 segments is a ValidationError (the 20th segment is allowed, the 21st is not) | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.10 a rejected switch leaves the feed running on the same side and a later switch still works | passing |
+| D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10.2 left 02:00Z-02:10Z (New York -> Chicago), right 02:10Z-02:25Z (Chicago): zones, side times, duration | passing |
+| D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10 the zone is read fresh at every step: start NY, switch KOLKATA, stop CHI | passing |
+| D-06 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-06.1 start = localSeq 1, each switch +1, stop +1; always dirty, rev stays null | passing |
+| D-05 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-05 a running feed that is soft-deleted no longer counts as running, and a new feed timer may start | passing |
+| D-03 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-03 a breast-feed timer has a UUID id from uuid(), createdBy = deviceId, createdAt = updatedAt = now() | passing |
+| D-03 | 1 | `tests/unit/repo/entries.test.ts` | D-03.1 create assigns the id issued by the injected uuid() | passing |
+| D-03 | 1 | `tests/unit/repo/entries.test.ts` | D-03.1 with real crypto.randomUUID() ids, 1,000 creates give 1,000 distinct lowercase v4 ids | passing |
+| D-03 | 1 | `tests/unit/repo/entries.test.ts` | D-03.2 create sets createdBy = deviceId, createdAt = updatedAt = now(), rev null, deleted 0, schemaVersion | passing |
+| D-03 | 1 | `tests/unit/repo/entries.test.ts` | D-03.3 update sets updatedAt to the new now() and leaves createdAt, createdBy, id, rev unchanged | passing |
+| D-03 | 1 | `tests/unit/repo/entries.test.ts` | D-03.3 patching %s is rejected and nothing changes | passing |
+| D-03 | 1 | `tests/unit/repo/entries.test.ts` | D-03 get returns undefined for an unknown id; update, softDelete and restore throw NotFoundError | passing |
+| D-01 | 1 | `tests/unit/repo/entries.test.ts` | D-01.1 after create resolves, a new db instance on the same factory returns the entry | passing |
+| D-01 | 1 | `tests/unit/repo/entries.test.ts` | D-01.1 every kind survives a restart exactly as saved | passing |
+| D-07 | 1 | `tests/unit/repo/entries.test.ts` | D-07.1 entries with dirty = 1 are still dirty after a restart and countPending is unchanged | passing |
+| D-07 | 1 | `tests/unit/repo/entries.test.ts` | D-07.2 a running timer is still returned by listRunning() after a restart | passing |
+| D-01 | 1 | `tests/unit/repo/entries.test.ts` | D-01 a rejected write leaves nothing behind, even after a restart | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05.1 softDelete keeps the record with deleted = 1, dirty = 1, bumped updatedAt; table count unchanged | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05.1 softDelete leaves every other field as it was | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05.2 get hides a deleted entry by default and returns it with includeDeleted | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05.2 / F-05.2 latestByKind skips a deleted latest entry in favour of the previous one | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05.2 listRunning excludes a deleted running timer, and a new timer of that kind may then start | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05.3 update on a deleted entry is rejected | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05 restore turns a tombstone back into a visible entry (dirty, updatedAt bumped) | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05 deleted entries survive a restart as tombstones | passing |
+| D-05 | 1 | `tests/unit/repo/entries.test.ts` | D-05.4 the repository has no hard-delete operation | passing |
+| D-04 | 1 | `tests/unit/repo/entries.test.ts` | D-04.1 no Phase 1 write changes rev (create, update, softDelete, restore, start, stop) | passing |
+| D-04 | 1 | `tests/unit/repo/entries.test.ts` | D-04 / ADR 0009 dirty and localSeq are local-only: not part of the returned entry | passing |
+| D-06 | 1 | `tests/unit/repo/entries.test.ts` | D-06.1 create gives dirty = 1, localSeq = 1; each later write adds 1 (update, delete, restore) | passing |
+| D-06 | 1 | `tests/unit/repo/entries.test.ts` | D-06.1 a timer start is localSeq 1 and stop is localSeq 2, both dirty | passing |
+| D-06 | 1 | `tests/unit/repo/entries.test.ts` | D-06.1 a write on a record that was synced (dirty 0) sets dirty back to 1 and still adds 1 to localSeq | passing |
+| D-06 | 1 | `tests/unit/repo/entries.test.ts` | D-06.1 a rejected write does not change dirty or localSeq | passing |
+| D-06 | 1 | `tests/unit/repo/entries.test.ts` | D-06.2 countPending equals the dirty records across entries, places and shared settings | passing |
+| D-06 | 1 | `tests/unit/repo/entries.test.ts` | D-06.2 a new entry adds 1 to countPending, editing it again adds nothing, a new place adds 1 | passing |
+| D-06 | 1 | `tests/unit/repo/entries.test.ts` | D-06.2 a record with dirty = 0 is not pending | passing |
+| D-10 | 1 | `tests/unit/repo/entries.test.ts` | D-10 a point entry stores start as the given UTC ms and startZone = zone(); endZone is null | passing |
+| D-10 | 1 | `tests/unit/repo/entries.test.ts` | D-10 an interval stores both ends in UTC ms with startZone = endZone = zone() when written together | passing |
+| D-10 | 1 | `tests/unit/repo/entries.test.ts` | D-10 zone() is read fresh at each write: a create after the phone changes zone stores the new zone | passing |
+| D-10 | 1 | `tests/unit/repo/entries.test.ts` | D-10 editing a time keeps that endpoint zone (start and end stay in New York after the phone moved to Chicago) | passing |
+| D-10 | 1 | `tests/unit/repo/entries.test.ts` | D-10 adding an end to a bottle feed takes endZone = startZone, not the current zone() | passing |
+| D-10 | 1 | `tests/unit/repo/entries.test.ts` | D-10 a bottle feed created with an end stores endZone = zone() | passing |
+| D-10 | 1 | `tests/unit/repo/entries.test.ts` | D-10 a time with a non-integer ms value is rejected (UTC ms must be a safe integer) | passing |
+| F-06 | 1 | `tests/unit/repo/entries.test.ts` | F-06.1 create without start stores now() | passing |
+| F-06 | 1 | `tests/unit/repo/entries.test.ts` | F-06.2 an entry 3 h in the past saves with exactly that start | passing |
+| F-06 | 1 | `tests/unit/repo/entries.test.ts` | F-06.3 start more than 5 min in the future is rejected and nothing is written | passing |
+| F-06 | 1 | `tests/unit/repo/entries.test.ts` | F-06.3 start exactly 5 min in the future is accepted | passing |
+| F-01 | 1 | `tests/unit/repo/entries.test.ts` | F-01.2 bottle %j %s saves exactly as entered (no unit conversion) | passing |
+| F-01 | 1 | `tests/unit/repo/entries.test.ts` | F-01.2 a bottle feed is a point entry: end null, endZone null, running 0 | passing |
+| F-01 | 1 | `tests/unit/repo/entries.test.ts` | F-01.2 a bottle amount that is %s is rejected with ValidationError and not written | passing |
+| F-01 | 1 | `tests/unit/repo/entries.test.ts` | F-01.2 the amount is required for a bottle feed | passing |
+| F-01 | 1 | `tests/unit/repo/entries.test.ts` | F-01.3 method solids is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/entries.test.ts` | F-01.3 unknown kinds (a Phase 3 kind) are rejected | passing |
+| F-04 | 1 | `tests/unit/repo/entries.test.ts` | F-04.5 create never produces a running bottle feed or diaper | passing |
+| F-02 | 1 | `tests/unit/repo/entries.test.ts` | F-02.1 a %s sleep saves with start, end and type | passing |
+| F-02 | 1 | `tests/unit/repo/entries.test.ts` | F-02.1 a sleep created without an end is rejected (create makes a stopped entry) | passing |
+| F-02 | 1 | `tests/unit/repo/entries.test.ts` | F-02.2 an interval longer than 24 h is rejected; exactly 24 h is accepted | passing |
+| F-02 | 1 | `tests/unit/repo/entries.test.ts` | F-02 an end before the start is rejected | passing |
+| F-03 | 1 | `tests/unit/repo/entries.test.ts` | F-03.1 a %s diaper saves as a point entry | passing |
+| F-03 | 1 | `tests/unit/repo/entries.test.ts` | F-03.1 a diaper with an end is rejected | passing |
+| F-03 | 1 | `tests/unit/repo/entries.test.ts` | F-03 an unknown diaper type is rejected | passing |
+| F-07 | 1 | `tests/unit/repo/entries.test.ts` | F-07.1 update of start, end, location, comment and details persists after a restart | passing |
+| F-07 | 1 | `tests/unit/repo/entries.test.ts` | F-07.2 details for the wrong kind are rejected (sleep details on a diaper, diaper details on a sleep) | passing |
+| F-07 | 1 | `tests/unit/repo/entries.test.ts` | F-07 an update that fails validation changes nothing | passing |
+| F-07 | 1 | `tests/unit/repo/entries.test.ts` | F-07 end cannot be set on a running entry through update (use stopTimer) | passing |
+| F-08 | 1 | `tests/unit/repo/entries.test.ts` | F-08.1 a comment saves on a %s entry | passing |
+| F-08 | 1 | `tests/unit/repo/entries.test.ts` | F-08.1 the default comment is '' | passing |
+| F-08 | 1 | `tests/unit/repo/entries.test.ts` | F-08.1 a comment is trimmed | passing |
+| F-08 | 1 | `tests/unit/repo/entries.test.ts` | F-08.1 1000 chars are accepted and 1001 are rejected | passing |
+| F-09 | 1 | `tests/unit/repo/entries.test.ts` | F-09.1 createdBy equals the device deviceId on every kind and after a restart | passing |
+| F-09 | 1 | `tests/unit/repo/entries.test.ts` | F-09.1 two phones (separate databases) stamp their own, different, createdBy | passing |
+| F-09 | 1 | `tests/unit/repo/entries.test.ts` | F-09.1 update does not change who created the entry | passing |
+| F-15 | 1 | `tests/unit/repo/entries.test.ts` | F-15.1 rating %i saves on a nap and on a night sleep | passing |
+| F-15 | 1 | `tests/unit/repo/entries.test.ts` | F-15.1 rating %j is rejected and nothing is written | passing |
+| F-15 | 1 | `tests/unit/repo/entries.test.ts` | F-15.1 a null rating (not rated) saves for both types | passing |
+| F-15 | 1 | `tests/unit/repo/entries.test.ts` | F-15.2 the rating can be set by update on a running sleep and changed after it ends | passing |
+| F-15 | 1 | `tests/unit/repo/entries.test.ts` | F-15.2 an invalid rating given to update on a running sleep is rejected | passing |
+| F-16 | 1 | `tests/unit/repo/entries.test.ts` | F-16.1 with no temporary default a new %s entry saves { placeId: home, name: Home } | passing |
+| F-16 | 1 | `tests/unit/repo/entries.test.ts` | F-16.1 a timer started with no location also defaults to Home | passing |
+| F-16 | 1 | `tests/unit/repo/entries.test.ts` | F-16.2 a saved place and a typed place (placeId null) both store their names | passing |
+| F-16 | 1 | `tests/unit/repo/entries.test.ts` | F-16 a location name is trimmed; blank, over 80 chars, or a bad placeId is rejected | passing |
+| F-16 | 1 | `tests/unit/repo/entries.test.ts` | F-16 the location of an entry can be changed by update (persists) | passing |
+| F-17 | 1 | `tests/unit/repo/entries.test.ts` | F-17.1 a sleep saves with settleMinutes as whole minutes, and without it (null) | passing |
+| F-17 | 1 | `tests/unit/repo/entries.test.ts` | F-17.1 settleMinutes %i is accepted | passing |
+| F-17 | 1 | `tests/unit/repo/entries.test.ts` | F-17.1 settleMinutes %j is rejected and nothing is written | passing |
+| F-05 | 1 | `tests/unit/repo/entries.test.ts` | F-05 latestByKind returns the newest start of that kind, not the newest write | passing |
+| F-05 | 1 | `tests/unit/repo/entries.test.ts` | F-05 latestByKind of a kind with no entries is undefined | passing |
+| F-09 | 1 | `tests/unit/repo/settings.test.ts` | F-09.2 deviceId is a lowercase UUID v4 stored in deviceMeta and returned by getDeviceId() | passing |
+| F-09 | 1 | `tests/unit/repo/settings.test.ts` | F-09.2 deviceId is created once and is the same after a restart (twice) | passing |
+| F-09 | 1 | `tests/unit/repo/settings.test.ts` | F-09.1 getParentName is null until a name is set | passing |
+| F-09 | 1 | `tests/unit/repo/settings.test.ts` | F-09.1 getParentName(createdBy) returns the name set for that device, also for another phone id, and after a restart | passing |
+| F-09 | 1 | `tests/unit/repo/settings.test.ts` | F-09.1 the name is stored as a shared setting keyed parentName:<deviceId>; setting it again overwrites | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.3 place 'home' named Home exists after first open (seeded), is listed first, and is not deleted | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.3 Home is seeded once: still a single Home place after restarts | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.3 removePlace(home) is rejected and Home stays listed and undeleted | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.2 addPlace creates a place with a uuid() id, trimmed name, createdBy, rev null, dirty 1, localSeq 1 | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.2 listPlaces has Home first, then the added places; they survive a restart | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.2 addPlace with a %s name is rejected and nothing is written | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.2 a place name of exactly 80 chars is accepted | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.2 renamePlace changes the name (dirty, localSeq + 1) but old entries keep their name snapshot and placeId | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.2 removePlace is a soft delete: record kept with deleted = 1, hidden from listPlaces, entries keep their location | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.1 with no temporary default, getTempLocation is null and getDefaultLocation is Home | passing |
+| F-16 | 1 | `tests/unit/repo/settings.test.ts` | F-16.1 the Home default uses the CURRENT name of place home | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.1 after setTempLocation(X), new entries of every kind default to X | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.1 a typed (unsaved) temporary location works too | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.1 the temporary default stays after a restart and after the clock passes home midnight (2 days later) | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.1 an explicit location on the entry beats the temporary default | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.1 setting the temporary default does not change entries already logged | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.2 after setTempLocation(null), new entries default to Home again | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.3 the setting is a sharedSettings record tempLocation with dirty = 1 and the shared-setting shape | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.3 clearing keeps the record (a null register value, never a hard delete) | passing |
+| F-19 | 1 | `tests/unit/repo/settings.test.ts` | F-19.3 the temporary default is stored in sharedSettings, not in deviceMeta | passing |
+| D-11 | 1 | `tests/unit/repo/settings.test.ts` | D-11.4 homeZone is stored in sharedSettings and defaults to America/New_York | passing |
+| D-06 | 1 | `tests/unit/repo/settings.test.ts` | D-06.1 setTempLocation (twice), setParentName, addPlace, renamePlace and removePlace | passing |
+| D-04 | 1 | `tests/unit/repo/settings.test.ts` | D-04.1 no settings or place write changes rev | passing |
+| D-06 | 1 | `tests/unit/repo/settings.test.ts` | D-06.1 a rejected place write does not change dirty or localSeq | passing |
+| D-05 | 1 | `tests/unit/repo/settings.test.ts` | D-05 settings and places are never hard-deleted: removing a place keeps its record | passing |
+| D-07 | 1 | `tests/unit/repo/settings.test.ts` | D-07 settings survive a restart with their dirty state | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.1 startSleep saves a running entry: running 1, end null, endZone null, startZone = zone(), start = now() | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.1 startSleep takes the zone from zone() at that moment | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.1 startSleep accepts a location and comment (TimerInput) and stores them | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.1 startSleep with an invalid rating is rejected and nothing is written | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.1 a started timer shows in listRunning and latestByKind(sleep) | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.2 after a restart with the clock moved 10 min, elapsed time is exactly 600,000 ms | passing |
+| D-07 | 1 | `tests/unit/repo/timers.test.ts` | D-07.2 a timer older than a day is still returned by listRunning after a restart | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 / D-07.2 a timer started before a restart can be stopped after it | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.3 a second startSleep while a sleep runs is a ConflictError and writes nothing | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.3 a second startBreastFeed while a feed runs is a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.3 a feed timer may run while a sleep timer runs | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.3 after the running sleep is stopped, a new one may start | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.3 a running sleep blocks a new one even after a restart | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.3 a stopped bottle feed or an earlier completed feed does not block a breast-feed timer | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 stopTimer sets end = now(), endZone = zone(), running = 0 and keeps the start, details and comment | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 stopTimer with an explicit time stores that time as end (corrected end) | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 stopping a non-running entry is a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 stopTimer on a diaper or a bottle feed is a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 stopTimer on an unknown id is a NotFoundError; on a deleted running timer a ConflictError | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 a stopTimer end before the start is a ValidationError and the timer keeps running | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 a stopTimer end more than 5 min in the future is a ValidationError | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.4 an instant stop (end = start) is allowed: a zero-length sleep | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.6 stopping a timer older than 24 h without a corrected end is a ValidationError; the timer keeps running | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.6 exactly 24 h old can be stopped | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04.6 the same old timer can be stopped with a corrected end inside 24 h of the start | passing |
+| D-10 | 1 | `tests/unit/repo/timers.test.ts` | D-10.1 start in New York, phone moves to Chicago, stop: start 02:00Z/New York, end 04:00Z/Chicago, duration 2 h | passing |
+| D-10 | 1 | `tests/unit/repo/timers.test.ts` | D-10.2 the zone change survives a restart between start and stop | passing |
+| D-10 | 1 | `tests/unit/repo/timers.test.ts` | D-10.2 across home midnight: start 04:30Z New York, stop 06:30Z Chicago stores both zones; duration 2 h | passing |
+| D-10 | 1 | `tests/unit/repo/timers.test.ts` | D-10 stopping in the same zone stores the same zone on both ends | passing |
+| D-10 | 1 | `tests/unit/repo/timers.test.ts` | D-10 a corrected end passed to stopTimer still takes its zone from zone() at the moment of the write | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04 stopping a sleep does not touch a running breast feed | passing |
+| F-04 | 1 | `tests/unit/repo/timers.test.ts` | F-04 a completed past feed (created with segments) is never reported as running | passing |
+| F-01 | 1 | `tests/unit/domain/validate.test.ts` | F-01.5 a middle segment with end before start is rejected (L 0-5, R 10-8, L 12-20) | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 a middle segment with an invalid start zone is rejected | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 a middle segment with an invalid end zone is rejected | passing |
+| D-10 | 1 | `tests/unit/domain/validate.test.ts` | D-10 a closed middle segment with endZone null is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 a middle segment with end before start is rejected (L 0-5, R 10-8, L 12-20) | passing |
+| D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10 a middle segment with an invalid start zone is rejected | passing |
+| D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10 a middle segment with an invalid end zone is rejected | passing |
+| D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10 a closed middle segment with endZone null is rejected | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 opening the db calls persist() once and records persisted = true when it resolves true | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when persist() resolves false | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when storage persistence is not available | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no file under src/ contains %s (.delete(, .clear(, .bulkDelete() | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains %s (fetch(, XMLHttpRequest, WebSocket, sendBeacon, EventSource) | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains an http:// or https:// URL | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a CDN script src | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a fetch to an API | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a protocol-relative //cdn url | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls allows the w3.org SVG and XML namespaces | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls allows localhost | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls returns nothing when there are no URLs | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls reports every external URL, ignoring allowed ones | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 check-bundle CLI exits 1 when a built file has an external URL | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 check-bundle CLI exits 0 when no external URLs are present | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags ws:// URLs | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags wss:// URLs | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a bare IP host | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a host split by string concatenation | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a scheme concatenated with a variable | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a template string with an interpolated host | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a www.w3.org URL that is not the SVG or XLink namespace | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows the exact SVG namespace | passing (regression guard) |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows the exact XLink namespace | passing (regression guard) |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows localhost and 127.0.0.1 | passing (regression guard) |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 1 for a wss:// WebSocket | passing |
+| P-02 | 3 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title (smoke only; runs over http://localhost, so it does not verify HTTPS) | written, CI-only |
+| P-02 | 3 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | manual – pending first deploy |
+| P-09 | 3 | `tests/integration/smoke.spec.ts` | P-09 every network request goes to the local preview origin only | written, CI-only |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes: %s | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2027 spring-forward instant (New York 07:00Z) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2027 fall-back instant (New York 06:00Z) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2026 transitions (07:00Z on 8 March, 06:00Z on 1 November) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes: Chicago switches an hour after New York (08:00Z), so the zones differ by 2 h for one hour | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes follows the zone argument, not the host zone (Southern Hemisphere DST end: Sydney 2027-04-03T16:00Z) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: 2027-01-15T02:00Z in New York is Thursday 14 January 2027, 21:00:00 | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: the same instant in Chicago is 20:00 on 14 January, in Kolkata 07:30 on 15 January | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: seconds are returned and milliseconds ignored (02:00:30.999Z -> 21:00:30) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: local midnight is hour 0, never 24 (2027-01-15T05:00Z in New York) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: one ms before local midnight is 23:59:59 of the previous day | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: a new year in UTC is still the old year in New York (2027-01-01T03:00Z -> 2026-12-31 22:00) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: leap day (2028-02-29T12:00Z in New York is 07:00 on 29 February) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: across the 2027 spring gap, 06:59Z is 01:59 EST and 07:00Z is 03:00 EDT (02:xx never appears) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 toLocalParts: the repeated hour shows 01:30 twice, at 05:30Z (EDT) and 06:30Z (EST) on 2027-11-07 | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal: %s | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal: seconds are optional and default to 0; given seconds are kept | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal gap: %s | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal gap in a zone whose gap is at midnight (Havana 2027-03-14 00:30 does not exist -> 01:30 CDT = 05:30Z) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal overlap: %s | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal: the second 01:30 (EST) is reachable only as an instant, 06:30Z, one hour after the typed 01:30 | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal inverts toLocalParts for every 30-minute local time of a normal day (New York 2027-01-15) | passing |
+| D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 fromLocal inverts toLocalParts on the 2027 spring-forward day for every instant outside the gap (hourly, 24 h from 05:00Z) | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11 dayKeyOf: the last ms of 14 January and the first ms of 15 January in New York (05:00Z is local midnight) | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11.2 dayKeyOf re-buckets by home zone: 04:30Z on 15 Jan is 14 Jan in both New York (23:30) and Los Angeles (20:30) | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11.2 dayKeyOf re-buckets by home zone: 06:30Z on 15 Jan is 15 Jan in New York (01:30) but 14 Jan in Los Angeles (22:30) | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11.1 dayKeyOf uses the given home zone, not the host zone: 2027-01-15T19:00Z is 15 Jan in New York (14:00) and 16 Jan in Kolkata (00:30) | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11 dayKeyOf is zero-padded YYYY-MM-DD | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11 dayKeyOf: year boundary (2027-01-01T04:59:59.999Z is still 31 Dec 2026 in New York) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 dayKeyOf around the 2027 spring-forward day: it starts at 05:00Z and ends at 04:00Z the next day (23 h) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 dayKeyOf around the 2027 fall-back day: it starts at 04:00Z and ends at 05:00Z the next day (25 h) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 dayKeyOf: both 1:30 AM instants of the repeated hour are on 2027-11-07 | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 dayKeyOf in a zone whose spring gap is at midnight (Havana, gap 00:00 -> 01:00 at 05:00Z on 2027-03-14) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 dayBounds: %s | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11 dayBounds when 00:00 does not exist (Havana 2027-03-14): the day starts at the first instant after the gap, 05:00Z | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11 dayBounds is half-open: the start belongs to the day and the end to the next day | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10.4 days are contiguous with no gap or overlap for every day of 2027 in %s | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10.4 in New York every day of 2027 is 24 h long except 23 h on 14 March and 25 h on 7 November | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10.4 in New York every day of 2026 is 24 h long except 23 h on 8 March and 25 h on 1 November | passing |
+| D-11 | 1 | `tests/unit/time/days.test.ts` | D-11 addDays(%s, %i) = %s | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs of two partly overlapping ranges is the shared length | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs is symmetric | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs of disjoint ranges is 0, never negative | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs of ranges that only touch (end = start) is 0 | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs of a range inside another is the inner length | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs of identical ranges is their length | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs of a zero-length range is 0 | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 overlapMs of a spring night with the 23 h day 2027-03-14 is 5 h (05:00Z-10:00Z of 03:00Z-10:00Z) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: an interval inside one home day is one part | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: TZ-02 midnight variant 04:30Z-06:30Z is 30 min on 14 Jan and 90 min on 15 Jan | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: the same interval in a Los Angeles home zone does not cross midnight (20:30-22:30 PST on 14 Jan) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: the same interval in a Kolkata home zone is inside 15 Jan (10:00-12:00 IST) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: TZ-04 spring night 03:00Z-10:00Z is 2 h on 13 Mar and 5 h on 14 Mar (sum 7 h) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: TZ-04 fall night 02:00Z-11:00Z is 2 h on 6 Nov and 7 h on 7 Nov (sum 9 h) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: an interval over the whole 23 h day gives three parts: 9 h, 23 h, 6 h (38 h in all) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: an interval that ends exactly at midnight has no empty part on the next day | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: an interval that starts exactly at midnight has no empty part on the previous day | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: %s parts are contiguous, ascending by day, and sum to the whole (%i h) | passing |
+| D-10 | 1 | `tests/unit/time/days.test.ts` | D-10 splitByDay: each part equals overlapMs of the interval with that day | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 formatClock: %s | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 formatClock ignores seconds and milliseconds (02:00:59.999Z is still 9:00 PM) | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 formatClock across a DST switch: 06:59Z is 1:59 AM EST, 07:00Z is 3:00 AM EDT on 2027-03-14 | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 formatClock shows the repeated hour twice: 05:30Z and 06:30Z on 2027-11-07 are both 1:30 AM | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 TZ-04 night 10:00 PM to 6:00 AM shows the same wall times on both sides of the switch | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 zoneAbbrev: %s is %s | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 zoneAbbrev follows the instant, not the zone name: New York is EST at 06:59Z and EDT at 07:00Z on 2027-03-14 | passing |
+| D-10 | 1 | `tests/unit/time/format.test.ts` | D-10 zoneAbbrev on the fall-back night: the two 1:30 AM instants are EDT (05:30Z) and EST (06:30Z) | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11.3 true for Chicago vs New York (offsets -360 vs -300) | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11.3 false for Detroit vs New York (same offset all year) | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 false when the entry zone is the home zone | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 true for a far zone: Kolkata (+330) vs New York (-300) | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 TZ-01 shape: a Pacific entry (-480) with an Eastern home (-300) needs its local time | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 compares the offsets AT THAT INSTANT: Phoenix (no DST) vs Los Angeles differs in January (-420 vs -480) but not in July (-420 vs -420) | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 compares the offsets AT THAT INSTANT: UTC vs London is the same in January (0 vs 0) and differs in July (0 vs +60) | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 a zone that matches the home zone by name never needs a second time, even in the DST hour between zones | passing |
+| D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 does not depend on the host zone: the answer is the same for the Kolkata home zone with a Kolkata entry | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 step 1: the started timer stores 02:00Z with startZone New York and is running | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 step 2: after the zone change (nothing written) the entry is unchanged and the elapsed time is exactly 1 h | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 step 3: stopping in Chicago stores end 04:00Z with endZone Chicago and keeps startZone New York | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 the duration is exactly 2 h (7,200,000 ms), whatever the zones | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 the duration is exactly 2 h when the phone stops in %s | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 start and end are shown in their own zones: 9:00 PM EST and 10:00 PM CST | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-11 on the home (Eastern) timeline: 9:00 PM to 11:00 PM; only the end also shows its local time (10:00 PM CST) | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / F-11 the entry is on home day 2027-01-14 and listByDay(2027-01-14) has it; listByDay(2027-01-15) does not | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-07 the zone change and the elapsed time survive an app restart between start and stop | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: duration is 2 h | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: splitByDay gives 30 min on 2027-01-14 and 90 min on 2027-01-15 | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: the entry is listed on both home days | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: start shows 11:30 PM EST, end shows 12:30 AM CST in its own zone and 1:30 AM on the Eastern timeline | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: segment zones are New York -> Chicago for left and Chicago for right; entry zones New York and Chicago | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: left 10 min, right 15 min, whole feed 25 min | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: each segment endpoint is shown in its own zone | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: the feed is one entry, on home day 2027-01-14 only | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 point variant: it belongs to home day 2027-01-15, shows 12:30 AM on the Eastern timeline and 11:30 PM CST as its local time | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 point variant: listByDay(2027-01-15) has it and listByDay(2027-01-14) does not | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 duration is N h of real elapsed time (UTC subtraction) | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the night shows 10:00 PM to 6:00 AM on the home clock, with the abbreviations switching | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 splitByDay cuts at home midnight into the hand-calculated parts, which sum to the whole night | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 no gap, no overlap: the parts touch exactly and the first/last parts match the night | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 overlapMs with each home day gives the same per-day hours | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 the switch day is N h long | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 the night is not 8 h: the naive wall-clock difference (22:00 to 06:00) is wrong across the switch | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 every home day of %s starts exactly where the previous one ended | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 the sum of the day lengths of a DST year is exactly 365 x 24 h (the 23 h and 25 h days cancel) | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 for each night, the per-day parts of the night partition it: no instant is counted on two days or on none | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a night created 10:00 PM to 6:00 AM stores the UTC instants and has a duration of N h | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / F-11 the night is listed on both home days and on no other | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a timer started at 10:00 PM and stopped at 6:00 AM has the same duration | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a night timer started 10:00 PM EST has elapsed 5 h at 08:00Z (4:00 AM EDT), not 6 h | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / F-11 the running timer is listed on 13 and 14 March while it runs, and not on 15 March | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / F-11.4 two diapers at 1:30 AM EDT and 1:30 AM EST are both on 2027-11-07 and sort by UTC (EDT first) | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / F-11.4 both show the same clock face 1:30 AM, told apart by EDT / EST | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.1 an empty day (and a day with no data at all) returns [] | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.1 point entries of the day come back sorted by start (created out of order) | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.1 the day is half-open: its first ms is in, the last ms of the day before is out, the first ms of the next day is out | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.1 equal starts sort by createdAt, then by id | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.1 every kind of entry is listed: diaper, bottle, breast feed and sleep | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.1 the returned entries are the synced shape, equal to get() (no dirty or localSeq) | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.1 the same list comes back after an app restart | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11 / F-11.1 an entry logged in Chicago is placed by the HOME zone: 05:30Z (11:30 PM CST on the 14th) is on 2027-01-15 | passing |
+| D-10 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-10 / F-11.1 the 23 h spring-forward day 2027-03-14 ends at 2027-03-15T04:00Z: 03:30Z is in, 04:00Z is out | passing |
+| D-10 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-10 / F-11.1 the 25 h fall-back day 2027-11-07 ends at 2027-11-08T05:00Z: 04:30Z (11:30 PM EST on the 7th) is in, 05:00Z (12:00 AM on the 8th) is out | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 a sleep from 9 PM to 6 AM (02:00Z-11:00Z on 15 Jan = 9 PM EST on the 14th to 6 AM EST on the 15th) is on both days | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 it appears once per day, not twice, and sorts among that day's other entries by its start | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 a sleep that ends exactly at midnight (21:00-24:00 EST) is on that day only | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 a sleep that starts exactly at midnight (00:00-02:00 EST) is on the new day only | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 a zero-length sleep at exactly midnight is a point: on the new day only | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 a sleep of exactly 24 h that overlaps the day by 1 ms is found (the widened start range reaches 24 h back) | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 a sleep of exactly 24 h that ends exactly when the day starts is not on that day | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 a breast feed that crosses midnight (left 11:50-12:00 PM, right 12:05-12:20 AM EST) is one entry on both days | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.2 / D-10 the TZ-04 spring night (22:00 EST to 06:00 EDT) is on 2027-03-13 and 2027-03-14 only | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.3 a sleep timer started two days ago appears today (and on every day in between) | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.3 a running breast-feed timer started last night (9:00 PM EST) shows on both days | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.3 a timer follows the clock past home midnight: not on the next day at 10 PM, on it at 12:30 AM | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.3 a timer that has not reached midnight is not on a future day | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.3 a running timer survives an app restart in the list | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.3 once stopped, the timer is listed by its end, not by now: stopped at 3:00 PM EST on the 13th it leaves the 15th | passing |
+| F-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | F-11.3 a running sleep and completed entries sort together by start | passing |
+| D-05 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-05.2 a soft-deleted point entry is not listed, and is listed again after restore | passing |
+| D-05 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-05.2 a soft-deleted sleep that crosses midnight is hidden on both days | passing |
+| D-05 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-05.2 a soft-deleted running timer is hidden on every day | passing |
+| D-05 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-05.2 a deleted entry is still in the table (tombstone) while hidden from the list | passing |
+| D-05 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-05.2 a deleted entry stays hidden after a restart | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.4 with no setting written the default home zone America/New_York is used: E1 on the 14th, E2 on the 15th | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 after setHomeZone(Los Angeles) both entries are on the 14th and the 15th is empty | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 after setHomeZone(Kolkata) both entries are on the 15th and the 14th is empty | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 no stored entry changes when the home zone changes (every field, including dirty, localSeq and updatedAt) | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 a sleep from 04:30Z to 06:30Z is on both days in New York, on the 14th only in Los Angeles, on the 15th only in Kolkata | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 changing the zone back restores the original buckets | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 the new home zone is still in force after a restart | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 the phone's own zone does not matter: the phone in Kolkata still lists by the New York home day | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 a running timer is re-bucketed too: started 04:30Z, now 06:30Z; on both days in New York, on the 14th only in Los Angeles | passing |
+| D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 the entries read back from the list have the same stored zones as before the change | passing |
+| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 / P-09 the scan finds source files under src/ | passing |
+| N-07 | 1 | `tests/unit/inspection/source-scan.test.ts` | N-07 ADR 0010 no file under src/domain imports 'dexie' | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 openDb resolves and records persisted = false when persist() rejects | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 openDb still resolves within persistTimeoutMs and records persisted = false when persist() never resolves | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | D-03 D-05 create rejects when uuid() repeats an existing entry id, and the original is unchanged | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | D-03 D-05 startSleep rejects when uuid() repeats an existing entry id, and the original is unchanged | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | D-03 D-05 addPlace rejects when uuid() repeats an existing place id, and the original is unchanged | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | row 32 create diaper drops unknown keys in details and location | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | row 32 create sleep drops unknown keys in details | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | row 32 create bottle feed drops unknown keys in details and in the amount | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | row 32 create breast feed drops unknown keys in details and in each segment | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | row 32 update replaces details and location keeping only the designed keys (sleep, bottle, breast) | passing |
+| D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | row 32 startSleep drops unknown keys in details and location | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a point entry inside the day overlaps | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a point entry exactly at the day start overlaps, exactly at the day end does not | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a point entry before or after the day does not overlap | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 an interval crossing the day start overlaps | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 an interval crossing the day end overlaps | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 an interval ending exactly at the day start is excluded | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 an interval starting exactly at the day end is excluded | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 an interval wholly inside the day overlaps; one spanning the whole day overlaps | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a running entry uses now as its end: started before the day, now inside, overlaps | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a running entry that started before the day with now exactly at the day start is excluded | passing |
+| D-10 | 1 | `tests/unit/domain/time-rules.test.ts` | D-10 a running entry started after the day end does not overlap; one started in the day still does after now passes the end | passing |
+
+<!-- Issue #4 PWA shell (test-engineer) -->
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 lists index, assets, manifest and icons, sorted | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 excludes sw.js, source maps and dotfiles | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.1 input order does not matter | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 is 16 hex chars and stable for identical input | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 changes when one byte changes | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 changes when a file name changes | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.2 ignores excluded files (sw.js does not change the version) | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 apply() posts SKIP_WAITING to the waiting worker | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 reloads on controllerchange after apply() when there was a controller | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 a controllerchange without apply() does not reload | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 first install (no controller at load): no reload on controllerchange, no SKIP_WAITING | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 nothing waiting: apply() posts nothing | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 is throttled to once per 30 minutes | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 never throws when update() rejects (offline) | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U3 an unsupported browser (no container) is a quiet no-op | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 sends an in-scope navigation to the shell | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 a precached path returns its key | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 the query string is ignored for the key | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 non-GET passes through, even for a navigation | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 another origin passes through | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 same origin outside the scope (another Pages site) passes through, navigation included | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 a sibling path sharing the scope prefix is not in scope | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.3 an unknown path in scope passes through | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.4 cacheName prefixes the version and isOwnCache recognises it | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/sw/routing.test.ts` | N-04.4 a cache from another app is not ours | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 nothing waiting -> none, in any phase | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 first install (no controller at load) -> none | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 cold start with a waiting worker -> apply | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 cold start right after an auto-apply -> offer (loop guard) | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, main screen, clean, user tapped Reload -> apply | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, main screen, user did not ask -> offer (banner) | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running on an entry form -> none, even when the user asked | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 running, dirty form flag, user asked -> offer, not apply (guard) | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/sw/update-policy.test.ts` | F-04.U1 while running, no combination without userAsked gives apply (never applied mid-use) | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 scripts/bundle-allowlist.json exists and every entry has url, library and reason | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 the default list (no argument) lets the two Dexie links through | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a listed URL passes | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a near-miss, same host but another path, fails | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a near-miss, another host with the same path, fails | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a listed URL as a prefix of a longer URL still fails (exact match, not startsWith) | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 a different scheme for a listed URL fails | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 an empty list allows nothing | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 allowed and forbidden URLs in one text: only the forbidden one is reported | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 the allow-list does not weaken the existing namespace rule | passing |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags "//"+host | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~130 kB over) | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 100 kB gzip of JS | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file that fetches (same-origin fallback) | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains innerHTML | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains outerHTML | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains insertAdjacentHTML | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains document.write | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains eval( | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains new Function | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S3 dexie (and dexie/ subpaths) is imported only from db/, repo/ and ui/live.ts | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 non-Error throws are unknown | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 every kind has a title and a help line, with no stack-trace text | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 no help text offers to delete data (D-07) | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a promise that never settles rejects as db-timeout at 4000 ms, not before | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a promise that settles in time passes its value through | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a rejection in time keeps its own error | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 %s -> %s | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: three quick-log buttons in Feed, Sleep, Diaper order and no timers | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 a running sleep started 1 h before now shows 3,600,000 ms elapsed | failing – not implemented (#4) |
+| F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 elapsed grows with now and is never negative (clock behind start) | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 the day is the local calendar day in the zone (2027-01-16 03:00Z is Jan 15 in New York) | failing – not implemented (#4) |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.1 is standalone with start_url, scope and id of ./ | failing – not implemented (#4) |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.1 lists icons 192, 512 and maskable 512 with relative srcs | failing – not implemented (#4) |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.4 every listed icon exists with a PNG signature and the declared pixel size | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/ui/manifest.test.ts` | P-09 the manifest has no absolute or external URL | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/manifest.test.ts` | N-02 background and theme colours are black (no white flash on launch in dark mode) | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/manifest.test.ts` | N-02.6 color-scheme meta and two theme-color metas with light and dark media | failing – not implemented (#4) |
+| P-02 | 1 | `tests/unit/ui/manifest.test.ts` | P-02.3 iOS install tags, manifest link and viewport-fit=cover | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/manifest.test.ts` | N-04 the static skeleton is present: #app with data-state="loading" | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 formats the documented hashes | failing – not implemented (#4) |
+| N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 round-trips %s | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02 luminance: black 0, white 1, #808080 = 0.2159 | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02 contrast: white on black 21:1, #767676 on white 4.54:1 | passing |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 the dark palette is defined and the page background is true black | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 surfaces and the primary fill are at most 0.012 | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no text, border, accent or danger colour exceeds 0.40 | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no #ffffff anywhere in the dark palette | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: button labels are at least 3:1 | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | failing – not implemented (#4) |
+| N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: button labels are at least 3:1 | failing – not implemented (#4) |
+| P-09 | 1 | `tests/unit/ui/tokens.test.ts` | P-09.S4 no @font-face and no url( except a relative path in src/ui/styles/*.css | failing – not implemented (#4) |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.8 offline reload works after the first load | written, CI-only |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.9 offline reload: every precached URL is cached and no request fails | written, CI-only |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.10 first usable screen appears within 1,000 ms of navigation start, online and offline | written, CI-only |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.11 first activation does not reload the page | written, CI-only |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.3 dark mode follows prefers-color-scheme: black page, no bright text or fills | written, CI-only |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.4 light mode uses the light background | written, CI-only |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.5 switching the phone colour scheme while open changes the background without a reload | written, CI-only |
+| N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.6 index.html has color-scheme and light and dark theme-color metas | written, CI-only |
+| P-02 | 1 | `tests/integration/pwa-shell.spec.ts` | P-02.1 the manifest is linked and valid | written, CI-only |
+| P-02 | 1 | `tests/integration/pwa-shell.spec.ts` | P-02.2 every manifest icon and the apple-touch-icon is a PNG of the declared size | written, CI-only |
+| P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | written, CI-only |
+| P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | written, CI-only |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.12 with IndexedDB unavailable the error screen shows no-indexeddb and a Try again button | written, CI-only |
