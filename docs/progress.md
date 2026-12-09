@@ -41,6 +41,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-09 ~18:25 | 3% | 14% | 28% | #4 fix pass done (test-engineer, sw-engineer): 870/870, workarounds removed; verifier on #4 started (high) |
 | 2026-12-09 ~18:30 | 8% | 14% | 30% | #4 verifier FAIL (2 Sev 2, 7 Sev 3) → #18; test-engineer on #18 started (medium) |
 | 2026-12-09 ~18:35 | 9% | 15% | 31% | #18 tests done (3 expected failures). First CI run: all green except e2e N-04.9 (false failure). Test-engineer fixing N-04.9 and sw-engineer on #18 code, in parallel |
+| 2026-12-09 ~18:45 | 13% | 15% | 35% | #18 fixes pushed; CI: N-04.9 now passes, U4/U5 fail. Re-verify FAIL (1 Sev 2) → #19; test-engineer on #19 started (high) |
+| 2026-12-09 ~18:55 | ~15% | 15% | 38% | WebKit installed (PO). Local e2e: 15/17, U4/U5 fail on a controlled page → app bug; sw-engineer on #19 started (high) |
 
 ## Status
 
@@ -65,9 +67,9 @@ Numbers are rows in `docs/decision-log.md`.
 
 **Needs an answer (blocking or soon):**
 1. ~~Commit and push~~ **Answered 2026-12-09: yes.** Committed and pushed; draft PR #17 (63).
-2. Which iPhone model and iOS version? It sets the N-04 timing device and the launch-image size (56).
+2. ~~iPhone model~~ **Answered 2026-12-09: iPhone 15, iOS 27.2.1 (76).**
 3. Pages origin: OK to adopt the rule "no other GitHub Pages sites on this account during Phase 1"? Other Pages sites would share the origin and could read the app's data (54).
-4. Turn on Pages with "Settings → Pages → Source: GitHub Actions" (one-time, your account), and approve downloading Playwright WebKit locally (~150 MB) or keep e2e CI-only (41, 47).
+4. ~~Turn on Pages~~ **Done by the PO 2026-12-09.** ~~WebKit download~~ **Answered 2026-12-09: installed (71).**
 
 **Please confirm (already applied):**
 5. Process: verifier re-checks folded into the next run (29); no separate architect pass for #2 and #3 (33, 42); #4 architect run in parallel with a verifier (49).
