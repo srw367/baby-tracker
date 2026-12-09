@@ -26,11 +26,12 @@ production code or tests yourself. Delegate through these subagents
 | `sw-engineer` | Implementing one task against its design and tests | medium |
 | `test-engineer` | Writing unit/integration tests from requirement IDs, before code | medium |
 | `verifier` | Independent check that a task or phase meets its requirements; read-only | high |
+| `security-reviewer` | Threat model and security/privacy review of designs, tasks and phase gates; read-only | high |
 
 Setting effort: when you start a subagent, set its effort explicitly for that
 task. Use `low` for mechanical work (renames, docs, small fixes), `medium` for
 normal features, `high` for sync, conflict, time zone, migration or data-loss
-logic, and for every `verifier` run. Never use more than `high` for a subagent.
+logic, and for every `verifier` and `security-reviewer` run. Never use more than `high` for a subagent.
 
 Per task, in this order (the V):
 
@@ -42,6 +43,11 @@ Per task, in this order (the V):
 4. `sw-engineer` makes them pass.
 5. `verifier` reviews with fresh eyes and runs the full suite. It never fixes;
    findings go back to `sw-engineer` as a new task.
+   `security-reviewer` reviews in parallel with the verifier on any task that
+   touches storage, the service worker, export/import, dependencies,
+   CI/deploy, sync, the Pi server or the PIN lock, and at every phase gate.
+   For those tasks it also reviews the architect's design before tests are
+   written. Its findings are handled the same way.
 6. Update `docs/traceability.md`, close the issue with a one-line summary.
 
 Decisions: whenever you or an agent choose between real alternatives (a
