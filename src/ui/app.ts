@@ -8,11 +8,12 @@ import { createUpdateBanner } from './components/update-banner';
 import { clear, h } from './dom';
 import { formatRoute, parseRoute } from './router';
 import { home } from './screens/home';
+import { log } from './screens/log';
 import { placeholder } from './screens/placeholder';
 import { settings } from './screens/settings';
 import { clearTempDefault } from './temp-default';
 
-const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log: placeholder, settings };
+const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log, settings };
 
 export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast'>): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
@@ -23,6 +24,8 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   let current: Route = parseRoute(location.hash);
   let temp: LocationRef | null = null;
   let unmount: (() => void) | undefined;
+  let shownHash = location.hash;
+  let restoring = false;
 
   const full: AppContext = {
     ...ctx,
@@ -67,13 +70,33 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   let resolveReady!: () => void;
   const ready = new Promise<void>((r) => (resolveReady = r));
   main.addEventListener('bt:screen-ready', () => resolveReady(), { once: true });
-  window.addEventListener('hashchange', mount);
+  // Leaving a dirty form by the browser's back gesture: put the old hash back and ask first (design 4.7).
+  const onHashChange = () => {
+    if (restoring) {
+      restoring = false;
+      return;
+    }
+    const target = location.hash;
+    if (current.name === 'log' && target !== shownHash) {
+      const proceed = () => {
+        location.hash = target || '#/';
+      };
+      if (!ctx.forms.guardLeave(proceed)) {
+        restoring = true;
+        location.hash = shownHash;
+        return;
+      }
+    }
+    shownHash = target;
+    mount();
+  };
+  window.addEventListener('hashchange', onHashChange);
   mount();
 
   return {
     ready,
     destroy() {
-      window.removeEventListener('hashchange', mount);
+      window.removeEventListener('hashchange', onHashChange);
       offUpdate();
       offTemp();
       unmount?.();

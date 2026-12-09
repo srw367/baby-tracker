@@ -121,7 +121,7 @@ export function normalizePlaceName(raw: string): string;
 //     U+202A–U+202E, U+2066–U+2069, …) EXCEPT U+200D (zero-width joiner, used in emoji)
 //  4. collapse every run of whitespace to one space; trim
 export function hasVisibleChar(s: string): boolean;
-//  true when s has at least one char matching /[^\p{White_Space}\p{Cc}\p{Cf}\p{M}]/u
+//  true when s has at least one char matching /[^\p{White_Space}\p{Cc}\p{Cf}\p{M}ㅤᅟ⠀]/u (the last three look blank)
 //  A valid place name: name === normalizePlaceName(name), hasVisibleChar(name),
 //  and 1–PLACE_NAME_MAX (80) UTF-16 code units, all measured AFTER normalisation.
 
@@ -130,7 +130,7 @@ export function normalizeComment(raw: string): string;
 //  1. wellFormed, then normalize('NFC')
 //  2. CRLF and lone CR → LF
 //  3. remove C0/C1 controls except LF (U+000A) and tab (U+0009); remove U+2028/U+2029
-//  4. remove bidi controls (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069)
+//  4. remove bidi controls (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069) and tag characters (U+E0000–U+E007F)
 //  5. trim
 //  A valid comment: comment === normalizeComment(comment), ≤ COMMENT_MAX (1000).
 

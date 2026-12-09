@@ -1,0 +1,75 @@
+// Time, location and comment fields of every entry form (design 4). Owns their shared state.
+import type { IanaZone, LocationRef } from '../../domain/types';
+import type { Issue } from '../../domain/validate';
+import type { AppContext } from '../context';
+import { h } from '../dom';
+import { initialFormState, isDirty } from '../view/entry-form-vm';
+import type { FormState } from '../view/entry-form-vm';
+import { issueText } from '../view/issue-text';
+import { createCommentField } from './comment-field';
+import { createLocationField } from './location-field';
+import { createTimeField } from './time-field';
+
+export interface EntryFields {
+  el: HTMLElement;
+  initial: FormState;
+  state(): FormState;
+  isDirty(): boolean;
+  /** Shows each issue under its field; returns the issues that belong to no field here. */
+  showIssues(issues: Issue[]): Issue[];
+  dispose(): void;
+}
+
+export function createEntryFields(
+  ctx: Pick<AppContext, 'ticker' | 'now' | 'live' | 'settings'>,
+  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void },
+): EntryFields {
+  const initial = o.initial ?? initialFormState(o.defaultLocation);
+  let state: FormState = structuredClone(initial);
+  const changed = () => o.onChange?.();
+
+  const time = createTimeField(ctx, {
+    label: 'Time',
+    zone: o.zone,
+    homeZone: o.homeZone,
+    initial: initial.time,
+    onChange: (c) => {
+      state = { ...state, time: c };
+      changed();
+    },
+  });
+  const location = createLocationField(ctx, {
+    defaultLocation: o.defaultLocation,
+    initial: initial.location,
+    onChange: (l) => {
+      state = { ...state, location: l };
+      changed();
+    },
+  });
+  const comment = createCommentField({
+    initial: initial.comment,
+    onChange: (v) => {
+      state = { ...state, comment: v };
+      changed();
+    },
+  });
+
+  return {
+    el: h('div', { class: 'entry-fields' }, time.el, location.el, comment.el),
+    initial,
+    state: () => state,
+    isDirty: () => isDirty(state, initial),
+    showIssues(issues) {
+      const byField = (f: string) => issues.find((i) => i.field === f);
+      const msg = (i: Issue | undefined) => (i ? issueText(i) : '');
+      time.showError(msg(byField('start')));
+      location.showError(msg(byField('location')));
+      comment.showError(msg(byField('comment')));
+      return issues.filter((i) => !['start', 'location', 'comment'].includes(i.field));
+    },
+    dispose() {
+      time.dispose();
+      location.dispose();
+    },
+  };
+}

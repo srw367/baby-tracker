@@ -1,0 +1,57 @@
+// Frame of every entry form: Back, title, discard confirm bar, a form-level error line, and the form guard
+// registration (design 4.4, 4.7). The nav bar is hidden on log routes, so Back is the in-app exit.
+import type { AppContext } from '../context';
+import { h } from '../dom';
+
+export interface FormFrame {
+  el: HTMLElement;
+  /** Append the fields and the kind-specific part here. */
+  body: HTMLElement;
+  showError(message: string): void;
+  /** Unregister from the form guard (after a successful save, and on unmount). */
+  release(): void;
+}
+
+export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { title: string; isDirty(): boolean }): FormFrame {
+  const bar = h('div', { class: 'confirm-bar' });
+  bar.hidden = true;
+  const error = h('p', { class: 'field-error', role: 'alert' });
+  error.hidden = true;
+  const body = h('div', { class: 'form-body' });
+
+  let release: () => void = () => {};
+  const confirmLeave = (proceed: () => void) => {
+    bar.replaceChildren();
+    const discard = h('button', { type: 'button', class: 'btn' }, 'Discard');
+    const keep = h('button', { type: 'button', class: 'btn' }, 'Keep editing');
+    discard.addEventListener('click', () => {
+      release();
+      bar.replaceChildren();
+      bar.hidden = true;
+      proceed();
+    });
+    keep.addEventListener('click', () => {
+      bar.replaceChildren();
+      bar.hidden = true;
+    });
+    bar.append(h('p', {}, 'Discard this entry?'), h('div', { class: 'row-actions' }, discard, keep));
+    bar.hidden = false;
+  };
+  release = ctx.forms.register(o.isDirty, confirmLeave);
+
+  const back = h('button', { type: 'button', class: 'btn btn-back' }, '‹ Back');
+  back.addEventListener('click', () => {
+    const go = () => ctx.nav.go({ name: 'home' });
+    if (ctx.forms.guardLeave(go)) go();
+  });
+
+  return {
+    el: h('div', { class: 'form-frame' }, h('div', { class: 'form-head' }, back, h('h2', {}, o.title)), bar, body, error),
+    body,
+    showError(message) {
+      error.textContent = message;
+      error.hidden = message === '';
+    },
+    release: () => release(),
+  };
+}

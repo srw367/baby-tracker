@@ -1,20 +1,36 @@
-// Issue -> plain sentence (design 4.6). App text only, never user text. #6 extends the table.
+// Issue -> plain sentence (design 4.6). App text only, never user text.
 import type { Issue } from '../../domain/validate';
 
+const NOT_STORABLE = "This text has characters the app can't store.";
+const NO_NAME = 'Type a place name.';
+const NAME_LEN = 'Place names are 1 to 80 characters.';
+
 const TEXT: Record<string, string> = {
+  'start/future': 'That time is in the future.',
+  'end/future': 'That time is in the future.',
+  'end/before-start': 'The end is before the start.',
+  'end/too-long': "That's over 24 hours. Check the start and end.",
+  'start/required': 'Set when the sleep started.',
+  'details.amount/required': 'Enter the amount.',
+  'details.milk/bad-value': 'Choose breast milk or formula.',
+  'details.type/bad-value': 'Choose nap or night.',
   'name/duplicate': 'You already have a place with that name.',
-  'name/length': 'Place names are 1 to 80 characters.',
-  'name/no-visible': 'Type a place name.',
-  'name/not-normalized': "This text has characters the app can't store.",
-  'location/length': 'Place names are 1 to 80 characters.',
-  'location/no-visible': 'Type a place name.',
-  'location/not-normalized': "This text has characters the app can't store.",
+  'name/length': NAME_LEN,
+  'name/no-visible': NO_NAME,
+  'name/not-normalized': NOT_STORABLE,
+  'location/length': NAME_LEN,
+  'location/no-visible': NO_NAME,
+  'location/not-normalized': NOT_STORABLE,
   'comment/too-long': 'Comments are up to 1,000 characters.',
-  'comment/not-normalized': "This text has characters the app can't store.",
+  'comment/not-normalized': NOT_STORABLE,
 };
 
 export const TEMP_DEFAULT_TEXT = 'This place is the default for new entries. Clear the default first.';
 
-export function issueText(issue: Issue): string {
-  return TEXT[`${issue.field}/${issue.code}`] ?? 'Please check this field.';
+export function issueText(issue: Issue, ctx: { unit?: 'oz' | 'ml' } = {}): string {
+  const key = `${issue.field}/${issue.code}`;
+  if (key === 'details.amount.value/out-of-range') {
+    return ctx.unit === 'ml' ? 'Between 5 and 1,000 ml.' : 'Between 0.5 and 32 oz.';
+  }
+  return TEXT[key] ?? 'Please check this field.';
 }
