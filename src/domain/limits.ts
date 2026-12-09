@@ -1,0 +1,16 @@
+// Validation constants and defaults (design 5.1, 2.5).
+
+export const EARLIEST_TIME_MS = Date.UTC(2020, 0, 1); // catches seconds-vs-ms and zero bugs
+export const FUTURE_TOLERANCE_MS = 5 * 60_000; // user input may be at most 5 min ahead
+export const MAX_INTERVAL_MS = 24 * 3_600_000; // longest allowed interval
+export const COMMENT_MAX = 1000;
+export const PLACE_NAME_MAX = 80;
+export const BOTTLE_MAX = { oz: 32, ml: 1000 } as const; // typo guard
+export const SETTLE_MAX_MINUTES = 240; // typo guard
+export const SEGMENTS_MAX = 20; // breast-feed side segments; typo guard
+
+/** Parent display names (F-09) follow the place-name limit. */
+export const PARENT_NAME_MAX = PLACE_NAME_MAX;
+
+/** Home zone used until the parents change it (D-11). */
+export const DEFAULT_HOME_ZONE = 'America/New_York';

@@ -1,0 +1,112 @@
+// Shapes of the sync-ready data model (design section 2). Types only.
+
+export type UtcMs = number; // integer ms since 1970-01-01T00:00:00Z (Number.isSafeInteger)
+export type IanaZone = string; // e.g. 'America/New_York'
+export type DayKey = string; // 'YYYY-MM-DD', a calendar day in the HOME zone
+export type Flag = 0 | 1; // IndexedDB cannot index booleans
+export type Uuid = string; // lowercase RFC 4122 v4
+
+export type EntryKind = 'diaper' | 'feed' | 'sleep'; // Phase 1 only
+export type Side = 'left' | 'right';
+
+export interface LocationRef {
+  placeId: 'home' | Uuid | null; // saved place id; null = typed, not saved
+  name: string; // snapshot of the name at logging time, 1-80 chars
+}
+
+export interface EntryCommon {
+  id: Uuid;
+  kind: EntryKind;
+  schemaVersion: number;
+  createdBy: Uuid;
+  createdAt: UtcMs;
+  updatedAt: UtcMs; // display only, never used to order or resolve conflicts
+  rev: number | null; // server revision; null until synced; Phase 1 never changes it
+  deleted: Flag;
+  start: UtcMs;
+  startZone: IanaZone;
+  end: UtcMs | null;
+  endZone: IanaZone | null; // null iff end is null
+  running: Flag;
+  location: LocationRef;
+  comment: string;
+}
+
+export interface DiaperEntry extends EntryCommon {
+  kind: 'diaper';
+  details: { type: 'wet' | 'dirty' | 'both' };
+}
+
+// A type alias, not an interface, so a segment is assignable to Record<string, unknown>
+// (the repository takes segment input that may omit the zones).
+export type BreastSegment = {
+  side: Side;
+  start: UtcMs;
+  startZone: IanaZone;
+  end: UtcMs | null; // null only for the last segment of a running feed
+  endZone: IanaZone | null; // null iff end is null
+};
+
+export interface BreastFeed {
+  method: 'breast';
+  segments: BreastSegment[];
+}
+
+export interface BottleFeed {
+  method: 'bottle';
+  milk: 'breast_milk' | 'formula';
+  amount: { value: number; unit: 'oz' | 'ml' };
+}
+
+export interface FeedEntry extends EntryCommon {
+  kind: 'feed';
+  details: BreastFeed | BottleFeed;
+}
+
+export interface SleepDetails {
+  type: 'nap' | 'night';
+  // 1-5 or null. Typed as number so out-of-range input (a UI slip, an import)
+  // can be built and then rejected by validateEntry (F-15.1).
+  rating: number | null;
+  settleMinutes: number | null;
+}
+
+export interface SleepEntry extends EntryCommon {
+  kind: 'sleep';
+  details: SleepDetails;
+}
+
+export type Entry = DiaperEntry | FeedEntry | SleepEntry;
+
+// Stored record = synced shape + local-only state (design 2.3, ADR 0009).
+export interface LocalState {
+  dirty: Flag;
+  localSeq: number;
+}
+export type EntryRecord = Entry & LocalState;
+
+// Settings and meta (design 2.5).
+export type DeviceMeta =
+  | { key: 'deviceId'; value: Uuid }
+  | { key: 'units'; value: 'us' | 'metric' }
+  | { key: 'persisted'; value: boolean };
+
+export interface SharedSetting<K extends string = string, V = unknown> extends LocalState {
+  key: K;
+  value: V;
+  schemaVersion: number;
+  updatedAt: UtcMs;
+  rev: number | null;
+}
+export type SharedSettingRecord = SharedSetting<string, unknown>;
+
+export interface PlaceRecord extends LocalState {
+  id: 'home' | Uuid;
+  name: string;
+  schemaVersion: number;
+  createdBy: Uuid;
+  createdAt: UtcMs;
+  updatedAt: UtcMs;
+  rev: number | null;
+  deleted: Flag;
+}

@@ -1,0 +1,4 @@
+[
+  { "url": "https://tinyurl.com/y2uuvskb", "library": "dexie", "reason": "documentation link in the MissingAPI error message; never requested" },
+  { "url": "http://bit.ly/2kdckMn", "library": "dexie", "reason": "documentation link in the PrematureCommit error message; never requested" }
+]

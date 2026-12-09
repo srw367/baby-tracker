@@ -1,0 +1,215 @@
+{
+  "format": "baby-tracker-export",
+  "schemaVersion": 1,
+  "exportedAt": 1800082800000,
+  "exportedBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "appVersion": "0.0.0-fixture",
+  "entries": [
+    {
+      "id": "00000001-0000-4000-8000-000000000001",
+      "kind": "diaper",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800061200000,
+      "updatedAt": 1800061200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800061200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "both"
+      }
+    },
+    {
+      "id": "00000001-0000-4000-8000-000000000002",
+      "kind": "sleep",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800057600000,
+      "updatedAt": 1800057600000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800057600000,
+      "startZone": "America/New_York",
+      "end": 1800064800000,
+      "endZone": "America/Chicago",
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "nap on the road",
+      "details": {
+        "type": "nap",
+        "rating": 4,
+        "settleMinutes": 12
+      }
+    },
+    {
+      "id": "00000001-0000-4000-8000-000000000003",
+      "kind": "sleep",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800068400000,
+      "updatedAt": 1800075600000,
+      "rev": null,
+      "deleted": 1,
+      "start": 1800068400000,
+      "startZone": "America/New_York",
+      "end": 1800072000000,
+      "endZone": "America/New_York",
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "nap",
+        "rating": null,
+        "settleMinutes": null
+      }
+    },
+    {
+      "id": "00000001-0000-4000-8000-000000000004",
+      "kind": "sleep",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800079200000,
+      "updatedAt": 1800079200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800079200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 1,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "night",
+        "rating": null,
+        "settleMinutes": null
+      }
+    },
+    {
+      "id": "00000001-0000-4000-8000-000000000005",
+      "kind": "feed",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800064800000,
+      "updatedAt": 1800064800000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800064800000,
+      "startZone": "America/New_York",
+      "end": 1800066300000,
+      "endZone": "America/New_York",
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "method": "breast",
+        "segments": [
+          {
+            "side": "left",
+            "start": 1800064800000,
+            "startZone": "America/New_York",
+            "end": 1800065520000,
+            "endZone": "America/New_York"
+          },
+          {
+            "side": "right",
+            "start": 1800065700000,
+            "startZone": "America/New_York",
+            "end": 1800066300000,
+            "endZone": "America/New_York"
+          }
+        ]
+      }
+    },
+    {
+      "id": "00000001-0000-4000-8000-000000000006",
+      "kind": "feed",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800073800000,
+      "updatedAt": 1800073800000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800073800000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": null,
+        "name": "Park"
+      },
+      "comment": "",
+      "details": {
+        "method": "bottle",
+        "milk": "breast_milk",
+        "amount": {
+          "value": 120,
+          "unit": "ml"
+        }
+      }
+    }
+  ],
+  "places": [
+    {
+      "id": "home",
+      "name": "Home",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1798761600000,
+      "updatedAt": 1798761600000,
+      "rev": null,
+      "deleted": 0
+    },
+    {
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "name": "Grandma",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1798848000000,
+      "updatedAt": 1798848000000,
+      "rev": null,
+      "deleted": 0
+    }
+  ],
+  "sharedSettings": [
+    {
+      "key": "homeZone",
+      "value": "America/Chicago",
+      "schemaVersion": 1,
+      "updatedAt": 1798934400000,
+      "rev": null
+    },
+    {
+      "key": "tempLocation",
+      "value": {
+        "placeId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "name": "Grandma"
+      },
+      "schemaVersion": 1,
+      "updatedAt": 1799020800000,
+      "rev": null
+    }
+  ]
+}

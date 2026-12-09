@@ -1,0 +1,32 @@
+/* Colour, size and font tokens (design 8, ADR 0016). Light first; dark follows the phone. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #ecebe7;
+  --border: #d8d6d0;
+  --text: #1c1c1e;
+  --text-muted: #5f5f63;
+  --accent: #8a4b12;
+  --primary-bg: #8a4b12;
+  --primary-fg: #ffffff;
+  --danger: #a1261b;
+  --tap-min: 60px;
+  --tap-quick: 72px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #111111;
+    --surface-2: #1a1a1a;
+    --border: #262626;
+    --text: #a6a6a6;
+    --text-muted: #858585;
+    --accent: #b77a3c;
+    --primary-bg: #241709;
+    --primary-fg: #b77a3c;
+    --danger: #b0574e;
+  }
+}

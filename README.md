@@ -1,2 +1,40 @@
-# baby-tracker
-App for baby tracking
+# Baby Tracker
+
+A private, offline-first baby tracker that runs as a web app (PWA) on a phone. Data is stored only on the device (IndexedDB). There are no accounts, no analytics, no third-party requests and no CDNs; everything is bundled locally.
+
+## Setup
+
+Requires Node LTS.
+
+```
+npm ci
+```
+
+## Tests
+
+- `npm test` runs the unit tests (Vitest).
+- `npm run test:tz -- <Zone>` runs them under a given time zone, e.g. `npm run test:tz -- Asia/Kolkata`. A plain `TZ=... npm test` is silently ignored on some platforms (Windows Git Bash), and the dev machine's own zone can hide host-zone bugs, so CI runs UTC, Asia/Kolkata and Pacific/Kiritimati.
+- `npm run test:e2e` runs the Playwright smoke tests (iPhone 13 WebKit). First run `npx playwright install webkit`.
+- `npm run typecheck` runs the TypeScript check.
+
+## Build
+
+```
+npm run build
+npm run check:bundle
+```
+
+`check:bundle` fails if the built output references any external URL.
+
+## Installing and updating on the iPhone
+
+- Open the site in Safari, tap Share, then "Add to Home Screen".
+- After that the app works fully offline.
+- A new version applies on the next cold start (close the app, open it again),
+  or when you tap "Reload" in the "New version ready" banner.
+- An update is never applied while an entry form is open, so nothing you are typing is lost.
+- See `docs/decisions/0014-app-update-strategy.md`.
+
+## Deploy
+
+Pushing to `main` runs CI and, if it passes, deploys `dist/` to GitHub Pages. One-time repo setting: Settings -> Pages -> Source: GitHub Actions.
