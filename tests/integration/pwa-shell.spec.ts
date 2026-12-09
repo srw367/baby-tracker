@@ -207,25 +207,54 @@ test('N-04.12 with IndexedDB unavailable the error screen shows no-indexeddb and
   await expect(app).not.toContainText(/\bat .*:\d+/);
 });
 
-// F-04.U4 / F-04.U5. A waiting worker is simulated by serving sw.js with an appended comment
-// (same length class, different bytes) and calling registration.update(). CI only (decision 41).
-async function installAndSimulateUpdate(page: Page, context: import('@playwright/test').BrowserContext, baseURL: string) {
+// F-04.U4 / F-04.U5. A genuine waiting worker is created the way a real new deploy looks to the page:
+// register() on the same scope with a different script URL (sw.js?v=2, same bytes, served by the same
+// preview server) installs a new worker next to the active one and leaves it waiting. The app then sees
+// it through its normal updatefound -> statechange -> refresh() path. CI only (decision 41).
+//
+// Why not context.route('**/sw.js') with changed bytes plus registration.update(): in WebKit the route
+// never intercepts the browser's own fetch of the worker script during an update check, so update()
+// gets identical bytes and no new worker is created. Writing a different sw.js into dist/ is not an
+// option either: CI deploys exactly the dist that check:bundle scanned.
+//
+// The app only shows the banner on a page that started under a controller (`hadController`, ADR 0014):
+// a page that loaded before the first activation never offers a reload (N-04.11), it applies at the
+// next cold start instead. A first visit is therefore NOT a valid starting point for these tests: the
+// page must be reloaded once so it boots controlled, like an installed PWA the parent opens again.
+async function installAndSimulateUpdate(page: Page, baseURL: string) {
   await page.goto(baseURL);
-  await controlled(page);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-  await context.route('**/sw.js', async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: (await res.text()) + '\n// bt-test-update\n' });
-  });
-  await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.ready;
-    await reg.update();
-  });
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+  await controlled(page); // first activation claims the page
+  await page.reload(); // now the page starts controlled, as on any later launch
+  await simulateUpdate(page);
 }
 
-test('F-04.U5 the update banner shows on Home when a worker is waiting and never on an entry form', async ({ page, context, baseURL }) => {
-  await installAndSimulateUpdate(page, context, baseURL ?? '/');
+// Few navigations on purpose: each boot starts an update job, and in WebKit a job whose page is
+// navigated away at once can leave the next update/register on that scope pending.
+async function simulateUpdate(page: Page) {
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page must start controlled').toBe(true);
+  const state = await page.evaluate(async () => {
+    const reg = (await navigator.serviceWorker.getRegistration())!;
+    // Event driven, with a timeout: page timers can be throttled in a headless background page, so a
+    // sleep-and-poll loop is not reliable. waiting?.state is read synchronously on every event.
+    const installed = new Promise<string>((resolve) => {
+      const done = () => reg.waiting?.state === 'installed' && resolve('installed');
+      reg.addEventListener('updatefound', () => {
+        reg.installing?.addEventListener('statechange', done);
+        done();
+      });
+      setTimeout(() => resolve(`timeout: waiting=${reg.waiting?.state} installing=${reg.installing?.state}`), 20_000);
+      done();
+    });
+    // Ask for the "new version" (not awaited: the promise is not the signal, the installed worker is).
+    void navigator.serviceWorker.register(new URL('sw.js?v=2', reg.scope).href, { scope: reg.scope }).catch(() => {});
+    return installed;
+  });
+  expect(state, 'a genuine waiting worker').toBe('installed');
+}
+
+test('F-04.U5 the update banner shows on Home when a worker is waiting and never on an entry form', async ({ page, baseURL }) => {
+  await installAndSimulateUpdate(page, baseURL ?? '/');
   const banner = page.locator('.banner');
   await expect(banner).toBeVisible();
   await page.evaluate(() => (location.hash = '#/log/diaper'));
@@ -238,7 +267,7 @@ test('F-04.U5 the update banner shows on Home when a worker is waiting and never
   await expect(banner).toBeVisible();
 });
 
-test('F-04.U4 a running sleep timer survives an applied update with the same start', async ({ page, context, baseURL }) => {
+test('F-04.U4 a running sleep timer survives an applied update with the same start', async ({ page, baseURL }) => {
   await page.goto(baseURL ?? '/');
   await controlled(page);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
@@ -268,9 +297,25 @@ test('F-04.U4 a running sleep timer survives an applied update with the same sta
   await expect(timer).toHaveCount(1);
   await expect(timer).toHaveAttribute('href', new RegExp(id));
 
-  await installAndSimulateUpdate(page, context, baseURL ?? '/');
-  await page.locator('.banner').getByRole('button', { name: /reload/i }).click();
+  await simulateUpdate(page); // the seed reload above already made this page controlled
+  // Mark this document; the marker disappearing proves the page really reloaded.
+  await page.evaluate(() => ((window as unknown as { __old?: number }).__old = 1));
+  const reloadButton = page.locator('.banner').getByRole('button', { name: /reload/i });
+  await expect(reloadButton).toBeVisible();
+  await Promise.all([page.waitForEvent('load'), reloadButton.click()]);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __old?: number }).__old)).toBeUndefined();
+  // The new worker (sw.js?v=2) is now the active one and controls the reloaded page. Not asserted:
+  // `waiting` is empty, because after the reload the app registers plain sw.js again, which this
+  // test's ?v=2 worker makes look like yet another update. A real deploy keeps one script URL.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const r = await navigator.serviceWorker.getRegistration();
+        return `${r?.active?.scriptURL.endsWith('sw.js?v=2')} ${!!navigator.serviceWorker.controller}`;
+      }),
+    )
+    .toBe('true true');
   await expect(timer).toHaveCount(1);
   await expect(timer).toHaveAttribute('href', new RegExp(id));
   const stored = await page.evaluate(async (eid) => {

@@ -87,6 +87,7 @@ scripts/
   check-bundle.mjs            existing; + allow-list (decision 50) + size budget (§4.3)
   bundle-allowlist.json       decision 50
 vite.config.ts                app build: base, assetsInlineLimit 0, define __APP_VERSION__,
+                              modulePreload.polyfill: false (no fetch( in the page bundle, P-09, issue 18)
                               build-only plugin that injects the CSP meta (ADR 0018)
 vite.sw.config.ts             worker build: lib entry src/sw/worker.ts, format iife,
                               → dist/sw.js, emptyOutDir false, define __PRECACHE__
@@ -673,7 +674,7 @@ Playwright notes for the test-engineer:
 | `tests/unit/inspection/source-scan.test.ts` | allow `fetch(` in `src/sw/worker.ts` only; add P-09.S2–S4 | ADR 0013 |
 | `package.json` | `build` runs both Vite configs; `typecheck` runs both tsconfigs | §4.1 |
 | `tsconfig.json`, new `tsconfig.sw.json` | split worker types | ADR 0013 |
-| `vite.config.ts` | `assetsInlineLimit: 0`, `__APP_VERSION__` define (used by exports, data-model §7.1), build-only CSP plugin | ADR 0018 |
+| `vite.config.ts` | `assetsInlineLimit: 0`, `modulePreload.polyfill: false` (P-09), `__APP_VERSION__` define (used by exports, data-model §7.1), build-only CSP plugin | ADR 0018 |
 | `scripts/check-bundle.mjs` | allow-list (decision 50), gzip size budget | P-09, N-04 |
 | `README.md` | install steps: install to the home screen first, then log (iOS keeps Safari and home-screen app storage separate); never roll back a schema-raising deploy | D-07, ADR 0014 |
 

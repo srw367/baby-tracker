@@ -341,7 +341,6 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when persist() resolves false | passing |
 | D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when storage persistence is not available | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the data layer has files to scan | passing |
-| D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no file under src/db or src/repo contains %s (.delete(, .clear(, .bulkDelete() | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule flags a synthetic table.delete(id) in a src/repo-like fixture | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule flags a synthetic bulkDelete and clear | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule does not flag soft deletes | passing |
@@ -674,12 +673,17 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U5 a dirty form blocks apply() on the main screen too | passing |
 | F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U5 the real form guard reports dirty only while a registered form is dirty, and forgets it on unregister | passing |
 | F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U5 apply() with the real form guard: dirty form blocks, clean form allows | passing |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 calling refresh() several times leaves at most one updatefound listener | failing – bug #18 item 9 |
-| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 one updatefound event adds at most one statechange watcher | failing – bug #18 item 9 |
-| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U5 the update banner shows on Home when a worker is waiting and never on an entry form | written, CI-only |
-| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U4 a running sleep timer survives an applied update with the same start | written, CI-only |
-| P-09 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | failing – bug #18 item 7 (needs build.modulePreload.polyfill: false; skips if dist/ is missing) |
-| P-01 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | failing – bug #18 item 7 |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 calling refresh() several times leaves at most one updatefound listener | passing |
+| F-04 | 1 | `tests/unit/sw/client.test.ts` | F-04.U2 one updatefound event adds at most one statechange watcher | passing |
+| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U5 the update banner shows on Home when a worker is waiting and never on an entry form | passing (e2e, WebKit) |
+| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U4 a running sleep timer survives an applied update with the same start | passing (e2e, WebKit) |
+| P-09 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | passing (skips if dist/ is missing, so not enforced in CI; see check-bundle rows) |
+| P-01 | 1 | `tests/unit/build/bundle-no-fetch.test.ts` | P-09 no dist/assets/*.js contains fetch( (only dist/sw.js may) | passing (skips if dist/ is missing) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 1 when a page JS file in dist/assets contains fetch( | failing – #19 item 4, rule not yet in check-bundle.mjs |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI reports the offending file and fetch( on stderr | failing – #19 item 4 |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 1 for fetch( in a nested dist/assets chunk and for window.fetch( | failing – #19 item 4 |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 0 when fetch( appears only in dist/sw.js | passing (regression guard, must stay green once the rule lands) |
+| P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F1 check-bundle CLI exits 0 when page JS merely contains the word fetch without a call | passing (regression guard) |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no real file under src/db or src/repo matches the whitespace-tolerant HARD_DELETE regex | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 no file under src/db or src/repo calls .%s( (whitespace tolerant) | passing |
 | N-04 | 1 | `tests/unit/ui/router.test.ts` | N-04.5 malformed or unknown hash %j -> home | passing |

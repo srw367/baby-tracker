@@ -1,6 +1,6 @@
 // P-09: fail if built output references any external URL.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +13,7 @@ const ALLOWLIST_FILE = join(dirname(fileURLToPath(import.meta.url)), 'bundle-all
 const defaultAllowlist = () => JSON.parse(readFileSync(ALLOWLIST_FILE, 'utf8'));
 // Decision 55 / N-04.13: gzip budget for the precached JS + CSS.
 export const BUDGET_BYTES = 100_000;
+const FETCH_CALL = /\bfetch\s*\(/;
 
 export function findExternalUrls(text, allowlist = defaultAllowlist()) {
   const found = [];
@@ -54,6 +55,11 @@ function main() {
     const text = readFileSync(file, 'utf8');
     for (const url of findExternalUrls(text)) {
       console.error(`External URL in ${file}: ${url}`);
+      bad++;
+    }
+    // P-09: only the service worker (dist/sw.js) may call fetch; page code lives in dist/assets.
+    if (/\.m?js$/i.test(file) && /(^|[\\/])assets[\\/]/.test(relative(dir, file)) && FETCH_CALL.test(text)) {
+      console.error(`fetch( in page JS ${file}: only sw.js may call fetch (P-09)`);
       bad++;
     }
     // Precached JS + CSS only: not the worker itself, not source maps.

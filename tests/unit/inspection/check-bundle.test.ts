@@ -215,3 +215,45 @@ describe('N-04.13 bundle size budget (100 kB gzip, decision 55)', () => {
     expect(r.status).toBe(0);
   });
 });
+
+// ---- #19 item 4 / P-09: only the service worker may call fetch ----
+// check-bundle runs on the deployed dist (CI runs `npm test` before the build, so a dist-reading
+// unit test would skip). Rule: dist/assets/*.js (page code) must not contain `fetch(`; dist/sw.js may.
+describe('P-09.F1 check-bundle forbids fetch( in page JS, allows it in sw.js', () => {
+  function runTree(files: Record<string, string>) {
+    const dir = mkdtempSync(join(tmpdir(), 'bundle-'));
+    try {
+      writeFileSync(join(dir, 'index.html'), '<html></html>');
+      for (const [rel, c] of Object.entries(files)) {
+        const p = join(dir, ...rel.split('/'));
+        mkdirSync(join(p, '..'), { recursive: true });
+        writeFileSync(p, c);
+      }
+      return spawnSync(process.execPath, [script, dir], { encoding: 'utf8' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  it('P-09.F1 check-bundle CLI exits 1 when a page JS file in dist/assets contains fetch(', () => {
+    const r = runTree({ 'assets/app.js': 'const r = fetch("/data.json");', 'sw.js': 'self.skipWaiting()' });
+    expect(r.status).toBe(1);
+  });
+  it('P-09.F1 check-bundle CLI reports the offending file and fetch( on stderr', () => {
+    const r = runTree({ 'assets/index-abc123.js': 'fetch(u)' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/fetch/);
+    expect(r.stderr).toContain('index-abc123.js');
+  });
+  it('P-09.F1 check-bundle CLI exits 1 for fetch( in a nested dist/assets chunk and for window.fetch(', () => {
+    expect(runTree({ 'assets/chunks/lazy.js': 'x=1;fetch(a)' }).status).toBe(1);
+    expect(runTree({ 'assets/app.js': 'window.fetch(a)' }).status).toBe(1);
+  });
+  it('P-09.F1 check-bundle CLI exits 0 when fetch( appears only in dist/sw.js', () => {
+    const r = runTree({ 'assets/app.js': 'console.log("hi")', 'sw.js': 'e.respondWith(fetch(e.request))' });
+    expect(r.status).toBe(0);
+  });
+  it('P-09.F1 check-bundle CLI exits 0 when page JS merely contains the word fetch without a call', () => {
+    const r = runTree({ 'assets/app.js': 'const prefetch = 1; const msg = "fetch failed"; const o = { fetch: 1 };' });
+    expect(r.status).toBe(0);
+  });
+});
