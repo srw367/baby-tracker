@@ -37,30 +37,34 @@ task list; this file is the running status and the usage budget.
 | 2026-12-09 ~14:16 | 68% (resets 17:40) | 12% | 61% | #16 done; #4 design done (ADRs 0012–0018); test-engineer on #4 started (medium). Plan: sw-engineer only if under 75%; the high-effort verifier waits for the reset |
 | 2026-12-09 ~14:21 | 71% | 12% | 63% | #4 tests done (28 failing, 7 files fail at import, as expected); sw-engineer on #4 started (medium), the last new agent before the reset |
 | 2026-12-09 ~14:30 | **75%** (resets 17:40) | 13% | 65% | #4 built (860/860, build and bundle check OK). Wind-down: no new agents until the reset |
+| 2026-12-09 ~18:20 | 1% (resets 23:10) | 13% | 20% (new context) | Window reset. PO approved commits: 6 commits pushed, draft PR #17. Resuming #4 fix pass |
+| 2026-12-09 ~18:25 | 3% | 14% | 28% | #4 fix pass done (test-engineer, sw-engineer): 870/870, workarounds removed; verifier on #4 started (high) |
+| 2026-12-09 ~18:30 | 8% | 14% | 30% | #4 verifier FAIL (2 Sev 2, 7 Sev 3) → #18; test-engineer on #18 started (medium) |
+| 2026-12-09 ~18:35 | 9% | 15% | 31% | #18 tests done (3 expected failures). First CI run: all green except e2e N-04.9 (false failure). Test-engineer fixing N-04.9 and sw-engineer on #18 code, in parallel |
 
 ## Status
 
 | Issue | Stage | State |
 | --- | --- | --- |
-| #1 Data model and storage | Architect ✅ → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Done but uncommitted, so the issue stays open |
-| #15 Verifier findings on #1 (Sev 3) | Round 1 ✅ → re-verify ❌ → round 2 ✅ → re-verify ✅ (PM fixed traceability) | Done but uncommitted, so the issue stays open |
-| #3 Tooling, CI, Pages | test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Done but uncommitted; first CI run and Pages deploy need a push |
-| #16 Verifier findings on #3 (Sev 3) | test-engineer ✅ → sw-engineer ✅ → re-verify ✅ (PM fixed traceability) | Done but uncommitted |
+| #1 Data model and storage | Architect ✅ → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Committed on PR #17 (draft); issue closes when the PR merges |
+| #15 Verifier findings on #1 (Sev 3) | Round 1 ✅ → re-verify ❌ → round 2 ✅ → re-verify ✅ (PM fixed traceability) | Committed on PR #17 (draft); issue closes when the PR merges |
+| #3 Tooling, CI, Pages | test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Committed on PR #17 (draft); issue closes when the PR merges |
+| #16 Verifier findings on #3 (Sev 3) | test-engineer ✅ → sw-engineer ✅ → re-verify ✅ (PM fixed traceability) | Committed on PR #17 (draft); issue closes when the PR merges |
 | #4 PWA shell | architect ✅ → test-engineer ✅ → sw-engineer ✅ (860/860, 41.7 kB gzip) → fixes (scan workaround, test typing, awaitPersistence test, README) → verifier | Paused for the usage reset (17:40 UTC); fixes listed on #4 |
-| #2 Time zone rules | (design §3 already done) → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Done but uncommitted, so the issue stays open |
-| #3–#14 | — | Not started |
+| #2 Time zone rules | (design §3 already done) → test-engineer ✅ → sw-engineer ✅ → verifier ✅ PASS | Committed on PR #17 (draft); issue closes when the PR merges |
+| #5–#14 | — | Not started |
 
 ## Blocked / needs the product owner
 
 - The PO is away (from ~13:35 UTC, 2026-12-09) and asked the PM to keep going, decide where needed, and log it. Every decision the PM makes while the PO is away is marked **[PO review]** in the decision log. On return the PM asks about each one.
-- Nothing is committed or pushed until the PO asks, so issues stay open until their work lands.
+- Work is on draft PR #17. Issues close when it merges; merging waits for #4 verification and Pages being turned on.
 
 ## Questions for the PO on return
 
 Numbers are rows in `docs/decision-log.md`.
 
 **Needs an answer (blocking or soon):**
-1. Commit and push: may the PM commit the work on `feat/1-data-model-storage` (one commit per issue), push, and open a PR? Nothing is committed yet (27, 34).
+1. ~~Commit and push~~ **Answered 2026-12-09: yes.** Committed and pushed; draft PR #17 (63).
 2. Which iPhone model and iOS version? It sets the N-04 timing device and the launch-image size (56).
 3. Pages origin: OK to adopt the rule "no other GitHub Pages sites on this account during Phase 1"? Other Pages sites would share the origin and could read the app's data (54).
 4. Turn on Pages with "Settings → Pages → Source: GitHub Actions" (one-time, your account), and approve downloading Playwright WebKit locally (~150 MB) or keep e2e CI-only (41, 47).
