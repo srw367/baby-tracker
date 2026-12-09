@@ -791,3 +791,4 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S11 place names are <bdi>: a right-to-left name does not reorder the surrounding words | passing |
 | P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S12 a sentinel place name never appears in a console message or page error | passing |
 | F-19 | 1 | manual (system test) | F-19.M1 set a temporary default in the evening, force-quit, reopen next morning: banner still shown, new entry defaults to it | manual – iPhone system test |
+| F-16 | 1 | deferred to #6 (#24) | F-16.12 entry-form-vm applies the default location; F-16.22 client check agrees with the repository | deferred – #6 |
