@@ -1,0 +1,71 @@
+// P-09: fail if built output references any external URL.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+// Allowed after "scheme://": exact SVG/XLink namespace strings, localhost, 127.0.0.1 (optional port).
+const ALLOWED_AFTER_SCHEME =
+  /^(?:www\.w3\.org\/2000\/svg|www\.w3\.org\/1999\/xlink|localhost(?::\d+)?(?:\/[^\s"'`<>)]*)?|127\.0\.0\.1(?::\d+)?(?:\/[^\s"'`<>)]*)?)$/i;
+
+// Decision 50: exact-match allow-list of documentation links inside library code.
+const ALLOWLIST_FILE = join(dirname(fileURLToPath(import.meta.url)), 'bundle-allowlist.json');
+const defaultAllowlist = () => JSON.parse(readFileSync(ALLOWLIST_FILE, 'utf8'));
+// Decision 55 / N-04.13: gzip budget for the precached JS + CSS.
+export const BUDGET_BYTES = 100_000;
+
+export function findExternalUrls(text, allowlist = defaultAllowlist()) {
+  const found = [];
+  const allowed = new Set(allowlist.map((e) => e.url));
+  // Any http/https/ws/wss scheme followed by // is suspect, even if the host is split,
+  // concatenated or interpolated; only the exact allow-listed forms pass.
+  const schemeRe = /\b(?:https?|wss?):\/\/[^\s"'`<>)]*/gi;
+  for (const m of text.matchAll(schemeRe)) {
+    const rest = m[0].replace(/^[a-z]+:\/\//i, '');
+    if (!ALLOWED_AFTER_SCHEME.test(rest) && !allowed.has(m[0])) found.push(m[0]);
+  }
+  // Protocol-relative //host (domain or IPv4).
+  const bareRe = /\/\/((?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?[^\s"'`<>)]*/gi;
+  for (const m of text.matchAll(bareRe)) {
+    const start = m.index ?? 0;
+    if (/[\w:/]/.test(text[start - 1] ?? '')) continue;
+    if (m[1] === '127.0.0.1') continue;
+    found.push(m[0]);
+  }
+  // A protocol-relative URL built from pieces: "//"+host, '//'+host, `//${host}`, "//cdn."+"example.com".
+  for (const m of text.matchAll(/["'`]\/\/[\w.-]*(?:["'`]\s*\+|\$\{)/g)) found.push(m[0]);
+  return found;
+}
+
+function* walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) yield* walk(p);
+    else yield p;
+  }
+}
+
+function main() {
+  const dir = resolve(process.argv[2] ?? 'dist');
+  let bad = 0;
+  let gz = 0;
+  for (const file of walk(dir)) {
+    if (!/\.(html?|js|mjs|css|json|svg|webmanifest|map)$/i.test(file)) continue;
+    const text = readFileSync(file, 'utf8');
+    for (const url of findExternalUrls(text)) {
+      console.error(`External URL in ${file}: ${url}`);
+      bad++;
+    }
+    // Precached JS + CSS only: not the worker itself, not source maps.
+    if (/\.(js|mjs|css)$/i.test(file) && !/(^|[\\/])sw\.js$/.test(file)) gz += gzipSync(text).length;
+  }
+  console.log(`check-bundle: precached JS + CSS = ${(gz / 1000).toFixed(1)} kB gzip (budget ${BUDGET_BYTES / 1000} kB)`);
+  if (gz > BUDGET_BYTES) {
+    console.error(`Over the ${BUDGET_BYTES / 1000} kB gzip budget (N-04, decision 55)`);
+    bad++;
+  }
+  if (bad) process.exit(1);
+  console.log(`check-bundle: no external URLs in ${dir}`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -1,0 +1,27 @@
+{
+  "name": "baby-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private baby tracker PWA (Phase 1: local only)",
+  "scripts": {
+    "test": "vitest run",
+    "test:tz": "node scripts/test-tz.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
+    "build": "vite build && vite build -c vite.sw.config.ts",
+    "preview": "vite preview",
+    "check:bundle": "node scripts/check-bundle.mjs dist",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "dexie": "^4.4.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
