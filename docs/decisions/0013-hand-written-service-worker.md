@@ -1,7 +1,7 @@
 # 0013. Hand-written service worker with a precache list generated at build time
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review
+- Status: accepted (PO deferred to the PM, decision 83)
 - Requirements: N-04, P-01 (Phase 1 deviation, ADR 0001), P-02, P-09, D-01
 
 ## Context

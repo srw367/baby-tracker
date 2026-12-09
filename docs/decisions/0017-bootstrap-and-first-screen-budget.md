@@ -1,7 +1,7 @@
 # 0017. App bootstrap: paint at once, open storage, persistence off the critical path
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review
+- Status: accepted (PO deferred to the PM, decision 83)
 - Requirements: N-04, D-01, D-07, N-07, P-09
 
 ## Context

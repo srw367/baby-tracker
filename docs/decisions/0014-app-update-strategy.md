@@ -1,7 +1,7 @@
 # 0014. App updates wait; they apply at a cold start or when a parent taps "Reload"
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review
+- Status: accepted (PO deferred to the PM, decision 83)
 - Requirements: F-04, F-06, F-08, D-07, N-04, N-07, N-09
 
 ## Context

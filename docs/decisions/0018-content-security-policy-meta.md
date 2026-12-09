@@ -1,7 +1,7 @@
 # 0018. A Content-Security-Policy meta tag blocks any request to another origin
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review
+- Status: accepted (PO deferred to the PM, decision 83)
 - Requirements: P-01, P-09
 
 ## Context

@@ -68,14 +68,14 @@ Numbers are rows in `docs/decision-log.md`.
 **Needs an answer (blocking or soon):**
 1. ~~Commit and push~~ **Answered 2026-12-09: yes.** Committed and pushed; draft PR #17 (63).
 2. ~~iPhone model~~ **Answered 2026-12-09: iPhone 15, iOS 27.2.1 (76).**
-3. Pages origin: OK to adopt the rule "no other GitHub Pages sites on this account during Phase 1"? Other Pages sites would share the origin and could read the app's data (54).
+3. ~~Pages origin~~ **Answered 2026-12-09: yes, rule adopted (81).**
 4. ~~Turn on Pages~~ **Done by the PO 2026-12-09.** ~~WebKit download~~ **Answered 2026-12-09: installed (71).**
 
 **Please confirm (already applied):**
-5. Process: verifier re-checks folded into the next run (29); no separate architect pass for #2 and #3 (33, 42); #4 architect run in parallel with a verifier (49).
-6. Storage persistence: opening never blocks; 1 s timeout; the shell doesn't wait at all (30, 31, 38, 53).
-7. Data shape: unknown keys silently dropped (32); `overlapsDay` built as designed (39).
-8. Time details: `listByDay(day, homeZone)`, Sunday = 0, a plain space before AM/PM, GMT-offset fallback (36); `npm run test:tz` (35).
-9. Privacy checks: bundle scan treats scheme-only fragments as leaks (45); deploy exactly the scanned build (46); exact allow-list for library doc links, first 2 from Dexie (50); hard-delete scan scoped to `src/db` and `src/repo` (60).
-10. CI: Node 26 pinned, actions on current majors (44); `configure-pages` dropped (47).
-11. #4 design, ADRs 0012–0018: no UI framework, hand-written service worker, updates only at cold start or "Reload", 100 kB gzip budget (52, 55).
+5. **Approved by the PO 2026-12-09 (86).** Process: verifier re-checks folded into the next run (29); no separate architect pass for #2 and #3 (33, 42); #4 architect run in parallel with a verifier (49).
+6. **Approved by the PO 2026-12-09 (86).** Storage persistence: opening never blocks; 1 s timeout; the shell doesn't wait at all (30, 31, 38, 53).
+7. **Approved by the PO 2026-12-09 (86).** Data shape: unknown keys silently dropped (32); `overlapsDay` built as designed (39).
+8. **Approved by the PO 2026-12-09 (86).** Time details (weeks start Monday for display, 82): `listByDay(day, homeZone)`, Sunday = 0, a plain space before AM/PM, GMT-offset fallback (36); `npm run test:tz` (35).
+9. **Approved by the PO 2026-12-09 (86).** Privacy checks: bundle scan treats scheme-only fragments as leaks (45); deploy exactly the scanned build (46); exact allow-list for library doc links, first 2 from Dexie (50); hard-delete scan scoped to `src/db` and `src/repo` (60).
+10. **Approved by the PO 2026-12-09 (86).** CI: Node 26 pinned, actions on current majors (44); `configure-pages` dropped (47).
+11. ~~#4 design~~ **PO deferred to PM (83).** ADRs 0012–0018: no UI framework, hand-written service worker, updates only at cold start or "Reload", 100 kB gzip budget (52, 55).

@@ -1,7 +1,7 @@
 # 0012. Build the Phase 1 UI in plain TypeScript and the DOM, with hash routing
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review
+- Status: accepted (PO deferred to the PM, decision 83)
 - Requirements: N-01, N-03, N-04, N-08, P-01, P-09
 
 ## Context

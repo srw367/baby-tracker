@@ -1,7 +1,7 @@
 # 0016. Dark mode from prefers-color-scheme with a low-brightness palette; system fonts only
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review
+- Status: accepted (PO deferred to the PM, decision 83)
 - Requirements: N-02, N-01, N-04, P-01, P-09
 
 ## Context
