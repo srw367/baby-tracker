@@ -1,0 +1,81 @@
+// Shared entry form state and checks (design entry-logging-ui 3.4, 3.7, 4.3, 4.5). Pure.
+import { COMMENT_MAX, PLACE_NAME_MAX } from '../../domain/limits';
+import type { LocationRef, Uuid } from '../../domain/types';
+import { hasVisibleChar, normalizeComment, normalizePlaceName } from '../../domain/text';
+import type { Issue } from '../../domain/validate';
+import type { NewEntryInput } from '../../repo/entries';
+import type { SettingsRepository } from '../../repo/settings';
+import { checkTime, resolveTime } from './time-vm';
+import type { TimeChoice } from './time-vm';
+
+export type LocationChoice =
+  | { kind: 'saved'; placeId: 'home' | Uuid; name: string }
+  | { kind: 'new'; name: string }
+  | { kind: 'snapshot'; ref: LocationRef };
+
+export interface LocationFieldState {
+  choice: LocationChoice;
+  makeDefault: boolean;
+}
+
+export interface FormState {
+  time: TimeChoice;
+  location: LocationFieldState;
+  comment: string;
+}
+
+export function choiceFromRef(ref: LocationRef): LocationChoice {
+  return ref.placeId === null ? { kind: 'snapshot', ref } : { kind: 'saved', placeId: ref.placeId, name: ref.name };
+}
+
+export function initialFormState(defaultLocation: LocationRef): FormState {
+  return { time: { mode: 'now' }, location: { choice: choiceFromRef(defaultLocation), makeDefault: false }, comment: '' };
+}
+
+export function isDirty(state: FormState, initial: FormState): boolean {
+  return JSON.stringify(state) !== JSON.stringify(initial);
+}
+
+/** The client-side checks a parent can fix on the form. validateEntry stays the authority. */
+export function checkCommon(state: FormState, now: number): Issue[] {
+  const issues: Issue[] = [...checkTime('start', resolveTime(state.time), now)];
+  const c = state.location.choice;
+  if (c.kind === 'new') {
+    const n = normalizePlaceName(c.name);
+    if (c.name.length === 0) issues.push({ field: 'location', code: 'length' });
+    else if (n.length === 0 || !hasVisibleChar(n)) issues.push({ field: 'location', code: 'no-visible' });
+    else if (n.length > PLACE_NAME_MAX) issues.push({ field: 'location', code: 'length' });
+  }
+  if (normalizeComment(state.comment).length > COMMENT_MAX) issues.push({ field: 'comment', code: 'too-long' });
+  return issues;
+}
+
+/** A typed place becomes a saved place only here, at save time. */
+export async function resolveLocation(
+  choice: LocationChoice,
+  settings: Pick<SettingsRepository, 'findOrAddPlace'>,
+): Promise<LocationRef> {
+  switch (choice.kind) {
+    case 'saved':
+      return { placeId: choice.placeId, name: choice.name };
+    case 'snapshot':
+      return choice.ref;
+    case 'new': {
+      const { place } = await settings.findOrAddPlace(choice.name);
+      return { placeId: place.id, name: place.name };
+    }
+  }
+}
+
+export type DiaperType = 'wet' | 'dirty' | 'both';
+
+export function buildDiaperInput(type: DiaperType, state: FormState, location: LocationRef): NewEntryInput {
+  const start = resolveTime(state.time);
+  return {
+    kind: 'diaper',
+    details: { type },
+    ...(start !== undefined ? { start } : {}),
+    location,
+    comment: normalizeComment(state.comment),
+  };
+}

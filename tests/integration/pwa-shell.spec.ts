@@ -267,6 +267,20 @@ test('F-04.U5 the update banner shows on Home when a worker is waiting and never
   await expect(banner).toBeVisible();
 });
 
+test('F-04.U6 the update banner and nav bar stay hidden on the diaper form even with a dirty form (#6 form guard)', async ({ page, baseURL }) => {
+  await installAndSimulateUpdate(page, baseURL ?? '/');
+  const banner = page.locator('.banner');
+  await expect(banner).toBeVisible();
+  await page.getByRole('button', { name: 'Diaper' }).click();
+  await page.getByRole('button', { name: 'Add a comment' }).click();
+  await page.getByRole('textbox', { name: /comment/i }).fill('typed, unsaved');
+  await expect(banner).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  await page.waitForTimeout(500);
+  await expect(banner).toBeHidden();
+  await expect(page.getByRole('textbox', { name: /comment/i })).toHaveValue('typed, unsaved'); // no reload happened
+});
+
 test('F-04.U4 a running sleep timer survives an applied update with the same start', async ({ page, baseURL }) => {
   await page.goto(baseURL ?? '/');
   await controlled(page);

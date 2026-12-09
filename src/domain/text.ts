@@ -5,8 +5,8 @@
 
 const ZWJ = 0x200d; // zero-width joiner, kept in names (emoji sequences)
 
-// Bidi controls: LRM, RLM, LRE..RLO (U+202A-U+202E), LRI..PDI (U+2066-U+2069).
-const BIDI_CODES = new Set([0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]);
+// Bidi controls: ALM (U+061C), LRM, RLM, LRE..RLO (U+202A-U+202E), LRI..PDI (U+2066-U+2069).
+const BIDI_CODES = new Set([0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]);
 
 /** Lone UTF-16 surrogates become U+FFFD. Hand-written: no reliance on String.prototype.toWellFormed. */
 export function wellFormed(s: string): string {
@@ -45,7 +45,8 @@ export function normalizePlaceName(raw: string): string {
 
 /** True when `s` has at least one character a person can see. */
 export function hasVisibleChar(s: string): boolean {
-  return /[^\p{White_Space}\p{Cc}\p{Cf}\p{M}]/u.test(s);
+  // U+3164 and U+115F (Hangul fillers) and U+2800 (blank braille) render as blanks.
+  return /[^\p{White_Space}\p{Cc}\p{Cf}\p{M}ㅤᅟ⠀]/u.test(s);
 }
 
 /** What is stored as a comment. */
@@ -54,7 +55,11 @@ export function normalizeComment(raw: string): string {
     .normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (c) => (c === '\n' || c === '\t' ? c : ''))
-    .replace(/\p{Cf}/gu, (c) => (BIDI_CODES.has(c.codePointAt(0)!) ? '' : c))
+    .replace(/\p{Cf}/gu, (c) => {
+      const code = c.codePointAt(0)!;
+      // tag characters (U+E0000 block) can hide text, so they go too
+      return BIDI_CODES.has(code) || (code >= 0xe0000 && code <= 0xe007f) ? '' : c;
+    })
     .trim();
   return s.normalize('NFC');
 }

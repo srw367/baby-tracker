@@ -1,7 +1,7 @@
 # 0020. Quick log: choice buttons save, running entries save as you go, places are inline chips
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review (decision 92)
+- Status: accepted (PO confirmed 2026-12-09, decisions 99 and 101)
 - Requirements: N-01, N-03, F-03, F-01, F-02, F-04, F-15, F-16
 
 ## Context

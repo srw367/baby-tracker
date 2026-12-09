@@ -4,8 +4,10 @@ import { decideUpdate } from './update-policy';
 export type UpdateState = 'unsupported' | 'none' | 'ready' | 'applying';
 
 export interface FormGuard {
-  register(isDirty: () => boolean): () => void;
+  register(isDirty: () => boolean, confirmLeave?: (proceed: () => void) => void): () => void;
   anyDirty(): boolean;
+  /** Called before leaving a form route. A dirty form with confirmLeave is asked; false means "wait". */
+  guardLeave(proceed: () => void): boolean;
 }
 
 interface WorkerLike {

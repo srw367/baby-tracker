@@ -1,7 +1,7 @@
 # 0022. Temporary default location: one shared setting, name resolved at read time, guarded removal
 
 - Date: 2026-12-09
-- Status: accepted by the PM on 2026-12-09, pending PO review (decision 92)
+- Status: accepted (PO confirmed 2026-12-09, decisions 99 and 101)
 - Requirements: F-19, F-16, D-05, N-07
 
 ## Context

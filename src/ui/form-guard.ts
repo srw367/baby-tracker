@@ -1,13 +1,25 @@
-// Registry of open forms and their dirty state (design 10). The update client reads it.
+// Registry of open forms and their dirty state (design 4.7). The update client and the router read it.
 import type { FormGuard } from '../sw/client';
 
+interface Reg {
+  isDirty: () => boolean;
+  confirmLeave?: (proceed: () => void) => void;
+}
+
 export function createFormGuard(): FormGuard {
-  let checks: Array<() => boolean> = [];
+  let regs: Reg[] = [];
   return {
-    register(isDirty) {
-      checks = [...checks, isDirty];
-      return () => void (checks = checks.filter((c) => c !== isDirty));
+    register(isDirty, confirmLeave) {
+      const reg: Reg = { isDirty, confirmLeave };
+      regs = [...regs, reg];
+      return () => void (regs = regs.filter((r) => r !== reg));
     },
-    anyDirty: () => checks.some((c) => c()),
+    anyDirty: () => regs.some((r) => r.isDirty()),
+    guardLeave(proceed) {
+      const dirty = regs.find((r) => r.isDirty() && r.confirmLeave);
+      if (!dirty) return true;
+      dirty.confirmLeave!(proceed);
+      return false;
+    },
   };
 }

@@ -1,0 +1,148 @@
+// Location field (design 3.4, 8.2): saved places as one-tap chips, "+ New", and "until I clear it".
+// Place names reach the DOM only inside bdi elements or an input's value (ADR 0012, design 9).
+import { PLACE_NAME_MAX } from '../../domain/limits';
+import type { LocationRef } from '../../domain/types';
+import { normalizePlaceName } from '../../domain/text';
+import type { AppContext } from '../context';
+import { clear, h } from '../dom';
+import { choiceFromRef } from '../view/entry-form-vm';
+import type { LocationFieldState } from '../view/entry-form-vm';
+import { buildPlaceChips, matchPlace } from '../view/places-vm';
+
+export interface LocationField {
+  el: HTMLElement;
+  state(): LocationFieldState;
+  showError(message: string): void;
+  dispose(): void;
+}
+
+export function createLocationField(
+  ctx: Pick<AppContext, 'live' | 'settings'>,
+  o: { defaultLocation: LocationRef; initial: LocationFieldState; onChange(s: LocationFieldState): void },
+): LocationField {
+  let state = o.initial;
+  let places: unknown[] = [];
+  let adding = false;
+  const chips = h('div', { class: 'chips' });
+  const addRow = h('div', { class: 'chips add-place-row' });
+  addRow.hidden = true;
+  const addInput = h('input', {
+    type: 'text',
+    class: 'input',
+    'aria-label': 'New place',
+    maxlength: String(PLACE_NAME_MAX),
+    autocomplete: 'off',
+    enterkeyhint: 'done',
+  });
+  const useBtn = h('button', { type: 'button', class: 'btn' }, 'Use');
+  addRow.append(addInput, useBtn);
+  const defaultRow = h('label', { class: 'check-row' });
+  defaultRow.hidden = true;
+  const box = h('input', { type: 'checkbox' });
+  const boxText = h('span', {});
+  defaultRow.append(box, boxText);
+  const error = h('p', { class: 'field-error', role: 'alert' });
+  error.hidden = true;
+
+  const defaultRef = o.defaultLocation;
+  const sameAsDefault = (): boolean => {
+    const c = state.choice;
+    return c.kind === 'saved' && c.placeId === defaultRef.placeId;
+  };
+  const choiceRef = (): LocationRef | null => {
+    const c = state.choice;
+    if (c.kind === 'saved') return { placeId: c.placeId, name: c.name };
+    if (c.kind === 'snapshot') return c.ref;
+    return null;
+  };
+
+  const set = (next: LocationFieldState) => {
+    state = next;
+    paint();
+    o.onChange(state);
+  };
+  const choose = (ref: LocationRef) => {
+    adding = false;
+    set({ choice: choiceFromRef(ref), makeDefault: false });
+  };
+
+  const makeChip = (selected: boolean, ...kids: Array<Node | string>) => {
+    return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(selected) }, ...kids);
+  };
+
+  function paint(): void {
+    clear(chips);
+    const sel = choiceRef();
+    if (state.choice.kind === 'new') {
+      chips.append(makeChip(true, h('bdi', {}, normalizePlaceName(state.choice.name)), ' (new)'));
+    }
+    const list = buildPlaceChips({ places, selected: sel ?? defaultRef, defaultLocation: defaultRef });
+    for (const c of list) {
+      const selected = sel !== null && c.selected;
+      const b = makeChip(selected, h('bdi', {}, c.name));
+      b.addEventListener('click', () => choose({ placeId: c.placeId, name: c.name }));
+      chips.append(b);
+    }
+    const plus = h('button', { type: 'button', class: 'chip' }, '+ New'); // an action, not a toggle
+    plus.addEventListener('click', () => {
+      adding = true;
+      paint();
+      addInput.focus();
+    });
+    chips.append(plus);
+    addRow.hidden = !adding;
+
+    // A saved place that no longer exists can never become the temporary default (F-19.13).
+    const c = state.choice;
+    const removed =
+      c.kind === 'saved' && c.placeId !== 'home' && !places.some((p) => (p as { id?: unknown } | null)?.id === c.placeId);
+    const differs = !sameAsDefault() && !removed;
+    defaultRow.hidden = !differs;
+    if (differs) {
+      const toHome = state.choice.kind === 'saved' && state.choice.placeId === 'home';
+      boxText.textContent = toHome ? 'Go back to Home for new entries' : 'Use for all new entries until I clear it';
+      box.checked = state.makeDefault;
+    }
+  }
+
+  const useTyped = () => {
+    const name = addInput.value;
+    adding = false;
+    addInput.value = '';
+    if (name.trim() === '') {
+      paint();
+      return;
+    }
+    const match = matchPlace(places, name);
+    if (match) choose({ placeId: match.id, name: match.name });
+    else set({ choice: { kind: 'new', name }, makeDefault: false });
+  };
+  useBtn.addEventListener('click', useTyped);
+  addInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      useTyped();
+    }
+  });
+  box.addEventListener('change', () => set({ ...state, makeDefault: box.checked }));
+
+  const stop = ctx.live.watch(
+    () => ctx.settings.listPlaces(),
+    (v) => {
+      places = v;
+      paint();
+    },
+    () => {},
+  );
+  paint();
+
+  return {
+    el: h('div', { class: 'field', role: 'group', 'aria-label': 'Location' }, h('div', { class: 'field-label' }, 'Location'), chips, addRow, defaultRow, error),
+    state: () => state,
+    showError(message) {
+      error.textContent = message;
+      error.hidden = message === '';
+    },
+    dispose: stop,
+  };
+}

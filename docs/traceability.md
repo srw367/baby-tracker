@@ -791,4 +791,107 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S11 place names are <bdi>: a right-to-left name does not reorder the surrounding words | passing |
 | P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S12 a sentinel place name never appears in a console message or page error | passing |
 | F-19 | 1 | manual (system test) | F-19.M1 set a temporary default in the evening, force-quit, reopen next morning: banner still shown, new entry defaults to it | manual – iPhone system test |
-| F-16 | 1 | deferred to #6 (#24) | F-16.12 entry-form-vm applies the default location; F-16.22 client check agrees with the repository | deferred – #6 |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 an untouched form carries the default location that is shown (Home) | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 with a temporary default, the form starts on that place | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 saved: the ref is returned and findOrAddPlace is not called | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 new: findOrAddPlace is called exactly once with the typed name and its place is used | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 new with a case variant of a saved place uses the saved place (real repository: no second place) | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.12 snapshot: the stored ref comes back unchanged (a null id too) and nothing is written | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.5 the offsets are exactly 5, 15, 30 and 60 minutes | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.5 now resolves to undefined so the repository stamps now() (start omitted) | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.5 an offset chip tapped at T gives T - %i min | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.5 a picker choice gives its instant unchanged | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.6 NOW is 2027-01-15T22:00 in New York and 2027-01-15T21:00 in Chicago | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.6 round trip in both zones (minute precision) | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.6 DST gap: 02:30 on 14 Mar 2027 (does not exist) becomes 03:30 EDT = 07:30Z | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.6 DST overlap: 01:30 on 7 Nov 2027 resolves to the earlier (EDT) instant, 05:30Z | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.6 %j is not a picker value: null | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.7 now + 5 min is accepted, now + 5 min + 1 ms is a future issue on the field | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.7 an undefined time (now) is always fine; the field name is passed through | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.7 a past time is fine | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.9 now mode reads "Now · 10:00 PM" for NOW in New York | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.9 15 min chip reads "9:45 PM · 15 min ago" | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.9 the label adds CST when the zone offset differs from home (Chicago vs New York) | passing |
+| F-06 | 1 | `tests/unit/ui/time-vm.test.ts` | F-06.9 no abbreviation when the zone offset equals home | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.22 %s: client check and findOrAddPlace accept or reject together | passing |
+| F-16 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-16.22 issue codes: too long and empty are location/length, no visible char is location/no-visible | passing |
+| F-08 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-08.2 whitespace only becomes an empty comment in the entry input | passing |
+| F-08 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-08.2 the comment is trimmed and CRLF becomes LF | passing |
+| F-08 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-08.2 1000 characters pass; 1001 give comment/too-long | passing |
+| F-08 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-08.2 the cap is measured after normalising: 1000 chars plus 20 NULs pass, 1001 plus 20 do not | passing |
+| F-08 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-08.2 1500 spaces are fine (empty after normalising) | passing |
+| F-06 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-06.13 an untouched form is not dirty | passing |
+| F-06 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-06.13 a time chip makes it dirty | passing |
+| F-06 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-06.13 a different place, a new place, or the "until I clear it" box makes it dirty | passing |
+| F-06 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-06.13 a comment makes it dirty | passing |
+| F-06 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-06.13 going back to the initial values is clean again | passing |
+| F-03 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-03.3 %s builds { kind: diaper, details: { type } } with the common fields | passing |
+| F-03 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-03.3 time now omits start (the repository stamps now()) | passing |
+| F-03 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-03.3 a 15 min chip tapped at NOW sets start = NOW - 15 min | passing |
+| F-03 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-03.3 the built input is a valid diaper once the repository stamps it (user mode) | passing |
+| F-06 | 1 | `tests/unit/ui/entry-form-vm.test.ts` | F-06.7 a future time on the form is a start/future issue | passing |
+| F-06 | 1 | `tests/unit/ui/issue-text.test.ts` | F-06.14 %s/%s gives its sentence | passing |
+| F-06 | 1 | `tests/unit/ui/issue-text.test.ts` | F-06.14 amount out of range names the range in the unit in use | passing |
+| F-06 | 1 | `tests/unit/ui/issue-text.test.ts` | F-06.14 the not-normalized code reads as app text | passing |
+| F-06 | 1 | `tests/unit/ui/issue-text.test.ts` | F-06.14 an unknown code falls back | passing |
+| F-06 | 1 | `tests/unit/ui/form-guard.test.ts` | F-06.15 with no dirty form it returns true and asks nobody | passing |
+| F-06 | 1 | `tests/unit/ui/form-guard.test.ts` | F-06.15 with no form at all it returns true | passing |
+| F-06 | 1 | `tests/unit/ui/form-guard.test.ts` | F-06.15 with a dirty form it returns false and calls its confirmLeave once; its proceed runs the leave | passing |
+| F-06 | 1 | `tests/unit/ui/form-guard.test.ts` | F-06.15 after the form unregisters, guardLeave returns true again and anyDirty is false | passing |
+| F-06 | 1 | `tests/unit/ui/form-guard.test.ts` | F-06.15 isDirty is read at the time of the leave, not at registration | passing |
+| F-08 | 1 | `tests/unit/domain/text-24.test.ts` | F-08.6 U+061C is removed from a comment | passing |
+| F-08 | 1 | `tests/unit/domain/text-24.test.ts` | F-08.6 tag characters (U+E0000 block) are removed from a comment, so they cannot hide text | passing |
+| F-08 | 1 | `tests/unit/domain/text-24.test.ts` | F-08.6 a comment of only tag characters becomes empty | passing |
+| F-08 | 1 | `tests/unit/domain/text-24.test.ts` | F-08.6 ordinary text, line breaks and tabs are unchanged; the other bidi controls still go | passing |
+| F-08 | 1 | `tests/unit/domain/text-24.test.ts` | F-08.6 validateEntry in both modes rejects a stored comment with U+061C or a tag character | passing |
+| F-08 | 1 | `tests/unit/domain/text-24.test.ts` | F-08.6 the repository cleans a typed comment on create | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.23 normalizePlaceName removes U+061C and tag characters | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.24 hasVisibleChar is false for %s alone and in a run | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.24 a mix of the three is still not visible; one real letter makes it visible | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.24 existing rules still hold: letters and emoji visible; spaces, zero-width and a lone combining mark are not | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.24 validatePlace refuses such a name with no-visible, in both modes | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.24 findOrAddPlace, addPlace and renamePlace refuse a blank-looking name and write nothing | passing |
+| F-16 | 1 | `tests/unit/domain/text-24.test.ts` | F-16.24 a name that is blank-looking plus a letter is kept as typed | passing |
+| F-19 | 1 | `tests/unit/ui/temp-default.test.ts` | F-19.10 Clear then Undo restores the temporary default (place still exists) | passing |
+| F-19 | 1 | `tests/unit/ui/temp-default.test.ts` | F-19.10 Clear, remove the place, then Undo keeps Home (no default pointing at a removed place) | passing |
+| F-19 | 1 | `tests/unit/ui/temp-default.test.ts` | F-19.10 Undo after the place was removed leaves the stored setting as the cleared null, not the removed place | passing |
+| F-19 | 1 | `tests/unit/ui/temp-default.test.ts` | F-19.10 when the Undo write fails, a second toast with app text only (no place name) is shown | passing |
+| F-19 | 1 | `tests/unit/ui/temp-default.test.ts` | F-19.10 the failed Undo does not leave an unhandled rejection | passing |
+| F-03, N-03 | 1 | `tests/integration/diaper.spec.ts` | F-03.4 / N-03 Home > Diaper > Wet / Dirty / Both: two taps each; type, Home, empty comment, start within 1 s | passing |
+| F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.10 "-15 min" (1 tap) then Wet stores start = the chip tap time - 15 min | passing |
+| F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.10 chip %i min stores start = now - %i min | passing |
+| F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.11 "Other time" set to 3 h ago in the picker: stored start matches and startZone is the device zone | passing |
+| F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.12 a picker time 10 min in the future shows "That time is in the future." and saves nothing | passing |
+| F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.12 a picker time exactly 5 min ahead is accepted (tolerance) | passing |
+| F-08 | 1 | `tests/integration/diaper.spec.ts` | F-08.3 a comment is stored trimmed; the textarea has maxlength 1000 | passing |
+| F-08 | 1 | `tests/integration/diaper.spec.ts` | F-08.3 with no comment typed the stored comment is empty; whitespace only is also empty | passing |
+| F-16 | 1 | `tests/integration/diaper.spec.ts` | F-16.14 one tap on a saved place chip selects it (aria-pressed); the entry has its placeId and name | passing |
+| F-16 | 1 | `tests/integration/diaper.spec.ts` | F-16.15 "+ New" "Park" creates a place on save; next time "park" selects that place and adds none | passing |
+| F-16 | 1 | `tests/integration/diaper.spec.ts` | F-16.15 a cancelled form leaves no place behind | passing |
+| F-19 | 1 | `tests/integration/diaper.spec.ts` | F-19.8 a temporary default is the selected place on a new diaper; the entry is saved there (F-16 default applied) | passing |
+| F-19 | 1 | `tests/integration/diaper.spec.ts` | F-19.10 (#24 item 3) after the banner Clear, a new diaper gets Home, not the cleared place | passing |
+| F-19 | 1 | `tests/integration/diaper.spec.ts` | F-19.10 (#24 item 6) Clear, Remove that place, then Undo keeps Home | passing |
+| F-19 | 1 | `tests/integration/diaper.spec.ts` | F-19.12 "until I clear it" + Wet saves at that place, shows the banner on Home, and the next entry defaults to it | passing |
+| F-19 | 1 | `tests/integration/diaper.spec.ts` | F-19.12 without the box the default is not changed; a failed or unchecked save leaves no banner | passing |
+| F-03 | 1 | `tests/integration/diaper.spec.ts` | F-03.5 a double tap on Wet stores exactly one entry | passing |
+| F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.16 a dirty form + Back asks "Discard this entry?"; Keep editing stays; Discard leaves; history.back() is caught | passing |
+| F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.16 a time chip alone makes the form dirty (leaving asks); a saved form leaves without asking | passing |
+| F-04 | 1 | `tests/integration/diaper.spec.ts` | F-04.U6 the nav bar is absent on every log route; Home shows it again | passing |
+| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 every button, chip, input and textarea on the diaper form and its toast is at least 60 px tall; Wet/Dirty/Both and Home quick-log at least 72 | passing |
+| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 the "until I clear it" checkbox row is at least 60 px tall | passing |
+| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 a Wet/Dirty/Both button sits in the lower half of the screen (one-handed reach) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.8 the toast Edit opens the edit form; Wet to Dirty then Save updates the one entry, no duplicate | passing |
+| F-06 | 1 | `tests/integration/diaper-edit.spec.ts` | F-06.8 edit reads and writes the picker in the entry own zone (Chicago), not the device zone (New York); startZone is kept | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.1 on the edit screen every button, chip, input and textarea is at least 60 px tall | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on the diaper form (comment open, a place selected so the default row shows) | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on the edit form | passing |
+| N-01 | 1 | `tests/integration/diaper-edit.spec.ts` | N-01.2 dark scan on Settings | passing |
+| F-19 | 1 | `tests/integration/diaper-edit.spec.ts` | F-19.13 an edit of an entry whose place was removed does not offer "until I clear it" (hidden or disabled) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a deleted entry says it was deleted (control case) | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the id of an entry of another kind does not say "deleted" | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 a load error does not say "deleted" | passing |
+| F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.9 the wrong-kind message and the load-error message differ from each other | passing |
+| P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S10 a place named <b>x</b> and a comment <img src=x onerror=alert(1)> show as literal text; no element, no dialog | passing |
+| P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S11 every location chip name is a bdi element; a right-to-left place name does not reorder app text | passing |
+| P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S12 a sentinel place and comment never appear in a console message or page error, including on a validation error | passing |
+| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U6 the update banner and nav bar stay hidden on the diaper form even with a dirty form (#6 form guard) | passing |

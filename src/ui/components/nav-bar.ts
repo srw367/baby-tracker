@@ -14,6 +14,7 @@ export function createNavBar(): { el: HTMLElement; update(current: Route): void 
   return {
     el,
     update(current) {
+      el.hidden = current.name === 'log'; // log routes are forms: Back is the exit (design 4.4)
       for (const { i, a } of links) {
         if (i.route.name === current.name) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');

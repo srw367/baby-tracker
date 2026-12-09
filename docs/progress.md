@@ -45,6 +45,10 @@ task list; this file is the running status and the usage budget.
 | 2026-12-09 ~18:55 | ~15% | 15% | 38% | WebKit installed (PO). Local e2e: 15/17, U4/U5 fail on a controlled page → app bug; sw-engineer on #19 started (high) |
 | 2026-12-09 ~20:45 | 39% (resets 23:10) | 19% | 71% | PR #17 and #22 merged, app live. PO away; starting #5 (architect for the #5–#8 entry UI, high) |
 | 2026-12-09 ~21:10 | 56% (resets 23:10) | 22% | 76% | #5–#8 design done and security-reviewed (decisions 92–94); #5 tests written (62 unit defs, 7 e2e, failing as expected); sw-engineer on #5 started (medium) |
+| 2026-12-09 ~21:35 | 70% (resets 23:10) | 25% | 81% | #5 PASS (verifier, security), PR #25 merged. #6 tests written; sw-engineer on #6 started (medium), last agent before the reset |
+| 2026-12-09 ~21:45 | **75%** (resets 23:10) | 25% | 82% | #6 built (1130 unit pass; e2e 52/54, 2 test defects). Wind-down: one low-effort test fix only; #6 verifier and security review after the reset |
+| 2026-12-09 ~22:50 | 79% | 26% | 87% | #6 verifier run on expiring budget: FAIL (4 Sev 2 missing tests) → #26 |
+| 2026-12-09 ~23:15 | 0% (resets 04:10) | 27% | 89% | Window reset; test-engineer on #26 started (medium) |
 
 ## Status
 
@@ -80,7 +84,7 @@ Numbers are rows in `docs/decision-log.md`.
 
 ## Needs the PO on return (second away period, from ~20:45 UTC 2026-12-09)
 
-1. **Entry-logging design questions** (decision 92; details in `docs/design/entry-logging-ui.md` §12). Safe readings are applied, so nothing is blocked:
+1. ~~Entry-logging design questions~~ **Answered 2026-12-09 (99–102).** (decision 92; details in `docs/design/entry-logging-ui.md` §12). Safe readings are applied, so nothing is blocked:
    - Q1 "2 taps": starting a timer is the log; Repeat last bottle is 2 taps, a new bottle amount is 3. OK?
    - Q2 one-tap past times: chips for 5, 15, 30, 60 min ago. Right offsets?
    - Q3 night put-down rating: asked once right after night sleep starts (Skip allowed), not again at Stop. OK, or also ask at Stop if skipped?
