@@ -13,6 +13,7 @@ import {
   SETTLE_MAX_MINUTES,
 } from './limits';
 import { SCHEMA_VERSION } from './schema-version';
+import { hasVisibleChar, normalizeComment, normalizePlaceName } from './text';
 import type { Entry, PlaceRecord, UtcMs } from './types';
 
 export interface Issue {
@@ -55,14 +56,16 @@ function checkZone(issues: Issue[], field: string, v: unknown): void {
   if (typeof v !== 'string' || !isValidZone(v)) issues.push({ field, code: 'bad-zone' });
 }
 
-/** Trimmed text of 1..max chars. */
+/** A normalised place name (design 3.2): normalised, 1..max chars, one visible character. */
 function checkName(issues: Issue[], field: string, v: unknown, max: number): void {
   if (typeof v !== 'string') {
     issues.push({ field, code: 'not-string' });
-  } else if (v !== v.trim()) {
-    issues.push({ field, code: 'not-trimmed' });
+  } else if (v !== normalizePlaceName(v)) {
+    issues.push({ field, code: 'not-normalized' });
   } else if (v.length < 1 || v.length > max) {
     issues.push({ field, code: 'length' });
+  } else if (!hasVisibleChar(v)) {
+    issues.push({ field, code: 'no-visible' });
   }
 }
 
@@ -118,8 +121,8 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
   }
   if (typeof e.comment !== 'string') {
     issues.push({ field: 'comment', code: 'not-string' });
-  } else if (e.comment !== e.comment.trim()) {
-    issues.push({ field: 'comment', code: 'not-trimmed' });
+  } else if (e.comment !== normalizeComment(e.comment)) {
+    issues.push({ field: 'comment', code: 'not-normalized' });
   } else if (e.comment.length > COMMENT_MAX) {
     issues.push({ field: 'comment', code: 'too-long' });
   }

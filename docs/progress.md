@@ -43,6 +43,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-09 ~18:35 | 9% | 15% | 31% | #18 tests done (3 expected failures). First CI run: all green except e2e N-04.9 (false failure). Test-engineer fixing N-04.9 and sw-engineer on #18 code, in parallel |
 | 2026-12-09 ~18:45 | 13% | 15% | 35% | #18 fixes pushed; CI: N-04.9 now passes, U4/U5 fail. Re-verify FAIL (1 Sev 2) → #19; test-engineer on #19 started (high) |
 | 2026-12-09 ~18:55 | ~15% | 15% | 38% | WebKit installed (PO). Local e2e: 15/17, U4/U5 fail on a controlled page → app bug; sw-engineer on #19 started (high) |
+| 2026-12-09 ~20:45 | 39% (resets 23:10) | 19% | 71% | PR #17 and #22 merged, app live. PO away; starting #5 (architect for the #5–#8 entry UI, high) |
+| 2026-12-09 ~21:10 | 56% (resets 23:10) | 22% | 76% | #5–#8 design done and security-reviewed (decisions 92–94); #5 tests written (62 unit defs, 7 e2e, failing as expected); sw-engineer on #5 started (medium) |
 
 ## Status
 
@@ -54,7 +56,7 @@ task list; this file is the running status and the usage budget.
 
 ## Blocked / needs the product owner
 
-- The PO is back (2026-12-09 ~18:15 UTC) and has answered or approved every [PO review] decision (86). Nothing is blocked.
+- The PO is away again (from ~20:45 UTC, 2026-12-09) and asked the PM to continue, decide, and log. New PM decisions are marked **[PO review]**; anything that needs the PO is listed under "Needs the PO on return" below.
 - PR #17 merged; the app deploys from `main` to https://srw367.github.io/baby-tracker/.
 
 ## Questions for the PO on return
@@ -75,3 +77,14 @@ Numbers are rows in `docs/decision-log.md`.
 9. **Approved by the PO 2026-12-09 (86).** Privacy checks: bundle scan treats scheme-only fragments as leaks (45); deploy exactly the scanned build (46); exact allow-list for library doc links, first 2 from Dexie (50); hard-delete scan scoped to `src/db` and `src/repo` (60).
 10. **Approved by the PO 2026-12-09 (86).** CI: Node 26 pinned, actions on current majors (44); `configure-pages` dropped (47).
 11. ~~#4 design~~ **PO deferred to PM (83).** ADRs 0012–0018: no UI framework, hand-written service worker, updates only at cold start or "Reload", 100 kB gzip budget (52, 55).
+
+## Needs the PO on return (second away period, from ~20:45 UTC 2026-12-09)
+
+1. **Entry-logging design questions** (decision 92; details in `docs/design/entry-logging-ui.md` §12). Safe readings are applied, so nothing is blocked:
+   - Q1 "2 taps": starting a timer is the log; Repeat last bottle is 2 taps, a new bottle amount is 3. OK?
+   - Q2 one-tap past times: chips for 5, 15, 30, 60 min ago. Right offsets?
+   - Q3 night put-down rating: asked once right after night sleep starts (Skip allowed), not again at Stop. OK, or also ask at Stop if skipped?
+   - Q4 typed places are saved to your places list (not one-off). OK?
+   - Q5 the temporary default place can't be removed until the default is cleared. OK?
+   - Q7 quick-log buttons save immediately (no separate Save), unlike the wireframe. OK?
+   - (Q6 is a Phase 2 note, no answer needed.)

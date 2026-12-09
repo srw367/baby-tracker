@@ -3,12 +3,15 @@
 // dirty = 1, localSeq + 1, `rev` untouched, never a hard delete.
 import { DEFAULT_HOME_ZONE, PARENT_NAME_MAX, PLACE_NAME_MAX } from '../domain/limits';
 import type { IanaZone, LocationRef, PlaceRecord, SharedSettingRecord, Uuid } from '../domain/types';
+import { pickMatch, placeKey, usablePlaces } from '../domain/places';
+import { hasVisibleChar, normalizePlaceName } from '../domain/text';
 import { validatePlace } from '../domain/validate';
 import type { Issue } from '../domain/validate';
 import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
 import { isValidZone } from '../time/zones';
 import type { Deps } from './deps';
+import { parseTempLocation, readTempLocation, resolveDefaultLocation } from './locations';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 
 export interface SettingsRepository {
@@ -21,6 +24,8 @@ export interface SettingsRepository {
   setTempLocation(location: LocationRef | null): Promise<void>;
   getDefaultLocation(): Promise<LocationRef>;
   listPlaces(): Promise<PlaceRecord[]>;
+  /** A usable place with this name (case and space insensitive), or a new one. A match is not written. */
+  findOrAddPlace(name: string): Promise<{ place: PlaceRecord; created: boolean }>;
   addPlace(name: string): Promise<PlaceRecord>;
   renamePlace(id: PlaceRecord['id'], name: string): Promise<void>;
   removePlace(id: PlaceRecord['id']): Promise<void>;
@@ -42,10 +47,19 @@ function cleanName(field: string, name: unknown, max: number): string {
   return trimmed;
 }
 
+/** A normalised place name of 1..max visible chars, or a ValidationError on `field`. Never echoes the text. */
+function cleanPlaceName(field: string, name: unknown): string {
+  if (typeof name !== 'string') fail(field, 'not-string');
+  const clean = normalizePlaceName(name);
+  if (clean.length < 1 || clean.length > PLACE_NAME_MAX) fail(field, 'length');
+  if (!hasVisibleChar(clean)) fail(field, 'no-visible');
+  return clean;
+}
+
 function cleanLocation(loc: unknown): LocationRef {
   if (typeof loc !== 'object' || loc === null) fail('location', 'not-object');
   const { placeId, name } = loc as { placeId?: unknown; name?: unknown };
-  const clean = cleanName('location', name, PLACE_NAME_MAX);
+  const clean = cleanPlaceName('location', name);
   if (!(placeId === null || placeId === 'home' || (typeof placeId === 'string' && UUID_V4.test(placeId)))) {
     fail('location', 'bad-place-id');
   }
@@ -77,6 +91,22 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     else await db.places.put(place);
   }
 
+  function newPlace(name: string): PlaceRecord {
+    const t = deps.now();
+    return {
+      id: deps.uuid(),
+      name,
+      schemaVersion: SCHEMA_VERSION,
+      createdBy: deps.deviceId,
+      createdAt: t,
+      updatedAt: t,
+      rev: null,
+      deleted: 0,
+      dirty: 1,
+      localSeq: 1,
+    };
+  }
+
   return {
     async getDeviceId() {
       const rec = await db.deviceMeta.get('deviceId');
@@ -105,8 +135,7 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     },
 
     async getTempLocation() {
-      const rec = await db.sharedSettings.get('tempLocation');
-      return rec && rec.value !== null && rec.value !== undefined ? (rec.value as LocationRef) : null;
+      return readTempLocation(db);
     },
 
     async setTempLocation(location) {
@@ -114,45 +143,48 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     },
 
     async getDefaultLocation() {
-      const temp = await this.getTempLocation();
-      if (temp) return temp;
-      const home = await db.places.get('home');
-      return { placeId: 'home', name: home?.name ?? 'Home' };
+      return resolveDefaultLocation(db);
     },
 
     async listPlaces() {
-      const places = (await db.places.toArray()).filter((p) => p.deleted === 0);
+      const places = usablePlaces(await db.places.toArray());
       const rank = (p: PlaceRecord) => (p.id === 'home' ? 0 : 1);
       return places.sort(
         (a, b) => rank(a) - rank(b) || a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       );
     },
 
+    async findOrAddPlace(name) {
+      const clean = cleanPlaceName('name', name);
+      return db.transaction('rw', db.places, async () => {
+        const match = pickMatch(usablePlaces(await db.places.toArray()), clean);
+        if (match) return { place: match, created: false };
+        const place = newPlace(clean);
+        await writePlace(place, true);
+        return { place, created: true };
+      });
+    },
+
     async addPlace(name) {
-      const t = deps.now();
-      const clean = cleanName('name', name, PLACE_NAME_MAX);
-      const place: PlaceRecord = {
-        id: deps.uuid(),
-        name: clean,
-        schemaVersion: SCHEMA_VERSION,
-        createdBy: deps.deviceId,
-        createdAt: t,
-        updatedAt: t,
-        rev: null,
-        deleted: 0,
-        dirty: 1,
-        localSeq: 1,
-      };
-      await db.transaction('rw', db.places, () => writePlace(place, true));
-      return place;
+      const clean = cleanPlaceName('name', name);
+      return db.transaction('rw', db.places, async () => {
+        if (pickMatch(usablePlaces(await db.places.toArray()), clean)) fail('name', 'duplicate');
+        const place = newPlace(clean);
+        await writePlace(place, true);
+        return place;
+      });
     },
 
     async renamePlace(id, name) {
       const t = deps.now();
-      const clean = cleanName('name', name, PLACE_NAME_MAX);
+      const clean = cleanPlaceName('name', name);
       await db.transaction('rw', db.places, async () => {
         const rec = await db.places.get(id);
         if (!rec || rec.deleted === 1) throw new NotFoundError(`place ${id}`);
+        const key = placeKey(clean);
+        if (usablePlaces(await db.places.toArray()).some((p) => p.id !== id && placeKey(p.name) === key)) {
+          fail('name', 'duplicate');
+        }
         await writePlace({ ...rec, name: clean, updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 });
       });
     },
@@ -160,10 +192,12 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     async removePlace(id) {
       const t = deps.now();
       if (id === 'home') throw new ConflictError('The Home place cannot be removed');
-      await db.transaction('rw', db.places, async () => {
+      await db.transaction('rw', db.places, db.sharedSettings, async () => {
         const rec = await db.places.get(id);
         if (!rec) throw new NotFoundError(`place ${id}`);
         if (rec.deleted === 1) return;
+        const temp = parseTempLocation((await db.sharedSettings.get('tempLocation'))?.value);
+        if (temp?.placeId === id) throw new ConflictError('temp-default');
         await writePlace({ ...rec, deleted: 1, updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 });
       });
     },

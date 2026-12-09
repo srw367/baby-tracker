@@ -6,6 +6,8 @@
 // listByDay is a read (design 4.2): it takes the home zone from the caller and
 // writes nothing. Not built here (later issue): undoLast (#11). The write results
 // already carry the UndoToken it will use.
+import { normalizeComment as normalizeCommentText, normalizePlaceName } from '../domain/text';
+import { resolveDefaultLocation } from './locations';
 import type {
   BottleFeed,
   BreastSegment,
@@ -101,7 +103,7 @@ function toEntry(rec: EntryRecord): Entry {
 /** Rebuilds location to exactly { placeId, name } (design 2.2); unknown keys are dropped. */
 function normalizeLocation(loc: unknown): unknown {
   if (!isRec(loc)) return loc;
-  return { placeId: loc.placeId, name: typeof loc.name === 'string' ? loc.name.trim() : loc.name };
+  return { placeId: loc.placeId, name: typeof loc.name === 'string' ? normalizePlaceName(loc.name) : loc.name };
 }
 
 /** Rebuilds details to exactly the per-kind shape in design 2.2; unknown keys are dropped.
@@ -122,7 +124,7 @@ function cleanDetails(kind: unknown, d: unknown): unknown {
 }
 
 function normalizeComment(comment: unknown): unknown {
-  return typeof comment === 'string' ? comment.trim() : comment;
+  return typeof comment === 'string' ? normalizeCommentText(comment) : comment;
 }
 
 function fail(field: string, code: string): never {
@@ -176,12 +178,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
   const tx = <T>(fn: () => Promise<T>): Promise<T> =>
     db.transaction('rw', db.entries, db.places, db.sharedSettings, fn);
 
-  async function defaultLocation(): Promise<LocationRef> {
-    const temp = await db.sharedSettings.get('tempLocation');
-    if (temp && temp.value !== null && temp.value !== undefined) return temp.value as LocationRef;
-    const home = await db.places.get('home');
-    return { placeId: 'home', name: home?.name ?? 'Home' };
-  }
+  const defaultLocation = (): Promise<LocationRef> => resolveDefaultLocation(db);
 
   async function load(id: Uuid): Promise<EntryRecord> {
     const rec = await db.entries.get(id);

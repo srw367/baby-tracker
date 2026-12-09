@@ -10,12 +10,19 @@ export type Route =
   | { name: 'log'; kind: EntryKind; id?: Uuid }
   | { name: 'settings' };
 
+export interface ToastInput {
+  /** string = app text; { user } = user text, shown in its own bdi element. */
+  parts: Array<string | { user: string }>;
+  action?: { label: string; run(): void };
+}
+
 export interface AppContext {
   entries: EntryRepository;
   settings: SettingsRepository;
   live: { watch<T>(q: () => Promise<T>, onValue: (v: T) => void, onError: (e: unknown) => void): () => void };
   nav: { go(r: Route): void; back(): void; current(): Route };
   ticker: { onTick(cb: (now: UtcMs) => void): () => void };
+  toast: { show(t: ToastInput): void };
   forms: FormGuard;
   update: UpdateClient;
   now(): UtcMs;
