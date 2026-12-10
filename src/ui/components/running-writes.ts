@@ -26,6 +26,11 @@ export interface RunningWrites {
   mounted(): boolean;
   leave(): void;
   /**
+   * Stop's check (#40 item 1): true when an input write failed since the last call. The error that was shown where it
+   * failed is shown again (the Stop tap cleared it), and the memory is cleared, so the next Stop checks only newer writes.
+   */
+  takeInputFailure(): boolean;
+  /**
    * Queues `write` SYNCHRONOUSLY (call it straight from the event handler; do any async preparation inside `write`),
    * then routes a failure by the rules above. Never rejects.
    */
@@ -46,6 +51,8 @@ export function createRunningWrites(
   const queue = createWriteQueue();
   let mounted = true;
   let lateShown = false;
+  // Input writes that failed while mounted and that Stop has not looked at yet; each replays its own error display.
+  let inputFailures: Array<() => void> = [];
 
   const late = () => {
     if (lateShown) return;
@@ -65,15 +72,18 @@ export function createRunningWrites(
       opts.onStartChanged();
       return;
     }
+    const show = () => {
+      if (e instanceof ValidationError) (opts.onValidation ?? o.onValidation)(e);
+      else o.onOther(e);
+    };
     if (e instanceof ConflictError || e instanceof NotFoundError) {
+      // The screen switches to the edit form, which cannot show a field error: the parent's input is lost, so say so once.
+      if (opts.input) late();
       o.onConflict();
       return;
     }
-    if (e instanceof ValidationError) {
-      (opts.onValidation ?? o.onValidation)(e);
-      return;
-    }
-    o.onOther(e);
+    if (opts.input) inputFailures.push(show);
+    show();
   };
 
   return {
@@ -81,6 +91,12 @@ export function createRunningWrites(
     mounted: () => mounted,
     leave() {
       mounted = false;
+    },
+    takeInputFailure() {
+      const failures = inputFailures;
+      inputFailures = [];
+      for (const show of failures) show();
+      return failures.length > 0;
     },
     async run(write, opts = {}) {
       try {

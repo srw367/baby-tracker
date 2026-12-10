@@ -127,30 +127,33 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
 
     // ---- actions. Each handler queues its write synchronously.
     let switchBusy = false;
+    let busy = false; // a Stop is in flight
     switchBtn.addEventListener('click', () => {
-      if (switchBusy) return;
+      if (switchBusy || busy) return;
       switchBusy = true;
       switchBtn.disabled = true;
       frame.showError('');
       void writes.run(() => ctx.entries.switchSide(id)).then(() => {
         switchBusy = false;
-        switchBtn.disabled = false;
+        switchBtn.disabled = busy; // not while a Stop is in flight
       });
     });
 
-    let busy = false;
     const REFUSED = Symbol('refused');
     stopBtn.addEventListener('click', () => {
       if (busy) return;
       busy = true;
       stopBtn.disabled = true;
+      switchBtn.disabled = true; // a Switch queued behind the Stop would hit a stopped entry (#40 item 4)
       frame.showError('');
       ended.showError('');
       const flushed = flushAll(); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
           const results = await Promise.all(flushed);
-          if (results.some((r) => !r.ok)) return REFUSED; // never stop over lost input
+          // Never stop over lost input: this flush, and any input write since the last check (a blur's settle, a chip tap).
+          const lost = writes.takeInputFailure();
+          if (lost || results.some((r) => !r.ok)) return REFUSED;
           const at = resolveTime(endChoice);
           const issues = checkTime('end', at, ctx.now());
           if (at !== undefined && at < entry.start) issues.push({ field: 'end', code: 'before-start' });
@@ -172,6 +175,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
         if (!o.ok || o.value === REFUSED) {
           busy = false;
           stopBtn.disabled = false;
+          switchBtn.disabled = switchBusy;
           return;
         }
         const done = o.value as Entry;

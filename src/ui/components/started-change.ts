@@ -111,11 +111,18 @@ export function createStartedChange(
   });
   undo.addEventListener('click', () => {
     showRefused('');
+    // Captured in the handler (#40 item 3): Back can run dispose() before this write starts, and that clears the live
+    // values. The tap itself is the parent's decision, so it must still be applied or reported.
+    const tappedBaseline = baseline;
+    const tappedWritten = lastWritten;
     void o.writes.run(
       async () => {
-        // Read at run time: an earlier queued Change may have landed since the tap.
-        if (baseline === undefined || lastWritten === undefined) return;
-        const { entry } = await ctx.entries.update(o.id, { start: baseline }, { ifStart: lastWritten });
+        // Read at run time first: an earlier queued Change may have landed since the tap. After dispose() the values
+        // captured at the tap are used. ifStart always compares against the start this visit last wrote.
+        const from = baseline ?? tappedBaseline;
+        const expected = lastWritten ?? tappedWritten;
+        if (from === undefined || expected === undefined) return;
+        const { entry } = await ctx.entries.update(o.id, { start: from }, { ifStart: expected });
         start = entry.start;
         baseline = undefined;
         lastWritten = undefined;

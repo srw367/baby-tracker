@@ -23,6 +23,8 @@ export function createRatingField(o: {
   skipped: boolean; // true where a prompt would be out of place (edit form)
   onRate(r: Rating | null): void; // every tap, with the new value
   onSkip?(): void;
+  /** A tap is a choice, not a toggle: tapping the selected number selects it again (the second rating ask, F-15.15). */
+  choose?: boolean;
 }): RatingField {
   let type = o.type;
   let rating = o.rating;
@@ -36,7 +38,7 @@ export function createRatingField(o: {
       const b = h('button', { type: 'button', class: 'rating-btn', 'aria-pressed': String(rating === n) }, String(n));
       b.disabled = disabled;
       b.addEventListener('click', () => {
-        rating = tapRating(rating, n);
+        rating = o.choose ? n : tapRating(rating, n);
         o.onRate(rating);
         render();
       });

@@ -46,7 +46,13 @@ export function createRunningFields(
   };
   let savedLocation: LocationRef = o.location;
   let savedComment = o.comment;
+  // The choice last SAVED (set only after the write succeeded, so tapping the same chip again retries a failed one) and
+  // the choice queued but not finished (so a double tap is not queued twice).
   let lastLocationKey = JSON.stringify(initial.location);
+  let inFlightKey: string | undefined;
+  // The comment text whose write was queued last, whether or not it succeeded: leaving the screen does not queue it again
+  // (#40 item 2). Typing again makes the comment pending again.
+  let attemptedComment: string | undefined;
   let defaultApplied = false;
 
   const fail = (e: unknown) => {
@@ -58,7 +64,8 @@ export function createRunningFields(
 
   const flush = (): Promise<WriteOutcome<unknown>> | undefined => {
     const c = normalizeComment(fields.state().comment);
-    if (c === savedComment) return undefined;
+    if (c === savedComment || c === attemptedComment) return undefined;
+    attemptedComment = c; // marked when queued, not when it succeeds
     return o.writes.run(
       async () => {
         if (c === savedComment) return; // an earlier queued save (blur, then Back) already stored it
@@ -70,11 +77,18 @@ export function createRunningFields(
     );
   };
 
+  let commentSeen = o.comment;
   const onLocationChange = () => {
     const st = fields.state(); // what the parent tapped, captured now
+    if (st.comment !== commentSeen) {
+      // Typing in the comment (this callback is shared by every field): it is pending again, and the location is untouched.
+      commentSeen = st.comment;
+      attemptedComment = undefined;
+      return;
+    }
     const key = JSON.stringify(st.location);
-    if (key === lastLocationKey) return;
-    lastLocationKey = key;
+    if (key === lastLocationKey || key === inFlightKey) return;
+    inFlightKey = key;
     void o.writes.run(
       async () => {
         const loc = await resolveLocation(st.location.choice, ctx.settings);
@@ -86,9 +100,12 @@ export function createRunningFields(
           defaultApplied = true;
           await applyMakeDefault(ctx, st, loc);
         } else if (!st.location.makeDefault) defaultApplied = false;
+        lastLocationKey = key; // only now: a failed write is retried by the same chip
       },
       { input: true },
-    );
+    ).then(() => {
+      if (inFlightKey === key) inFlightKey = undefined;
+    });
   };
 
   const fields = createEntryFields(ctx, {

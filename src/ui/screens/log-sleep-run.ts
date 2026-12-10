@@ -276,7 +276,10 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       const outcome = writes.run(
         async () => {
           const results = await Promise.all(flushed);
-          if (results.some((r) => !r.ok)) return REFUSED; // a refused flush is shown where it failed; never stop over lost input
+          // Never stop over lost input: this flush, and any input write since the last check (a blur's settle, a type tap).
+          // A refusal is shown again where it failed.
+          const lost = writes.takeInputFailure();
+          if (lost || results.some((r) => !r.ok)) return REFUSED;
           const at = resolveTime(endChoice);
           const issues = checkSleepEnd(at, entry.start, ctx.now());
           if (issues.length > 0) {
