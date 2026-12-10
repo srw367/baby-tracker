@@ -1,7 +1,7 @@
 // Types of the UI frame that the feature screens (#6-#12) plug into (design 10).
 import type { DayKey, EntryKind, IanaZone, UtcMs, Uuid } from '../domain/types';
 import type { BackupRepository } from '../repo/backup';
-import type { EntryRepository } from '../repo/entries';
+import type { EntryRepository, UndoToken } from '../repo/entries';
 import type { SettingsRepository } from '../repo/settings';
 import type { FormGuard, UpdateClient } from '../sw/client';
 
@@ -19,6 +19,8 @@ export interface ToastInput {
   /** string = app text; { user } = user text, shown in its own bdi element. */
   parts: Array<string | { user: string }>;
   action?: { label: string; run(): void };
+  /** Adds an Undo button (8 s lifetime). Set by offerUndo only; it is bound to the token of the write (ADR 0028). */
+  undo?: () => void;
 }
 
 export interface AppContext {
@@ -26,11 +28,12 @@ export interface AppContext {
   settings: SettingsRepository;
   backup: BackupRepository;
   live: { watch<T>(q: () => Promise<T>, onValue: (v: T) => void, onError: (e: unknown) => void): () => void };
-  nav: { go(r: Route): void; back(): void; current(): Route };
+  /** `previous()` is the route shown before this one (null at the start); edit screens return there (#11). */
+  nav: { go(r: Route): void; back(): void; current(): Route; previous(): Route | null };
   ticker: { onTick(cb: (now: UtcMs) => void): () => void };
   toast: { show(t: ToastInput): void };
   /** Decision 100: asks the put-down rating once more for a night sleep that was just stopped without one. */
-  askRating(id: Uuid): void;
+  askRating(id: Uuid, joinUndo?: UndoToken): void;
   forms: FormGuard;
   update: UpdateClient;
   now(): UtcMs;
