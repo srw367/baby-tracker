@@ -1,8 +1,12 @@
 # Design: solids logging (Phase 1, issue #33)
 
 - Date: 2026-12-10
-- Status: proposed (ADR 0024 proposed)
+- Status: proposed (ADR 0024 proposed). Revised 2026-12-10 after the security
+  design review (PASS with conditions): newer-database guard #38 and backup
+  gate as merge prerequisites (§10), import rules (§8), damaged-record reads
+  (§6.7, §7.2), upgrade failure (§10), Phase 2 text rule (§9).
 - Issue: #33. Solids moved from Phase 3 to Phase 1 by PO decision 113.
+  Prerequisites before merge: #38 (deployed) and the backup gate (§10.1).
 - Requirements: F-01 (the solids part), F-18. Also touches F-05, F-06, F-07,
   F-08, F-11, F-13, F-16, F-19, S-13, D-03, D-05, D-09, D-10, N-01, N-03,
   N-07, N-09, P-09.
@@ -34,6 +38,7 @@ Requirement IDs appear in brackets on each design element.
 | 5 | Solids are a point in time (`end` always null, no timer), like bottles | §2.5, ADR 0023 | F-01, F-06 |
 | 6 | The entry screen is a form with Save (like the bottle form), not a 2-tap choice screen | §6, Q5 | N-03, ADR 0020 |
 | 7 | Data allows "not recorded" (null) for liking and amount; the Phase 1 form requires both | §2.2, Q2 | F-18 |
+| 8 | #33 merges only after #38 (old code refuses a newer database) is deployed and a verified JSON backup exists on the phone (decision 120) | ADR 0024, §10.1 | N-07, D-07, D-09, P-09 |
 
 ---
 
@@ -257,6 +262,9 @@ rejected (`details.method/bad-value`, existing F-01.3).
   `{ food, liking, reaction, amount, mixedWith }` with `amount` rebuilt to
   `{ value, unit }` (unknown keys dropped, as for bottles), applies
   `normalizeFoodName` to a string `food`, and fills omitted fields (§2.2).
+  On import (#12) only the key rebuild applies: `food` is kept as it is in the
+  file and nothing is filled, so an un-normalised or missing value is refused
+  by validation rather than repaired (§8.1).
 - `NewEntryInput` and `EntryPatch` accept `SolidsDetails` input (the omitted
   fields above may be left out). `update` replaces `details` whole and must
   match the entry's kind (existing F-07.2 rule). `kind` never changes: a
@@ -459,6 +467,15 @@ message includes the food name or any user text (entry-logging-ui §4.6).
   `update(id, { start?, details, location?, comment? })` with only changed
   fields (`details` whole). Toast "Solids updated". The edit form uses the
   same form rules as a new entry.
+- **Damaged record [P-09, D-09].** Before building the form, the edit screen
+  checks the loaded record with `validateEntry(record, 'import')` (structure
+  only, no clock rule), through the pure `isUsableSolids(record)` in
+  `solids-vm.ts`: kind `solids`, not deleted, no issues. If it fails (for
+  example `details` null, `amount: 'x'`, a liking that is HTML text, an
+  un-normalised food), the screen shows the existing load-error message with a
+  Home button (as for a damaged running feed, entry-logging-ui §11, F-04.23),
+  never the form, and never throws. `initialSolidsState` is only called with a
+  record that passed. The message names no field value (§12).
 - Delete and undo come with #11 and need nothing solids-specific:
   `softDelete` sets `deleted = 1` (never a hard delete); `undoLast` after a
   create soft-deletes, after an update writes the previous fields back, after
@@ -496,6 +513,12 @@ message includes the food name or any user text (entry-logging-ui §4.6).
 
   then the usual location, parent and local-time parts. Example: "Liked 4/5 ·
   Ate 3/5 · With formula".
+- `solidsSummary(details: unknown)` **never throws**: if its input does not
+  pass the §4 solids details rules (not an object, `amount: 'x'`, a liking
+  that is not 1–5, an unknown reaction, …) it returns `[]`. The row title then
+  shows "Solids" alone when `food` is not a valid name, and the food only as a
+  text node in a `<bdi>` when it is. If #11 lists such a record, its tap leads
+  to the load-error screen (§6.7).
 - Filter chips (wireframe: All, Feeds, Sleep, Diapers, Other): **Feeds**
   includes solids, because F-01 lists solids as a type of feed; Other does not.
 - Tap a row → `#/log/solids/<id>` (edit, §6.7).
@@ -508,16 +531,28 @@ message includes the food name or any user text (entry-logging-ui §4.6).
 
 - The envelope is unchanged (data-model §7.1); `schemaVersion` is 2. Solids
   entries appear in `entries` with `details` exactly as stored (§2.4).
-- Import of a v1 export into the v2 app: each record runs through the
-  migration chain (v1 → v2 sets `schemaVersion: 2`), then `validateEntry` in
-  import mode. A v1 export has no solids entries.
-- Import of a v2 export into an older (v1) app: refused by the version check
-  ("newer than this app"), never half-read. This is the reason for the
-  version bump (ADR 0024).
-- Import validates solids with the §4 rules, in import mode. An un-normalised
-  food name, an unknown reaction or mixed-with, a `scale` amount that is not a
-  whole number 1–5, or a volume out of range aborts the whole import with
-  nothing written (data-model §7.1).
+The import steps are fixed in data-model §7.1; #12 builds them. For solids:
+
+- **Version check first.** An envelope `schemaVersion` above the app's is
+  refused ("newer than this app") before any record is read, never
+  half-read; so a v2 export into a v1 app is refused. This is the reason for
+  the version bump (ADR 0024).
+- **Each record from its own version.** A record's `schemaVersion` must be a
+  whole number from 1 to the envelope's version, else the file is rejected;
+  the record is migrated from that version (v1 → v2 sets `schemaVersion: 2`).
+  A v1 export has no solids entries.
+- **Unknown keys are dropped (decision 32), not rejected.** Each record is
+  rebuilt from the fixed field list; solids `details` go through the same
+  `cleanDetails('solids', …)` as user writes (§5.1), which keeps exactly
+  `{ food, liking, reaction, amount, mixedWith }` and `amount` as
+  `{ value, unit }`. Then validation. This closes the earlier "drop or reject"
+  question; #12 implements it for every kind.
+- **Validation.** `validateEntry` in import mode with the §4 rules. An
+  un-normalised food name, an unknown reaction or mixed-with, a `scale` amount
+  that is not a whole number 1–5, or a volume out of range aborts the whole
+  import with nothing written. User text is never cleaned silently: the
+  cleaner does not normalise the food on import; an un-normalised name is
+  refused, and an omitted field is not filled with its default.
 
 ### 8.2 CSV (proposal for #12; #12 owns the final column list)
 
@@ -533,10 +568,15 @@ these columns; other kinds leave them empty:
 | `amount_unit` | `oz`, `ml`, `scale` or empty (shared with bottles) |
 | `mixed_with` | `nothing`, `formula`, `breast_milk`, `other` or empty |
 
-Values are the stored codes, not display text. `food` is free text: quote
-every cell, double inner quotes, and neutralise a cell starting with `=`,
-`+`, `-`, `@`, tab or CR (decision 79). Food names never contain line breaks
-or tabs (§4). CSV import is not required (D-09).
+Values are the stored codes, not display text. Quote every cell and double
+inner quotes. **Every user-text cell** — `food`, the location name and the
+comment, for every kind — is neutralised when it starts with `=`, `+`, `-`,
+`@`, tab or CR (decision 79), not only `food`. Food names never contain line
+breaks or tabs (§4); comments may, and quoting covers them.
+
+Deleted entries (tombstones): the CSV rule is decided in #12. Recommended:
+leave deleted entries out of the CSV (it is a reading copy; the JSON export
+is the backup and keeps tombstones, D-05). CSV import is not required (D-09).
 
 ---
 
@@ -546,6 +586,13 @@ or tabs (§4). CSV import is not required (D-09).
   keeps typed common columns and a JSON `details` column (ADR 0008), so solids
   need no new table or endpoint. The server validates `details` with the same
   rules as §4 (Pydantic model per kind).
+- **Server text rule.** The server must not re-normalise or compare food names
+  with Python's `unicodedata`: its Unicode version differs from the phone's
+  WebKit, so an NFC check could reject or change names the phone accepted. It
+  rejects only known-forbidden characters (controls, line breaks, bidi and
+  format characters other than ZWJ; length 1–80 counted in UTF-16 code units
+  as JavaScript counts it, not Python code points; a visible character) and
+  drops unknown keys (decision 32); the phone stays the place that normalises.
 - Conflicts: whole-entry, last write by server `rev` wins (D-04), as for every
   kind. Deletes are tombstones (D-05).
 - The server stores `schemaVersion` and runs the same migration chain; both
@@ -556,7 +603,7 @@ or tabs (§4). CSV import is not required (D-09).
 
 ---
 
-## 10. Schema version and migration [N-07, ADR 0010, ADR 0024]
+## 10. Schema version and migration [N-07, D-07, D-09, P-09, ADR 0010, ADR 0014, ADR 0024]
 
 - `SCHEMA_VERSION` 1 → 2 (`src/domain/schema-version.ts`).
 - Tables and indexes are unchanged; `db.version(2)` repeats the version 1
@@ -565,12 +612,45 @@ or tabs (§4). CSV import is not required (D-09).
 - `src/db/migrations/v002.ts`: `migrateV2(record, table)` returns a copy with
   `schemaVersion: 2` and every other field unchanged, for every table.
   `migrations/index.ts` registers it as `steps[2]`.
+- The upgrade assigns each migrated record to `ctx.value` inside `modify` (or
+  uses `bulkPut`); Dexie ignores the callback's return value, so returning the
+  record would write nothing (data-model §7.3).
 - The upgrade is not a user edit: `updatedAt`, `dirty` and `localSeq` stay as
-  they were, so nothing becomes "pending" because of it.
-- If the upgrade throws, Dexie aborts it and the data stays at version 1; the
-  boot error screen shows (ADR 0010). An older tab gets `versionchange`,
-  closes the database and reloads (data-model §4.3).
-- Details and tests: data-model §7.3.
+  they were, so nothing becomes "pending" because of it. Tombstones, running
+  timers, records that fail validation and unknown keys are kept byte-equal
+  apart from `schemaVersion`.
+- If the upgrade throws, Dexie aborts it: native version and raw records stay
+  at version 1. The boot error screen shows a new kind **`db-upgrade-failed`**
+  (not `unknown`; additive to `BootErrorKind`, pwa-shell §9.4). "Try again"
+  reloads and re-runs the same upgrade on the same data. Later, before any
+  non-identity migration: a raw IndexedDB dump on that screen.
+- Upgrade time with about 5,000 records is measured in WebKit against the 4 s
+  boot watchdog (ADR 0017) in N-07.11.
+- An older tab gets `versionchange`, closes the database and reloads
+  (data-model §4.3).
+- Details: data-model §7.3.
+
+### 10.1 Merge prerequisites
+
+#33 does not merge to `main` until both hold:
+
+1. **#38 deployed: old code refuses a newer database.** Dexie 4.4.7 does not:
+   it catches the version error and reopens at the installed version when the
+   stores are compatible (they are), so a version 1 build would silently open
+   and write to a version 2 database. #38 adds the guard in `openDb` (after
+   `db.open()`, before `seed()`: if `db.backendDB().version / 10 >
+   SCHEMA_VERSION`, close and throw `VersionError` → existing `db-too-new`
+   screen, nothing written; data-model §7.3.1) and ships in a version 1 build
+   first. Its test is N-07.9.
+2. **Backup gate (decision 120).** The version 2 update is applied
+   automatically at boot (`decideUpdate`, ADR 0014), and the upgrade then
+   runs on the real data, so the export must come first:
+   1. #12 export/import is deployed;
+   2. the PO has taken a JSON export on the phone with that build and saved
+      it under **On My iPhone** (not iCloud Drive, Mail or AirDrop; P-09);
+   3. that file passes #12's dry-run validation (parse, migrate, validate, no
+      writes);
+   4. the PO confirms in the issue.
 
 ---
 
@@ -592,7 +672,10 @@ src/ui/view/home-vm.ts      QUICK + Solids
 src/ui/view/solids-vm.ts (new, pure)
                             SolidsFormState, initialSolidsState, solidsVolumeInput,
                             checkSolids, buildSolidsInput, buildSolidsPatch,
-                            solidsSummary, LIKING_LABELS, AMOUNT_LABELS
+                            solidsSummary, isUsableSolids, LIKING_LABELS, AMOUNT_LABELS
+src/ui/boot-error.ts        BootErrorKind + 'db-upgrade-failed'; classifyBootError maps
+                            Dexie's upgrade error to it; its text (§10)
+(#38, before this issue)    src/db/open.ts: newer-database guard (§10.1)
 src/ui/view/issue-text.ts   new codes (§6.5); ctx.kind
 src/ui/screens/log.ts       dispatch kind 'solids'
 src/ui/screens/log-solids.ts (new)  new and edit form
@@ -618,7 +701,10 @@ export interface SolidsFormState {
 export function initialSolidsState(i: { units: 'us' | 'metric'; last?: SolidsEntry; editing?: SolidsEntry }): SolidsFormState;
 export function checkSolids(s: SolidsFormState): Issue[];
 export function buildSolidsInput(s: SolidsFormState, form: FormState, location: LocationRef): NewEntryInput;
-export function solidsSummary(d: SolidsDetails): string[];   // app text only; the food is not in it
+export function solidsSummary(d: unknown): string[];         // app text only; the food is not in it;
+                                                             // [] for any input failing the §4 rules; never throws
+export function isUsableSolids(record: unknown): record is SolidsEntry;  // kind solids, not deleted,
+                                                             // validateEntry(import) clean; never throws
 
 // src/domain/foods.ts (pure)
 export function foodKey(name: string): string;               // normalizeFoodName → NFKC → lower case
@@ -654,14 +740,26 @@ export function pickRecentFoods(records: unknown[], limit: number): string[];
   on-screen form line or `console` output (P-09.S12 rule).
 - **Defensive reads.** `recentFoods` skips records that fail validation and
   reads at most 200 records, returning at most 8 names, so a tampered or very
-  large store cannot break or slow the form.
-- **Import.** Runs the migration chain and then `validateEntry` in import
-  mode; any invalid solids record aborts the whole import. Recommendation for
-  #12, for every kind: pass imported `details` through the same per-kind
-  cleaner as user writes (drop unknown keys) or reject unknown keys, so an
-  import cannot store extra fields. The importer never rewrites user text
-  silently: an un-normalised food name is refused, not cleaned.
-- **CSV.** Quoting and formula neutralisation for `food` (§8.2).
+  large store cannot break or slow the form. The edit screen validates the
+  loaded record and shows the load-error message if it fails (§6.7);
+  `solidsSummary` returns `[]` for anything that does not fit and never
+  throws (§7.2).
+- **Import (decided).** Envelope newer than the app → refused before any
+  record is read; each record migrated from its own `schemaVersion` (whole
+  number 1..envelope version, else the file is rejected); record rebuilt from
+  the fixed field list with `details` through the per-kind cleaner, so
+  unknown keys are **dropped** (decision 32); then `validateEntry` in import
+  mode; any invalid record aborts the whole import (§8.1, data-model §7.1,
+  #12). The importer never rewrites user text silently: an un-normalised food
+  name is refused, not cleaned.
+- **Old code, new data.** Dexie 4.4.7 lets a version 1 build open a version 2
+  database; the `openDb` guard from #38 refuses it before any write (§10.1).
+- **Backup before the first real migration.** #33 merges only after a
+  verified JSON export is kept under On My iPhone (§10.1, decision 120).
+- **CSV.** Quoting, and formula neutralisation for every user-text cell
+  (food, location name, comment); tombstones in CSV decided in #12 (§8.2).
+- **Phase 2 server.** No re-normalising with Python `unicodedata`; reject
+  only known-forbidden characters, drop unknown keys (§9).
 - **Privacy.** Food names and reactions are personal health-adjacent data.
   They stay on the phone (and the Pi in Phase 2), appear only in exports the
   parents make, and exports are never committed (`.gitignore`). Test fixtures
@@ -733,11 +831,25 @@ Levels as in entry-logging-ui §10: **V** = Vitest (Node, fake-indexeddb, fake
 | N-07.5 | V | `migrateV2` on an entry, a place and a shared setting returns the same record with `schemaVersion: 2` and every other field equal (including `updatedAt`, `dirty`, `localSeq`), and does not mutate its input |
 | N-07.6 | V | Opening the frozen v1 database at v2: the existing N-07.2 suite passes with `SCHEMA_VERSION = 2`; in addition `countPending()` and every record's `dirty`, `localSeq` and `updatedAt` are unchanged by the upgrade |
 | N-07.7 | V | The frozen v2 fixtures exist (`tests/fixtures/schema/v2.ts`, `exports/v2-sample.json` with solids entries of both amount types and a solids tombstone) and the v2 sample passes `validateEntry` in import mode |
+| N-07.8 | V | A failing step rolls back: a frozen v1 database, with `migrateV2` mocked (`vi.mock`) to throw on one record, opened with `openDb()` rejects and is classified `db-upgrade-failed`; the native version is still 10 and every raw record in `entries`, `places`, `sharedSettings` and `deviceMeta` deep-equals the record before the attempt; a second attempt with the mock still in place fails the same way and changes nothing |
+| N-07.10 | V | The upgrade keeps everything but the version: a frozen v1 database holding a tombstone, a running sleep and a running breast feed, a record that fails `validateEntry`, and records with unknown top-level, `details` and `location` keys, opened at v2: each raw record equals its v1 original except `schemaVersion: 2` (compared after removing only that key); `count()` per table and `countPending()` are unchanged; the running timers are still listed by `listRunning()` |
+| N-07.11 | P | Raw reads after the real upgrade in WebKit: seed a v1 database with the frozen v1 schema via `page.evaluate`, load the v2 app, then read IndexedDB directly (not through Dexie or the repository): every record in `entries`, `places` and `sharedSettings` has `schemaVersion: 2` (catches a `modify` that returns instead of assigning `ctx.value`); every `deviceMeta` record deep-equals its seeded value. With about 5,000 synthetic entries the upgrade time (open start to Home ready, logged) stays under 2 s, half the 4 s boot watchdog |
 | D-09.6 | V (with #12) | JSON export includes solids entries with `details` exactly as stored; export → wipe → import deep-equals; importing the v1 sample into v2 gives `schemaVersion: 2` on every record |
 | D-09.7 | V (with #12) | Import aborts with nothing written for a solids record with an un-normalised food name, reaction `'x'`, a scale value 2.5, or a volume of 0 |
-| D-09.8 | V (with #12) | CSV: a solids row fills `food`, `liking`, `reaction`, `amount_value`, `amount_unit`, `mixed_with` with stored codes; a food `=1+1` is neutralised; a food with a quote is escaped |
+| D-09.8 | V (with #12) | CSV: a solids row fills `food`, `liking`, `reaction`, `amount_value`, `amount_unit`, `mixed_with` with stored codes; a food, a location name and a comment starting with `=`, `+`, `-`, `@`, tab or CR are each neutralised; a food with a quote is escaped |
 | P-09.S15 | V | A `ValidationError` from a solids write, its on-screen message and any `console` output contain field and code only, never the food name |
 | P-09.S16 | Inspection | No food lookup: the new files contain no URL, `fetch`, `XMLHttpRequest` or bundled food list; the existing P-09 scans pass |
+| P-09.S17 | P (and V for the pure parts) | Tampered solids records written with raw IndexedDB: `details: null`; `amount: 'x'`; `liking: '<img src=x onerror=alert(1)>'`; a food with an RTL override character (U+202E) that was never normalised; and a food `<b>x</b><img src=x onerror=alert(1)>` that is otherwise a valid name. For each invalid record: `#/log/solids/<id>` shows the load-error message with a Home button (not the form) and the recent-food chips skip it. The valid HTML-text food is shown as text in its chip and edit form. In every case: no `img` or `b` element is created anywhere, no uncaught error or unhandled rejection (page `pageerror` listener empty). V: `isUsableSolids` is false and `solidsSummary` returns `[]` for each invalid record, without throwing |
+
+Cases in other issues, listed so the IDs are not reused:
+
+- **#38:** N-07.9 (the `openDb` newer-database guard: a v1 build opening a
+  database at a higher native version rejects with `VersionError` →
+  `db-too-new`, and nothing is written).
+- **#12:** P-09.S18, P-09.S19, D-09.9, D-09.10 (importer and CSV cases from
+  the same review, for the §8 rules: unknown keys dropped, each record
+  migrated from its own version, envelope refused before reading, dry run,
+  CSV neutralisation). #12's design defines them.
 
 ---
 
@@ -759,6 +871,9 @@ updates, not behaviour changes:
   `['feed', 'sleep', 'diaper']`; it becomes `['feed', 'sleep', 'diaper', 'solids']`.
 - `tests/unit/db/migrations.test.ts` already runs from version 1 to
   `SCHEMA_VERSION`, so it now exercises v1 → v2 for real (N-07.6).
+- The boot-error test (N-04.6, `classifyBootError`) gains one case: Dexie's
+  upgrade error maps to `db-upgrade-failed`; an unknown error still maps to
+  `unknown`.
 - Traceability: F-01 rows that say "no solids" stay valid (solids are not a
   feed method).
 
@@ -774,6 +889,8 @@ updates, not behaviour changes:
 - A Home "last solids" card, if the PO asks (§7.1).
 - Renaming or merging food spellings, if the chips show too many variants.
 - Phase 2: server validation of solids `details` (§9).
+- Before any non-identity migration: a raw IndexedDB dump on the
+  `db-upgrade-failed` screen (§10).
 
 ---
 

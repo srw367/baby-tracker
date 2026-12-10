@@ -5,7 +5,10 @@
   (section 11). Main change: a breast feed is one entry with side segments.
   Revised 2026-12-10 for solids (#33, PO decision 113; proposed, ADR 0024):
   new kind `solids`, `SCHEMA_VERSION` 2 with an identity migration (§2.2,
-  §2.4, §4.1, §5.1–5.3, §6.2, §7.3).
+  §2.4, §4.1, §5.1–5.3, §6.2, §7.3). Revised again 2026-12-10 after the
+  security design review of #33: newer-database guard in `openDb` (#38,
+  §4.3, §7.3.1), backup gate (§7.3.2), `ctx.value` rule, upgrade-failure
+  boot error, import rules per record (§7.1).
 - Scope: entry shapes for diaper, feed (breast, bottle), sleep and solids;
   time representation; IndexedDB storage via Dexie; settings storage; schema
   versioning; repository API; tooling and folder layout.
@@ -463,7 +466,8 @@ const V1_STORES = {
 db.version(1).stores(V1_STORES);
 db.version(2).stores(V1_STORES)          // indexes unchanged
   .upgrade(tx => /* every entries, places, sharedSettings record →
-                    migrateRecord(record, table, 1); see §7.3 */);
+                    migrateRecord(record, table, 1), assigned to ctx.value;
+                    see §7.3 */);
 ```
 
 Only indexed fields appear in the store strings; all other fields are stored
@@ -517,7 +521,9 @@ export function openDb(opts?: {
 }): Promise<AppDb>;
 ```
 
-On open: Dexie runs any pending upgrades; seed `deviceId`, place `home` and
+On open: Dexie runs any pending upgrades; refuse a database newer than this
+code (native version guard, #38, §7.3: close and throw `VersionError` before
+anything is written); seed `deviceId`, place `home` and
 `homeZone` if missing (in one transaction, idempotent); call
 `navigator.storage.persist()` once when available and store the result in
 `deviceMeta.persisted` [D-07]. (Proposed in `pwa-shell.md` §9.3: an additive
@@ -885,6 +891,8 @@ entry survives an immediate app close [D-01, D-07].
   through it; the importer runs the same chain on older exports.
 - All released versions stay declared in `src/db/schema.ts`.
 - Import refuses an export whose `schemaVersion` is greater than the app's.
+- The app refuses to open a database whose native version is greater than its
+  own (guard in `openDb`, #38, §7.3); Dexie alone does not refuse it.
 
 ### 7.1 Export envelope (JSON) [D-09]
 
@@ -901,12 +909,32 @@ interface ExportFile {
 }
 ```
 
-Import: parse → check `format` and version → migrate each record to current →
-validate each in `'import'` mode → in one transaction insert every record whose
-`id`/`key` is not already present, with `dirty = 1`, `localSeq = 1`; existing
-ids are kept unchanged and counted as skipped. Any invalid record aborts the
-whole import with nothing written. (CSV export columns are designed in the
-export task; CSV import is not required by D-09.)
+Import (#12 owns the code; these rules are fixed here):
+
+1. Parse; check `format`.
+2. Envelope version: `schemaVersion` must be a whole number from 1 to
+   `SCHEMA_VERSION`. A larger one is refused ("newer than this app") **before
+   any record is read**; anything else that is not a whole number ≥ 1 is
+   refused as a damaged file.
+3. Per record: its own `schemaVersion` must be a whole number from 1 to the
+   envelope's version, else the whole file is rejected. The record is migrated
+   from **its own** version (`migrateRecord(record, table, record.schemaVersion)`),
+   not from the envelope's, so a file that mixes versions migrates each record
+   correctly.
+4. Rebuild each record from the fixed field list of its table (§2.2, §2.5);
+   `details` go through the same per-kind cleaner as user writes and
+   `location` is rebuilt to `{ placeId, name }`. Unknown keys are dropped,
+   never stored (decision 32). User text is not rewritten: an un-normalised
+   name or food fails step 5.
+5. Validate each in `'import'` mode.
+6. In one transaction insert every record whose `id`/`key` is not already
+   present, with `dirty = 1`, `localSeq = 1`; existing ids are kept unchanged
+   and counted as skipped.
+
+Any refused or invalid record aborts the whole import with nothing written.
+Steps 1–5 with no writes are the dry run (#12) used to check a backup file.
+(CSV export columns are designed in the export task; CSV import is not
+required by D-09.)
 
 ### 7.2 What a v1→v2 migration test looks like (illustration only)
 
@@ -952,26 +980,91 @@ Dexie upgrade (`db.version(2)`, §4.1): in the upgrade transaction, for each of
 `migrateRecord(record, table, 1)`. `deviceMeta` has no `schemaVersion` and is
 not touched.
 
-Rules:
+How the record is replaced matters: inside
+`tx.table(t).toCollection().modify((value, ctx) => …)` the migrated record
+**must be assigned to `ctx.value`** (or the table rewritten with `bulkPut`
+after reading it in the same transaction). Dexie ignores the return value of
+a `modify` callback, so `modify(v => migrateRecord(v, t, 1))` silently writes
+nothing. N-07.11 reads the raw records to catch this.
+
+#### 7.3.1 Prerequisite: old code refuses a newer database (#38)
+
+Dexie does **not** stop old code from opening a newer database. Dexie 4.4.7
+opens without forcing a version; when the browser raises a version error and
+the installed stores are compatible with the declared ones (true here: version
+2 keeps the version 1 stores), it reopens at the installed version. A version
+1 build would therefore open a version 2 database silently, read solids
+records it does not know, seed and write version 1 records into it.
+
+The guard, in `openDb` (`src/db/open.ts`), after `await db.open()` and before
+`seed()`, `persist()` or any other write:
+
+```ts
+if (db.backendDB().version / 10 > SCHEMA_VERSION) {   // Dexie's native version is 10 × its version
+  db.close();
+  throw new Dexie.VersionError('Database is newer than this app');   // no data in the message
+}
+```
+
+`classifyBootError` already maps `VersionError` to `db-too-new`
+(`pwa-shell.md` §9.4), so the existing screen shows ("This copy of the app is
+older than your data; reload to update", plus `update.check()`). Nothing is
+written. Test N-07.9 belongs to #38.
+
+Order: #38 ships first, in a version 1 build deployed to Pages and loaded on
+the phone, **before #33 merges**. Then every copy that can ever meet a version
+2 database already has the guard. Builds from before #38 do not; the "never
+roll back a deploy that raised `SCHEMA_VERSION`" rule (ADR 0014) stays.
+
+#### 7.3.2 Prerequisite: a verified backup (decision 120)
+
+The upgrade runs on the parents' real data the first time the version 2 app
+opens, and updates apply by themselves at a cold start (`decideUpdate`,
+ADR 0014). So #33 does not merge to `main` until the backup gate in
+`solids.md` §10 is met (#12 deployed; a JSON export taken on the phone, kept
+under On My iPhone; the file passes #12's dry run; PO confirms).
+
+#### 7.3.3 Rules
 
 - Not a user edit: `updatedAt`, `dirty` and `localSeq` are kept exactly, so the
   upgrade adds no pending changes (`countPending()` unchanged) and, in Phase 2,
   pushes nothing.
-- Tombstones and running timers migrate like any record (still deleted, still
-  running).
-- All or nothing: if any record throws (for example a stored value that is not
-  an object), Dexie aborts the upgrade and the data stays at version 1; the
-  boot error screen shows. Nothing is deleted.
+- Every record is kept as stored except `schemaVersion`: tombstones (still
+  deleted), running timers (still running), records that fail validation, and
+  unknown keys are all left byte-equal apart from `schemaVersion`. The upgrade
+  never validates, cleans or drops anything (N-07.10).
+- All or nothing: if any step throws, Dexie aborts the upgrade transaction;
+  the native version stays 10 and every raw record is unchanged (N-07.8).
+  Nothing is deleted.
+- Upgrade failure has its own boot error kind, **`db-upgrade-failed`** (not
+  `unknown`): `classifyBootError` maps Dexie's upgrade error (the name
+  Dexie 4.4.7 actually raises, `UpgradeError` with the step's error as inner;
+  pinned by a test) to it. Text: the data is safe and unchanged, the app needs
+  a fix. "Try again" reloads, which re-runs the **same** upgrade on the same
+  data; a deterministic failure fails again, which is expected and harmless.
+  The screen shows no data and offers no delete (pwa-shell §9.4). This is an
+  additive change to `BootErrorKind` in #33.
+- Later (not for this identity step): before any **non-identity** migration
+  ships, the `db-upgrade-failed` screen gains a raw IndexedDB dump (read-only
+  export of the stored records as they are), so the parents can keep their
+  data even when the new code cannot open it.
+- Time: the upgrade runs inside `openDb`, which boot races against the 4 s
+  watchdog (ADR 0017). Measure it in WebKit with about 5,000 synthetic records
+  (N-07.11); it must stay well under the watchdog (fail above 2 s). If the
+  watchdog ever fires during an upgrade, the screen says `db-timeout` while
+  the transaction may still commit; a reload then opens at version 2 normally.
 - Another open tab with the version 1 app gets `versionchange`, closes the
-  database and reloads (§4.3). An app older than the stored data gets Dexie's
-  version error and the existing "db too new" path (update check).
-- Import: a version 1 export runs the same step; a version 2 export into a
-  version 1 app is refused.
+  database and reloads (§4.3). An app older than the stored data is refused by
+  the #38 guard (§7.3.1) and shows `db-too-new`.
+- Import: a version 1 export runs the same step from each record's own
+  version (§7.1); a version 2 export into a version 1 app is refused at the
+  envelope check.
 - Fixtures: keep `tests/fixtures/schema/v1.ts` and `exports/v1-sample.json`
   frozen; add `schema/v2.ts` and `exports/v2-sample.json` (synthetic, with
   solids entries of both amount types and a solids tombstone).
 
-Tests: N-07.5 to N-07.7 in `docs/design/solids.md` §13. The existing §10
+Tests: N-07.5 to N-07.8, N-07.10 and N-07.11 in `docs/design/solids.md` §13;
+N-07.9 (the §7.3.1 guard) in #38. The existing §10
 N-07.1/N-07.2 tests, which run from version 1 to `SCHEMA_VERSION`, now
 exercise this step for real.
 

@@ -2,7 +2,10 @@
 
 - Date: 2026-12-10
 - Status: proposed
-- Requirements: F-01, F-18, F-05, S-02, S-13, S-17, N-07, D-04, D-09
+- Requirements: F-01, F-18, F-05, S-02, S-13, S-17, N-07, D-04, D-07, D-09,
+  P-09
+- Revised: 2026-12-10 after the security design review of #33 (newer-database
+  guard #38, backup gate decision 120, import and upgrade rules)
 
 ## Context
 
@@ -70,8 +73,9 @@ i. Keep version 1: the new kind is additive and old records stay valid. But
    confusing "unknown kind" error, and peers could not tell which shapes the
    other understands.
 ii. Bump to 2 with an identity migration (only `schemaVersion` changes). An
-   older app refuses a version 2 export cleanly ("newer than this app"),
-   ADR 0010's rule is followed, and the migration chain gets its first real,
+   older app refuses a version 2 export cleanly ("newer than this app"; a
+   version 2 *database* needs the #38 guard, see Consequences), ADR 0010's
+   rule is followed, and the migration chain gets its first real,
    low-risk run. Cost: every record is rewritten once on upgrade, and tests
    and fixtures that hard-code version 1 change.
 
@@ -110,11 +114,38 @@ A solids entry is a point in time (`end` null, never running), like a bottle
   upgrade through `migrations/v002.ts`, which only sets `schemaVersion`. The
   upgrade leaves `updatedAt`, `dirty` and `localSeq` alone. New frozen
   fixtures `tests/fixtures/schema/v2.ts` and `exports/v2-sample.json`.
-- The upgrade runs on the parents' real data the first time the new app
-  opens. It is all-or-nothing (Dexie aborts on any error) and only stamps the
-  version; there is no export (#12) yet to take a backup first.
+- The upgrade must assign each migrated record to `ctx.value` in Dexie's
+  `modify` (or use `bulkPut`); Dexie ignores a `modify` callback's return
+  value. It keeps every record byte-equal apart from `schemaVersion`
+  (tombstones, running timers, invalid records, unknown keys).
+- An older app does **not** refuse a version 2 database by itself: Dexie 4.4.7
+  catches the version error and reopens at the installed version when the
+  stores are compatible, which they are here. So a guard in `openDb` (after
+  `db.open()`, before `seed()`: native version / 10 > `SCHEMA_VERSION` → close
+  and throw `VersionError` → `db-too-new` screen, nothing written) is a
+  prerequisite. It ships in a version 1 build first as **#38**, before #33
+  merges (`data-model-and-storage.md` §7.3.1).
+- **Backup gate (decision 120).** The upgrade runs on the parents' real data
+  the first time the version 2 app opens, and the update is applied
+  automatically at boot (`decideUpdate`, ADR 0014), so the export must come
+  first. #33 does not merge to `main` until:
+  (a) #12 export/import is deployed;
+  (b) the PO has taken a JSON export on the phone with that build and saved it
+  under On My iPhone (not iCloud Drive, Mail or AirDrop, P-09);
+  (c) that file passes #12's dry-run validation (parse, migrate, validate, no
+  writes); and the PO confirms.
+- The upgrade is all-or-nothing (Dexie aborts on any error; the data stays at
+  version 1). A failure shows a new boot error kind `db-upgrade-failed`; "Try
+  again" re-runs the same upgrade. Before any non-identity migration, that
+  screen gains a raw IndexedDB dump (later). Upgrade time is measured in
+  WebKit with about 5,000 records against the 4 s boot watchdog.
+- Import of an export runs the same step from each record's own version,
+  drops unknown keys (decision 32) and refuses a file newer than the app
+  before reading any record (#12).
 - Phase 2: one more `kind` in the entries stream; the server validates solids
-  `details` with the same rules and stores `schemaVersion`.
+  `details` with the same rules and stores `schemaVersion`. It does not
+  re-normalise text with Python's `unicodedata` (a different Unicode version);
+  it rejects only known-forbidden characters and drops unknown keys.
 - Food spellings are not merged; chips show the newest spelling per key, and
   S-17 groups by the key. A foods table can still be added later if renaming
   is needed.
