@@ -416,14 +416,7 @@ test('N-01.1 the "until I clear it" checkbox row is at least 60 px tall', async 
   expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(60);
 });
 
-test('N-01.1 a Wet/Dirty/Both button sits in the lower half of the screen (one-handed reach)', async ({ page, baseURL }) => {
-  await open(page, baseURL, '#/log/diaper');
-  const vh = page.viewportSize()!.height;
-  for (const t of ['Wet', 'Dirty', 'Both'] as const) {
-    const box = (await type(page, t).boundingBox())!;
-    expect(box.y + box.height / 2, t).toBeGreaterThan(vh / 2);
-  }
-});
+// The #6 "lower half" reach check was replaced by N-01.8 (top-third rule and fit without scrolling) in tests/integration/layout.spec.ts (#34).
 
 test('P-09.S10 a place named <b>x</b> and a comment <img src=x onerror=alert(1)> show as literal text; no element, no dialog', async ({ page, baseURL }) => {
   const dialogs: string[] = [];

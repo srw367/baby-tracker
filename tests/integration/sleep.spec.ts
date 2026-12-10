@@ -1355,15 +1355,7 @@ test('N-01.3 the second-ask card (decision 100): all five rating buttons are at 
   }
 });
 
-test('N-01.3 Nap and Night sit in the lower half of the screen (one-handed reach)', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await open(page, baseURL, '#/log/sleep');
-  const vh = page.viewportSize()!.height;
-  for (const name of ['Nap', 'Night'] as const) {
-    const box = (await btn(page, name).boundingBox())!;
-    expect(box.y + box.height / 2, name).toBeGreaterThan(vh / 2);
-  }
-});
+// The #8 "lower half" reach check was replaced by N-01.8 (top-third rule and fit without scrolling) in tests/integration/layout.spec.ts (#34).
 
 test('N-01.3 the five rating buttons are each at least 60 x 60 px and sit in one row', async ({ page, context, baseURL }) => {
   await fixClock(context);

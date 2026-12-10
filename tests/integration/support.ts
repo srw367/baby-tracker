@@ -1,0 +1,375 @@
+// Shared helpers for the #34 / #35 Playwright specs (layout.spec.ts, running-writes.spec.ts). Not a spec file.
+// Stored data is read and seeded with the raw IndexedDB API (no test hooks in the app). Synthetic data only.
+import { expect } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
+
+// 2027-01-16T03:00Z = 10:00 PM EST on 15 Jan 2027 (hand-calculated)
+export const T = Date.parse('2027-01-16T03:00:00Z');
+export const MIN = 60_000;
+export const HOUR = 60 * MIN;
+export const STORE_DB = 'baby-tracker';
+export const NY = 'America/New_York';
+export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+export const SLEEP_URL = new RegExp(`#/log/sleep/${UUID}$`);
+export const FEED_URL = new RegExp(`#/log/feed/${UUID}$`);
+
+export const ID_SLEEP = '88888888-8888-4888-8888-888888888888';
+export const ID_FEED = '77777777-7777-4777-8777-777777777777';
+export const ID_BOTTLE = '55555555-5555-4555-8555-555555555555';
+export const ID_DIAPER = '44444444-4444-4444-8444-444444444444';
+export const ID_STOPPED_SLEEP = '66666666-6666-4666-8666-666666666666';
+export const ID_STOPPED_FEED = '33333333-3333-4333-8333-333333333333';
+
+export async function open(page: Page, baseURL: string | undefined, hash = '') {
+  await page.goto((baseURL ?? '/') + hash);
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+}
+/** Fixed clock for the whole context: Date.now() is `t` until setNow moves it. Timers keep running in real time. */
+export async function fixClock(context: BrowserContext, t: number = T) {
+  await context.clock.install({ time: new Date(t) });
+  await context.clock.setFixedTime(new Date(t));
+}
+export const setNow = (context: BrowserContext, t: number) => context.clock.setFixedTime(new Date(t));
+
+export async function getAll<R = Record<string, unknown>>(page: Page, store: string): Promise<R[]> {
+  return page.evaluate(
+    ([db, s]) =>
+      new Promise<R[]>((resolve, reject) => {
+        const req = indexedDB.open(db as string);
+        req.onerror = () => reject(new Error('open failed'));
+        req.onsuccess = () => {
+          const g = req.result.transaction(s as string, 'readonly').objectStore(s as string).getAll();
+          g.onsuccess = () => {
+            req.result.close();
+            resolve(g.result as R[]);
+          };
+        };
+      }),
+    [STORE_DB, store],
+  );
+}
+export async function putRaw(page: Page, store: string, rec: Record<string, unknown>) {
+  await page.evaluate(
+    ([db, s, r]) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(db as string);
+        req.onerror = () => reject(new Error('open failed'));
+        req.onsuccess = () => {
+          const tx = req.result.transaction(s as string, 'readwrite');
+          tx.objectStore(s as string).put(r as object);
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(new Error('write failed'));
+        };
+      }),
+    [STORE_DB, store, rec] as [string, string, Record<string, unknown>],
+  );
+}
+
+export interface Stored {
+  id: string;
+  kind: string;
+  details: Record<string, unknown>;
+  start: number;
+  startZone: string;
+  end: number | null;
+  endZone: string | null;
+  running: number;
+  comment: string;
+  location: { placeId: string | null; name: string };
+  deleted: number;
+  localSeq: number;
+  updatedAt: number;
+}
+export interface Seg {
+  side: 'left' | 'right';
+  start: number;
+  startZone: string;
+  end: number | null;
+  endZone: string | null;
+}
+export const allEntries = async (page: Page) => getAll<Stored>(page, 'entries');
+export const entryOf = async (page: Page, id: string) => (await allEntries(page)).find((e) => e.id === id)!;
+export const ofKind = async (page: Page, kind: string) => (await allEntries(page)).filter((e) => e.kind === kind && e.deleted === 0);
+export const segsOf = (e: Stored) => (e.details as { segments: Seg[] }).segments;
+export const sleepDetails = (e: Stored) => e.details as { type: string; rating: number | null; settleMinutes: number | null };
+
+async function deviceId(page: Page): Promise<string> {
+  const meta = (await getAll<{ key: string; value: string }>(page, 'deviceMeta')).find((x) => x.key === 'deviceId');
+  return meta!.value;
+}
+async function base(page: Page, id: string, kind: string, start: number, over: Record<string, unknown>) {
+  return putRaw(page, 'entries', {
+    id,
+    kind,
+    schemaVersion: 1,
+    createdBy: await deviceId(page),
+    createdAt: start,
+    updatedAt: start,
+    rev: null,
+    deleted: 0,
+    start,
+    startZone: NY,
+    end: null,
+    endZone: null,
+    running: 0,
+    location: { placeId: 'home', name: 'Home' },
+    comment: '',
+    dirty: 1,
+    localSeq: 1,
+    ...over,
+  });
+}
+/** A sleep written straight to the store (the app is not told). Running when `end` is omitted. */
+export async function seedSleep(
+  page: Page,
+  o: { id?: string; start: number; end?: number | null; type?: 'nap' | 'night'; rating?: number | null; settle?: number | null; startZone?: string; comment?: string; location?: { placeId: string | null; name: string } },
+) {
+  const end = o.end ?? null;
+  await base(page, o.id ?? ID_SLEEP, 'sleep', o.start, {
+    startZone: o.startZone ?? NY,
+    end,
+    endZone: end === null ? null : (o.startZone ?? NY),
+    running: end === null ? 1 : 0,
+    details: { type: o.type ?? 'night', rating: o.rating ?? null, settleMinutes: o.settle ?? null },
+    ...(o.comment !== undefined ? { comment: o.comment } : {}),
+    ...(o.location ? { location: o.location } : {}),
+  });
+}
+/** A running (open) or stopped (end given) breast feed on one side. */
+export async function seedBreast(page: Page, o: { id?: string; start: number; end?: number | null; side?: 'left' | 'right'; comment?: string; location?: { placeId: string | null; name: string } }) {
+  const end = o.end ?? null;
+  await base(page, o.id ?? ID_FEED, 'feed', o.start, {
+    end,
+    endZone: end === null ? null : NY,
+    running: end === null ? 1 : 0,
+    details: { method: 'breast', segments: [{ side: o.side ?? 'left', start: o.start, startZone: NY, end, endZone: end === null ? null : NY }] },
+    ...(o.comment !== undefined ? { comment: o.comment } : {}),
+    ...(o.location ? { location: o.location } : {}),
+  });
+}
+export async function seedBottle(page: Page, o: { id?: string; start: number; oz?: number; milk?: 'formula' | 'breast_milk' }) {
+  await base(page, o.id ?? ID_BOTTLE, 'feed', o.start, { details: { method: 'bottle', milk: o.milk ?? 'formula', amount: { value: o.oz ?? 4, unit: 'oz' } } });
+}
+export async function seedDiaper(page: Page, o: { id?: string; start: number; type?: 'wet' | 'dirty' | 'both' }) {
+  await base(page, o.id ?? ID_DIAPER, 'diaper', o.start, { details: { type: o.type ?? 'wet' } });
+}
+/** Adds a saved place through Settings (the supported route), then goes to `hash`. */
+export async function addPlaces(page: Page, baseURL: string | undefined, hash: string, ...names: string[]) {
+  await open(page, baseURL, '#/settings');
+  for (const n of names) {
+    await page.getByRole('textbox', { name: /add place/i }).fill(n);
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.locator('main bdi', { hasText: n }).first()).toBeVisible();
+  }
+  await goTo(page, hash);
+}
+
+export const goTo = (page: Page, hash: string) => page.evaluate((h) => (location.hash = h), hash);
+export const main = (page: Page) => page.locator('main');
+export const btn = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
+export const group = (page: Page, name: string | RegExp) => main(page).getByRole('group', { name, exact: typeof name === 'string' });
+export const toast = (page: Page) => page.getByRole('status');
+export const timers = (page: Page) => page.locator('section[aria-label="Running timers"]');
+export const saveBtn = (page: Page) => btn(page, 'Save');
+export const stopBtn = (page: Page) => main(page).getByRole('button', { name: /^Stop/ });
+export const backBtn = (page: Page) => page.getByRole('button', { name: /back/i });
+export const changeBtn = (page: Page) => btn(page, 'Change');
+export const undoBtn = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
+export const startedChip = (page: Page, label: RegExp) => group(page, 'Started').getByRole('button', { name: label });
+export const CHIP_15 = /^[-−]15 min/;
+export const CHIP_30 = /^[-−]30 min/;
+export const ratingGroup = (page: Page) => page.getByRole('group', { name: 'Put-down rating' });
+export const ratingBtn = (page: Page, n: number) => ratingGroup(page).getByRole('button', { name: new RegExp(`^${n}(\\b|$)`) });
+export const skipBtn = (page: Page) => page.getByRole('button', { name: 'Skip', exact: true });
+export const settleBox = (page: Page) => page.getByRole('textbox', { name: /time to put down/i });
+export const commentBox = (page: Page) => page.getByRole('textbox', { name: /comment/i });
+export const addCommentBtn = (page: Page) => page.getByRole('button', { name: 'Add a comment' });
+export const sleepType = (page: Page, name: 'Nap' | 'Night') => group(page, 'Sleep type').getByRole('button', { name, exact: true });
+export const optionalGroup = (page: Page) => main(page).locator('.optional-group');
+export const LATE_TOAST = "A change to the running timer wasn't saved.";
+export const UNDO_REFUSED = 'The start was changed on another screen, so Undo was not applied.';
+export const AFTER_FIRST_SWITCH = 'The start must be before the first side switch.';
+export const COULDNT_LOAD = "Couldn't load this entry. Try again.";
+
+/** Opens the "Add a comment" box if it is closed, then returns the textbox. */
+export async function openComment(page: Page) {
+  await expect(addCommentBtn(page).or(commentBox(page))).toBeVisible(); // the screen has finished mounting
+  if (await addCommentBtn(page).isVisible()) await addCommentBtn(page).click();
+  await expect(commentBox(page)).toBeVisible();
+  return commentBox(page);
+}
+
+export type Step =
+  | { act: 'click'; el: Locator }
+  /** Sets the value and dispatches `input`, as typing does. `focus` (default true) focuses the field first. */
+  | { act: 'type'; el: Locator; value: string; focus?: boolean }
+  /** window `pagehide` (the page is going away). */
+  | { act: 'pagehide' }
+  /** document `visibilitychange` with `document.visibilityState` forced to "hidden". */
+  | { act: 'hidden' };
+/**
+ * Runs DOM actions synchronously in ONE browser task (no await between them), after optionally starting a raw
+ * IndexedDB read-modify-write on one entry FIRST. The raw transaction is created before the first action, so it is
+ * ordered ahead of any transaction the app opens in response (IndexedDB runs overlapping read-write transactions in
+ * creation order). Raw writes do not notify the app's live queries, so the screen does not see them.
+ */
+export async function inOneTask(
+  page: Page,
+  steps: Step[],
+  raw?: { id: string; set?: Record<string, unknown>; details?: Record<string, unknown> },
+) {
+  const handles = [];
+  for (const s of steps) handles.push('el' in s ? await s.el.elementHandle({ timeout: 10_000 }) : null);
+  const spec = steps.map((s) => ({ act: s.act, value: s.act === 'type' ? s.value : '', focus: s.act === 'type' ? s.focus !== false : false }));
+  await page.evaluate(
+    async ({ spec, handles, raw, db }) => {
+      let rawDone: Promise<void> | undefined;
+      if (raw) {
+        const dbh = await new Promise<IDBDatabase>((res, rej) => {
+          const r = indexedDB.open(db);
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(new Error('open failed'));
+        });
+        rawDone = new Promise<void>((resolve, reject) => {
+          const tx = dbh.transaction('entries', 'readwrite');
+          const st = tx.objectStore('entries');
+          const g = st.get(raw.id);
+          g.onsuccess = () => {
+            const rec = g.result as Record<string, unknown> & { details?: Record<string, unknown> };
+            const next: Record<string, unknown> = { ...rec, ...(raw.set ?? {}) };
+            if (raw.details) next.details = { ...(rec.details ?? {}), ...raw.details };
+            st.put(next);
+          };
+          tx.oncomplete = () => {
+            dbh.close();
+            resolve();
+          };
+          tx.onerror = () => reject(new Error('raw write failed'));
+        });
+      }
+      spec.forEach((s, i) => {
+        const el = handles[i] as HTMLElement | null;
+        if (s.act === 'click') el!.click();
+        else if (s.act === 'type') {
+          const input = el as HTMLInputElement | HTMLTextAreaElement;
+          if (s.focus) input.focus();
+          input.value = s.value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (s.act === 'pagehide') window.dispatchEvent(new Event('pagehide'));
+        else {
+          Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+          Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+      });
+      if (rawDone) await rawDone;
+    },
+    { spec, handles, raw, db: STORE_DB },
+  );
+}
+/** Read-modify-write of one stored entry through the raw API (the app is not told). Top-level fields only. */
+export async function patchRaw(page: Page, id: string, set: Record<string, unknown>, details?: Record<string, unknown>) {
+  await page.evaluate(
+    ([db, key, p, d]) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(db as string);
+        req.onerror = () => reject(new Error('open failed'));
+        req.onsuccess = () => {
+          const tx = req.result.transaction('entries', 'readwrite');
+          const st = tx.objectStore('entries');
+          const g = st.get(key as string);
+          g.onsuccess = () => {
+            const rec = g.result as Record<string, unknown> & { details?: Record<string, unknown> };
+            const next: Record<string, unknown> = { ...rec, ...(p as object) };
+            if (d) next.details = { ...(rec.details ?? {}), ...(d as object) };
+            st.put(next);
+          };
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(new Error('write failed'));
+        };
+      }),
+    [STORE_DB, id, set, details ?? null] as [string, string, Record<string, unknown>, Record<string, unknown> | null],
+  );
+}
+/** Removes one stored entry through the raw API (the app is not told): stands in for a record that is simply gone. */
+export async function deleteRaw(page: Page, id: string) {
+  await page.evaluate(
+    ([db, key]) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(db as string);
+        req.onerror = () => reject(new Error('open failed'));
+        req.onsuccess = () => {
+          const tx = req.result.transaction('entries', 'readwrite');
+          tx.objectStore('entries').delete(key as string);
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(new Error('delete failed'));
+        };
+      }),
+    [STORE_DB, id],
+  );
+}
+
+// ---------------------------------------------------------------- geometry and order helpers
+
+export const lum = (rgb: string) => {
+  const [r, g, b] = (rgb.match(/[\d.]+/g) ?? ['0', '0', '0']).slice(0, 3).map((v) => {
+    const c = Number(v) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** The N-02.3 luminance checks used by every dark-mode scan in the suite. */
+export async function darkScan(page: Page) {
+  expect(lum(await page.evaluate(() => getComputedStyle(document.body).backgroundColor))).toBe(0);
+  const rows = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of Array.from(document.body.querySelectorAll('*'))) {
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      out.push(`${el.tagName}|${cs.color}|${cs.backgroundColor}`);
+    }
+    return out;
+  });
+  expect(rows.length).toBeGreaterThan(10);
+  for (const row of rows) {
+    const [tag, color, bgc] = row.split('|') as [string, string, string];
+    expect(lum(color), `${tag} text ${color}`).toBeLessThanOrEqual(0.4);
+    if (!/rgba\(.*,\s*0\)$/.test(bgc)) expect(lum(bgc), `${tag} background ${bgc}`).toBeLessThanOrEqual(0.012);
+  }
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+export async function boxOf(loc: Locator, label: string): Promise<Box> {
+  await expect(loc.first(), `${label} must be visible`).toBeVisible();
+  const b = await loc.first().boundingBox();
+  if (!b) throw new Error(`${label} has no box`);
+  return b;
+}
+/** True when `a` comes before `b` in document order. */
+export async function domBefore(a: Locator, b: Locator): Promise<boolean> {
+  const ha = await a.first().elementHandle({ timeout: 10_000 });
+  const hb = await b.first().elementHandle({ timeout: 10_000 });
+  return ha!.evaluate((x, y) => !!(x.compareDocumentPosition(y as Node) & Node.DOCUMENT_POSITION_FOLLOWING), hb);
+}
+/** `a` is before `b` both in the DOM and on the screen (smaller top). */
+export async function expectBefore(a: Locator, an: string, b: Locator, bn: string) {
+  const ba = await boxOf(a, an);
+  const bb = await boxOf(b, bn);
+  expect(await domBefore(a, b), `${an} must come before ${bn} in the DOM`).toBe(true);
+  expect(ba.y, `${an} (top ${ba.y}) must be above ${bn} (top ${bb.y})`).toBeLessThan(bb.y);
+}
