@@ -44,7 +44,7 @@ export const logSleep: Screen = (root, ctx) => {
     const actions = h('div', { class: 'actions' });
     const bar = h('div', { class: 'confirm-bar' });
     bar.hidden = true;
-    frame.body.append(runningBox, fields.el, bar, actions);
+    frame.body.append(runningBox, ...(fields.timeEl ? [fields.timeEl] : []), bar, actions, fields.optionalEl);
     root.append(frame.el);
 
     let busy = false;
@@ -163,7 +163,7 @@ export const logSleep: Screen = (root, ctx) => {
       if (!running) {
         for (const type of ['nap', 'night'] as const) add(TYPE_TEXT[type], 'btn btn-primary btn-action', () => void start(type));
       }
-      add('Past sleep…', 'btn btn-action', () => ctx.nav.go({ name: 'log', kind: 'sleep', variant: 'past' }));
+      add('Past sleep…', 'btn', () => ctx.nav.go({ name: 'log', kind: 'sleep', variant: 'past' }));
       actions.replaceChildren(...buttons);
     };
 

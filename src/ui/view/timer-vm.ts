@@ -22,7 +22,12 @@ export const sideText = (s: Side): string => SIDE_TEXT[s];
 /** A running, not deleted entry that passes validateEntry (structure only). A tampered or damaged record is not a timer:
  *  no screen draws it, so it cannot crash one (#30, F-04.23). */
 export function isUsableTimer(e: Entry | undefined): e is Entry {
-  return e !== undefined && e !== null && e.running === 1 && e.deleted === 0 && validateEntry(e, { now: 0, mode: 'import' }).length === 0;
+  if (e === undefined || e === null || e.running !== 1 || e.deleted !== 0) return false;
+  try {
+    return validateEntry(e, { now: 0, mode: 'import' }).length === 0;
+  } catch {
+    return false; // a record validateEntry cannot even read is not a timer
+  }
 }
 
 /** Time on one side: closed segments plus the open one up to `now`, each clamped at 0. */

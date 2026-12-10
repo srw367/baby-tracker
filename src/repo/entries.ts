@@ -75,7 +75,13 @@ export interface WriteResult {
 
 export interface EntryRepository {
   create(input: NewEntryInput): Promise<WriteResult>;
-  update(id: Uuid, patch: EntryPatch): Promise<WriteResult>;
+  /** `opts.ifStart` makes the write compare-and-set on the stored start (#35, ADR 0026). */
+  update(id: Uuid, patch: EntryPatch, opts?: { ifStart?: UtcMs }): Promise<WriteResult>;
+  /** Patches only the given sleep detail fields, merged with the stored details inside the transaction (#35). */
+  updateSleepDetails(
+    id: Uuid,
+    part: Partial<{ type: SleepEntry['details']['type']; rating: SleepEntry['details']['rating']; settleMinutes: number | null }>,
+  ): Promise<WriteResult>;
   softDelete(id: Uuid): Promise<WriteResult>;
   restore(id: Uuid): Promise<WriteResult>;
   startSleep(details: SleepEntry['details'], input?: TimerInput): Promise<WriteResult>;
@@ -293,11 +299,18 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       });
     },
 
-    async update(id, patch) {
+    async update(id, patch, opts) {
       const t = deps.now();
       return tx(async () => {
+        // Rule 1 (#35): an own `ifStart` key is tested with `in`, never for truthiness.
+        const guarded = isRec(opts) && 'ifStart' in opts;
+        const ifStart = guarded ? (opts as Rec).ifStart : undefined;
+        if (guarded && !Number.isSafeInteger(ifStart)) fail('ifStart', 'bad-value');
         const rec = await load(id);
         if (rec.deleted === 1) throw new ConflictError('Entry is deleted; restore it first');
+        if (guarded && rec.start !== ifStart) {
+          throw new ConflictError('The start was changed since it was read', 'start-changed');
+        }
         if (!isRec(patch)) fail('patch', 'not-object');
 
         const allowed = ['start', 'end', 'location', 'comment', 'details'];
@@ -358,6 +371,33 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           }
         }
 
+        next.updatedAt = t;
+        checkValid(next as unknown as Entry, t);
+        return commit(rec, next as unknown as Entry);
+      });
+    },
+
+    async updateSleepDetails(id, part) {
+      const t = deps.now();
+      return tx(async () => {
+        if (!isRec(part)) fail('details', 'not-object');
+        const picked: Rec = {};
+        for (const key of Object.keys(part)) {
+          if (key !== 'type' && key !== 'rating' && key !== 'settleMinutes') fail('details', 'not-editable');
+          const value = part[key];
+          if (value !== undefined) picked[key] = value;
+        }
+        const rec = await load(id);
+        if (rec.deleted === 1 || rec.kind !== 'sleep') throw new ConflictError('Only a sleep can be patched');
+        const stored: unknown = rec.details;
+        if (!isRec(stored)) throw new ConflictError('The sleep details are damaged');
+        const keys = Object.keys(picked);
+        if (keys.length === 0 || keys.every((k) => stored[k] === picked[k])) {
+          const entry = toEntry(rec);
+          return { entry, undo: { id, before: entry } };
+        }
+        const next: Rec = { ...toEntry(rec) } as unknown as Rec;
+        next.details = cleanDetails('sleep', { ...stored, ...picked });
         next.updatedAt = t;
         checkValid(next as unknown as Entry, t);
         return commit(rec, next as unknown as Entry);

@@ -31,7 +31,33 @@ export const logSleepPast: Screen = (root, ctx) => {
     let rating: Rating | null = null;
     let touched = false;
 
-    const fields = createEntryFields(ctx, { defaultLocation, zone: ctx.zone(), homeZone, showTime: false });
+    let settleMinutes: number | null = null;
+    let settleText = '';
+    const settleBox = createStepper({
+      label: 'Time to put down',
+      inputmode: 'numeric',
+      unit: 'min',
+      initial: '',
+      step: stepSettle,
+      onChange: (t) => {
+        settleText = t;
+        touched = true;
+        const r = parseSettle(t);
+        settleBox.showError('issue' in r ? issueText(r.issue) : '');
+        if ('minutes' in r) settleMinutes = r.minutes;
+      },
+    });
+
+    // Time to put down is optional (F-17), so it sits in the Optional group, above Location (#34).
+    const fields = createEntryFields(ctx, {
+      defaultLocation,
+      zone: ctx.zone(),
+      homeZone,
+      showTime: false,
+      optionalBefore: [
+        h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settleBox.el),
+      ],
+    });
     const frame = createFormFrame(ctx, { title: 'Past sleep', isDirty: () => touched || fields.isDirty() });
 
     const typeError = h('p', { class: 'field-error', role: 'alert' });
@@ -77,32 +103,14 @@ export const logSleepPast: Screen = (root, ctx) => {
       },
     });
 
-    let settleMinutes: number | null = null;
-    let settleText = '';
-    const settleBox = createStepper({
-      label: 'Time to put down',
-      inputmode: 'numeric',
-      unit: 'min',
-      initial: '',
-      step: stepSettle,
-      onChange: (t) => {
-        settleText = t;
-        touched = true;
-        const r = parseSettle(t);
-        settleBox.showError('issue' in r ? issueText(r.issue) : '');
-        if ('minutes' in r) settleMinutes = r.minutes;
-      },
-    });
-
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
     frame.body.append(
-      h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...typeButtons.map((x) => x.b)), typeError),
       start.el,
       end.el,
+      h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...typeButtons.map((x) => x.b)), typeError),
       ratingField.el,
-      h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settleBox.el),
-      fields.el,
       h('div', { class: 'actions' }, save),
+      fields.optionalEl,
     );
     root.append(frame.el);
 

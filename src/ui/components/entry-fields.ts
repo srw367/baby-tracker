@@ -11,7 +11,10 @@ import { createLocationField } from './location-field';
 import { createTimeField } from './time-field';
 
 export interface EntryFields {
-  el: HTMLElement;
+  /** The time control, placed first on the screen. Undefined when the time is not editable here (showTime false). */
+  timeEl: HTMLElement | undefined;
+  /** The "Optional" group (#34): `before` (e.g. Time to put down), Location, then Comment, placed last. */
+  optionalEl: HTMLElement;
   initial: FormState;
   state(): FormState;
   isDirty(): boolean;
@@ -22,7 +25,7 @@ export interface EntryFields {
 
 export function createEntryFields(
   ctx: Pick<AppContext, 'ticker' | 'now' | 'live' | 'settings'>,
-  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void; showTime?: boolean; timeLabel?: string },
+  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void; showTime?: boolean; timeLabel?: string; optionalBefore?: HTMLElement[] },
 ): EntryFields {
   const initial = o.initial ?? initialFormState(o.defaultLocation);
   let state: FormState = structuredClone(initial);
@@ -59,7 +62,8 @@ export function createEntryFields(
   });
 
   return {
-    el: h('div', { class: 'entry-fields' }, time?.el, location.el, comment.el),
+    timeEl: time?.el,
+    optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el),
     initial,
     state: () => state,
     isDirty: () => isDirty(state, initial),

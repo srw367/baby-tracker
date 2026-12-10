@@ -56,10 +56,11 @@ export const logBottle: Screen = (root, ctx) => {
     }
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
     frame.body.append(
+      ...(fields.timeEl ? [fields.timeEl] : []),
       h('div', { class: 'field', role: 'group', 'aria-label': 'Amount' }, h('div', { class: 'field-label' }, 'Amount'), amount.el),
       h('div', { class: 'field', role: 'group', 'aria-label': 'Milk' }, h('div', { class: 'field-label' }, 'Milk'), h('div', { class: 'chips' }, ...toggles.map((t) => t.b)), milkError),
-      fields.el,
       h('div', { class: 'actions' }, save),
+      fields.optionalEl,
     );
     root.append(frame.el);
 

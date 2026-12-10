@@ -6,6 +6,14 @@ Stats, Settings. All entry screens: Back, title, fields, big Save at the bottom;
 time chip "Now, h:mm" (tap to change), location chip (default Home or the
 temporary default), comment box.
 
+> Note (#34, PO decision 114; design `docs/design/entry-logging-ui.md` §5.5):
+> the built screens use one order that differs from the field lists below:
+> time first, then the main choices, then Save (or Stop), then an "Optional"
+> group with Location and Comment last (and "Time to put down" on sleep
+> screens). Save sits right under the main choices, not at the very bottom.
+> Quick-log screens save on the choice button with no Save (ADR 0020). On the
+> feed screen nursing Left and Right are two half-width buttons in one row.
+
 ## Home / quick log
 - Header: today's date, "Synced N min ago" (Phase 2)
 - Temporary location banner when set: "At: Grandma's house — default for new entries until cleared" [Clear]
@@ -22,6 +30,7 @@ temporary default), comment box.
 - "How hard was it to put him down?" 1–5 buttons, labels "Went down easily" … "Very hard"
 - Time to put down (optional): − [20 min] + stepper
 - Comment; "Stop and save"
+- (Built order, #34: Nap | Night, timer, Started, rating, Ended, "Stop and save", then Optional: time to put down, Location, Comment.)
 
 ## Solids entry
 - Food name with recent-food chips

@@ -9,6 +9,10 @@ export interface RatingField {
   el: HTMLElement;
   rating(): Rating | null;
   setType(type: SleepType | null): void;
+  /** Shows a rating that came from the stored entry (another tab, the edit form). Does not call onRate. */
+  setRating(rating: Rating | null): void;
+  /** Disables every button while a write is in flight (one write per tap). */
+  setDisabled(disabled: boolean): void;
 }
 
 export const RATING_QUESTION = 'How hard was it to put baby down?';
@@ -24,11 +28,13 @@ export function createRatingField(o: {
   let rating = o.rating;
   let skipped = o.skipped;
   let expanded = false;
+  let disabled = false;
   const el = h('div', { class: 'field rating-field' });
 
   const group = (): HTMLElement => {
     const buttons = RATINGS.map((n) => {
       const b = h('button', { type: 'button', class: 'rating-btn', 'aria-pressed': String(rating === n) }, String(n));
+      b.disabled = disabled;
       b.addEventListener('click', () => {
         rating = tapRating(rating, n);
         o.onRate(rating);
@@ -72,6 +78,15 @@ export function createRatingField(o: {
       if (t === type) return;
       type = t;
       render();
+    },
+    setRating(r) {
+      if (r === rating) return;
+      rating = r;
+      render();
+    },
+    setDisabled(v) {
+      disabled = v;
+      for (const b of Array.from(el.querySelectorAll('.rating-btn'))) (b as HTMLButtonElement).disabled = v;
     },
   };
 }

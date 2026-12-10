@@ -4,6 +4,8 @@ import { h } from '../dom';
 export interface Stepper {
   el: HTMLElement;
   value(): string;
+  /** True while the text box has the keyboard focus (a repaint must not overwrite what is being typed). */
+  hasFocus(): boolean;
   setValue(v: string): void;
   showError(message: string): void;
 }
@@ -39,6 +41,7 @@ export function createStepper(o: {
   return {
     el: h('div', { class: 'field' }, h('div', { class: 'stepper' }, less, input, more, h('span', { class: 'stepper-unit' }, o.unit)), error),
     value: () => input.value,
+    hasFocus: () => document.activeElement === input,
     setValue(v) {
       input.value = v;
     },

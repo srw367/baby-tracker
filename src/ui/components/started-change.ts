@@ -1,16 +1,23 @@
-// The "Started" line of a running screen (F-02.10, D-10, design 6.4): read-only text with a Change button. Nothing can move
-// the start until Change is tapped, because a stray tap on Now would reset a long sleep to 0:00. Tapping Change opens the
-// time control (in the entry's own start zone); each change saves at once and shows Undo, which puts back the start the
-// entry had when Change was tapped. Text is app text only.
+// The "Started" line of a running screen (F-02.10, D-10, design 6.4, 6.6): read-only text with a Change button. Nothing can
+// move the start until Change is tapped, because a stray tap on Now would reset a long sleep to 0:00. Tapping Change opens
+// the time control (in the entry's own start zone); each change saves at once through the screen's write queue.
+//
+// Undo is compare-and-set (#35, decisions 117 and 118, ADR 0026), per visit to the screen:
+//  - `baseline` = the stored start at the FIRST Change tap; closing and reopening Change keeps it;
+//  - `lastWritten` = the start the repository returned for this visit's own successful Change, never the requested time;
+//  - Undo shows only when both exist and differ, and always sends { start: baseline } with ifStart: lastWritten, so it
+//    cannot overwrite a start another screen moved since. A refused Undo says so and clears both.
+// Text is app text only.
 import type { IanaZone, UtcMs, Uuid } from '../../domain/types';
-import { ConflictError, ValidationError } from '../../repo/errors';
+import type { Issue } from '../../domain/validate';
 import { formatClock } from '../../time/format';
 import type { AppContext } from '../context';
 import { h } from '../dom';
-import { issueText } from '../view/issue-text';
+import { issueText, UNDO_REFUSED_TEXT } from '../view/issue-text';
 import { checkTime, resolveTime } from '../view/time-vm';
 import { createTimeField } from './time-field';
 import type { TimeField } from './time-field';
+import type { RunningWrites } from './running-writes';
 
 export interface StartedChange {
   el: HTMLElement;
@@ -26,31 +33,37 @@ export function createStartedChange(
     start: UtcMs;
     zone: IanaZone; // the entry's start zone: the picker is read and written in it
     homeZone: IanaZone;
-    /** The entry can no longer be edited here (changed or stopped elsewhere). */
-    onConflict(): void;
-    /** A save failed for a reason the time control cannot show. */
-    onFail(e: unknown): void;
+    /** The screen's write queue and failure routing. */
+    writes: RunningWrites;
+    /** Extra client check of a new start (the running feed: not at or past the first side switch). */
+    check?(at: UtcMs): Issue[];
   },
 ): StartedChange {
   let start = o.start;
   let zone = o.zone;
   let field: TimeField | undefined;
-  let baseline: UtcMs | undefined; // the start when Change was tapped
-  let busy: Promise<void> = Promise.resolve();
+  let baseline: UtcMs | undefined;
+  let lastWritten: UtcMs | undefined;
 
   const text = h('span', {}, '');
   const change = h('button', { type: 'button', class: 'btn', 'aria-expanded': 'false' }, 'Change');
   const undo = h('button', { type: 'button', class: 'btn' }, 'Undo');
   undo.hidden = true;
+  const refused = h('p', { class: 'field-error', role: 'alert' });
+  refused.hidden = true;
   const slot = h('div', {});
-  const el = h('div', { class: 'started-change' }, h('div', { class: 'row-actions' }, h('p', { class: 'muted' }, text), change, undo), slot);
+  const el = h('div', { class: 'started-change' }, h('div', { class: 'row-actions' }, h('p', { class: 'muted' }, text), change, undo), refused, slot);
 
   const paint = () => {
     text.textContent = `Started ${formatClock(start, zone)}`;
-    undo.hidden = baseline === undefined || start === baseline; // Undo shows once the start differs from the one Change began with
+    undo.hidden = !(baseline !== undefined && lastWritten !== undefined && lastWritten !== baseline);
   };
   paint();
 
+  const showRefused = (message: string) => {
+    refused.textContent = message;
+    refused.hidden = message === '';
+  };
   const close = () => {
     field?.dispose();
     field = undefined;
@@ -58,7 +71,8 @@ export function createStartedChange(
     change.setAttribute('aria-expanded', 'false');
   };
   const open = () => {
-    baseline = start;
+    if (baseline === undefined) baseline = start;
+    showRefused('');
     paint();
     field = createTimeField(ctx, {
       label: 'Started',
@@ -68,33 +82,27 @@ export function createStartedChange(
       onChange: (c) => {
         const at = resolveTime(c) ?? ctx.now();
         const f = field;
-        const issues = checkTime('start', at, ctx.now());
+        const issues = [...checkTime('start', at, ctx.now()), ...(o.check?.(at) ?? [])];
         if (issues.length > 0) {
           f?.showError(issueText(issues[0]!));
           return;
         }
         f?.showError('');
-        write(at, (message) => f?.showError(message));
+        showRefused('');
+        // A Change is an absolute time the parent chose: no ifStart. It is queued here, in the handler itself.
+        void o.writes.run(
+          async () => {
+            const { entry } = await ctx.entries.update(o.id, { start: at });
+            start = entry.start;
+            lastWritten = entry.start; // the stored value, never the requested time
+            paint();
+          },
+          { onValidation: (e) => f?.showError(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })) },
+        );
       },
     });
     slot.replaceChildren(field.el);
     change.setAttribute('aria-expanded', 'true');
-  };
-
-  /** Writes in order, so a quick second tap cannot arrive before the first. */
-  const write = (at: UtcMs, showError: (message: string) => void, then?: () => void) => {
-    busy = busy.then(async () => {
-      try {
-        await ctx.entries.update(o.id, { start: at });
-        start = at;
-        paint();
-        then?.();
-      } catch (e) {
-        if (e instanceof ValidationError) showError(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' }));
-        else if (e instanceof ConflictError) o.onConflict();
-        else o.onFail(e);
-      }
-    });
   };
 
   change.addEventListener('click', () => {
@@ -102,9 +110,39 @@ export function createStartedChange(
     else open();
   });
   undo.addEventListener('click', () => {
-    if (baseline === undefined) return;
-    const back = baseline;
-    write(back, () => {}, close);
+    showRefused('');
+    void o.writes.run(
+      async () => {
+        // Read at run time: an earlier queued Change may have landed since the tap.
+        if (baseline === undefined || lastWritten === undefined) return;
+        const { entry } = await ctx.entries.update(o.id, { start: baseline }, { ifStart: lastWritten });
+        start = entry.start;
+        baseline = undefined;
+        lastWritten = undefined;
+        close();
+        paint();
+      },
+      {
+        onStartChanged() {
+          baseline = undefined;
+          lastWritten = undefined;
+          close();
+          showRefused(UNDO_REFUSED_TEXT);
+          paint();
+          // Show what is stored now (the live update usually has it already).
+          void ctx.entries
+            .get(o.id)
+            .then((e) => {
+              if (e && o.writes.mounted()) {
+                start = e.start;
+                zone = e.startZone;
+                paint();
+              }
+            })
+            .catch(() => {});
+        },
+      },
+    );
   });
 
   return {
@@ -114,6 +152,10 @@ export function createStartedChange(
       zone = z;
       paint();
     },
-    dispose: close,
+    dispose() {
+      baseline = undefined;
+      lastWritten = undefined;
+      close();
+    },
   };
 }

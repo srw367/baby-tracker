@@ -19,7 +19,7 @@ const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, lo
 export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
   const toast = createToast();
-  const rateAsk = createRatingAsk(ctx);
+  const rateAsk = createRatingAsk({ entries: ctx.entries, toast });
   const nav = createNavBar();
   const main = h('main', { class: 'screen' });
 

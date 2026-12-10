@@ -238,3 +238,42 @@ test('F-01.19 a bad value in the second row is refused too, and the first row st
   await expect(main(page).getByRole('group', { name: 'Side 1' }).getByRole('textbox', { name: /minutes/i })).toHaveValue('12');
   expect(await entries(page, 'feed')).toHaveLength(0);
 });
+
+// ---------------------------------------------------------------- F-04.28 (#35): an entry the screens cannot render, opened by link
+// Design entry-logging-ui 6.5 (canEdit / editBlock) and ADR 0026: the screen shows EXACTLY "Couldn't load this entry. Try again."
+// with a Home button: not blank, not the running screen, not the edit form; no uncaught error; the record is unchanged (D-05).
+// (The F-04.23 / F-04.24 route tests above accept any of the three edit-route messages; these pin the one for unreadable records.)
+const COULDNT_LOAD = "Couldn't load this entry. Try again.";
+const UNREADABLE: Tamper[] = [
+  { label: 'a running breast feed with details null', kind: 'feed', make: (b) => ({ ...b, details: null }) },
+  { label: 'a running breast feed with details {}', kind: 'feed', make: (b) => ({ ...b, details: {} }) },
+  { label: 'a running breast feed with segments not an array', kind: 'feed', make: (b) => ({ ...b, details: { method: 'breast', segments: {} } }) },
+  { label: 'a running sleep with details null', kind: 'sleep', make: (b) => ({ ...b, details: null }) },
+  { label: 'a running sleep with location null', kind: 'sleep', make: (b) => ({ ...b, location: null, details: { type: 'night', rating: null, settleMinutes: null } }) },
+  { label: 'a running breast feed whose comment is a number', kind: 'feed', make: (b) => ({ ...b, comment: 42, details: { method: 'breast', segments: [SEG(NY)] } }) },
+  { label: 'a running sleep with a startZone that is not a time zone', kind: 'sleep', make: (b) => ({ ...b, startZone: 'Mars/Olympus_Mons', details: { type: 'night', rating: null, settleMinutes: null } }) },
+];
+for (const c of UNREADABLE) {
+  test(`F-04.28 opening #/log/${c.kind}/<id> of ${c.label}: "${COULDNT_LOAD}" and a Home button; no running screen, no edit form, no uncaught error, record unchanged`, async ({ page, context, baseURL }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await fixClock(context);
+    await open(page, baseURL);
+    const bad = c.make(await base(page, c.kind));
+    await putRaw(page, 'entries', bad);
+    await page.goto((baseURL ?? '/') + `#/log/${c.kind}/${BAD_ID}`);
+    await page.reload(); // a fresh load straight onto the route
+    await expect(page.locator('#app[data-state="ready"]')).toBeVisible(); // not the boot error screen, not blank
+    await expect(main(page).getByText(COULDNT_LOAD)).toBeVisible();
+    await expect(page.getByText(/running/)).toHaveCount(0);
+    await expect(page.getByText(/^Edit (sleep|feed|diaper|bottle)$/)).toHaveCount(0);
+    await expect(btn(page, /^Stop/)).toHaveCount(0);
+    await expect(saveBtn(page)).toHaveCount(0);
+    await expect(btn(page, 'Home')).toBeVisible();
+    await btn(page, 'Home').click();
+    await expect(page.getByRole('button', { name: c.kind === 'sleep' ? 'Sleep' : 'Feed', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+    const kept = (await getAll<Record<string, unknown>>(page, 'entries')).find((e) => e.id === BAD_ID)!;
+    expect(kept).toEqual(bad); // D-05: stored exactly as it was, not repaired, not stopped, not deleted
+  });
+}

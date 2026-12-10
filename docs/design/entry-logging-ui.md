@@ -4,7 +4,9 @@
 - Status: proposed (ADRs 0019–0022 proposed); revised 2026-12-09 after the
   security review (text normalisation and validation in §3.2, defensive reads
   and tie-break in §3.3, `<bdi>` in §8.2, no user text in errors in §4.6,
-  tests in §10; data-model §5.1 amended)
+  tests in §10; data-model §5.1 amended); revised 2026-12-10 for #34 (screen
+  order and fit, PO decision 114: §4, §5.1, §5.4, §5.5, §6) and #35 (running
+  screen writes §6.6, case-table gaps and new cases in §10)
 - Issues, in build order:
   - #5 Locations: F-16, F-19
   - #6 Log a diaper, plus the shared entry form: F-03, F-06, F-08, N-01, N-03
@@ -32,6 +34,8 @@ Requirement IDs appear in brackets on each design element.
 | 2 | Quick log: the choice buttons save (Wet/Dirty/Both; Left/Right; Nap/Night; "Repeat last bottle"); running entries save each change at once; saved places are an inline row of chips, one tap each. Deviates from the wireframe's "big Save" on quick-log screens only | 0020 | N-01, N-03, F-03, F-04, F-15, F-16 |
 | 3 | A typed place becomes a saved place. Names are normalised; duplicates are found by a case- and space-insensitive key; a removed place is never revived | 0021 | F-16, D-05 |
 | 4 | Temporary default: the existing `tempLocation` shared setting; its name is resolved from the place at read time; a place cannot be removed while it is the temporary default; Clear is one tap, with an Undo toast | 0022 | F-19, F-16 |
+| 5 | Screen order (#34, PO decision 114): header → time → main choices → Save/Stop → "Optional" group (time to put down where present, Location, Comment). Nursing Left and Right share one row. Save sits right under the main choices, not at the very bottom and not in a sticky bar (§5.5) | 0025 | N-01, N-02, N-03, F-01, F-06, F-08, F-16 |
+| 6 | Running-screen writes (#35): one write queue per running screen; sleep details are patched field by field and merged inside the repository transaction; Undo of a start change is compare-and-set; the second rating ask patches one field; late results after leaving never navigate; `canEdit` guard (§6.5, §6.6) | 0026 | F-04, F-02, F-15, F-17, D-01 |
 | — | No schema change. `SCHEMA_VERSION` stays 1 (§3.5) | ADR 0010 | N-07 |
 
 ---
@@ -338,11 +342,20 @@ the time, location and comment fields and owns their state.
 ```
  ‹ Back            Diaper                      ← header; Back = nav.go(home or chooser)
  Time   [ Now · 9:41 PM ✓ ] [ −5 min ] [ −15 min ] [ −30 min ] [ −1 h ] [ Other time ▾ ]
+ kind-specific part (§6)                           ← choice buttons that save, or fields
+ [ Save ] / [ Stop ]                               ← only on forms and running screens
+ ── Optional ─────────────────────────────────
+ (Time to put down, sleep only)
  Location  (chips, §3.4)
- [ Add a comment ]                                ← expands to a textarea
- ─────────────────────────────────────────────
- kind-specific part (§6)                           ← action buttons or fields + Save
+ [ Add a comment ]                                ← expands to a textarea; always last
 ```
+
+Order rule (#34, PO decision 114, §5.5): the time control stays first because
+choice buttons save at once (ADR 0020), so the time must be set before the
+tap. Location and Comment are optional and move to the end, so the main
+choices fit on the screen without scrolling. `entry-fields.ts` therefore
+returns two parts, `timeEl` (placed first) and `optionalEl` (Location and
+Comment, placed last), instead of one block.
 
 ### 4.1 Time field (ADR 0019) [F-06, D-10]
 
@@ -437,6 +450,8 @@ authority.
 | milk type missing | `details.milk/bad-value` | "Choose breast milk or formula." |
 | sleep type missing (past form) | `details.type/bad-value` | "Choose nap or night." |
 | past sleep start missing | `start/required` | "Set when the sleep started." |
+| running breast feed: Started moved to or past the first side switch (#35) | `start/after-first-switch` (client, `feed-vm.checkRunningFeedStart`); the repository's `details.segments[0].end/before-start` maps to the same text | "The start must be before the first side switch." |
+| Undo refused because the start changed elsewhere (#35, §6.6) | `ConflictError` reason `start-changed` | "The start was changed on another screen, so Undo was not applied." |
 
 ### 4.6 Validation messages
 
@@ -448,6 +463,14 @@ settings repository can produce to a plain sentence (table above, plus
 the default first.", `no-visible` → "Type a place name.", `not-normalized` →
 "This text has characters the app can't store."). Unknown codes fall back to
 "Please check this field."
+
+Indexed fields (#35): before the lookup, `issueText` replaces any array index
+in the field with nothing (`details.segments[0].end` →
+`details.segments.end`), so the table lists one key per field family. The key
+`details.segments.end/before-start` reads "The start must be before the first
+side switch." In Phase 1 only the running feed's Started control can produce
+it (the past-feed form builds contiguous segments itself); #11's segment
+editor must check that the wording still fits when it reuses the key.
 
 - A message shows under its field (`aria-describedby`), the field gets
   `aria-invalid="true"`, and focus moves to the first invalid field.
@@ -492,7 +515,8 @@ interface FormGuard {
 
 `log-edit.ts` renders the same fields with initial values from a stopped
 entry; Save calls `ctx.entries.update(id, patch)` with only the changed
-fields. #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
+fields. For a sleep, changed detail fields go one by one through
+`updateSleepDetails` instead of a whole `details` object (§6.6, #35). #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
 of a stopped entry: diaper type, bottle fields, sleep type/rating/settle, and
 the common fields. A stopped breast feed shows its segments read only; editing
 segments, Delete and Undo come with #11.
@@ -509,7 +533,7 @@ action on the Home timer card (open question Q1).
 | Event | Tap 1 (Home) | Tap 2 | Result |
 | --- | --- | --- | --- |
 | Diaper | Diaper | Wet / Dirty / Both | entry saved; back to Home with toast |
-| Breast feed | Feed | Left / Right | timer running; running feed screen |
+| Breast feed | Feed | Left / Right (two half-width buttons in one row, #34) | timer running on that side; running feed screen |
 | Bottle, same as last | Feed | "Repeat last bottle · 4 oz formula" | entry saved; Home with toast |
 | Bottle, other amount | Feed | Bottle… | form prefilled from the last bottle; Save = tap 3 (Q1) |
 | Nap / night sleep | Sleep | Nap / Night | timer running; running sleep screen |
@@ -534,7 +558,9 @@ On a running entry screen each control writes when used: side switch
 (`switchSide`), stop (`stopTimer`), nap/night, rating, location
 (`update`), settle minutes (`update`, 600 ms after the last stepper tap), and
 the comment (`update` on blur and on Back). Nothing is lost if the app is
-closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
+closed; the timer itself lives in IndexedDB [F-04, D-01, D-07]. All these
+writes go through one queue per screen, in tap order, with Stop last (§6.6,
+#35).
 
 ### 5.4 Touch targets, text and dark mode [N-01, N-02]
 
@@ -552,10 +578,108 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
   every new screen as they are.
 - New CSS classes in `components.css`: `.chips`, `.chip`,
   `.chip[aria-pressed="true"]`, `.btn-action`, `.field`, `.field-error`,
-  `.timer-big`, `.stepper`, `.rating`, `.toast`, `.confirm-bar`. No `style`
-  attributes (CSP).
-- Layout: the save buttons sit in the lower half of the screen (thumb reach,
-  one hand) [N-01 "reachable one-handed"].
+  `.timer-big`, `.stepper`, `.rating`, `.toast`, `.confirm-bar`; #34 adds
+  `.btn-pair` (a two-column grid, `grid-template-columns: 1fr 1fr; gap: 8px`,
+  for Left | Right and Bottle… | Past feed…) and `.optional-group` (the
+  "Optional" heading and its fields, §5.5). No `style` attributes (CSP).
+- Layout (replaces the #6 "lower half" rule, #34): the buttons that save
+  (choices, Save, Stop) are never in the top third of the viewport and, on the
+  quick-log screens and the bottle form, are fully on screen without
+  scrolling (§5.5) [N-01 "reachable one-handed", N-03]. The #6 rule "in the
+  lower half" cannot hold once Location and Comment move below the choices:
+  the choices then start about 330 px from the top, which is above the middle
+  of an 844 px screen but well inside thumb reach.
+
+### 5.5 Screen order and fit without scrolling (#34, PO decision 114) [N-01, N-02, N-03]
+
+**One order for every log screen.** Top to bottom:
+
+1. Header (Back, title).
+2. Time control(s): "Time" on choosers; "Started" (read only + Change) and
+   "Ended" on running screens; "Start"/"End" on past and edit forms. The time
+   stays above the choices because a choice button saves at once (ADR 0020):
+   the parent sets the time first, then taps the choice.
+3. Main choices: the kind's buttons or fields (§6).
+4. The button that commits, where the screen has one: Save (bottle, past
+   feed, past sleep, every edit form) or Stop (running screens).
+5. "Optional" group (`.optional-group`, a plain text heading, not a control):
+   Time to put down (sleep screens only, F-17 says it is optional), then
+   Location (with the "until I clear it" box), then Comment, always last.
+
+| Screen | Time | Main choices | Commit | Optional group |
+| --- | --- | --- | --- | --- |
+| Diaper chooser `#/log/diaper` | Time | Wet, Dirty, Both (each saves) | — | Location, Comment |
+| Feed chooser `#/log/feed` | Time | [Left · Right] one row (each starts); Repeat last bottle (saves); [Bottle… · Past feed…] one row (open forms) | — | Location, Comment |
+| Sleep chooser `#/log/sleep` | Time | Nap, Night (each starts); Past sleep… | — | Location, Comment |
+| Bottle `#/log/feed/bottle` | Time | Amount stepper; Breast milk / Formula | Save | Location, Comment |
+| Past feed `#/log/feed/past` | Start | Side rows; + Add side | Save | Location, Comment |
+| Past sleep `#/log/sleep/past` | Start, End | Nap / Night; rating | Save | Time to put down, Location, Comment |
+| Running feed `#/log/feed/<id>` | Started (Change), Ended | side, timer, per-side times; Switch to … | Stop | Location, Comment |
+| Running sleep `#/log/sleep/<id>` | Started (Change), Ended | Nap / Night; timer; rating (prompt or row) | Stop and save | Time to put down, Location, Comment |
+| Edit diaper / bottle / sleep | Time or Start | kind fields as toggles | Save | (sleep: Time to put down), Location, Comment |
+| Edit stopped breast feed | (none; times from segments) | segments, read only | Save | Location, Comment |
+| Solids (#33, later) | follows the same rule; its design owns the field list | | Save | Location, Comment |
+
+On running screens the Started line sits right under the timer, and Ended sits
+right above Stop, because Ended only matters for the Stop tap; the other
+choices are between them (exact order in the §6.2 and §6.4 diagrams).
+
+**Where Save sits: directly under the main choices, above the Optional
+group.** Options considered:
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. Save at the very end, after Comment (the wireframe's "big Save at the bottom") | One obvious place; reached last | Every save needs a scroll on a 375 × 667 screen once Location chips wrap, for fields that are optional and usually untouched. Defeats the point of #34 |
+| **B. Save right after the main choices (chosen)** | Lands at about 520–600 px, inside the thumb zone, with no scroll on the smallest target screen; the usual path (time → choice → Save) never scrolls; the optional fields stay visible right below on a 6.1" phone | After typing a comment the parent scrolls up one flick to Save (the keyboard's Done closes first) |
+| C. Sticky Save bar fixed to the bottom of the viewport | Always under the thumb | iOS Safari moves fixed bars when the keyboard opens; it covers the Optional fields and the toast slot; one more layout mode to test in light and dark |
+
+B is the simplest that keeps the main path scroll-free, and Location and
+Comment being optional means most saves never touch them. The Save button
+commits every field on the form, including the Optional ones below it (it is
+one form; nothing below Save is lost or saved separately). A validation issue
+in an Optional field shows under that field and focus moves there (§4.6), so
+the browser scrolls it into view. Running screens follow the same rule with
+Stop, and their Optional fields save as you go (§5.3), so nothing below Stop
+waits for Stop. Recorded in ADR 0025.
+
+**Half-width pairs.** `.btn-pair` is a two-column grid with an 8 px gap inside
+the 16 px screen padding. On a 375 px screen each button is
+(375 − 32 − 8) / 2 = 167 px wide; on 390 px, 175 px. Left and Right keep
+`.btn-action` height (72 px, `--tap-quick`); Bottle… and Past feed… are 60 px
+(`--tap-min`, they open forms and do not save). The labels ("Left", "Right",
+"Bottle…", "Past feed…") fit on one line at 1.3 rem; if a label ever wraps,
+the button grows taller, never narrower. Left is always the left column and
+Right the right column, matching the baby's sides as the parent sees the
+screen. With a breast feed running, the pair is replaced by the running feed
+card (§6.2), as today.
+
+**Height budget** (estimates for the sw-engineer; the tests decide). Header
+84 px (16 + 60 + 8), screen padding 8, Time field about 236 px (label, two
+chip rows, the picker input, margins):
+
+| Screen | Up to the last main button (px) | 375 × 667 | 390 × 844 |
+| --- | --- | --- | --- |
+| Diaper | 92 + 236 + 3 × 72 + 2 × 8 = 560 | fits | fits |
+| Feed (no feed running, with Repeat) | 92 + 236 + 72 + 8 + 72 + 8 + 60 = 548 | fits | fits |
+| Sleep | 92 + 236 + 72 + 8 + 72 + 8 + 60 = 548 | fits | fits |
+| Bottle, to the bottom of Save | 92 + 236 + 100 + 100 + 72 = 600 | fits (tight) | fits |
+| Running feed, to the bottom of Stop | about 680 | does not fit | fits |
+| Running sleep, prompt closed, to the bottom of Stop | about 680 | does not fit | fits |
+| Running sleep, night prompt open | about 880 | no | no; the prompt itself is fully visible |
+| Past feed, past sleep, edit forms | 700–1000 | no | no (order rule only) |
+
+If the bottle form does not fit at 375 × 667, the sw-engineer may reduce
+vertical margins (for example `.field` 16 → 12 px) but never a target below
+60 px. Bottle… and Past feed… in one row is what makes the feed chooser fit
+at 375 × 667 (stacked they would end near 640 px).
+
+**What the fit tests check** (Playwright, no scrolling, `scrollY` 0). The
+emulated viewport has no iOS status bar or home indicator, so the tests keep a
+reserve `R` at the bottom: `R = 20` at 375 × 667 (iPhone SE status bar) and
+`R = 93` at 390 × 844 (iPhone 15 standalone, 59 top + 34 bottom). An element
+"fits" when its bounding box has `top ≥ innerHeight / 3` (thumb reach, buttons
+that save only) and `bottom ≤ innerHeight − R`. The manual case N-01.M2
+confirms it on the real phone.
 
 ---
 
@@ -563,16 +687,38 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
 
 ### 6.1 Diaper (#6) [F-03]
 
-- Chooser `#/log/diaper`: shared fields, then three `btn-action` buttons Wet,
-  Dirty, Both. Each saves `create({ kind: 'diaper', details: { type }, start?,
-  location, comment })`.
-- Edit: the three become a toggle group plus Save.
+- Chooser `#/log/diaper` (order §5.5):
+
+  ```
+   ‹ Back   Diaper
+   Time  [ Now · 9:41 PM ✓ ] [ −5 min ] [ −15 min ] [ −30 min ] [ −1 h ] [ Other time ]
+   [ Wet ]                                 ← btn-action, 72 px, saves
+   [ Dirty ]
+   [ Both ]
+   ── Optional
+   Location chips · [ Add a comment ]
+  ```
+
+  Each of Wet, Dirty, Both saves `create({ kind: 'diaper', details: { type },
+  start?, location, comment })` with the Location and Comment shown below it.
+- Edit: Time, the three as a toggle group, Save, then Location and Comment.
 
 ### 6.2 Breast feed (#7) [F-01, F-04, ADR 0011]
 
-- Chooser `#/log/feed`: shared fields (time = when the feed started), then
-  Left, Right (start a timer on that side), Repeat last bottle (when one
-  exists), Bottle…, Past feed….
+- Chooser `#/log/feed` (order §5.5; time = when the feed started):
+
+  ```
+   ‹ Back   Feed
+   Time  [ Now · 9:41 PM ✓ ] [ −5 min ] [ −15 min ] [ −30 min ] [ −1 h ] [ Other time ]
+   [    Left    ] [    Right    ]          ← .btn-pair of btn-action, 72 px tall, ≥ 167 px wide; each starts a timer on that side
+   [ Repeat last bottle · 4 oz formula ]   ← only when a bottle exists; saves
+   [ Bottle… ] [ Past feed… ]              ← .btn-pair, 60 px; open forms
+   ── Optional
+   Location chips · [ Add a comment ]
+  ```
+
+  Left and Right stay two taps from Home and record the side: the button's
+  side is the first segment's side [F-01, N-03, #34].
 - Start: `startBreastFeed(side, { start?, location, comment })`. **Repository
   change:** `TimerInput` gains `start?: UtcMs` (default `now()`), used for the
   first segment's start and the entry's `start`; zone is `zone()`; validation
@@ -587,17 +733,24 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
    RIGHT                               ← current side, large
    12:03                               ← total elapsed since the first segment (timer-big)
    Left 10:00 · Right 2:03             ← sideMs, open segment up to now
+   Started 9:29 PM  [Change] [Undo]    ← components/started-change.ts (#36, F-02.10)
    [ Switch to Left ]                  ← switchSide(id)
    Ended  [ Now ✓ ] [ −5 min ] [ −15 min ] [ Other time ]
    [ Stop ]                            ← stopTimer(id, at?)
-   Location chips · Comment
+   ── Optional
+   Location chips · Comment            ← save as you go (§5.3)
   ```
 
-  The start of a running breast feed is shown read only (it is derived from the
-  segments and cannot be patched while running, data-model §6.2); it can be
-  corrected after stopping (#11).
-- Past feed `#/log/feed/past` (a feed that was not timed): start time, then
-  rows `[Left|Right] [− 10 min +]`, "+ Add side" (adds the other side).
+  The start of a running breast feed is shown read only with a Change button
+  (#36): a change moves the first segment's start, from which the entry start
+  is derived (the #36 exception to data-model §6.2, see "Decisions for #8 and
+  #30" in §10). It cannot move to or past
+  the end of the first segment (the first side switch): the screen checks
+  this before writing and says "The start must be before the first side
+  switch." (§10, F-04.26). A stopped feed's times are corrected in #11.
+- Past feed `#/log/feed/past` (a feed that was not timed): Start, then
+  rows `[Left|Right] [− 10 min +]`, "+ Add side" (adds the other side), Save,
+  then the Optional group (Location, Comment).
   Segments are contiguous from the start: row i runs from the end of row i−1
   for its minutes. Saves `create({ kind: 'feed', details: { method: 'breast',
   segments } })` with no `start`/`end` (derived). Minutes 1–120 per row; the
@@ -605,10 +758,20 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
 
 ### 6.3 Bottle (#7) [F-01, F-13 hook]
 
-- Form `#/log/feed/bottle`: time; amount stepper with a decimal input
-  (`inputmode="decimal"`; "4,5" is read as 4.5); milk toggle Breast milk |
-  Formula; optional "Add finish time (withdrawn, ADR 0023)" (end, same time component); location;
-  comment; Save.
+- Form `#/log/feed/bottle` (order §5.5): Time; amount stepper with a decimal
+  input (`inputmode="decimal"`; "4,5" is read as 4.5); milk toggle Breast milk |
+  Formula; **Save**; then the Optional group (Location, Comment). (The
+  "Add finish time" option is withdrawn, ADR 0023.)
+
+  ```
+   ‹ Back   Bottle
+   Time  [ Now · 9:41 PM ✓ ] [ −5 min ] … [ Other time ]
+   Amount  [ − ] [ 4 ] oz [ + ]
+   Milk    [ Breast milk ] [ Formula ✓ ]
+   [ Save ]                                ← btn-action, fully visible at 375 × 667
+   ── Optional
+   Location chips · [ Add a comment ]
+  ```
 - Unit hook (pure, `bottle-vm.ts`):
 
   ```ts
@@ -633,25 +796,36 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
 
 ### 6.4 Sleep (#8) [F-02, F-04, F-15, F-17]
 
-- Chooser `#/log/sleep`: shared fields (time = fell asleep), then Nap, Night
-  (start a timer), Past sleep…. A running sleep shows at the top instead.
+- Chooser `#/log/sleep` (order §5.5): Time (= fell asleep), then Nap, Night
+  (each starts a timer, 72 px, stacked), Past sleep… (60 px), then the
+  Optional group (Location, Comment). A running sleep shows in place of Nap
+  and Night. Nap and Night stay stacked: #34 asked for one row only for
+  nursing, and the screen fits without it (§5.5).
 - Start: `startSleep({ type, rating: null, settleMinutes: null }, { start?,
   location, comment })`, then navigate to the running screen.
 - Running sleep `#/log/sleep/<id>`:
 
   ```
-   Night sleep · running             [ Nap | Night ✓ ]     ← update details.type
+   Night sleep · running             [ Nap | Night ✓ ]     ← updateSleepDetails({ type })
    1:42:10                                                  ← timer-big
-   Started 9:02 PM  [Change]                                ← time field; update({ start })
-   ┌ How hard was it to put him down?                       ← prompt card (night, unrated)
+   Started 9:02 PM  [Change] [Undo]                         ← started-change.ts; update({ start })
+   ┌ How hard was it to put baby down?                      ← prompt card (night, unrated, not skipped)
    │ [1] [2] [3] [4] [5]                                    ← one tap saves rating
    │ Went down easily          Very hard          [Skip]
-   └
-   Time to put down (optional)  [ − ] [ 20 min ] [ + ]     ← settleMinutes
+   └                                                        (else the row "Rate put-down (optional)")
    Ended  [ Now ✓ ] [ −5 min ] [ −15 min ] [ Other time ]
-   [ Stop and save ]                                        ← stopTimer(id, at?)
-   Location chips · Comment
+   [ Stop and save ]                                        ← stopTimer(id, at?), queued last (§6.6)
+   ── Optional
+   Time to put down  [ − ] [ 20 min ] [ + ]                 ← settleMinutes, saves as you go
+   Location chips · Comment                                 ← save as you go
   ```
+
+  "Time to put down" moves below Stop with Location and Comment (#34): it is
+  optional (F-17), it saves as you go, and Stop flushes a pending value before
+  stopping (§6.6), so nothing typed there is lost. With it above Stop, Stop
+  would not fit on a 390 × 844 screen even with the prompt closed (§5.5).
+  The past and edit sleep forms put it in the same place, above Location;
+  their Save commits it with the rest of the form.
 
 - Put-down rating (pure rule, `sleep-vm.ts`) [F-15]:
   - night and `rating === null` and not skipped this visit → prompt card
@@ -668,10 +842,11 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
     (Phase 3 settings), see Q3.
 - Time to put down [F-17]: blank = `null`; + from blank gives 5; steps of 5;
   the input also takes a typed whole number; range 0–240 (`SETTLE_MAX_MINUTES`).
-- Past sleep `#/log/sleep/past`: type (required, no default), start (required;
-  the time field starts unset with "Set start"), end (default Now), rating,
-  settle, location, comment, Save → `create({ kind: 'sleep', details, start,
-  end })`.
+- Past sleep `#/log/sleep/past` (order §5.5): Start (required; the time field
+  starts unset with "Set start"), End (default Now), type Nap / Night
+  (required, no default), rating, **Save**, then the Optional group: Time to put down,
+  Location, Comment. Save → `create({ kind: 'sleep', details, start, end })`
+  with every field, including those below it.
 
 ### 6.5 Running timers: display and stop [F-04, D-10]
 
@@ -697,6 +872,30 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
 - A route `#/log/<kind>/<id>` whose entry is no longer running shows the edit
   form; one that is deleted or missing shows "This entry was deleted." and a
   Home button.
+- A route to an entry the screens cannot render (#35) shows "Couldn't load
+  this entry. Try again." and a Home button, never a blank screen. One pure
+  guard decides, before any field is built:
+
+  ```ts
+  // entry-form-vm.ts
+  export function canEdit(e: unknown, routeKind: EntryKind): boolean;
+  //  true only when e is a record, e.kind === routeKind, and
+  //  validateEntry(e, { mode: 'import' }) returns no issues
+  //  (structure only, no "not in the future" check).
+  export function editBlock(e: unknown, routeKind: EntryKind): 'ok' | 'wrong-kind' | 'unreadable';
+  //  the screen's switch: 'wrong-kind' when e is a record of another kind; 'unreadable' for anything
+  //  else canEdit refuses. canEdit(e, k) === (editBlock(e, k) === 'ok').
+  ```
+
+  So it covers bad `details` (a breast feed with `details: null`, `{}`, or
+  `segments` not an array; a sleep with `details: null`) **and** every other
+  field: a bad `startZone`, `location: null`, a non-string `comment`, and so
+  on. A kind mismatch keeps its own message ("This entry can't be edited on
+  this screen.", F-07.9), checked before the validation part. Both running
+  screens and the edit screen call it (the running screens via
+  `isUsableTimer`, which must agree with it for running records). The record
+  is not written (D-05). The message is fixed app text; no stored field is
+  echoed.
 
 ```ts
 // timer-vm.ts (pure)
@@ -711,6 +910,246 @@ interface TimerCardVm {
 export function buildTimerCard(e: Entry, now: UtcMs): TimerCardVm;
 ```
 
+### 6.6 Running-screen writes: one queue, merge in the transaction (#35) [F-04, F-02, F-15, F-17, D-01]
+
+**The races (security review of #8, Sev 3, and decision 117).** Today a
+running screen has three separate write chains: the sleep details queue
+(type, rating, settle), the Started Change/Undo chain in
+`started-change.ts`, and the Location/Comment autosave in
+`running-fields.ts`. Stop waits only for the first. And the sleep screen keeps
+`{ type, rating, settleMinutes }` in memory and writes the whole object, so:
+
+1. a write from one chain can land after Stop, or two chains interleave;
+2. a details write from this screen overwrites a newer value written by
+   another tab, the Home rating ask or the edit form (lost update), because
+   the screen's copy is not refreshed from the live query;
+3. Undo writes the remembered start back even if another tab changed the
+   start since (decision 117);
+4. reopening Change resets the Undo baseline (decision 118);
+5. the second rating ask (`components/rating-ask.ts`) reads the entry and
+   then writes the whole details in a separate step, so a change saved in
+   between (another tab, the edit form) is lost (#35 item 2);
+6. a queued write that finishes after the parent has left the running screen
+   can still call `toEdit` and mount the edit form over whatever screen is
+   showing now, and any other late error is dropped silently (#35 item 3,
+   `log-sleep-run.ts` dispatcher and details queue; the feed screen has the
+   same shape).
+
+(Items 1, 2, 5 and 6 are the security review's Sev 3 text from #35, as
+given by the PM; 3 and 4 are decisions 117 and 118. #35 item 4, damaged
+running records being invisible, is a #11 hook, §11.)
+
+**Expected behaviour.**
+
+- **One queue per running screen** (`components/write-queue.ts`, new):
+
+  ```ts
+  export const QUEUE_CLOSED: unique symbol;            // the distinct "closed" signal
+  interface WriteQueue {
+    /** Runs `write` after every earlier one has settled, in call order. Never two at once.
+     *  After close(): `write` is not called and the promise resolves to QUEUE_CLOSED. */
+    run<T>(write: () => Promise<T>): Promise<T | typeof QUEUE_CLOSED>;
+    /** Resolves when everything queued so far has settled. */
+    idle(): Promise<void>;
+    /** Refuses NEW calls only. Writes already queued always run to the end; nothing is cancelled. */
+    close(): void;
+  }
+  export function createWriteQueue(): WriteQueue;
+  ```
+
+  Every write the running screen makes goes through it, in tap order: type,
+  rating, Skip's `markRatingSkipped`, settle, Started Change and Undo,
+  Location (including `findOrAddPlace` for a new name and the "until I clear
+  it" `setTempLocation`), Comment, Switch side and Stop. `started-change.ts`
+  and `running-fields.ts` take the queue as a parameter instead of keeping
+  their own chains. A failure of one write is handled where it was queued and
+  does not stop later writes.
+- **`queue.run` is called synchronously in the event handler** (security
+  review of #34/#35, Sev 2). No handler may `await` anything before calling
+  `queue.run`; every async preparation (`resolveLocation` /
+  `findOrAddPlace`, `applyMakeDefault` / `setTempLocation`, a settings read,
+  parsing that awaits) runs **inside** the queued closure. Otherwise a write
+  prepared before a Stop tap would be queued after it and land on a stopped
+  entry, or be refused by a closed queue. Example: a place chip tap is
+  `queue.run(async () => { const loc = await resolveLocation(choice);
+  await entries.update(id, { location: loc }); if (makeDefault) await
+  applyMakeDefault(loc); })`, called in the click handler itself.
+- **A caller holding user input never drops it silently.** If `run` returns
+  `QUEUE_CLOSED` for a write that carries the parent's input (comment,
+  settle, location, rating), the caller raises the late-write toast below
+  ("A change to the running timer wasn't saved.", Open). Only after a
+  successful Stop can this happen, and only for input given after Stop was
+  tapped.
+- **Flush and close, in this order.**
+  - *Switch to the edit form* (a `ConflictError` while mounted, or the live
+    query sees the entry is no longer running): first queue the flush of the
+    pending settle value and of the comment being typed, then switch. The
+    queue is **not** closed: the flushed writes run against the stopped (or
+    changed) entry; `updateSleepDetails` and `update` work on stopped sleeps,
+    so the input is kept. Their late results follow the "not mounted" rule.
+  - *Unmount* (Back, route change): flush through the queue as above; not
+    closed.
+  - *Successful Stop*: only here is the queue closed for good.
+  - *App goes away* (#35 review item 9, §5.3 "nothing is lost if the app is
+    closed"): on `pagehide` and on `visibilitychange` to `hidden`, a running
+    screen queues the flush of the pending settle value (cancelling the
+    600 ms debounce) and of the comment being typed even if the textarea has
+    not blurred. A flush with nothing pending, or a value equal to the stored
+    one, queues nothing.
+- **Stop is queued last, and only stops when its own flush succeeded.** The
+  Stop tap, synchronously: queues the settle and comment flush writes, then
+  queues one closure that checks their results and then calls `stopTimer`.
+  If any write from this flush was refused (`ValidationError` or any other
+  failure), `stopTimer` is **not** called: the field error shows under its
+  field (or the form-level line), Stop is re-enabled, and the screen stays.
+  It never goes Home silently with input lost. On success: `queue.close()`,
+  toast, the decision-100 ask if due, Home. The toast's duration comes from
+  the entry `stopTimer` returned.
+- **Sleep details are patched, not replaced.** New repository method:
+
+  ```ts
+  // src/repo/entries.ts (additive)
+  updateSleepDetails(id: Uuid, part: Partial<{ type: SleepType; rating: Rating | null; settleMinutes: number | null }>):
+    Promise<WriteResult>;
+  ```
+
+  Exact rules, in order, all inside one rw transaction (security review Sev 2):
+  1. `part` must be a plain record (`isRec`: non-null object, not an array);
+     otherwise `ValidationError [{ field: 'details', code: 'not-object' }]`.
+  2. Only **own** keys of `part` are read (`Object.keys`). Any own key other
+     than `type`, `rating`, `settleMinutes` (including an own `__proto__`
+     key, `constructor`, anything) → `ValidationError [{ field: 'details',
+     code: 'not-editable' }]` (the unknown key's name is not echoed: no
+     caller text in errors, §4.6). Nothing is written.
+  3. Keys whose value is `undefined` are ignored.
+  4. Load the record (`load(id)` throws `NotFoundError` when missing).
+     Deleted, or `kind !== 'sleep'` → `ConflictError` (no reason).
+  5. The stored `details` must be a plain record; otherwise `ConflictError`
+     (no reason): a damaged record is never "repaired" by a merge.
+  6. If no key is left, or every given value equals the stored one, return
+     the stored entry **without writing**: no `updatedAt`, `dirty` or
+     `localSeq` change and the undo slot is not replaced.
+  7. `next.details = cleanDetails('sleep', { ...storedDetails, ...picked })`,
+     where `picked` is a fresh object built from the allowed keys only (never
+     spread `part` itself). `cleanDetails` keeps exactly `type`, `rating`,
+     `settleMinutes`, so an extra key in stored data is dropped.
+  8. `updatedAt = now`; `validateEntry` (user mode); commit (dirty, localSeq,
+     undo slot as an update). Works on a running or a stopped sleep.
+
+  The running sleep screen sends only the field the parent changed (a rating
+  tap sends `{ rating }`, a type tap `{ type }`, a settle change
+  `{ settleMinutes }`).
+- **The stopped-sleep edit form sends only changed detail fields** (security
+  review item 7, adopted now, not in #11). On Save, the edit form compares
+  each of type, rating and settle minutes with the value it loaded and sends
+  only the changed ones through `updateSleepDetails`; the common fields
+  (start, end, location, comment) that changed go through `update` with the
+  same rule (only changed fields, §4.8). Without this, saving a type change
+  would wipe a rating of 4 saved elsewhere since the form opened. The two
+  calls are made in that order; if the first fails, the second is not made.
+  The past forms (`create`) and the bottle and diaper edit forms keep
+  whole-object details: their details are one or two fields the parent sees
+  together.
+- **The second rating ask writes one field too** (#35 item 2, decision 100).
+  `rating-ask.ts` (the card shown on Home or the next screen after a Stop of
+  an unrated night) no longer reads the entry first. A rating tap is exactly
+  one call, `updateSleepDetails(id, { rating })`, so type and settle minutes
+  are taken from the record inside the transaction and anything saved in the
+  meantime is kept. Results: success → the card closes; `NotFoundError` (the
+  record is missing; `load()` throws it) **or** `ConflictError` (deleted, or
+  no longer a sleep) → the card closes and the toast says "This sleep was
+  deleted."; any other error → the card stays with "Couldn't save the
+  rating. Try again." (as today). Skip writes nothing. A double tap
+  sends one write (the card's buttons are disabled while it is in flight).
+- **Late results after leaving the screen** (#35 item 3). Each running screen
+  keeps a `mounted` flag, set false at unmount before the final flush. The
+  writes already queued (including that flush of a pending settle value or
+  comment) still run to the end, because the parent's input must not be
+  lost. Their result handlers check `mounted`:
+  - mounted: `ConflictError` with `reason === 'start-changed'` → the Undo
+    message below (checked **before** the generic branch); any other
+    `ConflictError` or `NotFoundError` → flush, then the edit form for this
+    entry (which shows "This entry was deleted." when it is gone); a field
+    `ValidationError` → under the field; anything else → the screen's
+    form-level line.
+  - not mounted: never navigate and never touch the DOM of the old screen.
+    Any failure (including `QUEUE_CLOSED` for a write carrying input) shows
+    one toast, "A change to the running timer wasn't saved." with an "Open"
+    action that goes to `#/log/<kind>/<id>` (ids only, no user text). Several
+    late failures from one screen give one toast. Success after unmount does
+    nothing visible.
+  - The dispatcher (`logSleepEntry` / `logFeedEntry`) checks `disposed`
+    before `toEdit` too, so a late running-screen callback cannot mount the
+    edit form after the route has changed.
+- **The screen shows what is stored.** On each live-query update the running
+  sleep screen repaints type, rating and settle from the stored entry, except
+  a field that has a write from this screen still queued (so a tap does not
+  flicker back) and the settle input while it has focus.
+- **Undo is compare-and-set.** `EntryRepository.update` gains an optional third
+  argument:
+
+  ```ts
+  update(id: Uuid, patch: EntryPatch, opts?: { ifStart?: UtcMs }): Promise<WriteResult>;
+  // src/repo/errors.ts (additive): ConflictError gains `readonly reason?: 'start-changed'`.
+  ```
+
+  Repository rules, inside the one rw transaction, in this order:
+  1. `opts` present and `'ifStart' in opts` (an own key, tested with `in`,
+     **never for truthiness**): the value must be a safe integer
+     (`Number.isSafeInteger`). `null`, `undefined` written explicitly, `NaN`,
+     a string or a fraction → `ValidationError [{ field: 'ifStart', code:
+     'bad-value' }]`, nothing written.
+  2. `load(id)`: missing → `NotFoundError`.
+  3. Deleted → `ConflictError` **with no reason** (the existing check, first).
+  4. `ifStart` given and the stored start differs → `ConflictError` with
+     `reason: 'start-changed'`; nothing written.
+  5. The rest of `update` as today.
+
+  Screen rules (`started-change.ts`), per visit to the screen:
+  - `lastWritten` is set **only** from a successful Change's
+    `WriteResult.entry.start` (the stored value the repository returned),
+    never from the requested time. It starts unset on every visit.
+  - **Undo is shown only when this visit has a `lastWritten`** (and so a
+    baseline) and `lastWritten` differs from the baseline. Opening Change
+    without a successful write shows no Undo. If another tab moves the start
+    afterwards, Undo stays visible and a tap is refused by `ifStart` with the
+    message below, so the parent learns why nothing changed.
+  - Undo **always** sends `update(id, { start: baseline }, { ifStart:
+    lastWritten })`; with no `lastWritten` there is no Undo button to tap.
+  - Result handling checks `e instanceof ConflictError && e.reason ===
+    'start-changed'` first: the control shows "The start was changed on
+    another screen, so Undo was not applied." (app text only, under the
+    Started line), hides Undo, clears the baseline and `lastWritten`, and
+    repaints the stored start; it does not switch to the edit form. Only
+    then the generic branch: another `ConflictError` or `NotFoundError` →
+    the edit form (mounted) or the late toast (not mounted).
+  - A Change itself sends no `ifStart`: it is an absolute time the parent
+    chose.
+- **Undo baseline (decision 118).** The baseline is the stored start at the
+  **first** Change tap of this visit to the screen. Closing and reopening
+  Change keeps it. Baseline and `lastWritten` are cleared when Undo succeeds,
+  when Undo is refused as above, and when the screen is left (unmount).
+
+Flow of a quick rating tap followed by Stop (running sleep):
+
+```
+tap "4"          (click handler, sync) queue.run(() => entries.updateSleepDetails(id, { rating: 4 }))   [F-15]
+type "20", tap Stop  (click handler, sync, no await before these calls)
+                 f = queue.run(() => updateSleepDetails(id, { settleMinutes: 20 }))   ← debounce cancelled  [F-17]
+                 queue.run(async () => {
+                   if (await f failed) { show error under the field; re-enable Stop; return }   ← never stop over lost input
+                   checkSleepEnd(at, stored start, now)
+                   stopTimer(id, at)  →  repo tx: load, end/endZone/running 0, validate, put     [F-04, D-10]
+                 })
+                 success → queue.close(); toast; askRatingAtStop (rated → no ask); nav home
+another tab sets type Nap meanwhile → its write is kept: the two rating/settle patches never carry `type`
+```
+
+No schema change: the merge and the compare-and-set read the record inside
+the existing rw transaction. Phase 2 sync is unaffected (each write still
+bumps `localSeq` and sets `dirty`; D-04 compares server `rev`, never clocks).
+Alternatives and reasons: ADR 0026.
+
 ---
 
 ## 7. Flow of a quick-log write (diaper, 2 taps)
@@ -722,6 +1161,7 @@ Home: tap "Diaper"
   log-diaper:
     defaultLoc = await settings.getDefaultLocation()          [F-16, F-19]
     watch(listPlaces) → chips;  ticker → "Now · 9:41 PM"       [F-06]
+    render: Time, Wet/Dirty/Both, then Optional (Location, Comment)   [§5.5, #34]
     forms.register(isDirty, confirmLeave)
 tap "Wet"
   1. busy: disable Wet/Dirty/Both
@@ -816,6 +1256,20 @@ src/ui/view/places-vm.ts                                                        
 src/ui/view/feed-vm.ts, bottle-vm.ts, timer-vm.ts                                    #7
 src/ui/view/sleep-vm.ts                                                              #8
 src/ui/styles/components.css         classes in §5.4
+src/ui/components/entry-fields.ts    timeEl + optionalEl instead of one el (§4)      #34
+src/ui/screens/log-*.ts              order of §5.5; .btn-pair on the feed chooser     #34
+src/ui/components/write-queue.ts     one queue per running screen (§6.6)             #35
+src/ui/components/started-change.ts, running-fields.ts
+                                     take the queue; baseline kept; Undo with ifStart #35
+src/repo/entries.ts                  updateSleepDetails; update(…, { ifStart })      #35
+src/repo/errors.ts                   ConflictError.reason (additive)                 #35
+src/ui/view/feed-vm.ts               checkRunningFeedStart                            #35
+src/ui/view/issue-text.ts            index-free keys; new texts (§4.5, §4.6)          #35
+src/ui/view/entry-form-vm.ts         canEdit(entry)                                   #35
+src/ui/components/rating-ask.ts      one updateSleepDetails({ rating }) call           #35
+src/ui/screens/log-sleep-run.ts, log-feed-run.ts
+                                     mounted flag; late results → toast, never nav    #35
+docs/decisions/0025-log-screen-order-and-save-placement.md, 0026-running-screen-write-queue.md
 ```
 
 `AppContext` gains one member, `toast` (signature below).
@@ -1028,18 +1482,19 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-15.7 | V | Decision 100, pure rule `askRatingAtStop`: a night sleep with no rating is asked once more when it is stopped; a rated night, and a nap rated or not, are not. Computed from the stored data, so it holds after the app was closed between start and stop |
 | F-15.8 | P | Decision 100 through the UI: night skipped at the start, stopped on the running screen or from the Home card (also in a new page after closing the app): the stop is saved first, then the rating group and Skip appear; tapping 4 saves 4; Skip leaves null and the question does not come back after a reload. Not asked: a night rated at the start, a nap, a night toggled to Nap |
 | F-15.9 | P | Past sleep form: the rating prompt is open for Night, only the collapsed row "Rate put-down (optional)" for Nap |
+| F-15.10 | P | Decision 100 / #36: Skip on a running night is remembered for that entry in `deviceMeta` key `ratingSkipped` (device-local, last 20 ids): leaving and reopening the running screen, or closing the app and opening it in a new page, shows no prompt; Stop asks once more; a second Skip is final (not asked a third time); the skip belongs to one sleep, so a new night is prompted at its start |
 | F-17.4 | P | Settle text "2.5", "abc", "241", "-5", "+5", "1e1", "0x10", "20 min" is refused (`aria-invalid`), the stored value is unchanged; a later valid value clears the mark and saves. Unit side: F-17.2 (digits only, 0–240) |
 | F-02.7 | V, P | Past night spanning midnight (10 PM 15 Jan → 6 AM 16 Jan, 8 h, listed on both days); past night 10 PM → 6 AM across the 2027 DST changes (7 h and 9 h) typed in the form's picker values (unit) and through the UI (D-10.9) |
 | F-02.8 | P | Only one running sleep: the chooser shows the running one (Stop, Open) instead of Nap and Night; a stale-screen conflict shows "already running" with Open it / Stop it and start new; nothing is stopped without a tap |
 | F-02.9 | P | Sleep chooser time: Now pressed, chips 5/15/30/60 min and a picker; each chip then Night starts at tap time − N; a picker time 3 h ago; a start 25 h ago says "Use Past sleep for older sleeps."; a future start says "That time is in the future." |
-| F-02.10 | P | "Change" on the running screen's "Started" edits the start of a running sleep (zone kept, still running) |
+| F-02.10 | P | Running sleep **and running breast feed** (#36): "Started 7:00 PM" is read-only text with a Change button (no chip, Now or input until Change); one tap on Change moves nothing; a chip or picker time after Change saves the new start at once in the entry's own start zone (zone kept, still running; for a feed the first segment's start moves and the entry start follows); Undo restores the exact original start |
 | F-04.25 | P | Sleep beside a feed: a sleep starts while a breast feed runs and the reverse; both cards show on Home; stopping one leaves the other running |
 | F-07.12 | P | Toast Edit after a stop opens "Edit sleep": nap → night, rating, settle and a comment save to the same entry; start, end and zones stay; a dirty edit form + Back asks "Discard this entry?" |
 | F-07.13 | P | A sleep logged in Chicago and ended in New York: the edit form shows its start in its own zone (Chicago); saving a rating keeps start, end, zones, comment and createdAt; a new start typed in Chicago keeps both zones |
 | F-08.8 | P | Sleep comments: chooser (trimmed), running screen (saves on blur, no Save button), past form (whitespace only is empty) |
 | F-16.26 | P | Sleep location: a saved place chip on the chooser; the temporary default (F-19.8 entry part for sleep); on the running screen a chip saves as you go |
 | F-06.19 | P | Sleep chooser and past form with unsaved input + Back → "Discard this entry?" (running screens never ask, F-04.20) |
-| N-01.3 | P | Every control on the sleep chooser, running screen, past form and edit form ≥ 60 px tall; Nap and Night ≥ 72 px and in the lower half; the five rating buttons ≥ 60 × 60 px in one row |
+| N-01.3 | P | Every control on the sleep chooser, running screen, past form and edit form ≥ 60 px tall; Nap and Night ≥ 72 px (the "in the lower half" part is replaced by N-01.8 in #34); the five rating buttons ≥ 60 × 60 px in one row |
 | N-01.4 | P | Dark mode scan of the sleep chooser, past form, running screen (prompt open, rating selected), Home card and edit form |
 | P-09.S14 | P | A sleep comment `<img src=x onerror=alert(1)>` is literal text; no element, no dialog |
 | D-10.11 | P | TZ-02 midnight variant through the UI: start 11:30 PM EST, relaunch in Chicago, stop 12:30 AM CST: 2 h across home midnight, zones New York → Chicago |
@@ -1119,14 +1574,16 @@ Gaps the tests left open; each is the simplest option that fits this design. No 
 - **Rating component.** One `rating.ts` serves the running screen, the past form, the edit form and the second ask.
   Night with no rating and not skipped is the prompt card (question "How hard was it to put baby down?", the five
   buttons, end labels under 1 and 5, Skip outside the group); otherwise the row "Rate put-down (optional)" opens the
-  buttons. The edit form starts with the prompt already skipped (a stopped sleep is not prompted). The prompt returns
-  on the running screen after a reload, because the skip is not stored.
+  buttons. The edit form starts with the prompt already skipped (a stopped sleep is not prompted). (Superseded by
+  #36: the skip is stored per sleep, so the prompt does not return after a
+  reload; see "Skip remembered per sleep" above and F-15.10.)
 - **Settle saving.** On the running screen the text is parsed on every change; invalid text sets `aria-invalid` and
   saves nothing; a valid value saves 600 ms after the last change, and at once on blur, on Stop and on leaving.
   The past and edit forms keep the text and save it with the entry. `stepSettle` moves to the next multiple of 5 and
   treats blank or unreadable text as 0.
 - **Running screen detail writes.** The screen keeps the whole `{ type, rating, settleMinutes }` and sends it with
   every change through one queue, so a quick rating tap after a type change cannot arrive out of order.
+  (Superseded by #35, §6.6: one queue for every write on the screen, and field patches merged in the transaction.)
 - **Codes and texts.** `start/too-old-sleep` reads "Use Past sleep for older sleeps." and
   `details.settleMinutes/bad-value` reads "Enter whole minutes, 0 to 240."; neither echoes the typed text. The sleep
   edit form labels its time field "Start" (the chooser's is "Time"; the running screen's are "Started" and "Ended").
@@ -1138,6 +1595,80 @@ Gaps the tests left open; each is the simplest option that fits this design. No 
 - **Bottle minimum (#30.3).** `BOTTLE_MIN` (0.5 oz, 5 ml, inclusive) in `limits.ts`; `validateBottle` uses it
   (data-model §5.1 updated).
 
+### Decisions for #34 and #35
+
+#34 (PO decision 114) and the #35 review follow-ups. Design in §4, §4.5, §4.6, §5.5, §6, §6.5 and §6.6. No
+schema change, no requirement change.
+
+- **Order.** Every log screen: header → time control(s) → main choices → Save or Stop → "Optional" group (Time to
+  put down where present, Location, Comment last) (§5.5).
+- **Save position.** Directly under the main choices, above the Optional group; not at the very bottom and not
+  sticky (§5.5, alternatives table; ADR 0025). Save commits the Optional fields too.
+- **Nursing.** Left and Right are one `.btn-pair` row, 72 px tall, each half the width (≥ 167 px at 375 px).
+  Bottle… and Past feed… are a second pair at 60 px. Nap and Night stay stacked.
+- **Thumb reach.** The #6 "lower half" rule is replaced by: buttons that save are not in the top third and, on the
+  choosers and the bottle form, fit without scrolling at 375 × 667 and 390 × 844 with the reserves of §5.5.
+- **Time to put down** joins the Optional group on the running, past and edit sleep screens.
+- **Past sleep** puts Start and End before Nap / Night, like every other screen (time first).
+- **Running-screen writes** (§6.6): one queue per screen, Stop queued last, `updateSleepDetails` merges in the
+  transaction, the screen repaints from the stored entry, Undo is compare-and-set with `ifStart`, the baseline
+  is kept from the first Change until Undo or leaving. The second rating ask writes only `{ rating }` through
+  `updateSleepDetails`. Results that arrive after the screen was left never navigate; failures become one toast
+  with Open. ADR 0026.
+- **Security design review of #34/#35 (PASS with conditions), applied:** Undo only after a successful Change
+  of this visit, `lastWritten` from the returned entry, `ifStart` always sent and validated with `in` plus
+  `Number.isSafeInteger`; the queue is closed only after a successful Stop, `close()` cancels nothing and `run`
+  then returns `QUEUE_CLOSED`; switching to the edit form flushes first; `queue.run` is called synchronously in
+  every handler; the exact `updateSleepDetails` merge rules (own allowed keys only, no-op writes nothing);
+  `NotFoundError` vs `ConflictError` mapping; `canEdit` = kind match + `validateEntry` import mode; the
+  stopped-sleep edit form patches only changed fields; Stop does not stop if its own flush failed; flush on
+  `pagehide` / `visibilitychange: hidden`; the "Can't be read" row (#11) shows stored text only as text nodes.
+- **Damaged running records** (#35 item 4) stay stored and out of the timer lists (F-04.23); listing them so they
+  can be fixed or deleted is #11's job (§11). No #34 work.
+- **Messages.** `start/after-first-switch` and `details.segments[N].end/before-start` → "The start must be before
+  the first side switch."; refused Undo → "The start was changed on another screen, so Undo was not applied.";
+  an entry the screens cannot render → "Couldn't load this entry. Try again." with a Home button.
+
+New cases. Playwright viewports: **390 × 844** and **375 × 667**, WebKit, `isMobile`, as the project's iPhone
+profile otherwise; "fits" uses the reserves `R` of §5.5. Existing N-01.1–N-01.4 keep running; N-01.3's
+lower-half check is replaced by N-01.8.
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| N-01.5 | P | Order on every log screen (diaper, feed and sleep choosers; bottle; past feed; past sleep; running feed; running sleep; edit diaper, bottle, sleep and stopped breast feed): in DOM order and by `top`, the time control(s) come before the main choices, the main choices before Save/Stop (where present), and Save/Stop before the "Optional" group; inside it Location is before Comment and Comment is the last field on the screen; on sleep screens Time to put down is inside the group, before Location |
+| N-01.6 | P | Fit at 390 × 844: on the diaper, feed (no feed running, a previous bottle present) and sleep choosers and the bottle form, with no scrolling, every main choice button and Save have `bottom ≤ innerHeight − 93`; on the running feed screen and the running sleep screen with the rating prompt closed (rated night or nap), Stop does too; with the night prompt open, all five rating buttons and Skip do |
+| N-01.7 | P | Fit at 375 × 667: on the diaper, feed (as N-01.6) and sleep choosers and the bottle form, with no scrolling, every main choice button and Save have `bottom ≤ innerHeight − 20`; `document.documentElement.scrollWidth ≤ innerWidth` (no sideways scroll) |
+| N-01.8 | P | Thumb reach, both viewports: on the choosers and the bottle form every button that saves or starts (Wet, Dirty, Both, Left, Right, Repeat last bottle, Nap, Night, Save) has `top ≥ innerHeight / 3` |
+| N-01.9 | P | Half-width pairs, both viewports: Left and Right have the same `top` (± 1 px), Left is left of Right, each is ≥ 72 px tall and ≥ 60 px wide (expected ≥ 167 px), both inside the viewport; Bottle… and Past feed… likewise in one row, each ≥ 60 × 60 px; the N-02.3 luminance checks pass on the feed chooser in dark mode (`colorScheme: 'dark'`) |
+| N-01.10 | P | Dark mode scan (N-02.3 checks) of each screen in its new order with the Optional group visible: diaper, sleep choosers, bottle form, running feed, running sleep (prompt open), past sleep, edit sleep [N-02] |
+| N-03.2 | P | At 390 × 844 and 375 × 667: Home → Feed → Left and Home → Feed → Right are two taps with no scroll in between; the stored running feed's first segment has that side; same for Home → Diaper → Wet and Home → Sleep → Night |
+| N-01.M2 | M | On the iPhone, installed, light and dark: each chooser and the bottle form shows its main choices and Save without scrolling; Left and Right sit side by side and are easy to hit one-handed |
+| F-02.11 | P | Undo baseline (decision 118), on the running sleep and the running feed: Change, −15 min (saved), close Change, Change again, −30 min (saved), Undo → the stored start is the one before the first Change, startZone kept; Undo then hides. After leaving the screen and coming back, Undo is hidden until a new change, and the new baseline is the start at that visit's first Change |
+| F-02.12 | P | Undo is compare-and-set: two pages of one context on the same running sleep; page A Change −15 min; page B Change −30 min; page A Undo → nothing written (stored start = page B's), page A shows "The start was changed on another screen, so Undo was not applied.", Undo hides, page A shows page B's start. Same for a running feed |
+| F-02.13 | V | `update(id, { start }, { ifStart })`: stored start equal → written; different → `ConflictError` with `reason: 'start-changed'`, nothing written (`updatedAt`, `localSeq`, `dirty` unchanged); no `ifStart` → behaves as before; the error message carries no user text |
+| F-04.26 | V, P | Running feed start past the first switch: (V) `checkRunningFeedStart(at, segments)` gives `start/after-first-switch` when `at ≥ segments[0].end` (non-null) and nothing for a single open segment; `issueText` of `start/after-first-switch` and of `{ field: 'details.segments[0].end', code: 'before-start' }` is "The start must be before the first side switch.", never the fallback. (P) Left, Switch after 10 min, Change, a Started time after the switch → that message under Started, nothing written, the control stays open |
+| F-04.27 | V | Repository, running breast feed start (verifier 118): `update(id, { start })` on a running breast feed moves the first segment's start and the entry start, keeps startZone and the other segments; past the first segment's end → `ValidationError` `details.segments[0].end/before-start`, nothing written; on a stopped breast feed → `start/derived-from-segments`, nothing written |
+| F-04.28 | P | An entry the screens cannot render, opened by link (`#/log/feed/<id>` and `#/log/sleep/<id>`, written through the raw IndexedDB API): a running breast feed with `details: null`, with `details: {}`, with `segments` not an array; a running sleep with `details: null` → the screen shows "Couldn't load this entry. Try again." and a Home button (not blank, no running screen, no edit form); no uncaught error; the record is unchanged |
+| F-04.29 | V | `canEdit(entry, kind)` / `editBlock`: `unreadable` for those shapes, for a stopped entry whose details do not fit its kind, for a bad `startZone` (e.g. "Mars/Base"), for `location: null` and for a non-string `comment` (e.g. 42); `wrong-kind` for a valid entry of another kind; `ok` for every valid entry of each kind (running and stopped); the result equals "`validateEntry(e, { mode: 'import' })` is empty and the kind matches" |
+| F-04.30 | V | `updateSleepDetails`: merges `part` into the details read inside the transaction (a value written directly between the screen's load and the call survives for every field not in `part`); two calls started together (`{ rating: 4 }`, `{ settleMinutes: 20 }`) both land; missing, deleted or non-sleep → `ConflictError`, nothing written; an invalid merged result (e.g. `settleMinutes: 241`) → `ValidationError`, nothing written; works on running and stopped sleeps; sets `dirty`, bumps `localSeq` |
+| F-04.31 | V | `createWriteQueue`: writes run one at a time in call order even when an earlier one is slower; a rejected write does not stop later ones; `idle()` resolves after everything queued so far |
+| F-04.32 | P | One queue per running screen: on the running sleep, tap 3, Nap, type settle 20 and tap Stop and save without waiting → one stopped sleep with rating 3, type nap, settle 20, `running` 0, exactly one stop; on the running feed, Change −15 min then Stop at once → the stored start is the −15 min value and the toast duration is measured from it; no write lands after the stop (`updatedAt` of the entry equals the stop's) |
+| F-04.33 | P | No stale overwrite: two pages of one context on the same running night sleep; page B rates 5; page A (opened earlier) sets settle 20 → stored rating 5 and settle 20; page A shows rating 5 without a reload. Page B toggles Nap; page A rates 2 → stored type nap, rating 2 |
+| F-15.12 | P | Second rating ask patches one field (#35 item 2): stop an unrated night (the ask shows); in a second page of the same context set settle 30 and Nap on the stopped sleep's edit form and Save; back in page A tap 4 → stored rating 4, settle 30, type nap (nothing from page B is lost); the ask makes exactly one write and no read-then-write (a double tap stores one change); if the sleep was soft-deleted in page B first (`ConflictError`), or removed from the store by a raw delete (`NotFoundError`), tapping 4 closes the card, shows "This sleep was deleted." and writes nothing |
+| F-04.34 | P | Late results after leaving (#35 item 3): on a running sleep, type a settle value (save still pending); then in one `page.evaluate` start a raw IndexedDB write that sets `deleted: 1` on the entry and click Back in the same task, so the screen is unmounted before the live query sees the change and the flushed settle write fails late → Home stays on screen (no edit form, no "This entry was deleted." over Home), one toast "A change to the running timer wasn't saved." with Open, which goes to `#/log/sleep/<id>`; with no conflict, a settle typed then Back is stored and nothing is shown. Same for the running feed with a comment |
+| F-04.35 | V | `updateSleepDetails` input and stored-shape rules: a part with an extra key (`{ rating: 3, foo: 1 }`), with an own `__proto__` key (built with `JSON.parse('{"__proto__":{"x":1},"rating":3}')`), an array, a string → `ValidationError` (`details/not-object` or `details/not-editable`), nothing written; `{ rating: undefined }` and `{}` → no write (`localSeq`, `dirty`, `updatedAt` and the undo slot unchanged); a part equal to the stored values → no write; a raw stored record whose details carry an extra key → after a valid patch the stored details have exactly `type`, `rating`, `settleMinutes`; stored details `null` → `ConflictError`, nothing written; `Object.prototype` has no new property after every call; every refused call leaves `localSeq`, `dirty` and `updatedAt` unchanged |
+| F-04.36 | P | Switch to the edit form keeps input: page A on the running sleep has an unblurred comment typed and a pending settle of 20 (inside the 600 ms); page B stops the sleep; page A shows the edit form, and the stored entry has that comment and settle 20, with exactly one stop (`end` set once, by page B) |
+| F-04.37 | P | Synchronous queueing: on the running sleep a saved place chip tap and Stop and save are dispatched in the same task (one `page.evaluate` clicking both) → the stopped entry has that place and there is exactly one stop; same with "+ New" place name "Park" and Stop (the new place exists and is on the entry) |
+| F-04.38 | V | Queue close: writes queued before `close()` all run to the end and resolve with their results; `run` after `close()` resolves to `QUEUE_CLOSED` (not `undefined`, not a write result) and the write function is never called; `close()` twice is harmless |
+| F-04.39 | P | Stop with a refused flush: on the running sleep type settle 20 (pending), then in one `page.evaluate` start a raw IndexedDB write that sets the stored `details.type` to `'bad'` and click Stop and save in the same task, so the flushed settle patch is refused by validation → `stopTimer` is never called (stored `running` 1, `end` null), an error is shown (form-level line, or the "Couldn't load this entry." screen once the live query sees the damaged record), no "stopped" toast, and the app does not go Home |
+| F-04.40 | P | Flush when the app goes away: with a pending settle 20 (inside the 600 ms) and an unblurred comment on the running sleep, dispatching `pagehide` (and, in a second run, `visibilitychange` with `document.visibilityState` "hidden") stores both without a blur or Back; the timer keeps running. Same for the comment on the running feed |
+| F-02.14 | P | No Undo without this visit's own write: page A opens Change on the running sleep and writes nothing; page B changes the start; page A shows no Undo and page B's start stays stored. Same for the running feed |
+| F-02.15 | V | `update(id, { start }, { ifStart })` refusals: `ifStart` given as `null`, `NaN`, `'123'` or `1.5` (own key present) → `ValidationError` `ifStart/bad-value`, nothing written; `{}` as opts behaves as no `ifStart`; on a deleted entry → `ConflictError` with no `reason` (the deleted check comes first, even when `ifStart` differs); on a missing id → `NotFoundError` |
+| F-08.9 | P | Fields below Save are saved: on the bottle form and the past sleep form, a saved place chip and a comment set in the Optional group (below Save) are stored by Save, and a new place name typed there becomes the entry's place |
+| F-15.13 | P | Stopped-sleep edit form patches only what changed: the edit form is open on a stopped night with rating 2; in a second page the rating is set to 4; the edit form changes only the type (Night → Nap) and saves → stored type nap and rating still 4; settle and comment unchanged |
+| P-09.S20 | P | Error and status texts never carry user text: an entry with comment and location name `<img src=x onerror=alert(1)>` (written through the raw IndexedDB API where the UI would normalise it), then trigger the late-write toast (F-04.34 set-up), the refused Undo line (F-02.12 set-up), the "Couldn't load this entry." screen (a damaged copy of the entry) and the after-first-switch message (F-04.26 set-up) → no `img` element anywhere, no dialog, no `securitypolicyviolation`, and none of those four texts contains the comment, the place name or any part of them |
+| F-15.11 | V | Skip store (verifier 118): `markRatingSkipped(id)` then `wasRatingSkipped(id)` is true and false for another id; marking the same id twice keeps one copy and moves it to the end; the 21st id drops the oldest (`RATING_SKIPPED_MAX` 20); a stored value that is not an array, or holds non-UUID items, reads as empty and never throws; a non-UUID id → `ValidationError` `id/bad-uuid`, nothing written; the key is in `deviceMeta`, not `sharedSettings` |
+
 ---
 
 ## 11. Hooks for later issues
@@ -1146,7 +1677,8 @@ Gaps the tests left open; each is the simplest option that fits this design. No 
 | --- | --- |
 | #9 units | `volumeInput(units)` and the bottle labels; #9 adds conversion of a stored amount for display |
 | #10 home | `home-vm.ts` keeps `quick` and `timers`; #10 adds "time since" and totals cards. Note: today's `buildHomeVm` computes `dayKey` and the date line with the **device** zone (`ctx.zone()`); D-11 needs the home zone. #10 should take `homeZone` from `ctx.settings.getHomeZone()` |
-| #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start |
+| #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start. The stopped-sleep edit form already sends only changed detail fields through `updateSleepDetails` (§6.6, adopted in #35); #11 **must keep** that rule for every edit it adds and use `ifStart` for any start Undo; its segment editor reuses the `details.segments.*` texts (§4.6). **Damaged records (#35 item 4):** a running record that fails `validateEntry` is ignored by `hasRunning`/`listRunning` (F-04.23, `repo/entries.ts`) and so is invisible today. The #11 timeline must list every non-deleted record of the day, including these, as a row marked "Can't be read" that opens a screen offering Delete (soft, D-05) and, where the shape allows, Stop; it must never hide a stored record. The `canEdit` guard (§6.5) decides which rows get the normal edit form. The "Can't be read" row and its screen show stored text (a comment, a place name, a kind or zone string) only as text nodes, each piece of user text in its own `<bdi>` (§8.2, §9); they never echo raw fields as markup, attributes or in error messages, and show nothing at all for a value that is not a string |
+| #33 solids | follows the §5.5 order (time → choices → Save → Optional) and the fit checks N-01.5 to N-01.7 |
 | #12 export | §9 notes |
 
 ---
@@ -1180,3 +1712,10 @@ Each has a safe reading already applied in this design.
 - **Q7. Wireframe deviation.** Quick-log screens save on the choice button
   instead of a separate big Save (ADR 0020), because Wet → Save would be 3
   taps. Forms (bottle, past entries, edit) keep the big Save. Confirm.
+  (#34 moves that Save up, under the main choices, §5.5.)
+- **Q8. Running screens on a small phone (#34).** Applied: the running feed
+  and sleep screens fit (Stop visible) at 390 × 844 but not at 375 × 667,
+  where Stop needs a short scroll (the Home card's Stop stays one tap
+  without scrolling). Making them fit there would mean collapsing "Ended"
+  behind a Change button like "Started", which adds one tap to a back-dated
+  stop (today: one chip tap, then Stop). Not done; say if you want it.

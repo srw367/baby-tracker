@@ -90,7 +90,7 @@ export const logFeedPast: Screen = (root, ctx) => {
     });
     render();
 
-    frame.body.append(fields.el, h('div', { class: 'field' }, rowsBox, add, rowsError), h('div', { class: 'actions' }, save));
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), h('div', { class: 'field' }, rowsBox, add, rowsError), h('div', { class: 'actions' }, save), fields.optionalEl);
     root.append(frame.el);
 
     const showRowIssues = (issues: { field: string; code: string }[]) => {

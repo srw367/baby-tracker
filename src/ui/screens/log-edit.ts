@@ -16,13 +16,13 @@ import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
 import { checkBottle, parseAmount, stepAmount, volumeInput } from '../view/bottle-vm';
 import type { Milk, VolumeUnit } from '../view/bottle-vm';
-import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
+import { checkCommon, choiceFromRef, editBlock, resolveLocation } from '../view/entry-form-vm';
 import type { DiaperType, FormState } from '../view/entry-form-vm';
 import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
 import { parseSettle, stepSettle, toRating } from '../view/sleep-vm';
 import type { Rating, SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
-import { isUsableTimer, sideText } from '../view/timer-vm';
+import { sideText } from '../view/timer-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
 import { MILK_LABEL } from './log-bottle';
 import { sleepTypeText } from './log-sleep';
@@ -33,12 +33,15 @@ interface Part {
   updated: string; // toast text after a save
   showTime: boolean;
   timeLabel?: string; // label of the time field (default "Time")
-  els: HTMLElement[]; // above the common fields
+  els: HTMLElement[]; // the main choices, above Save
+  optional?: HTMLElement[]; // first in the Optional group (Time to put down), above Location
   isDirty(): boolean;
   /** Client checks; shows its own messages and returns the issues (empty = fine). */
   check(): Issue[];
   /** The details patch, when the kind-specific values changed. */
   details(): EntryPatch['details'] | undefined;
+  /** A sleep sends only the detail fields that changed, through updateSleepDetails (design 4.8, #35). */
+  sleepPatch?(): Partial<{ type: SleepType; rating: Rating | null; settleMinutes: number | null }> | undefined;
   /** Shows a repository issue under the kind's own fields; true when it did. */
   show(issues: Issue[]): void;
 }
@@ -56,7 +59,7 @@ function diaperPart(e: DiaperEntry): Part {
     title: 'Edit diaper',
     updated: 'Diaper updated',
     showTime: true,
-    els: [h('div', { class: 'field', role: 'group', 'aria-label': 'Type' }, h('div', { class: 'field-label' }, 'Type'), h('div', { class: 'chips' }, ...toggles.map((x) => x.b)))],
+    els: [h('div', { class: 'field', role: 'group', 'aria-label': 'Type' }, h('div', { class: 'field-label' }, 'Type'), h('div', { class: 'chips chips-stack' }, ...toggles.map((x) => x.b)))],
     isDirty: () => type !== e.details.type,
     check: () => [],
     details: () => (type !== e.details.type ? { type } : undefined),
@@ -180,8 +183,8 @@ function sleepPart(e: SleepEntry): Part {
     els: [
       h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...toggles.map((x) => x.b)), typeError),
       ratingField.el,
-      h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settle.el),
     ],
+    optional: [h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settle.el)],
     isDirty: changed,
     check() {
       const r = parseSettle(settleText);
@@ -189,16 +192,21 @@ function sleepPart(e: SleepEntry): Part {
       show(issues);
       return issues;
     },
-    details() {
+    details: () => undefined,
+    sleepPatch() {
       const r = parseSettle(settleText);
-      if (!changed() || 'issue' in r) return undefined;
-      return { type, rating, settleMinutes: r.minutes };
+      if ('issue' in r) return undefined;
+      const part: Partial<{ type: SleepType; rating: Rating | null; settleMinutes: number | null }> = {};
+      if (type !== e.details.type) part.type = type;
+      if (rating !== initialRating) part.rating = rating;
+      if (settleText.trim() !== initialText) part.settleMinutes = r.minutes;
+      return Object.keys(part).length > 0 ? part : undefined;
     },
     show,
   };
 }
 
-function partFor(e: Entry): Part | undefined {
+function partFor(e: Entry): Part {
   if (e.kind === 'diaper') return diaperPart(e);
   if (e.kind === 'feed' && e.details.method === 'bottle') return bottlePart(e as FeedEntry & { details: { method: 'bottle' } });
   if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } });
@@ -221,10 +229,11 @@ export const logEdit: Screen = (root, ctx, route) => {
     const e: Entry | undefined = id ? await ctx.entries.get(id) : undefined;
     if (disposed) return;
     if (!e) return missing('deleted');
-    const part = route.name === 'log' && e.kind === route.kind ? partFor(e) : undefined;
-    if (!part) return missing('wrong-kind');
-    // A running breast feed that is not a usable timer (a bad segment or zone) is damaged: its own message, never the form (F-04.23, F-04.24).
-    if (e.kind === 'feed' && e.details.method === 'breast' && e.running === 1 && !isUsableTimer(e)) return missing('load-error');
+    // One guard before any field is built (design 6.5, #35): another kind, or a record the form cannot render.
+    const block = route.name === 'log' ? editBlock(e, route.kind) : 'wrong-kind';
+    if (block === 'wrong-kind') return missing('wrong-kind');
+    if (block === 'unreadable') return missing('load-error');
+    const part = partFor(e);
     const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
 
@@ -233,11 +242,11 @@ export const logEdit: Screen = (root, ctx, route) => {
       location: { choice: choiceFromRef(e.location), makeDefault: false },
       comment: e.comment,
     };
-    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial, showTime: part.showTime, ...(part.timeLabel ? { timeLabel: part.timeLabel } : {}) });
+    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial, showTime: part.showTime, ...(part.timeLabel ? { timeLabel: part.timeLabel } : {}), ...(part.optional ? { optionalBefore: part.optional } : {}) });
     const frame = createFormFrame(ctx, { title: part.title, isDirty: () => fields.isDirty() || part.isDirty() });
 
     const saveBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
-    frame.body.append(...part.els, fields.el, h('div', { class: 'actions' }, saveBtn));
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), fields.optionalEl);
     root.append(frame.el);
 
     const showRest = (issues: Issue[]) => {
@@ -270,6 +279,10 @@ export const logEdit: Screen = (root, ctx, route) => {
           if (loc.placeId !== e.location.placeId || loc.name !== e.location.name) patch.location = loc;
           const comment = normalizeComment(state.comment);
           if (comment !== e.comment) patch.comment = comment;
+          // Sleep details go field by field (merged in the repository transaction), then the common fields; if the
+          // first call fails the second is not made.
+          const sleepPatch = part.sleepPatch?.();
+          if (sleepPatch) await ctx.entries.updateSleepDetails(e.id, sleepPatch);
           if (Object.keys(patch).length > 0) await ctx.entries.update(e.id, patch);
           saved = true;
           frame.release();

@@ -930,15 +930,7 @@ test('N-01.1 every button, chip, input and textarea on the feed chooser, running
   }
 });
 
-test('N-01.1 Left and Right sit in the lower half of the screen (one-handed reach)', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await open(page, baseURL, '#/log/feed');
-  const vh = page.viewportSize()!.height;
-  for (const side of ['Left', 'Right'] as const) {
-    const box = (await btn(page, side).boundingBox())!;
-    expect(box.y + box.height / 2, side).toBeGreaterThan(vh / 2);
-  }
-});
+// The #7 "lower half" reach check was replaced by N-01.8 (top-third rule and fit without scrolling) in tests/integration/layout.spec.ts (#34).
 
 // ---------------------------------------------------------------- TZ-02 and TZ-04 through the UI
 

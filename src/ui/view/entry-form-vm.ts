@@ -1,7 +1,8 @@
 // Shared entry form state and checks (design entry-logging-ui 3.4, 3.7, 4.3, 4.5). Pure.
 import { COMMENT_MAX, PLACE_NAME_MAX } from '../../domain/limits';
-import type { LocationRef, Uuid } from '../../domain/types';
+import type { Entry, EntryKind, LocationRef, Uuid } from '../../domain/types';
 import { hasVisibleChar, normalizeComment, normalizePlaceName } from '../../domain/text';
+import { validateEntry } from '../../domain/validate';
 import type { Issue } from '../../domain/validate';
 import type { NewEntryInput, TimerInput } from '../../repo/entries';
 import type { SettingsRepository } from '../../repo/settings';
@@ -84,4 +85,23 @@ export function buildDiaperInput(type: DiaperType, state: FormState, location: L
     location,
     comment: normalizeComment(state.comment),
   };
+}
+
+/** Why a screen of `routeKind` cannot show entry `e` (design 6.5, #35). A kind mismatch is reported first.
+ *  'unreadable' is anything validateEntry (import mode: structure only, no "not in the future" check) refuses. */
+export function editBlock(e: unknown, routeKind: EntryKind): 'ok' | 'wrong-kind' | 'unreadable' {
+  if (typeof e !== 'object' || e === null || Array.isArray(e)) return 'unreadable';
+  const rec = e as { kind?: unknown };
+  if (rec.kind !== 'diaper' && rec.kind !== 'feed' && rec.kind !== 'sleep') return 'unreadable';
+  if (rec.kind !== routeKind) return 'wrong-kind';
+  try {
+    return validateEntry(e as Entry, { now: 0, mode: 'import' }).length === 0 ? 'ok' : 'unreadable';
+  } catch {
+    return 'unreadable';
+  }
+}
+
+/** True only for a record of the route's kind that passes validateEntry in import mode. */
+export function canEdit(e: unknown, routeKind: EntryKind): boolean {
+  return editBlock(e, routeKind) === 'ok';
 }

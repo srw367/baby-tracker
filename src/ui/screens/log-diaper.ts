@@ -30,7 +30,7 @@ export const logDiaper: Screen = (root, ctx) => {
     const frame = createFormFrame(ctx, { title: 'Diaper', isDirty: () => fields.isDirty() });
     const buttons = (['wet', 'dirty', 'both'] as const).map((t) => ({ t, b: h('button', { type: 'button', class: 'btn btn-primary btn-action' }, DIAPER_LABEL[t]) }));
     const actions = h('div', { class: 'actions' }, ...buttons.map((x) => x.b));
-    frame.body.append(fields.el, actions);
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), actions, fields.optionalEl);
     root.append(frame.el);
 
     let busy = false;
