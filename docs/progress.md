@@ -84,6 +84,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~22:45 | 45% (resets ~00:10) | 89% | — | #11 merged (#59); PO: JSON backup works on the phone; #56+#58 next |
 | 2026-12-10 ~23:15 | 49% (resets ~00:10) | 90% | — | #56+#58+Home row built (7947c81), verifier Opus/medium running; PO: Timeline works, JSON backup works |
 | 2026-12-11 ~00:00 | 54% (resets ~00:10) | 91% | — | #13 verifier PASS, PR #61 CI running; #14 gate next (~4%) |
+| 2026-12-11 ~01:30 | 67% (resets ~00:10+5h) | 93% | — | Gate reviews done; F-15.10 fix PR #62; Home stats wireframes rounds 1–3 |
+| 2026-12-11 ~02:00 | 70% | 94% | — | #62 merged, main CI green; option F revised; session paused for the weekly budget |
 
 ## Status
 
