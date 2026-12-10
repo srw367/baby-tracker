@@ -904,8 +904,10 @@ commits or aborts as a whole).
   counts per kind (and places), "This can't be undone.", and a second
   confirmation step before the write. The second step's button is "Delete and
   import".
-- **"Export this phone first"** is shown whenever `changesExisting` (any
-  update or deletion), so the parent can keep a copy of the phone's current
+- **"Export this phone first"** is shown whenever the import changes
+  existing data other than untouched seed defaults (any deletion, or any update
+  that is not a seed replacement, such as a repair of a damaged record; decision
+  158), so the parent can keep a copy of the phone's current
   data before it changes.
 - **Setting changes** are listed explicitly from `settingChanges`: "Home time
   zone → …", "Home is renamed → …", "Temporary default place → …" (or "→ none"),

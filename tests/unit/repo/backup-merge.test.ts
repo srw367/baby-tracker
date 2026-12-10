@@ -71,7 +71,7 @@ describe('D-09.21 tombstones [D-05]', () => {
     const plan = await importOk(h, makeFile({ entries: [fSleep(1), fDiaper(2)] }));
     expect(plan.outcomes.find((o) => o.id === eid(1))).toMatchObject({ outcome: 'skipped', reason: 'local-deleted' });
     expect(bytes(await getEntry(h, eid(1)))).toBe(before);
-    expect((await listDay(h, DAY_OF_SLEEP)).map((e) => e.id), "the deleted sleep does not show (the file's new diaper may)").not.toContain(eid(1));
+    expect((await listDay(h, DAY_OF_SLEEP)).map((e) => e.id), 'the deleted sleep does not show; the file\'s new diaper does').toEqual([eid(2)]);
   });
 
   test('D-09.21 both deleted (other fields differ): unchanged, local bytes stay', async () => {

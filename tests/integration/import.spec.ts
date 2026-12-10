@@ -526,9 +526,9 @@ test.describe('P-09.S22 nothing leaves the page while importing', () => {
     await recordCsp(page);
     const watch = watchPage(page);
     await open(page, baseURL, '#/settings');
+    await openImport(page, baseURL); // reloads the page: WebKit reports the same-origin sw.js re-fetch as xhr, so record after it
     const requests: { url: string; type: string }[] = [];
     page.on('request', (r) => requests.push({ url: r.url(), type: r.resourceType() }));
-    await openImport(page, baseURL);
     await pickFile(page, asFile(envelope({ entries: [fileDiaper(E1, T - HOUR)], places: [homePlace()], sharedSettings: [zoneSetting('America/New_York')] })));
     await importButton(page).click();
     await expect(main(page).getByText(IMPORTED)).toBeVisible();

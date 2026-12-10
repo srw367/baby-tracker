@@ -1396,6 +1396,9 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.35 import: a file with an entry dated in the year 2200 is refused with the same future-time text; nothing changes | failing (needs #12) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 a file that deletes 1 feed and 1 sleep shows the deletion block, "Import 1 new, delete 2", a second step, Back writes nothing, Delete and import writes | failing (needs #12) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 "Export this phone first" is shown when the plan updates or deletes, opens the export panel and writes no data; it is hidden when the file only adds | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/import-export-first.test.ts` | D-09.37 updates that are only untouched seed settings (localSeq 1, rev null): the offer is hidden | pass |
+| D-09 | 1 | `tests/unit/ui/import-export-first.test.ts` | D-09.37 a repair of a damaged local record (local-unreadable): the offer is shown | pass |
+| D-09 | 1 | `tests/unit/ui/import-export-first.test.ts` | D-09.37 a seed update together with a repair: the offer is shown | pass |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 a file that only adds shows no deletion block and no second step: one tap imports | failing (needs #12) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 a seed change is listed: "Home time zone" to America/Chicago and "Home is renamed" to Casa | failing (needs #12) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 / P-09.S21 a valid file renaming Home to an img tag shows that literal text inside a bdi, with no img element and no dialog | failing (needs #12) |
