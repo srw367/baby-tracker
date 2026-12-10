@@ -104,7 +104,9 @@ export const home: Screen = (root, ctx) => {
 
     const t = vm.totals;
     const n = vm.night;
-    nightTitle.textContent = n?.label === 'tonight' ? 'Tonight' : 'Last night';
+    const nightName = n?.label === 'tonight' ? 'Tonight' : 'Last night';
+    setText(nightTitle, nightName);
+    if (nightCard.getAttribute('aria-label') !== nightName) nightCard.setAttribute('aria-label', nightName);
     nightBody.hidden = n === null;
     nightEmpty.hidden = n !== null;
     if (n) {

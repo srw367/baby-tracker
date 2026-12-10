@@ -2089,7 +2089,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 spring forward night (Mar 8 2026, 02:00 EST to 03:00 EDT): 20:00 EST (01:00Z) to 06:00Z (300) + 06:30Z-12:00Z (330) = 630 min, not the 690 wall clock | passing |
 | TZ-02 | 1 | `tests/unit/domain/summary.test.ts` | TZ-02 / D-11.7 membership uses the UTC start in the HOME zone whatever zone logged it: London 01:00Z in; Tokyo 10:00Z (19:00 JST, 05:00 EST) in; Tokyo 18:00Z (13:00 EST) out | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps, feeds with solids, diapers with wet and dirty | passing |
-| N-02 | 1 | `tests/integration/home-totals.spec.ts` | N-02.9 in dark mode a Right now tile background is rgb(30, 42, 54) | passing |
+| N-02 | 1 | `tests/integration/home-totals.spec.ts` | N-02.9 in dark mode a Right now tile background is rgb(18, 27, 37) | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 totals are summarizeDay of the home day: one 4 oz bottle, one wet diaper, a 2 h nap | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 the unit follows the setting: 4 oz shows as 118.29 ml in metric | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 empty day: zero totals | passing |
