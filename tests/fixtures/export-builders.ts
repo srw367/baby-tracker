@@ -121,6 +121,15 @@ export function fRunningBreast(n: number, over: EntryOver = {}): Rec {
     { start: S0, running: 1, ...over },
   );
 }
+/** Banana at NOW - 30 min (9:30 PM EST), liking 4, scale 3, with formula (#33). */
+export function fSolids(n: number, over: EntryOver = {}): Rec {
+  return entry(
+    eid(n),
+    'solids',
+    { food: 'Banana', liking: 4, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: 'formula' },
+    { start: NOW - 30 * MIN, ...over },
+  );
+}
 /** The same record as a tombstone. */
 export function tomb(rec: Rec, updatedAt = (rec.updatedAt as number) + HOUR): Rec {
   return { ...rec, deleted: 1, updatedAt };

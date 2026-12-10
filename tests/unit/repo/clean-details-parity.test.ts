@@ -10,7 +10,7 @@ import type { Harness } from '../../fixtures/harness';
 const stored = async (h: Harness, id: string) => (await h.db.entries.get(id)) as unknown as Record<string, unknown>;
 const common = (h: Harness, id: string, over: Record<string, unknown>) => ({
   id,
-  schemaVersion: 1,
+  schemaVersion: 2,
   createdBy: h.deviceId,
   createdAt: NOW,
   updatedAt: NOW,

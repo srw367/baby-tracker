@@ -1855,3 +1855,127 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | manual (iPhone) | D-09.M1 backup gate procedure: Export backup (JSON), Save to Files, On My iPhone, then Import a backup shows "Everything in this file is already on this phone" | manual |
 | D-09 | 1 | manual (iPhone) | D-09.M2 Phase 1 exit round trip: export from the installed app, import into a Safari Private Browsing tab, two sample days match | manual |
 | D-09 | 1 | manual (iPhone) | D-09.M3 the CSV opens in Numbers: columns as section 3.2, times readable, a comment starting with = shows as text, no deleted entries | manual |
+
+## #33 Solids (F-01 solids part, F-18): failing tests written before the code
+
+Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebKit (P). Test names with `%s`, `%j` or `%f` are `test.each` rows.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 the export holds solids entries with details exactly as stored, tombstone included | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 export, wipe (a new database), import: solids of both amount types and a tombstone deep-equal the originals | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 a v1 file (the frozen sample) imports into the v2 app: every record is schemaVersion 2 | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 unknown keys inside solids details and amount are dropped on import (decision 32), not refused | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.7 %s: refused as bad-records, nothing imported, even next to a good record | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a solids row fills food, liking, reaction, amount_value, amount_unit, mixed_with with stored codes; subtype and bottle columns empty | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a scale amount gives amount_unit scale; null liking, amount and mixedWith give empty cells | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a food, a location name and a comment starting with = + - @ or tab get a leading apostrophe (#12 csvCell rule) | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a food with a double quote is escaped by doubling | failing (needs #33) |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a deleted solids entry is left out of the CSV (live entries only) | failing (needs #33) |
+| F-01 | 1 | `tests/unit/repo/solids.test.ts` | F-01.3 kind feed with details.method "solids" is details.method/bad-value | failing (needs #33) |
+| F-05 | 1 | `tests/unit/repo/solids.test.ts` | F-05.4 with a bottle at 9:00 PM and solids at 10:00 PM, latestByKind(feed) is the bottle; latestByKind(solids) is the solids | failing (needs #33) |
+| F-11 | 1 | `tests/unit/repo/solids.test.ts` | F-11.5 listByDay returns it on the home day of its start, among other entries; a deleted one is not returned | failing (needs #33) |
+| F-11 | 1 | `tests/unit/repo/solids.test.ts` | F-11.5 a solids entry at 11:30 PM CST (05:30Z on 16 Jan) is on the next Eastern day, 16 Jan | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.20 Home shows a Solids button at least 72 px tall; it opens #/log/solids with Time on top and Location and Comment below the solids fields | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.21 each reaction None, S, M, L stores none, s, m, l; all other fields as entered | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.22 None is pressed when the form opens; saving without touching Reaction stores "none" | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.23 scale 3 and oz 1.5 store as entered; typing 2 oz then choosing 4 on the scale stores only the scale | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.23 with the metric setting (deviceMeta units, raw) the volume is ml and 30 ml stores { value: 30, unit: ml } | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24 each mixed-with option saves; untouched stores null; tapping the selected chip again clears it | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.25 Save with no food, liking or amount shows the three messages, focuses Food, writes nothing | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; tapping Banana fills the input and marks it pressed; Save stores Banana | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.27 "-15 min" stores start = now - 15 min; "Now" stores the current time | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.28 location defaults to Home and a comment saves | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.29 toast "Solids logged · Banana · 10:00 PM"; Edit opens "Edit solids" prefilled; liking 2 and Save updates the same id | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.30 a dirty solids form asks "Discard this entry?" on Back; Keep editing keeps the values; Discard leaves with nothing written | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.31 an HTML-looking food and a right-to-left name show as text in the chip, toast and edit form (no img element, each in a bdi) | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.32 every control is at least 60 px tall; the five 1-5 buttons share one row at 393 px; dark mode passes | failing (needs #33) |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.33 the edit route of a deleted entry says "This entry was deleted."; of a diaper id, "This entry can\'t be edited on this screen." | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 foodKey(%j) = %j | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 case, NFKC and space variants share one key | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 distinct by key, newest spelling kept, newest first | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 at most `limit` names | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 non-object records and invalid or deleted solids records are skipped without throwing | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 an empty list gives [] | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.1 the builder example (banana, liking 4, scale 3, formula, reaction none) is valid in both modes | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.1 a record with null liking, null amount and null mixedWith is valid ("not recorded") | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.2 reaction %j is accepted | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.2 reaction %j is details.reaction/bad-value | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.3 a record without reaction is details.reaction/bad-value (the default belongs to the repository) | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.4 scale %i is accepted | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.4 scale %j is details.amount.value/out-of-range | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 %f %s is accepted | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 %f %s is details.amount.value/out-of-range | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 1.234 oz is details.amount.value/too-many-decimals | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.6 unit g is details.amount.unit/bad-value | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.6 a string amount is details.amount/bad-value | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.7 mixedWith %j is accepted | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.7 mixedWith %j is details.mixedWith/bad-value | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.8 liking %j is accepted | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.8 liking %j is details.liking/bad-value | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.9 80 characters are accepted, 81 are details.food/length | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.9 an empty name is details.food/length | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.9 a name of only a blank braille character (U+2800) is details.food/no-visible | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.9 a number is details.food/not-string | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.9 a name with %s is details.food/not-normalized, in user and import mode | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.10 an end time is end/must-be-null | failing (needs #33) |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.10 running = 1 is running/not-a-timer | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.1 saves, reads back after a restart field for field; end, endZone null, running 0, schemaVersion 2 | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.2 reaction %s is stored | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.2 an unknown reaction is a ValidationError and nothing is written | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.3 create without reaction stores "none" | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.4 amount %j is stored unchanged (no unit conversion) | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.6 an omitted amount, liking and mixedWith are stored as null | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.6 an amount with extra keys is stored as exactly { value, unit } | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.7 mixedWith %j is stored | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.9 %s is cleaned by create | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.9 a %s food is details.food/%s and nothing is written | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.9 80 characters are accepted and 81 are refused | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.10 stopTimer and switchSide on a solids entry are ConflictError | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.10 create with an end time is refused (end/must-be-null) | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.11 stored details keys are exactly food, liking, reaction, amount, mixedWith | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.12 details are replaced whole and persist after a restart; start, location, comment update | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.12 diaper details on a solids entry and solids details on a feed are ValidationError | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.12 a deleted solids entry cannot be updated | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.13 Banana, Oatmeal, "banana " in that order give [banana, Oatmeal]; [] with no solids | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.13 a deleted entry and a damaged record are skipped, not thrown on | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.13 at most 8 names by default and at most `limit` when given | failing (needs #33) |
+| F-18 | 1 | `tests/unit/repo/solids.test.ts` | F-18.13 reads at most 200 records: under 200 newer "Food A" entries an older "Food B" is not returned | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 with nothing logged: scale type, unit from the units setting, reaction none, mixedWith null, empty food, no liking | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 the amount type comes from the last solids entry: volume -> volume, scale -> scale | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 a new form does not copy the last food, liking or amount value | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 edit state comes from the entry and keeps the stored unit even when units is metric | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 scale shown: saves only { value, unit: scale }, ignoring typed volume text; "Now" omits start | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 volume shown: saves only { value, unit: oz }, ignoring the scale choice | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 a picked offset time sets start | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 a complete form has no issues | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 empty food -> details.food/required; no liking -> details.liking/required; no scale choice -> details.amount/required | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 blank volume -> details.amount/required; "abc" -> bad-value | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 "1,5" oz is accepted as 1.5 | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 volume %s %s -> %s | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 a food with only invisible characters -> details.food/no-visible; 81 characters -> details.food/length | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 no issue carries the typed text | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.17 us: oz, step 0.25, 0.1 to 16, blank start 1; metric: ml, step 5, 3 to 500, blank start 30 | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.17 the bottle input is unchanged (0.5 to 32 oz, 5 to 1,000 ml) | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.18 liking 4, scale 3, formula, reaction m gives the four parts in order | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.18 reaction none and null fields are omitted | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.18 mixedWith %s -> "%s" | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.18 volume 1.5 oz -> "Ate 1.5 oz"; the food is never in the result | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.19 solids out-of-range names the solids limits; without kind the bottle text is unchanged | failing (needs #33) |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.19 %s/%s reads "%s" | failing (needs #33) |
+| N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.5 %s: same record with schemaVersion 2, every other field equal, input not mutated | failing (needs #33) |
+| N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.6 the app is at SCHEMA_VERSION 2 | failing (needs #33) |
+| N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.10 every raw record equals its v1 original except schemaVersion 2; counts, tombstone and running timer kept | failing (needs #33) |
+| N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.6 the upgrade is idempotent: opening again (still v2) changes nothing | failing (needs #33) |
+| P-09 | 1 | `tests/integration/solids.spec.ts` | P-09.S17 tampered solids records show the load error (not the form), the chips skip them, a valid HTML-text food shows as text, and nothing throws | failing (needs #33) |
+| P-09 | 1 | `tests/unit/domain/solids-validate.test.ts` | P-09.S17 %s gives issues and does not throw | failing (needs #33) |
+| P-09 | 1 | `tests/unit/domain/solids-validate.test.ts` | P-09.S17 a valid name that looks like HTML (<b>x</b>) is just text and valid | failing (needs #33) |
+| P-09 | 1 | `tests/unit/repo/solids.test.ts` | P-09.S15 a ValidationError from a solids write has field and code only, not the typed food | failing (needs #33) |
+| P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 %s: isUsableSolids is false and solidsSummary returns [] without throwing | failing (needs #33) |
+| P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 a valid record is usable; a deleted one and a non-solids one are not | failing (needs #33) |
+| P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 a valid but HTML-looking food is usable (shown as text only) | failing (needs #33) |
+| F-18 | 1 | manual (iPhone) | F-18.34 log solids with a recent food in 5 taps (Solids, chip, liking, amount, Save); log one with a new food and an oz amount | manual |
+| N-07 | 1 | not written | N-07.7 frozen v2 fixtures, N-07.8 failing-step rollback, N-07.11 WebKit raw reads and 5,000-record upgrade time | not written (see #33 report) |
+| S-13 | 1 | not written | S-13.5 `summarizeDay` ignores solids: no `summarizeDay` exists yet (home totals not built) | not written (needs S-13 totals) |
+
+Existing tests changed for #33 (solids.md 14, now expect schema version 2 or the new kind; they fail until the code lands): `tests/unit/domain/validate.test.ts` (unknown kind is `medicine`), `tests/unit/ui/home-vm.test.ts` (quick list gains `solids`), `tests/unit/ui/boot-error.test.ts` (`db-upgrade-failed`), `tests/unit/db/version-guard.test.ts` (N-07.9: the newer database is native 30), `tests/unit/io/merge.test.ts`, `tests/unit/repo/clean-details-parity.test.ts`, `tests/unit/domain/text-24.test.ts`, `tests/integration/{feed,hardening,pwa-shell,sleep,support,import,export}` (seeds and expectations at version 2).

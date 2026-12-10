@@ -548,7 +548,7 @@ describe('D-09.10 the summary for a mixed fixture (hand-calculated)', () => {
     expect(planOf(file(), locals(), { deviceId: DEVICE_ID }).summary.file.fromThisPhone).toBe(true);
     const other = planOf(file(), locals(), { deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }).summary.file;
     expect(other.fromThisPhone).toBe(false);
-    expect(other).toMatchObject({ schemaVersion: 1, exportedAt: EXPORTED_AT, exportedBy: DEVICE_ID, appVersion: '0.4.0' });
+    expect(other).toMatchObject({ schemaVersion: 2, exportedAt: EXPORTED_AT, exportedBy: DEVICE_ID, appVersion: '0.4.0' });
   });
 
   test('D-09.10 outcomes are in file order and one per record', () => {

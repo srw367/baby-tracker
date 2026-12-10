@@ -87,7 +87,7 @@ async function base(page: Page, kind: 'sleep' | 'feed') {
   return {
     id: BAD_ID,
     kind,
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdBy: meta!.value,
     createdAt: t,
     updatedAt: t,

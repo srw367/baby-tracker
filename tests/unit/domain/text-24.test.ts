@@ -72,7 +72,7 @@ describe('F-16.24 #24 blank-looking characters are not visible', () => {
     for (const mode of ['user', 'import'] as const) {
       for (const code of [0x3164, 0x115f, 0x2800]) {
         const issues = validatePlace(
-          { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: cp(code), schemaVersion: 1, createdBy: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', createdAt: NOW, updatedAt: NOW, rev: null, deleted: 0, dirty: 0, localSeq: 1 } as never,
+          { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: cp(code), schemaVersion: 2, createdBy: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', createdAt: NOW, updatedAt: NOW, rev: null, deleted: 0, dirty: 0, localSeq: 1 } as never,
           { now: NOW, mode },
         );
         expect(issues).toContainEqual({ field: 'name', code: 'no-visible' });
@@ -117,7 +117,7 @@ describe('F-16.25 #27 U+FFA0 and U+1160 are not visible', () => {
     for (const mode of ['user', 'import'] as const) {
       for (const code of [0xffa0, 0x1160]) {
         const issues = validatePlace(
-          { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: String.fromCodePoint(code), schemaVersion: 1, createdBy: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', createdAt: NOW, updatedAt: NOW, rev: null, deleted: 0, dirty: 0, localSeq: 1 } as never,
+          { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: String.fromCodePoint(code), schemaVersion: 2, createdBy: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', createdAt: NOW, updatedAt: NOW, rev: null, deleted: 0, dirty: 0, localSeq: 1 } as never,
           { now: NOW, mode },
         );
         expect(issues).toContainEqual({ field: 'name', code: 'no-visible' });
