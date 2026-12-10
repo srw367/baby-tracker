@@ -1697,13 +1697,13 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 a throwing getter, a revoked proxy and a symbol do not throw | failing (needs #12) |
 | D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 the result of a mixed record is stable through JSON.stringify and JSON.parse | failing (needs #12) |
 | P-09 | 1 | `tests/unit/io/json-safe.test.ts` | P-09.S19 a record with an own "__proto__" key does not pollute and the copy keeps the Object prototype | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 IMPORT_MAX_BYTES is 25 MiB | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 record caps in a file: 60,000 entries, 1,000 places, 1,000 settings, 10,000 unreadable | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 totals on the phone after the merge: 60,000 entries, 1,000 places, 1,000 settings | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the storage budget is N-10's 100 MB (decimal: 100 * 1000 * 1000) | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the plan-time future allowance is exactly one day | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 at most 50 problems are listed | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the largest import (60,000 entries at about 1 KB each) fits N-10's budget with room to spare | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 IMPORT_MAX_BYTES is 25 MiB | passing |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 record caps in a file: 60,000 entries, 1,000 places, 1,000 settings, 10,000 unreadable | passing |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 totals on the phone after the merge: 60,000 entries, 1,000 places, 1,000 settings | passing |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the storage budget is N-10's 100 MB (decimal: 100 * 1000 * 1000) | passing |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the plan-time future allowance is exactly one day | passing |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 at most 50 problems are listed | passing |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the largest import (60,000 entries at about 1 KB each) fits N-10's budget with room to spare | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 an identical record is unchanged (the stored dirty and localSeq do not matter) | failing (needs #12) |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 a record whose comment differs is skipped (local-differs) | failing (needs #12) |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 clocks are not used: the file's updatedAt a year later, or a year earlier, changes nothing | failing (needs #12) |
@@ -1750,11 +1750,11 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 a place or a setting stamped too far ahead is refused the same way | failing (needs #12) |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 the rule uses the injected now: the same file is fine when now is a day later | failing (needs #12) |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.19 (summary) an exportedAt later than now + 1 day becomes null in the summary; an earlier one is kept | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_ENTRIES_MAX 10: 8 stored + 3 new is storage-limit; 7 + 3 is accepted | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 only NEW records count: 9 stored + 3 in the file of which 2 already exist is 10 and accepted | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_PLACES_MAX 3: 2 stored + 2 new places is refused; 1 + 2 is accepted | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_SETTINGS_MAX 3: 2 stored + 2 new settings is refused; 1 + 2 is accepted | failing (needs #12) |
-| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 a storage-limit refusal carries no problems that echo anything from the file | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_ENTRIES_MAX 10: 8 stored + 3 new is storage-limit; 7 + 3 is accepted | passing |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 only NEW records count: 9 stored + 3 in the file of which 2 already exist is 10 and accepted | passing |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_PLACES_MAX 3: 2 stored + 2 new places is refused; 1 + 2 is accepted | passing |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_SETTINGS_MAX 3: 2 stored + 2 new settings is refused; 1 + 2 is accepted | passing |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 a storage-limit refusal carries no problems that echo anything from the file | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 counts by kind: new / updated / unchanged / skipped | failing (needs #12) |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 newDeleted 1, willDelete (1 sleep, total 1), keptLocal 1, unreadableInFile 2 | failing (needs #12) |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 settingChanges: home zone Chicago, Home renamed Casa, temporary default Park, 1 parent name | failing (needs #12) |
@@ -1777,11 +1777,11 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 (b) the refusal carries no message text from the thrown error | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 (c) a versionchange (a second connection opens a higher version) during applyImport: write-failed, nothing written | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 applyImport never rejects: every failure above came back as a value | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 usage 99 MB and a 2 MB file is over-budget, and nothing is written | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 usage 50 MB and a 2 MB file is imported | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 the boundary: usage + file size = 100 MB exactly is allowed; one byte more is over-budget | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 %s: the check is skipped and the import proceeds | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 estimate is called once, before any transaction opens in applyImport (and never by the dry run) | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 usage 99 MB and a 2 MB file is over-budget, and nothing is written | passing |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 usage 50 MB and a 2 MB file is imported | passing |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 the boundary: usage + file size = 100 MB exactly is allowed; one byte more is over-budget | passing |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 %s: the check is skipped and the import proceeds | passing |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 estimate is called once, before any transaction opens in applyImport (and never by the dry run) | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone over a live local entry: stored = the file's record, rev null, dirty 1, localSeq + 1; it leaves listByDay | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a local tombstone against a live file copy: skipped, still deleted, bytes unchanged | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 both deleted (other fields differ): unchanged, local bytes stay | failing (needs #12) |
@@ -1805,9 +1805,13 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a running feed in the file while a sleep runs here is imported | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.36 start = now + 1 day + 1 ms is refused (future-time), a raw dump is unchanged; now + 1 day exactly is imported | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.36 the plan uses the injected clock, not the real one: the phone's now decides | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 TOTAL_PLACES_MAX 1,000: Home + 1,000 new places is storage-limit and nothing is written; Home + 999 is imported | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 TOTAL_SETTINGS_MAX 1,000: homeZone + 1,000 new settings is storage-limit; homeZone + 999 is imported | failing (needs #12) |
-| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 the same places already on the phone do not count twice: re-importing 999 places after importing them is fine | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 TOTAL_PLACES_MAX 1,000: Home + 1,000 new places is storage-limit and nothing is written; Home + 999 is imported | passing |
+| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 TOTAL_SETTINGS_MAX 1,000: homeZone + 1,000 new settings is storage-limit; homeZone + 999 is imported | passing |
+| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 the same places already on the phone do not count twice: re-importing 999 places after importing them is fine | passing |
+| N-10 | 1 | `tests/unit/io/storage-budget.test.ts` | N-10.3 the generator makes about 15,000 valid entries (none unreadable in the export) | passing |
+| N-10 | 1 | `tests/unit/io/storage-budget.test.ts` | N-10.3 the JSON of 2 years is well under the budget even at 3x IndexedDB overhead (15,706 entries, 7,934,487 bytes, x3 = 23.8 MB) | passing |
+| N-10 | 1 | `tests/unit/io/storage-budget.test.ts` | N-10.3 the JSON backup of 2 years is under IMPORT_MAX_BYTES (25 MiB), so it can be imported | passing |
+| N-10 | 1 | `tests/integration/storage-budget.spec.ts` | N-10.4 2 years of data: storage estimate under 100 MB (13,068,498 bytes), Home and the busy-day Timeline render within 2 s (smoke for the cut F-11.24) | passing |
 | D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 it returns every entry (live, tombstone, running), place (removed too) and setting, with dirty and localSeq | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 it also returns a damaged record as it is (the export decides what is readable) and writes nothing | failing (needs #12) |
 | D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 an export built from the snapshot has the envelope and no deviceMeta (units, persisted, ratingSkipped, lastExportAt) | failing (needs #12) |
