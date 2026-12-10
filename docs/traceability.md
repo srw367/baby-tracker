@@ -643,10 +643,10 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 surfaces and the primary fill are at most 0.012 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no text, border, accent or danger colour exceeds 0.40 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no #ffffff anywhere in the dark palette | passing |
-| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32a #/timeline Coming soon screen shows the bottom navigation | failing (obsolete: #11 replaced the Timeline placeholder; reported to PM) |
-| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32b #/timeline Coming soon screen has a Back control that returns Home in one tap | failing (obsolete: #11 replaced the Timeline placeholder; reported to PM) |
-| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32a #/timeline/2027-01-15 Coming soon screen shows the bottom navigation | failing (obsolete: #11 replaced the Timeline placeholder; reported to PM) |
-| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32b #/timeline/2027-01-15 Coming soon screen has a Back control that returns Home in one tap | failing (obsolete: #11 replaced the Timeline placeholder; reported to PM) |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32a #/timeline the Timeline screen shows the bottom navigation | passing (rewritten for #11: the placeholder became the Timeline) |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32b #/timeline the Timeline screen returns Home in one tap | passing (rewritten for #11) |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32a #/timeline/2027-01-15 the Timeline screen shows the bottom navigation | passing (rewritten for #11: the placeholder became the Timeline) |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32b #/timeline/2027-01-15 the Timeline screen returns Home in one tap | passing (rewritten for #11) |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: button labels are at least 3:1 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | passing |
@@ -2217,6 +2217,6 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | N-09 | 1 | `tests/integration/timeline.spec.ts` | N-09.22 Undo restores the timeline after a create (quick diaper), an edit (Wet to Dirty) and a delete | passing |
 | N-09 | 1 | `tests/integration/timeline.spec.ts` | N-09.23 stop from the Home card, then Undo: the timer card is running again with the same start | passing |
 | N-09 | 1 | `tests/integration/timeline.spec.ts` | N-09.24 two pages: edit in A, change the same entry in B, tap Undo in A: refused with the changed-since text and B keeps its change | passing |
-| F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.8 entries from two named phones and one unnamed phone show Parent A, Parent B and Other phone | failing (test bug: the locator "Dirty diaper" also matches the required row title "Wet + dirty diaper", a strict-mode violation; reported to PM, #11) |
+| F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.8 entries from two named phones and one unnamed phone show Parent A, Parent B and Other phone | passing |
 | F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.9 Settings: set "This phone's name" and this phone rows show it; saving it empty goes back to "This phone" | passing |
 | D-11 | 1 | `tests/integration/timeline.spec.ts` | D-11.14 an entry logged at 11:30 PM CST is on the next Eastern day, with its local time | passing |

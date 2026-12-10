@@ -83,11 +83,11 @@ test('F-11.25 the arrows change the day in the URL and the rows; next is disable
   await seedDiaper(page, { id: ID_D2, start: T - DAY, type: 'dirty' }); // yesterday, 10:00 PM
   await goTo(page, '#/timeline');
   await expect(rowOf(page, 'Wet diaper')).toHaveCount(1);
-  await expect(rowOf(page, 'Dirty diaper')).toHaveCount(0);
+  await expect(rowOf(page, /Dirty diaper/)).toHaveCount(0);
   await expect(dayBtn(page, 'next')).toBeDisabled();
   await dayBtn(page, 'previous').click();
   await expect.poll(() => hashOf(page)).toBe('#/timeline/2027-01-14');
-  await expect(rowOf(page, 'Dirty diaper')).toHaveCount(1);
+  await expect(rowOf(page, /Dirty diaper/)).toHaveCount(1);
   await expect(rowOf(page, 'Wet diaper')).toHaveCount(0);
   await expect(dayBtn(page, 'next')).toBeEnabled();
   await page.goBack();
@@ -106,7 +106,7 @@ test('F-11.26 tap a diaper row, edit Wet to Dirty, Save: back on the same timeli
   await btn(page, 'Save').click();
   await expect(toast(page)).toContainText('Diaper updated');
   await expect.poll(() => hashOf(page)).toBe('#/timeline/2027-01-15');
-  await expect(rowOf(page, 'Dirty diaper')).toHaveCount(1);
+  await expect(rowOf(page, /Dirty diaper/)).toHaveCount(1);
   await expect(rowOf(page, 'Wet diaper')).toHaveCount(0);
 });
 
@@ -315,7 +315,7 @@ test('F-09.8 entries from two named phones and one unnamed phone show Parent A, 
   await seedRaw(page, ID_BAD, T - 10 * MIN, { createdBy: C, details: { type: 'both' } });
   await goTo(page, '#/timeline');
   await expect(rowOf(page, 'Wet diaper')).toContainText('Parent A');
-  await expect(rowOf(page, 'Dirty diaper')).toContainText('Parent B');
+  await expect(rowOf(page, /Dirty diaper/)).toContainText('Parent B');
   await expect(rowOf(page, 'Wet + dirty diaper')).toContainText('Other phone');
   await expect(rowOf(page, 'Parent A').locator('bdi', { hasText: 'Parent A' })).toHaveCount(1); // a name is user text, in a bdi
 });
