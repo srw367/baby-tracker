@@ -52,6 +52,7 @@ task list; this file is the running status and the usage budget.
 | 2026-12-09 ~23:25 | 9% | 28% | 31% | #6 re-verify PASS, security PASS (Sev 3 → #27); PR #28 opened, CI pending. #7 test-engineer started (high: feed timer, TZ) |
 | 2026-12-09 ~23:45 | 19% | 30% | 33% | PR #28 merged (#6, #24, #26 closed). #7 tests written (138 unit + 57 e2e new, failing); sw-engineer on #7 started (high) |
 | 2026-12-10 ~00:00 | 27% | 31% | 34% | #7 built (1269 unit, 122/122 e2e, bundle 54.2 kB), pushed 136bfb2; verifier and security review started (high) |
+| 2026-12-10 ~00:20 | 34% | 32% | 38% | #7 security PASS, verifier FAIL (flaky waits) → #29 fixed (3f8235f); ADR 0023 (PO). Re-verify started (high) |
 
 ## Status
 
