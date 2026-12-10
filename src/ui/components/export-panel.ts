@@ -13,7 +13,7 @@ type PanelState =
   | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'share-failed' }
   | { s: 'saving'; p: PreparedExport }
   | { s: 'saved'; p: PreparedExport; downloaded: boolean }
-  | { s: 'failed' };
+  | { s: 'failed'; reason: string };
 
 export interface ExportPanel {
   el: HTMLElement;
@@ -87,7 +87,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         add(line(TEXT.preparing));
         break;
       case 'failed':
-        add(line(TEXT.makeFailed, 'field-error'), h('div', { class: 'row-actions' }, button('Close', close)));
+        add(line(TEXT.makeFailed, 'field-error'), h('p', { class: 'muted reason-code' }, `Code: ${state.reason}`), h('div', { class: 'row-actions' }, button('Close', close)));
         break;
       case 'saved':
         add(line(TEXT.saved), state.downloaded ? line(TEXT.downloadWarning, 'warn') : null, h('div', { class: 'row-actions' }, button('Close', close)));
@@ -129,9 +129,9 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
           const [snapshot, homeZone, deviceId] = await Promise.all([ctx.backup.readSnapshot(), ctx.settings.getHomeZone(), ctx.settings.getDeviceId()]);
           if (mine !== token) return;
           const res = prepareExport(kind, snapshot, { now: ctx.now(), deviceId, homeZone, appVersion: appVersion() });
-          set(res.ok ? { s: 'ready', p: res.prepared, note: 'none' } : { s: 'failed' });
+          set(res.ok ? { s: 'ready', p: res.prepared, note: 'none' } : { s: 'failed', reason: res.reason });
         } catch {
-          if (mine === token) set({ s: 'failed' });
+          if (mine === token) set({ s: 'failed', reason: 'read-failed' });
         }
       })();
     },
