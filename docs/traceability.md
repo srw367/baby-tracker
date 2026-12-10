@@ -1111,7 +1111,11 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.16 Stop with "Ended -5 min" stores end = the tap time - 5 min | passing |
 | F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.16 an end before the start is refused with "The end is before the start." and the timer keeps running | passing |
 | F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.16 an Ended time in the picker is typed in the device zone and stored as UTC | passing |
-| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.10 Change on "Started" edits the start of a running sleep: 9:00 PM EST, startZone kept, still running | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.10 Change on "Started" edits the start of a running sleep: 9:00 PM EST, startZone kept, still running; Undo restores 10:00 PM | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.10 the running sleep shows "Started 7:00 PM" as read-only text with a Change button; no Started chip, Now or time input is there until Change | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.10 one tap on Change opens the time control and moves nothing: the stored start stays 3 h old and no Undo shows | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.10 Change then the Started chip %s: the start becomes tap time - %s min and Undo restores the exact original (3 h old, startZone kept) | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.10 / D-10 a night started in New York, edited on a phone in Chicago: the picker is in New York time, the typed time is read as New York, startZone stays New York; Undo restores | passing |
 | F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.8 with a sleep running, the chooser shows it (Stop, Open) instead of Nap and Night | passing |
 | F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.8 a forced conflict (a sleep already running that this screen did not know about): tapping Night shows "already running"; nothing is stopped without a tap | passing |
 | F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.8 "Stop it and start new" stops the old sleep and starts the new one with the chosen type; only one sleep is running | passing |
@@ -1161,17 +1165,26 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-16 | 1 | `tests/integration/sleep.spec.ts` | F-16.26 on the running screen a place chip saves as you go: the stored location changes and the timer keeps running | passing |
 | F-06 | 1 | `tests/integration/sleep.spec.ts` | F-06.19 a sleep chooser with a typed comment + Back asks "Discard this entry?"; Keep editing stays; Discard leaves with no sleep saved | passing |
 | F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.U6 the nav bar and the update banner are absent on the sleep chooser, running screen and past form | passing |
-| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 every button, chip, input and textarea on the sleep chooser, running screen, past form and edit form is at least 60 px tall; Nap and Night at least 72 | failing (test navigates away from a dirty past form; see PM report) |
+| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 every button, chip, input and textarea on the sleep chooser, running screen, past form, second-ask card and edit form is at least 60 px tall; Nap and Night at least 72 | passing |
 | N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 Nap and Night sit in the lower half of the screen (one-handed reach) | passing |
 | N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 the five rating buttons are each at least 60 x 60 px and sit in one row | passing |
+| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 the second-ask card (decision 100): all five rating buttons are at least 60 x 60 px, in one row, inside the card and inside the 390 px screen | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.10 skip, leave the running screen, reopen it: no prompt; Stop asks once more; Skip again and it is not asked a third time | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.10 a skip also holds after the app is closed and the running screen is opened in a new page | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.10 the skip belongs to one sleep: after skipping and stopping night 1, a new night is prompted at its start | passing |
 | D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.8 TZ-02 through the UI: start a night sleep in New York, relaunch in Chicago, stop 2 h later: duration 2 h, startZone New York, endZone Chicago | passing |
 | D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.11 TZ-02 midnight variant through the UI: start 11:30 PM EST, relaunch in Chicago, stop 12:30 AM CST (1:30 AM EST): duration 2 h across home midnight | passing |
 | D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.8 TZ-02 on the running screen in Chicago: the start shows in its own zone (9:00 PM) and the elapsed time is 1:00:00 | passing |
 | D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.9 TZ-04 running night timer, %s: started 10 PM, stopped 6 AM: %s h of real time, shown as %s | passing |
-| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.4 dark scan on the sleep chooser, the past form, the running screen (rating prompt open), the Home card and the edit form | failing (test navigates away from a dirty past form; see PM report) |
+| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.4 dark scan on the sleep chooser, the past form, the running screen (rating prompt open), the Home card, the second-ask card and the edit form | passing |
 | F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.24 %s: Home still loads and a new %s starts in two taps; the bad record is left untouched | passing |
 | F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.24 with a tampered running feed in the store, the feed chooser opens and shows Left and Right (no crash, no stale card) | passing |
 | F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.24 with a tampered running sleep in the store, the sleep chooser opens and shows Nap and Night; a past sleep can still be saved | passing |
 | F-01 | 1 | `tests/integration/hardening.spec.ts` | F-01.19 past feed minutes "%s" are refused ("Minutes are 1 to 120 for each side."), nothing is saved; "12" then saves | passing |
 | F-01 | 1 | `tests/integration/hardening.spec.ts` | F-01.19 a bad value in the second row is refused too, and the first row stays as typed | passing |
 | P-09 | 1 | `tests/unit/inspection/test-source-chars.test.ts` | P-09.S13 tests/%s has no literal invisible characters | passing |
+| F-02 | 1 | `tests/integration/feed.spec.ts` | F-02.10 the running feed shows "Started 7:00 PM" as read-only text with a Change button; no Started chip, Now or time input is there until Change | passing |
+| F-02 | 1 | `tests/integration/feed.spec.ts` | F-02.10 one tap on Change opens the time control on the running feed and moves nothing: the stored start stays 3 h old and no Undo shows | passing |
+| F-02 | 1 | `tests/integration/feed.spec.ts` | F-02.10 running feed: Change then the Started chip %s sets the start to tap time - %s min and Undo restores the exact original (3 h old, startZone kept) | passing |
+| F-02 | 1 | `tests/integration/feed.spec.ts` | F-02.10 / D-10 a feed started in New York, edited on a phone in Chicago: the picker is in New York time, startZone stays New York; Undo restores | passing |
+| F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.23 / F-04.24 opening #/log/%s/<id> of %s directly: no crash, no running screen, a message and a way Home | passing |

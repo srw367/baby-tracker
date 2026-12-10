@@ -13,7 +13,10 @@ import { test, expect, devices, type Browser, type BrowserContext, type Page } f
 //    With a sleep running, the chooser shows its card (Stop, Open) instead of Nap and Night.
 //  - Running screen (#/log/sleep/<uuid>): heading "Night sleep . running" or "Nap . running" (matched as /running/);
 //    a group "Sleep type" with the toggle buttons "Nap" and "Night" (aria-pressed); elapsed as m:ss or h:mm:ss text;
-//    "Started 9:02 PM" with a "Change" button that reveals a group "Started" (chips and one datetime-local input);
+//    "Started 9:02 PM" (read-only text) with a button "Change" (exact, in <main>) that reveals a group "Started" (the
+//    chips Now, -5, -15, -30, -1 h and one datetime-local input, shown in the ENTRY's start zone). Before Change there is
+//    no "Started" group at all. A changed start shows a button "Undo" (exact, anywhere on the page: running screen or
+//    toast) that restores the exact original start and goes away;
 //    a group "Ended" (chips and one datetime-local input); the stop button is /^Stop/ ("Stop and save").
 //  - Put-down rating, wherever it is shown (running screen, past form, edit form, and the second ask after a stop):
 //    a group "Put-down rating" with five buttons whose names start with 1 to 5 (aria-pressed on the selected one);
@@ -327,12 +330,30 @@ test('F-04.16 an Ended time in the picker is typed in the device zone and stored
   expect((await sleeps(page))[0]!.end).toBe(T + 40 * MIN);
 });
 
-test('F-02.10 Change on "Started" edits the start of a running sleep: 9:00 PM EST, startZone kept, still running', async ({ page, context, baseURL }) => {
+const changeBtn = (page: Page) => main(page).getByRole('button', { name: 'Change', exact: true });
+const undoBtn = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
+const STARTED_CHIPS = [
+  { label: /^Now/, name: 'Now', min: 0 },
+  { label: /^[-−]5 min/, name: '-5 min', min: 5 },
+  { label: /^[-−]15 min/, name: '-15 min', min: 15 },
+  { label: /^[-−]30 min/, name: '-30 min', min: 30 },
+  { label: /^[-−]1 h/, name: '-1 h', min: 60 },
+] as const;
+/** A running night sleep that started 3 h ago (00:00Z = 7:00 PM EST), so a reset to 0:00 or to Now would be caught. */
+async function openAged(page: Page, context: BrowserContext, baseURL: string | undefined, startZone = NY) {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedSleep(page, { id: SEEDED, start: T - 3 * HOUR, startZone, type: 'night', rating: 3 });
+  await goTo(page, `#/log/sleep/${SEEDED}`);
+  await expect(page.getByText(/Night sleep.*running/)).toBeVisible();
+  await expect(main(page)).toContainText('3:00:00');
+}
+
+test('F-02.10 Change on "Started" edits the start of a running sleep: 9:00 PM EST, startZone kept, still running; Undo restores 10:00 PM', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await startSleep(page, 'Night');
-  const change = page.getByRole('button', { name: 'Change', exact: true });
-  if ((await change.count()) > 0) await change.click();
+  await changeBtn(page).click(); // Change must exist: no "if"
   await picker(page, 'Started').fill('2027-01-15T21:00'); // 02:00Z
   await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T - HOUR);
   const [e] = await sleeps(page);
@@ -340,6 +361,71 @@ test('F-02.10 Change on "Started" edits the start of a running sleep: 9:00 PM ES
   expect(e!.startZone).toBe(NY);
   expect(e!.end).toBeNull();
   await expect(main(page)).toContainText('1:00:00');
+  await undoBtn(page).click();
+  await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T);
+  expect((await sleeps(page))[0]!.startZone).toBe(NY);
+});
+
+test('F-02.10 the running sleep shows "Started 7:00 PM" as read-only text with a Change button; no Started chip, Now or time input is there until Change', async ({ page, context, baseURL }) => {
+  await openAged(page, context, baseURL);
+  await expect(main(page)).toContainText('Started 7:00 PM');
+  await expect(changeBtn(page)).toBeVisible();
+  await expect(group(page, 'Started')).toHaveCount(0);
+  await expect(undoBtn(page)).toHaveCount(0);
+  // tap every chip of the Ended group: none of them may touch the start
+  for (const c of STARTED_CHIPS.slice(0, 3)) await timeChip(page, c.label, 'Ended').click(); // Now, -5, -15
+  await page.waitForTimeout(300);
+  const [e] = await sleeps(page);
+  expect(e!.start).toBe(T - 3 * HOUR);
+  expect(e!.running).toBe(1);
+});
+
+test('F-02.10 one tap on Change opens the time control and moves nothing: the stored start stays 3 h old and no Undo shows', async ({ page, context, baseURL }) => {
+  await openAged(page, context, baseURL);
+  await changeBtn(page).click();
+  await expect(group(page, 'Started')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect((await sleeps(page))[0]!.start).toBe(T - 3 * HOUR);
+  await expect(main(page)).toContainText('3:00:00');
+  await expect(undoBtn(page)).toHaveCount(0);
+});
+
+for (const c of STARTED_CHIPS) {
+  test(`F-02.10 Change then the Started chip ${c.name}: the start becomes tap time - ${c.min} min and Undo restores the exact original (3 h old, startZone kept)`, async ({ page, context, baseURL }) => {
+    await openAged(page, context, baseURL);
+    await changeBtn(page).click();
+    await timeChip(page, c.label, 'Started').click();
+    await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T - c.min * MIN);
+    expect((await sleeps(page))[0]!.running).toBe(1);
+    await expect(undoBtn(page)).toBeVisible();
+    await undoBtn(page).click();
+    await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T - 3 * HOUR);
+    const [e] = await sleeps(page);
+    expect(e!.startZone).toBe(NY);
+    expect(e!.running).toBe(1);
+    expect(e!.end).toBeNull();
+    await expect(main(page)).toContainText('3:00:00'); // not 0:00
+    await expect(undoBtn(page)).toHaveCount(0);
+  });
+}
+
+test.describe('F-02.10 / D-10 the phone zone differs from the entry start zone', () => {
+  test.use({ timezoneId: CHI });
+  test('F-02.10 / D-10 a night started in New York, edited on a phone in Chicago: the picker is in New York time, the typed time is read as New York, startZone stays New York; Undo restores', async ({ page, context, baseURL }) => {
+    await openAged(page, context, baseURL, NY); // start 00:00Z = 7:00 PM EST = 6:00 PM CST; now 9:00 PM CST
+    await expect(main(page)).toContainText('Started 7:00 PM'); // the entry's own zone, not 6:00 PM
+    await changeBtn(page).click();
+    await expect(picker(page, 'Started')).toHaveValue('2027-01-15T19:00'); // New York wall time
+    await picker(page, 'Started').fill('2027-01-15T21:00'); // 9:00 PM EST = 02:00Z (read as Chicago it would be 03:00Z = now)
+    await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T - HOUR);
+    const [e] = await sleeps(page);
+    expect(e!.startZone).toBe(NY);
+    expect(e!.running).toBe(1);
+    expect(e!.end).toBeNull();
+    await undoBtn(page).click();
+    await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T - 3 * HOUR);
+    expect((await sleeps(page))[0]!.startZone).toBe(NY);
+  });
 });
 
 // ---------------------------------------------------------------- only one running sleep; sleep next to a feed
@@ -700,6 +786,67 @@ test.describe('F-15.8 decision 100: a night sleep whose rating was skipped is as
     await expect.poll(async () => (await sleeps(page))[0]!.running).toBe(0);
     await page.waitForTimeout(400);
     await expect(rating(page)).toBeHidden();
+  });
+});
+
+test.describe('F-15.10 decision 100: a skipped night is asked at the start and at Stop only, not on every visit', () => {
+  const runUrl = (id: string) => `#/log/sleep/${id}`;
+  async function expectNoPrompt(page: Page) {
+    await expect(page.getByText(/Night sleep.*running/)).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(rating(page)).toBeHidden();
+    await expect(skipBtn(page)).toHaveCount(0);
+    await expect(rateRow(page)).toBeVisible(); // the collapsed optional row stays
+  }
+
+  test('F-15.10 skip, leave the running screen, reopen it: no prompt; Stop asks once more; Skip again and it is not asked a third time', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await startSleep(page, 'Night');
+    const id = (await sleeps(page))[0]!.id;
+    await skipBtn(page).click();
+    await goTo(page, '#/');
+    await expect(timers(page)).toContainText('Night sleep');
+    await goTo(page, runUrl(id)); // reopen
+    await expectNoPrompt(page);
+    await goTo(page, '#/');
+    await timers(page).locator('a.timer').click(); // reopen again, from the Home card
+    await expect(page).toHaveURL(new RegExp(`${id}$`));
+    await expectNoPrompt(page);
+    await setNow(context, T + 30 * MIN);
+    await stopBtn(page).click();
+    await expect.poll(async () => (await sleeps(page))[0]!.running).toBe(0);
+    await expect(rating(page)).toBeVisible(); // the one more ask, at Stop
+    await skipBtn(page).click();
+    await expect(rating(page)).toBeHidden();
+    expect((await sleeps(page))[0]!.details.rating).toBeNull();
+  });
+
+  test('F-15.10 a skip also holds after the app is closed and the running screen is opened in a new page', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await startSleep(page, 'Night');
+    const id = (await sleeps(page))[0]!.id;
+    await skipBtn(page).click();
+    await page.close();
+    const again = await context.newPage();
+    await open(again, baseURL, runUrl(id));
+    await expectNoPrompt(again);
+  });
+
+  test('F-15.10 the skip belongs to one sleep: after skipping and stopping night 1, a new night is prompted at its start', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await startSleep(page, 'Night');
+    await skipBtn(page).click();
+    await setNow(context, T + 30 * MIN);
+    await stopBtn(page).click();
+    await expect.poll(async () => (await sleeps(page))[0]!.running).toBe(0);
+    await skipBtn(page).click(); // the second ask
+    await goTo(page, '#/');
+    await startSleep(page, 'Night');
+    await expect(rating(page)).toBeVisible();
+    await expect(skipBtn(page)).toBeVisible();
   });
 });
 
@@ -1120,7 +1267,31 @@ test('F-04.U6 the nav bar and the update banner are absent on the sleep chooser,
   await expect(page.locator('.banner')).toBeHidden();
 });
 
-test('N-01.3 every button, chip, input and textarea on the sleep chooser, running screen, past form and edit form is at least 60 px tall; Nap and Night at least 72', async ({ page, context, baseURL }) => {
+/** The decision-100 second-ask card: each control at least 60 px tall. */
+const askCard = (page: Page) => page.locator('section[aria-label="Put-down question"]');
+async function scanAskCard(page: Page, where: string) {
+  const card = askCard(page);
+  await expect(card, where).toBeVisible();
+  const c = card.locator('button:visible, input:visible, textarea:visible');
+  const n = await c.count();
+  expect(n, `${where}: five rating buttons and Skip`).toBeGreaterThanOrEqual(6);
+  for (let i = 0; i < n; i++) {
+    const el = c.nth(i);
+    const label = (await el.textContent())?.trim() || (await el.getAttribute('aria-label')) || (await el.evaluate((e) => e.tagName));
+    expect((await el.boundingBox())!.height, `${where}: control "${label}"`).toBeGreaterThanOrEqual(60);
+  }
+}
+/** Start a night, Skip, stop it from the running screen: the second-ask card is showing afterwards. */
+async function reachSecondAsk(page: Page, context: BrowserContext) {
+  await startSleep(page, 'Night');
+  await skipBtn(page).click();
+  await setNow(context, T + 30 * MIN);
+  await stopBtn(page).click();
+  await expect.poll(async () => (await sleeps(page))[0]!.running).toBe(0);
+  await expect(askCard(page)).toBeVisible();
+}
+
+test('N-01.3 every button, chip, input and textarea on the sleep chooser, running screen, past form, second-ask card and edit form is at least 60 px tall; Nap and Night at least 72',async ({ page, context, baseURL }) => {
   await fixClock(context, Date.parse('2027-01-16T13:00:00Z'));
   await open(page, baseURL);
   expect((await homeSleep(page).boundingBox())!.height, 'Home Sleep').toBeGreaterThanOrEqual(72);
@@ -1158,10 +1329,30 @@ test('N-01.3 every button, chip, input and textarea on the sleep chooser, runnin
     const b = timers(page).getByRole('button', { name, exact: true });
     expect((await b.boundingBox())!.height, `Home card ${name}`).toBeGreaterThanOrEqual(60);
   }
+  await timers(page).getByRole('button', { name: 'Stop', exact: true }).click(); // the night is unrated: the second ask shows
+  await scanAskCard(page, 'second-ask card');
   await seedSleep(page, { id: EDIT_ID, start: T - 5 * HOUR, end: T - 3 * HOUR, type: 'nap' });
   await goTo(page, `#/log/sleep/${EDIT_ID}`);
   await expect(page.getByText('Edit sleep')).toBeVisible();
   await scan('edit form');
+});
+
+test('N-01.3 the second-ask card (decision 100): all five rating buttons are at least 60 x 60 px, in one row, inside the card and inside the 390 px screen', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await reachSecondAsk(page, context);
+  expect(page.viewportSize()!.width).toBe(390);
+  const card = (await askCard(page).boundingBox())!;
+  const boxes = [];
+  for (const n of [1, 2, 3, 4, 5]) boxes.push((await ratingBtn(page, n).boundingBox())!);
+  for (const [i, b] of boxes.entries()) {
+    expect(b.height, `rating ${i + 1} height`).toBeGreaterThanOrEqual(60);
+    expect(b.width, `rating ${i + 1} width`).toBeGreaterThanOrEqual(60);
+    expect(Math.abs(b.y - boxes[0]!.y), `rating ${i + 1} row`).toBeLessThanOrEqual(2);
+    expect(b.x, `rating ${i + 1} left edge in card`).toBeGreaterThanOrEqual(card.x);
+    expect(b.x + b.width, `rating ${i + 1} right edge in card`).toBeLessThanOrEqual(card.x + card.width + 0.5);
+    expect(b.x + b.width, `rating ${i + 1} right edge on screen`).toBeLessThanOrEqual(390);
+  }
 });
 
 test('N-01.3 Nap and Night sit in the lower half of the screen (one-handed reach)', async ({ page, context, baseURL }) => {
@@ -1309,7 +1500,7 @@ test.describe('N-01.4 dark mode scan of the sleep screens', () => {
     }
   }
 
-  test('N-01.4 dark scan on the sleep chooser, the past form, the running screen (rating prompt open), the Home card and the edit form', async ({ page, context, baseURL }) => {
+  test('N-01.4 dark scan on the sleep chooser, the past form, the running screen (rating prompt open), the Home card, the second-ask card and the edit form', async ({ page, context, baseURL }) => {
     await fixClock(context);
     await open(page, baseURL, '#/log/sleep');
     await expect(btn(page, 'Night')).toBeVisible();
@@ -1329,6 +1520,14 @@ test.describe('N-01.4 dark mode scan of the sleep screens', () => {
     await scan(page);
     await goTo(page, '#/');
     await expect(timers(page)).toContainText('Night sleep');
+    await scan(page);
+    await timers(page).getByRole('button', { name: 'Stop', exact: true }).click(); // rated 3: no second ask
+    await expect.poll(async () => (await sleeps(page))[0]!.running).toBe(0);
+    await seedSleep(page, { id: SEEDED, start: T - HOUR, type: 'night' }); // a new unrated night
+    await goTo(page, `#/log/sleep/${SEEDED}`);
+    await skipBtn(page).click();
+    await stopBtn(page).click();
+    await expect(askCard(page)).toBeVisible(); // the second-ask card (decision 100)
     await scan(page);
     await seedSleep(page, { id: EDIT_ID, start: T - 5 * HOUR, end: T - 3 * HOUR, type: 'nap', rating: 2 });
     await goTo(page, `#/log/sleep/${EDIT_ID}`);

@@ -3,9 +3,9 @@
 // from the stored UTC times (F-04, D-10). Any other state of that entry (stopped, deleted, missing) shows the edit screen.
 import type { FeedEntry } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
-import { formatClock } from '../../time/format';
 import { createRunningFields } from '../components/running-fields';
 import { createFormFrame } from '../components/form-frame';
+import { createStartedChange } from '../components/started-change';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
@@ -61,7 +61,14 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const sideEl = h('p', { class: 'timer-side' });
     const elapsedEl = h('p', { class: 'timer-big' });
     const sidesEl = h('p', { class: 'muted' });
-    const startedEl = h('p', { class: 'muted' }, `Started ${formatClock(entry.start, entry.startZone)}`);
+    const started = createStartedChange(ctx, {
+      id,
+      start: entry.start,
+      zone: entry.startZone,
+      homeZone,
+      onConflict: toEdit,
+      onFail: () => frame.showError(SAVE_FAILED),
+    });
     const overEl = h('p', { class: 'field-error' }, 'Running over 24 h. Set the end time.');
     overEl.hidden = true;
     const switchBtn = h('button', { type: 'button', class: 'btn btn-action' });
@@ -75,7 +82,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const { fields, fail } = running;
     flush = running.flush;
 
-    frame.body.append(sideEl, elapsedEl, sidesEl, startedEl, switchBtn, ended.el, overEl, stopBtn, fields.el);
+    frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, fields.el);
     root.append(frame.el);
 
     // ---- display, from the stored UTC times only
@@ -85,6 +92,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       elapsedEl.textContent = formatElapsed(vm.elapsedMs);
       sidesEl.textContent = vm.sides ? `Left ${formatElapsed(vm.sides.left)} · Right ${formatElapsed(vm.sides.right)}` : '';
       if (switchBtn.textContent !== (vm.switchLabel ?? '')) switchBtn.textContent = vm.switchLabel ?? '';
+      started.paint(entry.start, entry.startZone);
       overEl.hidden = !vm.overLimit;
     };
     paint(ctx.now());
@@ -165,6 +173,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       ),
       ctx.ticker.onTick((n) => paint(n)),
       () => ended.dispose(),
+      () => started.dispose(),
       () => fields.dispose(),
       () => frame.release(),
     );

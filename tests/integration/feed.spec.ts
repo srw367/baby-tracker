@@ -1056,3 +1056,91 @@ test.describe('N-01.2 dark mode scan of the feed screens', () => {
     await scan(page);
   });
 });
+
+// ---------------------------------------------------------------- F-02.10 the running screen's Started time (#36)
+// SELECTOR ASSUMPTIONS (same as sleep.spec.ts): "Started 7:00 PM" is read-only text; a button "Change" (exact, in <main>)
+// reveals a group "Started" (chips Now, -5, -15, -30, -1 h and a datetime-local input, in the entry's start zone); after a
+// change a button "Undo" (exact, anywhere on the page) restores the exact original start and goes away.
+const changeBtn = (page: Page) => main(page).getByRole('button', { name: 'Change', exact: true });
+const undoBtn = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
+const startedGroup = (page: Page) => main(page).getByRole('group', { name: 'Started' });
+const STARTED_CHIPS = [
+  { label: /^Now/, name: 'Now', min: 0 },
+  { label: /^[-−]5 min/, name: '-5 min', min: 5 },
+  { label: /^[-−]15 min/, name: '-15 min', min: 15 },
+  { label: /^[-−]30 min/, name: '-30 min', min: 30 },
+  { label: /^[-−]1 h/, name: '-1 h', min: 60 },
+] as const;
+/** A running left-side breast feed that started 3 h ago (00:00Z = 7:00 PM EST): a reset to Now or 0:00 would be caught. */
+async function openAgedFeed(page: Page, context: BrowserContext, baseURL: string | undefined) {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedRunningFeed(page, SEEDED, T - 3 * HOUR, 'left');
+  await goTo(page, `#/log/feed/${SEEDED}`);
+  await expect(page.getByText('Breast feed · running')).toBeVisible();
+  await expect(main(page)).toContainText('3:00:00');
+}
+
+test('F-02.10 the running feed shows "Started 7:00 PM" as read-only text with a Change button; no Started chip, Now or time input is there until Change', async ({ page, context, baseURL }) => {
+  await openAgedFeed(page, context, baseURL);
+  await expect(main(page)).toContainText('Started 7:00 PM');
+  await expect(changeBtn(page)).toBeVisible();
+  await expect(startedGroup(page)).toHaveCount(0);
+  await expect(undoBtn(page)).toHaveCount(0);
+  for (const c of STARTED_CHIPS.slice(0, 3)) await main(page).getByRole('group', { name: 'Ended' }).getByRole('button', { name: c.label }).click(); // Now, -5, -15
+  await page.waitForTimeout(300);
+  const [e] = await feeds(page);
+  expect(e!.start).toBe(T - 3 * HOUR);
+  expect(segs(e!)[0]!.start).toBe(T - 3 * HOUR);
+  expect(e!.running).toBe(1);
+});
+
+test('F-02.10 one tap on Change opens the time control on the running feed and moves nothing: the stored start stays 3 h old and no Undo shows', async ({ page, context, baseURL }) => {
+  await openAgedFeed(page, context, baseURL);
+  await changeBtn(page).click();
+  await expect(startedGroup(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  const [e] = await feeds(page);
+  expect(e!.start).toBe(T - 3 * HOUR);
+  expect(segs(e!)[0]!.start).toBe(T - 3 * HOUR);
+  await expect(main(page)).toContainText('3:00:00');
+  await expect(undoBtn(page)).toHaveCount(0);
+});
+
+for (const c of STARTED_CHIPS) {
+  test(`F-02.10 running feed: Change then the Started chip ${c.name} sets the start to tap time - ${c.min} min and Undo restores the exact original (3 h old, startZone kept)`, async ({ page, context, baseURL }) => {
+    await openAgedFeed(page, context, baseURL);
+    await changeBtn(page).click();
+    await startedGroup(page).getByRole('button', { name: c.label }).click();
+    await expect.poll(async () => (await feeds(page))[0]!.start).toBe(T - c.min * MIN);
+    expect((await feeds(page))[0]!.running).toBe(1);
+    await expect(undoBtn(page)).toBeVisible();
+    await undoBtn(page).click();
+    await expect.poll(async () => (await feeds(page))[0]!.start).toBe(T - 3 * HOUR);
+    const [e] = await feeds(page);
+    expect(e!.startZone).toBe(NY);
+    expect(e!.running).toBe(1);
+    expect(e!.end).toBeNull();
+    expect(segs(e!)).toHaveLength(1);
+    expect(segs(e!)[0]).toMatchObject({ side: 'left', start: T - 3 * HOUR, startZone: NY, end: null });
+    await expect(main(page)).toContainText('3:00:00'); // not 0:00
+    await expect(undoBtn(page)).toHaveCount(0);
+  });
+}
+
+test.describe('F-02.10 / D-10 running feed: the phone zone differs from the entry start zone', () => {
+  test.use({ timezoneId: CHI });
+  test('F-02.10 / D-10 a feed started in New York, edited on a phone in Chicago: the picker is in New York time, startZone stays New York; Undo restores', async ({ page, context, baseURL }) => {
+    await openAgedFeed(page, context, baseURL); // start 7:00 PM EST = 6:00 PM CST; now 9:00 PM CST
+    await expect(main(page)).toContainText('Started 7:00 PM');
+    await changeBtn(page).click();
+    await expect(startedGroup(page).locator('input[type="datetime-local"]')).toHaveValue('2027-01-15T19:00');
+    await startedGroup(page).locator('input[type="datetime-local"]').fill('2027-01-15T21:00'); // 02:00Z as New York time
+    await expect.poll(async () => (await feeds(page))[0]!.start).toBe(T - HOUR);
+    expect((await feeds(page))[0]!.startZone).toBe(NY);
+    expect((await feeds(page))[0]!.running).toBe(1);
+    await undoBtn(page).click();
+    await expect.poll(async () => (await feeds(page))[0]!.start).toBe(T - 3 * HOUR);
+    expect((await feeds(page))[0]!.startZone).toBe(NY);
+  });
+});

@@ -143,6 +143,7 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .rating-prompt { padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); }
 .rating-prompt .row-actions { margin-top: 8px; }
 .rating-open { width: 100%; text-align: left; }
-.rating-ask { margin: 8px 16px 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); }
+.rating-ask { margin: 8px 16px 0; padding: 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); }
 .rating-ask[hidden] { display: none; }
 .rating-ask .rating-prompt { padding: 0; border: 0; }
+.rating-ask .rating { gap: 6px; } /* five 60 px buttons fit a 390 px screen */

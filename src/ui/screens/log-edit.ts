@@ -22,7 +22,7 @@ import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
 import { parseSettle, stepSettle, toRating } from '../view/sleep-vm';
 import type { Rating, SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
-import { sideText } from '../view/timer-vm';
+import { isUsableTimer, sideText } from '../view/timer-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
 import { MILK_LABEL } from './log-bottle';
 import { sleepTypeText } from './log-sleep';
@@ -223,6 +223,8 @@ export const logEdit: Screen = (root, ctx, route) => {
     if (!e) return missing('deleted');
     const part = route.name === 'log' && e.kind === route.kind ? partFor(e) : undefined;
     if (!part) return missing('wrong-kind');
+    // A running breast feed that is not a usable timer (a bad segment or zone) is damaged: its own message, never the form (F-04.23, F-04.24).
+    if (e.kind === 'feed' && e.details.method === 'breast' && e.running === 1 && !isUsableTimer(e)) return missing('load-error');
     const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
 

@@ -4,18 +4,18 @@
 // edit screen.
 import type { SleepEntry } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
-import { formatClock } from '../../time/format';
 import { createFormFrame } from '../components/form-frame';
 import { createRatingField } from '../components/rating';
 import { createRunningFields } from '../components/running-fields';
 import { createStepper } from '../components/stepper';
+import { createStartedChange } from '../components/started-change';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
 import { issueText } from '../view/issue-text';
 import { askRatingAtStop, checkSleepEnd, parseSettle, stepSettle, toRating } from '../view/sleep-vm';
 import type { Rating, SleepType } from '../view/sleep-vm';
-import { checkTime, resolveTime } from '../view/time-vm';
+import { resolveTime } from '../view/time-vm';
 import type { TimeChoice } from '../view/time-vm';
 import { buildTimerCard } from '../view/timer-vm';
 import { SAVE_FAILED } from './log-diaper';
@@ -61,7 +61,12 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
   let flush: () => void = () => {};
 
   void (async () => {
-    const [defaultLocation, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
+    // Decision 100: a night's skip is remembered for this entry, so the question comes once at the start and once at Stop.
+    const [defaultLocation, homeZone, skipped] = await Promise.all([
+      ctx.settings.getDefaultLocation(),
+      ctx.settings.getHomeZone(),
+      ctx.settings.wasRatingSkipped(id).catch(() => false),
+    ]);
     if (disposed) return;
 
     // What is stored for the details, kept here so each control writes the whole object (the repository replaces it).
@@ -88,7 +93,6 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     };
 
     const elapsedEl = h('p', { class: 'timer-big' });
-    const startedEl = h('span', {}, '');
     const overEl = h('p', { class: 'field-error' }, 'Running over 24 h. Set the end time.');
     overEl.hidden = true;
     const stopBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Stop and save');
@@ -98,7 +102,10 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     const ratingField = createRatingField({
       type,
       rating,
-      skipped: false,
+      skipped,
+      onSkip: () => {
+        ctx.settings.markRatingSkipped(id).catch(() => {}); // not remembered: it is asked again next visit, nothing is lost
+      },
       onRate: (r) => {
         rating = r;
         void saveDetails();
@@ -115,30 +122,14 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       });
     }
 
-    // ---- started: shown as text, and editable in the time field below it (the zone is kept)
-    const started = createTimeField(ctx, {
-      label: 'Started',
+    // ---- started: read-only text; Change opens the time control (the zone is kept), Undo puts the start back
+    const started = createStartedChange(ctx, {
+      id,
+      start: entry.start,
       zone: entry.startZone,
       homeZone,
-      initial: { mode: 'at', at: entry.start, via: 'picker' },
-      onChange: (c) => {
-        const at = resolveTime(c) ?? ctx.now();
-        const issues = checkTime('start', at, ctx.now());
-        if (issues.length > 0) {
-          started.showError(issueText(issues[0]!));
-          return;
-        }
-        started.showError('');
-        void (async () => {
-          try {
-            await ctx.entries.update(id, { start: at });
-          } catch (e) {
-            if (e instanceof ValidationError) started.showError(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' }));
-            else if (e instanceof ConflictError) toEdit();
-            else frame.showError(SAVE_FAILED);
-          }
-        })();
-      },
+      onConflict: toEdit,
+      onFail: () => frame.showError(SAVE_FAILED),
     });
 
     // ---- time to put down: saved 600 ms after the last change, and at once on blur
@@ -189,7 +180,6 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     frame.body.append(
       h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...typeButtons.map((x) => x.b))),
       elapsedEl,
-      h('p', { class: 'muted' }, startedEl),
       started.el,
       ratingField.el,
       h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settleBox.el),
@@ -208,7 +198,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     const paint = (now: number) => {
       const vm = buildTimerCard(entry, now);
       elapsedEl.textContent = formatElapsed(vm.elapsedMs);
-      startedEl.textContent = `Started ${formatClock(entry.start, entry.startZone)}`;
+      started.paint(entry.start, entry.startZone);
       overEl.hidden = !vm.overLimit;
     };
     paint(ctx.now());

@@ -323,7 +323,17 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
 
         if (nowBreast) {
-          if (has('start')) fail('start', 'derived-from-segments');
+          if (has('start')) {
+            // Only a running feed's first segment may move (the "Change" on the running screen, F-02.10); the entry
+            // start is derived from it. A stopped feed keeps its times in its segments.
+            const segs = (rec.details as { segments?: unknown }).segments;
+            if (rec.running !== 1 || !wasBreast || has('details') || !Array.isArray(segs) || segs.length === 0) {
+              fail('start', 'derived-from-segments');
+            }
+            const moved = segs.map((x: BreastSegment, i: number) => (i === 0 ? { ...x, start: patch.start } : x)) as BreastSegment[];
+            next.details = { method: 'breast', segments: moved };
+            mirrorSegments(next, moved);
+          }
           if (has('end')) fail('end', 'derived-from-segments');
           if (has('details')) {
             // Omitted zones: the existing segment at the same index, else the entry's startZone.

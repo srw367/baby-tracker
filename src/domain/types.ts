@@ -89,7 +89,8 @@ export type EntryRecord = Entry & LocalState;
 export type DeviceMeta =
   | { key: 'deviceId'; value: Uuid }
   | { key: 'units'; value: 'us' | 'metric' }
-  | { key: 'persisted'; value: boolean };
+  | { key: 'persisted'; value: boolean }
+  | { key: 'ratingSkipped'; value: Uuid[] }; // ids of sleeps whose start prompt was skipped, newest last, bounded (decision 100)
 
 export interface SharedSetting<K extends string = string, V = unknown> extends LocalState {
   key: K;

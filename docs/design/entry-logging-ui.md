@@ -1104,6 +1104,18 @@ Gaps the tests left open; each is the simplest option that fits this design. No 
   stop (and its toast) has been saved, from the running screen's Stop and from every Home or chooser timer card. A
   rating tap saves `update(details)` and closes the card; Skip closes it. It is never stored, so it never comes back; it
   is dropped when the app moves to any screen other than Home.
+- **Started on a running screen (#36, F-02.10).** Both running screens use `components/started-change.ts`: "Started 7:00 PM" is
+  text with a Change button; the time control (`Started` group, in the entry's own start zone) exists only after Change.
+  A change saves at once and shows Undo, which writes back the start the entry had when Change was tapped; Undo then
+  closes the control. For a running breast feed `update({ start })` moves the first segment's start (the entry start is
+  derived from it); a stopped feed still refuses `start`.
+- **Skip remembered per sleep (#36, F-15, decision 100).** Skip on the running screen is saved in `deviceMeta` under the
+  key `ratingSkipped`, a list of sleep ids (device-local, not synced, no schema change), capped at the last 20 so old
+  records do not pile up. The running screen opens with the question already skipped for such an id, so a night is asked
+  once at the start and once at Stop. The Stop ask is never stored; if the app closes right after Stop it is lost, which
+  is acceptable because the rating stays editable. This replaces the "not stored" lines of the two entries above.
+- **Damaged running feed by route (#36, F-04.23).** The edit screen shows the load-error message (and a Home button)
+  for a running breast feed that is not a usable timer, instead of the form.
 - **Rating component.** One `rating.ts` serves the running screen, the past form, the edit form and the second ask.
   Night with no rating and not skipped is the prompt card (question "How hard was it to put baby down?", the five
   buttons, end labels under 1 and 5, Skip outside the group); otherwise the row "Rate put-down (optional)" opens the

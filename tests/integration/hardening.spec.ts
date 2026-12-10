@@ -172,6 +172,34 @@ test('F-04.24 with a tampered running sleep in the store, the sleep chooser open
   expect((await entries(page, 'sleep')).filter((e) => e.running === 0)).toHaveLength(1);
 });
 
+// F-04.23 / F-04.24 at the route: a link or bookmark to a damaged running entry must not crash the app.
+// The design (decisions for #8 and #30) says such a route shows the edit path's own message, so any one of the three
+// edit-route messages is accepted here (exact texts from design F-07.9); the running screen and the edit form are not.
+// The "end set" sleep and the running bottle are skipped: they are readable records that may open the edit form.
+const GONE = /This entry was deleted\.|This entry can't be edited on this screen\.|Couldn't load this entry\. Try again\./;
+for (const c of TAMPERED.filter((t) => !/end set|a bottle/.test(t.label))) {
+  test(`F-04.23 / F-04.24 opening #/log/${c.kind}/<id> of ${c.label} directly: no crash, no running screen, a message and a way Home`, async ({ page, context, baseURL }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await fixClock(context);
+    await open(page, baseURL);
+    await putRaw(page, 'entries', c.make(await base(page, c.kind)));
+    await page.goto((baseURL ?? '/') + `#/log/${c.kind}/${BAD_ID}`);
+    await page.reload(); // a fresh load straight onto the route
+    await expect(page.locator('#app[data-state="ready"]')).toBeVisible(); // not the boot error screen
+    await expect(main(page)).toContainText(GONE);
+    await expect(page.getByText(/running/)).toHaveCount(0);
+    await expect(btn(page, 'Stop')).toHaveCount(0);
+    await expect(saveBtn(page)).toHaveCount(0);
+    await expect(btn(page, 'Home')).toBeVisible();
+    await btn(page, 'Home').click();
+    await expect(page.getByRole('button', { name: c.kind === 'sleep' ? 'Sleep' : 'Feed', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+    const kept = (await entries(page, c.kind)).find((e) => e.id === BAD_ID)!;
+    expect(kept.running).toBe(1); // D-05: still there, untouched
+  });
+}
+
 // ---------------------------------------------------------------- past-feed minutes: plain digits only
 
 for (const bad of ['1e1', '0x10', '10.0', '+10', '1_0']) {
