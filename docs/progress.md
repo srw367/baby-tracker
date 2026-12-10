@@ -79,6 +79,7 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~17:10 | 70% (resets 19:10) | 81% | — | After reboot; #33 delta verifier (Sonnet/medium) PASS; PR opened |
 | 2026-12-10 ~17:30 | 71% (resets 19:10) | 81% | — | PR #48 (#33) opened, CI running |
 | 2026-12-10 ~18:45 | 76% (resets 19:10) | 82% | — | #33 merged (#48) and deployed, phone check OK; #9 built (ca6fa9e), first verifier PASS |
+| 2026-12-10 ~19:30 | 4% (resets ~00:10) | 83% | — | Window reset; #9 merged (#49); #10+#23 built, verifier PASS; PO found JSON export failing on the phone → #51 |
 
 ## Status
 
