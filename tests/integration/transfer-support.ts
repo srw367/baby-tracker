@@ -146,7 +146,7 @@ export const asFile = (content: string | object, name = 'backup.json') => ({
 export function envelope(over: Record<string, unknown> = {}) {
   return {
     format: 'baby-tracker-export',
-    schemaVersion: 1,
+    schemaVersion: 2, // the app's current version since #33; records copied from the phone are stamped 2 and may not exceed it
     exportedAt: T,
     exportedBy: DEVICE,
     appVersion: '0.4.0',
