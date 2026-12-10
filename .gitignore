@@ -233,4 +233,3 @@ playwright-report/
 *export*.json
 *.csv
 baby-tracker-*.json
-!tests/fixtures/**

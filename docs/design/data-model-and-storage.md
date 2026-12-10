@@ -8,7 +8,12 @@
   §2.4, §4.1, §5.1–5.3, §6.2, §7.3). Revised again 2026-12-10 after the
   security design review of #33: newer-database guard in `openDb` (#38,
   §4.3, §7.3.1), backup gate (§7.3.2), `ctx.value` rule, upgrade-failure
-  boot error, import rules per record (§7.1).
+  boot error, import rules per record (§7.1). Revised 2026-12-10 for #12
+  (ADR 0027, proposed): §7.1 envelope `unreadable` list, merge rule for
+  existing ids, `deviceMeta.lastExportAt`; test D-09.3 revised (§10). After
+  the #12 security design review (decision 143): `LATEST_TIME_MS` and the
+  safe-integer `rev` rule (§5.1), total migration steps (§7), imported
+  records stored with `rev = null` (§7.1).
 - Scope: entry shapes for diaper, feed (breast, bottle), sleep and solids;
   time representation; IndexedDB storage via Dexie; settings storage; schema
   versioning; repository API; tooling and folder layout.
@@ -553,6 +558,8 @@ Constants live in `src/domain/limits.ts`:
 
 ```ts
 EARLIEST_TIME_MS     = Date.UTC(2020, 0, 1)  // catches seconds-vs-ms and zero bugs
+LATEST_TIME_MS       = Date.UTC(2100, 0, 1)  // fixed, clock-independent; keeps every time inside
+                                             // the range Date and Intl can format (#12, decision 143)
 FUTURE_TOLERANCE_MS  = 5 * 60_000            // user input may be at most 5 min ahead
 MAX_INTERVAL_MS      = 24 * 3_600_000        // Q5 (resolved)
 COMMENT_MAX          = 1000
@@ -577,12 +584,12 @@ Common rules:
 | `kind` | one of `diaper`, `feed`, `sleep`, `solids` (anything else, including Phase 3 kinds, is rejected in Phase 1) |
 | `schemaVersion` | equals `SCHEMA_VERSION` after migration |
 | `createdBy` | UUID |
-| `createdAt`, `updatedAt` | safe integers ≥ `EARLIEST_TIME_MS`; `updatedAt ≥ createdAt` |
-| `rev` | null or a positive integer |
+| `createdAt`, `updatedAt` | safe integers from `EARLIEST_TIME_MS` to `LATEST_TIME_MS` (all modes); `updatedAt ≥ createdAt` |
+| `rev` | null or a positive safe integer (`Number.isSafeInteger`) |
 | `deleted`, `running` | 0 or 1 |
-| `start` | safe integer ≥ `EARLIEST_TIME_MS`; in user mode ≤ now + `FUTURE_TOLERANCE_MS` |
+| `start` | safe integer from `EARLIEST_TIME_MS` to `LATEST_TIME_MS` (all modes, code `too-late` above); in user mode ≤ now + `FUTURE_TOLERANCE_MS` |
 | `startZone` | `isValidZone` |
-| `end` | null, or safe integer with `start ≤ end`, `end − start ≤ MAX_INTERVAL_MS`; in user mode ≤ now + tolerance |
+| `end` | null, or safe integer ≤ `LATEST_TIME_MS` with `start ≤ end`, `end − start ≤ MAX_INTERVAL_MS`; in user mode ≤ now + tolerance. Breast-segment times follow the same bounds |
 | `endZone` | null exactly when `end` is null; else `isValidZone` |
 | `running` | 1 only for timer kinds (2.4), and then `end` must be null |
 | `location` | `name` equals `normalizePlaceName(name)` (`not-normalized`), has a visible character (`no-visible`), 1–80 chars after normalising; `placeId` is `'home'`, a UUID, or null. **Both user and import mode** (amended 2026-12-09, security review of `entry-logging-ui.md` §3.2) |
@@ -888,7 +895,12 @@ entry survives an immediate app close [D-01, D-07].
 - Each step N→N+1 has a pure function in `src/db/migrations/vNNN.ts`:
   `migrate(record: unknown, table: 'entries' | 'places' | 'sharedSettings'): unknown`.
   Dexie's `db.version(N+1).stores(...).upgrade(tx => ...)` maps every record
-  through it; the importer runs the same chain on older exports.
+  through it; the importer runs the same chain on older exports. Because
+  the importer feeds it untrusted records, every step must be a total
+  function: it reads own properties only, never uses `Object.assign` or
+  spreads nested file objects into a prototype-bearing target, and returns
+  a value for any input (the importer catches a throw as
+  `record/migrate-failed`, export-import.md §5.2).
 - All released versions stay declared in `src/db/schema.ts`.
 - Import refuses an export whose `schemaVersion` is greater than the app's.
 - The app refuses to open a database whose native version is greater than its
@@ -906,8 +918,15 @@ interface ExportFile {
   entries: Entry[];          // all, including tombstones; no dirty/localSeq
   places: Omit<PlaceRecord, 'dirty' | 'localSeq'>[];
   sharedSettings: Omit<SharedSetting<string, unknown>, 'dirty' | 'localSeq'>[];
+  unreadable?: { table: 'entries' | 'places' | 'sharedSettings'; record: unknown }[];
+                             // stored records that fail validation, as JSON-safe copies;
+                             // never imported (export-import.md §2.3, ADR 0027)
 }
 ```
+
+Full design of the formats, screens and tests: `docs/design/export-import.md`.
+`deviceMeta` is never exported; #12 adds the device-local key
+`lastExportAt: UtcMs` (no schema bump, like `ratingSkipped`).
 
 Import (#12 owns the code; these rules are fixed here):
 
@@ -926,15 +945,24 @@ Import (#12 owns the code; these rules are fixed here):
    `location` is rebuilt to `{ placeId, name }`. Unknown keys are dropped,
    never stored (decision 32). User text is not rewritten: an un-normalised
    name or food fails step 5.
-5. Validate each in `'import'` mode.
-6. In one transaction insert every record whose `id`/`key` is not already
-   present, with `dirty = 1`, `localSeq = 1`; existing ids are kept unchanged
-   and counted as skipped.
+5. Validate each in `'import'` mode (shared settings with
+   `validateSharedSetting`, export-import.md §5.5).
+6. In one transaction, re-plan against the stored records and write: an
+   `id`/`key` not present is inserted with `dirty = 1`, `localSeq = 1`; an
+   existing one follows the clock-free merge rule of export-import.md §6
+   (ADR 0027): identical → unchanged; a tombstone on either side wins (D-05);
+   an untouched seed (`home`, `homeZone`) or an unreadable local record takes
+   the file's copy (kept deleted if the damaged local record was deleted);
+   otherwise this phone's copy is kept. Replacements get `dirty = 1`,
+   `localSeq + 1`. Every written record gets **`rev = null`** (Phase 1 has no
+   server; `rev` is never used to decide, nor `updatedAt`). An import that
+   would change a running entry, or leave two timers of one kind running, is
+   refused.
 
 Any refused or invalid record aborts the whole import with nothing written.
-Steps 1–5 with no writes are the dry run (#12) used to check a backup file.
-(CSV export columns are designed in the export task; CSV import is not
-required by D-09.)
+Steps 1–5 plus the merge plan, with no writes, are the dry run (#12) used to
+check a backup file. CSV is export only (columns in export-import.md §3; CSV
+import is not required by D-09).
 
 ### 7.2 What a v1→v2 migration test looks like (illustration only)
 
@@ -1281,7 +1309,7 @@ Unit unless marked (I) for integration. Test names should start with the ID.
 **D-09 export / import (storage side)**
 - D-09.1 Export contains `format`, `schemaVersion`, all entries including tombstones, places, shared settings; no `dirty`/`localSeq`.
 - D-09.2 Export, wipe (new factory), import: entries, places and settings deep-equal the originals.
-- D-09.3 Import into a db that already holds some ids skips those ids and changes nothing about them.
+- D-09.3 (revised for #12) Import into a db that already holds some ids: identical records stay byte-equal (`unchanged`); a differing live record keeps this phone's copy (`skipped`), even when the file's `updatedAt` is later. Tombstone, seed and `rev` cases: D-09.21 to D-09.23 in `export-import.md` §13.
 - D-09.4 One invalid record aborts the import; nothing is written.
 - D-09.5 An export with a higher `schemaVersion` is refused.
 

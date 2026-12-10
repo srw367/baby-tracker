@@ -8,14 +8,16 @@ import {
   COMMENT_MAX,
   EARLIEST_TIME_MS,
   FUTURE_TOLERANCE_MS,
+  LATEST_TIME_MS,
   MAX_INTERVAL_MS,
   PLACE_NAME_MAX,
   SEGMENTS_MAX,
   SETTLE_MAX_MINUTES,
 } from './limits';
 import { SCHEMA_VERSION } from './schema-version';
+import { parseTempLocation } from './temp-location';
 import { hasVisibleChar, normalizeComment, normalizePlaceName } from './text';
-import type { Entry, PlaceRecord, UtcMs } from './types';
+import type { Entry, PlaceRecord, SharedSettingRecord, UtcMs } from './types';
 
 export interface Issue {
   field: string;
@@ -36,7 +38,7 @@ const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID_V4.test(v);
 const isFlag = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
 
-/** A UTC ms value: safe integer, not before 2020, and (user mode) not in the future. */
+/** A UTC ms value: safe integer, from 2020 to LATEST_TIME_MS in every mode, and (user mode) not in the future. */
 function checkTime(issues: Issue[], field: string, v: unknown, ctx: ValidationContext): v is number {
   if (typeof v !== 'number' || !Number.isSafeInteger(v)) {
     issues.push({ field, code: 'not-integer' });
@@ -44,6 +46,10 @@ function checkTime(issues: Issue[], field: string, v: unknown, ctx: ValidationCo
   }
   if (v < EARLIEST_TIME_MS) {
     issues.push({ field, code: 'too-early' });
+    return false;
+  }
+  if (v > LATEST_TIME_MS) {
+    issues.push({ field, code: 'too-late' });
     return false;
   }
   if (ctx.mode === 'user' && v > ctx.now + FUTURE_TOLERANCE_MS) {
@@ -88,9 +94,7 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
     issues.push({ field: 'updatedAt', code: 'before-created' });
   }
 
-  if (e.rev !== null && !(typeof e.rev === 'number' && Number.isInteger(e.rev) && e.rev > 0)) {
-    issues.push({ field: 'rev', code: 'bad-rev' });
-  }
+  checkRev(issues, e.rev);
   if (!isFlag(e.deleted)) issues.push({ field: 'deleted', code: 'not-flag' });
   if (!isFlag(e.running)) issues.push({ field: 'running', code: 'not-flag' });
 
@@ -163,6 +167,7 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
   return issues;
 }
 
+/** A stored stamp (createdAt, updatedAt): same bounds as checkTime, no "future" rule (design 5.5). */
 function isStoredTime(issues: Issue[], field: string, v: unknown): boolean {
   if (typeof v !== 'number' || !Number.isSafeInteger(v)) {
     issues.push({ field, code: 'not-integer' });
@@ -172,7 +177,18 @@ function isStoredTime(issues: Issue[], field: string, v: unknown): boolean {
     issues.push({ field, code: 'too-early' });
     return false;
   }
+  if (v > LATEST_TIME_MS) {
+    issues.push({ field, code: 'too-late' });
+    return false;
+  }
   return true;
+}
+
+/** rev is null or a positive safe integer (design 5.5). */
+function checkRev(issues: Issue[], rev: unknown): void {
+  if (rev !== null && !(typeof rev === 'number' && Number.isSafeInteger(rev) && rev > 0)) {
+    issues.push({ field: 'rev', code: 'bad-rev' });
+  }
 }
 
 /** Timer kinds: running needs end null; not running needs an end. */
@@ -278,7 +294,7 @@ function validateBreast(issues: Issue[], e: Rec, details: Rec, ctx: ValidationCo
 }
 
 export function validatePlace(place: PlaceRecord | Omit<PlaceRecord, 'dirty' | 'localSeq'>, ctx: ValidationContext): Issue[] {
-  void ctx;
+  void ctx; // places have no "future" rule; the fixed bounds apply in every mode
   const p = place as unknown as Rec;
   const issues: Issue[] = [];
   if (!isRec(p)) return [{ field: 'place', code: 'not-object' }];
@@ -291,9 +307,36 @@ export function validatePlace(place: PlaceRecord | Omit<PlaceRecord, 'dirty' | '
   if (createdOk && updatedOk && (p.updatedAt as number) < (p.createdAt as number)) {
     issues.push({ field: 'updatedAt', code: 'before-created' });
   }
-  if (p.rev !== null && !(typeof p.rev === 'number' && Number.isInteger(p.rev) && p.rev > 0)) {
-    issues.push({ field: 'rev', code: 'bad-rev' });
-  }
+  checkRev(issues, p.rev);
   if (!isFlag(p.deleted)) issues.push({ field: 'deleted', code: 'not-flag' });
+  // Home is permanent: the repository never writes it deleted, so a file or a store must not hold one (design 5.5).
+  else if (p.id === 'home' && p.deleted === 1) issues.push({ field: 'deleted', code: 'home-permanent' });
+  return issues;
+}
+
+const PARENT_KEY = /^parentName:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** A shared setting (design 5.5). Only the keys this app writes are known; keys are compared with ===, never used as property names. */
+export function validateSharedSetting(
+  setting: SharedSettingRecord | Omit<SharedSettingRecord, 'dirty' | 'localSeq'> | Record<string, unknown>,
+  ctx: ValidationContext,
+): Issue[] {
+  void ctx;
+  const s = setting as unknown as Rec;
+  if (!isRec(s)) return [{ field: 'setting', code: 'not-object' }];
+  const issues: Issue[] = [];
+  const key = s.key;
+  if (key === 'homeZone') {
+    if (typeof s.value !== 'string' || !isValidZone(s.value)) issues.push({ field: 'value', code: 'bad-zone' });
+  } else if (key === 'tempLocation') {
+    if (s.value !== null && parseTempLocation(s.value) === null) issues.push({ field: 'value', code: 'bad-value' });
+  } else if (typeof key === 'string' && PARENT_KEY.test(key)) {
+    checkName(issues, 'value', s.value, PLACE_NAME_MAX);
+  } else {
+    issues.push({ field: 'key', code: 'unknown-key' });
+  }
+  if (s.schemaVersion !== SCHEMA_VERSION) issues.push({ field: 'schemaVersion', code: 'mismatch' });
+  isStoredTime(issues, 'updatedAt', s.updatedAt);
+  checkRev(issues, s.rev);
   return issues;
 }

@@ -72,6 +72,7 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~10:10 | **79%** (resets 14:10) | 67% | — | #40 rework built 982ec35 (1705 unit, 386/386 e2e twice). Wind-down: #40 re-reviews (verifier + security, high) wait for the 14:10 reset; #12 test-engineer (in flight) finishes |
 | 2026-12-10 ~14:50 | 6% (resets 19:10) | 70% | — | Window reset; #40 re-reviews (verifier Sonnet/medium, security Opus/medium) started 14:38; security PASS; #12 sw-engineer (Sonnet/high, wt-12, unit only) started |
 | 2026-12-10 ~15:15 | 24% (resets 19:10) | 73% | — | #40: F-19.16 test fix 3311641, CI x3 green; PR #45 CI on merge commit. #12 built (9c3b6dd, test-data fixes 9ef3771); WebKit installed locally |
+| 2026-12-10 ~15:40 | 44% (resets 19:10) | 77% | — | #45 merged (#40 closed). #12 reviews: security PASS, verifier FAIL on one flaky test; fixed in 0b88a75 (2245 unit, 375/375 e2e). Sev 3s → #46 |
 
 ## Status
 
@@ -80,11 +81,11 @@ task list; this file is the running status and the usage budget.
 | #1, #2, #3, #4, #15, #16, #18, #19, #20 | Done: merged in PR #17 on 2026-12-09, issues closed |
 | #5–#8, #34, #35 | Done and merged (#25, #28, #31, #37, #41) |
 | #38 version guard | Done: merged (#43), issue closed. Before #33 merges, confirm the phone runs a build with the guard |
-| #40 running-screen edges | Done (reviews PASS, CI x3 green on 3311641); PR #45 merging. Sev 3 follow-up #44 opened |
-| #12 export/import | Built (feat/12-export-import, 9ef3771); first verifier + security review next (ADR 0027 Proposed) |
+| #40 running-screen edges | Done: merged (#45), issue closed. Sev 3 follow-up #44 |
+| #12 export/import | Reviews done, fixes 0b88a75; PR and merge (ADR 0027 Accepted). Sev 3 follow-up #46 |
 | #21 Trusted Types, #42 additive schema | Moved to Phase 2 (decision 153) |
 | #44 | Opened as a follow-up (#40 Sev 3 items: failed location write closes the "+ New" row; settleHeld not cleared) |
-| Remaining Phase 1 order | #12, #33, #9, #10+#23, #11, #13, #14 |
+| Remaining Phase 1 order | #33, #9, #10+#23, #11, #13, #14 |
 
 ## Blocked / needs the product owner
 

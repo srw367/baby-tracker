@@ -1,0 +1,146 @@
+// The export panel (design export-import 8.1), shared by Settings and the import screen. Two taps by design: the first
+// prepares the file, the second shares it, because iOS only opens the share sheet straight from a tap.
+// The panel reads the database; it writes only deviceMeta.lastExportAt, and only after a JSON save.
+import type { AppContext } from '../context';
+import { h } from '../dom';
+import { saveFile } from '../files';
+import { TEXT, detailLine, prepareExport, unreadableWarnings } from '../view/export-vm';
+import type { ExportKind, PreparedExport } from '../view/export-vm';
+
+type PanelState =
+  | { s: 'idle' }
+  | { s: 'preparing' }
+  | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'share-failed' }
+  | { s: 'saving'; p: PreparedExport }
+  | { s: 'saved'; p: PreparedExport; downloaded: boolean }
+  | { s: 'failed' };
+
+export interface ExportPanel {
+  el: HTMLElement;
+  open(kind: ExportKind): void;
+  /** True while the panel is preparing, asking to save or showing a failure: the screen hides its own buttons then. */
+  busy(): boolean;
+  /** True only while the file is being made (the export buttons are disabled then). */
+  preparing(): boolean;
+  close(): void;
+  destroy(): void;
+}
+
+declare const __APP_VERSION__: string;
+const appVersion = (): string => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0');
+
+export function createExportPanel(ctx: AppContext, onChange: () => void): ExportPanel {
+  const el = h('section', { class: 'export-panel', 'aria-live': 'polite' });
+  let state: PanelState = { s: 'idle' };
+  let token = 0; // a newer open() or a close() makes an older answer stale
+  let destroyed = false;
+
+  const set = (next: PanelState) => {
+    if (destroyed) return;
+    state = next;
+    paint();
+    onChange();
+  };
+
+  const button = (label: string, onClick: () => void, primary = false, disabled = false) => {
+    const b = h('button', { type: 'button', class: primary ? 'btn btn-primary' : 'btn' }, label);
+    b.disabled = disabled;
+    b.addEventListener('click', onClick);
+    return b;
+  };
+
+  const close = () => {
+    token += 1;
+    set({ s: 'idle' });
+  };
+
+  const record = async (p: PreparedExport) => {
+    // A CSV is not a backup: only a JSON save counts (D-09.15).
+    if (p.kind !== 'json') return;
+    try {
+      await ctx.backup.setLastExportAt(p.madeAt);
+    } catch {
+      // the file is saved either way; the "last exported" line just does not move
+    }
+  };
+
+  const save = async (p: PreparedExport, preferDownload: boolean) => {
+    const mine = token;
+    set({ s: 'saving', p });
+    const result = await saveFile(p.blob, p.name, { preferDownload });
+    if (mine !== token || destroyed) return;
+    if (result === 'cancelled') return set({ s: 'ready', p, note: 'not-saved' });
+    if (result === 'failed') return set({ s: 'ready', p, note: 'share-failed' });
+    await record(p);
+    if (mine !== token || destroyed) return;
+    set({ s: 'saved', p, downloaded: result === 'downloaded' });
+  };
+
+  function paint() {
+    el.replaceChildren();
+    const add = (...n: Array<Node | null>) => n.forEach((x) => x && el.append(x));
+    const line = (text: string, cls = '') => h('p', cls ? { class: cls } : {}, text);
+    switch (state.s) {
+      case 'idle':
+        break;
+      case 'preparing':
+        add(line(TEXT.preparing));
+        break;
+      case 'failed':
+        add(line(TEXT.makeFailed, 'field-error'), h('div', { class: 'row-actions' }, button('Close', close)));
+        break;
+      case 'saved':
+        add(line(TEXT.saved), state.downloaded ? line(TEXT.downloadWarning, 'warn') : null, h('div', { class: 'row-actions' }, button('Close', close)));
+        break;
+      case 'saving':
+      case 'ready': {
+        const p = state.p;
+        const ready = state.s === 'ready' ? state : null;
+        add(h('p', { class: 'file-name' }, p.name), line(detailLine(p)));
+        for (const w of unreadableWarnings(p.counts)) add(line(w, 'warn'));
+        add(line(TEXT.hint));
+        if (p.kind === 'csv') add(line(TEXT.csvNote));
+        if (ready?.note === 'not-saved') add(line(TEXT.notSaved));
+        if (ready?.note === 'share-failed') add(line(TEXT.shareFailed, 'field-error'), line(TEXT.downloadWarning, 'warn'));
+        const busy = state.s === 'saving';
+        add(
+          h(
+            'div',
+            { class: 'btn-pair' },
+            ready?.note === 'share-failed'
+              ? button('Download', () => void save(p, true), true, busy)
+              : button('Save file', () => void save(p, false), true, busy),
+            button('Cancel', close, false, busy),
+          ),
+        );
+        break;
+      }
+    }
+  }
+
+  return {
+    el,
+    open(kind) {
+      token += 1;
+      const mine = token;
+      set({ s: 'preparing' });
+      void (async () => {
+        try {
+          const [snapshot, homeZone, deviceId] = await Promise.all([ctx.backup.readSnapshot(), ctx.settings.getHomeZone(), ctx.settings.getDeviceId()]);
+          if (mine !== token) return;
+          const res = prepareExport(kind, snapshot, { now: ctx.now(), deviceId, homeZone, appVersion: appVersion() });
+          set(res.ok ? { s: 'ready', p: res.prepared, note: 'none' } : { s: 'failed' });
+        } catch {
+          if (mine === token) set({ s: 'failed' });
+        }
+      })();
+    },
+    busy: () => state.s === 'preparing' || state.s === 'ready' || state.s === 'saving' || state.s === 'failed',
+    preparing: () => state.s === 'preparing',
+    close,
+    destroy() {
+      destroyed = true;
+      token += 1;
+    },
+  };
+}

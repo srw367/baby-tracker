@@ -1,5 +1,6 @@
 // Boot sequence (design 9, ADR 0017): skeleton -> checks -> update at cold start -> openDb -> render.
 import { openDb } from '../db/open';
+import { createBackupRepository } from '../repo/backup';
 import { createEntryRepository } from '../repo/entries';
 import { defaultDeps } from '../repo/deps';
 import { createSettingsRepository } from '../repo/settings';
@@ -82,8 +83,9 @@ export async function boot(env: BootEnv): Promise<void> {
     const deps = defaultDeps(deviceId);
     const settings = createSettingsRepository(db, deps);
     const entries = createEntryRepository(db, deps);
+    const backup = createBackupRepository(db, deps);
 
-    const app = createApp(root, { entries, settings, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone });
+    const app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone });
     await app.ready;
     if (done) return;
     root.dataset.state = 'ready';

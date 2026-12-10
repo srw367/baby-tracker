@@ -1,0 +1,222 @@
+// Import a backup (#/settings/import), design export-import 8.2. Pick, check, summary, optional second confirmation,
+// import. Nothing is written until the parent confirms; leaving at any point before "importing" discards the check.
+// File text never reaches the page: only app text, numbers, and validated values in <bdi> text nodes (design 8.3).
+import { IMPORT_MAX_BYTES } from '../../io/limits';
+import { checkImportText } from '../../io/import-check';
+import type { Refusal } from '../../io/envelope';
+import type { ImportSummary } from '../../io/merge';
+import { createExportPanel } from '../components/export-panel';
+import type { Screen } from '../context';
+import { h } from '../dom';
+import { readPickedFile } from '../files';
+import { formatDateTime } from '../view/export-vm';
+import * as vm from '../view/import-vm';
+import type { ImportState } from '../view/import-vm';
+
+export const importScreen: Screen = (root, ctx) => {
+  let state: ImportState = { kind: 'pick' };
+  let token = 0; // a newer pick, a Cancel or leaving the screen makes an older answer stale
+  let homeZone = 'America/New_York';
+  let gone = false;
+
+  const input = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Backup file' });
+  input.hidden = true;
+  const body = h('div', { class: 'import-body' });
+  const exportHost = h('div', { class: 'export-host' });
+  const panel = createExportPanel(ctx, () => paint());
+  exportHost.append(panel.el);
+
+  root.append(
+    h('div', { class: 'form-head' }, h('a', { class: 'btn btn-back', href: '#/settings' }, 'Settings'), h('h2', {}, 'Import a backup')),
+    input,
+    body,
+  );
+
+  const button = (label: string, onClick: () => void, primary = false) => {
+    const b = h('button', { type: 'button', class: primary ? 'btn btn-primary' : 'btn' }, label);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const para = (text: string, cls = '') => h('p', cls ? { class: cls } : {}, text);
+
+  const set = (next: ImportState) => {
+    if (gone) return;
+    state = next;
+    paint();
+  };
+  const toPick = () => {
+    token += 1;
+    panel.close();
+    set({ kind: 'pick' });
+  };
+
+  const refused = (refusal: Refusal, failedWrite = false) => set({ kind: 'refused', refusal, failedWrite });
+
+  async function choose(file: File) {
+    token += 1;
+    const mine = token;
+    set({ kind: 'checking' });
+    const read = await readPickedFile(file, IMPORT_MAX_BYTES);
+    if (mine !== token) return;
+    if (!read.ok) return refused({ reason: read.reason, problems: [], problemCount: 0 });
+    const checked = checkImportText(read.text);
+    if (!checked.ok) return refused(checked.refusal);
+    const planned = await ctx.backup.planImport(checked.checked);
+    if (mine !== token) return;
+    if (!planned.ok) return refused(planned.refusal);
+    set({ kind: 'summary', checked: checked.checked, plan: planned.plan, size: read.size });
+  }
+
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    input.value = ''; // so choosing the same file again fires change again
+    if (file) void choose(file);
+  });
+
+  async function runImport(s: Extract<ImportState, { kind: 'summary' | 'confirm-delete' }>) {
+    token += 1;
+    const mine = token;
+    const updated = vm.otherUpdates(s.plan);
+    set({ kind: 'importing' });
+    const res = await ctx.backup.applyImport(s.checked, s.plan, s.size);
+    if (gone || mine !== token) return;
+    if (res.ok) set({ kind: 'done', summary: res.summary, updated });
+    else refused(res.refusal, true);
+  }
+
+  function bdi(value: string) {
+    return h('bdi', {}, value);
+  }
+
+  function renderRefused(s: Extract<ImportState, { kind: 'refused' }>) {
+    const r = s.refusal;
+    if (s.failedWrite) {
+      body.append(para(vm.TEXT.nothingImported, 'status-title'), para(vm.reasonText(r.reason, r.problems)));
+      body.append(button('Check again', toPick, true));
+      return;
+    }
+    body.append(para(vm.TEXT.cantImport, 'status-title'), para(vm.TEXT.nothingChanged), para(vm.reasonText(r.reason, r.problems)));
+    if (r.problems.length > 0) {
+      const list = h('ul', { class: 'problems' });
+      for (const p of r.problems) {
+        const parts = vm.problemParts(p);
+        const li = h('li', {}, `${parts.table} `, bdi(parts.number));
+        if (parts.kind !== null) li.append(' · ', bdi(parts.kind));
+        li.append(": can't be read");
+        if (parts.field !== null) li.append(' (', bdi(parts.field), ')');
+        list.append(li);
+      }
+      body.append(para(vm.problemsHeading(r.problems.length, r.problemCount)), list);
+    }
+    body.append(button('Choose another file', toPick, true));
+  }
+
+  function renderSummary(s: Extract<ImportState, { kind: 'summary' }>) {
+    const sum: ImportSummary = s.plan.summary;
+    body.append(para(sum.file.fromThisPhone ? vm.TEXT.fromThisPhone : vm.TEXT.fromOtherPhone, 'status-title'));
+    const when = sum.file.exportedAt === null ? null : formatDateTime(sum.file.exportedAt, homeZone);
+    if (when !== null || sum.file.appVersion !== null) {
+      const line = h('p', {});
+      if (when !== null) line.append(`Exported ${when}`);
+      if (sum.file.appVersion !== null) line.append(when !== null ? ' · app ' : 'App ', bdi(sum.file.appVersion));
+      body.append(line);
+    }
+
+    const table = h('table', { class: 'summary-table' });
+    // Whitespace text nodes between the cells keep the row's text readable as "Feeds 2 0 0 0" for screen readers and copy.
+    const head = h('tr', {}, h('th', { scope: 'col' }, ''));
+    for (const c of ['New', 'Updated', 'Here', 'Kept']) head.append(' ', h('th', { scope: 'col' }, c));
+    table.append(h('thead', {}, head));
+    const tbody = h('tbody', {});
+    for (const row of vm.summaryRows(sum)) {
+      const tr = h('tr', {}, h('th', { scope: 'row' }, row.label));
+      for (const n of row.cells) tr.append(' ', h('td', {}, String(n)));
+      tbody.append(tr);
+    }
+    table.append(tbody);
+    body.append(table);
+
+    if (sum.settingChanges.length > 0) {
+      const list = h('ul', { class: 'changes' });
+      for (const c of sum.settingChanges) {
+        const p = vm.settingChangeParts(c);
+        const li = h('li', {}, p.label);
+        if (p.value !== null) li.append(bdi(p.value));
+        list.append(li);
+      }
+      body.append(para(vm.TEXT.settingsWillChange), list);
+    }
+    for (const t of [vm.deletedInFileText(sum), vm.keptLocalText(sum), vm.unreadableInFileText(sum)]) if (t) body.append(para(t));
+
+    if (sum.willDelete.total > 0) {
+      body.append(
+        h('div', { class: 'deletion-block', role: 'alert' }, h('p', {}, vm.deletionWarning(sum)), h('p', {}, vm.deletionBreakdown(sum)), h('p', {}, vm.TEXT.cantUndo)),
+      );
+    }
+
+    // While the export panel is open its own Save and Cancel are the only buttons (one Cancel on the screen).
+    body.append(exportHost);
+    if (panel.busy()) return;
+    if (sum.nothingToDo) {
+      body.append(para(vm.TEXT.already), button('Done', () => ctx.nav.go({ name: 'settings' }), true));
+      return;
+    }
+    if (vm.offerExportFirst(s.plan)) body.append(button('Export this phone first', () => panel.open('json')));
+    const go = () => (sum.willDelete.total > 0 ? set({ ...s, kind: 'confirm-delete' }) : void runImport(s));
+    body.append(h('div', { class: 'btn-pair' }, button(vm.importLabel(s.plan), go, true), button('Cancel', toPick)));
+  }
+
+  function renderConfirm(s: Extract<ImportState, { kind: 'confirm-delete' }>) {
+    const sum = s.plan.summary;
+    body.append(
+      para(vm.deletionQuestion(sum), 'status-title'),
+      para(vm.deletionBreakdown(sum)),
+      para(vm.TEXT.cantUndo),
+      h('div', { class: 'btn-pair' }, button('Delete and import', () => void runImport(s), true), button('Back', () => set({ ...s, kind: 'summary' }))),
+    );
+  }
+
+  function paint() {
+    // The export panel element is moved into the summary only; elsewhere it is detached.
+    body.replaceChildren();
+    switch (state.kind) {
+      case 'pick':
+        body.append(para(vm.TEXT.intro), button('Choose file', () => input.click(), true));
+        break;
+      case 'checking':
+        body.append(para(vm.TEXT.checking));
+        break;
+      case 'importing':
+        body.append(para(vm.TEXT.importing));
+        break;
+      case 'refused':
+        renderRefused(state);
+        break;
+      case 'summary':
+        renderSummary(state);
+        break;
+      case 'confirm-delete':
+        renderConfirm(state);
+        break;
+      case 'done':
+        body.append(para(vm.doneText(state.summary, state.updated), 'status-title'), button('Done', () => ctx.nav.go({ name: 'settings' }), true));
+        break;
+    }
+  }
+
+  paint();
+  void (async () => {
+    try {
+      homeZone = await ctx.settings.getHomeZone();
+    } catch {
+      // the default zone is only used to word a date
+    }
+    root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
+  })();
+
+  return () => {
+    gone = true;
+    token += 1;
+    panel.destroy();
+  };
+};
