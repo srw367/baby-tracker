@@ -171,3 +171,31 @@ describe('F-15.14 the second rating ask patches one field with one call', () => 
     expect(t.card.hidden).toBe(true);
   });
 });
+
+describe('F-15.15 after a failed rating write, tapping the same number again retries it (#40)', () => {
+  test('F-15.15 a failed write of 4 leaves 4 shown as selected; tapping 4 again sends rating 4 (not null), the card closes, and the stored rating ends as 4', async () => {
+    let stored: number | null = null;
+    let n = 0;
+    const t = setup(async (_id, part) => {
+      n += 1;
+      if (n === 1) throw new Error('disk full');
+      stored = (part as { rating: number | null }).rating;
+      return { entry: {} };
+    });
+    t.ask.ask(ID);
+    t.rate(4);
+    await flush();
+    expect(t.card.hidden, 'the card stays after the failure').toBe(false);
+    expect(t.errorLine()?.textContent).toBe("Couldn't save the rating. Try again.");
+    const four = t.card.querySelectorAll('rating-btn').find((x) => x.textContent === '4');
+    expect(four?.attrs['aria-pressed'], '4 is still shown as selected').toBe('true');
+    t.rate(4); // the same number again: "Try again"
+    await flush();
+    expect(t.calls).toEqual([
+      ['updateSleepDetails', ID, { rating: 4 }],
+      ['updateSleepDetails', ID, { rating: 4 }], // a retry of 4, never { rating: null }
+    ]);
+    expect(stored).toBe(4);
+    expect(t.card.hidden, 'success closes the card').toBe(true);
+  });
+});
