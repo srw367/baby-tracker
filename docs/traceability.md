@@ -1371,7 +1371,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 storage.persist() is not requested for a refused database | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the refusal closes its own connection: no connection opened by openDb is still open when it rejects (fails if the guard omits db.close()) | passing (guards the fix: fails without the guard's db.close()) |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 after a refusal the newer app can still upgrade the database straight away | passing |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 a native-version-11 database (Dexie schema-patch of a v1 database missing the running index) opens normally and keeps its rows | failing until the guard compares Math.floor(native / 10) (PM decision 137) |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 a native-version-11 database (Dexie schema-patch of a v1 database missing the running index) opens normally and keeps its rows | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a database at the same version (native 10) still opens and keeps its rows | passing (guards the fix) |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a brand-new database opens at native version 10 and is seeded | passing (guards the fix) |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the app under test is at SCHEMA_VERSION 1 (the premise of the other cases) | passing (guards the fix) |

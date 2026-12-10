@@ -35,9 +35,10 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
 
   await db.open();
   // Dexie reopens a newer database at its installed version when the stores are compatible, so
-  // refuse it here, before anything is written (N-07, design 7.3.1, ADR 0014). Dexie's native
-  // IndexedDB version is 10 x its version number.
-  if (db.backendDB().version / 10 > SCHEMA_VERSION) {
+  // refuse it here, before any record is written (N-07, design 7.3.1, ADR 0014). Dexie's native
+  // IndexedDB version is 10 x its version number; a schema patch of the same major can make it
+  // 11-19, which must still open, so compare the floor.
+  if (Math.floor(db.backendDB().version / 10) > SCHEMA_VERSION) {
     db.close();
     throw new Dexie.VersionError('Database is newer than this app');
   }
