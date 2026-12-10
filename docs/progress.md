@@ -59,6 +59,9 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~01:55 | 74% | 39% | 55% | #36 tests written (19 failing as expected + 1 damaged-route case); sw-engineer on #36 started (high, data loss) just under 75%. Reviews and the solids architect run around the 04:10 reset |
 | 2026-12-10 ~02:00 | **76%** (resets 04:10) | 39% | 56% | #36 fixed (244 e2e, f7215d8 pushed). Wind-down until ~03:37 UTC, when the #8 re-check, the security delta review and the solids architect start on leftover budget (decision 111) |
 | 2026-12-10 ~03:38 | **77%** (resets 04:10) | 40% | 20% | Near reset (decision 111): started verifier re-check of #8/#36, security delta review (6f89cd9..f7215d8) and the #33 solids architect, all high, running across the reset |
+| 2026-12-10 ~03:50 | **91%** (resets 04:10) | 42% | 27% | Verifier and security PASS on #8; #37 merged. Solids design done. At ≥90%: no agents until the reset; #34 + #35 start after 04:10 |
+| 2026-12-10 ~04:14 | **0%** (resets 09:10) | 42% | 30% | New window. Started security design review of solids (#33, high) and architect (medium) for #34 layout + #35 doc gaps on feat/34-layout |
+| 2026-12-10 ~04:25 | 17% (resets 09:10) | 45% | 37% | #34/#35 design committed (605085e, ADR 0025/0026 proposed); #35 security design review running; solids design fixes running in a separate worktree |
 
 ## Status
 
@@ -102,3 +105,17 @@ Numbers are rows in `docs/decision-log.md`.
    - Q5 the temporary default place can't be removed until the default is cleared. OK?
    - Q7 quick-log buttons save immediately (no separate Save), unlike the wireframe. OK?
    - (Q6 is a Phase 2 note, no answer needed.)
+2. **PM decisions to review** (marked [PO review] in the decision log): 110 (#8 test choices), 114 (time stays at the top; Comment moves down with Location), 115 (a second night-rating ask is not stored if the app closes right after Stop), 120 (order: layout, then export/import, then solids code).
+3. **Solids (#33) design questions** (`docs/design/solids.md` §16; the design follows each proposed answer, so nothing is blocked):
+   - Do solids count as a feed for "time since last feed" and today's feed totals? Proposed: no, and no solids card on Home in Phase 1 (they show on the timeline under Feeds).
+   - Required fields: food, liking and amount on the form; reaction defaults to None; mixed-with optional. OK?
+   - Amount is either oz/ml or the 1–5 scale, never both. OK?
+   - Reaction S/M/L = Small/Medium/Large. Right?
+   - Logging solids takes about 5 taps (Solids, recent food, liking, amount, Save), above the 2-tap goal (N-03). Accept?
+   - Mixed with "Other" has no text box; use the comment. OK?
+   - No end time for solids, like bottles. OK?
+4. **Before solids ship (backup gate, decision 122):** after export/import (#12) is live, export a JSON backup on your phone, save it under On My iPhone (not iCloud Drive, Mail or AirDrop), and tell me it's done. Solids won't merge until then, because they bring the first data upgrade.
+5. **Layout (#34) choices, decision 123:**
+   - Time to put down (F-17) moves into an "Optional" group below Stop/Save on the sleep screens, unlike the wireframe. OK?
+   - Running feed and sleep screens fit an iPhone 12–16 screen (390 × 844) but not the small iPhone SE size (375 × 667). Making them fit would hide "Ended" behind a Change button (+1 tap for a back-dated stop). Leave as is?
+   - The "reachable one-handed" check changes from "Save in the lower half" to "not in the top third", because Location and Comment now sit below Save. OK?
