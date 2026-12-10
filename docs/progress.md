@@ -57,6 +57,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~01:30 | 61% | 37% | 49% | #8 built (1464 unit, e2e 214/216: 2 test defects). PO asked for solids in Phase 1 (#33) and a layout change (#34). Test-engineer on #8 test fixes + #32 started (medium) |
 | 2026-12-10 ~01:40 | 70% | 38% | 53% | #8 security PASS (Sev 3 → #35); verifier FAIL (Sev 2 stray-tap start reset) → #36; test-engineer on #36 started (high, data loss) |
 | 2026-12-10 ~01:55 | 74% | 39% | 55% | #36 tests written (19 failing as expected + 1 damaged-route case); sw-engineer on #36 started (high, data loss) just under 75%. Reviews and the solids architect run around the 04:10 reset |
+| 2026-12-10 ~02:00 | **76%** (resets 04:10) | 39% | 56% | #36 fixed (244 e2e, f7215d8 pushed). Wind-down until ~03:37 UTC, when the #8 re-check, the security delta review and the solids architect start on leftover budget (decision 111) |
+| 2026-12-10 ~03:38 | **77%** (resets 04:10) | 40% | 20% | Near reset (decision 111): started verifier re-check of #8/#36, security delta review (6f89cd9..f7215d8) and the #33 solids architect, all high, running across the reset |
 
 ## Status
 
