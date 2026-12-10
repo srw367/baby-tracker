@@ -373,3 +373,54 @@ export async function expectBefore(a: Locator, an: string, b: Locator, bn: strin
   expect(await domBefore(a, b), `${an} must come before ${bn} in the DOM`).toBe(true);
   expect(ba.y, `${an} (top ${ba.y}) must be above ${bn} (top ${bb.y})`).toBeLessThan(bb.y);
 }
+
+// ---------------------------------------------------------------- #40 helpers: injected failures and transaction counts
+
+export const SAVE_FAILED = "Couldn't save. Your entry is still here; try again.";
+/** A visible alert carrying the SAVE_FAILED text (the form-level line of a running screen). */
+export const saveFailedAlert = (page: Page) => page.getByRole('alert').filter({ hasText: SAVE_FAILED });
+
+/**
+ * The next `n` writes to the `entries` store are refused by the browser (a rejected `put`, as a full disk or a closed
+ * connection would do), then writes work again. Install it right before the action under test: any raw write made by the
+ * tests in this page (seed, patchRaw, deleteRaw, inOneTask's raw step) uses the same `put` and would use the failure up.
+ */
+export async function failNextEntryWrites(page: Page, n = 1) {
+  await page.evaluate((count) => {
+    const w = window as unknown as { __failPuts?: number; __failPutsInstalled?: boolean };
+    if (!w.__failPutsInstalled) {
+      w.__failPutsInstalled = true;
+      const orig = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+        if (this.name === 'entries' && (w.__failPuts ?? 0) > 0) {
+          w.__failPuts = (w.__failPuts ?? 0) - 1;
+          throw new DOMException('injected write failure', 'DataError');
+        }
+        return orig.apply(this, args);
+      };
+    }
+    w.__failPuts = count;
+  }, n);
+}
+
+/**
+ * Starts counting write ATTEMPTS on the `entries` store (this page only), from zero: every `get` of an entry made inside a
+ * read-write transaction. Each repository write loads its record first, inside its own transaction, and a refused write
+ * (deleted, conflict, validation) still does, so one count = one attempt. The raw read-modify-write of `inOneTask` counts as one.
+ * (Counting `transaction()` calls does not work: Dexie does not go through the patched method.)
+ */
+export async function startEntryTxCount(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __entryTx?: number; __entryTxInstalled?: boolean };
+    if (!w.__entryTxInstalled) {
+      w.__entryTxInstalled = true;
+      const orig = IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['get']>) {
+        if (this.name === 'entries' && this.transaction.mode === 'readwrite') w.__entryTx = (w.__entryTx ?? 0) + 1;
+        return orig.apply(this, args);
+      };
+    }
+    w.__entryTx = 0;
+  });
+}
+export const entryTxCount = (page: Page) => page.evaluate(() => (window as unknown as { __entryTx?: number }).__entryTx ?? 0);

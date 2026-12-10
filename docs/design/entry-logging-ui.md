@@ -651,7 +651,10 @@ the 16 px screen padding. On a 375 px screen each button is
 the button grows taller, never narrower. Left is always the left column and
 Right the right column, matching the baby's sides as the parent sees the
 screen. With a breast feed running, the pair is replaced by the running feed
-card (§6.2), as today.
+card (§6.2). The card is the one exception to "Time first": it sits at the very top
+of the chooser, above the Time field (as built; #40), because it is the state
+of the screen, not a choice. Repeat last bottle, Bottle… and Past feed… and the
+Optional group stay in their places below Time.
 
 **Height budget** (estimates for the sw-engineer; the tests decide). Header
 84 px (16 + 60 + 8), screen padding 8, Time field about 236 px (label, two
@@ -701,7 +704,8 @@ confirms it on the real phone.
 
   Each of Wet, Dirty, Both saves `create({ kind: 'diaper', details: { type },
   start?, location, comment })` with the Location and Comment shown below it.
-- Edit: Time, the three as a toggle group, Save, then Location and Comment.
+- Edit: Time, the three as a toggle group (stacked, one per row, as the chooser's
+  buttons are; `chips-stack`), Save, then Location and Comment.
 
 ### 6.2 Breast feed (#7) [F-01, F-04, ADR 0011]
 
@@ -724,8 +728,9 @@ confirms it on the real phone.
   first segment's start and the entry's `start`; zone is `zone()`; validation
   as today (not in the future). Same for `startSleep`. A start older than 24 h
   is refused by the form with "Use Past feed for older feeds."
-- If a breast feed is already running, the chooser shows it at the top
-  (side, elapsed, Switch, Stop, Open) instead of Left/Right.
+- If a breast feed is already running, the chooser shows its card at the top,
+  above the Time field (side, elapsed, Switch, Stop, Open), instead of
+  Left/Right (§5.5; the rest of the chooser is unchanged).
 - Running feed `#/log/feed/<id>`:
 
   ```
@@ -1148,7 +1153,8 @@ another tab sets type Nap meanwhile → its write is kept: the two rating/settle
 No schema change: the merge and the compare-and-set read the record inside
 the existing rw transaction. Phase 2 sync is unaffected (each write still
 bumps `localSeq` and sets `dirty`; D-04 compares server `rev`, never clocks).
-Alternatives and reasons: ADR 0026.
+Alternatives and reasons: ADR 0026. Refinements from the #34/#35 reviews are in
+§10, "Decisions for #40".
 
 ---
 
@@ -1668,6 +1674,56 @@ lower-half check is replaced by N-01.8.
 | F-15.13 | P | Stopped-sleep edit form patches only what changed: the edit form is open on a stopped night with rating 2; in a second page the rating is set to 4; the edit form changes only the type (Night → Nap) and saves → stored type nap and rating still 4; settle and comment unchanged |
 | P-09.S20 | P | Error and status texts never carry user text: an entry with comment and location name `<img src=x onerror=alert(1)>` (written through the raw IndexedDB API where the UI would normalise it), then trigger the late-write toast (F-04.34 set-up), the refused Undo line (F-02.12 set-up), the "Couldn't load this entry." screen (a damaged copy of the entry) and the after-first-switch message (F-04.26 set-up) → no `img` element anywhere, no dialog, no `securitypolicyviolation`, and none of those four texts contains the comment, the place name or any part of them |
 | F-15.11 | V | Skip store (verifier 118): `markRatingSkipped(id)` then `wasRatingSkipped(id)` is true and false for another id; marking the same id twice keeps one copy and moves it to the end; the 21st id drops the oldest (`RATING_SKIPPED_MAX` 20); a stored value that is not an array, or holds non-UUID items, reads as empty and never throws; a non-UUID id → `ValidationError` `id/bad-uuid`, nothing written; the key is in `deviceMeta`, not `sharedSettings` |
+
+### Decisions for #40
+
+Running-screen edge cases left by the #34/#35 reviews (Sev 3; no data leaves the phone). Design basis §6.6 and ADR 0026;
+no schema change, no requirement change, no new repository API. Items 1 to 4 change `running-writes.ts`,
+`running-fields.ts`, `started-change.ts` and the two running screens; item 5 adds a pin test; item 6 is the doc fix in
+§5.5, §6.1 and §6.2.
+
+- **A refused input write is remembered until Stop has looked at it (item 1).** `running-writes.ts` keeps one flag,
+  `inputFailed`, set whenever a write queued with `{ input: true }` fails for any reason while the screen is mounted
+  (type, rating, settle, location, comment, a new place name). Stop's queued closure checks the results of its own flush
+  **and** the flag, then clears the flag. If either says "failed", `stopTimer` is not called: the error that was shown
+  where the write failed is shown again (field line or form line), Stop (and Switch on the feed) are enabled again, and
+  the screen stays. Reason: on a real tap the settle box blurs first, `flushSettle` queues the write and clears
+  `settleNext`, so Stop's own flush has nothing to check. The next Stop tap checks only writes made since. The screen
+  still repaints from the stored entry, so what is shown after a refusal is what is stored.
+- **`lastLocationKey` is set only on success (item 1).** In `running-fields.ts` the "already saved this choice" key is
+  written inside the queued closure after the write succeeded, so tapping the same chip again after a failure retries.
+  A write of the same key that is queued but not finished is not queued a second time (a separate in-flight key).
+- **One late-toast path while switching (item 2).** When an input write (`{ input: true }`) is refused with
+  `ConflictError` or `NotFoundError` while the screen is still mounted, the screen both switches to the edit form (as
+  today) **and** shows the late toast once, because the parent's input is lost. Failures that arrive after the switch has
+  started or after unmount go to the same toast; there is never more than one (§6.6 "one toast"). A write that
+  succeeds shows nothing.
+- **A comment or settle value is attempted once (item 2).** The pending comment and settle are marked as attempted when
+  their flush is queued (not when it succeeds): `switchToEdit` and the unmount flush do not queue the same value again
+  after a first flush of it was already queued and refused. Typing again, or a changed value, makes it pending again.
+  So a comment typed on a screen whose entry is deleted elsewhere is written exactly once (counted as one write attempt
+  on `entries`: one load of the entry inside a read-write transaction).
+- **Undo before Back is never silent (item 3).** `started-change.ts` captures `baseline` and `lastWritten` in the Undo
+  click handler, and the queued write sends `update(id, { start: baseline }, { ifStart: lastWritten })` with the
+  captured values even if `dispose()` ran in between; the `ifStart` compare in the repository stays (an Undo whose
+  Change never landed is refused by `ifStart`, not sent blind). Alternatively the Undo write is queued with
+  `input: true`. Either way, after Undo then Back: the start is restored, or the late toast shows.
+- **Switch is disabled while Stop is in flight (item 4).** On the running feed the Stop tap disables Switch in the same
+  handler; it is enabled again if Stop is refused (a refused flush, an Ended error, a failed write). After a successful
+  Stop it stays disabled (the screen is being left). A Switch queued behind a Stop cannot exist, so it cannot replace
+  the stop toast with the late toast.
+- **The rating ask is one call (item 5).** `rating-ask.ts` makes exactly one `updateSleepDetails(id, { rating })` per
+  tap and never calls `get`, `update` or any other repository method (already so; the unit test pins it).
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-04.39 (tightened) | P | The refused-flush case keeps its same-task raw-write set-up (the stored type made invalid) but types into the settle box with focus and asserts a visible alert inside the running screen with non-empty app text that is not "Couldn't load this entry." (the loose `alert.or(COULDNT_LOAD)` is removed): the screen stays the running screen. The real-tap variant, where the blur queues the write first, is F-04.41 |
+| F-04.41 | P | Stop refuses when any input write since the last check failed (item 1). With one injected failure of the next `entries` write (a rejected `put`): on the running sleep (a) a settle 20 typed in the focused box and Stop tapped with a real click (blur first), (b) a Nap tap that failed, then Stop, (c) a rating tap that failed, then Stop; on the running feed (d) a place chip tap that failed, then Stop. In each case `stopTimer` is not called (stored `running` 1, `end` null), the app stays on the running route, no "stopped" toast, `SAVE_FAILED` is shown, Stop is enabled again; a second Stop tap afterwards stops the timer (the parent is not trapped) |
+| F-04.42 | P | `lastLocationKey` only on success (item 1): on the running sleep and the running feed, a place chip tap whose write fails (injected) leaves the stored location unchanged and shows `SAVE_FAILED`; tapping the same chip again stores that place; one more tap of it writes nothing (the key is now set) |
+| F-04.43 | P | One late-toast path, one attempt (item 2): on the running feed with an unblurred comment, the entry soft-deleted by a raw write and `pagehide` in the same task: the screen shows "This entry was deleted." (the edit form), exactly one toast "A change to the running timer wasn't saved." with Open, and exactly one write attempt on `entries` after the raw delete (the one comment write: not two, not three). Same on the running sleep with a pending settle and a comment: two input fields, so exactly two such attempts and one toast |
+| F-02.16 | P | Undo before Back is never silent (item 3), on the running sleep and the running feed: Change −15 min (saved, Undo shown), then a place chip tap (so the Undo waits in the queue behind a write), Undo and Back clicked in one task: within the timeout the stored start is the original, or the late toast shows; never both unchanged and silent. When Back follows an Undo that `ifStart` refuses (another page moved the start), the other page's start stays stored and the late toast shows |
+| F-04.44 | P | Switch is disabled while Stop is in flight (item 4), on the running feed: in one task click Stop and read Switch: it is disabled; clicking Switch in that same task writes nothing (one segment, closed by the stop); Home shows the "Breast feed stopped" toast and not the late toast. When Stop is refused (Ended typed before the start) Stop and Switch are both enabled again, nothing is stored, and Switch then works |
+| F-15.14 | V | `createRatingAsk` with a fake repository (every method recorded): a tap on 4 makes exactly one call, `updateSleepDetails(id, { rating: 4 })` (no other key), and no `get`, `update` or other call; a second tap while it is in flight adds none; success hides the card; `ConflictError` and `RecordNotFoundError` hide it and show "This sleep was deleted."; another error keeps it with "Couldn't save the rating. Try again." and a retry makes exactly one more `updateSleepDetails` call; Skip makes no repository call |
 
 ---
 
