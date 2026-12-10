@@ -9,6 +9,7 @@ import { createFormFrame } from '../components/form-frame';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
 import type { Screen } from '../context';
+import { offerUndo } from '../undo';
 import { h } from '../dom';
 import { buildRepeatBottleInput, repeatBottleLabel } from '../view/bottle-vm';
 import { buildTimerInput, checkCommon, resolveLocation } from '../view/entry-form-vm';
@@ -161,7 +162,7 @@ export const logFeed: Screen = (root, ctx) => {
         }
         fields.showIssues([]);
         const loc = await resolveLocation(state.location.choice, ctx.settings);
-        const { entry } = await ctx.entries.create(buildRepeatBottleInput(last, state, loc));
+        const { entry, undo } = await ctx.entries.create(buildRepeatBottleInput(last, state, loc));
         done = true;
         frame.release();
         let note = '';
@@ -170,7 +171,7 @@ export const logFeed: Screen = (root, ctx) => {
         } catch {
           note = ". Couldn't set the default place.";
         }
-        ctx.toast.show({
+        offerUndo(ctx, { entry, undo }, {
           parts: [`Bottle logged · ${formatClock(entry.start, ctx.zone())}${note}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }) },
         });

@@ -5,6 +5,7 @@ import { formatClock } from '../../time/format';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import type { AppContext, Screen } from '../context';
+import { offerUndo } from '../undo';
 import { h } from '../dom';
 import { buildDiaperInput, checkCommon, resolveLocation } from '../view/entry-form-vm';
 import type { DiaperType, FormState } from '../view/entry-form-vm';
@@ -52,7 +53,7 @@ export const logDiaper: Screen = (root, ctx) => {
         }
         fields.showIssues([]);
         const loc = await resolveLocation(state.location.choice, ctx.settings);
-        const { entry } = await ctx.entries.create(buildDiaperInput(type, state, loc));
+        const { entry, undo } = await ctx.entries.create(buildDiaperInput(type, state, loc));
         saved = true;
         frame.release();
         let note = '';
@@ -61,7 +62,7 @@ export const logDiaper: Screen = (root, ctx) => {
         } catch {
           note = ". Couldn't set the default place.";
         }
-        ctx.toast.show({
+        offerUndo(ctx, { entry, undo }, {
           parts: [`${DIAPER_TOAST[type]} diaper logged · ${formatClock(entry.start, ctx.zone())}${note}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'diaper', id: entry.id }) },
         });

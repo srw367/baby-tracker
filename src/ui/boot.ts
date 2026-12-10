@@ -83,7 +83,8 @@ export async function boot(env: BootEnv): Promise<void> {
     const deps = defaultDeps(deviceId);
     const settings = createSettingsRepository(db, deps);
     const entries = createEntryRepository(db, deps);
-    const backup = createBackupRepository(db, deps);
+    // A committed import empties the undo slot: an Undo must never write over imported data (N-09, D-05).
+    const backup = createBackupRepository(db, deps, { onImported: () => entries.forgetUndo() });
 
     const app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone });
     await app.ready;

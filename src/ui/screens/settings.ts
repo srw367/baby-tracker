@@ -84,6 +84,56 @@ export const settings: Screen = (root, ctx) => {
     () => {},
   );
 
+  // This phone's name (#11, F-09): shown on every timeline row this phone logged. Empty clears it. It is user text: an input
+  // value only. It is also written into backups (see the README warning).
+  const nameInput = h('input', {
+    type: 'text',
+    class: 'input',
+    'aria-label': "This phone's name",
+    placeholder: 'This phone',
+    maxlength: String(PLACE_NAME_MAX),
+    autocomplete: 'off',
+    enterkeyhint: 'done',
+  });
+  const nameStatus = h('p', { class: 'muted', role: 'status' });
+  const nameError = h('p', { class: 'field-error', role: 'alert' });
+  nameError.hidden = true;
+  const nameForm = h(
+    'form',
+    { class: 'add-place', novalidate: '' },
+    nameInput,
+    h('button', { type: 'submit', class: 'btn' }, 'Save'),
+  );
+  root.append(h('section', { 'aria-labelledby': 'name-h', class: 'data-section' }, h('h2', { id: 'name-h' }, "This phone's name"), nameForm, nameError, nameStatus));
+  let nameDirty = false;
+  nameInput.addEventListener('input', () => {
+    nameDirty = true;
+    nameError.hidden = true;
+    nameStatus.textContent = '';
+  });
+  nameForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    void (async () => {
+      try {
+        const text = nameInput.value.trim();
+        await ctx.settings.setParentName(await ctx.settings.getDeviceId(), text === '' ? null : text);
+        nameDirty = false;
+        nameError.hidden = true;
+        nameStatus.textContent = text === '' ? 'Name cleared.' : 'Saved.';
+      } catch (e) {
+        nameError.textContent = errorText(e);
+        nameError.hidden = false;
+      }
+    })();
+  });
+  const stopName = ctx.live.watch(
+    async () => ctx.settings.getParentName(await ctx.settings.getDeviceId()),
+    (name) => {
+      if (!nameDirty) nameInput.value = name ?? '';
+    },
+    () => {},
+  );
+
   // Data: export and import (#12). The panel shows the file before anything is shared.
   const lastExported = h('p', { class: 'last-exported' }, '');
   const exportButtons: HTMLButtonElement[] = [];
@@ -291,6 +341,7 @@ export const settings: Screen = (root, ctx) => {
     stopWatch();
     stopLast();
     stopUnits();
+    stopName();
     panel.destroy();
     unregister();
   };

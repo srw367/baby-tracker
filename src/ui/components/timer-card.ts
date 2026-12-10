@@ -5,6 +5,7 @@ import { durationMs } from '../../domain/time-rules';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import type { AppContext } from '../context';
 import { formatElapsed, h } from '../dom';
+import { offerUndo } from '../undo';
 import { formatRoute } from '../router';
 import { askRatingAtStop, toRating } from '../view/sleep-vm';
 import { buildTimerCard, sideText } from '../view/timer-vm';
@@ -50,7 +51,10 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
     sw.addEventListener('click', () =>
       run(async () => {
         try {
-          await ctx.entries.switchSide(e.id);
+          const r = await ctx.entries.switchSide(e.id);
+          const d = r.entry.kind === 'feed' ? r.entry.details : null;
+          const now = d !== null && d.method === 'breast' ? d.segments[d.segments.length - 1]?.side : undefined;
+          offerUndo(ctx, r, { parts: [now ? `Switched to ${sideText(now)}` : 'Switched sides'] });
         } catch (err) {
           if (!(err instanceof ConflictError)) ctx.toast.show({ parts: ["Couldn't switch sides. Try again."] });
         }
@@ -66,13 +70,14 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
         return;
       }
       try {
-        const { entry } = await ctx.entries.stopTimer(e.id);
+        const stopped = await ctx.entries.stopTimer(e.id);
+        const { entry } = stopped;
         const noun = entry.kind === 'sleep' ? 'Sleep' : 'Breast feed';
-        ctx.toast.show({
+        offerUndo(ctx, stopped, {
           parts: [`${noun} stopped · ${formatElapsed(durationMs(entry, entry.end ?? 0))}`],
           action: { label: 'Edit', run: () => ctx.nav.go(route) },
         });
-        if (entry.kind === 'sleep' && askRatingAtStop({ type: entry.details.type, rating: toRating(entry.details.rating) })) ctx.askRating(entry.id);
+        if (entry.kind === 'sleep' && askRatingAtStop({ type: entry.details.type, rating: toRating(entry.details.rating) })) ctx.askRating(entry.id, stopped.undo);
       } catch (err) {
         if (err instanceof ValidationError) ctx.nav.go(route);
         else if (!(err instanceof ConflictError)) ctx.toast.show({ parts: ["Couldn't stop. Try again."] });

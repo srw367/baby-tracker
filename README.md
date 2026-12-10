@@ -35,6 +35,12 @@ npm run check:bundle
 - An update is never applied while an entry form is open, so nothing you are typing is lost.
 - See `docs/decisions/0014-app-update-strategy.md`.
 
+## Backups are personal data
+
+The JSON and CSV backups hold every entry, every comment and place name, and the name set under Settings, "This phone's name"
+(it is written into both files). Treat each backup file as personal data: keep it off this public repo, out of issues and
+chat, and out of shared folders. Never commit a backup or an export.
+
 ## Deploy
 
 Pushing to `main` runs CI and, if it passes, deploys `dist/` to GitHub Pages. One-time repo setting: Settings -> Pages -> Source: GitHub Actions.

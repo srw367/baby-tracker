@@ -6,10 +6,13 @@ import type { SolidsEntry } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
 import { ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
+import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
+import { returnRoute } from '../return-route';
+import { offerUndo } from '../undo';
 import { h } from '../dom';
 import { checkCommon, choiceFromRef, editBlock, resolveLocation } from '../view/entry-form-vm';
 import type { FormState } from '../view/entry-form-vm';
@@ -222,6 +225,25 @@ export const logSolids: Screen = (root, ctx, route) => {
       h('div', { class: 'field', role: 'group', 'aria-label': 'Mixed with (optional)' }, h('div', { class: 'field-label' }, 'Mixed with (optional)'), h('div', { class: 'chips' }, ...mixedBtns.map((x) => x.b))),
       h('div', { class: 'actions' }, save),
       fields.optionalEl,
+      ...(editing
+        ? [
+            createDeleteControl({
+              running: false,
+              onDelete: async () => {
+                try {
+                  const r = await ctx.entries.softDelete(editing.id);
+                  frame.release();
+                  offerUndo(ctx, r, { parts: ['Solids deleted'] });
+                  ctx.nav.go(returnRoute(ctx));
+                  return true;
+                } catch {
+                  frame.showError("Couldn't delete this entry. Try again.");
+                  return false;
+                }
+              },
+            }).el,
+          ]
+        : []),
     );
     root.append(frame.el);
 
@@ -265,7 +287,7 @@ export const logSolids: Screen = (root, ctx, route) => {
           let note = '';
           if (editing) {
             const patch = buildSolidsPatch(s, editing, form, initialForm!, loc, ctx.now());
-            if (Object.keys(patch).length > 0) await ctx.entries.update(editing.id, patch);
+            const result = Object.keys(patch).length > 0 ? await ctx.entries.update(editing.id, patch) : undefined;
             saved = true;
             frame.release();
             try {
@@ -273,9 +295,10 @@ export const logSolids: Screen = (root, ctx, route) => {
             } catch {
               // the entry is saved; the default stays as it was
             }
-            ctx.toast.show({ parts: ['Solids updated'] });
+            if (result) offerUndo(ctx, result, { parts: ['Solids updated'] });
+            else ctx.toast.show({ parts: ['Solids updated'] });
           } else {
-            const { entry } = await ctx.entries.create(buildSolidsInput(s, form, loc));
+            const { entry, undo } = await ctx.entries.create(buildSolidsInput(s, form, loc));
             saved = true;
             frame.release();
             try {
@@ -284,12 +307,12 @@ export const logSolids: Screen = (root, ctx, route) => {
               note = ". Couldn't set the default place.";
             }
             const food = entry.kind === 'solids' ? entry.details.food : '';
-            ctx.toast.show({
+            offerUndo(ctx, { entry, undo }, {
               parts: ['Solids logged · ', { user: food }, ` · ${formatClock(entry.start, ctx.zone())}${note}`],
               action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'solids', id: entry.id }) },
             });
           }
-          ctx.nav.go({ name: 'home' });
+          ctx.nav.go(editing ? returnRoute(ctx) : { name: 'home' });
         } catch (e) {
           if (e instanceof ValidationError) {
             const rest = fields.showIssues(showSolidsIssues(e.issues));
