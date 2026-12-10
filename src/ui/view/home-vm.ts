@@ -1,7 +1,7 @@
 // Pure view model for the Home screen (design 10).
 import type { DayKey, Entry, EntryKind, IanaZone, UtcMs, Uuid } from '../../domain/types';
-import { summarizeDay, timeSinceLast } from '../../domain/summary';
-import type { DaySummary, TimeSince } from '../../domain/summary';
+import { summarizeDay, summarizeNight, timeSinceLast } from '../../domain/summary';
+import type { DaySummary, NightSummary, TimeSince } from '../../domain/summary';
 import { dayBounds, dayKeyOf } from '../../time/days';
 
 export interface TimerVm {
@@ -18,6 +18,7 @@ export interface HomeVm {
   timers: TimerVm[];
   since: { feed: TimeSince; sleep: TimeSince; diaper: TimeSince };
   totals: DaySummary;
+  night: NightSummary | null;
 }
 
 const QUICK: HomeVm['quick'] = [
@@ -35,6 +36,8 @@ export interface HomeInput {
   running: Entry[];
   /** listByDay for the home day. */
   dayEntries?: Entry[];
+  /** Entries spanning yesterday 18:00 to now (listByDay for yesterday and today) for the night card. */
+  nightEntries?: Entry[];
   /** latestByKind per kind. */
   latest?: { feed?: Entry; sleep?: Entry; diaper?: Entry };
 }
@@ -54,6 +57,7 @@ export function buildHomeVm(i: HomeInput): HomeVm {
     })),
     since: { feed: timeSinceLast(latest.feed, i.now), sleep: timeSinceLast(latest.sleep, i.now), diaper: timeSinceLast(latest.diaper, i.now) },
     totals: summarizeDay(i.dayEntries ?? [], dayBounds(dayKey, i.homeZone), i.now, i.unit ?? 'us'),
+    night: summarizeNight(i.nightEntries ?? i.dayEntries ?? [], i.now, i.homeZone),
   };
 }
 
@@ -75,3 +79,15 @@ export const sleepText = (ms: number): string => minutesText(ms);
 
 /** "4 oz", "118.29 ml" (the total is already rounded to 2 decimals). */
 export const volumeText = (v: DaySummary['bottleVolume']): string => `${v.value} ${v.unit}`;
+
+/** "7 h 50 m", "45 m" (the night card). */
+export function shortDurationText(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 60_000));
+  const hh = Math.floor(total / 60);
+  return hh > 0 ? `${hh} h ${total % 60} m` : `${total} m`;
+}
+
+/** Clock time in the home zone, e.g. "8:00 PM". */
+export function clockText(t: UtcMs, zone: IanaZone): string {
+  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(t);
+}

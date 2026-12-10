@@ -1,10 +1,10 @@
 // Home (#4, #7, #10, #23): date, running timer cards, time since last, today's totals and the quick-log buttons.
 // "Today" is the day in the home zone from settings, not the phone's zone (D-11).
 import type { Entry, IanaZone, Uuid } from '../../domain/types';
-import { dayKeyOf } from '../../time/days';
+import { addDays, dayKeyOf } from '../../time/days';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
-import { buildHomeVm, sinceText, sleepText, volumeText } from '../view/home-vm';
+import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
 import type { Screen } from '../context';
 import { h } from '../dom';
 
@@ -14,15 +14,22 @@ interface HomeData {
   dayKey: string;
   running: Entry[];
   dayEntries: Entry[];
+  nightEntries: Entry[];
   latest: { feed?: Entry; sleep?: Entry; diaper?: Entry };
 }
 
-/** A label and a value; the value text is the only thing repainted. */
+/** A label and a value; only changed text is repainted. */
 function makeCell(attr: string, key: string, label: string, cls: string) {
+  const lab = h('span', { class: 'stat-label' }, label);
   const value = h('span', { class: 'stat-value' });
-  const el = h('div', { class: cls, [attr]: key }, h('span', { class: 'stat-label muted' }, label), value);
-  return { el, set: (t: string) => value.textContent !== t && (value.textContent = t) };
+  const el = h('div', { class: cls, [attr]: key }, lab, value);
+  return {
+    el,
+    set: (t: string) => value.textContent !== t && (value.textContent = t),
+    setLabel: (t: string) => lab.textContent !== t && (lab.textContent = t),
+  };
 }
+const setText = (el: HTMLElement, t: string) => el.textContent !== t && (el.textContent = t);
 
 export const home: Screen = (root, ctx) => {
   let data: HomeData | null = null;
@@ -30,21 +37,48 @@ export const home: Screen = (root, ctx) => {
   const date = h('p', { class: 'muted date' });
   const timers = h('section', { class: 'timers', 'aria-label': 'Running timers' });
   const quick = h('section', { class: 'quick', 'aria-label': 'Quick log' });
-  const sinceCells = {
-    feed: makeCell('data-since', 'feed', 'Last feed', 'stat'),
-    sleep: makeCell('data-since', 'sleep', 'Last sleep', 'stat'),
-    diaper: makeCell('data-since', 'diaper', 'Last diaper', 'stat'),
+  const nowCells = {
+    sleep: makeCell('data-now', 'sleep', 'Awake', 'tile'),
+    feed: makeCell('data-now', 'feed', 'Last feed', 'tile'),
+    diaper: makeCell('data-now', 'diaper', 'Last diaper', 'tile'),
   };
-  const sinceBox = h('section', { class: 'stats', 'aria-label': 'Time since last' }, sinceCells.feed.el, sinceCells.sleep.el, sinceCells.diaper.el);
-  const totalCells = {
-    sleep: makeCell('data-stat', 'sleep', 'Sleep', 'stat'),
-    feeds: makeCell('data-stat', 'feeds', 'Feeds', 'stat'),
-    bottle: makeCell('data-stat', 'bottle', 'Bottle', 'stat'),
-    diapers: makeCell('data-stat', 'diapers', 'Diapers', 'stat'),
+  const nowBox = h('section', { class: 'now-strip', 'aria-label': 'Right now' }, nowCells.sleep.el, nowCells.feed.el, nowCells.diaper.el);
+
+  // Night card: heading, summary line, bar, facts row; naps divider always shown.
+  const nightTitle = h('h2', { class: 'card-title' });
+  const nightMain = h('p', { class: 'night-main' });
+  const nightWoke = h('span', { class: 'night-woke muted' });
+  const nightBar = h('div', { class: 'night-bar', role: 'img' });
+  const nightFacts = h('p', { class: 'night-facts muted' });
+  const nightEmpty = h('p', { class: 'muted' }, 'No night sleep logged');
+  const nightBody = h('div', { class: 'night-body' }, h('p', { class: 'night-line' }, nightMain, nightWoke), nightBar, nightFacts);
+  const napsLabel = h('span', {});
+  const napsTime = h('span', { class: 'stat-value' });
+  const napsRow = h('p', { class: 'naps-row' }, napsLabel, napsTime);
+  const nightCard = h('section', { class: 'card night-card', 'aria-label': 'Last night' }, nightTitle, nightBody, nightEmpty, napsRow);
+  let barKey = '';
+
+  const feedsTitle = h('h2', { class: 'card-title' });
+  const feedCells = {
+    breast: makeCell('data-feed', 'breast', 'Breast', 'tile tile-plain'),
+    bottle: makeCell('data-feed', 'bottle', 'Bottle', 'tile tile-plain'),
+    solids: makeCell('data-feed', 'solids', 'Solids', 'tile tile-plain'),
   };
-  // No time-outside card: outings arrive in Phase 3.
-  const totalsBox = h('section', { class: 'stats', 'aria-label': "Today's totals" }, totalCells.sleep.el, totalCells.feeds.el, totalCells.bottle.el, totalCells.diapers.el);
-  root.append(date, timers, sinceBox, totalsBox, quick);
+  const feedSub = {
+    breast: h('span', { class: 'muted' }),
+    bottle: h('span', { class: 'muted' }),
+    solids: h('span', { class: 'muted' }),
+  };
+  feedCells.breast.el.append(feedSub.breast);
+  feedCells.bottle.el.append(feedSub.bottle);
+  feedCells.solids.el.append(feedSub.solids);
+  const feedsCard = h('section', { class: 'card', 'aria-label': 'Feeds' }, feedsTitle, h('div', { class: 'tiles3' }, feedCells.breast.el, feedCells.bottle.el, feedCells.solids.el));
+
+  const diapersTitle = h('h2', { class: 'card-title' });
+  const wetPill = h('span', { class: 'pill pill-wet' });
+  const dirtyPill = h('span', { class: 'pill pill-dirty' });
+  const diapersCard = h('section', { class: 'card', 'aria-label': 'Diapers' }, diapersTitle, h('div', { class: 'pills' }, wetPill, dirtyPill));
+  root.append(date, timers, nowBox, nightCard, feedsCard, diapersCard, quick);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
   for (const q of vm0.quick) {
@@ -58,13 +92,56 @@ export const home: Screen = (root, ctx) => {
   const paint = (now: number) => {
     if (!data) return;
     const running = data.running;
-    const vm = buildHomeVm({ now, homeZone: data.homeZone, unit: data.unit, running, dayEntries: data.dayEntries, latest: data.latest });
+    const vm = buildHomeVm({ now, homeZone: data.homeZone, unit: data.unit, running, dayEntries: data.dayEntries, nightEntries: data.nightEntries, latest: data.latest });
     date.textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: data.homeZone }).format(now);
-    for (const k of ['feed', 'sleep', 'diaper'] as const) sinceCells[k].set(sinceText(vm.since[k]));
-    totalCells.sleep.set(sleepText(vm.totals.sleepMs));
-    totalCells.feeds.set(String(vm.totals.feedCount));
-    totalCells.bottle.set(volumeText(vm.totals.bottleVolume));
-    totalCells.diapers.set(String(vm.totals.diapers.total));
+    const zone = data.homeZone;
+
+    const sl = vm.since.sleep;
+    nowCells.sleep.setLabel(sl?.state === 'running' ? 'Asleep' : 'Awake');
+    nowCells.sleep.set(sl?.state === 'running' ? sleepText(Math.max(0, now - sl.since)) : sinceText(sl));
+    nowCells.feed.set(sinceText(vm.since.feed));
+    nowCells.diaper.set(sinceText(vm.since.diaper));
+
+    const t = vm.totals;
+    const n = vm.night;
+    nightTitle.textContent = n?.label === 'tonight' ? 'Tonight' : 'Last night';
+    nightBody.hidden = n === null;
+    nightEmpty.hidden = n !== null;
+    if (n) {
+      setText(nightMain, `${shortDurationText(n.asleepMs)} asleep`);
+      setText(nightWoke, `woke ${n.wakeCount}×`);
+      const end = n.lastEnd ?? now;
+      const parts = n.segments.map((x) => `${clockText(x.start, zone)} to ${x.running ? 'now' : clockText(x.end, zone)}`);
+      const key = `${parts.join(', ')}|${n.lastEnd === null ? now : ''}`;
+      if (key !== barKey) {
+        barKey = key;
+        nightBar.setAttribute('aria-label', `Asleep ${parts.join(', ')}`);
+        const span = Math.max(1, end - n.firstStart);
+        nightBar.replaceChildren(
+          ...n.segments.map((x) => {
+            const seg = h('span', { class: 'night-seg' });
+            seg.style.left = `${((x.start - n.firstStart) / span) * 100}%`;
+            seg.style.width = `${(Math.max(0, x.end - x.start) / span) * 100}%`;
+            return seg;
+          }),
+        );
+      }
+      setText(nightFacts, `${clockText(n.firstStart, zone)} · longest ${shortDurationText(n.longestMs)} · ${n.lastEnd === null ? 'now' : clockText(n.lastEnd, zone)}`);
+    }
+    setText(napsLabel, `Naps today · ${t.naps.count}`);
+    setText(napsTime, sleepText(t.naps.ms));
+
+    setText(feedsTitle, `Feeds · ${t.feedCount}`);
+    feedCells.breast.set(String(t.breastCount));
+    setText(feedSub.breast, sleepText(t.breastMs.left + t.breastMs.right));
+    feedCells.bottle.set(String(t.bottleCount));
+    setText(feedSub.bottle, volumeText(t.bottleVolume));
+    feedCells.solids.set(String(t.solids.count));
+    setText(feedSub.solids, t.solids.lastStart === null ? 'None yet' : clockText(t.solids.lastStart, zone));
+
+    setText(diapersTitle, `Diapers · ${t.diapers.total}`);
+    setText(wetPill, `Wet ${t.diapers.wet}`);
+    setText(dirtyPill, `Dirty ${t.diapers.dirty}`);
     const live = new Set(running.map((e) => e.id));
     for (const [id, c] of cards) {
       if (!live.has(id)) {
@@ -97,14 +174,17 @@ export const home: Screen = (root, ctx) => {
       async () => {
         const [homeZone, unit] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
         const key = dayKeyOf(ctx.now(), homeZone);
-        const [running, dayEntries, feed, sleep, diaper] = await Promise.all([
+        const [running, dayEntries, prevEntries, feed, sleep, diaper] = await Promise.all([
           ctx.entries.listRunning(),
           ctx.entries.listByDay(key, homeZone),
+          ctx.entries.listByDay(addDays(key, -1), homeZone),
           ctx.entries.latestByKind('feed'),
           ctx.entries.latestByKind('sleep'),
           ctx.entries.latestByKind('diaper'),
         ]);
-        return { homeZone, unit, dayKey: key, running, dayEntries, latest: { feed, sleep, diaper } };
+        const seen = new Set(dayEntries.map((e) => e.id));
+        const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];
+        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper } };
       },
       (v) => {
         data = v;

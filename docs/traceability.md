@@ -2021,7 +2021,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 #10 / #23 home totals (F-05, S-13, D-11, F-13.2), tests written before code. The old S-13.5 'not written' row is replaced by the S-13.5 rows below; the F-13.2 rows are the reserved 'summarizeDay sums' case. `tests/unit/ui/home-vm.test.ts` now passes `homeZone` instead of `zone` (buildHomeVm input change, see the header of `home-vm-totals.test.ts`).
 
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.0 the fixture day is 24 h from 05:00Z to 05:00Z | passing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.1 no entries: every field is zero, the volume is in the user unit | failing (not built) |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.1 no entries: every field is zero, the volume is in the user unit | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a nap inside the day counts in full: 10:00-11:30 EST = 90 min, all nap | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a night that began the evening before is clipped at midnight: 21:00 (14th) to 06:00 EST counts 00:00-06:00 = 360 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a night that ends after the day is clipped at the next midnight: 21:00 EST to 05:00 EST counts 21:00-24:00 = 180 min | passing |
@@ -2069,27 +2069,27 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.6 nothing logged yet: each of feed, sleep and diaper is null | passing |
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.6 fixture: bottle 9:00 PM, diaper 9:50 PM, sleep ended 9:00 PM, now 10:00 PM gives 60, 10 and 60 min | passing |
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.6 a running sleep is state running | passing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 two solids add 2 to feedCount (1 bottle + 2 solids = 3), solids.count 2, last at 19:00Z; volume, breast, diapers, sleep unchanged | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a solids entry with a scale amount: feedCount 2, bottleVolume stays 4 oz | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a day with only solids: feedCount 1, solids.count 1, everything else as an empty day | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 solids outside the day (04:59:59.999Z) and deleted solids are not counted | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 breast and bottle counts: 1 bottle, 1 breast (two segments), 2 solids give bottleCount 1, breastCount 1, feedCount 4 | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a 90 min nap and a 150 min nap that crosses midnight (22:00-00:30 EST) count in full: 2 naps, 240 min; a night, a nap from the day before and a deleted nap are left out | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a running nap counts to now: started 20:00Z, now 22:00Z = 1 nap, 120 min | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 no night sleep in the window: null (also with only naps, only deleted ones, or no entries) | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 window edges by START: 17:59 EST (22:59Z) out, 18:00 EST (23:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 three sleeps 01:00-04:00Z (180), 06:00-09:30Z (210), 10:30-12:20Z (110): asleep 500 min, woke 2, longest 210, first 01:00Z, last end 12:20Z | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a single sleep: woke 0, longest = asleep | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a running night sleep counts to now with lastEnd null: started 13:00Z, now 15:00Z = 120 min | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 tonight: at 19:00 EST (00:00Z on the 16th) a night sleep started 18:30 EST (23:30Z) is "tonight", 30 min, not last night | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 19:00 EST with no sleep yet tonight, Home still shows last night: label last, 180 min | failing (not built) |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 17:59 EST (22:59Z) before 18:00 home time (17:59) Home shows the current window as last night | failing (not built) |
-| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 %s %s: window edges use wall-clock 18:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in (test.each: fall back 2026-11-01, spring forward 2026-03-08) | failing (not built) |
-| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back night (Nov 1 2026, 02:00 EDT to 01:00 EST): 20:00 EDT-01:00 EST (00:00Z-06:00Z, 360) + 06:30Z-13:00Z (390) = 750 min of real sleep, not the 690 wall clock | failing (not built) |
-| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 spring forward night (Mar 8 2026, 02:00 EST to 03:00 EDT): 20:00 EST (01:00Z) to 06:00Z (300) + 06:30Z-12:00Z (330) = 630 min, not the 690 wall clock | failing (not built) |
-| TZ-02 | 1 | `tests/unit/domain/summary.test.ts` | TZ-02 / D-11.7 membership uses the UTC start in the HOME zone whatever zone logged it: London 01:00Z in; Tokyo 10:00Z (19:00 JST, 05:00 EST) in; Tokyo 18:00Z (13:00 EST) out | failing (not built) |
-| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps, feeds with solids, diapers with wet and dirty | failing (not built) |
-| N-02 | 1 | `tests/integration/home-totals.spec.ts` | N-02.9 in dark mode a Right now tile background is rgb(30, 42, 54) | failing (not built) |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 two solids add 2 to feedCount (1 bottle + 2 solids = 3), solids.count 2, last at 19:00Z; volume, breast, diapers, sleep unchanged | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a solids entry with a scale amount: feedCount 2, bottleVolume stays 4 oz | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a day with only solids: feedCount 1, solids.count 1, everything else as an empty day | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 solids outside the day (04:59:59.999Z) and deleted solids are not counted | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 breast and bottle counts: 1 bottle, 1 breast (two segments), 2 solids give bottleCount 1, breastCount 1, feedCount 4 | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a 90 min nap and a 150 min nap that crosses midnight (22:00-00:30 EST) count in full: 2 naps, 240 min; a night, a nap from the day before and a deleted nap are left out | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a running nap counts to now: started 20:00Z, now 22:00Z = 1 nap, 120 min | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 no night sleep in the window: null (also with only naps, only deleted ones, or no entries) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 window edges by START: 17:59 EST (22:59Z) out, 18:00 EST (23:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 three sleeps 01:00-04:00Z (180), 06:00-09:30Z (210), 10:30-12:20Z (110): asleep 500 min, woke 2, longest 210, first 01:00Z, last end 12:20Z | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a single sleep: woke 0, longest = asleep | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a running night sleep counts to now with lastEnd null: started 13:00Z, now 15:00Z = 120 min | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 tonight: at 19:00 EST (00:00Z on the 16th) a night sleep started 18:30 EST (23:30Z) is "tonight", 30 min, not last night | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 19:00 EST with no sleep yet tonight, Home still shows last night: label last, 180 min | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 17:59 EST (22:59Z) before 18:00 home time (17:59) Home shows the current window as last night | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 %s %s: window edges use wall-clock 18:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back night (Nov 1 2026, 02:00 EDT to 01:00 EST): 20:00 EDT-01:00 EST (00:00Z-06:00Z, 360) + 06:30Z-13:00Z (390) = 750 min of real sleep, not the 690 wall clock | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 spring forward night (Mar 8 2026, 02:00 EST to 03:00 EDT): 20:00 EST (01:00Z) to 06:00Z (300) + 06:30Z-12:00Z (330) = 630 min, not the 690 wall clock | passing |
+| TZ-02 | 1 | `tests/unit/domain/summary.test.ts` | TZ-02 / D-11.7 membership uses the UTC start in the HOME zone whatever zone logged it: London 01:00Z in; Tokyo 10:00Z (19:00 JST, 05:00 EST) in; Tokyo 18:00Z (13:00 EST) out | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps, feeds with solids, diapers with wet and dirty | passing |
+| N-02 | 1 | `tests/integration/home-totals.spec.ts` | N-02.9 in dark mode a Right now tile background is rgb(30, 42, 54) | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 totals are summarizeDay of the home day: one 4 oz bottle, one wet diaper, a 2 h nap | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 the unit follows the setting: 4 oz shows as 118.29 ml in metric | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 empty day: zero totals | passing |
@@ -2098,12 +2098,12 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 the totals use the Eastern day at 23:30: a diaper at 01:00Z on the 16th (20:00 EST on the 15th) counts; one at 04:00Z on the 15th (23:00 EST on the 14th) does not | passing |
 | D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 the vm follows the home zone it is given: the same instant is 2027-01-16 in Kolkata | passing |
 | D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 at 00:30 Eastern (05:30Z on the 16th) a new day has begun: 2027-01-16 | passing |
-| F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.7 fixture: bottle 65 min ago, diaper 10 min ago, sleep ended 30 min ago show in the Right now tiles | failing (not built) |
-| F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.8 nothing logged: all three tiles say None yet and the night card says No night sleep logged; a running sleep makes Awake read Asleep | failing (not built) |
-| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.7 logging a diaper, a bottle and a nap updates the cards at once, without a reload, and they match the stored day | failing (not built) |
-| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz = 7 oz; the diaper card does not change | failing (not built) |
-| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.9 the time-outside card is absent in Phase 1; the Naps, Feeds and Diapers cards are shown | failing (not built) |
-| D-11 | 1 | `tests/integration/home-totals.spec.ts` | D-11.6 at 23:30 Eastern, today counts the Eastern day: a diaper at 01:00Z on the 16th counts, one at 04:00Z on the 15th (Eastern 14th) does not | failing (not built) |
+| F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.7 fixture: bottle 65 min ago, diaper 10 min ago, sleep ended 30 min ago show in the Right now tiles | passing |
+| F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.8 nothing logged: all three tiles say None yet and the night card says No night sleep logged; a running sleep makes Awake read Asleep | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.7 logging a diaper, a bottle and a nap updates the cards at once, without a reload, and they match the stored day | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz = 7 oz; the diaper card does not change | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.9 the time-outside card is absent in Phase 1; the Naps, Feeds and Diapers cards are shown | passing |
+| D-11 | 1 | `tests/integration/home-totals.spec.ts` | D-11.6 at 23:30 Eastern, today counts the Eastern day: a diaper at 01:00Z on the 16th counts, one at 04:00Z on the 15th (Eastern 14th) does not | passing |
 | F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.6 a mixed day (diaper, bottle, breast, nap, solids): entries equal listByDay and nothing is damaged | passing |
 | F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.6 a soft-deleted entry is in neither list | passing |
 | F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.15 details null, start on the day: one damaged record, no entry; the day before shows nothing | passing |
