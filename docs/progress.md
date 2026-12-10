@@ -64,14 +64,27 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~04:25 | 17% (resets 09:10) | 45% | 37% | #34/#35 design committed (605085e, ADR 0025/0026 proposed); #35 security design review running; solids design fixes running in a separate worktree |
 | 2026-12-10 ~05:06 | 45% (resets 09:10) | 49% | 46% | #34/#35 tests committed (178 new: 129 failing as expected, 49 pin existing behaviour; 1f1475f, 941ee1a). sw-engineer (high) started |
 | 2026-12-10 ~05:22 | 55% (resets 09:10) | 51% | 48% | #34/#35 built (c51e5fc: 1671 unit, 336 e2e ×3, bundle 60.2 kB). Verifier and security-reviewer (high) started in parallel |
+| 2026-12-10 ~05:45 | 72% (resets 09:10) | 54% | 53% | #41 merged (#34, #35). #40 tests written; one more test (F-15.15) being added. At ≥75% no new high-effort agents: #40 code then reviews may wait for the 09:10 reset |
+| 2026-12-10 ~05:50 | **75%** (resets 09:10) | 54% | 56% | #40 built and pushed (9ed0c0b). Wind-down: verifier and security for #40 start after the 09:10 reset (no new high-effort agents at 75–90%) |
+| 2026-12-10 ~09:13 | 1% (resets 14:10) | 54% | — | Window reset; started #40 verifier+security (high), #38 test-engineer (high), #12 architect (high) |
+| 2026-12-10 ~09:27 | 28% | 59% | — | #40 reviews FAIL → rework design; #38 done + PR #43; #12 design d124cc9; started #40 and #12 security design reviews |
+| 2026-12-10 ~09:42 | 50% | 63% | — | #38 merged (#43); #12 design reworked (5039124) → security delta re-review; #40 rework tests in progress |
+| 2026-12-10 ~10:10 | **79%** (resets 14:10) | 67% | — | #40 rework built 982ec35 (1705 unit, 386/386 e2e twice). Wind-down: #40 re-reviews (verifier + security, high) wait for the 14:10 reset; #12 test-engineer (in flight) finishes |
+| 2026-12-10 ~14:50 | 6% (resets 19:10) | 70% | — | Window reset; #40 re-reviews (verifier Sonnet/medium, security Opus/medium) started 14:38; security PASS; #12 sw-engineer (Sonnet/high, wt-12, unit only) started |
+| 2026-12-10 ~15:15 | 24% (resets 19:10) | 73% | — | #40: F-19.16 test fix 3311641, CI x3 green; PR #45 CI on merge commit. #12 built (9c3b6dd, test-data fixes 9ef3771); WebKit installed locally |
 
 ## Status
 
 | Issue | State |
 | --- | --- |
 | #1, #2, #3, #4, #15, #16, #18, #19, #20 | Done: merged in PR #17 on 2026-12-09, issues closed |
-| #21 Trusted Types policy | Not started (Sev 3 hardening) |
-| #5–#14 | Not started |
+| #5–#8, #34, #35 | Done and merged (#25, #28, #31, #37, #41) |
+| #38 version guard | Done: merged (#43), issue closed. Before #33 merges, confirm the phone runs a build with the guard |
+| #40 running-screen edges | Done (reviews PASS, CI x3 green on 3311641); PR #45 merging. Sev 3 follow-up #44 opened |
+| #12 export/import | Built (feat/12-export-import, 9ef3771); first verifier + security review next (ADR 0027 Proposed) |
+| #21 Trusted Types, #42 additive schema | Moved to Phase 2 (decision 153) |
+| #44 | Opened as a follow-up (#40 Sev 3 items: failed location write closes the "+ New" row; settleHeld not cleared) |
+| Remaining Phase 1 order | #12, #33, #9, #10+#23, #11, #13, #14 |
 
 ## Blocked / needs the product owner
 
@@ -107,17 +120,4 @@ Numbers are rows in `docs/decision-log.md`.
    - Q5 the temporary default place can't be removed until the default is cleared. OK?
    - Q7 quick-log buttons save immediately (no separate Save), unlike the wireframe. OK?
    - (Q6 is a Phase 2 note, no answer needed.)
-2. **PM decisions to review** (marked [PO review] in the decision log): 110 (#8 test choices), 114 (time stays at the top; Comment moves down with Location), 115 (a second night-rating ask is not stored if the app closes right after Stop), 120 (order: layout, then export/import, then solids code), 126 (Undo stays visible but is refused after another tab moves the start).
-3. **Solids (#33) design questions** (`docs/design/solids.md` §16; the design follows each proposed answer, so nothing is blocked):
-   - Do solids count as a feed for "time since last feed" and today's feed totals? Proposed: no, and no solids card on Home in Phase 1 (they show on the timeline under Feeds).
-   - Required fields: food, liking and amount on the form; reaction defaults to None; mixed-with optional. OK?
-   - Amount is either oz/ml or the 1–5 scale, never both. OK?
-   - Reaction S/M/L = Small/Medium/Large. Right?
-   - Logging solids takes about 5 taps (Solids, recent food, liking, amount, Save), above the 2-tap goal (N-03). Accept?
-   - Mixed with "Other" has no text box; use the comment. OK?
-   - No end time for solids, like bottles. OK?
-4. **Before solids ship (backup gate, decision 122):** after export/import (#12) is live, export a JSON backup on your phone, save it under On My iPhone (not iCloud Drive, Mail or AirDrop), and tell me it's done. Solids won't merge until then, because they bring the first data upgrade.
-5. **Layout (#34) choices, decision 123:**
-   - Time to put down (F-17) moves into an "Optional" group below Stop/Save on the sleep screens, unlike the wireframe. OK?
-   - Running feed and sleep screens fit an iPhone 12–16 screen (390 × 844) but not the small iPhone SE size (375 × 667). Making them fit would hide "Ended" behind a Change button (+1 tap for a back-dated stop). Leave as is?
-   - The "reachable one-handed" check changes from "Save in the lower half" to "not in the top third", because Location and Comment now sit below Save. OK?
+4. **Before solids ship (backup gate, decision 122):** after export/import (#12) is live, export a JSON backup on your phone, save it under On My iPhone (not iCloud Drive, Mail or AirDrop), and tell me it's done. Solids won't merge until then, because they bring the first data upgrade. Also confirm the phone runs a build with the #38 guard (cold start after deploy; decisions 136, 142).

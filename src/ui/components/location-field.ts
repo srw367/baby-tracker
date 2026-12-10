@@ -12,6 +12,8 @@ import { buildPlaceChips, matchPlace } from '../view/places-vm';
 export interface LocationField {
   el: HTMLElement;
   state(): LocationFieldState;
+  /** Shows `next` without calling onChange (a failed write: the field shows what is stored). */
+  setState(next: LocationFieldState): void;
   showError(message: string): void;
   dispose(): void;
 }
@@ -148,6 +150,11 @@ export function createLocationField(
   return {
     el: h('div', { class: 'field', role: 'group', 'aria-label': 'Location' }, h('div', { class: 'field-label' }, 'Location'), chips, addRow, defaultRow, error),
     state: () => state,
+    setState(next) {
+      adding = false;
+      state = next;
+      paint();
+    },
     showError(message) {
       error.textContent = message;
       error.hidden = message === '';

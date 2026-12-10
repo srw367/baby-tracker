@@ -598,12 +598,15 @@ test('F-04.39 a pending settle 20 is refused by validation (the stored type was 
   await inOneTask(
     page,
     [
-      { act: 'type', el: settleBox(page), value: '20', focus: false },
+      { act: 'type', el: settleBox(page), value: '20' }, // focused, as typing does (tightened in #40: was focus:false)
       { act: 'click', el: stopBtn(page) },
     ],
     { id: ID_SLEEP, details: { type: 'bad' } },
   );
-  await expect(page.getByRole('alert').or(page.getByText(COULDNT_LOAD)).first(), 'an error is shown').toBeVisible();
+  // #40: the error is a visible, non-empty alert on the running screen itself; the loose "or Couldn't load this entry." is gone.
+  await expect(main(page).getByRole('alert').filter({ hasText: /\S/ }).first(), 'an error is shown on the running screen').toBeVisible();
+  await expect(page.getByText(COULDNT_LOAD), 'the screen stays the running screen').toHaveCount(0);
+  await expect(stopBtn(page), 'Stop is enabled again').toBeEnabled();
   await expect(page).toHaveURL(new RegExp(`#/log/sleep/${ID_SLEEP}$`)); // not Home
   await expect(page.getByText(/stopped ·/)).toHaveCount(0);
   const e = await entryOf(page, ID_SLEEP);

@@ -20,7 +20,7 @@ You are the PM. You plan, delegate, track and decide; you do not write
 production code or tests yourself. Delegate through these subagents
 (`.claude/agents/`):
 
-| Agent | Use for | Default effort |
+| Agent | Use for | Default effort (PM may change) |
 | --- | --- | --- |
 | `architect` | Design docs, data model, API and sync design, ADR drafts | high |
 | `sw-engineer` | Implementing one task against its design and tests | medium |
@@ -28,10 +28,22 @@ production code or tests yourself. Delegate through these subagents
 | `verifier` | Independent check that a task or phase meets its requirements; read-only | high |
 | `security-reviewer` | Threat model and security/privacy review of designs, tasks and phase gates; read-only | high |
 
-Setting effort: when you start a subagent, set its effort explicitly for that
-task. Use `low` for mechanical work (renames, docs, small fixes), `medium` for
-normal features, `high` for sync, conflict, time zone, migration or data-loss
-logic, and for every `verifier` and `security-reviewer` run. Never use more than `high` for a subagent.
+Model and effort: the PM decides, per task, which model (Opus or Sonnet) and
+which effort each subagent uses, and sets both explicitly when starting it.
+Weigh risk against the usage budget. Never use more than `high` for a subagent.
+Log a choice in the decision log only when it departs from the defaults below.
+
+Defaults (guidance, not rules):
+
+- Effort: `low` for mechanical work (renames, docs, small fixes), `medium` for
+  normal features and for re-checks of a fix after a review, `high` for sync,
+  conflict, time zone, migration or data-loss logic, the first `verifier` and
+  `security-reviewer` run on each task, and every phase gate.
+- Model: Opus for new designs, the first `verifier` and `security-reviewer`
+  pass on each task, every `security-reviewer` run and phase gates. Sonnet for
+  `sw-engineer`, `test-engineer`, architect runs that only fold review findings
+  into an existing design, `verifier` re-checks, and mechanical log or
+  traceability work.
 
 Per task, in this order (the V):
 
