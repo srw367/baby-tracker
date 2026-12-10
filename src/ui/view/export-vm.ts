@@ -1,0 +1,109 @@
+// Pure view-model of the export panel (design export-import 8.1): builds the file, checks it, words the lines.
+// No DOM here. The screen only shows what these functions return.
+import type { IanaZone, UtcMs, Uuid } from '../../domain/types';
+import type { ExportCounts, Snapshot } from '../../io/envelope';
+import { buildCsv } from '../../io/export-csv';
+import { buildExport } from '../../io/export-json';
+import { exportFileName } from '../../io/file-names';
+import { checkImportText } from '../../io/import-check';
+import { formatClock } from '../../time/format';
+
+export type ExportKind = 'json' | 'csv';
+
+export interface PreparedExport {
+  kind: ExportKind;
+  name: string;
+  blob: Blob;
+  size: number;
+  counts: ExportCounts;
+  /** The time the file was made: stored as lastExportAt when a JSON save succeeds. */
+  madeAt: UtcMs;
+}
+
+export const TEXT = {
+  preparing: 'Preparing the file…',
+  hint: "In the share sheet choose Save to Files, then On My iPhone. Don't choose iCloud Drive, Mail or Messages: they copy the file off this phone.",
+  csvNote: 'Deleted entries are only in the JSON backup.',
+  saved: 'Saved. Keep it under On My iPhone. Check the file with Import a backup.',
+  notSaved: 'Not saved.',
+  makeFailed: "Couldn't make the file. Nothing was saved.",
+  shareFailed: "Couldn't open the share sheet.",
+  downloadWarning: 'This download may save to iCloud Drive. Check where your browser saves downloads, and keep the file on this phone.',
+  futureEntries: "Some entries have times in the future. Check the phone's date and time.",
+  notExported: 'Not exported yet',
+} as const;
+
+const sum = (c: ExportCounts) => c.entries.diaper + c.entries.feed + c.entries.sleep;
+
+/** '812 bytes', '1.3 KB', '2.1 MB'. */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** 'Jan 15, 10:00 PM' in the given zone. */
+export function formatDateTime(at: UtcMs, zone: IanaZone): string {
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric' }).format(at);
+  return `${day}, ${formatClock(at, zone)}`;
+}
+
+export const lastExportedText = (at: UtcMs | null, zone: IanaZone): string =>
+  at === null ? TEXT.notExported : `Last exported: ${formatDateTime(at, zone)}`;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** '1.3 KB · 2 entries (1 deleted) · 1 place · 2 settings'. The CSV has live entries only. */
+export function detailLine(p: PreparedExport): string {
+  const c = p.counts;
+  if (p.kind === 'csv') return `${formatSize(p.size)} · ${plural(sum(c) - c.deleted, 'entry', 'entries')}`;
+  const entries = plural(sum(c), 'entry', 'entries') + (c.deleted > 0 ? ` (${c.deleted} deleted)` : '');
+  return [formatSize(p.size), entries, plural(c.places, 'place', 'places'), plural(c.settings, 'setting', 'settings')].join(' · ');
+}
+
+/** Warnings about records kept out of the readable part. A clock problem is named as one, not as a read error. */
+export function unreadableWarnings(c: ExportCounts): string[] {
+  const out: string[] = [];
+  if (c.futureTime > 0) out.push(TEXT.futureEntries);
+  const other = c.unreadable - c.futureTime;
+  if (other > 0) {
+    out.push(
+      `${plural(other, 'record', 'records')} couldn't be read. ${other === 1 ? 'It is' : 'They are'} kept in the JSON backup under "unreadable" and not in the spreadsheet.`,
+    );
+  }
+  return out;
+}
+
+/** Builds and checks the file. `ok: false` when it cannot be made or fails its own check: nothing is offered then. */
+export function prepareExport(
+  kind: ExportKind,
+  snapshot: Snapshot,
+  env: { now: UtcMs; deviceId: Uuid; homeZone: IanaZone; appVersion: string },
+): { ok: true; prepared: PreparedExport } | { ok: false } {
+  try {
+    const name = exportFileName(env.now, env.homeZone, kind);
+    if (kind === 'csv') {
+      const { text, counts } = buildCsv(snapshot, { homeZone: env.homeZone, now: env.now });
+      const blob = new Blob([text], { type: 'text/csv' });
+      return { ok: true, prepared: { kind, name, blob, size: blob.size, counts, madeAt: env.now } };
+    }
+    const { file, counts } = buildExport(snapshot, { now: env.now, deviceId: env.deviceId, appVersion: env.appVersion });
+    const text = JSON.stringify(file);
+    // The self-check: the text must pass the importer's own check with the same counts (D-09.13).
+    const check = checkImportText(text, { limits: 'none' });
+    if (!check.ok) return { ok: false };
+    const c = check.checked;
+    if (
+      c.entries.length !== sum(counts) ||
+      c.places.length !== counts.places ||
+      c.sharedSettings.length !== counts.settings ||
+      c.unreadableInFile !== counts.unreadable
+    ) {
+      return { ok: false };
+    }
+    const blob = new Blob([text], { type: 'application/json' });
+    return { ok: true, prepared: { kind, name, blob, size: blob.size, counts, madeAt: env.now } };
+  } catch {
+    return { ok: false };
+  }
+}

@@ -26,6 +26,7 @@ export function parseRoute(hash: string): Route {
     return HOME;
   }
   if (head === 'settings' && parts.length === 1) return { name: 'settings' };
+  if (head === 'settings' && parts.length === 2 && a === 'import') return { name: 'import' };
   if (head === 'log' && a !== undefined && (KINDS as readonly string[]).includes(a)) {
     const kind = a as EntryKind;
     if (parts.length === 2) return { name: 'log', kind };
@@ -48,5 +49,7 @@ export function formatRoute(r: Route): string {
       return r.variant ? `#/log/${r.kind}/${r.variant}` : `#/log/${r.kind}`;
     case 'settings':
       return '#/settings';
+    case 'import':
+      return '#/settings/import';
   }
 }

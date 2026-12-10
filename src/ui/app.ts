@@ -9,12 +9,13 @@ import { createUpdateBanner } from './components/update-banner';
 import { clear, h } from './dom';
 import { formatRoute, parseRoute } from './router';
 import { home } from './screens/home';
+import { importScreen } from './screens/import';
 import { log } from './screens/log';
 import { placeholder } from './screens/placeholder';
 import { settings } from './screens/settings';
 import { clearTempDefault } from './temp-default';
 
-const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log, settings };
+const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log, settings, import: importScreen };
 
 export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());

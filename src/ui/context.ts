@@ -1,5 +1,6 @@
 // Types of the UI frame that the feature screens (#6-#12) plug into (design 10).
 import type { DayKey, EntryKind, IanaZone, UtcMs, Uuid } from '../domain/types';
+import type { BackupRepository } from '../repo/backup';
 import type { EntryRepository } from '../repo/entries';
 import type { SettingsRepository } from '../repo/settings';
 import type { FormGuard, UpdateClient } from '../sw/client';
@@ -11,7 +12,8 @@ export type Route =
   | { name: 'home' }
   | { name: 'timeline'; day?: DayKey }
   | { name: 'log'; kind: EntryKind; id?: Uuid; variant?: LogVariant }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'import' };
 
 export interface ToastInput {
   /** string = app text; { user } = user text, shown in its own bdi element. */
@@ -22,6 +24,7 @@ export interface ToastInput {
 export interface AppContext {
   entries: EntryRepository;
   settings: SettingsRepository;
+  backup: BackupRepository;
   live: { watch<T>(q: () => Promise<T>, onValue: (v: T) => void, onError: (e: unknown) => void): () => void };
   nav: { go(r: Route): void; back(): void; current(): Route };
   ticker: { onTick(cb: (now: UtcMs) => void): () => void };

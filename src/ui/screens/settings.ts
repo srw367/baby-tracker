@@ -3,10 +3,12 @@
 import type { LocationRef, PlaceRecord } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { PLACE_NAME_MAX } from '../../domain/limits';
+import { createExportPanel } from '../components/export-panel';
 import { renderTempStatus } from '../components/temp-location-banner';
 import type { Screen } from '../context';
 import { clear, h } from '../dom';
 import { clearTempDefault } from '../temp-default';
+import { lastExportedText } from '../view/export-vm';
 import { issueText, TEMP_DEFAULT_TEXT } from '../view/issue-text';
 
 interface Data {
@@ -41,6 +43,38 @@ export const settings: Screen = (root, ctx) => {
   addError.hidden = true;
   const addForm = h('form', { class: 'add-place', novalidate: '' }, addInput, h('button', { type: 'submit', class: 'btn' }, 'Add'));
   root.append(h('section', { 'aria-labelledby': 'loc-h' }, h('h2', { id: 'loc-h' }, 'Location'), status, list, addForm, addError));
+
+  // Data: export and import (#12). The panel shows the file before anything is shared.
+  const lastExported = h('p', { class: 'last-exported' }, '');
+  const exportButtons: HTMLButtonElement[] = [];
+  const panel = createExportPanel(ctx, () => {
+    for (const b of exportButtons) b.disabled = panel.preparing();
+  });
+  const exportButton = (label: string, kind: 'json' | 'csv') => {
+    const b = h('button', { type: 'button', class: 'btn btn-action' }, label);
+    b.addEventListener('click', () => panel.open(kind));
+    exportButtons.push(b);
+    return b;
+  };
+  root.append(
+    h(
+      'section',
+      { 'aria-labelledby': 'data-h', class: 'data-section' },
+      h('h2', { id: 'data-h' }, 'Data'),
+      lastExported,
+      exportButton('Export backup (JSON)', 'json'),
+      exportButton('Export spreadsheet (CSV)', 'csv'),
+      h('a', { class: 'btn btn-action btn-link', href: '#/settings/import' }, 'Import a backup…'),
+      panel.el,
+    ),
+  );
+  const stopLast = ctx.live.watch(
+    async () => ({ at: await ctx.backup.getLastExportAt(), zone: await ctx.settings.getHomeZone() }),
+    (v) => {
+      lastExported.textContent = lastExportedText(v.at, v.zone);
+    },
+    () => {},
+  );
 
   const setAddError = (text: string) => {
     addError.textContent = text;
@@ -215,6 +249,8 @@ export const settings: Screen = (root, ctx) => {
 
   return () => {
     stopWatch();
+    stopLast();
+    panel.destroy();
     unregister();
   };
 };
