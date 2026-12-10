@@ -119,23 +119,23 @@ describe.each(NIGHTS)('TZ-04 pure time rules: $label', (n) => {
     expect(parts.reduce((s, p) => s + (p.end - p.start), 0)).toBe(n.hours * HOUR);
   });
 
-  test('TZ-04 no gap, no overlap: the parts touch exactly and the first/last parts match the night', () => {
+  test('TZ-04 / D-10 no gap, no overlap: the parts touch exactly and the first/last parts match the night', () => {
     const parts = splitByDay(interval, NY);
     expect(parts[0]!.start).toBe(interval.start);
     expect(parts[parts.length - 1]!.end).toBe(interval.end);
     for (let i = 1; i < parts.length; i++) expect(parts[i]!.start).toBe(parts[i - 1]!.end);
   });
 
-  test('TZ-04 overlapMs with each home day gives the same per-day hours', () => {
+  test('TZ-04 / D-10 overlapMs with each home day gives the same per-day hours', () => {
     for (const [day, hours] of n.days) expect(overlapMs(interval, dayBounds(day, NY))).toBe(hours * HOUR);
   });
 
-  test(`TZ-04 the switch day is ${n.shortDayHours} h long`, () => {
+  test(`TZ-04 / D-10 the switch day is ${n.shortDayHours} h long`, () => {
     const b = dayBounds(n.shortDay, NY);
     expect(b.end - b.start).toBe(n.shortDayHours * HOUR);
   });
 
-  test('TZ-04 the night is not 8 h: the naive wall-clock difference (22:00 to 06:00) is wrong across the switch', () => {
+  test('TZ-04 / D-10 the night is not 8 h: the naive wall-clock difference (22:00 to 06:00) is wrong across the switch', () => {
     expect(interval.end - interval.start).not.toBe(8 * HOUR);
   });
 });
@@ -144,7 +144,7 @@ describe('TZ-04 / D-10.4 charts show no gap or overlap: day boundaries are conti
   test.each([
     ['2026', '2026-01-01', 365],
     ['2027', '2027-01-01', 365],
-  ])('TZ-04 every home day of %s starts exactly where the previous one ended', (_year, first, count) => {
+  ])('TZ-04 / D-10 every home day of %s starts exactly where the previous one ended', (_year, first, count) => {
     let day = first;
     let prevEnd: number | null = null;
     for (let i = 0; i < count; i++) {
@@ -155,13 +155,13 @@ describe('TZ-04 / D-10.4 charts show no gap or overlap: day boundaries are conti
     }
   });
 
-  test('TZ-04 the sum of the day lengths of a DST year is exactly 365 x 24 h (the 23 h and 25 h days cancel)', () => {
+  test('TZ-04 / D-10 the sum of the day lengths of a DST year is exactly 365 x 24 h (the 23 h and 25 h days cancel)', () => {
     const first = dayBounds('2027-01-01', NY);
     const last = dayBounds('2027-12-31', NY);
     expect(last.end - first.start).toBe(365 * 24 * HOUR);
   });
 
-  test('TZ-04 for each night, the per-day parts of the night partition it: no instant is counted on two days or on none', () => {
+  test('TZ-04 / D-10 for each night, the per-day parts of the night partition it: no instant is counted on two days or on none', () => {
     for (const n of NIGHTS) {
       const parts = splitByDay({ start: at(n.start), end: at(n.end) }, NY);
       const midnight = dayBounds(n.days[1]![0], NY).start; // the cut between the two parts

@@ -607,7 +607,7 @@ closed; the timer itself lives in IndexedDB [F-04, D-01, D-07].
 
 - Form `#/log/feed/bottle`: time; amount stepper with a decimal input
   (`inputmode="decimal"`; "4,5" is read as 4.5); milk toggle Breast milk |
-  Formula; optional "Add finish time" (end, same time component); location;
+  Formula; optional "Add finish time (withdrawn, ADR 0023)" (end, same time component); location;
   comment; Save.
 - Unit hook (pure, `bottle-vm.ts`):
 
@@ -999,6 +999,12 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-04.21 | P | From the Home card, Switch is one tap and Stop is one tap; Stop shows a "stopped" toast with Edit |
 | F-04.22 | P | A feed running 25 h (raw data): the Home card says "Running over 24 h" and its button opens the running screen; a stop at a picked time inside 24 h saves, on the entry and on the last segment |
 | D-10.7 | P | TZ-02 breast variant: start in a New York persistent context; relaunch with `timezoneId: 'America/Chicago'`; Switch; Stop: segment zones New York → Chicago as data-model §3.3 |
+| F-06.17 | P | Feed chooser time defaults to Now (pressed) with chips 5, 15, 30, 60 min and a picker; chip "-N min" then Left starts the feed and its first segment at tap time minus N |
+| F-06.18 | P | A picker time 3 h ago starts the feed then, `startZone` = device zone; a start 25 h ago says "Use Past feed for older feeds." and saves nothing |
+| F-07.10 | P | Toast Edit on a bottle opens the edit form; 4 oz to 5 oz and Save updates the one entry |
+| F-07.11 | P | A stopped breast feed opens the edit form with its segments read only; the comment can be changed and saved |
+| F-08.7 | P | A comment typed on the chooser is stored trimmed; on the running screen it saves on blur with no Save button; on the bottle form it is stored, whitespace only as empty |
+| F-16.25 | V | U+FFA0 and U+1160 are not visible characters: `hasVisibleChar` false, `validatePlace` and the place repository calls refuse such names with `no-visible` and write nothing |
 
 ### #8 Sleep [F-02, F-04, F-15, F-17, TZ-02]
 
@@ -1052,7 +1058,7 @@ Gaps the tests left open; each is the simplest option that fits this design.
     stopped breast feed has no text input (F-07.11). That edit screen has no time field (its times come from
     its segments); location and comment can change.
   - The running screen saves location and comment as you go (comment on blur and on leaving the screen).
-  - Not built: the bottle form's optional "Add finish time" (§6.3); a bottle is a point in time, as the issue
+  - Not built: the bottle form's optional "Add finish time (withdrawn, ADR 0023)" (§6.3); a bottle is a point in time, as the issue
     says.
 
 ---

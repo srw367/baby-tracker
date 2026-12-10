@@ -921,6 +921,7 @@ test('N-01.1 every button, chip, input and textarea on the feed chooser, running
   await goTo(page, '#/log/feed');
   await btn(page, 'Left').click();
   await expect(page).toHaveURL(UUID_URL);
+  await expect(page.getByText("Breast feed · running")).toBeVisible();
   await scan('running screen');
   await goTo(page, '#/');
   for (const name of ['Switch to Right', 'Stop'] as const) {
@@ -1048,6 +1049,7 @@ test.describe('N-01.2 dark mode scan of the feed screens', () => {
     await goTo(page, '#/log/feed');
     await btn(page, 'Left').click();
     await expect(page).toHaveURL(UUID_URL);
+    await expect(page.getByText("Breast feed · running")).toBeVisible();
     await scan(page);
     await goTo(page, '#/');
     await expect(timers(page)).toContainText('Breast');

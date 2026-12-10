@@ -473,13 +473,13 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 duration is N h of real elapsed time (UTC subtraction) | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the night shows 10:00 PM to 6:00 AM on the home clock, with the abbreviations switching | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 splitByDay cuts at home midnight into the hand-calculated parts, which sum to the whole night | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 no gap, no overlap: the parts touch exactly and the first/last parts match the night | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 overlapMs with each home day gives the same per-day hours | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 the switch day is N h long | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 the night is not 8 h: the naive wall-clock difference (22:00 to 06:00) is wrong across the switch | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 every home day of %s starts exactly where the previous one ended | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 the sum of the day lengths of a DST year is exactly 365 x 24 h (the 23 h and 25 h days cancel) | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 for each night, the per-day parts of the night partition it: no instant is counted on two days or on none | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 no gap, no overlap: the parts touch exactly and the first/last parts match the night | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 overlapMs with each home day gives the same per-day hours | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the switch day is N h long | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the night is not 8 h: the naive wall-clock difference (22:00 to 06:00) is wrong across the switch | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 every home day of %s starts exactly where the previous one ended | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the sum of the day lengths of a DST year is exactly 365 x 24 h (the 23 h and 25 h days cancel) | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 for each night, the per-day parts of the night partition it: no instant is counted on two days or on none | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a night created 10:00 PM to 6:00 AM stores the UTC instants and has a duration of N h | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / F-11 the night is listed on both home days and on no other | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a timer started at 10:00 PM and stopped at 6:00 AM has the same duration | passing |
@@ -979,10 +979,10 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-04 | 1 | `tests/unit/ui/router-variants.test.ts` | N-04.5 %s is not a route, so Home | passing |
 | D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | D-10.7 start 02:00Z New York, Switch 03:00Z Chicago, Stop 03:30Z Chicago: 90 min total, left 60, right 30; zones kept per segment | passing |
 | D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | D-10.7 the zone change survives an app restart between Switch and Stop, and the running side is still right | passing |
-| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 spring forward: 1:30 AM EST to 3:40 AM EDT is 70 min of real time (wall clock reads 130); left 40, right 30 | passing |
-| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 fall back: 1:30 AM EDT to 1:40 AM EST is 70 min of real time (wall clock reads 10); left 40, right 30 | passing |
-| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 a one-sided feed across the fall-back hour: 1:50 AM EDT to 1:50 AM EST is 60 min, not 0 | passing |
-| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 a timer left running across spring forward and read after a restart: elapsed is real time | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 / D-10 spring forward: 1:30 AM EST to 3:40 AM EDT is 70 min of real time (wall clock reads 130); left 40, right 30 | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 / D-10 fall back: 1:30 AM EDT to 1:40 AM EST is 70 min of real time (wall clock reads 10); left 40, right 30 | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 / D-10 a one-sided feed across the fall-back hour: 1:50 AM EDT to 1:50 AM EST is 60 min, not 0 | passing |
+| D-10 | 1 | `tests/unit/tz/tz-feed.test.ts` | TZ-04 / D-10 a timer left running across spring forward and read after a restart: elapsed is real time | passing |
 | F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.12 / F-04 Home > Feed > Left: two taps start a running feed with one open left segment | passing |
 | F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.12 Right starts a right segment in two taps | passing |
 | F-01 | 1 | `tests/integration/feed.spec.ts` | F-01.12 Left, Switch to Right, reload, still Right; Stop: segments left then right, both closed, entry end = last segment end | passing |

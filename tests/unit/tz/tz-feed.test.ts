@@ -59,20 +59,20 @@ describe('D-10.7 TZ-02 breast variant: the phone changes zone during the feed', 
 });
 
 describe('TZ-04 breast variant: a daylight saving change during the feed', () => {
-  test('TZ-04 spring forward: 1:30 AM EST to 3:40 AM EDT is 70 min of real time (wall clock reads 130); left 40, right 30', async () => {
+  test('TZ-04 / D-10 spring forward: 1:30 AM EST to 3:40 AM EDT is 70 min of real time (wall clock reads 130); left 40, right 30', async () => {
     const { stored, now } = await runFeed('2027-03-14T06:30:00Z', '2027-03-14T07:10:00Z', '2027-03-14T07:40:00Z', { start: NY, switch: NY, stop: NY });
     expect(durationMs(stored, now)).toBe(70 * MIN);
     expect(sideMs(stored, 'left', now)).toBe(40 * MIN);
     expect(sideMs(stored, 'right', now)).toBe(30 * MIN);
     expect(stored.end! - stored.start).toBe(70 * MIN);
   });
-  test('TZ-04 fall back: 1:30 AM EDT to 1:40 AM EST is 70 min of real time (wall clock reads 10); left 40, right 30', async () => {
+  test('TZ-04 / D-10 fall back: 1:30 AM EDT to 1:40 AM EST is 70 min of real time (wall clock reads 10); left 40, right 30', async () => {
     const { stored, now } = await runFeed('2027-11-07T05:30:00Z', '2027-11-07T06:10:00Z', '2027-11-07T06:40:00Z', { start: NY, switch: NY, stop: NY });
     expect(durationMs(stored, now)).toBe(70 * MIN);
     expect(sideMs(stored, 'left', now)).toBe(40 * MIN);
     expect(sideMs(stored, 'right', now)).toBe(30 * MIN);
   });
-  test('TZ-04 a one-sided feed across the fall-back hour: 1:50 AM EDT to 1:50 AM EST is 60 min, not 0', async () => {
+  test('TZ-04 / D-10 a one-sided feed across the fall-back hour: 1:50 AM EDT to 1:50 AM EST is 60 min, not 0', async () => {
     const h = await openHarness({ now: at('2027-11-07T05:50:00Z'), zone: NY });
     const { entry } = await h.entries.startBreastFeed('right');
     h.clock.set(at('2027-11-07T06:50:00Z'));
@@ -81,7 +81,7 @@ describe('TZ-04 breast variant: a daylight saving change during the feed', () =>
     expect(durationMs(stored, h.clock.t)).toBe(60 * MIN);
     expect(sideMs(stored, 'right', h.clock.t)).toBe(60 * MIN);
   });
-  test('TZ-04 a timer left running across spring forward and read after a restart: elapsed is real time', async () => {
+  test('TZ-04 / D-10 a timer left running across spring forward and read after a restart: elapsed is real time', async () => {
     const h = await openHarness({ now: at('2027-03-14T06:30:00Z'), zone: NY });
     await h.entries.startBreastFeed('left');
     const h2 = await h.reopen();
