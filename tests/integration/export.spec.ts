@@ -24,6 +24,7 @@ import {
   main,
   open,
   patchRaw,
+  putRaw,
   recordCsp,
   saveFileButton,
   seedBottle,
@@ -147,6 +148,26 @@ test('D-09.30 Cancel on the ready panel closes it and writes nothing', async ({ 
   expect(await lastExportAt(page)).toBeUndefined();
 });
 
+test('D-09.40 a phone with a solids entry next to a diaper and a nap: Export backup (JSON) is offered with all 3 entries, and the file passes the import check (#51)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await installShareStub(page, 'share');
+  await open(page, baseURL, '#/settings');
+  await seedTwo(page);
+  const id = await deviceId(page);
+  await putRaw(page, 'entries', {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', kind: 'solids', schemaVersion: 2, createdBy: id, createdAt: T - HOUR, updatedAt: T - HOUR, rev: null,
+    deleted: 0, start: T - HOUR, startZone: 'America/New_York', end: null, endZone: null, running: 0, location: { placeId: 'home', name: 'Home' },
+    comment: '', details: { food: 'Banana', liking: 4, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: 'formula' }, dirty: 1, localSeq: 1,
+  });
+  await exportJsonButton(page).click();
+  await expect(main(page).getByText(TXT.makeFailed)).toHaveCount(0);
+  await expect(main(page).getByText(/3 entries/)).toBeVisible();
+  await saveFileButton(page).click();
+  const shared = (await sharedFiles(page))[0]!;
+  const file = JSON.parse(shared.text) as { entries: Array<{ kind: string }> };
+  expect(file.entries.map((e) => e.kind).sort()).toEqual(['diaper', 'sleep', 'solids']);
+});
+
 test('D-09.13 if the file cannot be checked (JSON.stringify returns damaged text) the export fails: no file is offered and nothing is shared', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await installShareStub(page, 'share');
@@ -155,6 +176,7 @@ test('D-09.13 if the file cannot be checked (JSON.stringify returns damaged text
   await seedTwo(page);
   await exportJsonButton(page).click();
   await expect(main(page).getByText(TXT.makeFailed)).toBeVisible();
+  await expect(main(page).getByText('Code: self-check:refused:not-json')).toBeVisible(); // a fixed app code, no user text (#51)
   await expect(saveFileButton(page)).toHaveCount(0);
   expect(await sharedFiles(page)).toHaveLength(0);
   expect(await lastExportAt(page)).toBeUndefined();

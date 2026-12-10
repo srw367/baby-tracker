@@ -2008,6 +2008,11 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.11 changing the unit is a setting, not an entry | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.12 last bottle saved in ml, then US: the Bottle form is prefilled in oz | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.13 the edit screen keeps the stored unit | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 a JSON export of an upgraded phone with solids entries is made, and its text imports with the same counts (#51) | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the export of only one solids entry is made (nothing else in the file) | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the detail lines count solids entries in the JSON and the CSV (live only in the CSV) | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the self-check still refuses a file whose counts differ: a record the importer rejects is not offered, with a reason code | passing |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.40 a phone with a solids entry next to a diaper and a nap: Export backup (JSON) is offered with all 3 entries, and the file passes the import check (#51) | passing |
 
 #10 / #23 home totals (F-05, S-13, D-11, F-13.2), tests written before code. The old S-13.5 'not written' row is replaced by the S-13.5 rows below; the F-13.2 rows are the reserved 'summarizeDay sums' case. `tests/unit/ui/home-vm.test.ts` now passes `homeZone` instead of `zone` (buildHomeVm input change, see the header of `home-vm-totals.test.ts`).
 
