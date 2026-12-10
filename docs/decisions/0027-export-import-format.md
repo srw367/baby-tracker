@@ -2,7 +2,7 @@
 
 - Date: 2026-12-10 (revised the same day after the #12 security design
   review, PM decision 143)
-- Status: proposed
+- Status: Accepted (decision 160)
 - Requirements: D-09, D-04, D-05, D-10, D-11, N-07, N-10, P-09
 
 ## Context

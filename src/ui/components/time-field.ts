@@ -31,13 +31,18 @@ export function createTimeField(
   syncInput(ctx.now());
   input.max = toPickerValue(ctx.now(), o.zone);
 
+  // Written only when it changed: replacing a button's text node every tick can make WebKit drop a tap that is in progress
+  // (the mousedown target is gone at mouseup), which showed as a rare lost chip tap.
+  const setText = (b: HTMLElement, text: string) => {
+    if (b.textContent !== text) b.textContent = text;
+  };
   const paint = (now: UtcMs) => {
     const selNow = choice.mode === 'now';
-    nowChip.textContent = selNow ? timeLabel(choice, now, o.zone, o.homeZone) : 'Now';
+    setText(nowChip, selNow ? timeLabel(choice, now, o.zone, o.homeZone) : 'Now');
     nowChip.setAttribute('aria-pressed', String(selNow));
     for (const { m, b } of offsetChips) {
       const sel = choice.mode === 'at' && choice.via === 'offset' && choice.offsetMin === m;
-      b.textContent = sel ? timeLabel(choice, now, o.zone, o.homeZone) : `−${offsetText(m)}`;
+      setText(b, sel ? timeLabel(choice, now, o.zone, o.homeZone) : `−${offsetText(m)}`);
       b.setAttribute('aria-pressed', String(sel));
     }
   };

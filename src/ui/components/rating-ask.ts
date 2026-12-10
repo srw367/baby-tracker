@@ -37,6 +37,7 @@ export function createRatingAsk(ctx: Pick<AppContext, 'entries' | 'toast'>): Rat
         type: 'night',
         rating: null,
         skipped: false,
+        choose: true, // after a failed write the same number is tapped again to retry it, never to clear it
         onSkip: dismiss,
         onRate: (r) => {
           // One field, one call (#35 item 2): type and settle minutes are taken from the record inside the

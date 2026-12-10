@@ -52,9 +52,10 @@ Option 3.
   forward. Old code must not open a newer database, and Dexie alone does not
   stop it: Dexie 4 reopens a newer database at its installed version when the
   stores are compatible. From #38, `openDb` checks the native version after
-  opening and refuses a newer one before writing anything (the `db-too-new`
+  opening and refuses a newer major (`Math.floor(native / 10) > SCHEMA_VERSION`; native 11-19 is a same-major Dexie schema patch and opens) before any record is written (the `db-too-new`
   boot error screen says so, ADR 0017; `data-model-and-storage.md` §7.3.1).
-  Builds from before #38 do not have this check.
+  Builds from before #38 do not have this check. Dexie's patch step could alter a newer
+  database's schema if a newer schema ever removed or changed a store (issue #42).
 
 ## Consequences
 

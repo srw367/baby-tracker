@@ -1028,7 +1028,7 @@ The guard, in `openDb` (`src/db/open.ts`), after `await db.open()` and before
 `seed()`, `persist()` or any other write:
 
 ```ts
-if (db.backendDB().version / 10 > SCHEMA_VERSION) {   // Dexie's native version is 10 × its version
+if (Math.floor(db.backendDB().version / 10) > SCHEMA_VERSION) {   // native version is 10 × Dexie's version
   db.close();
   throw new Dexie.VersionError('Database is newer than this app');   // no data in the message
 }
@@ -1036,8 +1036,14 @@ if (db.backendDB().version / 10 > SCHEMA_VERSION) {   // Dexie's native version 
 
 `classifyBootError` already maps `VersionError` to `db-too-new`
 (`pwa-shell.md` §9.4), so the existing screen shows ("This copy of the app is
-older than your data; reload to update", plus `update.check()`). Nothing is
-written. Test N-07.9 belongs to #38.
+older than your data; reload to update", plus `update.check()`). No records
+are written. Test N-07.9 belongs to #38.
+
+Native versions 11 to 19 are the same major: Dexie 4.4.7 schema-patch mode can
+bump a same-major database to such a version (for example when an index is
+missing), and it must still open, hence the `Math.floor`. Known limit: that
+patch step could alter a newer database's schema if a newer schema ever
+removed or changed a store; tracked in issue #42.
 
 Order: #38 ships first, in a version 1 build deployed to Pages and loaded on
 the phone, **before #33 merges**. Then every copy that can ever meet a version

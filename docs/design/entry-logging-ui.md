@@ -651,7 +651,10 @@ the 16 px screen padding. On a 375 px screen each button is
 the button grows taller, never narrower. Left is always the left column and
 Right the right column, matching the baby's sides as the parent sees the
 screen. With a breast feed running, the pair is replaced by the running feed
-card (§6.2), as today.
+card (§6.2). The card is the one exception to "Time first": it sits at the very top
+of the chooser, above the Time field (as built; #40), because it is the state
+of the screen, not a choice. Repeat last bottle, Bottle… and Past feed… and the
+Optional group stay in their places below Time.
 
 **Height budget** (estimates for the sw-engineer; the tests decide). Header
 84 px (16 + 60 + 8), screen padding 8, Time field about 236 px (label, two
@@ -701,7 +704,8 @@ confirms it on the real phone.
 
   Each of Wet, Dirty, Both saves `create({ kind: 'diaper', details: { type },
   start?, location, comment })` with the Location and Comment shown below it.
-- Edit: Time, the three as a toggle group, Save, then Location and Comment.
+- Edit: Time, the three as a toggle group (stacked, one per row, as the chooser's
+  buttons are; `chips-stack`), Save, then Location and Comment.
 
 ### 6.2 Breast feed (#7) [F-01, F-04, ADR 0011]
 
@@ -724,8 +728,9 @@ confirms it on the real phone.
   first segment's start and the entry's `start`; zone is `zone()`; validation
   as today (not in the future). Same for `startSleep`. A start older than 24 h
   is refused by the form with "Use Past feed for older feeds."
-- If a breast feed is already running, the chooser shows it at the top
-  (side, elapsed, Switch, Stop, Open) instead of Left/Right.
+- If a breast feed is already running, the chooser shows its card at the top,
+  above the Time field (side, elapsed, Switch, Stop, Open), instead of
+  Left/Right (§5.5; the rest of the chooser is unchanged).
 - Running feed `#/log/feed/<id>`:
 
   ```
@@ -939,6 +944,20 @@ running screen has three separate write chains: the sleep details queue
 given by the PM; 3 and 4 are decisions 117 and 118. #35 item 4, damaged
 running records being invisible, is a #11 hook, §11.)
 
+The #40 reviews (decisions 131 and 135) added these edges of the same
+queue, handled in §10 "Decisions for #40":
+
+7. a tap back to the stored place while another place is still in flight
+   is skipped as "already saved", so the wrong place stays stored;
+8. a comment or settle write that failed is not resent by Stop, so the
+   timer stops with the typed text lost, or Stop is refused over an error
+   that a later write already fixed;
+9. the "until I clear it" default is marked applied before
+   `setTempLocation` succeeds, so a failed default is never retried;
+10. a double tap on Undo sends a second, stale compare-and-set that is
+    refused and shows the "changed on another screen" line; an Undo or
+    Change result that lands after Back repaints the old screen's DOM.
+
 **Expected behaviour.**
 
 - **One queue per running screen** (`components/write-queue.ts`, new):
@@ -1005,6 +1024,16 @@ running records being invisible, is a #11 hook, §11.)
   It never goes Home silently with input lost. On success: `queue.close()`,
   toast, the decision-100 ask if due, Home. The toast's duration comes from
   the entry `stopTimer` returned.
+  *Refined in #40 (decision 135, §10 "Decisions for #40"):* Stop's flush
+  also **retries** a comment or settle value that differs from the stored
+  one after an earlier write of it failed; a `ConflictError` or
+  `NotFoundError` of an input write never refuses Stop (it gives the one late
+  toast and the switch to the edit form); a failed tap write (type, rating,
+  location) refuses the next Stop once, unless a later write of that same
+  field succeeded or the parent edited it. Leaving (switch, unmount,
+  `pagehide`, `visibilitychange: hidden`) tries a retryably failed comment or
+  settle once more; failure state is set inside the queued closure
+  (decision 141).
 - **Sleep details are patched, not replaced.** New repository method:
 
   ```ts
@@ -1129,6 +1158,10 @@ running records being invisible, is a #11 hook, §11.)
   **first** Change tap of this visit to the screen. Closing and reopening
   Change keeps it. Baseline and `lastWritten` are cleared when Undo succeeds,
   when Undo is refused as above, and when the screen is left (unmount).
+  *Refined in #40 (decision 135):* Undo is disabled from its tap until its
+  write settles; the values captured at the tap are used only once the
+  screen was disposed; after dispose the Change and Undo results never
+  touch the old DOM (§10 "Decisions for #40").
 
 Flow of a quick rating tap followed by Stop (running sleep):
 
@@ -1137,7 +1170,7 @@ tap "4"          (click handler, sync) queue.run(() => entries.updateSleepDetail
 type "20", tap Stop  (click handler, sync, no await before these calls)
                  f = queue.run(() => updateSleepDetails(id, { settleMinutes: 20 }))   ← debounce cancelled  [F-17]
                  queue.run(async () => {
-                   if (await f failed) { show error under the field; re-enable Stop; return }   ← never stop over lost input
+                   if (await f failed, retryable) { show error under the field; re-enable Stop; return }   ← never stop over lost input (#40: Conflict/NotFound do not refuse)
                    checkSleepEnd(at, stored start, now)
                    stopTimer(id, at)  →  repo tx: load, end/endZone/running 0, validate, put     [F-04, D-10]
                  })
@@ -1148,7 +1181,8 @@ another tab sets type Nap meanwhile → its write is kept: the two rating/settle
 No schema change: the merge and the compare-and-set read the record inside
 the existing rw transaction. Phase 2 sync is unaffected (each write still
 bumps `localSeq` and sets `dirty`; D-04 compares server `rev`, never clocks).
-Alternatives and reasons: ADR 0026.
+Alternatives and reasons: ADR 0026. Refinements from the #34/#35 reviews are in
+§10, "Decisions for #40".
 
 ---
 
@@ -1669,6 +1703,200 @@ lower-half check is replaced by N-01.8.
 | P-09.S20 | P | Error and status texts never carry user text: an entry with comment and location name `<img src=x onerror=alert(1)>` (written through the raw IndexedDB API where the UI would normalise it), then trigger the late-write toast (F-04.34 set-up), the refused Undo line (F-02.12 set-up), the "Couldn't load this entry." screen (a damaged copy of the entry) and the after-first-switch message (F-04.26 set-up) → no `img` element anywhere, no dialog, no `securitypolicyviolation`, and none of those four texts contains the comment, the place name or any part of them |
 | F-15.11 | V | Skip store (verifier 118): `markRatingSkipped(id)` then `wasRatingSkipped(id)` is true and false for another id; marking the same id twice keeps one copy and moves it to the end; the 21st id drops the oldest (`RATING_SKIPPED_MAX` 20); a stored value that is not an array, or holds non-UUID items, reads as empty and never throws; a non-UUID id → `ValidationError` `id/bad-uuid`, nothing written; the key is in `deviceMeta`, not `sharedSettings` |
 
+### Decisions for #40
+
+Running-screen edge cases left by the #34/#35 reviews (Sev 3; no data leaves the phone). Design basis §6.6 and ADR 0026;
+no schema change, no requirement change, no new repository API. Items 1 to 4 change `running-writes.ts`,
+`running-fields.ts`, `started-change.ts` and the two running screens; item 5 adds a pin test; item 6 is the doc fix in
+§5.5, §6.1 and §6.2.
+
+PM decision 131 set the first version of these rules; **PM decision 135 supersedes part of it** after the review of the
+#40 code (location dedupe, Stop and failed comment or settle writes, the temporary default, clearing a fixed failure, the
+Undo double tap). **PM decision 141** folds in the security design review of that version (PASS): failure state set
+synchronously inside the queued closure, a remembered failure also cleared by an edit of the field or by a retry that
+finds nothing to write, the escape-hatch wording, one more try on leaving for a retryable failure, a failed tap field
+repainted to what is stored, and a Phase 2 hook for stale saved values (§11). The bullets below are the current rules;
+where 135 or 141 changed 131, the bullet says so. Alternatives and reasons: ADR 0026, "Addendum (#40)".
+
+- **Failure classes (decision 135, wording against `running-writes.ts`).** Every write the screen queues with
+  `{ input: true }` also names its field: `field: 'type' | 'rating' | 'settle' | 'location' | 'comment'` (a new place
+  name and the "until I clear it" default count as `location`). A failed write's outcome says whether it can be retried:
+
+  ```ts
+  // src/ui/components/running-writes.ts (changed shape)
+  type InputField = 'type' | 'rating' | 'settle' | 'location' | 'comment';
+  interface RunWriteOptions {
+    input?: boolean;
+    field?: InputField;
+    onValidation?(e: ValidationError): void;
+    onStartChanged?(): void;
+    /** Called INSIDE the queued closure, after the write settled and before the queue moves on. */
+    onSettled?(r: { ok: true } | { ok: false; retryable: boolean }): void;
+  }
+  type WriteOutcome<T> = { ok: true; value: T } | { ok: false; retryable: boolean };
+  // RunningWrites gains: clearFailure(field: InputField): void
+  ```
+
+  `retryable` is **false** for `ConflictError` (any reason) and `NotFoundError` (the entry is deleted, missing or no
+  longer what the write needs) and for `QUEUE_CLOSED`; it is **true** for `ValidationError` and any other failure (a
+  rejected `put`, a quota error, an aborted transaction). Not retryable input failures keep today's path: the switch to
+  the edit form (mounted) and the one late toast, never more than one per screen (§6.6).
+- **Failure state is set synchronously, inside the queued closure (security design review of #40, decision 141).**
+  `write-queue.ts` chains the next write on the settled result itself, so the next closure can start before a `.then`
+  on a rejected write's `WriteOutcome` runs. Every piece of failure state is therefore set **inside the closure that
+  made the write**, never in a `.then` on the outcome: the per-field memory in `running-writes.ts`, `commentFinal`,
+  `settleFinal`, `settleHeld`, the location keys (`savedKey`, `queuedKey` fallback) and the repaint of a failed tap
+  field (below). Concretely `RunningWrites.run` queues a wrapper `async () => { try { const v = await write();
+  record(ok); opts.onSettled?.({ ok: true }); return v; } catch (e) { record(e); opts.onSettled?.({ ok: false,
+  retryable }); throw e; } }`: classifying the error, updating the memory and calling the caller's `onSettled` hook
+  all happen before the wrapper rethrows, so the very next queued closure (a Stop's check, a retry) sees them. Showing
+  the error, the late toast and `onConflict` stay where they are (after the queue's result), because they only touch
+  the screen. A field-local closure may equally use its own `try { … } catch (e) { set flags; throw e; }` around the
+  repository call; what is never allowed is setting them from the returned promise.
+- **A refused input write is remembered per field until Stop has looked at it (decision 131 item 1, refined by 135).**
+  `running-writes.ts` keeps one remembered failure **per field** (a map from `InputField` to the function that shows its
+  error again), not one list. A retryable failure of an input write while mounted sets its field's entry (a newer
+  failure of the same field replaces it). **A later successful write of the same field deletes the entry** (decision
+  135 item 4), so Stop is not refused over an error that is already fixed; a success of another field leaves it.
+  The entry is also deleted (`writes.clearFailure(field)`, decision 141) **when the parent edits that field** (types in
+  the comment or settle box, taps a type, rating or place; a new write of it follows if the value differs) and **when
+  Stop's retry finds nothing to write** for that field at run time (the value equals the stored one). So a comment
+  whose blur write failed and that the parent then clears (the saved comment being empty) does not refuse the first
+  Stop. Not retryable failures are never remembered. `takeInputFailure()` shows every remembered error again (field line or
+  form line), clears the map and returns whether it was non-empty. Stop's queued closure calls it after its own flush has
+  settled, so a retry in that flush that succeeded has already cleared its field. If it returns true, `stopTimer` is not
+  called, Stop (and Switch on the feed) are enabled again and the screen stays. For a **tap** field (type, rating,
+  location) this refuses the first Stop only: the error was shown twice, and the next Stop proceeds unless the parent
+  taps again (decision 131, still valid). Reason for remembering at all: on a real tap the settle box blurs first and
+  `flushSettle` queues the write and clears `settleNext`, so Stop's own flush would have nothing to check.
+- **A failed tap field shows what is stored (decision 141).** When a type, rating or location write fails (any
+  class), its closure (synchronously, as above, and only while mounted) repaints that field: if a later write of the
+  same field is still queued, it keeps showing that later value; otherwise it shows the stored value (type and rating
+  from the current `entry.details`; location the choice of `savedKey`). The repaint sets the control's state without
+  queuing a write (no `onChange`). Today the screen holds the tapped value until the next live update, which a failed
+  write does not cause, so the pressed chip would show a value that was never stored; after this rule, what the chip
+  shows after a failure, and after the next Stop, is what is stored.
+- **Stop retries a typed comment or settle value (decision 135 item 2, supersedes 131's "attempted once" for Stop).**
+  Stop's flush is a **retrying flush**: it queues the comment when the normalised text differs from `savedComment`, and
+  the settle value when there is one pending (`settleNext`) or a held failed value (below) that differs from the stored
+  `details.settleMinutes`, **whether or not that value was attempted before**, unless that field's last failure was not
+  retryable (Conflict or NotFound). A field whose last failure was not retryable is skipped by Stop, which then
+  proceeds to `stopTimer` (which meets the same conflict and the screen switches to the edit form; the late toast was
+  already shown once). If the retry fails again (retryable), Stop is refused again with the same error under the field
+  or in the form line. The parent's ways out (decision 141 wording): tap Stop again (another retry); **put the saved
+  text back** (for the comment; for settle, the stored number), after which the field equals what is stored, nothing
+  is retried and Stop proceeds; or **go Back and reopen the entry**: leaving tries the value once more (below), and on
+  reopening the box shows the stored comment and settle, so Stop works. When the saved comment is empty, clearing the
+  box is the same as putting the saved text back; when it is not empty, clearing is a new value that is written like
+  any other, so the app text never offers "clear" as the way out. Why: no silent loss of typed input (D-01, D-07), and
+  the parent always has a way out that does not depend on storage recovering, so the timer cannot be trapped by this
+  rule. (If storage is failing for every write, `stopTimer` fails too, whatever this rule says.)
+  - *Queue time and run time.* On a real tap the blur's write is usually still in flight when Stop is tapped, so the
+    retrying flush decides at queue time whether a write **may** be needed, and its closure checks again when it runs
+    (after every earlier write has settled): it writes nothing when the value is saved by then, or when that field's
+    last failure is by then not retryable; finding the value equal to the stored one also clears that field's
+    remembered failure. So a blur write that fails retryably is resent once by the same Stop (one
+    tap, no refusal), a blur write that succeeds is not repeated, and a blur write refused with Conflict or NotFound is
+    attempted exactly once.
+  - *Comment* (`running-fields.ts`): `flush()` gains a mode, `flush({ retry: true })` for Stop. A flag `commentFinal`
+    is set (inside the comment closure) when a comment write fails not retryably, and cleared when the parent types (the
+    same place that clears `attemptedComment` today). The retrying flush ignores `attemptedComment`; it queues when the
+    text differs from `savedComment` and `commentFinal` is not set, and its closure returns without writing if, at run
+    time, the text equals `savedComment` (the existing check) or `commentFinal` is set.
+  - *Settle* (`log-sleep-run.ts`): when a settle write fails retryably and no newer settle value was queued since
+    (`settleSent` still equals that value), the settle closure (inside the queue, before it rethrows) holds it as
+    `settleHeld`. The held value is cleared when a settle
+    write succeeds, when the parent edits the box (any text, valid or not; a valid new value becomes `settleNext` as
+    today), and when the stored value becomes equal to it. While a value is held, `repaintDetails` does not overwrite
+    the settle box, so the typed number stays visible while Stop still means to save it. A not-retryable settle failure
+    sets `settleFinal` (cleared by the next edit of the box). Stop's retrying flush queues `settleNext` if one is
+    pending (as today); otherwise, if a settle write is in flight or a value is held, it queues a closure that at run
+    time writes `settleHeld` when one is held and `settleFinal` is not set, and nothing otherwise
+    (`updateSleepDetails` itself writes nothing for a value equal to the stored one).
+  - Invalid settle text is unchanged: it saves nothing and does not hold Stop (the decision in "Decisions for #8").
+- **Leaving tries a retryable failure once more; a not-retryable one stays exactly once (decision 131 item 2, narrowed
+  by 135, corrected by 141).** `switchToEdit`, the unmount flush (Back, route change) and the `pagehide` /
+  `visibilitychange: hidden` flush use the **leaving flush**, per field (comment, settle):
+  - a value never queued (typed, not blurred; a settle inside the 600 ms) is queued, as today;
+  - a value whose last write failed **retryably** (or whose write is still in flight when the flush is queued) gets
+    **one more** try in total across all leaving paths of this visit (a flag `leaveRetried` per field, set when that
+    try is queued; typing again resets it). As with Stop, the closure re-checks at run time and writes only if the
+    value is still unsaved and its last failure was retryable;
+  - a value whose last failure was **not retryable** (Conflict or NotFound) is never queued again: it was written
+    exactly once. So a comment typed on a screen whose entry is deleted elsewhere is written exactly once on the way
+    out (one write attempt on `entries`: one load of the entry inside a read-write transaction; F-04.43).
+
+  If that one more try fails after unmount, the result is the one late toast with Open (§6.6); while the screen is
+  still mounted (`pagehide` or `visibilitychange` without leaving) it is shown and remembered like any other failure.
+  Why: a retryable failure (a rejected `put`, a quota or transaction error) may well succeed a moment later, and the
+  parent is leaving, so this is the last chance to keep the text without asking (D-01, D-07); a not-retryable one would
+  fail the same way again and only repeat the toast. Limiting it to one try keeps `pagehide` + `visibilitychange` from
+  multiplying writes.
+- **One late-toast path while switching (decision 131 item 2, unchanged).** When an input write is refused with
+  `ConflictError` or `NotFoundError` while the screen is still mounted, the screen both switches to the edit form **and**
+  shows the late toast once, because the parent's input is lost. Failures that arrive after the switch has started or
+  after unmount go to the same toast; there is never more than one (§6.6 "one toast"). A write that succeeds shows
+  nothing.
+- **Location chip dedupe compares with the last QUEUED key (decision 135 item 1, supersedes 131's
+  `lastLocationKey` / `inFlightKey` pair).** `running-fields.ts` keeps two keys (each `JSON.stringify` of
+  `{ choice, makeDefault }`):
+  - `savedKey`: the choice whose write last **succeeded** (starts as the stored location);
+  - `queuedKey`: the choice queued **last**: the one in flight or waiting, else equal to `savedKey`.
+
+  A chip change is skipped only when its key equals `queuedKey`. Otherwise `queuedKey = key` and the write is queued
+  (synchronously, as before). On success: `savedKey = key`. On failure: `queuedKey` falls back to `savedKey` **if it
+  still equals the failed key** (if the parent has tapped another place since, that later tap stays the queued one), so
+  tapping the same chip again retries. Case: stored Home, tap Daycare, tap Home while Daycare is in flight → Home is not
+  equal to `queuedKey` (Daycare), so Home is queued and stored after Daycare. The closure keeps its own check against
+  `savedLocation` (no entry write when the resolved place equals the stored one), so a retry after a failed default
+  writes only the default.
+- **The temporary default is marked applied only after it is set (decision 135 item 3, F-19).** In the chip closure
+  `defaultApplied = true` is set **after** `applyMakeDefault` (`setTempLocation`) resolves, not before. If it throws,
+  `defaultApplied` stays false, the closure fails (retryable, field `location`, `SAVE_FAILED` in the form line),
+  `queuedKey` falls back to `savedKey` (the old key, because the key includes `makeDefault`), the field repaints to that
+  saved choice (so "until I clear it" shows unticked), and ticking "until I clear it" again applies the default without
+  writing the entry a second time (the place already equals `savedLocation`). Tapping the same chip is not the retry: a
+  place choice resets "until I clear it" (`location-field.ts` `choose()`), so a chip tap makes the plain-place key.
+- **Undo is one write per tap and never touches the old DOM after Back (decision 131 item 3, refined by 135 item 5).**
+  In `started-change.ts`:
+  - The Undo click handler disables the Undo button at once (`undo.disabled = true`, a `undoBusy` flag also ignores
+    a second click in the same task) and queues the write synchronously. The button stays disabled until the write
+    settles. Success: baseline and `lastWritten` are cleared and Undo hides (the next time it is shown after a new
+    Change it is enabled). `start-changed`: the refused line, Undo hides (as §6.6). Any other failure while mounted
+    (a `ValidationError` or a failed write, shown by the screen's handler): Undo is **enabled again**, still shown,
+    baseline kept, so the parent can retry. A double tap therefore sends one write and shows no refused line.
+  - The handler still captures `baseline` and `lastWritten` at the tap (decision 131, still valid), but the queued
+    closure uses them **only when the screen was disposed** (`!writes.mounted()`). While mounted it uses the live
+    values (an earlier queued Change may have landed since the tap), and if the live values are gone it writes nothing.
+  - After dispose, the Undo and Change success paths do not call `close()` or `paint()` (both touch the old screen's
+    DOM); they check `writes.mounted()` first, per ADR 0026 J. Failures after dispose go to the one late toast as
+    before (`running-writes.ts` already checks `mounted` first). The repository `ifStart` compare stays: an Undo whose
+    Change never landed is refused, not sent blind.
+  - Result after Undo then Back: the start is restored, or the late toast shows (F-02.16, unchanged).
+- **Switch is disabled while Stop is in flight (item 4).** On the running feed the Stop tap disables Switch in the same
+  handler; it is enabled again if Stop is refused (a refused flush, an Ended error, a failed write). After a successful
+  Stop it stays disabled (the screen is being left). A Switch queued behind a Stop cannot exist, so it cannot replace
+  the stop toast with the late toast.
+- **The rating ask is one call (item 5).** `rating-ask.ts` makes exactly one `updateSleepDetails(id, { rating })` per
+  tap and never calls `get`, `update` or any other repository method (already so; the unit test pins it).
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-04.39 (tightened) | P | The refused-flush case keeps its same-task raw-write set-up (the stored type made invalid) but types into the settle box with focus and asserts a visible alert inside the running screen with non-empty app text that is not "Couldn't load this entry." (the loose `alert.or(COULDNT_LOAD)` is removed): the screen stays the running screen. The real-tap variant, where the blur queues the write first, is F-04.41 |
+| F-04.41 (revised, decision 135) | P | Stop refuses when a tap write since the last check failed. With one injected failure of the next `entries` write (a rejected `put`): on the running sleep (b) a Nap tap that failed, then Stop, (c) a rating tap that failed, then Stop; on the running feed (d) a place chip tap that failed, then Stop. In each case `stopTimer` is not called (stored `running` 1, `end` null), the app stays on the running route, no "stopped" toast, `SAVE_FAILED` is shown, Stop is enabled again; a second Stop tap afterwards stops the timer (the parent is not trapped) and the stored type, rating or place is the old one. In (b) to (d) the pressed control (`aria-pressed` Nap/Night, the selected rating, the selected place chip) shows the stored value right after the failure, without any live update or reload, and still does after the refused Stop (decision 141). (a) is now: a settle 20 typed in the focused box and Stop tapped with a real click (blur first), the blur's write fails, the injected failure is used up: Stop's retrying flush stores settle 20 and the timer stops in that one tap (settle written before `end`). Added cases: (e) a place chip tap that failed, then the same chip tapped again and stored, then Stop → stopped at the first Stop, no error line; (f) a rating 3 tap that failed, then 3 again and stored, then Stop → same; (g) a Nap tap that failed, then a rating tap that succeeds, then Stop → refused once (a success of another field does not clear the type's failure) |
+| F-04.42 (revised, decision 135) | P | Location dedupe against the last queued key, on the running sleep and the running feed: (a) a place chip tap whose write fails (injected) leaves the stored location unchanged and shows `SAVE_FAILED`; tapping the same chip again stores that place; a third tap of it writes nothing (no `entries` write, `localSeq` unchanged). (b) Stored Home; in one task (one `page.evaluate`) tap Daycare then Home, so Home is tapped while Daycare is in flight → after the queue settles the stored location is Home, with two location writes in that order. (c) Stored Home; tap Daycare twice in one task → one write, stored Daycare. (d) Stored Home; in one task tap Daycare then Park, with the Daycare write failing (injected) → Park is stored, and tapping Park again afterwards writes nothing |
+| F-04.45 | P | Stop retries a failed comment (decision 135 item 2), on the running feed and the running sleep: type a comment and blur with the next `entries` write failing (injected) → `SAVE_FAILED`, comment not stored. Then (a) inject one more failure and tap Stop → refused again with `SAVE_FAILED`, stored `running` 1, comment not stored, the typed text still in the box, Stop enabled; (b) with storage recovered tap Stop again → the comment is stored and the timer is stopped (exactly one stop, comment write before `end`), "stopped" toast, Home. (c) Right after the failed blur (no Stop yet), clear the comment box (the saved comment is empty) and tap Stop → the **first** Stop stops the timer, no comment write, no `SAVE_FAILED` line (editing the field cleared its remembered failure, decision 141). (d) Saved comment "a" (stored before the screen opens), type "ab", blur with a failed write: (i) put "a" back and tap Stop → stopped at that tap, stored comment "a", no comment write; (ii) tap Stop with one more injected failure (refused), then Back with one more injected failure (the leaving retry fails: exactly one late toast), reopen the entry from Home → the box shows "a"; tap Stop → stopped, stored comment "a". (e) After (a), Back with storage recovered → the stored comment is the typed text and no toast; with the leaving retry failing (injected) → the stored comment is unchanged and exactly one late toast with Open; never both unchanged and silent (decision 141 item 4). Same for the settle box on the running sleep: settle 20 blurred with a failed write; a live update from another page (rating set in page B) does not reset the box; Stop with storage recovered → settle 20 stored and stopped |
+| F-04.46 | P | A Conflict on an input write does not refuse Stop and is not retried (decision 135 item 2): on the running feed type a comment; in one task start a raw IndexedDB write setting `deleted: 1`, blur the comment and click Stop → exactly one late toast "A change to the running timer wasn't saved." with Open; exactly one comment write attempt on `entries` (Stop's flush does not resend it); the Stop is not refused on the comment's account (no `SAVE_FAILED` line, Stop not re-enabled on a running screen) and the screen ends on the edit form with "This entry was deleted."; the record stays soft-deleted with `end` null. Same on the running sleep with a settle value |
+| F-04.47 | V | `createRunningWrites` failure classes and per-field memory (decisions 131 and 135), with a fake queue and context: an input write failing with `ValidationError` or a plain `Error` → outcome `{ ok: false, retryable: true }` and `takeInputFailure()` true (and its error shown again); `ConflictError` (with and without `reason`), `NotFoundError` → `{ ok: false, retryable: false }`, the late toast once, `onConflict` called, `takeInputFailure()` false; `QUEUE_CLOSED` for an input write → `retryable: false`, late toast once; a failure of `comment` then a success of `comment` → `takeInputFailure()` false; a failure of `rating` then a success of `comment` → true; `takeInputFailure()` twice in a row → true then false; after `leave()` any failure → late toast only, nothing remembered. Decision 141: (h) **state is visible to the very next queued closure**: queue a `comment` write that rejects (plain `Error`), then, in the same task, a closure that calls `takeInputFailure()` → it returns true, and that closure observes the caller's `onSettled({ ok: false, retryable: true })` already called (a flag set in the hook is true); the same with `ConflictError` → the next closure sees `onSettled({ ok: false, retryable: false })` already called and `takeInputFailure()` false; (i) a `comment` failure then `clearFailure('comment')` → `takeInputFailure()` false; `clearFailure('rating')` leaves a `comment` failure in place |
+| F-19.16 | P | The running-screen temporary default is applied only once set (decision 135 item 3): on the running sleep (and the running feed), choose Daycare with "until I clear it" while `setTempLocation` fails (injected failure of the next `deviceMeta`/settings write) → the entry's location is Daycare, no temporary default is stored, `SAVE_FAILED` shows; untick and tick "until I clear it" again (a chip tap would reset the box, so the box is the retry) → the temporary default is Daycare, with no second `entries` write; one more tap of the chip writes nothing. A new diaper then defaults to Daycare (F-19.1) |
+| F-02.17 | P | Undo double tap (decision 135 item 5), on the running sleep and the running feed: Change −15 min (saved, Undo shown); click Undo twice in one task → exactly one `entries` write for the Undo, the stored start is the original, no "The start was changed on another screen, so Undo was not applied." line, Undo hidden. With the Undo write failing (injected): Undo is disabled while it is in flight, then enabled and still shown with `SAVE_FAILED`; a second tap with storage recovered restores the start. After a successful Undo, a new Change (−5 min, saved) shows Undo again and **enabled** (not left disabled from the earlier tap), and tapping it restores the start |
+| F-02.18 | V | `createStartedChange` after dispose (decision 135 item 5, ADR 0026 J), with a fake `RunningWrites` whose queue is held open: (a) Change saved, Undo tapped, `dispose()` (mounted false), then the queue runs → `update(id, { start: baseline }, { ifStart: lastWritten })` with the values captured at the tap, and afterwards `el`'s Started text, the time-field slot and Undo's `hidden`/`disabled` are exactly as at dispose (no `close()`/`paint()`); (b) a Change queued, `dispose()`, then it lands → `el` unchanged likewise; (c) while mounted, two Undo clicks before the queue runs → one `update` call, and Undo is `disabled` from the first click until that call settles; (d) while mounted, an Undo whose `update` rejects with a plain `Error` → Undo enabled again and still shown |
+| F-04.43 | P | One late-toast path, one attempt (item 2): on the running feed with an unblurred comment, the entry soft-deleted by a raw write and `pagehide` in the same task: the screen shows "This entry was deleted." (the edit form), exactly one toast "A change to the running timer wasn't saved." with Open, and exactly one write attempt on `entries` after the raw delete (the one comment write: not two, not three). Same on the running sleep with a pending settle and a comment: two input fields, so exactly two such attempts and one toast |
+| F-02.16 | P | Undo before Back is never silent (item 3), on the running sleep and the running feed: Change −15 min (saved, Undo shown), then a place chip tap (so the Undo waits in the queue behind a write), Undo and Back clicked in one task: within the timeout the stored start is the original, or the late toast shows; never both unchanged and silent. When Back follows an Undo that `ifStart` refuses (another page moved the start), the other page's start stays stored and the late toast shows. Variant (decision 141, ADR 0026 addendum consequence): Change −15 min (saved, Undo shown), then pick a new Started time (−30 min) and, in the same task, click Undo and Back → the new Change lands first, the Undo's captured `ifStart` (−15 min) no longer matches, so the stored start is the −30 min value and exactly one late toast shows |
+| F-04.44 | P | Switch is disabled while Stop is in flight (item 4), on the running feed: in one task click Stop and read Switch: it is disabled; clicking Switch in that same task writes nothing (one segment, closed by the stop); Home shows the "Breast feed stopped" toast and not the late toast. When Stop is refused (Ended typed before the start) Stop and Switch are both enabled again, nothing is stored, and Switch then works |
+| F-15.14 | V | `createRatingAsk` with a fake repository (every method recorded): a tap on 4 makes exactly one call, `updateSleepDetails(id, { rating: 4 })` (no other key), and no `get`, `update` or other call; a second tap while it is in flight adds none; success hides the card; `ConflictError` and `RecordNotFoundError` hide it and show "This sleep was deleted."; another error keeps it with "Couldn't save the rating. Try again." and a retry makes exactly one more `updateSleepDetails` call; Skip makes no repository call |
+| F-15.15 | V | The second rating ask retries the same number (found in #40): after a failed write of 4 the card still shows 4 selected and "Couldn't save the rating. Try again."; tapping 4 again sends `updateSleepDetails(id, { rating: 4 })` (never `{ rating: null }`: on this card a tap is a choice, not a toggle), the card closes, and the stored rating is 4. A tap on another number sends that number |
+
 ---
 
 ## 11. Hooks for later issues
@@ -1678,6 +1906,7 @@ lower-half check is replaced by N-01.8.
 | #9 units | `volumeInput(units)` and the bottle labels; #9 adds conversion of a stored amount for display |
 | #10 home | `home-vm.ts` keeps `quick` and `timers`; #10 adds "time since" and totals cards. Note: today's `buildHomeVm` computes `dayKey` and the date line with the **device** zone (`ctx.zone()`); D-11 needs the home zone. #10 should take `homeZone` from `ctx.settings.getHomeZone()` |
 | #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start. The stopped-sleep edit form already sends only changed detail fields through `updateSleepDetails` (§6.6, adopted in #35); #11 **must keep** that rule for every edit it adds and use `ifStart` for any start Undo; its segment editor reuses the `details.segments.*` texts (§4.6). **Damaged records (#35 item 4):** a running record that fails `validateEntry` is ignored by `hasRunning`/`listRunning` (F-04.23, `repo/entries.ts`) and so is invisible today. The #11 timeline must list every non-deleted record of the day, including these, as a row marked "Can't be read" that opens a screen offering Delete (soft, D-05) and, where the shape allows, Stop; it must never hide a stored record. The `canEdit` guard (§6.5) decides which rows get the normal edit form. The "Can't be read" row and its screen show stored text (a comment, a place name, a kind or zone string) only as text nodes, each piece of user text in its own `<bdi>` (§8.2, §9); they never echo raw fields as markup, attributes or in error messages, and show nothing at all for a value that is not a string |
+| Phase 2 sync (running screens) | **Stale saved values (security design review of #40, decision 141; accepted for Phase 1).** `running-fields.ts` compares a chip tap and a comment with its own `savedLocation` / `savedKey` / `savedComment`, which only this screen's writes update. A change from another tab today, or from the other parent's phone once sync lands, makes them stale: a tap on the place this screen last saved is skipped as "already saved" while another place is stored, and a comment equal to the stale `savedComment` is not written. Phase 2 must either refresh these saved values from the live update when no write of that field is queued from this screen (the same rule as `repaintDetails` for type, rating and settle, §6.6 "The screen shows what is stored"), or adopt the `rev`-based check that ADR 0026 option C defers to Phase 2. The same applies to the held settle value and the location keys introduced in #40 |
 | #33 solids | follows the §5.5 order (time → choices → Save → Optional) and the fit checks N-01.5 to N-01.7 |
 | #12 export | §9 notes |
 
