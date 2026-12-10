@@ -22,7 +22,7 @@ describe('F-16.5 placeKey', () => {
   test('F-16.5 case and space variants share a key', () => {
     expect(placeKey("Grandma's  HOUSE")).toBe(placeKey("grandma's house"));
     expect(placeKey('  Park\t')).toBe(placeKey('park'));
-    expect(placeKey('Pa​rk')).toBe(placeKey('PARK'));
+    expect(placeKey('Pa\u200brk')).toBe(placeKey('PARK'));
   });
 
   test('F-16.5 different names have different keys', () => {

@@ -18,7 +18,7 @@ import {
 } from '../../../src/ui/view/time-vm';
 import { CHI, MIN, NOW, NY } from '../../fixtures/builders';
 
-const norm = (s: string): string => s.replace(/[  ]/g, ' ');
+const norm = (s: string): string => s.replace(/[\u00a0\u202f]/g, ' ');
 
 describe('F-06.5 resolveTime', () => {
   test('F-06.5 the offsets are exactly 5, 15, 30 and 60 minutes', () => {

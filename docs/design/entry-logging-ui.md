@@ -924,7 +924,7 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-16.16 | V | Bad place records are skipped, not fatal: with records in `places` that fail `validatePlace` (name not a string, name `''`, name with a line break, `id` not a UUID, missing `deleted`) written through Dexie directly, `listPlaces`, `findOrAddPlace`, `placeKey` matching, `places-vm` and `resolveDefaultLocation` do not throw, ignore those records, and leave them unchanged in the table |
 | F-16.18 | V | Tie-break among usable places sharing a key (written directly): `findOrAddPlace` and `places-vm` matching pick `home` first, then the oldest `createdAt`, then the smallest id; no write |
 | F-16.19 | V | `validatePlace` and `validateEntry` (both `user` and `import` mode) reject a place/location name that is not equal to `normalizePlaceName(name)` (line break, double space, bidi control, zero-width space) with `not-normalized`, and one with no visible character with `no-visible` |
-| F-16.20 | V | The repository normalises instead of rejecting user input: `create`/`update`/`startSleep` with `location.name` "Park​  B" store "Park B" |
+| F-16.20 | V | The repository normalises instead of rejecting user input: `create`/`update`/`startSleep` with `location.name` "Park\u200b  B" store "Park B" |
 | F-16.12 | V | `entry-form-vm`: untouched form → input carries the default location shown; `new` choice → resolver calls `findOrAddPlace` once; `snapshot` → saved unchanged |
 | F-19.4 | V | `getTempLocation` / `getDefaultLocation` return the current name of a saved temp place after a rename; a removed temp place and a `placeId: null` temp return the stored snapshot |
 | F-19.5 | V | New entries (create, `startSleep`, `startBreastFeed`) get the renamed name of the temp place |
@@ -1025,7 +1025,36 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-02.6 | P | Past sleep form saves start, end, type, rating and settle minutes |
 | D-10.8 | P | TZ-02 through the UI: start a night sleep in a New York persistent context; relaunch with Chicago; clock + 2 h; Stop: duration 2 h, `startZone` New York, `endZone` Chicago |
 | D-10.9 | P | TZ-04 through the UI: night sleep 10 PM → 6 AM on 2027-03-13/14 and 2027-11-06/07 (`page.clock`): stored `end − start` = 7 h and 9 h |
+| F-15.7 | V | Decision 100, pure rule `askRatingAtStop`: a night sleep with no rating is asked once more when it is stopped; a rated night, and a nap rated or not, are not. Computed from the stored data, so it holds after the app was closed between start and stop |
+| F-15.8 | P | Decision 100 through the UI: night skipped at the start, stopped on the running screen or from the Home card (also in a new page after closing the app): the stop is saved first, then the rating group and Skip appear; tapping 4 saves 4; Skip leaves null and the question does not come back after a reload. Not asked: a night rated at the start, a nap, a night toggled to Nap |
+| F-15.9 | P | Past sleep form: the rating prompt is open for Night, only the collapsed row "Rate put-down (optional)" for Nap |
+| F-17.4 | P | Settle text "2.5", "abc", "241", "-5", "+5", "1e1", "0x10", "20 min" is refused (`aria-invalid`), the stored value is unchanged; a later valid value clears the mark and saves. Unit side: F-17.2 (digits only, 0–240) |
+| F-02.7 | V, P | Past night spanning midnight (10 PM 15 Jan → 6 AM 16 Jan, 8 h, listed on both days); past night 10 PM → 6 AM across the 2027 DST changes (7 h and 9 h) typed in the form's picker values (unit) and through the UI (D-10.9) |
+| F-02.8 | P | Only one running sleep: the chooser shows the running one (Stop, Open) instead of Nap and Night; a stale-screen conflict shows "already running" with Open it / Stop it and start new; nothing is stopped without a tap |
+| F-02.9 | P | Sleep chooser time: Now pressed, chips 5/15/30/60 min and a picker; each chip then Night starts at tap time − N; a picker time 3 h ago; a start 25 h ago says "Use Past sleep for older sleeps."; a future start says "That time is in the future." |
+| F-02.10 | P | "Change" on the running screen's "Started" edits the start of a running sleep (zone kept, still running) |
+| F-04.25 | P | Sleep beside a feed: a sleep starts while a breast feed runs and the reverse; both cards show on Home; stopping one leaves the other running |
+| F-07.12 | P | Toast Edit after a stop opens "Edit sleep": nap → night, rating, settle and a comment save to the same entry; start, end and zones stay; a dirty edit form + Back asks "Discard this entry?" |
+| F-07.13 | P | A sleep logged in Chicago and ended in New York: the edit form shows its start in its own zone (Chicago); saving a rating keeps start, end, zones, comment and createdAt; a new start typed in Chicago keeps both zones |
+| F-08.8 | P | Sleep comments: chooser (trimmed), running screen (saves on blur, no Save button), past form (whitespace only is empty) |
+| F-16.26 | P | Sleep location: a saved place chip on the chooser; the temporary default (F-19.8 entry part for sleep); on the running screen a chip saves as you go |
+| F-06.19 | P | Sleep chooser and past form with unsaved input + Back → "Discard this entry?" (running screens never ask, F-04.20) |
+| N-01.3 | P | Every control on the sleep chooser, running screen, past form and edit form ≥ 60 px tall; Nap and Night ≥ 72 px and in the lower half; the five rating buttons ≥ 60 × 60 px in one row |
+| N-01.4 | P | Dark mode scan of the sleep chooser, past form, running screen (prompt open, rating selected), Home card and edit form |
+| P-09.S14 | P | A sleep comment `<img src=x onerror=alert(1)>` is literal text; no element, no dialog |
+| D-10.11 | P | TZ-02 midnight variant through the UI: start 11:30 PM EST, relaunch in Chicago, stop 12:30 AM CST: 2 h across home midnight, zones New York → Chicago |
 | F-04.M2 | M | On the iPhone: start a night sleep, force-close 10 min, reopen: elapsed correct ±1 s (vv F-04 system case) |
+
+### #30 Hardening from the #7 reviews (Sev 3) [F-04, F-01, P-09, D-10]
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-04.23 | V | A running entry that fails `validateEntry` (bad zone, details null or a bad type, an end set while running, a non-numeric start; breast feed with non-array segments or a bad segment zone; a running bottle) is treated as not running: `startSleep` / `startBreastFeed` succeed, `listRunning` does not throw and leaves it out, and the record stays in the table unchanged (D-05). Valid running timers still count, including one running 25 h |
+| F-04.24 | P | With such a record in the store (written through the raw IndexedDB API), Home loads, the feed and sleep choosers open, and Home → Feed → Left / Home → Sleep → Night start a timer in two taps; the bad record is left as it was |
+| F-01.18 | V | The repository enforces the bottle minimum 0.5 oz / 5 ml (inclusive) in `validateEntry` (both modes), `create` and `update`: 0.49 oz, 4.99 ml → `details.amount.value/out-of-range`, nothing written; the maximum and the two-decimals rule are unchanged |
+| F-01.19 | P | Past-feed minutes accept plain digits only: "1e1", "0x10", "10.0", "+10", "1_0" show "Minutes are 1 to 120 for each side." and save nothing (also in a second row); "12" then saves |
+| P-09.S13 | V | No file under `tests/` contains a literal invisible, blank-looking or bidirectional character (zero-width, bidi controls, NBSP, narrow NBSP, line and paragraph separators, combining marks); write them as `\u` escapes. The scan checks itself |
+| D-10.1 | V | (rename only) The TZ-02 unit test names in `tests/unit/tz/tz-02.test.ts` carry D-10 like the TZ-04 ones |
 
 ### Decisions for #7
 
@@ -1060,6 +1089,42 @@ Gaps the tests left open; each is the simplest option that fits this design.
   - The running screen saves location and comment as you go (comment on blur and on leaving the screen).
   - Not built: the bottle form's optional "Add finish time (withdrawn, ADR 0023)" (§6.3); a bottle is a point in time, as the issue
     says.
+
+### Decisions for #8 and #30
+
+Gaps the tests left open; each is the simplest option that fits this design. No schema change.
+
+- **Invalid running records (#30.1).** The repository's `hasRunning` and `listRunning` count only running records that
+  pass `validateEntry` in import mode (structure only, no "not in the future" check). A damaged record is not a timer:
+  it blocks nothing, is not listed and is never rewritten. The screens add `isUsableTimer` (`timer-vm.ts`) so a route
+  to such an entry (`#/log/<kind>/<id>`) shows the edit screen path (its load-error message) instead of throwing, and
+  `buildTimerCard` copes with segments that are not an array.
+- **Second ask at Stop (decision 100).** `askRatingAtStop` is computed from the stopped entry's stored details. The ask is
+  one card (`rating-ask.ts`) in the shell under the header, with the same five buttons and Skip; it is shown after the
+  stop (and its toast) has been saved, from the running screen's Stop and from every Home or chooser timer card. A
+  rating tap saves `update(details)` and closes the card; Skip closes it. It is never stored, so it never comes back; it
+  is dropped when the app moves to any screen other than Home.
+- **Rating component.** One `rating.ts` serves the running screen, the past form, the edit form and the second ask.
+  Night with no rating and not skipped is the prompt card (question "How hard was it to put baby down?", the five
+  buttons, end labels under 1 and 5, Skip outside the group); otherwise the row "Rate put-down (optional)" opens the
+  buttons. The edit form starts with the prompt already skipped (a stopped sleep is not prompted). The prompt returns
+  on the running screen after a reload, because the skip is not stored.
+- **Settle saving.** On the running screen the text is parsed on every change; invalid text sets `aria-invalid` and
+  saves nothing; a valid value saves 600 ms after the last change, and at once on blur, on Stop and on leaving.
+  The past and edit forms keep the text and save it with the entry. `stepSettle` moves to the next multiple of 5 and
+  treats blank or unreadable text as 0.
+- **Running screen detail writes.** The screen keeps the whole `{ type, rating, settleMinutes }` and sends it with
+  every change through one queue, so a quick rating tap after a type change cannot arrive out of order.
+- **Codes and texts.** `start/too-old-sleep` reads "Use Past sleep for older sleeps." and
+  `details.settleMinutes/bad-value` reads "Enter whole minutes, 0 to 240."; neither echoes the typed text. The sleep
+  edit form labels its time field "Start" (the chooser's is "Time"; the running screen's are "Started" and "Ended").
+- **Past sleep start.** Like the past feed, the Start field stays on "Now" and the form says "Set when the sleep started."
+  until a chip or the picker sets a time.
+- **Shared running-screen fields.** Location and comment autosave moved from `log-feed-run.ts` to
+  `components/running-fields.ts`, used by both running screens.
+- **Past-feed minutes (#30.2).** Plain ASCII digits only (`/^[0-9]+$/`) before the 1 to 120 range check.
+- **Bottle minimum (#30.3).** `BOTTLE_MIN` (0.5 oz, 5 ml, inclusive) in `limits.ts`; `validateBottle` uses it
+  (data-model §5.1 updated).
 
 ---
 

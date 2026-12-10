@@ -20,8 +20,8 @@ const placeRec = (name: unknown) => ({
 const NOT_NORMALIZED: Array<[string, string]> = [
   ['a line break', 'Park\nB'],
   ['a double space', 'Park  B'],
-  ['a bidi control', 'Park‮B'],
-  ['a zero-width space', 'Park​B'],
+  ['a bidi control', 'Park\u202eB'],
+  ['a zero-width space', 'Park\u200bB'],
   ['a leading space', ' Park'],
 ];
 
@@ -39,14 +39,14 @@ describe('F-16.19 validatePlace and validateEntry reject names that are not norm
 
     test(`F-16.19 [${mode}] a name with no visible character -> no-visible (place and entry)`, () => {
       // A lone combining mark is already normalised, so only no-visible applies.
-      const mark = '́';
+      const mark = '\u0301';
       expect(validatePlace(placeRec(mark) as never, { now: NOW, mode })).toContainEqual({ field: 'name', code: 'no-visible' });
       const e = buildDiaper({ location: { placeId: null, name: mark } });
       expect(validateEntry(e, { now: NOW, mode })).toContainEqual({ field: 'location', code: 'no-visible' });
     });
 
     test(`F-16.19 [${mode}] a zero-width-only name is rejected`, () => {
-      const issues = validatePlace(placeRec('​​') as never, { now: NOW, mode });
+      const issues = validatePlace(placeRec('\u200b\u200b') as never, { now: NOW, mode });
       expect(issues.some((i) => i.field === 'name' && (i.code === 'no-visible' || i.code === 'not-normalized'))).toBe(true);
     });
 

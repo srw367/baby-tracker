@@ -20,7 +20,9 @@ interface RowState {
   text: string; // minutes as typed
 }
 
-const toRows = (rows: RowState[]): PastRow[] => rows.map((r) => ({ side: r.side, minutes: r.text.trim() === '' ? Number.NaN : Number(r.text) }));
+/** Minutes are plain ASCII digits only: "1e1", "0x10", "10.0", "+10" and "1_0" are refused (#30). */
+const PLAIN_DIGITS = /^[0-9]+$/;
+const toRows = (rows: RowState[]): PastRow[] => rows.map((r) => ({ side: r.side, minutes: PLAIN_DIGITS.test(r.text.trim()) ? Number(r.text.trim()) : Number.NaN }));
 const stepMinutes = (text: string, dir: 1 | -1): string => {
   const n = Number(text);
   const base = text.trim() === '' || !Number.isFinite(n) ? 0 : n;

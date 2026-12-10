@@ -1,24 +1,21 @@
 // The running breast feed (#7, design 5.3, 6.2, 6.5): the screen behind `#/log/feed/<id>` while the timer runs.
 // Every control saves at once, so Back leaves without asking. Elapsed and per-side times are computed on every tick
 // from the stored UTC times (F-04, D-10). Any other state of that entry (stopped, deleted, missing) shows the edit screen.
-import type { FeedEntry, LocationRef } from '../../domain/types';
-import { normalizeComment } from '../../domain/text';
+import type { FeedEntry } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
-import { createEntryFields } from '../components/entry-fields';
+import { createRunningFields } from '../components/running-fields';
 import { createFormFrame } from '../components/form-frame';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
-import { choiceFromRef, resolveLocation } from '../view/entry-form-vm';
-import type { FormState } from '../view/entry-form-vm';
 import { endIssue } from '../view/feed-vm';
 import { issueText } from '../view/issue-text';
 import { checkTime, resolveTime } from '../view/time-vm';
 import type { TimeChoice } from '../view/time-vm';
 import { buildTimerCard, sideText } from '../view/timer-vm';
 import { runningFeed } from './log-feed';
-import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+import { SAVE_FAILED } from './log-diaper';
 import { logEdit } from './log-edit';
 
 /** Dispatcher for `#/log/feed/<id>`: a running breast feed gets the running screen, anything else the edit screen. */
@@ -60,16 +57,6 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const [defaultLocation, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
 
-    const initial: FormState = {
-      time: { mode: 'now' },
-      location: { choice: choiceFromRef(entry.location), makeDefault: false },
-      comment: entry.comment,
-    };
-    let savedLocation: LocationRef = entry.location;
-    let savedComment = entry.comment;
-    let lastLocationKey = JSON.stringify(initial.location);
-    let defaultApplied = false;
-
     const frame = createFormFrame(ctx, { title: 'Breast feed · running', isDirty: () => false });
     const sideEl = h('p', { class: 'timer-side' });
     const elapsedEl = h('p', { class: 'timer-big' });
@@ -84,45 +71,9 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const ended = createTimeField(ctx, { label: 'Ended', zone: ctx.zone(), homeZone, initial: endChoice, onChange: (c) => (endChoice = c) });
 
     // ---- location and comment save as you go (design 5.3)
-    const fail = (e: unknown) => {
-      if (e instanceof ValidationError) {
-        const rest = fields.showIssues(e.issues);
-        if (rest[0]) frame.showError(issueText(rest[0]));
-      } else frame.showError(SAVE_FAILED);
-    };
-    const saveComment = async () => {
-      const c = normalizeComment(fields.state().comment);
-      if (c === savedComment) return;
-      try {
-        await ctx.entries.update(id, { comment: c });
-        savedComment = c;
-        fields.showIssues([]);
-      } catch (e) {
-        fail(e);
-      }
-    };
-    const syncLocation = async () => {
-      const st = fields.state();
-      const key = JSON.stringify(st.location);
-      if (key === lastLocationKey) return;
-      lastLocationKey = key;
-      try {
-        const loc = await resolveLocation(st.location.choice, ctx.settings);
-        if (loc.placeId !== savedLocation.placeId || loc.name !== savedLocation.name) {
-          await ctx.entries.update(id, { location: loc });
-          savedLocation = loc;
-        }
-        if (st.location.makeDefault && !defaultApplied) {
-          defaultApplied = true;
-          await applyMakeDefault(ctx, st, loc);
-        } else if (!st.location.makeDefault) defaultApplied = false;
-      } catch (e) {
-        fail(e);
-      }
-    };
-    const fields = createEntryFields(ctx, { defaultLocation, zone: ctx.zone(), homeZone, initial, showTime: false, onChange: () => void syncLocation() });
-    fields.el.addEventListener('focusout', () => void saveComment());
-    flush = () => void saveComment();
+    const running = createRunningFields(ctx, { id, location: entry.location, comment: entry.comment, defaultLocation, zone: ctx.zone(), homeZone, frame });
+    const { fields, fail } = running;
+    flush = running.flush;
 
     frame.body.append(sideEl, elapsedEl, sidesEl, startedEl, switchBtn, ended.el, overEl, stopBtn, fields.el);
     root.append(frame.el);

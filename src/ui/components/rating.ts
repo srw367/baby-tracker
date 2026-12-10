@@ -1,0 +1,77 @@
+// Put-down rating (F-15, design 6.4, decision 100): five buttons in one row, the end labels under 1 and 5.
+// Night sleep with no rating shows the prompt card (with Skip); a nap, and a night after Skip, shows one row
+// "Rate put-down (optional)" that opens the same five buttons. Text is app text only.
+import { h } from '../dom';
+import { ratingLabel, ratingView, RATINGS, tapRating } from '../view/sleep-vm';
+import type { Rating, SleepType } from '../view/sleep-vm';
+
+export interface RatingField {
+  el: HTMLElement;
+  rating(): Rating | null;
+  setType(type: SleepType | null): void;
+}
+
+export const RATING_QUESTION = 'How hard was it to put baby down?';
+
+export function createRatingField(o: {
+  type: SleepType | null; // null (past form, nothing chosen yet) behaves like a nap
+  rating: Rating | null;
+  skipped: boolean; // true where a prompt would be out of place (edit form)
+  onRate(r: Rating | null): void; // every tap, with the new value
+  onSkip?(): void;
+}): RatingField {
+  let type = o.type;
+  let rating = o.rating;
+  let skipped = o.skipped;
+  let expanded = false;
+  const el = h('div', { class: 'field rating-field' });
+
+  const group = (): HTMLElement => {
+    const buttons = RATINGS.map((n) => {
+      const b = h('button', { type: 'button', class: 'rating-btn', 'aria-pressed': String(rating === n) }, String(n));
+      b.addEventListener('click', () => {
+        rating = tapRating(rating, n);
+        o.onRate(rating);
+        render();
+      });
+      return b;
+    });
+    return h('div', { class: 'rating', role: 'group', 'aria-label': 'Put-down rating' }, ...buttons);
+  };
+  const ends = (): HTMLElement => h('div', { class: 'rating-ends' }, h('span', {}, ratingLabel(1)), h('span', {}, ratingLabel(5)));
+
+  const render = () => {
+    const view = ratingView({ type: type ?? 'nap', rating, skipped });
+    if (view === 'collapsed' && !expanded) {
+      const row = h('button', { type: 'button', class: 'btn rating-open' }, 'Rate put-down (optional)');
+      row.addEventListener('click', () => {
+        expanded = true;
+        render();
+      });
+      el.replaceChildren(row);
+      return;
+    }
+    if (view === 'prompt') {
+      const skip = h('button', { type: 'button', class: 'btn' }, 'Skip');
+      skip.addEventListener('click', () => {
+        skipped = true;
+        o.onSkip?.();
+        render();
+      });
+      el.replaceChildren(h('div', { class: 'rating-prompt' }, h('p', { class: 'field-label' }, RATING_QUESTION), group(), ends(), h('div', { class: 'row-actions' }, skip)));
+      return;
+    }
+    el.replaceChildren(group(), ends());
+  };
+  render();
+
+  return {
+    el,
+    rating: () => rating,
+    setType(t) {
+      if (t === type) return;
+      type = t;
+      render();
+    },
+  };
+}

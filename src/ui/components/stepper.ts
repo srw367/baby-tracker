@@ -15,6 +15,7 @@ export function createStepper(o: {
   initial: string;
   step(text: string, dir: 1 | -1): string;
   onChange(text: string): void;
+  onBlur?(text: string): void;
 }): Stepper {
   const input = h('input', { type: 'text', class: 'input', 'aria-label': o.label, inputmode: o.inputmode, autocomplete: 'off', enterkeyhint: 'done' });
   input.value = o.initial;
@@ -25,6 +26,7 @@ export function createStepper(o: {
 
   const change = () => o.onChange(input.value);
   input.addEventListener('input', change);
+  input.addEventListener('blur', () => o.onBlur?.(input.value));
   less.addEventListener('click', () => {
     input.value = o.step(input.value, -1);
     change();

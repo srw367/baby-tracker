@@ -53,6 +53,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-09 ~23:45 | 19% | 30% | 33% | PR #28 merged (#6, #24, #26 closed). #7 tests written (138 unit + 57 e2e new, failing); sw-engineer on #7 started (high) |
 | 2026-12-10 ~00:00 | 27% | 31% | 34% | #7 built (1269 unit, 122/122 e2e, bundle 54.2 kB), pushed 136bfb2; verifier and security review started (high) |
 | 2026-12-10 ~00:20 | 34% | 32% | 38% | #7 security PASS, verifier FAIL (flaky waits) → #29 fixed (3f8235f); ADR 0023 (PO). Re-verify started (high) |
+| 2026-12-10 ~01:10 | 51% | 35% | 44% | #7 re-verify PASS, PR #31 merged (#7, #27, #29 closed). #8 tests written (126 rows, failing); sw-engineer on #8 started (high) |
+| 2026-12-10 ~01:30 | 61% | 37% | 49% | #8 built (1464 unit, e2e 214/216: 2 test defects). PO asked for solids in Phase 1 (#33) and a layout change (#34). Test-engineer on #8 test fixes + #32 started (medium) |
 
 ## Status
 

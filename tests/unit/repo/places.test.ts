@@ -76,7 +76,7 @@ describe('F-16.8 findOrAddPlace adds a new place', () => {
   test('F-16.8 a new name adds one place with a uuid id, normalised name, dirty 1, localSeq 1, rev null', async () => {
     const h = await openHarness();
     const before = (await h.db.places.count());
-    const r = await h.settings.findOrAddPlace('  Daycare​  ');
+    const r = await h.settings.findOrAddPlace('  Daycare\u200b  ');
     expect(r.created).toBe(true);
     expect(r.place.id).toMatch(UUID_V4);
     expect(r.place).toMatchObject({ name: 'Daycare', dirty: 1, localSeq: 1, rev: null, deleted: 0, createdBy: h.deviceId });
@@ -155,7 +155,7 @@ describe('F-16.10 duplicates in addPlace and renamePlace', () => {
 });
 
 describe('F-16.21 names with no visible character are rejected by every place write', () => {
-  const ZERO = '​‍​';
+  const ZERO = '\u200b\u200d\u200b';
   test.each([
     ['findOrAddPlace', (h: Harness) => h.settings.findOrAddPlace(ZERO)],
     ['addPlace', (h: Harness) => h.settings.addPlace(ZERO)],
@@ -174,7 +174,7 @@ describe('F-16.21 names with no visible character are rejected by every place wr
 describe('F-16.22 length is measured after normalising', () => {
   test('F-16.22 80 visible chars plus 10 zero-width chars is accepted and stored as 80', async () => {
     const h = await openHarness();
-    const raw = 'a'.repeat(40) + '​'.repeat(10) + 'b'.repeat(40);
+    const raw = 'a'.repeat(40) + '\u200b'.repeat(10) + 'b'.repeat(40);
     const p = await h.settings.addPlace(raw);
     expect(p.name).toBe('a'.repeat(40) + 'b'.repeat(40));
     expect(p.name.length).toBe(80);
@@ -182,22 +182,22 @@ describe('F-16.22 length is measured after normalising', () => {
 
   test('F-16.22 81 visible chars is rejected even with zero-width padding', async () => {
     const h = await openHarness();
-    expect(await rejects(h.settings.addPlace('a'.repeat(81) + '​'))).toBeInstanceOf(ValidationError);
+    expect(await rejects(h.settings.addPlace('a'.repeat(81) + '\u200b'))).toBeInstanceOf(ValidationError);
   });
 
   test('F-16.22 findOrAddPlace and renamePlace agree with addPlace on the same input', async () => {
     const h = await openHarness();
-    const raw = 'c'.repeat(80) + '​'.repeat(10);
+    const raw = 'c'.repeat(80) + '\u200b'.repeat(10);
     const viaFind = await h.settings.findOrAddPlace(raw);
     expect(viaFind.place.name).toBe('c'.repeat(80));
     const other = await h.settings.addPlace('Other');
-    await h.settings.renamePlace(other.id, 'd'.repeat(80) + '​'.repeat(10));
+    await h.settings.renamePlace(other.id, 'd'.repeat(80) + '\u200b'.repeat(10));
     expect((await h.db.places.get(other.id))?.name).toBe('d'.repeat(80));
   });
 });
 
 describe('F-16.20 the repository normalises user input instead of rejecting it', () => {
-  const raw = 'Park​  B';
+  const raw = 'Park\u200b  B';
   test('F-16.20 create stores "Park B"', async () => {
     const h = await openHarness();
     const { entry } = await h.entries.create({ ...diaper, location: { placeId: null, name: raw } });
@@ -226,7 +226,7 @@ describe('F-16.20 the repository normalises user input instead of rejecting it',
 
   test('F-16.20 a comment with CRLF is stored with LF (normalizeComment)', async () => {
     const h = await openHarness();
-    const { entry } = await h.entries.create({ ...diaper, comment: ' one\r\ntwo‮ ' });
+    const { entry } = await h.entries.create({ ...diaper, comment: ' one\r\ntwo\u202e ' });
     expect(entry.comment).toBe('one\ntwo');
   });
 });
@@ -400,7 +400,7 @@ describe('F-19.13 tempLocation is validated on read', () => {
     ['a numeric name', { placeId: null, name: 42 }],
     ['an extra key and a bad name', { placeId: null, name: 'A\nB', extra: 1 }],
     ['an array', [{ placeId: null, name: 'A' }]],
-    ['a zero-width-only name', { placeId: null, name: '​' }],
+    ['a zero-width-only name', { placeId: null, name: '\u200b' }],
   ];
 
   test.each(BAD)('F-19.13 %s reads as Home everywhere, never throws, record unchanged', async (_l, value) => {

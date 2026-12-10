@@ -3,6 +3,7 @@
 import { MAX_INTERVAL_MS } from '../../domain/limits';
 import { durationMs } from '../../domain/time-rules';
 import type { BreastSegment, Entry, Side, UtcMs, Uuid } from '../../domain/types';
+import { validateEntry } from '../../domain/validate';
 
 export interface TimerCardVm {
   id: Uuid;
@@ -18,9 +19,16 @@ const SIDE_TEXT: Record<Side, string> = { left: 'Left', right: 'Right' };
 export const otherSide = (s: Side): Side => (s === 'left' ? 'right' : 'left');
 export const sideText = (s: Side): string => SIDE_TEXT[s];
 
+/** A running, not deleted entry that passes validateEntry (structure only). A tampered or damaged record is not a timer:
+ *  no screen draws it, so it cannot crash one (#30, F-04.23). */
+export function isUsableTimer(e: Entry | undefined): e is Entry {
+  return e !== undefined && e !== null && e.running === 1 && e.deleted === 0 && validateEntry(e, { now: 0, mode: 'import' }).length === 0;
+}
+
 /** Time on one side: closed segments plus the open one up to `now`, each clamped at 0. */
 function sideTotals(segments: BreastSegment[], now: UtcMs): { left: number; right: number } {
   const t = { left: 0, right: 0 };
+  if (!Array.isArray(segments)) return t;
   for (const s of segments) t[s.side] += Math.max(0, (s.end ?? now) - s.start);
   return t;
 }
@@ -29,7 +37,7 @@ export function buildTimerCard(e: Entry, now: UtcMs): TimerCardVm {
   const elapsedMs = Math.max(0, durationMs(e, now));
   const base = { id: e.id, elapsedMs, overLimit: elapsedMs > MAX_INTERVAL_MS };
   if (e.kind === 'feed' && e.details.method === 'breast') {
-    const segments = e.details.segments;
+    const segments = Array.isArray(e.details.segments) ? e.details.segments : [];
     const current = segments[segments.length - 1]?.side ?? 'left';
     return {
       ...base,

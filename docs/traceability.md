@@ -451,25 +451,25 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 compares the offsets AT THAT INSTANT: UTC vs London is the same in January (0 vs 0) and differs in July (0 vs +60) | passing |
 | D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 a zone that matches the home zone by name never needs a second time, even in the DST hour between zones | passing |
 | D-11 | 1 | `tests/unit/time/format.test.ts` | D-11 does not depend on the host zone: the answer is the same for the Kolkata home zone with a Kolkata entry | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 step 1: the started timer stores 02:00Z with startZone New York and is running | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 step 2: after the zone change (nothing written) the entry is unchanged and the elapsed time is exactly 1 h | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 step 3: stopping in Chicago stores end 04:00Z with endZone Chicago and keeps startZone New York | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 step 1: the started timer stores 02:00Z with startZone New York and is running | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 step 2: after the zone change (nothing written) the entry is unchanged and the elapsed time is exactly 1 h | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 step 3: stopping in Chicago stores end 04:00Z with endZone Chicago and keeps startZone New York | passing |
 | D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 the duration is exactly 2 h (7,200,000 ms), whatever the zones | passing |
 | D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 the duration is exactly 2 h when the phone stops in %s | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 start and end are shown in their own zones: 9:00 PM EST and 10:00 PM CST | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-11 on the home (Eastern) timeline: 9:00 PM to 11:00 PM; only the end also shows its local time (10:00 PM CST) | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / F-11 the entry is on home day 2027-01-14 and listByDay(2027-01-14) has it; listByDay(2027-01-15) does not | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-07 the zone change and the elapsed time survive an app restart between start and stop | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: duration is 2 h | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: splitByDay gives 30 min on 2027-01-14 and 90 min on 2027-01-15 | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: the entry is listed on both home days | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 midnight variant: start shows 11:30 PM EST, end shows 12:30 AM CST in its own zone and 1:30 AM on the Eastern timeline | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: segment zones are New York -> Chicago for left and Chicago for right; entry zones New York and Chicago | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: left 10 min, right 15 min, whole feed 25 min | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: each segment endpoint is shown in its own zone | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 breast variant: the feed is one entry, on home day 2027-01-14 only | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 point variant: it belongs to home day 2027-01-15, shows 12:30 AM on the Eastern timeline and 11:30 PM CST as its local time | passing |
-| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 point variant: listByDay(2027-01-15) has it and listByDay(2027-01-14) does not | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 start and end are shown in their own zones: 9:00 PM EST and 10:00 PM CST | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 / D-11 on the home (Eastern) timeline: 9:00 PM to 11:00 PM; only the end also shows its local time (10:00 PM CST) | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 / F-11 the entry is on home day 2027-01-14 and listByDay(2027-01-14) has it; listByDay(2027-01-15) does not | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 / D-07 the zone change and the elapsed time survive an app restart between start and stop | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 midnight variant: duration is 2 h | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 midnight variant: splitByDay gives 30 min on 2027-01-14 and 90 min on 2027-01-15 | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 midnight variant: the entry is listed on both home days | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 midnight variant: start shows 11:30 PM EST, end shows 12:30 AM CST in its own zone and 1:30 AM on the Eastern timeline | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 breast variant: segment zones are New York -> Chicago for left and Chicago for right; entry zones New York and Chicago | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 breast variant: left 10 min, right 15 min, whole feed 25 min | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 breast variant: each segment endpoint is shown in its own zone | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 breast variant: the feed is one entry, on home day 2027-01-14 only | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 point variant: it belongs to home day 2027-01-15, shows 12:30 AM on the Eastern timeline and 11:30 PM CST as its local time | passing |
+| D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 point variant: listByDay(2027-01-15) has it and listByDay(2027-01-14) does not | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 duration is N h of real elapsed time (UTC subtraction) | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the night shows 10:00 PM to 6:00 AM on the home clock, with the abbreviations switching | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 splitByDay cuts at home midnight into the hand-calculated parts, which sum to the whole night | passing |
@@ -643,6 +643,10 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 surfaces and the primary fill are at most 0.012 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no text, border, accent or danger colour exceeds 0.40 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.1 no #ffffff anywhere in the dark palette | passing |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32a #/timeline Coming soon screen shows the bottom navigation | passing (nav already shown on timeline; guards regression) |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32b #/timeline Coming soon screen has a Back control that returns Home in one tap | passing |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32a #/timeline/2027-01-15 Coming soon screen shows the bottom navigation | passing (nav already shown on timeline; guards regression) |
+| N-02 | 1 | `tests/integration/placeholder-nav.spec.ts` | N-02.32b #/timeline/2027-01-15 Coming soon screen has a Back control that returns Home in one tap | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 light: button labels are at least 3:1 | passing |
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: --text and --text-muted are at least 4.5:1 on --bg, --surface, --surface-2 | passing |
@@ -1045,3 +1049,129 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 a refused call leaves the previous default in place | passing |
 | F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 an existing saved place, a typed (null) place, place home and null are still accepted | passing |
 | F-19 | 1 | `tests/unit/repo/places.test.ts` | F-19.15 the refusal message carries no user text (P-09.S12) | passing |
+| F-15 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-15.3 %s -> %s | passing |
+| F-15 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-15.3 tapping %s on an unrated sleep selects it; tapping it again clears it to null | passing |
+| F-15 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-15.3 tapping another number changes the rating (3 -> 4, 1 -> 5) | passing |
+| F-15 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-15.4 1 is "Went down easily" and 5 is "Very hard" | passing |
+| F-15 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-15.4 %s shows its number only (no label text) | passing |
+| F-15 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-15.7 %s -> ask at stop: %s | passing |
+| F-17 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-17.2 blank and whitespace only give null (no value) | passing |
+| F-17 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-17.2 typed %j is %s minutes | passing |
+| F-17 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-17.2 typed %j (%s) is an issue on details.settleMinutes | passing |
+| F-17 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-17.2 stepper from %j, direction %s gives %j (blank + gives 5; steps of 5; clamped 0..240) | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 no start (now), 1 h ago and exactly 24 h ago are accepted | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 24 h + 1 ms ago gives one issue that reads "Use Past sleep for older sleeps." | passing |
+| F-04 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-04.16 "now" (undefined) is fine, and the -15 min chip tapped at NOW gives end = NOW - 15 min | passing |
+| F-04 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-04.16 an end before the start is end/before-start; an end equal to the start is allowed (zero-length sleep) | passing |
+| F-04 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-04.16 an end more than 24 h after the start is end/too-long; exactly 24 h is allowed | passing |
+| F-04 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-04.16 stopping "now" on a timer older than 24 h is end/too-long (the Home card sends it to the running screen instead) | passing |
+| F-04 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-04.16 an end more than 5 min ahead is end/future; exactly 5 min ahead is accepted | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 a night 8 h ago to 1 h ago is valid; so is a nap with the end left at now (undefined) | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 no type -> details.type/bad-value, shown as "Choose nap or night." | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 no start -> start/required, shown as "Set when the sleep started." | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 end before start -> end/before-start | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 end more than 24 h after the start -> end/too-long; exactly 24 h is valid | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 an end more than 5 min ahead is end/future, and a start more than 5 min ahead is start/future | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.3 a missing type and a missing start are both reported | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.6 start from the form, end "now" is the passed now, details and the normalised comment are carried | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.6 an end chosen with the -30 min chip tapped at NOW is NOW - 30 min | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.6 the input is accepted by create(): a valid, stopped sleep in the phone zone on both ends | passing |
+| F-02 | 1 | `tests/unit/ui/sleep-vm.test.ts` | F-02.7 a night 10 PM to 6 AM spanning midnight: 03:00Z to 11:00Z is 8 h, listed on 15 and 16 Jan | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/ui/sleep-vm.test.ts` | TZ-04 / D-10 spring forward: 10 PM 13 Mar to 6 AM 14 Mar is 7 h (03:00Z to 10:00Z), not the 8 h of the wall clock | passing |
+| D-10 (TZ-04) | 1 | `tests/unit/ui/sleep-vm.test.ts` | TZ-04 / D-10 fall back: 10 PM 6 Nov to 6 AM 7 Nov is 9 h (02:00Z to 11:00Z), not the 8 h of the wall clock | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a running sleep with %s: startSleep succeeds and the bad record is untouched | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a running sleep with %s: listRunning does not throw and returns only the valid timer | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 the new timer can be stopped, and then another sleep can start, with the bad record still in the table | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a running feed with %s: startBreastFeed succeeds and the bad record is untouched | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a running feed with %s: listRunning does not throw and returns only the valid timer | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 switchSide and stopTimer work on the new feed while the bad record is in the table | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a valid running sleep still blocks a new one, even with a tampered running sleep beside it | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a valid running feed still blocks a new one, even with a tampered running feed beside it | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a valid sleep running 25 h (a forgotten timer, F-04.6) still counts as running and blocks a new one | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a valid breast feed running 25 h still counts as running and blocks a new one | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a tampered running sleep does not stop a feed from starting, and a tampered feed does not stop a sleep (kinds are independent) | passing |
+| F-04 | 1 | `tests/unit/repo/tampered-running.test.ts` | F-04.23 a tampered running entry in another zone is still the same bad record after a restart (D-07, D-05) | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 %s is details.amount.value/out-of-range (user mode and import mode) | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 %s is accepted | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 the minimum is per unit: 5 oz is fine, 0.5 ml is not | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 create() of %s is a ValidationError (details.amount.value/out-of-range); the table stays empty | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 create() of %s is stored exactly as entered | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 update() of an existing bottle to %s is refused; the stored bottle is unchanged | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 update() to exactly 0.5 oz is accepted | passing |
+| F-01 | 1 | `tests/unit/repo/bottle-min.test.ts` | F-01.18 the client range message and the repository agree on the boundary: 0.5 oz passes both, 0.49 oz fails both | passing |
+| P-09 | 1 | `tests/unit/inspection/test-source-chars.test.ts` | P-09.S13 the scan finds the test files | passing |
+| P-09 | 1 | `tests/unit/inspection/test-source-chars.test.ts` | P-09.S13 the scan itself catches each kind (zero-width, bidi, NBSP, narrow NBSP, line separator, combining mark) | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.4 Home > Sleep > Night: two taps start a running night sleep (end null, running 1, location Home, comment empty) | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.4 Home > Sleep > Nap: two taps start a running nap; no put-down prompt is shown for a nap | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.17 start a night sleep, close the page, move the clock 10 min, open a new page: the Home card shows 10:00; Stop on the card (one tap) stores end and running 0 | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.17 the running screen after a reload also resumes from the stored UTC start (10:00 after 10 min) | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.17 a nap started with the -30 min chip counts from the stored start: 30:00 at the tap, 40:00 ten minutes later | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.20 Back from a running sleep screen leaves at once (it saves as you go); the timer keeps running and shows on Home | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.19 a double tap on Night starts exactly one sleep | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.16 Stop with "Ended -5 min" stores end = the tap time - 5 min | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.16 an end before the start is refused with "The end is before the start." and the timer keeps running | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.16 an Ended time in the picker is typed in the device zone and stored as UTC | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.10 Change on "Started" edits the start of a running sleep: 9:00 PM EST, startZone kept, still running | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.8 with a sleep running, the chooser shows it (Stop, Open) instead of Nap and Night | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.8 a forced conflict (a sleep already running that this screen did not know about): tapping Night shows "already running"; nothing is stopped without a tap | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.8 "Stop it and start new" stops the old sleep and starts the new one with the chosen type; only one sleep is running | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.8 "Open it" opens the sleep that is running | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.25 a sleep can start while a breast feed is running: both timers show on Home; stopping the sleep leaves the feed running | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.25 a breast feed can start while a sleep is running: the sleep keeps running | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.18 a sleep running 25 h (raw data): the Home card says "Running over 24 h", its button opens the running screen, and a stop at a picked time inside 24 h saves | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.9 chip -%s min then Night: the sleep starts at the tap time - %s min | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.9 the chooser time defaults to Now (pressed); the chips are 5, 15, 30 and 60 minutes and a picker | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.9 a picker time 3 h ago starts the sleep then; startZone is the device zone | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.9 a start 25 h ago says "Use Past sleep for older sleeps." and saves nothing | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.9 a start 10 min in the future shows "That time is in the future." and saves nothing | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.5 Nap <-> Night on the running screen updates details.type and keeps the rating and settle minutes | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.5 a night sleep prompts for the rating right after it starts: five buttons 1 to 5, labels on 1 and 5, and Skip | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.5 tapping 3 saves rating 3 in one tap; the selection shows; another number changes it; tapping the selected one clears it | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.5 Skip hides the prompt and leaves the rating null | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.6 a nap is never prompted: only the collapsed row "Rate put-down (optional)"; one tap expands it and one tap rates | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.6 the rating can be changed after the sleep is stopped, in the edit form (toast Edit): 2 -> 5; nothing else changes | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.8 skipped at the start, stopped on the running screen: the sleep is saved first, then the rating is asked; tapping 4 saves it | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.8 skipped at the start, app closed, stopped from the Home card in a new page: asked again; Skip leaves null and it is not asked a third time | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.8 a night rated at the start is not asked again at Stop | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.8 a nap that was never rated is not asked at Stop (the rating is optional for naps) | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.8 a toggle to Night with no rating is asked at Stop; a night toggled to Nap is not | passing |
+| F-17 | 1 | `tests/integration/sleep.spec.ts` | F-17.3 Settle: blank saves null; the + button from blank gives 5; typing 20 saves 20; clearing the box saves null again | passing |
+| F-17 | 1 | `tests/integration/sleep.spec.ts` | F-17.3 0 and 240 are accepted and saved as typed | passing |
+| F-17 | 1 | `tests/integration/sleep.spec.ts` | F-17.4 settle "%s" is refused (digits only, 0 to 240): the box is marked invalid and the stored value stays 20 | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.3 Past sleep: Save with no type and no start shows "Choose nap or night." and "Set when the sleep started."; nothing is saved | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.7 Past night spanning midnight: 10:00 PM 15 Jan to 6:00 AM 16 Jan saves 03:00Z to 11:00Z, rating 4, settle 20, zone New York on both ends | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.6 Past nap with the Start chip -1 h and the End left at Now: start = tap - 60 min, end = the save tap, rating and settle null | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.3 Past sleep with the end before the start is refused: "The end is before the start." | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.3 Past sleep longer than 24 h is refused: "That's over 24 hours. Check the start and end." | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.3 Past sleep that ends in the future is refused: "That time is in the future." | passing |
+| F-15 | 1 | `tests/integration/sleep.spec.ts` | F-15.9 the past form opens the rating prompt for a Night and only the collapsed row for a Nap | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.6 a double tap on Save stores exactly one past sleep | passing |
+| F-06 | 1 | `tests/integration/sleep.spec.ts` | F-06.19 a dirty past-sleep form + Back asks "Discard this entry?"; Discard saves nothing | passing |
+| F-02 | 1 | `tests/integration/sleep.spec.ts` | F-02.6 / D-10 start typed 8:00 PM CST = 02:00Z, end at Now (03:00Z): startZone and endZone are America/Chicago, 1 h | passing |
+| D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.9 TZ-04 past night 10 PM to 6 AM, %s: %s h of real time (UTC %s to %s), not 8 h | passing |
+| F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.12 the toast Edit after a stop opens the edit form; Nap to Night, rating 3, settle 10 and a comment save to the same entry; times and zones stay | passing |
+| F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.13 / D-10 a sleep logged in Chicago and ended in New York: the edit form shows its start in its own zone and saves with no data loss | passing |
+| F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.12 a stopped sleep with a dirty edit form + Back asks "Discard this entry?"; Keep editing stays | passing |
+| F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the chooser is stored trimmed on the new sleep | passing |
+| F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the running screen is saved when the field loses focus, without a Save button, and the timer keeps running | passing |
+| F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the past form is stored; whitespace only is stored as empty | passing |
+| P-09 | 1 | `tests/integration/sleep.spec.ts` | P-09.S14 a sleep comment <img src=x onerror=alert(1)> shows as literal text on the running screen; no element, no dialog | passing |
+| F-19 | 1 | `tests/integration/sleep.spec.ts` | F-19.8 a temporary default place is the default for a new sleep | passing |
+| F-16 | 1 | `tests/integration/sleep.spec.ts` | F-16.26 one tap on a saved place chip on the chooser selects it; the new sleep is saved there | passing |
+| F-16 | 1 | `tests/integration/sleep.spec.ts` | F-16.26 on the running screen a place chip saves as you go: the stored location changes and the timer keeps running | passing |
+| F-06 | 1 | `tests/integration/sleep.spec.ts` | F-06.19 a sleep chooser with a typed comment + Back asks "Discard this entry?"; Keep editing stays; Discard leaves with no sleep saved | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.U6 the nav bar and the update banner are absent on the sleep chooser, running screen and past form | passing |
+| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 every button, chip, input and textarea on the sleep chooser, running screen, past form and edit form is at least 60 px tall; Nap and Night at least 72 | failing (test navigates away from a dirty past form; see PM report) |
+| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 Nap and Night sit in the lower half of the screen (one-handed reach) | passing |
+| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 the five rating buttons are each at least 60 x 60 px and sit in one row | passing |
+| D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.8 TZ-02 through the UI: start a night sleep in New York, relaunch in Chicago, stop 2 h later: duration 2 h, startZone New York, endZone Chicago | passing |
+| D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.11 TZ-02 midnight variant through the UI: start 11:30 PM EST, relaunch in Chicago, stop 12:30 AM CST (1:30 AM EST): duration 2 h across home midnight | passing |
+| D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.8 TZ-02 on the running screen in Chicago: the start shows in its own zone (9:00 PM) and the elapsed time is 1:00:00 | passing |
+| D-10 | 1 | `tests/integration/sleep.spec.ts` | D-10.9 TZ-04 running night timer, %s: started 10 PM, stopped 6 AM: %s h of real time, shown as %s | passing |
+| N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.4 dark scan on the sleep chooser, the past form, the running screen (rating prompt open), the Home card and the edit form | failing (test navigates away from a dirty past form; see PM report) |
+| F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.24 %s: Home still loads and a new %s starts in two taps; the bad record is left untouched | passing |
+| F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.24 with a tampered running feed in the store, the feed chooser opens and shows Left and Right (no crash, no stale card) | passing |
+| F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.24 with a tampered running sleep in the store, the sleep chooser opens and shows Nap and Night; a past sleep can still be saved | passing |
+| F-01 | 1 | `tests/integration/hardening.spec.ts` | F-01.19 past feed minutes "%s" are refused ("Minutes are 1 to 120 for each side."), nothing is saved; "12" then saves | passing |
+| F-01 | 1 | `tests/integration/hardening.spec.ts` | F-01.19 a bad value in the second row is refused too, and the first row stays as typed | passing |
+| P-09 | 1 | `tests/unit/inspection/test-source-chars.test.ts` | P-09.S13 tests/%s has no literal invisible characters | passing |

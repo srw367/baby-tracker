@@ -79,7 +79,8 @@ Scope (requirement IDs in the build plan):
 - Data in IndexedDB via Dexie.js. No external network calls at runtime;
   bundle every library and font locally (P-01, P-09).
 - Log diapers (wet, dirty, both), feeds (breast left/right with times;
-  bottle with oz and breast milk/formula) and sleep (nap/night) with a
+  bottle with oz and breast milk/formula; solids per F-18, moved from Phase 3
+  by PO decision 113) and sleep (nap/night) with a
   running timer that survives the app being closed (F-04).
 - Sleep entries: put-down rating 1–5 (prompted for night, optional for naps),
   optional time to put down in minutes (F-15, F-17).
@@ -127,7 +128,7 @@ Scope (requirement IDs in the build plan):
   data stays in its own SQLite file and never goes into any of their databases
   or dashboards. Host details (ports, services) are kept out of this public
   repo; the PM keeps them in its private notes.
-- Phase 3: solids (liking, reaction, amount, mixed-with), pumping, medicine
+- Phase 3: pumping, medicine
   (Tylenol and Motrin presets), temperature (with method), outings, growth,
   settings, PIN lock.
 - Phase 4: stats and charts.

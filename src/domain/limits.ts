@@ -5,6 +5,7 @@ export const FUTURE_TOLERANCE_MS = 5 * 60_000; // user input may be at most 5 mi
 export const MAX_INTERVAL_MS = 24 * 3_600_000; // longest allowed interval
 export const COMMENT_MAX = 1000;
 export const PLACE_NAME_MAX = 80;
+export const BOTTLE_MIN = { oz: 0.5, ml: 5 } as const; // smallest bottle (matches the form)
 export const BOTTLE_MAX = { oz: 32, ml: 1000 } as const; // typo guard
 export const SETTLE_MAX_MINUTES = 240; // typo guard
 export const SEGMENTS_MAX = 20; // breast-feed side segments; typo guard

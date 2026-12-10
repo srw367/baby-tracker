@@ -6,9 +6,9 @@ one phase.
 
 | Phase | Delivers | Requirements | Exit criteria |
 | --- | --- | --- | --- |
-| 1. iPhone app, local only | Web app hosted on GitHub Pages; diapers, feeds (breast, bottle), sleep with timer; locations, comments, timeline, export | F-01 (except solids), F-02 to F-09, F-11, F-13, F-15 to F-17, F-19, S-13, D-01, D-03, D-07, D-09 to D-11, P-02, P-09, N-01 to N-04, N-07, N-09, N-10 | Phase unit and integration tests pass in CI; TZ-02 and TZ-04 pass; installed on the iPhone; export/import round trip verified on the phone; 3 days of real use |
+| 1. iPhone app, local only | Web app hosted on GitHub Pages; diapers, feeds (breast, bottle, solids), sleep with timer; locations, comments, timeline, export | F-01, F-02 to F-09, F-11, F-13, F-15 to F-19, S-13, D-01, D-03, D-07, D-09 to D-11, P-02, P-09, N-01 to N-04, N-07, N-09, N-10 | Phase unit and integration tests pass in CI; TZ-02 and TZ-04 pass; installed on the iPhone; export/import round trip verified on the phone; 3 days of real use |
 | 2. Pi and sync | FastAPI + SQLite on the Pi behind `tailscale serve`; two-phone sync; app moves from GitHub Pages to the Pi; nightly USB backup | D-02, D-04 to D-06, D-08, P-01, P-03 to P-07, N-05, N-06, N-08 | SYNC-01 to SYNC-07, TZ-01, TZ-03, TZ-05, BKP-01, BKP-02 pass on real devices; Phase 1 data imported with no loss; partner's phone installed |
-| 3. Remaining event types | Solids, pumping, medicine, temperature, outings, growth; custom types; settings; PIN lock | F-10, F-12, F-14, F-18, F-20, F-21, P-08 | Phase tests pass; each new entry screen demonstrated on both phones |
+| 3. Remaining event types | Pumping, medicine, temperature, outings, growth; custom types; settings; PIN lock (solids moved to Phase 1, decision 113) | F-10, F-12, F-14, F-20, F-21, P-08 | Phase tests pass; each new entry screen demonstrated on both phones |
 | 4. Stats | Charts, 24-hour pattern, week vs last week, home vs away, foods list, growth percentiles | S-01 to S-12, S-14 to S-17 | Stats fixtures match hand calculations; S-08 performance on both phones |
 | 5. Acceptance | 7-day home trial | UN-1 to UN-5 | All acceptance criteria met |
 

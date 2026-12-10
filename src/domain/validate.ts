@@ -4,6 +4,7 @@
 import { isValidZone } from '../time/zones';
 import {
   BOTTLE_MAX,
+  BOTTLE_MIN,
   COMMENT_MAX,
   EARLIEST_TIME_MS,
   FUTURE_TOLERANCE_MS,
@@ -214,7 +215,7 @@ function validateBottle(issues: Issue[], details: Rec): void {
     return;
   }
   const v = amount.value;
-  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > BOTTLE_MAX[unit]) {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < BOTTLE_MIN[unit] || v > BOTTLE_MAX[unit]) {
     issues.push({ field: 'details.amount.value', code: 'out-of-range' });
   } else if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-7) {
     issues.push({ field: 'details.amount.value', code: 'too-many-decimals' });

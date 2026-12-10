@@ -524,6 +524,7 @@ FUTURE_TOLERANCE_MS  = 5 * 60_000            // user input may be at most 5 min 
 MAX_INTERVAL_MS      = 24 * 3_600_000        // Q5 (resolved)
 COMMENT_MAX          = 1000
 PLACE_NAME_MAX       = 80
+BOTTLE_MIN           = { oz: 0.5, ml: 5 }    // smallest bottle, same as the form (#30)
 BOTTLE_MAX           = { oz: 32, ml: 1000 }  // typo guard; Q13 (resolved)
 SETTLE_MAX_MINUTES   = 240                   // typo guard; Q13 (resolved)
 SEGMENTS_MAX         = 20                    // breast-feed side segments; typo guard
@@ -554,7 +555,7 @@ Per-kind rules:
 | --- | --- |
 | diaper | `details.type` ∈ wet, dirty, both; `end` null; `running` 0 |
 | feed / breast | `segments` is an array of 1–`SEGMENTS_MAX` items; each `side` ∈ left, right; each segment's `start`/`end` follow the same time rules as the entry's (safe integers, ≥ `EARLIEST_TIME_MS`, not in the future in user mode, `start ≤ end`) and its zones are valid with `endZone` null iff `end` null; segments in order with no overlap (`seg[i].end ≤ seg[i+1].start`, gaps allowed); only the last segment may be open, and it is open iff `running = 1`; entry `start`/`startZone` equal the first segment's and `end`/`endZone` equal the last segment's; not running ⇒ `end` required (2.4.1) |
-| feed / bottle | `milk` ∈ breast_milk, formula; `amount.unit` ∈ oz, ml; `amount.value` finite, > 0, ≤ `BOTTLE_MAX[unit]`, at most 2 decimals; `running` 0; `end` optional |
+| feed / bottle | `milk` ∈ breast_milk, formula; `amount.unit` ∈ oz, ml; `amount.value` finite, ≥ `BOTTLE_MIN[unit]`, ≤ `BOTTLE_MAX[unit]`, at most 2 decimals; `running` 0; `end` optional |
 | sleep | `type` ∈ nap, night; `rating` null or integer 1–5; `settleMinutes` null or integer 0–240; not running ⇒ `end` required |
 | feed (any) | `details.method` ∈ breast, bottle (solids rejected in Phase 1) |
 
