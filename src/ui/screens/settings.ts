@@ -59,11 +59,16 @@ export const settings: Screen = (root, ctx) => {
     unitRow('metric', 'Metric (ml, kg, °C)'),
   );
   root.append(h('section', { 'aria-labelledby': 'units-h', class: 'data-section' }, h('h2', { id: 'units-h' }, 'Units'), unitsGroup, unitsError));
+  // Disabled until the stored value is read, so an early tap cannot be lost or undone by the read arriving (#56, F-13).
+  unitRadios.us.disabled = true;
+  unitRadios.metric.disabled = true;
   const showUnits = (u: 'us' | 'metric') => {
     unitRadios.us.checked = u === 'us';
     unitRadios.metric.checked = u === 'metric';
+    unitRadios.us.disabled = false;
+    unitRadios.metric.disabled = false;
+    unitsGroup.dataset.ready = 'true';
   };
-  showUnits('us');
   for (const u of ['us', 'metric'] as const) {
     unitRadios[u].addEventListener('change', () => {
       void (async () => {
@@ -81,7 +86,9 @@ export const settings: Screen = (root, ctx) => {
   const stopUnits = ctx.live.watch(
     () => ctx.settings.getUnits(),
     showUnits,
-    () => {},
+    () => {
+      if (unitsGroup.dataset.ready !== 'true') showUnits('us');
+    }, // the read failed: US, and the radios work (a save reports its own error)
   );
 
   // This phone's name (#11, F-09): shown on every timeline row this phone logged. Empty clears it. It is user text: an input

@@ -11,7 +11,10 @@
 }
 .btn-primary { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
 .btn-quick { width: 100%; min-height: var(--tap-quick); font-size: 1.2rem; border-color: var(--accent); }
-.quick { display: grid; gap: 12px; margin-top: 16px; }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+/* Feed and Solids share the first row; Sleep and Diaper are full width below (N-01). */
+.quick .btn-quick { min-width: 0; }
+.quick .btn-quick:nth-child(n + 3) { grid-column: 1 / -1; }
 .timers { display: grid; gap: 8px; }
 .card {
   display: flex;

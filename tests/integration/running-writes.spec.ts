@@ -233,11 +233,26 @@ test('F-04.26 running feed: Left, Switch after 10 min, Change, a Started time af
   await expect(group(page, 'Started'), 'the control stays open').toBeVisible();
   await expect(page.getByText('Please check this field.')).toHaveCount(0);
   expect(await entryOf(page, ID_FEED)).toEqual(before); // nothing written
-  await expect(undoBtn(page)).toHaveCount(0);
+  // The Started-change Undo only: the toast's "Switched to Right" Undo is a different button (N-09).
+  await expect(main(page).locator('.started-change').getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
 
   await startedChip(page, /^[-−]1 h/).click(); // 9:00 PM: before the switch, so it saves, and the message goes
   await expect.poll(() => startOf(page, 'feed')).toBe(T - HOUR);
   await expect(page.getByText(AFTER_FIRST_SWITCH)).toHaveCount(0);
+});
+
+test('N-09.26 running feed screen: Switch shows "Switched to Right" with an Undo; Undo puts the feed back on Left', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedBreast(page, { id: ID_FEED, start: T - 30 * MIN, side: 'left' });
+  await goTo(page, route('feed'));
+  await btn(page, /^Switch to Right/).click();
+  await expect(toast(page)).toContainText('Switched to Right');
+  await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(2);
+  await toast(page).getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(toast(page)).not.toContainText('Switched to Right');
+  await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(1);
+  expect(segsOf(await entryOf(page, ID_FEED))[0]!.side).toBe('left');
 });
 
 test('F-04.26 a picker time after the first switch is refused with the same message and nothing is written', async ({ page, context, baseURL }) => {

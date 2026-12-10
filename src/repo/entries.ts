@@ -518,6 +518,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           throw new ConflictError('Only a running breast feed can switch sides');
         }
         const segs = rec.details.segments;
+        if (!Array.isArray(segs)) throw new ConflictError('The feed segments are damaged');
         const open = segs[segs.length - 1];
         if (!open || open.end !== null) throw new ConflictError('The feed has no open segment');
         const other = open.side === 'left' ? 'right' : 'left';
@@ -545,7 +546,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         next.running = 0;
         next.updatedAt = t;
         if (rec.kind === 'feed' && isBreastDetails(rec.details)) {
-          const segs = rec.details.segments as BreastSegment[];
+          const segs = rec.details.segments as BreastSegment[] | null;
+          if (!Array.isArray(segs)) throw new ConflictError('The feed segments are damaged');
           const last = segs[segs.length - 1];
           if (last && last.end === null) {
             next.details = { method: 'breast', segments: [...segs.slice(0, -1), { ...last, end: when, endZone: z }] };

@@ -507,3 +507,28 @@ test('P-09.S12 a sentinel place and comment never appear in a console message or
   expect(seen.filter((t) => t.toLowerCase().includes('zzsentinel'))).toEqual([]);
   expect(await page.locator('main [role="alert"], main .field-error').allTextContents()).not.toContain('ZZSENTINEL');
 });
+
+test('N-01.11 Home quick log: Feed and Solids share the first row (Feed left), Sleep then Diaper are full width below, at 390 px and at 320 px with no wrapped label or overflow', async ({ page, baseURL }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, baseURL);
+    const q = page.getByRole('region', { name: 'Quick log' });
+    const box = async (name: string) => (await q.getByRole('button', { name, exact: true }).boundingBox())!;
+    const [feed, solids, sleep, diaper, grid] = [await box('Feed'), await box('Solids'), await box('Sleep'), await box('Diaper'), (await q.boundingBox())!];
+    expect(Math.abs(feed.y - solids.y), `top ${width}`).toBeLessThan(1);
+    expect(feed.x).toBeLessThan(solids.x);
+    expect(Math.abs(feed.width - solids.width)).toBeLessThan(2);
+    expect(feed.width).toBeLessThan(grid.width * 0.55);
+    expect(sleep.y).toBeGreaterThan(feed.y + feed.height - 1);
+    expect(diaper.y).toBeGreaterThan(sleep.y + sleep.height - 1);
+    for (const b of [sleep, diaper]) expect(b.width).toBeGreaterThan(grid.width - 2);
+    for (const b of [feed, solids, sleep, diaper]) {
+      expect(b.height).toBeGreaterThanOrEqual(72);
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(width);
+    }
+    const wraps = await q.getByRole('button').evaluateAll((els) => els.some((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight));
+    expect(wraps).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});

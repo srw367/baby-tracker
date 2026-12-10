@@ -4,9 +4,9 @@ import { buildRunningSleep, NOW, S0, HOUR, NY } from '../../fixtures/builders';
 
 // buildHomeVm's exact shape is not in the design; these tests fix a minimal one (see report).
 describe('N-04.5 / F-04 home view model', () => {
-  it('N-04.5 empty state: four quick-log buttons in Feed, Sleep, Diaper, Solids order and no timers', () => {
+  it('N-04.5 empty state: four quick-log buttons in Feed, Solids, Sleep, Diaper order and no timers', () => {
     const vm = buildHomeVm({ now: NOW, homeZone: NY, running: [] });
-    expect(vm.quick.map((q: { kind: string }) => q.kind)).toEqual(['feed', 'sleep', 'diaper', 'solids']);
+    expect(vm.quick.map((q: { kind: string }) => q.kind)).toEqual(['feed', 'solids', 'sleep', 'diaper']);
     expect(vm.timers).toEqual([]);
   });
   it('F-04 a running sleep started 1 h before now shows 3,600,000 ms elapsed', () => {

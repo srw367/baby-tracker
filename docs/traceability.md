@@ -2225,3 +2225,10 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.8 entries from two named phones and one unnamed phone show Parent A, Parent B and Other phone | passing |
 | F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.9 Settings: set "This phone's name" and this phone rows show it; saving it empty goes back to "This phone" | passing |
 | D-11 | 1 | `tests/integration/timeline.spec.ts` | D-11.14 an entry logged at 11:30 PM CST is on the next Eastern day, with its local time | passing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.14 the Units radios are off until the stored value is read; then the group is ready, enabled, and shows the stored Metric | passing (#56) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.41 a diaper, a bottle, a breast feed, a sleep and a solids entry: export JSON, import that file on a fresh phone, the counts and kinds match | passing (#56) |
+| N-09 | 1 | `tests/integration/running-writes.spec.ts` | N-09.26 running feed screen: Switch shows "Switched to Right" with an Undo; Undo puts the feed back on Left | passing (#58) |
+| N-09 | 1 | `tests/integration/units.spec.ts` | N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo | passing (#58) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer and switchSide on {method:"breast", segments: null / "x" / {}}: ConflictError or ValidationError, nothing written | passing (#58) |
+| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.11 Home quick log: Feed and Solids share the first row, Sleep then Diaper full width below, at 390 and 320 px | passing |
+| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: four quick-log buttons in Feed, Solids, Sleep, Diaper order (order changed by PO, #56/#58 task) | passing |
