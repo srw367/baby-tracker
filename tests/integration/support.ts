@@ -204,6 +204,8 @@ export async function openComment(page: Page) {
 
 export type Step =
   | { act: 'click'; el: Locator }
+  /** `el.blur()`: the field loses focus, as a tap elsewhere does (fires blur/focusout). */
+  | { act: 'blur'; el: Locator }
   /** Sets the value and dispatches `input`, as typing does. `focus` (default true) focuses the field first. */
   | { act: 'type'; el: Locator; value: string; focus?: boolean }
   /** window `pagehide` (the page is going away). */
@@ -253,6 +255,7 @@ export async function inOneTask(
       spec.forEach((s, i) => {
         const el = handles[i] as HTMLElement | null;
         if (s.act === 'click') el!.click();
+        else if (s.act === 'blur') el!.blur();
         else if (s.act === 'type') {
           const input = el as HTMLInputElement | HTMLTextAreaElement;
           if (s.focus) input.focus();
@@ -381,26 +384,81 @@ export const SAVE_FAILED = "Couldn't save. Your entry is still here; try again."
 export const saveFailedAlert = (page: Page) => page.getByRole('alert').filter({ hasText: SAVE_FAILED });
 
 /**
- * The next `n` writes to the `entries` store are refused by the browser (a rejected `put`, as a full disk or a closed
- * connection would do), then writes work again. Install it right before the action under test: any raw write made by the
- * tests in this page (seed, patchRaw, deleteRaw, inOneTask's raw step) uses the same `put` and would use the failure up.
+ * The next `n` writes to `store` are refused by the browser (a rejected `put`, as a full disk or a closed connection would
+ * do), then writes work again. Install it right before the action under test: any raw write made by the tests in this page
+ * (seed, patchRaw, deleteRaw, inOneTask's raw step) uses the same `put` and would use the failure up. One counter per store.
  */
-export async function failNextEntryWrites(page: Page, n = 1) {
-  await page.evaluate((count) => {
-    const w = window as unknown as { __failPuts?: number; __failPutsInstalled?: boolean };
-    if (!w.__failPutsInstalled) {
-      w.__failPutsInstalled = true;
-      const orig = IDBObjectStore.prototype.put;
-      IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
-        if (this.name === 'entries' && (w.__failPuts ?? 0) > 0) {
-          w.__failPuts = (w.__failPuts ?? 0) - 1;
-          throw new DOMException('injected write failure', 'DataError');
-        }
-        return orig.apply(this, args);
-      };
-    }
-    w.__failPuts = count;
-  }, n);
+export async function failNextWrites(page: Page, store: string, n = 1) {
+  await page.evaluate(
+    ([name, count]) => {
+      const w = window as unknown as { __failPutsBy?: Record<string, number>; __failPutsInstalled?: boolean };
+      w.__failPutsBy ??= {};
+      if (!w.__failPutsInstalled) {
+        w.__failPutsInstalled = true;
+        const orig = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+          const by = w.__failPutsBy!;
+          if ((by[this.name] ?? 0) > 0) {
+            by[this.name] = (by[this.name] ?? 0) - 1;
+            throw new DOMException('injected write failure', 'DataError');
+          }
+          return orig.apply(this, args);
+        };
+      }
+      w.__failPutsBy[name as string] = count as number;
+    },
+    [store, n] as [string, number],
+  );
+}
+/** The next `n` writes to the `entries` store are refused (see failNextWrites). */
+export const failNextEntryWrites = (page: Page, n = 1) => failNextWrites(page, 'entries', n);
+/** The next `n` writes to the `sharedSettings` store (the temporary default place, the home zone) are refused. */
+export const failNextSettingWrites = (page: Page, n = 1) => failNextWrites(page, 'sharedSettings', n);
+/** How many injected failures of `store` have not been used yet (0 = every one was consumed by a write attempt). */
+export const injectedLeft = (page: Page, store = 'entries') =>
+  page.evaluate((name) => (window as unknown as { __failPutsBy?: Record<string, number> }).__failPutsBy?.[name] ?? 0, store);
+
+/**
+ * Logs every SUCCESSFUL `put` on the `entries` store of this page (a refused or injected-failure put is not logged), as a
+ * full copy of the stored value, in the order the browser accepted them. Read it with entryPutLog and turn it into short
+ * texts with describePuts. Install it after the seed and before the action under test.
+ */
+export async function startEntryPutLog(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __putLog?: unknown[]; __putLogInstalled?: boolean };
+    w.__putLog = [];
+    if (w.__putLogInstalled) return;
+    w.__putLogInstalled = true;
+    const orig = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+      const r = orig.apply(this, args); // an injected failure throws here, before anything is logged
+      if (this.name === 'entries') w.__putLog!.push(JSON.parse(JSON.stringify(args[0])));
+      return r;
+    };
+  });
+}
+export const entryPutLog = (page: Page) => page.evaluate(() => (window as unknown as { __putLog?: Stored[] }).__putLog ?? []);
+/**
+ * One short text per logged put, naming what that put changed against the one before it (the first against `from`):
+ * `loc:Daycare`, `comment:x`, `stop`, `start:<ms>`, `type:nap`, `rating:4`, `settleMinutes:20`; joined with `+` when a put
+ * changed several things, `noop` when nothing visible changed.
+ */
+export function describePuts(log: Stored[], from: Stored): string[] {
+  const out: string[] = [];
+  let prev = from;
+  for (const e of log) {
+    const d: string[] = [];
+    if (e.location.name !== prev.location.name) d.push(`loc:${e.location.name}`);
+    if (e.comment !== prev.comment) d.push(`comment:${e.comment}`);
+    if (e.running !== prev.running) d.push('stop');
+    if (e.start !== prev.start) d.push(`start:${e.start}`);
+    const pd = prev.details as Record<string, unknown>;
+    const ed = e.details as Record<string, unknown>;
+    for (const k of ['type', 'rating', 'settleMinutes']) if (ed[k] !== pd[k]) d.push(`${k}:${String(ed[k])}`);
+    out.push(d.join('+') || 'noop');
+    prev = e;
+  }
+  return out;
 }
 
 /**
