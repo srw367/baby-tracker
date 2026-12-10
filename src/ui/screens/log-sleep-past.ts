@@ -8,6 +8,7 @@ import { createRatingField } from '../components/rating';
 import { createStepper } from '../components/stepper';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
+import { offerUndo } from '../undo';
 import { h } from '../dom';
 import { checkCommon, resolveLocation } from '../view/entry-form-vm';
 import { issueText } from '../view/issue-text';
@@ -153,7 +154,7 @@ export const logSleepPast: Screen = (root, ctx) => {
           }
           show([]);
           const loc = await resolveLocation(state.location.choice, ctx.settings);
-          const { entry } = await ctx.entries.create(
+          const { entry, undo } = await ctx.entries.create(
             buildPastSleepInput({ type: type as SleepType, rating, settleMinutes: settleMinutes }, state, endChoice, now, loc),
           );
           saved = true;
@@ -164,7 +165,7 @@ export const logSleepPast: Screen = (root, ctx) => {
           } catch {
             note = ". Couldn't set the default place.";
           }
-          ctx.toast.show({
+          offerUndo(ctx, { entry, undo }, {
             parts: [`Sleep logged · ${formatClock(entry.start, ctx.zone())}${note}`],
             action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id: entry.id }) },
           });

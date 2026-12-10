@@ -7,11 +7,13 @@
 // sleep details are patched one field at a time (updateSleepDetails merges inside the repository transaction); the screen
 // repaints from the stored entry; Stop is queued last and only stops when its own flush succeeded.
 import type { Entry, SleepEntry } from '../../domain/types';
+import type { WriteResult } from '../../repo/entries';
 import { createFormFrame } from '../components/form-frame';
 import { createRatingField } from '../components/rating';
 import { createRunningFields } from '../components/running-fields';
 import type { FlushMode } from '../components/running-fields';
 import { createRunningWrites } from '../components/running-writes';
+import { createRunningDelete } from '../components/running-delete';
 import type { Settled, WriteOutcome } from '../components/running-writes';
 import { createStepper } from '../components/stepper';
 import { createStartedChange } from '../components/started-change';
@@ -19,6 +21,7 @@ import { ValidationError } from '../../repo/errors';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
+import { offerUndo } from '../undo';
 import { issueText } from '../view/issue-text';
 import { askRatingAtStop, checkSleepEnd, parseSettle, stepSettle, toRating } from '../view/sleep-vm';
 import type { Rating, SleepType } from '../view/sleep-vm';
@@ -324,7 +327,8 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       ended.el,
       overEl,
       stopBtn,
-      fields.optionalEl,
+      createRunningDelete(ctx, { id, deleted: 'Sleep deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el,
+      fields.optionalEl, // Delete sits above the Optional group: Comment stays the last field on the screen (N-01.5)
     );
     root.append(frame.el);
 
@@ -383,7 +387,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
             ended.showError(issueText(issues[0]!));
             return REFUSED;
           }
-          return (await ctx.entries.stopTimer(id, at)).entry;
+          return ctx.entries.stopTimer(id, at);
         },
         {
           onValidation: (e) => {
@@ -399,17 +403,18 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
           stopBtn.disabled = false;
           return;
         }
-        const done = o.value as Entry;
+        const stopped = o.value as WriteResult;
+        const done: Entry = stopped.entry;
         leaving = true;
         writes.queue.close(); // only after a successful stop
         frame.release();
         const length = (done.end ?? done.start) - done.start;
-        ctx.toast.show({
+        offerUndo(ctx, stopped, {
           parts: [`${done.kind === 'sleep' && done.details.type === 'night' ? 'Night sleep' : 'Nap'} stopped · ${formatElapsed(length)}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id }) },
         });
         // Decision 100: the stop is saved; a night with no rating is asked once more.
-        if (done.kind === 'sleep' && askRatingAtStop({ type: done.details.type, rating: toRating(done.details.rating) })) ctx.askRating(id);
+        if (done.kind === 'sleep' && askRatingAtStop({ type: done.details.type, rating: toRating(done.details.rating) })) ctx.askRating(id, stopped.undo);
         ctx.nav.go({ name: 'home' });
       });
     });

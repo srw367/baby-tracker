@@ -3,6 +3,7 @@
 // saves it, Skip leaves null; either way the question is gone and never comes back. Leaving Home for another screen
 // also drops it (the edit form has the rating).
 import type { Uuid } from '../../domain/types';
+import type { UndoToken } from '../../repo/entries';
 import { ConflictError, NotFoundError } from '../../repo/errors';
 import type { AppContext } from '../context';
 import { h } from '../dom';
@@ -10,7 +11,8 @@ import { createRatingField } from './rating';
 
 export interface RatingAsk {
   el: HTMLElement;
-  ask(id: Uuid): void;
+  /** `joinUndo`: the token of the stop that caused the ask, so one Undo reverts the stop and the rating (ADR 0028). */
+  ask(id: Uuid, joinUndo?: UndoToken): void;
   dismiss(): void;
 }
 
@@ -29,7 +31,7 @@ export function createRatingAsk(ctx: Pick<AppContext, 'entries' | 'toast'>): Rat
   return {
     el,
     dismiss,
-    ask(id) {
+    ask(id, joinUndo) {
       dismiss();
       const mine = token;
       let inFlight = false;
@@ -48,7 +50,8 @@ export function createRatingAsk(ctx: Pick<AppContext, 'entries' | 'toast'>): Rat
           error.hidden = true;
           void (async () => {
             try {
-              await ctx.entries.updateSleepDetails(id, { rating: r });
+              if (joinUndo) await ctx.entries.updateSleepDetails(id, { rating: r }, { joinUndo });
+              else await ctx.entries.updateSleepDetails(id, { rating: r });
               if (mine === token) dismiss();
             } catch (e) {
               if (e instanceof NotFoundError || e instanceof ConflictError) {

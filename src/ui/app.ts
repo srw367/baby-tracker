@@ -11,11 +11,11 @@ import { formatRoute, parseRoute } from './router';
 import { home } from './screens/home';
 import { importScreen } from './screens/import';
 import { log } from './screens/log';
-import { placeholder } from './screens/placeholder';
 import { settings } from './screens/settings';
+import { timeline } from './screens/timeline';
 import { clearTempDefault } from './temp-default';
 
-const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log, settings, import: importScreen };
+const SCREENS: Record<Route['name'], Screen> = { home, timeline, log, settings, import: importScreen };
 
 export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
@@ -25,6 +25,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   const main = h('main', { class: 'screen' });
 
   let current: Route = parseRoute(location.hash);
+  let previous: Route | null = null; // the route shown before `current` (#11: edit screens return to the timeline)
   let temp: LocationRef | null = null;
   let unmount: (() => void) | undefined;
   let shownHash = location.hash;
@@ -33,13 +34,14 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   const full: AppContext = {
     ...ctx,
     toast,
-    askRating: (id) => rateAsk.ask(id),
+    askRating: (id, join) => rateAsk.ask(id, join),
     nav: {
       go: (r) => {
         location.hash = formatRoute(r);
       },
       back: () => history.back(),
       current: () => current,
+      previous: () => previous,
     },
   };
 
@@ -64,7 +66,9 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   const mount = () => {
     unmount?.();
     clear(main);
+    const shown = current;
     current = parseRoute(location.hash);
+    if (unmount !== undefined) previous = shown; // the first mount has no earlier screen
     if (current.name !== 'home') rateAsk.dismiss();
     nav.update(current);
     syncBanner();

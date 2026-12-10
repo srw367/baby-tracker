@@ -3,9 +3,9 @@
 // updatedAt = now(), dirty = 1 and localSeq + 1 (ADR 0009), never touches `rev`,
 // and never removes a record (D-05).
 //
-// listByDay is a read (design 4.2): it takes the home zone from the caller and
-// writes nothing. Not built here (later issue): undoLast (#11). The write results
-// already carry the UndoToken it will use.
+// listByDay and listTimelineDay are reads (design 4.2, timeline.md 3.2): they take the home zone from the
+// caller and write nothing. undoLast(token) (#11, ADR 0028) undoes only the write the token names: the slot
+// lives in memory, is set inside the write transaction, and is checked against the stored localSeq.
 import { pickRecentFoods } from '../domain/foods';
 import { cleanDetails, own } from '../domain/rebuild';
 import { normalizeComment as normalizeCommentText, normalizeFoodName, normalizePlaceName } from '../domain/text';
@@ -26,10 +26,10 @@ import type {
   UtcMs,
   Uuid,
 } from '../domain/types';
-import { MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
+import { EARLIEST_TIME_MS, LATEST_TIME_MS, MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
 import { effectiveEnd, overlapsDay } from '../domain/time-rules';
 import { validateEntry } from '../domain/validate';
-import { dayBounds } from '../time/days';
+import { dayBounds, dayKeyOf } from '../time/days';
 import type { Issue } from '../domain/validate';
 import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
@@ -79,14 +79,32 @@ export interface WriteResult {
   undo: UndoToken;
 }
 
+/** A stored record the timeline could not read as an entry (D-05, P-09). Never trusted; shown as text only. */
+export interface DamagedRecord {
+  id: IDBValidKey; // primary key as stored; shown nowhere; passed back to softDelete / stopTimer
+  raw: Readonly<Record<string, unknown>>; // synced fields as stored
+  usableStart: UtcMs | null; // a safe integer inside the time bounds, else null
+}
+export interface TimelineDayData {
+  entries: Entry[];
+  damaged: DamagedRecord[];
+  moreDamaged: boolean; // true when the list was cut at DAMAGED_CAP
+}
+export const DAMAGED_CAP = 20;
+
 export interface EntryRepository {
   create(input: NewEntryInput): Promise<WriteResult>;
-  /** `opts.ifStart` makes the write compare-and-set on the stored start (#35, ADR 0026). */
-  update(id: Uuid, patch: EntryPatch, opts?: { ifStart?: UtcMs }): Promise<WriteResult>;
+  /**
+   * `opts.ifStart` makes the write compare-and-set on the stored start (#35, ADR 0026).
+   * `opts.joinUndo`: when it is the token of the last write to this entry (and nothing changed since), the write
+   * keeps that token, so one Undo reverts both writes (#11, ADR 0028).
+   */
+  update(id: Uuid, patch: EntryPatch, opts?: { ifStart?: UtcMs; joinUndo?: UndoToken }): Promise<WriteResult>;
   /** Patches only the given sleep detail fields, merged with the stored details inside the transaction (#35). */
   updateSleepDetails(
     id: Uuid,
     part: Partial<{ type: SleepEntry['details']['type']; rating: SleepEntry['details']['rating']; settleMinutes: number | null }>,
+    opts?: { joinUndo?: UndoToken },
   ): Promise<WriteResult>;
   softDelete(id: Uuid): Promise<WriteResult>;
   restore(id: Uuid): Promise<WriteResult>;
@@ -97,6 +115,15 @@ export interface EntryRepository {
 
   get(id: Uuid, opts?: { includeDeleted?: boolean }): Promise<Entry | undefined>;
   listByDay(day: DayKey, homeZone: IanaZone): Promise<Entry[]>;
+  /** The timeline's day: readable entries (as listByDay) and damaged records (F-11, D-05). */
+  listTimelineDay(day: DayKey, homeZone: IanaZone): Promise<TimelineDayData>;
+  /**
+   * Undoes the write the token names, or refuses (ADR 0028). null = nothing to undo. Throws ConflictError with reason
+   * 'undo-stale' (a newer write holds the slot), 'undo-changed' (the entry changed since) or 'timer-running'.
+   */
+  undoLast(token: UndoToken): Promise<WriteResult | null>;
+  /** Empties the undo slot (after an import, and by Phase 2 after a sync pull). */
+  forgetUndo(): void;
   latestByKind(kind: EntryKind): Promise<Entry | undefined>;
   /** The newest non-deleted bottle (design 6.3), for "Repeat last bottle" and the prefill. */
   latestBottle(): Promise<FeedEntry | undefined>;
@@ -188,9 +215,24 @@ function mirrorSegments(entry: Rec, segments: BreastSegment[]): void {
 
 const isBreastDetails = (d: unknown): d is { method: 'breast'; segments: unknown } => isRec(d) && d.method === 'breast';
 
+/** A start that is a safe integer inside the time bounds, else null (timeline.md 3.1). */
+function usableStartOf(v: unknown): UtcMs | null {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= EARLIEST_TIME_MS && v <= LATEST_TIME_MS ? v : null;
+}
+
+const idText = (id: unknown): string => (typeof id === 'string' ? id : String(id));
+
+/** The undo slot: the token of the last write and the record's localSeq right after it (ADR 0028). */
+interface UndoSlot {
+  token: UndoToken;
+  afterSeq: number;
+}
+
 // ---- Repository -------------------------------------------------------------
 
 export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
+  let slot: UndoSlot | null = null;
+
   /** Runs `fn` in one rw transaction over everything a write may read or write. */
   const tx = <T>(fn: () => Promise<T>): Promise<T> =>
     db.transaction('rw', db.entries, db.places, db.sharedSettings, fn);
@@ -218,14 +260,29 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     return (await validRunning()).some((r) => r.kind === kind && r.id !== exceptId);
   }
 
-  /** Saves `next` (already validated) as the next local write of `rec`. */
-  async function commit(rec: EntryRecord | null, next: Entry): Promise<WriteResult> {
-    const stored: EntryRecord = { ...next, dirty: 1, localSeq: (rec?.localSeq ?? 0) + 1 };
+  /**
+   * Saves `next` (already validated) as the next local write of `rec`, and sets the undo slot inside the same transaction.
+   * `join`: the token of the previous write of the same action; kept when it still owns the slot (ADR 0028).
+   */
+  async function commit(rec: EntryRecord | null, next: Entry, join?: UndoToken): Promise<WriteResult> {
+    const seq = (rec?.localSeq ?? 0) + 1;
+    const stored: EntryRecord = { ...next, dirty: 1, localSeq: seq };
     // Brand-new records use add so a repeated id fails loudly (D-03, D-05).
     if (rec) await db.entries.put(stored);
     else await db.entries.add(stored);
-    return { entry: next, undo: { id: next.id, before: rec ? toEntry(rec) : null } };
+    const joined =
+      join !== undefined && rec !== null && slot !== null && slot.token === join && join.id === next.id && rec.localSeq === slot.afterSeq;
+    const undo: UndoToken = joined ? slot!.token : { id: next.id, before: rec ? toEntry(rec) : null };
+    slot = { token: undo, afterSeq: seq };
+    return { entry: next, undo };
   }
+
+  /** Does a valid running timer of this kind exist (another entry than `exceptId`)? */
+  const refuseSecondTimer = async (next: Entry): Promise<void> => {
+    if (next.running === 1 && (await hasRunning(next.kind, next.id))) {
+      throw new ConflictError(`A ${next.kind} timer is already running`, 'timer-running');
+    }
+  };
 
   /** Fields every new entry gets (design 6.2 "create"). */
   function fresh(t: UtcMs, kind: EntryKind, location: unknown, comment: unknown): Rec {
@@ -381,11 +438,11 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
 
         next.updatedAt = t;
         checkValid(next as unknown as Entry, t);
-        return commit(rec, next as unknown as Entry);
+        return commit(rec, next as unknown as Entry, isRec(opts) ? opts.joinUndo : undefined);
       });
     },
 
-    async updateSleepDetails(id, part) {
+    async updateSleepDetails(id, part, opts) {
       const t = deps.now();
       return tx(async () => {
         if (!isRec(part)) fail('details', 'not-object');
@@ -408,7 +465,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         next.details = cleanDetails('sleep', { ...stored, ...picked });
         next.updatedAt = t;
         checkValid(next as unknown as Entry, t);
-        return commit(rec, next as unknown as Entry);
+        return commit(rec, next as unknown as Entry, isRec(opts) ? opts.joinUndo : undefined);
       });
     },
 
@@ -457,7 +514,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       const when = at ?? t;
       return tx(async () => {
         const rec = await load(id);
-        if (rec.deleted === 1 || rec.running !== 1 || rec.kind !== 'feed' || rec.details.method !== 'breast') {
+        if (rec.deleted === 1 || rec.running !== 1 || rec.kind !== 'feed' || !isBreastDetails(rec.details)) {
           throw new ConflictError('Only a running breast feed can switch sides');
         }
         const segs = rec.details.segments;
@@ -487,8 +544,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         next.endZone = z;
         next.running = 0;
         next.updatedAt = t;
-        if (rec.kind === 'feed' && rec.details.method === 'breast') {
-          const segs = rec.details.segments;
+        if (rec.kind === 'feed' && isBreastDetails(rec.details)) {
+          const segs = rec.details.segments as BreastSegment[];
           const last = segs[segs.length - 1];
           if (last && last.end === null) {
             next.details = { method: 'breast', segments: [...segs.slice(0, -1), { ...last, end: when, endZone: z }] };
@@ -521,7 +578,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .where('[kind+start]')
         .between(['feed', -Infinity], ['feed', Infinity], true, true)
         .reverse()
-        .filter((r) => r.deleted === 0 && r.kind === 'feed' && r.details.method === 'bottle')
+        .filter((r) => r.deleted === 0 && r.kind === 'feed' && isRec(r.details) && r.details.method === 'bottle')
         .first();
       return rec ? (toEntry(rec) as FeedEntry) : undefined;
     },
@@ -551,6 +608,107 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .filter((r) => r.deleted === 0 && overlapsDay(r, b, now))
         .sort((a, c) => a.start - c.start || a.createdAt - c.createdAt || (a.id < c.id ? -1 : a.id > c.id ? 1 : 0))
         .map(toEntry);
+    },
+
+    async listTimelineDay(day, homeZone) {
+      const now = deps.now();
+      const b = dayBounds(day, homeZone);
+      const isToday = dayKeyOf(now, homeZone) === day;
+      const [inRange, running] = await Promise.all([
+        db.entries.where('start').between(b.start - MAX_INTERVAL_MS, b.end, true, false).toArray(),
+        db.entries.where('running').equals(1).toArray(),
+      ]);
+      const byId = new Map<unknown, EntryRecord>();
+      for (const r of [...inRange, ...running]) byId.set(r.id, r);
+
+      const entries: Entry[] = [];
+      const damaged = new Map<unknown, DamagedRecord>();
+      const addDamaged = (r: EntryRecord): void => {
+        const raw = r as unknown as Rec;
+        damaged.set(r.id, { id: r.id, raw, usableStart: usableStartOf(raw.start) });
+      };
+      for (const r of byId.values()) {
+        if ((r.deleted as unknown) === 1) continue; // only deleted === 1 is a tombstone
+        let clean = false;
+        try {
+          clean = validateEntry(toEntry(r), { now, mode: 'import' }).length === 0;
+        } catch {
+          clean = false;
+        }
+        if (clean) {
+          if (overlapsDay(r, b, now)) entries.push(toEntry(r));
+          continue;
+        }
+        const raw = r as unknown as Rec;
+        const us = usableStartOf(raw.start);
+        const startsToday = typeof raw.start === 'number' && raw.start >= b.start && raw.start < b.end; // also a non-integer start
+        if ((us !== null && us >= b.start && us < b.end) || startsToday || (raw.running === 1 && isToday)) addDamaged(r);
+      }
+
+      let more = false;
+      if (isToday) {
+        // Records with no usable start. Index range reads first; a table scan only when an unindexed record exists.
+        const cap = DAMAGED_CAP + 1;
+        const live = (r: EntryRecord): boolean => (r.deleted as unknown) !== 1;
+        const found = await Promise.all([
+          db.entries.where('start').above(Infinity).filter(live).limit(cap).toArray(),
+          db.entries.where('start').below(EARLIEST_TIME_MS).filter(live).limit(cap).toArray(),
+          db.entries.where('start').above(LATEST_TIME_MS).filter(live).limit(cap).toArray(),
+        ]);
+        for (const r of found.flat()) addDamaged(r);
+        const [total, indexed] = await Promise.all([db.entries.count(), db.entries.orderBy('start').count()]);
+        if (total !== indexed) {
+          const scanned = await db.entries
+            .filter((r) => live(r) && usableStartOf((r as unknown as Rec).start) === null)
+            .limit(cap)
+            .toArray();
+          for (const r of scanned) addDamaged(r);
+        }
+      }
+
+      const list = [...damaged.values()].sort(
+        (a, c) =>
+          (a.usableStart ?? Infinity) - (c.usableStart ?? Infinity) || (idText(a.id) < idText(c.id) ? -1 : idText(a.id) > idText(c.id) ? 1 : 0),
+      );
+      if (list.length > DAMAGED_CAP) more = true;
+      entries.sort((a, c) => a.start - c.start || a.createdAt - c.createdAt || (a.id < c.id ? -1 : a.id > c.id ? 1 : 0));
+      return { entries, damaged: list.slice(0, DAMAGED_CAP), moreDamaged: more };
+    },
+
+    async undoLast(token) {
+      const t = deps.now();
+      return tx(async () => {
+        const s = slot;
+        if (!s) return null;
+        if (token !== s.token) throw new ConflictError('Something else was saved since', 'undo-stale');
+        const rec = await db.entries.get(s.token.id);
+        if (!rec || rec.localSeq !== s.afterSeq) {
+          slot = null;
+          throw new ConflictError('The entry changed since', 'undo-changed');
+        }
+        const before = s.token.before;
+        let next: Entry;
+        if (before === null) {
+          next = { ...toEntry(rec), deleted: 1, updatedAt: t }; // undo of a create: soft delete
+        } else if (before.deleted === 0 && rec.deleted === 1) {
+          // undo of a delete: the restore rules (a synced tombstone is final in Phase 1; Phase 2 decides)
+          if (rec.rev !== null) throw new ConflictError('A synced deletion cannot be restored');
+          next = { ...toEntry(rec), deleted: 0, updatedAt: t };
+        } else {
+          next = { ...before, rev: rec.rev, updatedAt: t } as Entry;
+          const issues = validateEntry(next, { now: t, mode: 'import' }); // structure only
+          if (issues.length > 0) throw new ValidationError(issues);
+        }
+        if (next.deleted === 0) await refuseSecondTimer(next);
+        const stored: EntryRecord = { ...next, dirty: 1, localSeq: rec.localSeq + 1 };
+        await db.entries.put(stored);
+        slot = null; // no redo
+        return { entry: next, undo: { id: next.id, before: toEntry(rec) } };
+      });
+    },
+
+    forgetUndo() {
+      slot = null;
     },
 
     async listRunning() {

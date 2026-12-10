@@ -7,6 +7,7 @@ import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
+import { offerUndo } from '../undo';
 import { h } from '../dom';
 import { checkCommon, resolveLocation } from '../view/entry-form-vm';
 import { addSide, buildPastFeedInput, checkPastFeed, PAST_MINUTES } from '../view/feed-vm';
@@ -118,7 +119,7 @@ export const logFeedPast: Screen = (root, ctx) => {
             return;
           }
           const loc = await resolveLocation(state.location.choice, ctx.settings);
-          const { entry } = await ctx.entries.create(buildPastFeedInput(toRows(rows), state, loc));
+          const { entry, undo } = await ctx.entries.create(buildPastFeedInput(toRows(rows), state, loc));
           saved = true;
           frame.release();
           let note = '';
@@ -127,7 +128,7 @@ export const logFeedPast: Screen = (root, ctx) => {
           } catch {
             note = ". Couldn't set the default place.";
           }
-          ctx.toast.show({
+          offerUndo(ctx, { entry, undo }, {
             parts: [`Feed logged · ${formatClock(entry.start, ctx.zone())}${note}`],
             action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }) },
           });

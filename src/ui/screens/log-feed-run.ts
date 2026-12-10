@@ -5,15 +5,18 @@
 // #35: every write goes through ONE queue (components/running-writes.ts), called synchronously from the event handler;
 // Stop is queued last; results that arrive after the screen was left never navigate.
 import type { Entry, FeedEntry } from '../../domain/types';
+import type { WriteResult } from '../../repo/entries';
 import { createRunningFields } from '../components/running-fields';
 import type { FlushMode } from '../components/running-fields';
 import { createRunningWrites } from '../components/running-writes';
+import { createRunningDelete } from '../components/running-delete';
 import type { WriteOutcome } from '../components/running-writes';
 import { createFormFrame } from '../components/form-frame';
 import { createStartedChange } from '../components/started-change';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
+import { offerUndo } from '../undo';
 import { checkRunningFeedStart, endIssue } from '../view/feed-vm';
 import { issueText } from '../view/issue-text';
 import { checkTime, resolveTime } from '../view/time-vm';
@@ -110,7 +113,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     sink.fail = running.fail;
     flushAll = (mode = 'leave') => [running.flush(mode)].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
 
-    frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, fields.optionalEl);
+    frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, createRunningDelete(ctx, { id, deleted: 'Breast feed deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el, fields.optionalEl); // Delete above the Optional group (N-01.5)
     root.append(frame.el);
 
     // ---- display, from the stored UTC times only
@@ -134,6 +137,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       switchBusy = true;
       switchBtn.disabled = true;
       frame.showError('');
+      // No Undo toast for a Switch here (F-04.26 expects none on this screen); the Home card offers it (timeline.md 4.1).
       void writes.run(() => ctx.entries.switchSide(id)).then(() => {
         switchBusy = false;
         switchBtn.disabled = busy; // not while a Stop is in flight
@@ -162,7 +166,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
             ended.showError(issueText(issues[0]!));
             return REFUSED;
           }
-          return (await ctx.entries.stopTimer(id, at)).entry;
+          return ctx.entries.stopTimer(id, at);
         },
         {
           onValidation: (e) => {
@@ -179,12 +183,13 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
           switchBtn.disabled = switchBusy;
           return;
         }
-        const done = o.value as Entry;
+        const stopped = o.value as WriteResult;
+        const done: Entry = stopped.entry;
         leaving = true;
         writes.queue.close(); // only after a successful stop
         frame.release();
         const length = (done.end ?? done.start) - done.start;
-        ctx.toast.show({
+        offerUndo(ctx, stopped, {
           parts: [`Breast feed stopped · ${formatElapsed(length)}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id }) },
         });

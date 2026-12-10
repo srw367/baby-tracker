@@ -5,15 +5,18 @@ import type { DiaperEntry, Entry, FeedEntry, SleepEntry } from '../../domain/typ
 import { sideMs } from '../../domain/time-rules';
 import { normalizeComment } from '../../domain/text';
 import type { Issue } from '../../domain/validate';
-import type { EntryPatch } from '../../repo/entries';
+import type { EntryPatch, WriteResult } from '../../repo/entries';
 import { ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
+import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { createRatingField } from '../components/rating';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
+import { returnRoute } from '../return-route';
+import { offerUndo } from '../undo';
 import { checkBottle, parseAmount, stepAmount, volumeInput } from '../view/bottle-vm';
 import type { Milk, VolumeUnit } from '../view/bottle-vm';
 import { checkCommon, choiceFromRef, editBlock, resolveLocation } from '../view/entry-form-vm';
@@ -24,6 +27,8 @@ import type { Rating, SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
 import { sideText } from '../view/timer-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
+
+const DELETE_FAILED = "Couldn't delete this entry. Try again.";
 import { MILK_LABEL } from './log-bottle';
 import { sleepTypeText } from './log-sleep';
 
@@ -31,6 +36,7 @@ import { sleepTypeText } from './log-sleep';
 interface Part {
   title: string;
   updated: string; // toast text after a save
+  deleted: string; // toast text after a delete
   showTime: boolean;
   timeLabel?: string; // label of the time field (default "Time")
   els: HTMLElement[]; // the main choices, above Save
@@ -58,6 +64,7 @@ function diaperPart(e: DiaperEntry): Part {
   return {
     title: 'Edit diaper',
     updated: 'Diaper updated',
+    deleted: 'Diaper deleted',
     showTime: true,
     els: [h('div', { class: 'field', role: 'group', 'aria-label': 'Type' }, h('div', { class: 'field-label' }, 'Type'), h('div', { class: 'chips chips-stack' }, ...toggles.map((x) => x.b)))],
     isDirty: () => type !== e.details.type,
@@ -101,6 +108,7 @@ function bottlePart(e: FeedEntry & { details: { method: 'bottle' } }): Part {
   return {
     title: 'Edit bottle',
     updated: 'Bottle updated',
+    deleted: 'Bottle deleted',
     showTime: true,
     els: [
       h('div', { class: 'field', role: 'group', 'aria-label': 'Amount' }, h('div', { class: 'field-label' }, 'Amount'), amount.el),
@@ -127,6 +135,7 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }): Part {
   return {
     title: 'Edit feed',
     updated: 'Feed updated',
+    deleted: 'Breast feed deleted',
     showTime: false,
     els: [h('section', { class: 'card segments' }, h('div', {}, h('p', {}, text), h('p', { class: 'muted' }, `Started ${formatClock(e.start, e.startZone)}`)))],
     isDirty: () => false,
@@ -178,6 +187,7 @@ function sleepPart(e: SleepEntry): Part {
   return {
     title: 'Edit sleep',
     updated: 'Sleep updated',
+    deleted: 'Sleep deleted',
     showTime: true,
     timeLabel: 'Start',
     els: [
@@ -247,7 +257,22 @@ export const logEdit: Screen = (root, ctx, route) => {
     const frame = createFormFrame(ctx, { title: part.title, isDirty: () => fields.isDirty() || part.isDirty() });
 
     const saveBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
-    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), fields.optionalEl);
+    const remove = createDeleteControl({
+      running: false,
+      onDelete: async () => {
+        try {
+          const r = await ctx.entries.softDelete(e.id);
+          frame.release(); // gone: nothing left to discard
+          offerUndo(ctx, r, { parts: [part.deleted] });
+          ctx.nav.go(returnRoute(ctx));
+          return true;
+        } catch {
+          frame.showError(DELETE_FAILED);
+          return false;
+        }
+      },
+    });
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), remove.el, fields.optionalEl);
     root.append(frame.el);
 
     const showRest = (issues: Issue[]) => {
@@ -282,9 +307,11 @@ export const logEdit: Screen = (root, ctx, route) => {
           if (comment !== e.comment) patch.comment = comment;
           // Sleep details go field by field (merged in the repository transaction), then the common fields; if the
           // first call fails the second is not made.
+          // One Undo reverts the whole save: the second write joins the token of the first (ADR 0028).
           const sleepPatch = part.sleepPatch?.();
-          if (sleepPatch) await ctx.entries.updateSleepDetails(e.id, sleepPatch);
-          if (Object.keys(patch).length > 0) await ctx.entries.update(e.id, patch);
+          let result: WriteResult | undefined;
+          if (sleepPatch) result = await ctx.entries.updateSleepDetails(e.id, sleepPatch);
+          if (Object.keys(patch).length > 0) result = await ctx.entries.update(e.id, patch, result ? { joinUndo: result.undo } : undefined);
           saved = true;
           frame.release();
           try {
@@ -292,8 +319,9 @@ export const logEdit: Screen = (root, ctx, route) => {
           } catch {
             // the entry is saved; the default stays as it was
           }
-          ctx.toast.show({ parts: [part.updated] });
-          ctx.nav.go({ name: 'home' });
+          if (result) offerUndo(ctx, result, { parts: [part.updated] });
+          else ctx.toast.show({ parts: [part.updated] });
+          ctx.nav.go(returnRoute(ctx));
         } catch (err) {
           if (err instanceof ValidationError) showRest(err.issues);
           else frame.showError(SAVE_FAILED);

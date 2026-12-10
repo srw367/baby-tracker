@@ -388,7 +388,8 @@ export function validateSharedSetting(
   } else if (key === 'tempLocation') {
     if (s.value !== null && parseTempLocation(s.value) === null) issues.push({ field: 'value', code: 'bad-value' });
   } else if (typeof key === 'string' && PARENT_KEY.test(key)) {
-    checkName(issues, 'value', s.value, PLACE_NAME_MAX);
+    // null = the name was cleared (#11, F-09.10): a normal synced write, accepted for parentName:* keys only.
+    if (s.value !== null) checkName(issues, 'value', s.value, PLACE_NAME_MAX);
   } else {
     issues.push({ field: 'key', code: 'unknown-key' });
   }
