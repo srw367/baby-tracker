@@ -24,13 +24,18 @@ const NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
 
 /** "4", "4.5" and "4,5" are numbers; blank is "required"; anything else is an issue. Never echoes the text. */
 export function parseAmount(text: string, unit: VolumeUnit): { value: number } | { issue: Issue } {
+  const s = spec(unit);
+  return parseVolumeText(text, s.min, s.max);
+}
+
+/** The shared parser: bottles and solids differ only in their limits (solids.md 3). */
+export function parseVolumeText(text: string, min: number, max: number): { value: number } | { issue: Issue } {
   const t = text.trim();
   if (t === '') return { issue: { field: 'details.amount', code: 'required' } };
   const norm = t.replace(',', '.');
   if (!NUMBER.test(norm)) return { issue: { field: 'details.amount', code: 'bad-value' } };
   const value = Number(norm);
-  const s = spec(unit);
-  if (!Number.isFinite(value) || value < s.min || value > s.max) {
+  if (!Number.isFinite(value) || value < min || value > max) {
     return { issue: { field: 'details.amount.value', code: 'out-of-range' } };
   }
   if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) {

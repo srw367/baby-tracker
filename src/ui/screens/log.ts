@@ -9,6 +9,7 @@ import { logFeedPast } from './log-feed-past';
 import { logSleep } from './log-sleep';
 import { logSleepPast } from './log-sleep-past';
 import { logSleepEntry } from './log-sleep-run';
+import { logSolids } from './log-solids';
 import { placeholder } from './placeholder';
 
 export const log: Screen = (root, ctx, route) => {
@@ -25,5 +26,6 @@ export const log: Screen = (root, ctx, route) => {
     if (route.variant === 'past') return logSleepPast(root, ctx, route);
     return logSleep(root, ctx, route);
   }
+  if (route.kind === 'solids') return logSolids(root, ctx, route);
   return placeholder(root, ctx, route);
 };

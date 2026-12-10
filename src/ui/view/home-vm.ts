@@ -20,6 +20,7 @@ const QUICK: HomeVm['quick'] = [
   { kind: 'feed', label: 'Feed' },
   { kind: 'sleep', label: 'Sleep' },
   { kind: 'diaper', label: 'Diaper' },
+  { kind: 'solids', label: 'Solids' },
 ];
 const label = (k: EntryKind) => QUICK.find((q) => q.kind === k)?.label ?? k;
 

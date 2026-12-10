@@ -2,7 +2,7 @@
 import type { DayKey, EntryKind, Uuid } from '../domain/types';
 import type { LogVariant, Route } from './context';
 
-const KINDS: readonly EntryKind[] = ['diaper', 'feed', 'sleep'];
+const KINDS: readonly EntryKind[] = ['diaper', 'feed', 'sleep', 'solids'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HOME: Route = { name: 'home' };
 /** The only variant routes (design 8.1). */

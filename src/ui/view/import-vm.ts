@@ -65,7 +65,7 @@ export function reasonText(reason: RefusalReason, problems: RecordProblem[] = []
 }
 
 const TABLE_LABEL = { entries: 'Entry', places: 'Place', sharedSettings: 'Setting' } as const;
-const KIND_LABEL = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep' } as const;
+const KIND_LABEL = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids' } as const;
 /** Fixed field labels (letters and spaces only). A field that is not here gets no label. */
 const FIELD_LABEL: Record<string, string> = {
   start: 'start time',
@@ -123,7 +123,7 @@ export function summaryRows(s: ImportSummary): SummaryRow[] {
     label,
     cells: [c.new, c.updated, c.unchanged, c.skipped],
   });
-  return [row('Feeds', s.entries.feed), row('Sleep', s.entries.sleep), row('Diapers', s.entries.diaper), row('Places', s.places), row('Settings', s.settings)];
+  return [row('Feeds', s.entries.feed), row('Sleep', s.entries.sleep), row('Diapers', s.entries.diaper), row('Solids', s.entries.solids), row('Places', s.places), row('Settings', s.settings)];
 }
 
 /** Updates that are neither a seeded default replaced nor a deletion: repairs of damaged records on this phone. */
@@ -171,6 +171,7 @@ export function deletionBreakdown(s: ImportSummary): string {
   if (w.entries.feed > 0) parts.push(`Feeds ${w.entries.feed}`);
   if (w.entries.sleep > 0) parts.push(`Sleep ${w.entries.sleep}`);
   if (w.entries.diaper > 0) parts.push(`Diapers ${w.entries.diaper}`);
+  if (w.entries.solids > 0) parts.push(`Solids ${w.entries.solids}`);
   if (w.places > 0) parts.push(`Places ${w.places}`);
   return parts.join(' · ');
 }
