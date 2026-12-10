@@ -150,7 +150,7 @@ test('S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps
 });
 
 test.describe('N-02.9 dark mode', () => {
-  test('N-02.9 in dark mode a Right now tile background is rgb(30, 42, 54)', async ({ page, context, baseURL }) => {
+  test('N-02.9 in dark mode a Right now tile background is rgb(18, 27, 37)', async ({ page, context, baseURL }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await fixClock(context, NOW15);
     await open(page, baseURL);
@@ -162,7 +162,7 @@ test.describe('N-02.9 dark mode', () => {
       }
       return '';
     });
-    expect(bg).toBe('rgb(30, 42, 54)');
+    expect(bg).toBe('rgb(18, 27, 37)');
   });
 });
 

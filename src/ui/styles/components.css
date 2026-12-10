@@ -236,7 +236,7 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .naps-row { display: flex; justify-content: space-between; margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--border); }
 .tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pills { display: flex; gap: 8px; }
-.pill { padding: 8px 16px; border-radius: 999px; color: var(--pill-fg); font-weight: 600; }
-.pill-wet { background: var(--wet); }
-.pill-dirty { background: var(--dirty); }
+.pill { padding: 8px 16px; border-radius: 999px; border: var(--pill-border); font-weight: 600; }
+.pill-wet { background: var(--wet); color: var(--wet-fg); }
+.pill-dirty { background: var(--dirty); color: var(--dirty-fg); }
 [hidden] { display: none !important; }

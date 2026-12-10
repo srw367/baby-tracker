@@ -48,7 +48,7 @@ export const home: Screen = (root, ctx) => {
   const nightTitle = h('h2', { class: 'card-title' });
   const nightMain = h('p', { class: 'night-main' });
   const nightWoke = h('span', { class: 'night-woke muted' });
-  const nightBar = h('div', { class: 'night-bar', role: 'img' });
+  const nightBar = h('div', { class: 'night-bar', role: 'img', 'data-chart': 'night-bar' });
   const nightFacts = h('p', { class: 'night-facts muted' });
   const nightEmpty = h('p', { class: 'muted' }, 'No night sleep logged');
   const nightBody = h('div', { class: 'night-body' }, h('p', { class: 'night-line' }, nightMain, nightWoke), nightBar, nightFacts);

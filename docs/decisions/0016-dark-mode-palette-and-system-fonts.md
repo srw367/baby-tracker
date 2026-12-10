@@ -41,6 +41,8 @@ Theme option 1 and font option 1.
     luminance ≤ 0.012 (no lighter than about `#1c1c1c`);
   - no colour used for text, borders or icons exceeds relative luminance 0.40
     (about `#aaaaaa`); no pure white anywhere;
+  - small chart marks (for example the Home night bar, at most 16 px tall)
+    count as icons, not large fills: ≤ 0.40 (amendment 2026-12-10, #65, ADR 0030);
   - the accent is a warm amber used for text and borders only, never as a
     large fill;
   - contrast still meets WCAG AA: ≥ 4.5:1 for body text, ≥ 3:1 for large

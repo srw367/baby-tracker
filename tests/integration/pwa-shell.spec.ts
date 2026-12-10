@@ -95,14 +95,14 @@ test('N-02.3 dark mode follows prefers-color-scheme: black page, no bright text 
     for (const el of Array.from(document.body.querySelectorAll('*'))) {
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || cs.display === 'none') continue;
-      out.push(`${el.tagName}|${cs.color}|${cs.backgroundColor}`);
+      out.push(`${el.tagName}|${cs.color}|${cs.backgroundColor}|${el.closest('[data-chart="night-bar"]') ? 1 : 0}`);
     }
     return out;
   });
   for (const row of bad) {
-    const [tag, color, bgc] = row.split('|') as [string, string, string];
+    const [tag, color, bgc, chart] = row.split('|') as [string, string, string, string];
     expect(lum(color), `${tag} text ${color}`).toBeLessThanOrEqual(0.4);
-    if (!/rgba\(.*,\s*0\)$/.test(bgc)) expect(lum(bgc), `${tag} background ${bgc}`).toBeLessThanOrEqual(0.012);
+    if (!/rgba\(.*,\s*0\)$/.test(bgc)) expect(lum(bgc), `${tag} background ${bgc}`).toBeLessThanOrEqual(chart === '1' ? 0.4 : 0.012);
   }
 });
 

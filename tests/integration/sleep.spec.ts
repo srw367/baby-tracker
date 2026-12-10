@@ -1487,15 +1487,15 @@ test.describe('N-01.4 dark mode scan of the sleep screens', () => {
         if (el instanceof HTMLInputElement && el.type === 'checkbox') continue;
         const cs = getComputedStyle(el);
         if (cs.visibility === 'hidden' || cs.display === 'none') continue;
-        out.push(`${el.tagName}|${cs.color}|${cs.backgroundColor}`);
+        out.push(`${el.tagName}|${cs.color}|${cs.backgroundColor}|${el.closest('[data-chart="night-bar"]') ? 1 : 0}`);
       }
       return out;
     });
     expect(rows.length).toBeGreaterThan(10);
     for (const row of rows) {
-      const [tag, color, bgc] = row.split('|') as [string, string, string];
+      const [tag, color, bgc, chart] = row.split('|') as [string, string, string, string];
       expect(lum(color), `${tag} text ${color}`).toBeLessThanOrEqual(0.4);
-      if (!/rgba\(.*,\s*0\)$/.test(bgc)) expect(lum(bgc), `${tag} background ${bgc}`).toBeLessThanOrEqual(0.012);
+      if (!/rgba\(.*,\s*0\)$/.test(bgc)) expect(lum(bgc), `${tag} background ${bgc}`).toBeLessThanOrEqual(chart === '1' ? 0.4 : 0.012);
     }
   }
 
