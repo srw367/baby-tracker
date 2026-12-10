@@ -62,6 +62,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~03:50 | **91%** (resets 04:10) | 42% | 27% | Verifier and security PASS on #8; #37 merged. Solids design done. At ≥90%: no agents until the reset; #34 + #35 start after 04:10 |
 | 2026-12-10 ~04:14 | **0%** (resets 09:10) | 42% | 30% | New window. Started security design review of solids (#33, high) and architect (medium) for #34 layout + #35 doc gaps on feat/34-layout |
 | 2026-12-10 ~04:25 | 17% (resets 09:10) | 45% | 37% | #34/#35 design committed (605085e, ADR 0025/0026 proposed); #35 security design review running; solids design fixes running in a separate worktree |
+| 2026-12-10 ~05:06 | 45% (resets 09:10) | 49% | 46% | #34/#35 tests committed (178 new: 129 failing as expected, 49 pin existing behaviour; 1f1475f, 941ee1a). sw-engineer (high) started |
+| 2026-12-10 ~05:22 | 55% (resets 09:10) | 51% | 48% | #34/#35 built (c51e5fc: 1671 unit, 336 e2e ×3, bundle 60.2 kB). Verifier and security-reviewer (high) started in parallel |
 
 ## Status
 
@@ -105,7 +107,7 @@ Numbers are rows in `docs/decision-log.md`.
    - Q5 the temporary default place can't be removed until the default is cleared. OK?
    - Q7 quick-log buttons save immediately (no separate Save), unlike the wireframe. OK?
    - (Q6 is a Phase 2 note, no answer needed.)
-2. **PM decisions to review** (marked [PO review] in the decision log): 110 (#8 test choices), 114 (time stays at the top; Comment moves down with Location), 115 (a second night-rating ask is not stored if the app closes right after Stop), 120 (order: layout, then export/import, then solids code).
+2. **PM decisions to review** (marked [PO review] in the decision log): 110 (#8 test choices), 114 (time stays at the top; Comment moves down with Location), 115 (a second night-rating ask is not stored if the app closes right after Stop), 120 (order: layout, then export/import, then solids code), 126 (Undo stays visible but is refused after another tab moves the start).
 3. **Solids (#33) design questions** (`docs/design/solids.md` §16; the design follows each proposed answer, so nothing is blocked):
    - Do solids count as a feed for "time since last feed" and today's feed totals? Proposed: no, and no solids card on Home in Phase 1 (they show on the timeline under Feeds).
    - Required fields: food, liking and amount on the form; reaction defaults to None; mixed-with optional. OK?
