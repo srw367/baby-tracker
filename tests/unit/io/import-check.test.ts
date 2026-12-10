@@ -36,7 +36,9 @@ vi.mock('../../../src/db/migrations', async (importOriginal) => {
   return { ...real, migrateRecord: vi.fn(real.migrateRecord) };
 });
 const migrateSpy = vi.mocked(migrateRecord);
-beforeEach(() => migrateSpy.mockClear());
+beforeEach(() => {
+  migrateSpy.mockClear(); // not returned: vitest would call a returned function as cleanup (here: the real migrateRecord with no arguments)
+});
 
 const check = (file: unknown, opts?: Parameters<typeof checkImportText>[1]) => checkImportText(typeof file === 'string' ? file : text(file), opts);
 function refusal(res: ReturnType<typeof checkImportText>) {

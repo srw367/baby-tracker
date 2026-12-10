@@ -16,7 +16,9 @@ import { checkImportText } from '../../../src/io/import-check';
 import { fDiaper, fHome, fHomeZone, fSleep, makeFile, text, eid } from '../../fixtures/export-builders';
 
 const spy = vi.mocked(migrateRecord);
-beforeEach(() => spy.mockClear());
+beforeEach(() => {
+  spy.mockClear(); // not returned: vitest would call a returned function as cleanup
+});
 
 const at = (rec: Record<string, unknown>, v: number) => ({ ...rec, schemaVersion: v });
 

@@ -8,6 +8,8 @@ export interface Deps {
   zone(): IanaZone;
   uuid(): Uuid;
   deviceId: Uuid;
+  /** Storage usage in bytes, for the import's N-10 budget check. null or no `usage`: the check is skipped. Optional so older test deps still fit. */
+  estimate?(): Promise<{ usage?: number } | null>;
 }
 
 export function defaultDeps(deviceId: Uuid): Deps {
@@ -16,5 +18,9 @@ export function defaultDeps(deviceId: Uuid): Deps {
     zone: () => deviceZone(),
     uuid: () => crypto.randomUUID(),
     deviceId,
+    estimate: async () => {
+      const storage = (globalThis as { navigator?: { storage?: { estimate?: () => Promise<{ usage?: number }> } } }).navigator?.storage;
+      return storage?.estimate ? storage.estimate() : null;
+    },
   };
 }

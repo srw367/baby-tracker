@@ -1,6 +1,9 @@
 // Validation constants and defaults (design 5.1, 2.5).
 
 export const EARLIEST_TIME_MS = Date.UTC(2020, 0, 1); // catches seconds-vs-ms and zero bugs
+/** Fixed upper bound for every stored time, in every validation mode (2100-01-01). Date and Intl cannot handle
+ *  values near +-8.64e15 ms, so a clock-independent bound keeps such a value from reaching them (design 5.5). */
+export const LATEST_TIME_MS = Date.UTC(2100, 0, 1);
 export const FUTURE_TOLERANCE_MS = 5 * 60_000; // user input may be at most 5 min ahead
 export const MAX_INTERVAL_MS = 24 * 3_600_000; // longest allowed interval
 export const COMMENT_MAX = 1000;

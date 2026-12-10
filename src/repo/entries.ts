@@ -6,6 +6,7 @@
 // listByDay is a read (design 4.2): it takes the home zone from the caller and
 // writes nothing. Not built here (later issue): undoLast (#11). The write results
 // already carry the UndoToken it will use.
+import { cleanDetails } from '../domain/rebuild';
 import { normalizeComment as normalizeCommentText, normalizePlaceName } from '../domain/text';
 import { resolveDefaultLocation } from './locations';
 import type {
@@ -113,23 +114,6 @@ function toEntry(rec: EntryRecord): Entry {
 function normalizeLocation(loc: unknown): unknown {
   if (!isRec(loc)) return loc;
   return { placeId: loc.placeId, name: typeof loc.name === 'string' ? normalizePlaceName(loc.name) : loc.name };
-}
-
-/** Rebuilds details to exactly the per-kind shape in design 2.2; unknown keys are dropped.
- *  Breast details are rebuilt by completeSegments. Unrecognised shapes pass through for validation. */
-function cleanDetails(kind: unknown, d: unknown): unknown {
-  if (!isRec(d)) return d;
-  if (kind === 'diaper') return { type: d.type };
-  if (kind === 'sleep') return { type: d.type, rating: d.rating, settleMinutes: d.settleMinutes };
-  if (kind === 'feed' && d.method === 'bottle') {
-    const a = d.amount;
-    return {
-      method: 'bottle',
-      milk: d.milk,
-      amount: isRec(a) ? { value: a.value, unit: a.unit } : a,
-    };
-  }
-  return d;
 }
 
 function normalizeComment(comment: unknown): unknown {

@@ -1,7 +1,7 @@
 // Settings repository (design 2.5, 6.3): device meta, shared settings and places.
 // Shared settings and places follow the entry write rules: updatedAt = now(),
 // dirty = 1, localSeq + 1, `rev` untouched, never a hard delete.
-import { DEFAULT_HOME_ZONE, PARENT_NAME_MAX, PLACE_NAME_MAX } from '../domain/limits';
+import { DEFAULT_HOME_ZONE, PLACE_NAME_MAX } from '../domain/limits';
 import type { IanaZone, LocationRef, PlaceRecord, SharedSettingRecord, Uuid } from '../domain/types';
 import { pickMatch, placeKey, usablePlaces } from '../domain/places';
 import { hasVisibleChar, normalizePlaceName } from '../domain/text';
@@ -47,14 +47,6 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 function fail(field: string, code: string): never {
   throw new ValidationError([{ field, code }]);
-}
-
-/** A trimmed name of 1..max chars, or a ValidationError on `field`. */
-function cleanName(field: string, name: unknown, max: number): string {
-  if (typeof name !== 'string') fail(field, 'not-string');
-  const trimmed = name.trim();
-  if (trimmed.length < 1 || trimmed.length > max) fail(field, 'length');
-  return trimmed;
 }
 
 /** A normalised place name of 1..max visible chars, or a ValidationError on `field`. Never echoes the text. */
@@ -239,7 +231,7 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
 
     async setParentName(deviceId, name) {
       if (!UUID_V4.test(deviceId)) fail('deviceId', 'bad-uuid');
-      await putSetting(`parentName:${deviceId}`, cleanName('name', name, PARENT_NAME_MAX));
+      await putSetting(`parentName:${deviceId}`, cleanPlaceName('name', name));
     },
   };
 }
