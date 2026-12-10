@@ -515,7 +515,8 @@ interface FormGuard {
 
 `log-edit.ts` renders the same fields with initial values from a stopped
 entry; Save calls `ctx.entries.update(id, patch)` with only the changed
-fields. #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
+fields. For a sleep, changed detail fields go one by one through
+`updateSleepDetails` instead of a whole `details` object (§6.6, #35). #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
 of a stopped entry: diaper type, bottle fields, sleep type/rating/settle, and
 the common fields. A stopped breast feed shows its segments read only; editing
 segments, Delete and Undo come with #11.
@@ -871,14 +872,30 @@ confirms it on the real phone.
 - A route `#/log/<kind>/<id>` whose entry is no longer running shows the edit
   form; one that is deleted or missing shows "This entry was deleted." and a
   Home button.
-- A route to an entry the screens cannot render (#35): a running entry that
-  is not a usable timer (`isUsableTimer` false, e.g. a breast feed stored with
-  `details: null`, `details` not an object or no `segments` array), or a
-  stopped entry whose `details` do not fit its kind, shows "Couldn't load this
-  entry. Try again." and a Home button, never a blank screen. The edit screen
-  checks the entry's shape before building any field (one pure guard,
-  `canEdit(entry)` in `entry-form-vm.ts`), so nothing throws half-way through
-  a render. The record is not written (D-05).
+- A route to an entry the screens cannot render (#35) shows "Couldn't load
+  this entry. Try again." and a Home button, never a blank screen. One pure
+  guard decides, before any field is built:
+
+  ```ts
+  // entry-form-vm.ts
+  export function canEdit(e: unknown, routeKind: EntryKind): boolean;
+  //  true only when e is a record, e.kind === routeKind, and
+  //  validateEntry(e, { mode: 'import' }) returns no issues
+  //  (structure only, no "not in the future" check).
+  export function editBlock(e: unknown, routeKind: EntryKind): 'ok' | 'wrong-kind' | 'unreadable';
+  //  the screen's switch: 'wrong-kind' when e is a record of another kind; 'unreadable' for anything
+  //  else canEdit refuses. canEdit(e, k) === (editBlock(e, k) === 'ok').
+  ```
+
+  So it covers bad `details` (a breast feed with `details: null`, `{}`, or
+  `segments` not an array; a sleep with `details: null`) **and** every other
+  field: a bad `startZone`, `location: null`, a non-string `comment`, and so
+  on. A kind mismatch keeps its own message ("This entry can't be edited on
+  this screen.", F-07.9), checked before the validation part. Both running
+  screens and the edit screen call it (the running screens via
+  `isUsableTimer`, which must agree with it for running records). The record
+  is not written (D-05). The message is fixed app text; no stored field is
+  echoed.
 
 ```ts
 // timer-vm.ts (pure)
@@ -927,12 +944,14 @@ running records being invisible, is a #11 hook, §11.)
 - **One queue per running screen** (`components/write-queue.ts`, new):
 
   ```ts
+  export const QUEUE_CLOSED: unique symbol;            // the distinct "closed" signal
   interface WriteQueue {
-    /** Runs `write` after every earlier one has settled, in call order. Never two at once. */
-    run<T>(write: () => Promise<T>): Promise<T | undefined>;   // undefined once closed
+    /** Runs `write` after every earlier one has settled, in call order. Never two at once.
+     *  After close(): `write` is not called and the promise resolves to QUEUE_CLOSED. */
+    run<T>(write: () => Promise<T>): Promise<T | typeof QUEUE_CLOSED>;
     /** Resolves when everything queued so far has settled. */
     idle(): Promise<void>;
-    /** Refuse further writes (after Stop succeeded, or the screen switched to the edit form). */
+    /** Refuses NEW calls only. Writes already queued always run to the end; nothing is cancelled. */
     close(): void;
   }
   export function createWriteQueue(): WriteQueue;
@@ -940,55 +959,125 @@ running records being invisible, is a #11 hook, §11.)
 
   Every write the running screen makes goes through it, in tap order: type,
   rating, Skip's `markRatingSkipped`, settle, Started Change and Undo,
-  Location, Comment, Switch side and Stop. `started-change.ts` and
-  `running-fields.ts` take the queue as a parameter instead of keeping their
-  own chains. A failure of one write is handled where it was queued and does
-  not stop later writes.
-- **Stop is queued last.** The Stop tap first flushes the pending settle
-  value and the comment being typed (each queued), then queues
-  `stopTimer`. So Stop always runs after every earlier change from this
-  screen, and its toast shows the duration from the start actually stored.
-  After a successful Stop, or when a `ConflictError` sends the screen to the
-  edit form, the queue is closed: the unmount flush adds nothing more.
+  Location (including `findOrAddPlace` for a new name and the "until I clear
+  it" `setTempLocation`), Comment, Switch side and Stop. `started-change.ts`
+  and `running-fields.ts` take the queue as a parameter instead of keeping
+  their own chains. A failure of one write is handled where it was queued and
+  does not stop later writes.
+- **`queue.run` is called synchronously in the event handler** (security
+  review of #34/#35, Sev 2). No handler may `await` anything before calling
+  `queue.run`; every async preparation (`resolveLocation` /
+  `findOrAddPlace`, `applyMakeDefault` / `setTempLocation`, a settings read,
+  parsing that awaits) runs **inside** the queued closure. Otherwise a write
+  prepared before a Stop tap would be queued after it and land on a stopped
+  entry, or be refused by a closed queue. Example: a place chip tap is
+  `queue.run(async () => { const loc = await resolveLocation(choice);
+  await entries.update(id, { location: loc }); if (makeDefault) await
+  applyMakeDefault(loc); })`, called in the click handler itself.
+- **A caller holding user input never drops it silently.** If `run` returns
+  `QUEUE_CLOSED` for a write that carries the parent's input (comment,
+  settle, location, rating), the caller raises the late-write toast below
+  ("A change to the running timer wasn't saved.", Open). Only after a
+  successful Stop can this happen, and only for input given after Stop was
+  tapped.
+- **Flush and close, in this order.**
+  - *Switch to the edit form* (a `ConflictError` while mounted, or the live
+    query sees the entry is no longer running): first queue the flush of the
+    pending settle value and of the comment being typed, then switch. The
+    queue is **not** closed: the flushed writes run against the stopped (or
+    changed) entry; `updateSleepDetails` and `update` work on stopped sleeps,
+    so the input is kept. Their late results follow the "not mounted" rule.
+  - *Unmount* (Back, route change): flush through the queue as above; not
+    closed.
+  - *Successful Stop*: only here is the queue closed for good.
+  - *App goes away* (#35 review item 9, §5.3 "nothing is lost if the app is
+    closed"): on `pagehide` and on `visibilitychange` to `hidden`, a running
+    screen queues the flush of the pending settle value (cancelling the
+    600 ms debounce) and of the comment being typed even if the textarea has
+    not blurred. A flush with nothing pending, or a value equal to the stored
+    one, queues nothing.
+- **Stop is queued last, and only stops when its own flush succeeded.** The
+  Stop tap, synchronously: queues the settle and comment flush writes, then
+  queues one closure that checks their results and then calls `stopTimer`.
+  If any write from this flush was refused (`ValidationError` or any other
+  failure), `stopTimer` is **not** called: the field error shows under its
+  field (or the form-level line), Stop is re-enabled, and the screen stays.
+  It never goes Home silently with input lost. On success: `queue.close()`,
+  toast, the decision-100 ask if due, Home. The toast's duration comes from
+  the entry `stopTimer` returned.
 - **Sleep details are patched, not replaced.** New repository method:
 
   ```ts
   // src/repo/entries.ts (additive)
   updateSleepDetails(id: Uuid, part: Partial<{ type: SleepType; rating: Rating | null; settleMinutes: number | null }>):
     Promise<WriteResult>;
-  //  one rw transaction: load the record; ConflictError if missing, deleted or not a sleep;
-  //  next.details = { ...stored details, ...part } (read inside this transaction);
-  //  updatedAt = now; validateEntry (user mode); commit (dirty, localSeq, undo slot as update).
-  //  Works on a running or a stopped sleep.
   ```
+
+  Exact rules, in order, all inside one rw transaction (security review Sev 2):
+  1. `part` must be a plain record (`isRec`: non-null object, not an array);
+     otherwise `ValidationError [{ field: 'details', code: 'not-object' }]`.
+  2. Only **own** keys of `part` are read (`Object.keys`). Any own key other
+     than `type`, `rating`, `settleMinutes` (including an own `__proto__`
+     key, `constructor`, anything) → `ValidationError [{ field: 'details',
+     code: 'not-editable' }]` (the unknown key's name is not echoed: no
+     caller text in errors, §4.6). Nothing is written.
+  3. Keys whose value is `undefined` are ignored.
+  4. Load the record (`load(id)` throws `NotFoundError` when missing).
+     Deleted, or `kind !== 'sleep'` → `ConflictError` (no reason).
+  5. The stored `details` must be a plain record; otherwise `ConflictError`
+     (no reason): a damaged record is never "repaired" by a merge.
+  6. If no key is left, or every given value equals the stored one, return
+     the stored entry **without writing**: no `updatedAt`, `dirty` or
+     `localSeq` change and the undo slot is not replaced.
+  7. `next.details = cleanDetails('sleep', { ...storedDetails, ...picked })`,
+     where `picked` is a fresh object built from the allowed keys only (never
+     spread `part` itself). `cleanDetails` keeps exactly `type`, `rating`,
+     `settleMinutes`, so an extra key in stored data is dropped.
+  8. `updatedAt = now`; `validateEntry` (user mode); commit (dirty, localSeq,
+     undo slot as an update). Works on a running or a stopped sleep.
 
   The running sleep screen sends only the field the parent changed (a rating
   tap sends `{ rating }`, a type tap `{ type }`, a settle change
-  `{ settleMinutes }`). The edit and past forms keep `update(id, { details })` / `create` with the
-  whole object, because the parent saw and confirmed every field there.
+  `{ settleMinutes }`).
+- **The stopped-sleep edit form sends only changed detail fields** (security
+  review item 7, adopted now, not in #11). On Save, the edit form compares
+  each of type, rating and settle minutes with the value it loaded and sends
+  only the changed ones through `updateSleepDetails`; the common fields
+  (start, end, location, comment) that changed go through `update` with the
+  same rule (only changed fields, §4.8). Without this, saving a type change
+  would wipe a rating of 4 saved elsewhere since the form opened. The two
+  calls are made in that order; if the first fails, the second is not made.
+  The past forms (`create`) and the bottle and diaper edit forms keep
+  whole-object details: their details are one or two fields the parent sees
+  together.
 - **The second rating ask writes one field too** (#35 item 2, decision 100).
   `rating-ask.ts` (the card shown on Home or the next screen after a Stop of
   an unrated night) no longer reads the entry first. A rating tap is exactly
   one call, `updateSleepDetails(id, { rating })`, so type and settle minutes
   are taken from the record inside the transaction and anything saved in the
-  meantime is kept. Results: success → the card closes; `ConflictError` (the
-  sleep was deleted or is missing) → the card closes and the toast says
-  "This sleep was deleted."; any other error → the card stays with "Couldn't
-  save the rating. Try again." (as today). Skip writes nothing. A double tap
+  meantime is kept. Results: success → the card closes; `NotFoundError` (the
+  record is missing; `load()` throws it) **or** `ConflictError` (deleted, or
+  no longer a sleep) → the card closes and the toast says "This sleep was
+  deleted."; any other error → the card stays with "Couldn't save the
+  rating. Try again." (as today). Skip writes nothing. A double tap
   sends one write (the card's buttons are disabled while it is in flight).
 - **Late results after leaving the screen** (#35 item 3). Each running screen
   keeps a `mounted` flag, set false at unmount before the final flush. The
   writes already queued (including that flush of a pending settle value or
   comment) still run to the end, because the parent's input must not be
   lost. Their result handlers check `mounted`:
-  - mounted: as today (`ConflictError` → the edit form for this entry; a
-    field `ValidationError` → under the field; anything else → the
-    screen's form-level line).
-  - not mounted: never navigate and never touch the DOM of the old screen. A
-    `ConflictError` or any other failure shows one toast, "A change to the
-    running timer wasn't saved." with an "Open" action that goes to
-    `#/log/<kind>/<id>` (ids only, no user text). Several late failures from
-    one screen give one toast. Success after unmount does nothing visible.
+  - mounted: `ConflictError` with `reason === 'start-changed'` → the Undo
+    message below (checked **before** the generic branch); any other
+    `ConflictError` or `NotFoundError` → flush, then the edit form for this
+    entry (which shows "This entry was deleted." when it is gone); a field
+    `ValidationError` → under the field; anything else → the screen's
+    form-level line.
+  - not mounted: never navigate and never touch the DOM of the old screen.
+    Any failure (including `QUEUE_CLOSED` for a write carrying input) shows
+    one toast, "A change to the running timer wasn't saved." with an "Open"
+    action that goes to `#/log/<kind>/<id>` (ids only, no user text). Several
+    late failures from one screen give one toast. Success after unmount does
+    nothing visible.
   - The dispatcher (`logSleepEntry` / `logFeedEntry`) checks `disposed`
     before `toEdit` too, so a late running-screen callback cannot mount the
     edit form after the route has changed.
@@ -1001,31 +1090,54 @@ running records being invisible, is a #11 hook, §11.)
 
   ```ts
   update(id: Uuid, patch: EntryPatch, opts?: { ifStart?: UtcMs }): Promise<WriteResult>;
-  //  ifStart given and the start read inside the transaction differs →
-  //  ConflictError with reason 'start-changed'; nothing written.
   // src/repo/errors.ts (additive): ConflictError gains `readonly reason?: 'start-changed'`.
   ```
 
-  Undo sends `update(id, { start: baseline }, { ifStart: lastWritten })`,
-  where `lastWritten` is the start this screen's last Change wrote. On
-  `start-changed` the control shows "The start was changed on another screen,
-  so Undo was not applied." (app text only, under the Started line), hides
-  Undo, clears the baseline and repaints the stored start; it does not switch
-  to the edit form. A Change itself sends no `ifStart`: it is an absolute time
-  the parent chose.
+  Repository rules, inside the one rw transaction, in this order:
+  1. `opts` present and `'ifStart' in opts` (an own key, tested with `in`,
+     **never for truthiness**): the value must be a safe integer
+     (`Number.isSafeInteger`). `null`, `undefined` written explicitly, `NaN`,
+     a string or a fraction → `ValidationError [{ field: 'ifStart', code:
+     'bad-value' }]`, nothing written.
+  2. `load(id)`: missing → `NotFoundError`.
+  3. Deleted → `ConflictError` **with no reason** (the existing check, first).
+  4. `ifStart` given and the stored start differs → `ConflictError` with
+     `reason: 'start-changed'`; nothing written.
+  5. The rest of `update` as today.
+
+  Screen rules (`started-change.ts`), per visit to the screen:
+  - `lastWritten` is set **only** from a successful Change's
+    `WriteResult.entry.start` (the stored value the repository returned),
+    never from the requested time. It starts unset on every visit.
+  - **Undo is shown only when this visit has a `lastWritten`** (and so a
+    baseline) and `lastWritten` differs from the baseline. Opening Change
+    without a successful write shows no Undo. If another tab moves the start
+    afterwards, Undo stays visible and a tap is refused by `ifStart` with the
+    message below, so the parent learns why nothing changed.
+  - Undo **always** sends `update(id, { start: baseline }, { ifStart:
+    lastWritten })`; with no `lastWritten` there is no Undo button to tap.
+  - Result handling checks `e instanceof ConflictError && e.reason ===
+    'start-changed'` first: the control shows "The start was changed on
+    another screen, so Undo was not applied." (app text only, under the
+    Started line), hides Undo, clears the baseline and `lastWritten`, and
+    repaints the stored start; it does not switch to the edit form. Only
+    then the generic branch: another `ConflictError` or `NotFoundError` →
+    the edit form (mounted) or the late toast (not mounted).
+  - A Change itself sends no `ifStart`: it is an absolute time the parent
+    chose.
 - **Undo baseline (decision 118).** The baseline is the stored start at the
   **first** Change tap of this visit to the screen. Closing and reopening
-  Change keeps it. It is cleared when Undo succeeds, when Undo is refused as
-  above, and when the screen is left (unmount). Undo is shown while a baseline
-  exists and the stored start differs from it, whether the control is open or
-  closed.
+  Change keeps it. Baseline and `lastWritten` are cleared when Undo succeeds,
+  when Undo is refused as above, and when the screen is left (unmount).
 
 Flow of a quick rating tap followed by Stop (running sleep):
 
 ```
-tap "4"          queue.run(() => entries.updateSleepDetails(id, { rating: 4 }))      [F-15]
-type "20" + Stop settle debounce flushed → queue.run(() => updateSleepDetails(id, { settleMinutes: 20 }))  [F-17]
+tap "4"          (click handler, sync) queue.run(() => entries.updateSleepDetails(id, { rating: 4 }))   [F-15]
+type "20", tap Stop  (click handler, sync, no await before these calls)
+                 f = queue.run(() => updateSleepDetails(id, { settleMinutes: 20 }))   ← debounce cancelled  [F-17]
                  queue.run(async () => {
+                   if (await f failed) { show error under the field; re-enable Stop; return }   ← never stop over lost input
                    checkSleepEnd(at, stored start, now)
                    stopTimer(id, at)  →  repo tx: load, end/endZone/running 0, validate, put     [F-04, D-10]
                  })
@@ -1503,6 +1615,14 @@ schema change, no requirement change.
   is kept from the first Change until Undo or leaving. The second rating ask writes only `{ rating }` through
   `updateSleepDetails`. Results that arrive after the screen was left never navigate; failures become one toast
   with Open. ADR 0026.
+- **Security design review of #34/#35 (PASS with conditions), applied:** Undo only after a successful Change
+  of this visit, `lastWritten` from the returned entry, `ifStart` always sent and validated with `in` plus
+  `Number.isSafeInteger`; the queue is closed only after a successful Stop, `close()` cancels nothing and `run`
+  then returns `QUEUE_CLOSED`; switching to the edit form flushes first; `queue.run` is called synchronously in
+  every handler; the exact `updateSleepDetails` merge rules (own allowed keys only, no-op writes nothing);
+  `NotFoundError` vs `ConflictError` mapping; `canEdit` = kind match + `validateEntry` import mode; the
+  stopped-sleep edit form patches only changed fields; Stop does not stop if its own flush failed; flush on
+  `pagehide` / `visibilitychange: hidden`; the "Can't be read" row (#11) shows stored text only as text nodes.
 - **Damaged running records** (#35 item 4) stay stored and out of the timer lists (F-04.23); listing them so they
   can be fixed or deleted is #11's job (§11). No #34 work.
 - **Messages.** `start/after-first-switch` and `details.segments[N].end/before-start` → "The start must be before
@@ -1529,13 +1649,24 @@ lower-half check is replaced by N-01.8.
 | F-04.26 | V, P | Running feed start past the first switch: (V) `checkRunningFeedStart(at, segments)` gives `start/after-first-switch` when `at ≥ segments[0].end` (non-null) and nothing for a single open segment; `issueText` of `start/after-first-switch` and of `{ field: 'details.segments[0].end', code: 'before-start' }` is "The start must be before the first side switch.", never the fallback. (P) Left, Switch after 10 min, Change, a Started time after the switch → that message under Started, nothing written, the control stays open |
 | F-04.27 | V | Repository, running breast feed start (verifier 118): `update(id, { start })` on a running breast feed moves the first segment's start and the entry start, keeps startZone and the other segments; past the first segment's end → `ValidationError` `details.segments[0].end/before-start`, nothing written; on a stopped breast feed → `start/derived-from-segments`, nothing written |
 | F-04.28 | P | An entry the screens cannot render, opened by link (`#/log/feed/<id>` and `#/log/sleep/<id>`, written through the raw IndexedDB API): a running breast feed with `details: null`, with `details: {}`, with `segments` not an array; a running sleep with `details: null` → the screen shows "Couldn't load this entry. Try again." and a Home button (not blank, no running screen, no edit form); no uncaught error; the record is unchanged |
-| F-04.29 | V | `canEdit(entry)` is false for those shapes and for a stopped entry whose details do not fit its kind, true for every valid entry of each kind |
+| F-04.29 | V | `canEdit(entry, kind)` / `editBlock`: `unreadable` for those shapes, for a stopped entry whose details do not fit its kind, for a bad `startZone` (e.g. "Mars/Base"), for `location: null` and for a non-string `comment` (e.g. 42); `wrong-kind` for a valid entry of another kind; `ok` for every valid entry of each kind (running and stopped); the result equals "`validateEntry(e, { mode: 'import' })` is empty and the kind matches" |
 | F-04.30 | V | `updateSleepDetails`: merges `part` into the details read inside the transaction (a value written directly between the screen's load and the call survives for every field not in `part`); two calls started together (`{ rating: 4 }`, `{ settleMinutes: 20 }`) both land; missing, deleted or non-sleep → `ConflictError`, nothing written; an invalid merged result (e.g. `settleMinutes: 241`) → `ValidationError`, nothing written; works on running and stopped sleeps; sets `dirty`, bumps `localSeq` |
-| F-04.31 | V | `createWriteQueue`: writes run one at a time in call order even when an earlier one is slower; a rejected write does not stop later ones; `idle()` resolves after everything queued so far; after `close()`, `run` returns undefined without calling the write |
+| F-04.31 | V | `createWriteQueue`: writes run one at a time in call order even when an earlier one is slower; a rejected write does not stop later ones; `idle()` resolves after everything queued so far |
 | F-04.32 | P | One queue per running screen: on the running sleep, tap 3, Nap, type settle 20 and tap Stop and save without waiting → one stopped sleep with rating 3, type nap, settle 20, `running` 0, exactly one stop; on the running feed, Change −15 min then Stop at once → the stored start is the −15 min value and the toast duration is measured from it; no write lands after the stop (`updatedAt` of the entry equals the stop's) |
 | F-04.33 | P | No stale overwrite: two pages of one context on the same running night sleep; page B rates 5; page A (opened earlier) sets settle 20 → stored rating 5 and settle 20; page A shows rating 5 without a reload. Page B toggles Nap; page A rates 2 → stored type nap, rating 2 |
-| F-15.12 | P | Second rating ask patches one field (#35 item 2): stop an unrated night (the ask shows); in a second page of the same context set settle 30 and Nap on the stopped sleep's edit form and Save; back in page A tap 4 → stored rating 4, settle 30, type nap (nothing from page B is lost); the ask makes exactly one write and no read-then-write (a double tap stores one change); if the sleep was deleted in page B first, tapping 4 closes the card, shows "This sleep was deleted." and writes nothing |
+| F-15.12 | P | Second rating ask patches one field (#35 item 2): stop an unrated night (the ask shows); in a second page of the same context set settle 30 and Nap on the stopped sleep's edit form and Save; back in page A tap 4 → stored rating 4, settle 30, type nap (nothing from page B is lost); the ask makes exactly one write and no read-then-write (a double tap stores one change); if the sleep was soft-deleted in page B first (`ConflictError`), or removed from the store by a raw delete (`NotFoundError`), tapping 4 closes the card, shows "This sleep was deleted." and writes nothing |
 | F-04.34 | P | Late results after leaving (#35 item 3): on a running sleep, type a settle value (save still pending); then in one `page.evaluate` start a raw IndexedDB write that sets `deleted: 1` on the entry and click Back in the same task, so the screen is unmounted before the live query sees the change and the flushed settle write fails late → Home stays on screen (no edit form, no "This entry was deleted." over Home), one toast "A change to the running timer wasn't saved." with Open, which goes to `#/log/sleep/<id>`; with no conflict, a settle typed then Back is stored and nothing is shown. Same for the running feed with a comment |
+| F-04.35 | V | `updateSleepDetails` input and stored-shape rules: a part with an extra key (`{ rating: 3, foo: 1 }`), with an own `__proto__` key (built with `JSON.parse('{"__proto__":{"x":1},"rating":3}')`), an array, a string → `ValidationError` (`details/not-object` or `details/not-editable`), nothing written; `{ rating: undefined }` and `{}` → no write (`localSeq`, `dirty`, `updatedAt` and the undo slot unchanged); a part equal to the stored values → no write; a raw stored record whose details carry an extra key → after a valid patch the stored details have exactly `type`, `rating`, `settleMinutes`; stored details `null` → `ConflictError`, nothing written; `Object.prototype` has no new property after every call; every refused call leaves `localSeq`, `dirty` and `updatedAt` unchanged |
+| F-04.36 | P | Switch to the edit form keeps input: page A on the running sleep has an unblurred comment typed and a pending settle of 20 (inside the 600 ms); page B stops the sleep; page A shows the edit form, and the stored entry has that comment and settle 20, with exactly one stop (`end` set once, by page B) |
+| F-04.37 | P | Synchronous queueing: on the running sleep a saved place chip tap and Stop and save are dispatched in the same task (one `page.evaluate` clicking both) → the stopped entry has that place and there is exactly one stop; same with "+ New" place name "Park" and Stop (the new place exists and is on the entry) |
+| F-04.38 | V | Queue close: writes queued before `close()` all run to the end and resolve with their results; `run` after `close()` resolves to `QUEUE_CLOSED` (not `undefined`, not a write result) and the write function is never called; `close()` twice is harmless |
+| F-04.39 | P | Stop with a refused flush: on the running sleep type settle 20 (pending), then in one `page.evaluate` start a raw IndexedDB write that sets the stored `details.type` to `'bad'` and click Stop and save in the same task, so the flushed settle patch is refused by validation → `stopTimer` is never called (stored `running` 1, `end` null), an error is shown (form-level line, or the "Couldn't load this entry." screen once the live query sees the damaged record), no "stopped" toast, and the app does not go Home |
+| F-04.40 | P | Flush when the app goes away: with a pending settle 20 (inside the 600 ms) and an unblurred comment on the running sleep, dispatching `pagehide` (and, in a second run, `visibilitychange` with `document.visibilityState` "hidden") stores both without a blur or Back; the timer keeps running. Same for the comment on the running feed |
+| F-02.14 | P | No Undo without this visit's own write: page A opens Change on the running sleep and writes nothing; page B changes the start; page A shows no Undo and page B's start stays stored. Same for the running feed |
+| F-02.15 | V | `update(id, { start }, { ifStart })` refusals: `ifStart` given as `null`, `NaN`, `'123'` or `1.5` (own key present) → `ValidationError` `ifStart/bad-value`, nothing written; `{}` as opts behaves as no `ifStart`; on a deleted entry → `ConflictError` with no `reason` (the deleted check comes first, even when `ifStart` differs); on a missing id → `NotFoundError` |
+| F-08.9 | P | Fields below Save are saved: on the bottle form and the past sleep form, a saved place chip and a comment set in the Optional group (below Save) are stored by Save, and a new place name typed there becomes the entry's place |
+| F-15.13 | P | Stopped-sleep edit form patches only what changed: the edit form is open on a stopped night with rating 2; in a second page the rating is set to 4; the edit form changes only the type (Night → Nap) and saves → stored type nap and rating still 4; settle and comment unchanged |
+| P-09.S20 | P | Error and status texts never carry user text: an entry with comment and location name `<img src=x onerror=alert(1)>` (written through the raw IndexedDB API where the UI would normalise it), then trigger the late-write toast (F-04.34 set-up), the refused Undo line (F-02.12 set-up), the "Couldn't load this entry." screen (a damaged copy of the entry) and the after-first-switch message (F-04.26 set-up) → no `img` element anywhere, no dialog, no `securitypolicyviolation`, and none of those four texts contains the comment, the place name or any part of them |
 | F-15.11 | V | Skip store (verifier 118): `markRatingSkipped(id)` then `wasRatingSkipped(id)` is true and false for another id; marking the same id twice keeps one copy and moves it to the end; the 21st id drops the oldest (`RATING_SKIPPED_MAX` 20); a stored value that is not an array, or holds non-UUID items, reads as empty and never throws; a non-UUID id → `ValidationError` `id/bad-uuid`, nothing written; the key is in `deviceMeta`, not `sharedSettings` |
 
 ---
@@ -1546,7 +1677,7 @@ lower-half check is replaced by N-01.8.
 | --- | --- |
 | #9 units | `volumeInput(units)` and the bottle labels; #9 adds conversion of a stored amount for display |
 | #10 home | `home-vm.ts` keeps `quick` and `timers`; #10 adds "time since" and totals cards. Note: today's `buildHomeVm` computes `dayKey` and the date line with the **device** zone (`ctx.zone()`); D-11 needs the home zone. #10 should take `homeZone` from `ctx.settings.getHomeZone()` |
-| #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start. #11's edit form should use `updateSleepDetails` / `ifStart` (§6.6) wherever it writes one field on behalf of an older screen state; its segment editor reuses the `details.segments.*` texts (§4.6). **Damaged records (#35 item 4):** a running record that fails `validateEntry` is ignored by `hasRunning`/`listRunning` (F-04.23, `repo/entries.ts`) and so is invisible today. The #11 timeline must list every non-deleted record of the day, including these, as a row marked "Can't be read" that opens a screen offering Delete (soft, D-05) and, where the shape allows, Stop; it must never hide a stored record. The `canEdit` guard (§6.5) decides which rows get the normal edit form |
+| #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start. The stopped-sleep edit form already sends only changed detail fields through `updateSleepDetails` (§6.6, adopted in #35); #11 **must keep** that rule for every edit it adds and use `ifStart` for any start Undo; its segment editor reuses the `details.segments.*` texts (§4.6). **Damaged records (#35 item 4):** a running record that fails `validateEntry` is ignored by `hasRunning`/`listRunning` (F-04.23, `repo/entries.ts`) and so is invisible today. The #11 timeline must list every non-deleted record of the day, including these, as a row marked "Can't be read" that opens a screen offering Delete (soft, D-05) and, where the shape allows, Stop; it must never hide a stored record. The `canEdit` guard (§6.5) decides which rows get the normal edit form. The "Can't be read" row and its screen show stored text (a comment, a place name, a kind or zone string) only as text nodes, each piece of user text in its own `<bdi>` (§8.2, §9); they never echo raw fields as markup, attributes or in error messages, and show nothing at all for a value that is not a string |
 | #33 solids | follows the §5.5 order (time → choices → Save → Optional) and the fit checks N-01.5 to N-01.7 |
 | #12 export | §9 notes |
 

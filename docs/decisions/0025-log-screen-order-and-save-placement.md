@@ -85,7 +85,8 @@ cannot hold.
   adds a tap to a back-dated stop; left as an open question to the PO (design
   Q8).
 - The existing N-01.3 "lower half" check is replaced by N-01.8; new cases
-  N-01.5 to N-01.10, N-03.2 and N-01.M2.
+  N-01.5 to N-01.10, N-03.2 and N-01.M2; F-08.9 checks that Location and
+  Comment entered below Save are stored by Save.
 - `entry-fields.ts` returns the time part and the optional part separately.
 - Revisit if real use shows parents often add comments (then a second Save
   under Comment, or option 3, could be worth its cost).
