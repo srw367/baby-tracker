@@ -153,6 +153,11 @@ export async function seedBreast(page: Page, o: { id?: string; start: number; en
 export async function seedBottle(page: Page, o: { id?: string; start: number; oz?: number; milk?: 'formula' | 'breast_milk' }) {
   await base(page, o.id ?? ID_BOTTLE, 'feed', o.start, { details: { method: 'bottle', milk: o.milk ?? 'formula', amount: { value: o.oz ?? 4, unit: 'oz' } } });
 }
+export async function seedSolids(page: Page, o: { id?: string; start: number; food?: string }) {
+  await base(page, o.id ?? '99999999-9999-4999-8999-999999999999', 'solids', o.start, {
+    details: { food: o.food ?? 'Banana', liking: null, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: null },
+  });
+}
 export async function seedDiaper(page: Page, o: { id?: string; start: number; type?: 'wet' | 'dirty' | 'both' }) {
   await base(page, o.id ?? ID_DIAPER, 'diaper', o.start, { details: { type: o.type ?? 'wet' } });
 }
