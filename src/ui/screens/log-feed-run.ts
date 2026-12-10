@@ -1,15 +1,19 @@
-// The running breast feed (#7, design 5.3, 6.2, 6.5): the screen behind `#/log/feed/<id>` while the timer runs.
+// The running breast feed (#7, design 5.3, 6.2, 6.5, 6.6): the screen behind `#/log/feed/<id>` while the timer runs.
 // Every control saves at once, so Back leaves without asking. Elapsed and per-side times are computed on every tick
 // from the stored UTC times (F-04, D-10). Any other state of that entry (stopped, deleted, missing) shows the edit screen.
-import type { FeedEntry } from '../../domain/types';
-import { ConflictError, ValidationError } from '../../repo/errors';
+//
+// #35: every write goes through ONE queue (components/running-writes.ts), called synchronously from the event handler;
+// Stop is queued last; results that arrive after the screen was left never navigate.
+import type { Entry, FeedEntry } from '../../domain/types';
 import { createRunningFields } from '../components/running-fields';
+import { createRunningWrites } from '../components/running-writes';
+import type { WriteOutcome } from '../components/running-writes';
 import { createFormFrame } from '../components/form-frame';
 import { createStartedChange } from '../components/started-change';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
-import { endIssue } from '../view/feed-vm';
+import { checkRunningFeedStart, endIssue } from '../view/feed-vm';
 import { issueText } from '../view/issue-text';
 import { checkTime, resolveTime } from '../view/time-vm';
 import type { TimeChoice } from '../view/time-vm';
@@ -24,6 +28,7 @@ export const logFeedEntry: Screen = (root, ctx, route) => {
   let inner: () => void = () => {};
   const id = route.name === 'log' ? route.id : undefined;
   const toEdit = () => {
+    if (disposed) return; // a late running-screen callback must not mount the edit form over another screen (#35)
     inner();
     root.replaceChildren();
     inner = logEdit(root, ctx, route);
@@ -51,13 +56,33 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
   let entry = first;
   const id = first.id;
   const stops: Array<() => void> = [];
-  let flush: () => void = () => {};
+  let flushAll: () => Array<Promise<WriteOutcome<unknown>>> = () => [];
+  let leaveWrites: () => void = () => {};
 
   void (async () => {
     const [defaultLocation, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
 
     const frame = createFormFrame(ctx, { title: 'Breast feed · running', isDirty: () => false });
+    const sink: { fail(e: unknown): void } = { fail: () => {} };
+
+    // The entry is gone, deleted or stopped elsewhere: save the comment (queued first), then show the edit form.
+    let switching = false;
+    const switchToEdit = () => {
+      if (switching || !writes.mounted()) return;
+      switching = true;
+      flushAll();
+      void writes.queue.idle().then(() => toEdit());
+    };
+    const writes = createRunningWrites(ctx, {
+      kind: 'feed',
+      id,
+      onConflict: switchToEdit,
+      onValidation: (e) => sink.fail(e),
+      onOther: (e) => sink.fail(e),
+    });
+    leaveWrites = () => writes.leave();
+
     const sideEl = h('p', { class: 'timer-side' });
     const elapsedEl = h('p', { class: 'timer-big' });
     const sidesEl = h('p', { class: 'muted' });
@@ -66,8 +91,9 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       start: entry.start,
       zone: entry.startZone,
       homeZone,
-      onConflict: toEdit,
-      onFail: () => frame.showError(SAVE_FAILED),
+      writes,
+      // The start cannot move to or past the first side switch (F-04.26); the entry is read at the moment of the check.
+      check: (at) => checkRunningFeedStart(at, entry.details.method === 'breast' && Array.isArray(entry.details.segments) ? entry.details.segments : []),
     });
     const overEl = h('p', { class: 'field-error' }, 'Running over 24 h. Set the end time.');
     overEl.hidden = true;
@@ -78,11 +104,12 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const ended = createTimeField(ctx, { label: 'Ended', zone: ctx.zone(), homeZone, initial: endChoice, onChange: (c) => (endChoice = c) });
 
     // ---- location and comment save as you go (design 5.3)
-    const running = createRunningFields(ctx, { id, location: entry.location, comment: entry.comment, defaultLocation, zone: ctx.zone(), homeZone, frame });
-    const { fields, fail } = running;
-    flush = running.flush;
+    const running = createRunningFields(ctx, { id, location: entry.location, comment: entry.comment, defaultLocation, zone: ctx.zone(), homeZone, frame, writes });
+    const { fields } = running;
+    sink.fail = running.fail;
+    flushAll = () => [running.flush()].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
 
-    frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, fields.el);
+    frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, fields.optionalEl);
     root.append(frame.el);
 
     // ---- display, from the stored UTC times only
@@ -98,80 +125,94 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     paint(ctx.now());
     if (buildTimerCard(entry, ctx.now()).overLimit) ended.el.querySelector('input')?.focus();
 
-    // ---- actions
-    let busy = false;
-    const setBusy = (v: boolean) => {
-      busy = v;
-      switchBtn.disabled = v;
-      stopBtn.disabled = v;
-    };
+    // ---- actions. Each handler queues its write synchronously.
+    let switchBusy = false;
     switchBtn.addEventListener('click', () => {
-      if (busy) return;
-      setBusy(true);
+      if (switchBusy) return;
+      switchBusy = true;
+      switchBtn.disabled = true;
       frame.showError('');
-      void (async () => {
-        try {
-          await ctx.entries.switchSide(id);
-        } catch (e) {
-          if (e instanceof ConflictError) toEdit();
-          else fail(e);
-        } finally {
-          setBusy(false);
-        }
-      })();
+      void writes.run(() => ctx.entries.switchSide(id)).then(() => {
+        switchBusy = false;
+        switchBtn.disabled = false;
+      });
     });
+
+    let busy = false;
+    const REFUSED = Symbol('refused');
     stopBtn.addEventListener('click', () => {
       if (busy) return;
-      setBusy(true);
+      busy = true;
+      stopBtn.disabled = true;
       frame.showError('');
       ended.showError('');
-      void (async () => {
-        let stopped = false;
-        try {
+      const flushed = flushAll(); // queued here, synchronously, before the stop
+      const outcome = writes.run(
+        async () => {
+          const results = await Promise.all(flushed);
+          if (results.some((r) => !r.ok)) return REFUSED; // never stop over lost input
           const at = resolveTime(endChoice);
-          const now = ctx.now();
-          const issues = checkTime('end', at, now);
+          const issues = checkTime('end', at, ctx.now());
           if (at !== undefined && at < entry.start) issues.push({ field: 'end', code: 'before-start' });
           if (issues.length > 0) {
             ended.showError(issueText(issues[0]!));
-            return;
+            return REFUSED;
           }
-          const { entry: done } = await ctx.entries.stopTimer(id, at);
-          stopped = true;
-          leaving = true;
-          frame.release();
-          const length = (done.end ?? done.start) - done.start;
-          ctx.toast.show({
-            parts: [`Breast feed stopped · ${formatElapsed(length)}`],
-            action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id }) },
-          });
-          ctx.nav.go({ name: 'home' });
-        } catch (e) {
-          if (e instanceof ConflictError) toEdit();
-          else if (e instanceof ValidationError && endIssue(e.issues)) ended.showError(issueText(endIssue(e.issues)!));
-          else fail(e);
-        } finally {
-          if (!stopped) setBusy(false);
+          return (await ctx.entries.stopTimer(id, at)).entry;
+        },
+        {
+          onValidation: (e) => {
+            const end = endIssue(e.issues);
+            if (end) ended.showError(issueText(end));
+            else sink.fail(e);
+          },
+        },
+      );
+      void outcome.then((o) => {
+        if (!o.ok || o.value === REFUSED) {
+          busy = false;
+          stopBtn.disabled = false;
+          return;
         }
-      })();
+        const done = o.value as Entry;
+        leaving = true;
+        writes.queue.close(); // only after a successful stop
+        frame.release();
+        const length = (done.end ?? done.start) - done.start;
+        ctx.toast.show({
+          parts: [`Breast feed stopped · ${formatElapsed(length)}`],
+          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id }) },
+        });
+        ctx.nav.go({ name: 'home' });
+      });
     });
+
+    // ---- the app goes away (iOS can close it without a blur): save the comment being typed
+    const onPageHide = () => void flushAll();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushAll();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    document.addEventListener('visibilitychange', onVisibility);
 
     stops.push(
       ctx.live.watch(
         () => ctx.entries.get(id, { includeDeleted: true }),
         (e) => {
           if (disposed || leaving) return;
-          const running = e ? runningFeed([e]) : undefined;
-          if (!running) {
-            toEdit();
+          const now = e ? runningFeed([e]) : undefined;
+          if (!now) {
+            switchToEdit();
             return;
           }
-          entry = running;
+          entry = now;
           paint(ctx.now());
         },
         () => {},
       ),
       ctx.ticker.onTick((n) => paint(n)),
+      () => window.removeEventListener('pagehide', onPageHide),
+      () => document.removeEventListener('visibilitychange', onVisibility),
       () => ended.dispose(),
       () => started.dispose(),
       () => fields.dispose(),
@@ -184,7 +225,9 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
 
   return () => {
     disposed = true;
-    flush();
+    // `mounted` goes false BEFORE the final flush; the flush still runs, and a failure becomes the one late toast.
+    leaveWrites();
+    flushAll();
     for (const s of stops) s();
   };
 }

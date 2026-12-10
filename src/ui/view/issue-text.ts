@@ -3,6 +3,7 @@ import type { Issue } from '../../domain/validate';
 
 const NOT_STORABLE = "This text has characters the app can't store.";
 const NO_NAME = 'Type a place name.';
+const AFTER_SWITCH = 'The start must be before the first side switch.';
 const NAME_LEN = 'Place names are 1 to 80 characters.';
 
 const TEXT: Record<string, string> = {
@@ -33,6 +34,8 @@ const TEXT: Record<string, string> = {
   'location/not-normalized': NOT_STORABLE,
   'comment/too-long': 'Comments are up to 1,000 characters.',
   'comment/not-normalized': NOT_STORABLE,
+  'start/after-first-switch': AFTER_SWITCH,
+  'details.segments.end/before-start': AFTER_SWITCH,
 };
 
 export const ENTRY_GONE_TEXT = {
@@ -41,10 +44,13 @@ export const ENTRY_GONE_TEXT = {
   'load-error': "Couldn't load this entry. Try again.",
 } as const;
 
+export const UNDO_REFUSED_TEXT = 'The start was changed on another screen, so Undo was not applied.';
+export const LATE_WRITE_TEXT = "A change to the running timer wasn't saved.";
+
 export const TEMP_DEFAULT_TEXT = 'This place is the default for new entries. Clear the default first.';
 
 export function issueText(issue: Issue, ctx: { unit?: 'oz' | 'ml' } = {}): string {
-  const key = `${issue.field}/${issue.code}`;
+  const key = `${issue.field.replace(/\[\d+\]/g, '')}/${issue.code}`;
   if (key === 'details.amount.value/out-of-range') {
     return ctx.unit === 'ml' ? 'Between 5 and 1,000 ml.' : 'Between 0.5 and 32 oz.';
   }

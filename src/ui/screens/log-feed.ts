@@ -40,9 +40,11 @@ export const logFeed: Screen = (root, ctx) => {
     const frame = createFormFrame(ctx, { title: 'Feed', isDirty: () => fields.isDirty() });
     const runningBox = h('div', { class: 'running-box' });
     const actions = h('div', { class: 'actions' });
+    const sidePair = h('div', { class: 'btn-pair' });
+    const formPair = h('div', { class: 'btn-pair' });
     const bar = h('div', { class: 'confirm-bar' });
     bar.hidden = true;
-    frame.body.append(runningBox, fields.el, bar, actions);
+    frame.body.append(runningBox, ...(fields.timeEl ? [fields.timeEl] : []), bar, actions, fields.optionalEl);
     root.append(frame.el);
 
     let busy = false;
@@ -196,16 +198,20 @@ export const logFeed: Screen = (root, ctx) => {
         buttons.push(b);
         return b;
       };
+      // Left | Right share one row (#34), Left always in the left column; Bottle... | Past feed... share another.
+      const sides: HTMLButtonElement[] = [];
       if (!running) {
-        for (const side of ['left', 'right'] as const) add(sideText(side), 'btn btn-primary btn-action', () => void start(side));
+        for (const side of ['left', 'right'] as const) sides.push(add(sideText(side), 'btn btn-primary btn-action', () => void start(side)));
       }
-      if (lastBottle) {
-        const last = lastBottle;
-        add(repeatBottleLabel(last), 'btn btn-primary btn-action', () => void repeat(last));
-      }
-      add('Bottle…', 'btn btn-action', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'bottle' }));
-      add('Past feed…', 'btn btn-action', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'past' }));
-      actions.replaceChildren(...buttons);
+      sidePair.replaceChildren(...sides);
+      sidePair.hidden = sides.length === 0;
+      const last = lastBottle;
+      const repeatBtn = last ? add(repeatBottleLabel(last), 'btn btn-primary btn-action', () => void repeat(last)) : undefined;
+      formPair.replaceChildren(
+        add('Bottle…', 'btn', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'bottle' })),
+        add('Past feed…', 'btn', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'past' })),
+      );
+      actions.replaceChildren(sidePair, ...(repeatBtn ? [repeatBtn] : []), formPair);
     };
 
     paintRunning(ctx.now());

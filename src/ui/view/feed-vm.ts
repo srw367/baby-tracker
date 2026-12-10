@@ -1,6 +1,6 @@
 // Breast-feed view model (design entry-logging-ui 4.1, 6.2). Pure.
 import { FUTURE_TOLERANCE_MS, MAX_INTERVAL_MS, SEGMENTS_MAX } from '../../domain/limits';
-import type { LocationRef, Side } from '../../domain/types';
+import type { BreastSegment, LocationRef, Side } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
 import type { NewEntryInput, SegmentInput } from '../../repo/entries';
 import { normalizeComment } from '../../domain/text';
@@ -18,6 +18,12 @@ export const PAST_MINUTES = { min: 1, max: 120, step: 5, first: 10 } as const;
 /** A timer may start in the past, but not before the 24 h limit: older feeds go through "Past feed". */
 export function checkTimerStart(at: number | undefined, now: number): Issue[] {
   return at !== undefined && at < now - MAX_INTERVAL_MS ? [{ field: 'start', code: 'too-old' }] : [];
+}
+
+/** A running feed's Started cannot move to or past the first side switch (design 4.5, #35). */
+export function checkRunningFeedStart(at: number, segments: BreastSegment[]): Issue[] {
+  const firstEnd = segments[0]?.end ?? null;
+  return firstEnd !== null && at >= firstEnd ? [{ field: 'start', code: 'after-first-switch' }] : [];
 }
 
 /** A new past-feed row for the other side than the last row. */

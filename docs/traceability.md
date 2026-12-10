@@ -1188,44 +1188,44 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-01 | 1 | `manual (system test)` | N-01.M2 on the iPhone, installed, light and dark: each chooser and the bottle form shows its main choices and Save without scrolling; Left and Right sit side by side and are easy to hit one-handed (design 10) | manual only – iPhone system test |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | (note) the three "sits in the lower half" tests in diaper.spec.ts, feed.spec.ts and sleep.spec.ts were removed; N-01.8 in layout.spec.ts replaces them | replaced by N-01.8 |
 | F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 the stored start equals ifStart: the new start is written, running and zone kept, localSeq bumped, dirty 1 | passing (already holds; pins the rule for #34/#35) |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 the stored start differs from ifStart: ConflictError with reason start-changed, and nothing is written (updatedAt, localSeq, dirty, start unchanged) | failing |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 the refusal message carries no user text: an entry with a sentinel comment and place name never shows it in the error | failing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 the stored start differs from ifStart: ConflictError with reason start-changed, and nothing is written (updatedAt, localSeq, dirty, start unchanged) | passing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 the refusal message carries no user text: an entry with a sentinel comment and place name never shows it in the error | passing |
 | F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 with no opts, or no ifStart, update behaves as before (an absolute write succeeds whatever the stored start) | passing (already holds; pins the rule for #34/#35) |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 ifStart works on a running breast feed too: equal moves the first segment, different is refused with start-changed | failing |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 ifStart is only a guard on start: a comment patch with a different ifStart is refused too (nothing written) | failing |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 ifStart %s (own key present): ValidationError ifStart/bad-value and nothing is written | failing |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 an ifStart of 0 is a safe integer: it is compared (and refused as start-changed), not skipped as falsy | failing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 ifStart works on a running breast feed too: equal moves the first segment, different is refused with start-changed | passing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.13 ifStart is only a guard on start: a comment patch with a different ifStart is refused too (nothing written) | passing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 ifStart %s (own key present): ValidationError ifStart/bad-value and nothing is written | passing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 an ifStart of 0 is a safe integer: it is compared (and refused as start-changed), not skipped as falsy | passing |
 | F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 {} as opts behaves as no ifStart | passing (already holds; pins the rule for #34/#35) |
 | F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 a deleted entry is ConflictError with NO reason, even when ifStart differs (the deleted check comes first) | passing (already holds; pins the rule for #34/#35) |
 | F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 a missing id is NotFoundError, with or without a valid ifStart | passing (already holds; pins the rule for #34/#35) |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 a bad ifStart on a missing id is a ValidationError: the ifStart check is rule 1, before the load | failing |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 a bad ifStart on a deleted entry is a ValidationError, not a ConflictError | failing |
-| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 the refusals leave localSeq and dirty exactly as they were | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a rating patch keeps type and settle minutes; sets dirty, bumps localSeq, stamps updatedAt | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a value written directly between the screen load and the call survives for every field not in the part | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 two calls started together ({ rating: 4 } and { settleMinutes: 20 }) both land | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 three calls started together for three different fields all land, whatever order they were issued in | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 works on a STOPPED sleep: the rating changes, end and zones stay | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a missing id is NotFoundError and nothing is written | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a deleted sleep is ConflictError and nothing is written | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 an entry of another kind (diaper, feed) is ConflictError and nothing is written | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 an invalid merged result (%s) is a ValidationError and nothing is written | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 the boundaries 0 and 240 minutes and ratings 1 and 5 are accepted | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 the patch survives a restart (it is stored, not held in memory) | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a part with an extra key ({ rating: 3, foo: 1 }) is details/not-editable; nothing is written, not even the rating | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 an own __proto__ key (JSON.parse) is details/not-editable, and Object.prototype is untouched | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 other special own keys (constructor, prototype, toString) are details/not-editable | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 an inherited key is not read: a part whose prototype carries rating is "no key left" and writes nothing | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 an array, a string, a number, null and undefined are details/not-object | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 { rating: undefined } and {} write nothing: localSeq, dirty, updatedAt unchanged, and the entry comes back | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a part equal to the stored values writes nothing | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a no-op does not replace the undo result: the stored entry returned is the current one | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a stored record whose details carry an extra key: after a valid patch the stored details have exactly type, rating, settleMinutes | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 stored details null is ConflictError and nothing is written (a damaged record is not repaired by a merge) | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 stored details that are an array or a string are ConflictError too | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 stored details that are damaged are refused even for a no-op part ({}): rule 5 comes before rule 6 | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 after every refused or no-op call Object.prototype has no new property and a fresh {} has no stray keys | failing |
-| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 error messages carry field and code only, never user text: a sentinel comment never appears in a refusal | failing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 a bad ifStart on a missing id is a ValidationError: the ifStart check is rule 1, before the load | passing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 a bad ifStart on a deleted entry is a ValidationError, not a ConflictError | passing |
+| F-02 | 1 | `tests/unit/repo/update-if-start.test.ts` | F-02.15 the refusals leave localSeq and dirty exactly as they were | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a rating patch keeps type and settle minutes; sets dirty, bumps localSeq, stamps updatedAt | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a value written directly between the screen load and the call survives for every field not in the part | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 two calls started together ({ rating: 4 } and { settleMinutes: 20 }) both land | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 three calls started together for three different fields all land, whatever order they were issued in | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 works on a STOPPED sleep: the rating changes, end and zones stay | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a missing id is NotFoundError and nothing is written | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 a deleted sleep is ConflictError and nothing is written | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 an entry of another kind (diaper, feed) is ConflictError and nothing is written | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 an invalid merged result (%s) is a ValidationError and nothing is written | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 the boundaries 0 and 240 minutes and ratings 1 and 5 are accepted | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.30 the patch survives a restart (it is stored, not held in memory) | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a part with an extra key ({ rating: 3, foo: 1 }) is details/not-editable; nothing is written, not even the rating | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 an own __proto__ key (JSON.parse) is details/not-editable, and Object.prototype is untouched | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 other special own keys (constructor, prototype, toString) are details/not-editable | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 an inherited key is not read: a part whose prototype carries rating is "no key left" and writes nothing | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 an array, a string, a number, null and undefined are details/not-object | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 { rating: undefined } and {} write nothing: localSeq, dirty, updatedAt unchanged, and the entry comes back | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a part equal to the stored values writes nothing | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a no-op does not replace the undo result: the stored entry returned is the current one | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 a stored record whose details carry an extra key: after a valid patch the stored details have exactly type, rating, settleMinutes | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 stored details null is ConflictError and nothing is written (a damaged record is not repaired by a merge) | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 stored details that are an array or a string are ConflictError too | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 stored details that are damaged are refused even for a no-op part ({}): rule 5 comes before rule 6 | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 after every refused or no-op call Object.prototype has no new property and a fresh {} has no stray keys | passing |
+| F-04 | 1 | `tests/unit/repo/update-sleep-details.test.ts` | F-04.35 error messages carry field and code only, never user text: a sentinel comment never appears in a refusal | passing |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 two segments after a Switch: the start moves segment 0 and the entry; startZone and the other segment are kept | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 a start 1 min before the first switch (9:49 PM) is accepted | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 a start past the first segment end (9:55 PM, switch at 9:50 PM): ValidationError details.segments[0].end/before-start, nothing written | passing (already holds; pins the rule for #34/#35) |
@@ -1252,116 +1252,116 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-15 | 1 | `tests/unit/repo/rating-skipped.test.ts` | F-15.11 marking an id over a stored value that is %s replaces it with a clean list of that one id | passing (already holds; pins the rule for #34/#35) |
 | F-15 | 1 | `tests/unit/repo/rating-skipped.test.ts` | F-15.11 a list holding non-UUID items keeps only the valid ids: junk reads as not skipped and is dropped on the next mark | passing (already holds; pins the rule for #34/#35) |
 | F-15 | 1 | `tests/unit/repo/rating-skipped.test.ts` | F-15.11 a damaged list that is longer than the cap (30 valid ids) is cut to the last 20 by the next mark | passing (already holds; pins the rule for #34/#35) |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a slow first write finishes before a fast second one starts; the log is A start, A end, B start, B end | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 never two at once: with five writes of different speeds the number running at a time never exceeds 1 | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 each run resolves to its own write result | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a write queued after an earlier one finished still runs after the ones queued before it | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a rejected write does not stop later writes: its own run rejects with its error, the next two still run | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a write function that throws synchronously (not async) is also just a failed write: later ones run | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 idle() resolves only after everything queued so far has settled, a rejected write included | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 idle() on an empty queue resolves at once | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 idle() does not wait for writes queued after it was called | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 QUEUE_CLOSED is a symbol, so it can never be mistaken for a write result | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 writes queued before close() all run to the end and resolve with their results, in order | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 run after close() resolves to QUEUE_CLOSED and the write function is never called | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 a run after close() while an earlier write is still in flight is refused; the earlier write is not cancelled | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 a write that returns undefined resolves to undefined, not QUEUE_CLOSED; after close() every run gives the same signal | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 close() twice is harmless | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 idle() still resolves after close(), once the writes queued before it have settled | failing |
-| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 a rejected write queued before close() still rejects its own caller, and close() still refuses new calls | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s is ok on its own kind route | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 a valid entry with a start in the future is still ok: structure only, no "not in the future" check | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 a running timer that has run 25 h is ok (a forgotten timer must stay editable) | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s on the %s route is wrong-kind | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 the kind mismatch is reported before the validation: an INVALID diaper on the sleep route is wrong-kind, not unreadable | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s is unreadable on its own route; canEdit is false | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s on the %s route is unreadable (never throws) | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 for every sample and every route kind: canEdit === (kind matches && validateEntry import is empty), and canEdit === (editBlock === ok) | failing |
-| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 the guard does not write or change its input | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start after the first switch (9:30 PM, switch at 9:12 PM) gives start/after-first-switch | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start exactly at the first switch (9:12 PM) is refused too: at >= segments[0].end | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start 1 ms before the first switch is accepted | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start earlier than the current one (8:00 PM) is accepted | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a single open segment has no first switch: any start is accepted by this check (nothing to compare) | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 with three segments only the FIRST switch matters: a start after segments[0].end is refused even if it is before the second switch | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 the check does not change its input | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 start/after-first-switch reads "The start must be before the first side switch." | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 the repository code details.segments[0].end/before-start gets the same text, never the fallback | failing |
-| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 the index is dropped before the lookup: [0] and [3] (and any index) give the one key details.segments.end/before-start | failing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a slow first write finishes before a fast second one starts; the log is A start, A end, B start, B end | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 never two at once: with five writes of different speeds the number running at a time never exceeds 1 | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 each run resolves to its own write result | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a write queued after an earlier one finished still runs after the ones queued before it | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a rejected write does not stop later writes: its own run rejects with its error, the next two still run | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 a write function that throws synchronously (not async) is also just a failed write: later ones run | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 idle() resolves only after everything queued so far has settled, a rejected write included | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 idle() on an empty queue resolves at once | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.31 idle() does not wait for writes queued after it was called | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 QUEUE_CLOSED is a symbol, so it can never be mistaken for a write result | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 writes queued before close() all run to the end and resolve with their results, in order | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 run after close() resolves to QUEUE_CLOSED and the write function is never called | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 a run after close() while an earlier write is still in flight is refused; the earlier write is not cancelled | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 a write that returns undefined resolves to undefined, not QUEUE_CLOSED; after close() every run gives the same signal | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 close() twice is harmless | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 idle() still resolves after close(), once the writes queued before it have settled | passing |
+| F-04 | 1 | `tests/unit/ui/write-queue.test.ts` | F-04.38 a rejected write queued before close() still rejects its own caller, and close() still refuses new calls | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s is ok on its own kind route | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 a valid entry with a start in the future is still ok: structure only, no "not in the future" check | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 a running timer that has run 25 h is ok (a forgotten timer must stay editable) | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s on the %s route is wrong-kind | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 the kind mismatch is reported before the validation: an INVALID diaper on the sleep route is wrong-kind, not unreadable | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s is unreadable on its own route; canEdit is false | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 %s on the %s route is unreadable (never throws) | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 for every sample and every route kind: canEdit === (kind matches && validateEntry import is empty), and canEdit === (editBlock === ok) | passing |
+| F-04 | 1 | `tests/unit/ui/can-edit.test.ts` | F-04.29 the guard does not write or change its input | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start after the first switch (9:30 PM, switch at 9:12 PM) gives start/after-first-switch | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start exactly at the first switch (9:12 PM) is refused too: at >= segments[0].end | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start 1 ms before the first switch is accepted | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a start earlier than the current one (8:00 PM) is accepted | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 a single open segment has no first switch: any start is accepted by this check (nothing to compare) | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 with three segments only the FIRST switch matters: a start after segments[0].end is refused even if it is before the second switch | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 the check does not change its input | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 start/after-first-switch reads "The start must be before the first side switch." | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 the repository code details.segments[0].end/before-start gets the same text, never the fallback | passing |
+| F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 the index is dropped before the lookup: [0] and [3] (and any index) give the one key details.segments.end/before-start | passing |
 | F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 an unknown code on an indexed segment field still falls back to "Please check this field." | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/unit/ui/running-feed-start.test.ts` | F-04.26 the existing texts are unchanged by the index rule | passing (already holds; pins the rule for #34/#35) |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 diaper chooser: Time, then Wet, Dirty, Both, then Optional (Location, Comment) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 feed chooser (a bottle exists): Time; Left and Right; Repeat last bottle; Bottle... and Past feed...; then Optional | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 sleep chooser: Time; Nap, Night, Past sleep...; then Optional | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 bottle form: Time; amount, Breast milk, Formula; Save; then Optional | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 past feed form: Start; side rows and + Add side; Save; then Optional | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 past sleep form: Start and End first (like every other screen), then Nap/Night and the rating, then Save; Optional has Time to put down, Location, Comment | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 running feed: Started under the timer, then Switch, Ended right above Stop, then Optional (Location, Comment) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 running sleep (night, prompt open): Started, rating prompt, Ended, Stop and save, then Optional (Time to put down, Location, Comment) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit diaper: Time; Wet, Dirty, Both; Save; then Optional | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit bottle: Time; amount, Breast milk, Formula; Save; then Optional | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit sleep: Start; Nap/Night; Save; then Optional (Time to put down, Location, Comment) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit stopped breast feed: its segments, then Save, then Optional (Location, Comment); no time control | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 diaper chooser at 390x844: Wet, Dirty and Both fit | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 feed chooser at 390x844 (no feed running, a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 sleep chooser at 390x844: Nap, Night and Past sleep... fit | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 bottle form at 390x844: amount, Breast milk, Formula and Save fit | failing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 diaper chooser: Time, then Wet, Dirty, Both, then Optional (Location, Comment) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 feed chooser (a bottle exists): Time; Left and Right; Repeat last bottle; Bottle... and Past feed...; then Optional | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 sleep chooser: Time; Nap, Night, Past sleep...; then Optional | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 bottle form: Time; amount, Breast milk, Formula; Save; then Optional | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 past feed form: Start; side rows and + Add side; Save; then Optional | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 past sleep form: Start and End first (like every other screen), then Nap/Night and the rating, then Save; Optional has Time to put down, Location, Comment | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 running feed: Started under the timer, then Switch, Ended right above Stop, then Optional (Location, Comment) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 running sleep (night, prompt open): Started, rating prompt, Ended, Stop and save, then Optional (Time to put down, Location, Comment) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit diaper: Time; Wet, Dirty, Both; Save; then Optional | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit bottle: Time; amount, Breast milk, Formula; Save; then Optional | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit sleep: Start; Nap/Night; Save; then Optional (Time to put down, Location, Comment) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit stopped breast feed: its segments, then Save, then Optional (Location, Comment); no time control | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 diaper chooser at 390x844: Wet, Dirty and Both fit | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 feed chooser at 390x844 (no feed running, a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 sleep chooser at 390x844: Nap, Night and Past sleep... fit | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 bottle form at 390x844: amount, Breast milk, Formula and Save fit | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running feed at 390x844: Stop fits | passing (already holds; pins the rule for #34/#35) |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a rated night (prompt closed): Stop and save fits | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a nap (prompt closed): Stop and save fits | failing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a rated night (prompt closed): Stop and save fits | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a nap (prompt closed): Stop and save fits | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844 with the night prompt open: all five rating buttons and Skip are fully visible | passing (already holds; pins the rule for #34/#35) |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 diaper chooser at 375x667: Wet, Dirty and Both fit | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 feed chooser at 375x667 (a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 sleep chooser at 375x667: Nap, Night and Past sleep... fit | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 bottle form at 375x667: amount, Breast milk, Formula and Save fit | failing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 diaper chooser at 375x667: Wet, Dirty and Both fit | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 feed chooser at 375x667 (a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 sleep chooser at 375x667: Nap, Night and Past sleep... fit | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 bottle form at 375x667: amount, Breast milk, Formula and Save fit | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Wet, Dirty and Both are not in the top third of the screen | passing (already holds; pins the rule for #34/#35) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Left, Right and Repeat last bottle are not in the top third | passing (already holds; pins the rule for #34/#35) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Nap and Night are not in the top third | passing (already holds; pins the rule for #34/#35) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Save on the bottle form is not in the top third | passing (already holds; pins the rule for #34/#35) |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.9 half-width pairs %s: Left and Right share a row (Left on the left, each at least 72 px tall and half the width); Bottle... and Past feed... share a row (each at least 60 x 60) | failing |
-| N-03 | 1 | `tests/integration/layout.spec.ts` | N-03.2 two taps %s: Home > Feed > Left and Home > Feed > Right need no scrolling between the taps; the first segment has that side | failing |
-| N-03 | 1 | `tests/integration/layout.spec.ts` | N-03.2 two taps %s: Home > Diaper > Wet and Home > Sleep > Night need no scrolling between the taps | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.9 feed chooser in dark mode at 390x844: the luminance checks pass with Left and Right side by side | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.9 feed chooser in dark mode at 375x667: the luminance checks pass | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the diaper chooser (Optional group visible) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the sleep chooser (Optional group visible) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the bottle form (Optional group visible) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the running feed (Optional group visible) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the running sleep with the rating prompt open (Optional group visible) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the past sleep form (Night chosen, prompt open, Optional group visible) | failing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the edit sleep form (Optional group visible) | failing |
-| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 bottle form: a saved place chip and a comment set in the Optional group (below Save) are stored by Save | failing |
-| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 bottle form: a NEW place name typed in the Optional group becomes the entry place (and is saved as a place) | failing |
-| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 past sleep form: a saved place, a comment and Time to put down set below Save are stored by Save | failing |
-| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 past sleep form: a NEW place name typed in the Optional group becomes the entry place | failing |
-| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 an edit form: a comment typed in the Optional group is stored by Save (edit diaper) | failing |
-| F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.11 undo baseline on the running %s: Change, -15 min, close Change, Change again, -30 min, Undo restores the start from before the FIRST Change (zone kept); Undo then hides | failing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.9 half-width pairs %s: Left and Right share a row (Left on the left, each at least 72 px tall and half the width); Bottle... and Past feed... share a row (each at least 60 x 60) | passing |
+| N-03 | 1 | `tests/integration/layout.spec.ts` | N-03.2 two taps %s: Home > Feed > Left and Home > Feed > Right need no scrolling between the taps; the first segment has that side | passing |
+| N-03 | 1 | `tests/integration/layout.spec.ts` | N-03.2 two taps %s: Home > Diaper > Wet and Home > Sleep > Night need no scrolling between the taps | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.9 feed chooser in dark mode at 390x844: the luminance checks pass with Left and Right side by side | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.9 feed chooser in dark mode at 375x667: the luminance checks pass | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the diaper chooser (Optional group visible) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the sleep chooser (Optional group visible) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the bottle form (Optional group visible) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the running feed (Optional group visible) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the running sleep with the rating prompt open (Optional group visible) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the past sleep form (Night chosen, prompt open, Optional group visible) | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.10 dark scan of the edit sleep form (Optional group visible) | passing |
+| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 bottle form: a saved place chip and a comment set in the Optional group (below Save) are stored by Save | passing |
+| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 bottle form: a NEW place name typed in the Optional group becomes the entry place (and is saved as a place) | passing |
+| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 past sleep form: a saved place, a comment and Time to put down set below Save are stored by Save | passing |
+| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 past sleep form: a NEW place name typed in the Optional group becomes the entry place | passing |
+| F-08 | 1 | `tests/integration/layout.spec.ts` | F-08.9 an edit form: a comment typed in the Optional group is stored by Save (edit diaper) | passing |
+| F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.11 undo baseline on the running %s: Change, -15 min, close Change, Change again, -30 min, Undo restores the start from before the FIRST Change (zone kept); Undo then hides | passing |
 | F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.11 undo baseline on the running %s, after leaving and coming back: Undo is hidden until a new change, and the new baseline is the start at that visit's first Change | passing (already holds; pins the rule for #34/#35) |
-| F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.12 undo is compare-and-set on the running %s: two pages; A moves -15 min, B moves -30 min, A taps Undo: nothing is written, A explains why, Undo hides, A shows B's start | failing |
-| F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.14 no Undo without this visit's own write on the running %s: A opens Change and writes nothing, B changes the start: A shows no Undo and B's start stays stored | failing |
+| F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.12 undo is compare-and-set on the running %s: two pages; A moves -15 min, B moves -30 min, A taps Undo: nothing is written, A explains why, Undo hides, A shows B's start | passing |
+| F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.14 no Undo without this visit's own write on the running %s: A opens Change and writes nothing, B changes the start: A shows no Undo and B's start stays stored | passing |
 | F-02 | 1 | `tests/integration/running-writes.spec.ts` | F-02.10 running feed: Change then a picker time (9:00 PM EST) saves the new start at once: the first segment moves, the entry start follows, zone kept, still running; Undo restores the exact original | passing (already holds; pins the rule for #34/#35) |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.26 running feed: Left, Switch after 10 min, Change, a Started time after the switch shows "The start must be before the first side switch." under Started, writes nothing, and the control stays open | failing |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.26 a picker time after the first switch is refused with the same message and nothing is written | failing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.26 running feed: Left, Switch after 10 min, Change, a Started time after the switch shows "The start must be before the first side switch." under Started, writes nothing, and the control stays open | passing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.26 a picker time after the first switch is refused with the same message and nothing is written | passing |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.32 running sleep: tap 3, Nap, type settle 20 and tap Stop and save without waiting: one stopped sleep with rating 3, type nap, settle 20, end set once, and no write after the stop | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.32 running feed: Change -15 min then Stop at once: the stored start is the -15 min value, the stop toast measures from it (15:00), and no write lands after the stop | passing (already holds; pins the rule for #34/#35) |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.33 no stale overwrite: two pages on the same running night; B rates 5; A (opened earlier) sets settle 20: stored rating 5 and settle 20, and A shows rating 5 without a reload | failing |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.33 no stale overwrite: B toggles Nap; A (still showing Night) rates 2: stored type nap and rating 2 | failing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.33 no stale overwrite: two pages on the same running night; B rates 5; A (opened earlier) sets settle 20: stored rating 5 and settle 20, and A shows rating 5 without a reload | passing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.33 no stale overwrite: B toggles Nap; A (still showing Night) rates 2: stored type nap and rating 2 | passing |
 | F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask patches one field: another page saved settle 30 and Nap meanwhile; tapping 4 stores rating 4 and keeps settle 30 and nap; a double tap is one write | passing (already holds; pins the rule for #34/#35) |
-| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask on a sleep that was soft-deleted meanwhile (ConflictError): tapping 4 closes the card, shows "This sleep was deleted." and writes nothing | failing |
-| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask on a sleep that is gone from the store (NotFoundError): tapping 4 closes the card, shows "This sleep was deleted." and writes nothing | failing |
-| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.13 the edit form of a stopped night (rating 2) changes only the type to Nap while another page set the rating to 4: stored type nap and rating 4; settle and comment unchanged | failing |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running sleep: a settle typed (save pending), the entry is soft-deleted by a raw write and Back is clicked in the same task: Home stays on screen, one toast "A change to the running timer wasn't saved." with Open, no edit form over Home; Open goes to the running route | failing |
+| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask on a sleep that was soft-deleted meanwhile (ConflictError): tapping 4 closes the card, shows "This sleep was deleted." and writes nothing | passing |
+| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask on a sleep that is gone from the store (NotFoundError): tapping 4 closes the card, shows "This sleep was deleted." and writes nothing | passing |
+| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.13 the edit form of a stopped night (rating 2) changes only the type to Nap while another page set the rating to 4: stored type nap and rating 4; settle and comment unchanged | passing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running sleep: a settle typed (save pending), the entry is soft-deleted by a raw write and Back is clicked in the same task: Home stays on screen, one toast "A change to the running timer wasn't saved." with Open, no edit form over Home; Open goes to the running route | passing |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running sleep with no conflict: a settle typed then Back (same task) is stored and nothing is shown | passing (already holds; pins the rule for #34/#35) |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running feed: a comment typed (not blurred), the entry soft-deleted by a raw write and Back clicked in the same task: Home stays, one toast with Open, no edit form over Home | failing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running feed: a comment typed (not blurred), the entry soft-deleted by a raw write and Back clicked in the same task: Home stays, one toast with Open, no edit form over Home | passing |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running feed with no conflict: a comment typed then Back (same task) is stored and nothing is shown | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.36 page A on the running sleep has an unblurred comment and a pending settle 20; page B stops it: A shows the edit form and the stored entry has the comment and settle 20, with exactly one stop (end set once, by B) | passing (already holds; pins the rule for #34/#35) |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.37 a saved place chip tap and Stop and save in the same task: the stopped entry has that place and there is exactly one stop | failing |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.37 a "+ New" place name (Park) and Stop and save in the same task: the new place exists and is on the stopped entry | failing |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.39 a pending settle 20 is refused by validation (the stored type was made invalid by a raw write in the same task) and Stop is clicked: stopTimer is never called, an error shows, no "stopped" toast, the app does not go Home | failing |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.40 running sleep, %s: a pending settle 20 and an unblurred comment are stored without a blur or Back; the timer keeps running | failing |
-| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.40 running feed, %s: an unblurred comment is stored without a blur or Back; the timer keeps running | failing |
-| P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the late-write toast (F-04.34 set-up) carries only app text; no img element, no dialog, no CSP violation | failing |
-| P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the refused Undo line on the running %s (F-02.12 set-up) is exactly the app text; no img element, no dialog, no CSP violation | failing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.37 a saved place chip tap and Stop and save in the same task: the stopped entry has that place and there is exactly one stop | passing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.37 a "+ New" place name (Park) and Stop and save in the same task: the new place exists and is on the stopped entry | passing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.39 a pending settle 20 is refused by validation (the stored type was made invalid by a raw write in the same task) and Stop is clicked: stopTimer is never called, an error shows, no "stopped" toast, the app does not go Home | passing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.40 running sleep, %s: a pending settle 20 and an unblurred comment are stored without a blur or Back; the timer keeps running | passing |
+| F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.40 running feed, %s: an unblurred comment is stored without a blur or Back; the timer keeps running | passing |
+| P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the late-write toast (F-04.34 set-up) carries only app text; no img element, no dialog, no CSP violation | passing |
+| P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the refused Undo line on the running %s (F-02.12 set-up) is exactly the app text; no img element, no dialog, no CSP violation | passing |
 | P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the "Couldn't load this entry." screen for a damaged copy of the entry is exactly the app text and a Home button; no img element, no dialog, no CSP violation | passing (already holds; pins the rule for #34/#35) |
-| P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the after-first-switch message (F-04.26 set-up) is exactly the app text; no img element, no dialog, no CSP violation | failing |
+| P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the after-first-switch message (F-04.26 set-up) is exactly the app text; no img element, no dialog, no CSP violation | passing |
 | F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.28 opening #/log/%s/<id> of %s: "%s" and a Home button; no running screen, no edit form, no uncaught error, record unchanged | passing (already holds; pins the rule for #34/#35) |

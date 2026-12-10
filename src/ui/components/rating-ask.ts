@@ -3,6 +3,7 @@
 // saves it, Skip leaves null; either way the question is gone and never comes back. Leaving Home for another screen
 // also drops it (the edit form has the rating).
 import type { Uuid } from '../../domain/types';
+import { ConflictError, NotFoundError } from '../../repo/errors';
 import type { AppContext } from '../context';
 import { h } from '../dom';
 import { createRatingField } from './rating';
@@ -13,7 +14,7 @@ export interface RatingAsk {
   dismiss(): void;
 }
 
-export function createRatingAsk(ctx: Pick<AppContext, 'entries'>): RatingAsk {
+export function createRatingAsk(ctx: Pick<AppContext, 'entries' | 'toast'>): RatingAsk {
   const el = h('section', { class: 'rating-ask', 'aria-label': 'Put-down question' });
   el.hidden = true;
   let token = 0;
@@ -31,21 +32,32 @@ export function createRatingAsk(ctx: Pick<AppContext, 'entries'>): RatingAsk {
     ask(id) {
       dismiss();
       const mine = token;
+      let inFlight = false;
       const field = createRatingField({
         type: 'night',
         rating: null,
         skipped: false,
         onSkip: dismiss,
         onRate: (r) => {
+          // One field, one call (#35 item 2): type and settle minutes are taken from the record inside the
+          // transaction, so anything saved in the meantime (another tab, the edit form) is kept.
+          if (inFlight) return;
+          inFlight = true;
+          field.setDisabled(true);
+          error.hidden = true;
           void (async () => {
             try {
-              const e = await ctx.entries.get(id);
-              if (e && e.kind === 'sleep') {
-                await ctx.entries.update(id, { details: { type: e.details.type, rating: r, settleMinutes: e.details.settleMinutes } });
-              }
+              await ctx.entries.updateSleepDetails(id, { rating: r });
               if (mine === token) dismiss();
-            } catch {
+            } catch (e) {
+              if (e instanceof NotFoundError || e instanceof ConflictError) {
+                if (mine === token) dismiss();
+                ctx.toast.show({ parts: ['This sleep was deleted.'] });
+                return;
+              }
               if (mine !== token) return;
+              inFlight = false;
+              field.setDisabled(false);
               error.textContent = "Couldn't save the rating. Try again.";
               error.hidden = false;
             }
