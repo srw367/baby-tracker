@@ -159,3 +159,99 @@ K. **Try/catch around rendering** vs **L. a pure guard before building any
   stopped.
 - Revisit when Phase 2 adds sync: a `rev`-based check (option C) may then be
   worth it for the edit forms.
+
+## Addendum (#40)
+
+- Date: 2026-12-10
+- PM decisions: 131 (first rules), 135 (supersedes part of 131)
+- Requirements: F-04, F-02, F-15, F-17, F-08, F-16, F-19, D-01, D-07
+- Design: `docs/design/entry-logging-ui.md` §6.6 (items 7 to 10 of the race
+  list, refinement notes) and §10 "Decisions for #40"
+
+### Context
+
+The reviews of the #34/#35 code and of the first #40 fix found edges of the
+one-queue design: a failed input write could be lost by a later Stop, a tap
+back to the stored place while another place was in flight was skipped, the
+"until I clear it" default was marked applied before it was set, a fixed
+failure still refused Stop, and a double tap on Undo sent a stale second
+compare-and-set (shown as "changed on another screen") while results after
+Back could repaint the old screen.
+
+### Choices from decision 131 that stay
+
+1. **The first Stop is refused when an input write failed since the last
+   check.** Options: (a) Stop checks only its own flush; (b) remember failed
+   input writes until Stop looks at them; (c) refuse every Stop until the
+   failed field is written. (a) misses the common real tap, where the blur
+   already queued the settle write and Stop's flush is empty; (c) can trap
+   the timer when a tap field (type, rating, place) keeps failing. Chosen:
+   (b), refusing once for a tap field: the parent sees the error twice and
+   the next Stop proceeds with what is stored.
+2. **Undo captures `baseline` and `lastWritten` in its click handler.**
+   Options: (a) read them when the queued write runs; (b) capture at the tap;
+   (c) queue Undo as an input write so a lost Undo is only reported. (a) loses
+   the Undo when Back's `dispose()` clears them first; (c) reports but never
+   applies it. Chosen: (b), kept with the `ifStart` compare in the
+   repository, so an Undo whose Change never landed is refused, not blind.
+
+### Choices from decision 135
+
+3. **Location dedupe against the last queued key.** Options: (a) last saved
+   key only; (b) last saved key plus a separate in-flight key (decision 131);
+   (c) one `queuedKey` (in flight, else last saved) that falls back to the
+   last saved key on failure. (a) queues double taps twice; (b) skips a tap
+   back to the stored place while another place is in flight, so the wrong
+   place stays stored (stored Home, Daycare in flight, Home tapped → Daycare
+   kept). Chosen: (c), with the fallback only when the failed key is still the
+   queued one, so a later tap is never forgotten. Same-chip retry after a
+   failure still works.
+4. **Stop retries a failed comment or settle value.** Options: (a) attempt
+   each value once on every path (decision 131); (b) Stop always resends
+   anything that differs from what is stored; (c) Stop resends a differing
+   value unless the field's last failure was `ConflictError` or
+   `NotFoundError`; leaving paths (`switchToEdit`, unmount, `pagehide`) keep
+   "attempted once". (a) lets the second Stop stop the timer with the typed
+   text silently lost (D-01, D-07); (b) resends writes that can never succeed
+   (deleted or missing entry) and adds failures to the one late toast. Chosen:
+   (c). The retry is decided at queue time and re-checked when it runs, so a
+   blur write still in flight is not doubled. If the retry fails, Stop is
+   refused again; the escape hatch is to change the field so it no longer
+   differs from what is stored (clear the new text or put the saved text
+   back), so the timer cannot be trapped by this rule. Leaving paths cannot
+   show a field error, so a retry there would only fail again unseen.
+5. **The temporary default is marked applied only after `setTempLocation`
+   succeeds (F-19).** Alternative: mark before the call (as coded), which
+   makes a failed default permanent for the visit. No real trade-off; chosen
+   for correctness.
+6. **A remembered failure is cleared when a later write of the same field
+   succeeds.** Options: (a) clear only when Stop looks (decision 131);
+   (b) clear on any later success; (c) clear on a success of the same field.
+   (a) refuses Stop over an error the parent already fixed; (b) forgets a
+   failed rating because the comment saved. Chosen: (c), which needs failures
+   kept per field and each input write to name its field.
+7. **Undo: one write per tap, captured values only after dispose, no DOM
+   after dispose.** Options for the double tap: (a) ignore a second click
+   while in flight with the button disabled until the write settles; (b)
+   let both run and hide the refused line when the second one's `ifStart`
+   fails; (c) compare the live values in the closure only. (b) hides a real
+   cross-tab refusal; (c) alone still uses the captured stale values when the
+   live ones are cleared. Chosen: (a), re-enabled only if the write fails for
+   a retryable reason; the captured values are used only when the screen was
+   disposed, and while mounted the closure uses the live values. After
+   dispose the Change and Undo results check `mounted` before `close()` or
+   `paint()` (option J above).
+
+### Consequences
+
+- `running-writes.ts`: `WriteOutcome` failures carry `retryable`; input
+  writes name a `field`; failures are remembered per field. Internal UI
+  shapes only: no repository, schema or sync change (N-07, D-04).
+- A Stop can now be refused more than once in a row for a comment or settle
+  value while storage keeps failing for that write; the parent sees the
+  error each time and can clear or restore the field.
+- An Undo tapped just before Back, with a Change landing between the tap and
+  `dispose()`, uses the captured (older) `lastWritten` and is refused by
+  `ifStart`; the parent gets the late toast, never a silent overwrite.
+- Tests (design §10): F-04.41 and F-04.42 revised; new F-04.45 to F-04.47,
+  F-19.16, F-02.17, F-02.18.
