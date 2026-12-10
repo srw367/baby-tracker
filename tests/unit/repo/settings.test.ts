@@ -5,10 +5,28 @@ import { SCHEMA_VERSION } from '../../../src/db/schema';
 import { ValidationError } from '../../../src/repo/errors';
 import { HOME_LOCATION, HOUR, MIN, NOW, NY, DAY } from '../../fixtures/builders';
 import { UUID_V4, openHarness } from '../../fixtures/harness';
+import type { Harness } from '../../fixtures/harness';
 
 const diaper = { kind: 'diaper' as const, details: { type: 'wet' as const } };
 const GRANDMA = { placeId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: 'Grandma' };
 const PARK = { placeId: null, name: 'Park' };
+
+// #27 item 1: setTempLocation now refuses a saved place that is missing or deleted, so a test that sets GRANDMA
+// as the default first has to have that place in the table.
+async function addGrandma(h: Harness) {
+  await h.db.places.put({
+    id: GRANDMA.placeId,
+    name: GRANDMA.name,
+    schemaVersion: SCHEMA_VERSION,
+    createdBy: h.deviceId,
+    createdAt: NOW,
+    updatedAt: NOW,
+    rev: null,
+    deleted: 0,
+    dirty: 0,
+    localSeq: 1,
+  });
+}
 
 describe('F-09.2 deviceId', () => {
   test('F-09.2 deviceId is a lowercase UUID v4 stored in deviceMeta and returned by getDeviceId()', async () => {
@@ -157,6 +175,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.1 after setTempLocation(X), new entries of every kind default to X', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     await h.settings.setTempLocation(GRANDMA);
     expect(await h.settings.getTempLocation()).toEqual(GRANDMA);
     expect(await h.settings.getDefaultLocation()).toEqual(GRANDMA);
@@ -175,6 +194,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.1 the temporary default stays after a restart and after the clock passes home midnight (2 days later)', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     await h.settings.setTempLocation(GRANDMA);
     const h2 = await h.reopen();
     h2.clock.advance(2 * DAY + 3 * HOUR);
@@ -185,6 +205,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.1 an explicit location on the entry beats the temporary default', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     await h.settings.setTempLocation(GRANDMA);
     const { entry } = await h.entries.create({ ...diaper, location: HOME_LOCATION });
     expect(entry.location).toEqual(HOME_LOCATION);
@@ -192,6 +213,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.1 setting the temporary default does not change entries already logged', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     const { entry } = await h.entries.create(diaper);
     await h.settings.setTempLocation(GRANDMA);
     expect((await h.db.entries.get(entry.id))!.location).toEqual(HOME_LOCATION);
@@ -199,6 +221,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.2 after setTempLocation(null), new entries default to Home again', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     await h.settings.setTempLocation(GRANDMA);
     await h.settings.setTempLocation(null);
     expect(await h.settings.getTempLocation()).toBeNull();
@@ -208,6 +231,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.3 the setting is a sharedSettings record tempLocation with dirty = 1 and the shared-setting shape', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     const before = await h.db.sharedSettings.get('tempLocation');
     h.clock.advance(MIN);
     await h.settings.setTempLocation(GRANDMA);
@@ -225,6 +249,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.3 clearing keeps the record (a null register value, never a hard delete)', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     await h.settings.setTempLocation(GRANDMA);
     const seq = (await h.db.sharedSettings.get('tempLocation'))!.localSeq;
     await h.settings.setTempLocation(null);
@@ -233,6 +258,7 @@ describe('F-16.1 / F-19 default location', () => {
 
   test('F-19.3 the temporary default is stored in sharedSettings, not in deviceMeta', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     await h.settings.setTempLocation(GRANDMA);
     expect(await h.db.deviceMeta.get('tempLocation')).toBeUndefined();
   });
@@ -249,6 +275,7 @@ describe('D-11.4 home zone seed (storage side)', () => {
 describe('D-06 every settings and place write is dirty, +1 localSeq, updatedAt = now()', () => {
   test('D-06.1 setTempLocation (twice), setParentName, addPlace, renamePlace and removePlace', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     const seq = async (key: string) => (await h.db.sharedSettings.get(key))?.localSeq ?? 0;
 
     const t0 = await seq('tempLocation');
@@ -295,6 +322,7 @@ describe('D-06 every settings and place write is dirty, +1 localSeq, updatedAt =
 
   test('D-07 settings survive a restart with their dirty state', async () => {
     const h = await openHarness();
+    await addGrandma(h);
     await h.settings.setTempLocation(GRANDMA);
     const place = await h.settings.addPlace('Daycare');
     const h2 = await h.reopen();

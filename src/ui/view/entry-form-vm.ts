@@ -3,7 +3,7 @@ import { COMMENT_MAX, PLACE_NAME_MAX } from '../../domain/limits';
 import type { LocationRef, Uuid } from '../../domain/types';
 import { hasVisibleChar, normalizeComment, normalizePlaceName } from '../../domain/text';
 import type { Issue } from '../../domain/validate';
-import type { NewEntryInput } from '../../repo/entries';
+import type { NewEntryInput, TimerInput } from '../../repo/entries';
 import type { SettingsRepository } from '../../repo/settings';
 import { checkTime, resolveTime } from './time-vm';
 import type { TimeChoice } from './time-vm';
@@ -65,6 +65,12 @@ export async function resolveLocation(
       return { placeId: place.id, name: place.name };
     }
   }
+}
+
+/** What startBreastFeed / startSleep get from the chooser: the time chip, location and comment (start omitted for "now"). */
+export function buildTimerInput(state: FormState, location: LocationRef): TimerInput {
+  const start = resolveTime(state.time);
+  return { ...(start !== undefined ? { start } : {}), location, comment: normalizeComment(state.comment) };
 }
 
 export type DiaperType = 'wet' | 'dirty' | 'both';

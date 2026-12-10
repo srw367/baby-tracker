@@ -139,7 +139,14 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     },
 
     async setTempLocation(location) {
-      await putSetting('tempLocation', location === null ? null : cleanLocation(location));
+      const clean = location === null ? null : cleanLocation(location);
+      await db.transaction('rw', db.places, db.sharedSettings, async () => {
+        // A saved place must exist and not be removed (F-19.15). Home is permanent; a typed place (null) has no record.
+        if (clean !== null && clean.placeId !== null && clean.placeId !== 'home') {
+          if (usablePlaces([await db.places.get(clean.placeId)]).length === 0) fail('location', 'place-unavailable');
+        }
+        await putSetting('tempLocation', clean);
+      });
     },
 
     async getDefaultLocation() {

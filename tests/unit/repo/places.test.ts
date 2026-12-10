@@ -278,7 +278,8 @@ describe('F-16.16 bad place records are skipped, not fatal', () => {
 
   test('F-16.16 a temp default pointing at a bad place record returns the stored snapshot, without throwing', async () => {
     const h = await withBadRecords();
-    await h.settings.setTempLocation({ placeId: ID_A, name: 'Snapshot' });
+    // written directly, as an import would: setTempLocation itself refuses a place that is not usable (#27 item 1)
+    await h.db.sharedSettings.put({ key: 'tempLocation', value: { placeId: ID_A, name: 'Snapshot' }, schemaVersion: SCHEMA_VERSION, updatedAt: NOW, rev: null, dirty: 0, localSeq: 1 } as never);
     expect(await h.settings.getTempLocation()).toEqual({ placeId: ID_A, name: 'Snapshot' });
   });
 });
@@ -465,5 +466,64 @@ describe('P-09.S12 no user text in errors', () => {
       expect((e as Error).message).not.toContain(SENTINEL);
       expect(JSON.stringify((e as ValidationError).issues)).not.toContain(SENTINEL);
     }
+  });
+});
+
+// #27 item 1 (security review of #6): the temporary default may only point at a place that exists and is not
+// removed. The kind of error is not fixed by the design, so these tests only require a rejection (an Error)
+// and that nothing was written.
+describe('F-19.15 setTempLocation refuses a place that is missing or deleted', () => {
+  const storedTemp = async (h: Harness) => structuredClone(await h.db.sharedSettings.get('tempLocation'));
+
+  test('F-19.15 a saved placeId that is not in the places table is refused; nothing is written', async () => {
+    const h = await openHarness();
+    const before = await storedTemp(h);
+    const e = await rejects(h.settings.setTempLocation({ placeId: ID_A, name: 'Ghost' }));
+    expect(e).toBeInstanceOf(Error);
+    expect(await storedTemp(h)).toEqual(before);
+    expect(await h.settings.getTempLocation()).toBeNull();
+    expect(await h.settings.getDefaultLocation()).toEqual(HOME_LOCATION);
+  });
+
+  test('F-19.15 a place that was removed (soft-deleted) is refused; nothing is written', async () => {
+    const h = await openHarness();
+    const p = await h.settings.addPlace('Grandma');
+    await h.settings.removePlace(p.id);
+    const before = await storedTemp(h);
+    const e = await rejects(h.settings.setTempLocation({ placeId: p.id, name: 'Grandma' }));
+    expect(e).toBeInstanceOf(Error);
+    expect(await storedTemp(h)).toEqual(before);
+    expect(await h.settings.getTempLocation()).toBeNull();
+  });
+
+  test('F-19.15 a refused call leaves the previous default in place', async () => {
+    const h = await openHarness();
+    const a = await h.settings.addPlace('Grandma');
+    const b = await h.settings.addPlace('Daycare');
+    await h.settings.removePlace(b.id);
+    await h.settings.setTempLocation({ placeId: a.id, name: 'Grandma' });
+    const before = await storedTemp(h);
+    await rejects(h.settings.setTempLocation({ placeId: b.id, name: 'Daycare' }));
+    expect(await storedTemp(h)).toEqual(before);
+    expect(await h.settings.getTempLocation()).toEqual({ placeId: a.id, name: 'Grandma' });
+  });
+
+  test('F-19.15 an existing saved place, a typed (null) place, place home and null are still accepted', async () => {
+    const h = await openHarness();
+    const p = await h.settings.addPlace('Grandma');
+    await h.settings.setTempLocation({ placeId: p.id, name: 'Grandma' });
+    expect(await h.settings.getTempLocation()).toEqual({ placeId: p.id, name: 'Grandma' });
+    await h.settings.setTempLocation({ placeId: null, name: 'Beach' });
+    expect(await h.settings.getTempLocation()).toEqual({ placeId: null, name: 'Beach' });
+    await h.settings.setTempLocation({ placeId: 'home', name: 'Home' });
+    await h.settings.setTempLocation(null);
+    expect(await h.settings.getTempLocation()).toBeNull();
+  });
+
+  test('F-19.15 the refusal message carries no user text (P-09.S12)', async () => {
+    const h = await openHarness();
+    const e = await rejects(h.settings.setTempLocation({ placeId: ID_A, name: SENTINEL }));
+    expect((e as Error).message).not.toContain(SENTINEL);
+    expect(JSON.stringify((e as ValidationError).issues ?? [])).not.toContain(SENTINEL);
   });
 });

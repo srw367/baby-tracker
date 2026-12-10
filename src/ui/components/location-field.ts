@@ -24,18 +24,30 @@ export function createLocationField(
   let places: unknown[] = [];
   let adding = false;
   const chips = h('div', { class: 'chips' });
+  // The typed-name input exists only while "+ New" is open, so a stopped breast feed's edit screen has no text input.
   const addRow = h('div', { class: 'chips add-place-row' });
   addRow.hidden = true;
-  const addInput = h('input', {
-    type: 'text',
-    class: 'input',
-    'aria-label': 'New place',
-    maxlength: String(PLACE_NAME_MAX),
-    autocomplete: 'off',
-    enterkeyhint: 'done',
-  });
-  const useBtn = h('button', { type: 'button', class: 'btn' }, 'Use');
-  addRow.append(addInput, useBtn);
+  let addInput: HTMLInputElement | undefined;
+  const openAddRow = (): void => {
+    const input = h('input', {
+      type: 'text',
+      class: 'input',
+      'aria-label': 'New place',
+      maxlength: String(PLACE_NAME_MAX),
+      autocomplete: 'off',
+      enterkeyhint: 'done',
+    });
+    const use = h('button', { type: 'button', class: 'btn' }, 'Use');
+    use.addEventListener('click', useTyped);
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        useTyped();
+      }
+    });
+    addInput = input;
+    addRow.replaceChildren(input, use);
+  };
   const defaultRow = h('label', { class: 'check-row' });
   defaultRow.hidden = true;
   const box = h('input', { type: 'checkbox' });
@@ -87,9 +99,14 @@ export function createLocationField(
     plus.addEventListener('click', () => {
       adding = true;
       paint();
-      addInput.focus();
+      addInput?.focus();
     });
     chips.append(plus);
+    if (adding && !addInput) openAddRow();
+    if (!adding) {
+      addInput = undefined;
+      addRow.replaceChildren();
+    }
     addRow.hidden = !adding;
 
     // A saved place that no longer exists can never become the temporary default (F-19.13).
@@ -105,10 +122,9 @@ export function createLocationField(
     }
   }
 
-  const useTyped = () => {
-    const name = addInput.value;
+  function useTyped(): void {
+    const name = addInput?.value ?? '';
     adding = false;
-    addInput.value = '';
     if (name.trim() === '') {
       paint();
       return;
@@ -116,14 +132,7 @@ export function createLocationField(
     const match = matchPlace(places, name);
     if (match) choose({ placeId: match.id, name: match.name });
     else set({ choice: { kind: 'new', name }, makeDefault: false });
-  };
-  useBtn.addEventListener('click', useTyped);
-  addInput.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') {
-      ev.preventDefault();
-      useTyped();
-    }
-  });
+  }
   box.addEventListener('change', () => set({ ...state, makeDefault: box.checked }));
 
   const stop = ctx.live.watch(

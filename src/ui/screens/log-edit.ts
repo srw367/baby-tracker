@@ -1,18 +1,139 @@
-// Edit a stopped diaper (design 4.8): the same fields with the entry's values; Save sends only what changed.
-// #7 and #8 add their kinds; #11 adds Delete and Undo. Times are read and written in the entry's own zone (Q6).
-import type { DiaperEntry, Entry } from '../../domain/types';
+// Edit a stopped entry (design 4.8): the same fields with the entry's values; Save sends only what changed.
+// Diaper, bottle and breast feed (#6, #7); #8 adds sleep and #11 adds Delete, Undo and segment editing.
+// Times are read and written in the entry's own zone (Q6). A stopped breast feed shows its segments read only.
+import type { DiaperEntry, Entry, FeedEntry } from '../../domain/types';
+import { sideMs } from '../../domain/time-rules';
 import { normalizeComment } from '../../domain/text';
+import type { Issue } from '../../domain/validate';
 import type { EntryPatch } from '../../repo/entries';
 import { ValidationError } from '../../repo/errors';
+import { formatClock } from '../../time/format';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
+import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
-import { h } from '../dom';
+import { formatElapsed, h } from '../dom';
+import { checkBottle, parseAmount, stepAmount, volumeInput } from '../view/bottle-vm';
+import type { Milk, VolumeUnit } from '../view/bottle-vm';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { DiaperType, FormState } from '../view/entry-form-vm';
 import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
 import { resolveTime } from '../view/time-vm';
+import { sideText } from '../view/timer-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
+import { MILK_LABEL } from './log-bottle';
+
+/** The kind-specific part of the edit screen. */
+interface Part {
+  title: string;
+  updated: string; // toast text after a save
+  showTime: boolean;
+  els: HTMLElement[]; // above the common fields
+  isDirty(): boolean;
+  /** Client checks; shows its own messages and returns the issues (empty = fine). */
+  check(): Issue[];
+  /** The details patch, when the kind-specific values changed. */
+  details(): EntryPatch['details'] | undefined;
+  /** Shows a repository issue under the kind's own fields; true when it did. */
+  show(issues: Issue[]): void;
+}
+
+function diaperPart(e: DiaperEntry): Part {
+  let type: DiaperType = e.details.type;
+  const toggles = (['wet', 'dirty', 'both'] as const).map((t) => ({ t, b: h('button', { type: 'button', class: 'chip', 'aria-pressed': String(t === type) }, DIAPER_LABEL[t]) }));
+  for (const { t, b } of toggles) {
+    b.addEventListener('click', () => {
+      type = t;
+      for (const x of toggles) x.b.setAttribute('aria-pressed', String(x.t === type));
+    });
+  }
+  return {
+    title: 'Edit diaper',
+    updated: 'Diaper updated',
+    showTime: true,
+    els: [h('div', { class: 'field', role: 'group', 'aria-label': 'Type' }, h('div', { class: 'field-label' }, 'Type'), h('div', { class: 'chips' }, ...toggles.map((x) => x.b)))],
+    isDirty: () => type !== e.details.type,
+    check: () => [],
+    details: () => (type !== e.details.type ? { type } : undefined),
+    show: () => {},
+  };
+}
+
+function bottlePart(e: FeedEntry & { details: { method: 'bottle' } }): Part {
+  const unit: VolumeUnit = e.details.amount.unit;
+  const vol = volumeInput(unit === 'ml' ? 'metric' : 'us');
+  const initialText = String(e.details.amount.value);
+  let milk: Milk | null = e.details.milk;
+  const amount = createStepper({
+    label: `Amount (${vol.unit})`,
+    inputmode: 'decimal',
+    unit: vol.unit,
+    initial: initialText,
+    step: (text, dir) => stepAmount(text, dir, vol.unit),
+    onChange: () => {},
+  });
+  const milkError = h('p', { class: 'field-error', role: 'alert' });
+  milkError.hidden = true;
+  const toggles = (['breast_milk', 'formula'] as const).map((m) => ({ m, b: h('button', { type: 'button', class: 'chip', 'aria-pressed': String(m === milk) }, MILK_LABEL[m]) }));
+  for (const { m, b } of toggles) {
+    b.addEventListener('click', () => {
+      milk = m;
+      milkError.hidden = true;
+      for (const t of toggles) t.b.setAttribute('aria-pressed', String(t.m === milk));
+    });
+  }
+  const show = (issues: Issue[]) => {
+    const a = issues.find((i) => i.field.startsWith('details.amount'));
+    const m = issues.find((i) => i.field === 'details.milk');
+    amount.showError(a ? issueText(a, { unit: vol.unit }) : '');
+    milkError.textContent = m ? issueText(m) : '';
+    milkError.hidden = !m;
+  };
+  const changed = () => amount.value().trim() !== initialText || milk !== e.details.milk;
+  return {
+    title: 'Edit bottle',
+    updated: 'Bottle updated',
+    showTime: true,
+    els: [
+      h('div', { class: 'field', role: 'group', 'aria-label': 'Amount' }, h('div', { class: 'field-label' }, 'Amount'), amount.el),
+      h('div', { class: 'field', role: 'group', 'aria-label': 'Milk' }, h('div', { class: 'field-label' }, 'Milk'), h('div', { class: 'chips' }, ...toggles.map((t) => t.b)), milkError),
+    ],
+    isDirty: changed,
+    check() {
+      const issues = checkBottle({ milk, amountText: amount.value() }, vol.unit);
+      show(issues);
+      return issues;
+    },
+    details() {
+      const parsed = parseAmount(amount.value(), vol.unit);
+      if (!changed() || !('value' in parsed) || milk === null) return undefined;
+      return { method: 'bottle', milk, amount: { value: parsed.value, unit: vol.unit } };
+    },
+    show,
+  };
+}
+
+function breastPart(e: FeedEntry & { details: { method: 'breast' } }): Part {
+  const used = (['left', 'right'] as const).filter((s) => e.details.segments.some((x) => x.side === s));
+  const text = used.map((s) => `${sideText(s)} ${formatElapsed(sideMs(e, s, e.end ?? e.start))}`).join(' · ');
+  return {
+    title: 'Edit feed',
+    updated: 'Feed updated',
+    showTime: false,
+    els: [h('section', { class: 'card segments' }, h('div', {}, h('p', {}, text), h('p', { class: 'muted' }, `Started ${formatClock(e.start, e.startZone)}`)))],
+    isDirty: () => false,
+    check: () => [],
+    details: () => undefined,
+    show: () => {},
+  };
+}
+
+function partFor(e: Entry): Part | undefined {
+  if (e.kind === 'diaper') return diaperPart(e);
+  if (e.kind === 'feed' && e.details.method === 'bottle') return bottlePart(e as FeedEntry & { details: { method: 'bottle' } });
+  if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } });
+  return undefined; // sleep arrives with #8
+}
 
 export const logEdit: Screen = (root, ctx, route) => {
   let disposed = false;
@@ -27,11 +148,11 @@ export const logEdit: Screen = (root, ctx, route) => {
   };
 
   void (async () => {
-    const entry: Entry | undefined = id ? await ctx.entries.get(id) : undefined;
+    const e: Entry | undefined = id ? await ctx.entries.get(id) : undefined;
     if (disposed) return;
-    if (!entry) return missing('deleted');
-    if (entry.kind !== 'diaper') return missing('wrong-kind');
-    const e: DiaperEntry = entry;
+    if (!e) return missing('deleted');
+    const part = route.name === 'log' && e.kind === route.kind ? partFor(e) : undefined;
+    if (!part) return missing('wrong-kind');
     const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
 
@@ -40,20 +161,18 @@ export const logEdit: Screen = (root, ctx, route) => {
       location: { choice: choiceFromRef(e.location), makeDefault: false },
       comment: e.comment,
     };
-    let type: DiaperType = e.details.type;
-    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial });
-    const frame = createFormFrame(ctx, { title: 'Edit diaper', isDirty: () => fields.isDirty() || type !== e.details.type });
+    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial, showTime: part.showTime });
+    const frame = createFormFrame(ctx, { title: part.title, isDirty: () => fields.isDirty() || part.isDirty() });
 
-    const toggles = (['wet', 'dirty', 'both'] as const).map((t) => ({ t, b: h('button', { type: 'button', class: 'chip', 'aria-pressed': String(t === type) }, DIAPER_LABEL[t]) }));
-    for (const { t, b } of toggles) {
-      b.addEventListener('click', () => {
-        type = t;
-        for (const x of toggles) x.b.setAttribute('aria-pressed', String(x.t === type));
-      });
-    }
     const saveBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
-    frame.body.append(h('div', { class: 'field', role: 'group', 'aria-label': 'Type' }, h('div', { class: 'field-label' }, 'Type'), h('div', { class: 'chips' }, ...toggles.map((x) => x.b))), fields.el, h('div', { class: 'actions' }, saveBtn));
+    frame.body.append(...part.els, fields.el, h('div', { class: 'actions' }, saveBtn));
     root.append(frame.el);
+
+    const showRest = (issues: Issue[]) => {
+      part.show(issues);
+      const rest = fields.showIssues(issues).find((i) => !i.field.startsWith('details.amount') && i.field !== 'details.milk');
+      if (rest) frame.showError(issueText(rest));
+    };
 
     let busy = false;
     saveBtn.addEventListener('click', () => {
@@ -65,15 +184,16 @@ export const logEdit: Screen = (root, ctx, route) => {
       void (async () => {
         try {
           const state = fields.state();
-          const issues = checkCommon(state, ctx.now());
+          const issues = [...part.check(), ...checkCommon(state, ctx.now())];
           if (issues.length > 0) {
-            fields.showIssues(issues);
+            showRest(issues);
             return;
           }
           fields.showIssues([]);
           const patch: EntryPatch = {};
-          if (type !== e.details.type) patch.details = { type };
-          if (JSON.stringify(state.time) !== JSON.stringify(initial.time)) patch.start = resolveTime(state.time) ?? ctx.now();
+          const details = part.details();
+          if (details) patch.details = details;
+          if (part.showTime && JSON.stringify(state.time) !== JSON.stringify(initial.time)) patch.start = resolveTime(state.time) ?? ctx.now();
           const loc = await resolveLocation(state.location.choice, ctx.settings);
           if (loc.placeId !== e.location.placeId || loc.name !== e.location.name) patch.location = loc;
           const comment = normalizeComment(state.comment);
@@ -86,13 +206,11 @@ export const logEdit: Screen = (root, ctx, route) => {
           } catch {
             // the entry is saved; the default stays as it was
           }
-          ctx.toast.show({ parts: ['Diaper updated'] });
+          ctx.toast.show({ parts: [part.updated] });
           ctx.nav.go({ name: 'home' });
         } catch (err) {
-          if (err instanceof ValidationError) {
-            const rest = fields.showIssues(err.issues);
-            if (rest[0]) frame.showError(issueText(rest[0]));
-          } else frame.showError(SAVE_FAILED);
+          if (err instanceof ValidationError) showRest(err.issues);
+          else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {
             busy = false;
