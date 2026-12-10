@@ -2073,7 +2073,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 at 00:30 Eastern (05:30Z on the 16th) a new day has begun: 2027-01-16 | passing |
 | F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.7 fixture: bottle 65 min ago, diaper 10 min ago, sleep ended 30 min ago show 1 h 5 min, 10 min and 30 min | passing |
 | F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.8 nothing logged: each time-since card says None yet; a running sleep says Running, not a time ago | passing |
-| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.7 logging a diaper, a bottle and a nap updates the cards at once, without a reload, and they match the stored day | failing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.7 logging a diaper, a bottle and a nap updates the cards at once, without a reload, and they match the stored day | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz = 7 oz; the diaper card does not change | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.9 the time-outside card is absent in Phase 1; the four other cards are shown | passing |
 | D-11 | 1 | `tests/integration/home-totals.spec.ts` | D-11.6 at 23:30 Eastern, today counts the Eastern day: a diaper at 01:00Z on the 16th counts, one at 04:00Z on the 15th (Eastern 14th) does not | passing |

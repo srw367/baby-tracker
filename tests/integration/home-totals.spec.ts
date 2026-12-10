@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { btn, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedDiaper, seedSleep, setNow, sleepType, stopBtn, T, toast } from './support';
+import { btn, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedDiaper, seedSleep, setNow, stopBtn, T, toast } from './support';
 
 // #10 / #23 Home: time since last (F-05), today's totals (S-13), home-zone day (D-11).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -66,7 +66,7 @@ test('S-13.7 logging a diaper, a bottle and a nap updates the cards at once, wit
   await expect(stat(page, 'bottle')).toContainText('4 oz');
 
   await btn(page, 'Sleep').click();
-  await sleepType(page, 'Nap').click();
+  await btn(page, 'Nap').click();
   await setNow(context, T + 30 * MIN);
   await stopBtn(page).click();
   await goTo(page, '#/');
