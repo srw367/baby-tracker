@@ -131,17 +131,76 @@ describe('N-07.9 refuse a database newer than the app', () => {
     expect(calls).toBe(0);
   });
 
-  test('N-07.9 the refusal leaves the connection closed: the newer app can still upgrade the database straight away', async () => {
-    const factory = new IDBFactory();
+  test('N-07.9 the refusal closes its own connection: no connection opened by openDb is still open when it rejects (fails if the guard omits db.close())', async () => {
+    // The app's versionchange handler also closes the connection, but only when another
+    // connection asks for an upgrade, so it would mask a missing close() in an upgrade-based
+    // check. Look at the connections directly instead.
+    const base = new IDBFactory();
     const name = 'newer-5';
+    await createNewerDatabase(base, name, newerRows());
+
+    const opened: { db: IDBDatabase; closed: boolean }[] = [];
+    const tracking = new Proxy(base, {
+      get(target, prop) {
+        if (prop !== 'open') return Reflect.get(target, prop, target);
+        return (n: string, v?: number) => {
+          const req = target.open(n, v);
+          req.addEventListener('success', () => {
+            const rec = { db: req.result as unknown as IDBDatabase, closed: false };
+            const orig = req.result.close.bind(req.result);
+            req.result.close = () => {
+              rec.closed = true;
+              orig();
+            };
+            opened.push(rec);
+          });
+          return req;
+        };
+      },
+    }) as unknown as IDBFactory;
+
+    await openDb({ name, indexedDB: tracking, IDBKeyRange, awaitPersistence: false }).catch(() => undefined);
+
+    expect(opened.length, 'openDb never opened a connection: the test is not observing anything').toBeGreaterThan(0);
+    expect(opened.filter((c) => !c.closed).length, 'connections left open by the refused openDb').toBe(0);
+  });
+
+  test('N-07.9 after a refusal the newer app can still upgrade the database straight away', async () => {
+    const factory = new IDBFactory();
+    const name = 'newer-6';
     await createNewerDatabase(factory, name, newerRows());
     await openDb({ name, indexedDB: factory, IDBKeyRange, awaitPersistence: false }).catch(() => undefined);
 
     const next = raw(factory, name, 3);
-    await next.open(); // would hang if the refused connection were still open and ignoring versionchange
+    await next.open();
     expect(next.verno).toBe(3);
     next.close();
     expect(await nativeVersion(factory, name)).toBe(30);
+  });
+
+  test('N-07.9 a native-version-11 database (Dexie schema-patch of a v1 database missing the running index) opens normally and keeps its rows', async () => {
+    // Dexie 4.4.7 bumps a same-major database to native 11..19 when the declared stores differ
+    // from the ones on disk (here: v1 created without the `running` index). That is the app's
+    // own data, not a newer app's, so it must not be refused.
+    const factory = new IDBFactory();
+    const name = 'patched-1';
+    const old = new Dexie(name, { indexedDB: factory as unknown as globalThis.IDBFactory, IDBKeyRange });
+    old.version(1).stores({ ...V1_STORES, entries: 'id, start, [kind+start], dirty' });
+    await old.table('entries').bulkPut([
+      { id: 'e-old-1', schemaVersion: 1, kind: 'feed', start: 1_700_000_000_000, running: 0, deleted: 0, dirty: 1, localSeq: 1 },
+    ]);
+    await old.table('deviceMeta').bulkPut([{ key: 'deviceId', value: 'device-old' }]);
+    old.close();
+    expect(await nativeVersion(factory, name)).toBe(10);
+
+    const db = await openDb({ name, indexedDB: factory, IDBKeyRange, awaitPersistence: false });
+
+    expect(await nativeVersion(factory, name), 'premise: Dexie patched the schema to a native 11..19 version').toBeGreaterThan(10);
+    expect(await nativeVersion(factory, name)).toBeLessThan(20);
+    expect(db.isOpen()).toBe(true);
+    expect((await db.entries.get('e-old-1'))?.id).toBe('e-old-1');
+    expect((await db.deviceMeta.get('deviceId'))?.value).toBe('device-old');
+    db.close();
   });
 
   test('N-07.9 control: a database at the same version (native 10) still opens and keeps its rows', async () => {
