@@ -31,7 +31,15 @@ production code or tests yourself. Delegate through these subagents
 Setting effort: when you start a subagent, set its effort explicitly for that
 task. Use `low` for mechanical work (renames, docs, small fixes), `medium` for
 normal features, `high` for sync, conflict, time zone, migration or data-loss
-logic, and for every `verifier` and `security-reviewer` run. Never use more than `high` for a subagent.
+logic, and for the first `verifier` and `security-reviewer` run on each task
+and every phase gate. A re-check of a fix after a review (delta re-review) uses
+`medium`. Never use more than `high` for a subagent.
+
+Models: Opus for new designs, the first `verifier` and `security-reviewer` pass
+on each task, every `security-reviewer` run and phase gates. Sonnet for
+`sw-engineer`, `test-engineer`, architect runs that only fold review findings
+into an existing design, `verifier` delta re-checks, and mechanical log or
+traceability work.
 
 Per task, in this order (the V):
 
