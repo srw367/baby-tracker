@@ -8,7 +8,9 @@
   §2.4, §4.1, §5.1–5.3, §6.2, §7.3). Revised again 2026-12-10 after the
   security design review of #33: newer-database guard in `openDb` (#38,
   §4.3, §7.3.1), backup gate (§7.3.2), `ctx.value` rule, upgrade-failure
-  boot error, import rules per record (§7.1).
+  boot error, import rules per record (§7.1). Revised 2026-12-10 for #12
+  (ADR 0027, proposed): §7.1 envelope `unreadable` list, merge rule for
+  existing ids, `deviceMeta.lastBackupAt`; test D-09.3 revised (§10).
 - Scope: entry shapes for diaper, feed (breast, bottle), sleep and solids;
   time representation; IndexedDB storage via Dexie; settings storage; schema
   versioning; repository API; tooling and folder layout.
@@ -906,8 +908,15 @@ interface ExportFile {
   entries: Entry[];          // all, including tombstones; no dirty/localSeq
   places: Omit<PlaceRecord, 'dirty' | 'localSeq'>[];
   sharedSettings: Omit<SharedSetting<string, unknown>, 'dirty' | 'localSeq'>[];
+  unreadable?: { table: 'entries' | 'places' | 'sharedSettings'; record: unknown }[];
+                             // stored records that fail validation, as JSON-safe copies;
+                             // never imported (export-import.md §2.3, ADR 0027)
 }
 ```
+
+Full design of the formats, screens and tests: `docs/design/export-import.md`.
+`deviceMeta` is never exported; #12 adds the device-local key
+`lastBackupAt: UtcMs` (no schema bump, like `ratingSkipped`).
 
 Import (#12 owns the code; these rules are fixed here):
 
@@ -926,15 +935,21 @@ Import (#12 owns the code; these rules are fixed here):
    `location` is rebuilt to `{ placeId, name }`. Unknown keys are dropped,
    never stored (decision 32). User text is not rewritten: an un-normalised
    name or food fails step 5.
-5. Validate each in `'import'` mode.
-6. In one transaction insert every record whose `id`/`key` is not already
-   present, with `dirty = 1`, `localSeq = 1`; existing ids are kept unchanged
-   and counted as skipped.
+5. Validate each in `'import'` mode (shared settings with
+   `validateSharedSetting`, export-import.md §5.5).
+6. In one transaction, re-plan against the stored records and write: an
+   `id`/`key` not present is inserted with `dirty = 1`, `localSeq = 1`; an
+   existing one follows the clock-free merge rule of export-import.md §6
+   (ADR 0027): identical → unchanged; a tombstone on either side wins (D-05);
+   an untouched seed (`home`, `homeZone`) or an unreadable local record takes
+   the file's copy; a higher server `rev` wins only over a clean local copy
+   (D-04, Phase 2); otherwise this phone's copy is kept. Replacements get
+   `dirty = 1`, `localSeq + 1`. `updatedAt` is never used to decide.
 
 Any refused or invalid record aborts the whole import with nothing written.
-Steps 1–5 with no writes are the dry run (#12) used to check a backup file.
-(CSV export columns are designed in the export task; CSV import is not
-required by D-09.)
+Steps 1–5 plus the merge plan, with no writes, are the dry run (#12) used to
+check a backup file. CSV is export only (columns in export-import.md §3; CSV
+import is not required by D-09).
 
 ### 7.2 What a v1→v2 migration test looks like (illustration only)
 
@@ -1275,7 +1290,7 @@ Unit unless marked (I) for integration. Test names should start with the ID.
 **D-09 export / import (storage side)**
 - D-09.1 Export contains `format`, `schemaVersion`, all entries including tombstones, places, shared settings; no `dirty`/`localSeq`.
 - D-09.2 Export, wipe (new factory), import: entries, places and settings deep-equal the originals.
-- D-09.3 Import into a db that already holds some ids skips those ids and changes nothing about them.
+- D-09.3 (revised for #12) Import into a db that already holds some ids: identical records stay byte-equal (`unchanged`); a differing live record keeps this phone's copy (`skipped`), even when the file's `updatedAt` is later. Tombstone, seed and `rev` cases: D-09.21 to D-09.23 in `export-import.md` §13.
 - D-09.4 One invalid record aborts the import; nothing is written.
 - D-09.5 An export with a higher `schemaVersion` is refused.
 
