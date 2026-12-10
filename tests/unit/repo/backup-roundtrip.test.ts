@@ -152,7 +152,7 @@ describe('D-09.2 export, wipe (a new database), import: the data is identical', 
     expect(byKey(stripLocal(dump.entries))).toEqual(byKey(v2(file.entries!)));
     expect(byKey(stripLocal(dump.places))).toEqual(byKey(v2(file.places!)));
     expect(byKey(stripLocal(dump.sharedSettings))).toEqual(byKey(v2(file.sharedSettings!)));
-    expect(dump.entries).toHaveLength(6);
+    expect(dump.entries).toHaveLength(7);
     expect(await h.settings.getHomeZone()).toBe(CHI);
   });
 

@@ -1,6 +1,6 @@
 // #12 (docs/design/export-import.md 5.2 step 7, data-model 7.1 rule 3): each record is migrated from ITS OWN
 // schemaVersion, not from the envelope's. Case D-09.9, the "v2 envelope holding a v1 and a v2 record" half.
-// The real SCHEMA_VERSION is 1 today, so this file runs the checker in a small pretend world where the app is at
+// The real SCHEMA_VERSION is 2 (#33), so this file runs the checker in a small pretend world where the app is at
 // version 2: SCHEMA_VERSION is mocked to 2 and the migration runner is a recording stand-in that stamps version 2
 // (the real v1 -> v2 step is #33's; it changes no shape the checker looks at). The real chain is covered by
 // tests/unit/db/migrations.test.ts.

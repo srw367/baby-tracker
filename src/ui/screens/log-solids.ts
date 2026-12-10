@@ -264,7 +264,7 @@ export const logSolids: Screen = (root, ctx, route) => {
           const loc = await resolveLocation(form.location.choice, ctx.settings);
           let note = '';
           if (editing) {
-            const patch = buildSolidsPatch(s, editing, form, initialForm!, loc);
+            const patch = buildSolidsPatch(s, editing, form, initialForm!, loc, ctx.now());
             if (Object.keys(patch).length > 0) await ctx.entries.update(editing.id, patch);
             saved = true;
             frame.release();

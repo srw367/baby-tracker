@@ -123,11 +123,11 @@ export function buildSolidsInput(s: SolidsFormState, form: FormState, location: 
 }
 
 /** The edit patch: only what changed; `details` goes whole. */
-export function buildSolidsPatch(s: SolidsFormState, e: SolidsEntry, form: FormState, initialForm: FormState, location: LocationRef): EntryPatch {
+export function buildSolidsPatch(s: SolidsFormState, e: SolidsEntry, form: FormState, initialForm: FormState, location: LocationRef, now: number): EntryPatch {
   const patch: EntryPatch = {};
   const details = detailsOf(s);
   if (JSON.stringify(details) !== JSON.stringify(e.details)) patch.details = details;
-  if (JSON.stringify(form.time) !== JSON.stringify(initialForm.time)) patch.start = resolveTime(form.time) ?? e.start;
+  if (JSON.stringify(form.time) !== JSON.stringify(initialForm.time)) patch.start = resolveTime(form.time) ?? now;
   if (location.placeId !== e.location.placeId || location.name !== e.location.name) patch.location = location;
   const comment = normalizeComment(form.comment);
   if (comment !== e.comment) patch.comment = comment;

@@ -12,7 +12,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.3 a record from a newer version than the app is refused | passing |
 | N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.3 a record from version 0 (before the first release) is refused | passing |
 | N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.4 a migration file exists for every step 2..SCHEMA_VERSION and the runner module exists | passing |
-| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 every table keeps the same record ids and counts (6 entries, 2 places, 2 settings) | passing |
+| N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 every table keeps the same record ids and counts (7 entries, 2 places, 2 settings) | passing |
 | N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 every record is carried over field for field (v1 -> current) | passing |
 | N-07 | 1 | `tests/unit/db/migrations.test.ts` | N-07.2 every record now carries schemaVersion = SCHEMA_VERSION | passing |
 | D-05 | 1 | `tests/unit/db/migrations.test.ts` | D-05 / N-07.2 the tombstone is still deleted and still hidden from normal reads | passing |
@@ -1869,7 +1869,7 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.7 %s: refused as bad-records, nothing imported, even next to a good record | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a solids row fills food, liking, reaction, amount_value, amount_unit, mixed_with with stored codes; subtype and bottle columns empty | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a scale amount gives amount_unit scale; null liking, amount and mixedWith give empty cells | passing |
-| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a food, a location name and a comment starting with = + - @ or tab get a leading apostrophe (#12 csvCell rule) | passing |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a food, a location name and a comment starting with = + - or @ get a leading apostrophe (#12 csvCell rule) | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a food with a double quote is escaped by doubling | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a deleted solids entry is left out of the CSV (live entries only) | passing |
 | F-01 | 1 | `tests/unit/repo/solids.test.ts` | F-01.3 kind feed with details.method "solids" is details.method/bad-value | passing |
@@ -1948,6 +1948,7 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 scale shown: saves only { value, unit: scale }, ignoring typed volume text; "Now" omits start | passing |
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 volume shown: saves only { value, unit: oz }, ignoring the scale choice | passing |
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 a picked offset time sets start | passing |
+| F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.15 edit, tap Now, save stores the current time, not the old start | passing |
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 a complete form has no issues | passing |
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 empty food -> details.food/required; no liking -> details.liking/required; no scale choice -> details.amount/required | passing |
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.16 blank volume -> details.amount/required; "abc" -> bad-value | passing |

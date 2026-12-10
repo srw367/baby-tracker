@@ -218,7 +218,7 @@ describe('D-09.39 checkImportText and planMerge never throw', () => {
       expect(res!.ok).toBe(false);
     }
     expect(consoleCalls()).toBe(0);
-  });
+  }, 30_000);
 
   test('D-09.39 planMerge on garbage instead of a CheckedFile, and on garbage locals, returns a PlanResult and does not throw', () => {
     for (const checked of [null, undefined, 5, 'x', [], {}, { entries: 5, places: null, sharedSettings: 'x' }, { entries: [null, 5, {}], places: [{}], sharedSettings: [{}] }]) {

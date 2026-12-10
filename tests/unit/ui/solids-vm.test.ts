@@ -2,7 +2,7 @@
 // F-18.15 to F-18.19, P-09.S17 (pure part). Signatures are the ones in solids.md 11. Synthetic data only.
 import { describe, expect, test } from 'vitest';
 import { volumeInput } from '../../../src/ui/view/bottle-vm';
-import { buildSolidsInput, checkSolids, initialSolidsState, isUsableSolids, solidsSummary, solidsVolumeInput } from '../../../src/ui/view/solids-vm';
+import { buildSolidsInput, buildSolidsPatch, checkSolids, initialSolidsState, isUsableSolids, solidsSummary, solidsVolumeInput } from '../../../src/ui/view/solids-vm';
 import type { SolidsFormState } from '../../../src/ui/view/solids-vm';
 import { initialFormState } from '../../../src/ui/view/entry-form-vm';
 import { chooseOffset } from '../../../src/ui/view/time-vm';
@@ -56,6 +56,15 @@ describe('F-18.15 buildSolidsInput', () => {
   test('F-18.15 a picked offset time sets start', () => {
     const f = { ...form(), time: chooseOffset(15, NOW) };
     expect(buildSolidsInput(state(), f, HOME_LOCATION).start).toBe(NOW - 15 * MIN);
+  });
+});
+
+describe('F-18.15 buildSolidsPatch', () => {
+  test('F-18.15 edit, tap Now, save stores the current time, not the old start', () => {
+    const e = buildSolids({ start: NOW - 60 * MIN });
+    const initial = { ...form(), time: chooseOffset(60, NOW) };
+    const patch = buildSolidsPatch(state(), e, form(), initial, HOME_LOCATION, NOW);
+    expect(patch.start).toBe(NOW);
   });
 });
 

@@ -77,10 +77,10 @@ describe('N-07.2 opening an existing v1 database with the current code', () => {
     return h;
   }
 
-  test('N-07.2 every table keeps the same record ids and counts (6 entries, 2 places, 2 settings)', async () => {
+  test('N-07.2 every table keeps the same record ids and counts (7 entries, 2 places, 2 settings)', async () => {
     const h = await openMigrated();
     expect((await h.db.entries.toArray()).map((e) => e.id).sort()).toEqual(v1Sample.entries.map((e) => e.id).sort());
-    expect(await h.db.entries.count()).toBe(6);
+    expect(await h.db.entries.count()).toBe(7);
     expect((await h.db.places.toArray()).map((p) => p.id).sort()).toEqual(v1Sample.places.map((p) => p.id).sort());
     expect((await h.db.sharedSettings.toArray()).map((s) => s.key).sort()).toEqual(
       v1Sample.sharedSettings.map((s) => s.key).sort(),
@@ -122,8 +122,8 @@ describe('N-07.2 opening an existing v1 database with the current code', () => {
 
   test('D-07 / N-07.2 the running timer is still found by listRunning()', async () => {
     const h = await openMigrated();
-    const running = v1Sample.entries.find((e) => e.running === 1)!;
-    expect((await h.entries.listRunning()).map((e) => e.id)).toEqual([running.id]);
+    const ids = v1Sample.entries.filter((e) => e.running === 1).map((e) => e.id).sort();
+    expect((await h.entries.listRunning()).map((e) => e.id).sort()).toEqual(ids);
     h.db.close();
   });
 
