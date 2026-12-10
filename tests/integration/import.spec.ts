@@ -152,6 +152,56 @@ test.describe('D-09.32 round trip through the UI', () => {
   });
 });
 
+test.describe('D-09.41 round trip with every logged kind together (#56)', () => {
+  test('D-09.41 a diaper, a bottle, a breast feed, a sleep and a solids entry: export JSON, import that file on a fresh phone, the counts and kinds match', async ({ browser, baseURL }) => {
+    const opts = { ...devices['iPhone 13'], timezoneId: 'America/New_York', baseURL: baseURL ?? undefined };
+    const ctxA = await browser.newContext(opts);
+    const a = await ctxA.newPage();
+    await fixClock(ctxA);
+    await installShareStub(a, 'share');
+    await open(a, baseURL, '#/settings');
+    await seedDiaper(a, { start: T - 10 * MIN });
+    await seedBottle(a, { id: ID_BOTTLE, start: T - HOUR, oz: 4 });
+    await seedBreast(a, { id: ID_STOPPED_FEED, start: T - 2 * HOUR, end: T - 2 * HOUR + 12 * MIN, side: 'left' });
+    await seedSleep(a, { id: ID_STOPPED_SLEEP, start: T - 5 * HOUR, end: T - 3 * HOUR, type: 'nap', rating: 3, settle: 10 });
+    const deviceMeta = await getAll<{ key: string; value: string }>(a, 'deviceMeta');
+    const me = deviceMeta.find((m) => m.key === 'deviceId')?.value ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    await putRaw(a, 'entries', {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', kind: 'solids', schemaVersion: 2, createdBy: me, createdAt: T - 90 * MIN, updatedAt: T - 90 * MIN, rev: null,
+      deleted: 0, start: T - 90 * MIN, startZone: 'America/New_York', end: null, endZone: null, running: 0, location: { placeId: 'home', name: 'Home' },
+      comment: '', details: { food: 'Banana', liking: 4, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: 'formula' }, dirty: 1, localSeq: 1,
+    });
+    await a.reload();
+    await expect(a.locator('#app[data-state="ready"]')).toBeVisible();
+    await a.evaluate(() => (location.hash = '#/settings'));
+    await exportJsonButton(a).click();
+    await saveFileButton(a).click();
+    await expect.poll(async () => (await sharedFiles(a)).length).toBe(1);
+    const shared = (await sharedFiles(a))[0]!;
+    const dumpA = await dumpAll(a);
+    expect(dumpA.entries).toHaveLength(5);
+    await ctxA.close();
+
+    const ctxB = await browser.newContext(opts);
+    const b = await ctxB.newPage();
+    await fixClock(ctxB);
+    await open(b, baseURL, '#/settings');
+    expect((await dumpAll(b)).entries).toHaveLength(0);
+    await b.evaluate(() => (location.hash = '#/settings/import'));
+    await expect(fileInput(b)).toBeAttached();
+    await pickFile(b, asFile(shared.text, shared.name));
+    await importButton(b).click();
+    await expect(main(b).getByText(IMPORTED)).toBeVisible();
+    const after = await dumpAll(b);
+    expect(after.entries).toHaveLength(5);
+    const kinds = (rows: Array<Record<string, unknown>>) => rows.map((e) => `${e.kind}:${(e.details as { method?: string } | null)?.method ?? ''}`).sort();
+    expect(kinds(after.entries)).toEqual(['diaper:', 'feed:bottle', 'feed:breast', 'sleep:', 'solids:']);
+    expect(kinds(after.entries)).toEqual(kinds(dumpA.entries));
+    expect(withoutLocal(after.entries)).toEqual(withoutLocal(dumpA.entries));
+    await ctxB.close();
+  });
+});
+
 test.describe('D-09.33 dry run and the same file again', () => {
   const file = () => envelope({ entries: [fileDiaper(E1, T - 3 * HOUR), fileDiaper(E2, T - 2 * HOUR, { details: { type: 'dirty' } })], places: [homePlace(), { ...homePlace(), id: PLACE_A, name: 'Park' }], sharedSettings: [zoneSetting('America/New_York')] });
 

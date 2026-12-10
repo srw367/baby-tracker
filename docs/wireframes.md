@@ -20,7 +20,8 @@ temporary default), comment box.
 - Running timer card (e.g. "Night sleep running 1:42:10") [Stop]
 - "Time since" cards: last fed (with type/amount), last diaper, last medicine
 - Today's totals row: sleep, feeds, bottle oz, diapers, time outside (S-13)
-- Quick-log grid 3 × 3, buttons ≥ 72 px: Feed, Sleep, Diaper (primary row); Solids, Pump, Medicine, Temp, Outing, Growth
+- Quick-log (Phase 1): Feed and Solids side by side on the first row, each half width; Sleep then Diaper full width below; buttons ≥ 72 px, labels never wrap at 320 px.
+- Quick-log grid 3 × 3 (later phases, when Pump, Medicine, Temp, Outing and Growth exist): Feed, Sleep, Diaper (primary row); Solids, Pump, Medicine, Temp, Outing, Growth
 
 ## Sleep entry
 - Large running timer with start time

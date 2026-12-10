@@ -319,8 +319,10 @@ export const logEdit: Screen = (root, ctx, route) => {
           } catch {
             // the entry is saved; the default stays as it was
           }
-          if (result) offerUndo(ctx, result, { parts: [part.updated] });
-          else ctx.toast.show({ parts: [part.updated] });
+          // A save that changed nothing has nothing to undo: say so, with no Undo (N-09).
+          const sameAsBefore = result !== undefined && JSON.stringify({ ...result.entry, updatedAt: 0 }) === JSON.stringify({ ...e, updatedAt: 0 });
+          if (result && !sameAsBefore) offerUndo(ctx, result, { parts: [part.updated] });
+          else ctx.toast.show({ parts: ['No changes'] });
           ctx.nav.go(returnRoute(ctx));
         } catch (err) {
           if (err instanceof ValidationError) showRest(err.issues);

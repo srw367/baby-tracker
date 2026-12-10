@@ -239,6 +239,17 @@ describe('F-07.16 stopTimer and switchSide on a damaged running record never thr
   });
 });
 
+describe('F-07.16 a running breast feed whose segments are damaged (#58)', () => {
+  const notTypeError = (e: unknown) => !(e instanceof TypeError) && (e instanceof ConflictError || e instanceof ValidationError);
+  test.each([null, 'x', {}])('F-07.16 stopTimer and switchSide on {method:"breast", segments: %j}: ConflictError or ValidationError, nothing written', async (segments) => {
+    const h = await openHarness({ now: NOW });
+    await put(h, stored({ ...fRunningSleep(1), kind: 'feed', details: { method: 'breast', segments } }, 2));
+    await expect(h.entries.stopTimer(eid(1))).rejects.toSatisfy(notTypeError);
+    await expect(h.entries.switchSide(eid(1))).rejects.toSatisfy(notTypeError);
+    expect((await rawGet(h.factory, h.name, 'entries', eid(1)))!.localSeq).toBe(2);
+  });
+});
+
 describe('F-07.19 latestBottle skips a damaged feed', () => {
   test('F-07.19 a feed with details null, newer than a good bottle: the good bottle comes back, no TypeError', async () => {
     const h = await openHarness({ now: NOW });

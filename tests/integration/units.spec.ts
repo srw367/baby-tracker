@@ -99,3 +99,29 @@ test('F-13.13 the edit screen keeps the stored unit: a 4 oz bottle opened with M
   await expect(toast(page)).toContainText('Bottle updated');
   expect((await entryOf(page, ID_BOTTLE)).details).toEqual({ method: 'bottle', milk: 'formula', amount: { value: 5, unit: 'oz' } });
 });
+
+test('F-13.14 the Units radios are off until the stored value is read; then the group is ready, enabled, and shows the stored Metric', async ({ page, baseURL }) => {
+  await open(page, baseURL, '#/settings');
+  await expect(page.locator('.units-group[data-ready="true"]')).toBeVisible();
+  await radio(page, METRIC).check();
+  await expect(radio(page, METRIC)).toBeChecked();
+  await page.reload();
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  await expect(page.locator('.units-group[data-ready="true"]')).toBeVisible();
+  await expect(radio(page, METRIC)).toBeEnabled();
+  await expect(radio(page, METRIC)).toBeChecked();
+  await expect(radio(page, US)).not.toBeChecked();
+});
+
+test('N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/settings');
+  await seedBottle(page, { start: T - HOUR, oz: 4 });
+  const before = await allEntries(page);
+  await goTo(page, `#/log/feed/${ID_BOTTLE}`);
+  await expect(page.getByText('Edit bottle')).toBeVisible();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('No changes');
+  await expect(toast(page).getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  expect(await allEntries(page)).toEqual(before);
+});

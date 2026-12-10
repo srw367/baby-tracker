@@ -339,8 +339,8 @@ deleted or missing entry shows "This entry was deleted." with a Home button
 (existing texts).
 
 Home: the quick-log section gains a **Solids** button (`btn-quick`, ≥ 72 px)
-after Feed, Sleep, Diaper, starting the second row of the wireframe's 3 × 3
-grid (`home-vm.ts` `QUICK` gains `{ kind: 'solids', label: 'Solids' }`). The
+beside Feed on the first row (each half width; Sleep and Diaper are full width
+below, PO decision after #56/#58) (`home-vm.ts` `QUICK` gains `{ kind: 'solids', label: 'Solids' }`). The
 feed chooser does not link to solids (F-01.17 stays as it is).
 
 Tap count [N-03]: Home → Solids → a recent-food chip → liking → amount (scale)

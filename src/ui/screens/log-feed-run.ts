@@ -137,10 +137,15 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       switchBusy = true;
       switchBtn.disabled = true;
       frame.showError('');
-      // No Undo toast for a Switch here (F-04.26 expects none on this screen); the Home card offers it (timeline.md 4.1).
-      void writes.run(() => ctx.entries.switchSide(id)).then(() => {
+      // The Switch offers its own Undo, as the Home card does (timeline.md 4.1, N-09).
+      void writes.run(() => ctx.entries.switchSide(id)).then((o) => {
         switchBusy = false;
         switchBtn.disabled = busy; // not while a Stop is in flight
+        if (!o.ok) return;
+        const r = o.value as WriteResult;
+        const d = r.entry.kind === 'feed' ? r.entry.details : null;
+        const now = d !== null && d.method === 'breast' ? d.segments[d.segments.length - 1]?.side : undefined;
+        offerUndo(ctx, r, { parts: [now ? `Switched to ${sideText(now)}` : 'Switched sides'] });
       });
     });
 
