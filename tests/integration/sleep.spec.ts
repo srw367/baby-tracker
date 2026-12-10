@@ -828,6 +828,13 @@ test.describe('F-15.10 decision 100: a skipped night is asked at the start and a
     await startSleep(page, 'Night');
     const id = (await sleeps(page))[0]!.id;
     await skipBtn(page).click();
+    // Close only after the skip is stored: the write runs after the tap, and closing first races it (gate finding).
+    await expect
+      .poll(async () => {
+        const row = (await getAll<{ key: string; value: unknown }>(page, 'deviceMeta')).find((x) => x.key === 'ratingSkipped');
+        return Array.isArray(row?.value) && (row.value as unknown[]).includes(id);
+      })
+      .toBe(true);
     await page.close();
     const again = await context.newPage();
     await open(again, baseURL, runUrl(id));
