@@ -1427,3 +1427,13 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.14 any other error keeps the card with "Couldn't save the rating. Try again."; tapping 5 makes exactly one more call, updateSleepDetails(id, { rating: 5 }) | passing (already holds; pins the rule, #40 item 5) |
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.14 Skip makes no repository call and closes the card | passing (already holds; pins the rule, #40 item 5) |
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.15 a failed write of 4 leaves 4 shown as selected; tapping 4 again sends rating 4 (not null), the card closes, and the stored rating ends as 4 | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 refuses a native-version-20 database with the same stores: rejects with a VersionError that classifies as db-too-new | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 nothing is written: entries, places, sharedSettings and deviceMeta are exactly as before (rows from the newer app, unchanged) | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 no seeding on refusal: a newer database with empty settings tables stays empty (no deviceId, no Home place, no homeZone, no persisted flag) | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 storage.persist() is not requested for a refused database | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the refusal closes its own connection: no connection opened by openDb is still open when it rejects (fails if the guard omits db.close()) | passing (guards the fix: fails without the guard's db.close()) |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 after a refusal the newer app can still upgrade the database straight away | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 a native-version-11 database (Dexie schema-patch of a v1 database missing the running index) opens normally and keeps its rows | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a database at the same version (native 10) still opens and keeps its rows | passing (guards the fix) |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a brand-new database opens at native version 10 and is seeded | passing (guards the fix) |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the app under test is at SCHEMA_VERSION 1 (the premise of the other cases) | passing (guards the fix) |
