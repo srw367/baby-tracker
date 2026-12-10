@@ -103,7 +103,7 @@ describe('D-09.1 the export has the envelope and every readable record', () => {
   test('D-09.1 counts: 1 diaper, 3 sleeps, 2 feeds, 1 deleted, 1 running, 2 places, 2 settings, 0 unreadable', () => {
     const { file, counts } = run();
     // Hand count: diaper(1); sleep(2), tombstone sleep(3), running sleep(4); bottle(5), breast(6).
-    expect(counts.entries).toEqual({ diaper: 1, sleep: 3, feed: 2 });
+    expect(counts.entries).toEqual({ diaper: 1, sleep: 3, feed: 2, solids: 0 });
     expect(counts.deleted).toBe(1);
     expect(counts.running).toBe(1);
     expect(counts.places).toBe(2);
@@ -121,7 +121,7 @@ describe('D-09.1 the export has the envelope and every readable record', () => {
     const empty = exp([], [], []);
     expect(empty.file.entries).toEqual([]);
     expect(empty.file.places).toEqual([]);
-    expect(empty.counts.entries).toEqual({ diaper: 0, sleep: 0, feed: 0 });
+    expect(empty.counts.entries).toEqual({ diaper: 0, sleep: 0, feed: 0, solids: 0 });
   });
 
   test('D-09.1 the stored records are not changed by the export', () => {

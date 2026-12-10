@@ -1,0 +1,328 @@
+import { test, expect, devices, type Page } from '@playwright/test';
+import {
+  CHIP_15, COULDNT_LOAD, HOUR, MIN, NY, T, allEntries, backBtn, boxOf, btn, darkScan, entryOf, fixClock, getAll, goTo, group, main, ofKind,
+  open, openComment, putRaw, saveBtn, seedDiaper, toast, type Stored,
+} from './support';
+
+// #33 log solids (F-01 solids part, F-18; docs/design/solids.md 6, 13). WebKit, iPhone profile, `vite preview` of the production build.
+// Synthetic data only. Stored data is read and seeded with the raw IndexedDB API (no test hooks in the app).
+//
+// SELECTOR ASSUMPTIONS (solids.md gives wording, not markup); the sw-engineer should match them or tell the PM:
+//  - Home: button "Solids" (exact) -> #/log/solids; Edit screen title "Edit solids"; toasts "Solids logged · <food> · h:mm" and "Solids updated".
+//  - Food: textbox named /food/i. Recent-food chips: buttons in a group named /recent foods/i, each with a <bdi>; pressed = aria-pressed.
+//  - Liking: group named /like/i (question "How much did baby like it?"), buttons "1".."5".
+//  - Amount: group named /eat/i (question "How much did baby eat?") with buttons "1".."5"; type toggle = buttons "1–5" and "oz" (or "ml")
+//    in the same screen; the volume box is a textbox named /amount/i.
+//  - Reaction: group named "Reaction" with buttons "None", "S", "M", "L" (aria-pressed). Mixed with: group named /mixed with/i with
+//    buttons "Nothing", "Formula", "Breast milk", "Other" (aria-pressed). Time: group "Time" with the same offset chips as the other forms.
+//  - Errors read exactly: "Enter the food.", "Choose how much baby liked it.", "Enter the amount.".
+test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
+
+const likingBtn = (page: Page, n: number) => group(page, /like/i).getByRole('button', { name: String(n), exact: true });
+const scaleBtn = (page: Page, n: number) => group(page, /eat/i).getByRole('button', { name: String(n), exact: true });
+const reactionBtn = (page: Page, name: string) => group(page, 'Reaction').getByRole('button', { name, exact: true });
+const mixedBtn = (page: Page, name: string) => group(page, /mixed with/i).getByRole('button', { name, exact: true });
+const foodBox = (page: Page) => main(page).getByRole('textbox', { name: /food/i });
+const volumeBox = (page: Page) => main(page).getByRole('textbox', { name: /amount/i });
+const chips = (page: Page) => group(page, /recent foods/i).getByRole('button');
+const solidsOf = (page: Page) => ofKind(page, 'solids');
+type SolidsDetails = { food: string; liking: number | null; reaction: string; amount: { value: number; unit: string } | null; mixedWith: string | null };
+const dOf = (e: Stored) => e.details as unknown as SolidsDetails;
+
+/** Fills the three required fields (food, liking, scale amount) of an open solids form. */
+async function fillRequired(page: Page, food = 'Banana', liking = 4, scale = 3) {
+  await foodBox(page).fill(food);
+  await likingBtn(page, liking).click();
+  await scaleBtn(page, scale).click();
+}
+async function seedSolidsRaw(page: Page, id: string, details: unknown, over: Record<string, unknown> = {}) {
+  const meta = (await getAll<{ key: string; value: string }>(page, 'deviceMeta')).find((x) => x.key === 'deviceId');
+  await putRaw(page, 'entries', {
+    id, kind: 'solids', schemaVersion: 2, createdBy: meta!.value, createdAt: T - HOUR, updatedAt: T - HOUR, rev: null, deleted: 0,
+    start: T - HOUR, startZone: NY, end: null, endZone: null, running: 0, location: { placeId: 'home', name: 'Home' }, comment: '',
+    details, dirty: 1, localSeq: 1, ...over,
+  });
+}
+const ID_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+const ID_B = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
+
+test('F-18.20 Home shows a Solids button at least 72 px tall; it opens #/log/solids with Time on top and Location and Comment below the solids fields', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  const b = await boxOf(page.getByRole('button', { name: 'Solids', exact: true }), 'Solids button');
+  expect(b.height).toBeGreaterThanOrEqual(72);
+  await page.getByRole('button', { name: 'Solids', exact: true }).click();
+  expect(new URL(page.url()).hash).toBe('#/log/solids');
+  const time = await boxOf(group(page, 'Time'), 'Time');
+  const food = await boxOf(foodBox(page), 'Food');
+  const mixed = await boxOf(group(page, /mixed with/i), 'Mixed with');
+  const comment = await boxOf(page.getByRole('button', { name: 'Add a comment' }), 'Add a comment');
+  expect(time.y).toBeLessThan(food.y);
+  expect(comment.y).toBeGreaterThan(mixed.y);
+});
+
+test('F-18.21 each reaction None, S, M, L stores none, s, m, l; all other fields as entered', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  const pairs: Array<[string, string]> = [['None', 'none'], ['S', 's'], ['M', 'm'], ['L', 'l']];
+  for (const [i, [label]] of pairs.entries()) {
+    await open(page, baseURL, '#/log/solids');
+    await fillRequired(page, `Food ${i}`, 2, 5);
+    await reactionBtn(page, label).click();
+    await saveBtn(page).click();
+    await expect(toast(page)).toContainText('Solids logged');
+  }
+  const stored = (await solidsOf(page)).sort((a, b) => dOf(a).food.localeCompare(dOf(b).food));
+  expect(stored.map((e) => dOf(e).reaction)).toEqual(pairs.map((p) => p[1]));
+  for (const [i, e] of stored.entries()) expect(dOf(e)).toMatchObject({ food: `Food ${i}`, liking: 2, amount: { value: 5, unit: 'scale' }, mixedWith: null });
+});
+
+test('F-18.22 None is pressed when the form opens; saving without touching Reaction stores "none"', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await expect(reactionBtn(page, 'None')).toHaveAttribute('aria-pressed', 'true');
+  await fillRequired(page);
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect(dOf((await solidsOf(page))[0]!).reaction).toBe('none');
+});
+
+test('F-18.23 scale 3 and oz 1.5 store as entered; typing 2 oz then choosing 4 on the scale stores only the scale', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Pear', 3, 3);
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  await open(page, baseURL, '#/log/solids');
+  await foodBox(page).fill('Peas');
+  await likingBtn(page, 5).click();
+  await btn(page, 'oz').click();
+  await volumeBox(page).fill('1.5');
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  await open(page, baseURL, '#/log/solids');
+  await foodBox(page).fill('Rice');
+  await likingBtn(page, 1).click();
+  await btn(page, 'oz').click();
+  await volumeBox(page).fill('2');
+  await btn(page, '1–5').click();
+  await scaleBtn(page, 4).click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  const by = Object.fromEntries((await solidsOf(page)).map((e) => [dOf(e).food, dOf(e).amount]));
+  expect(by).toEqual({ Pear: { value: 3, unit: 'scale' }, Peas: { value: 1.5, unit: 'oz' }, Rice: { value: 4, unit: 'scale' } });
+});
+
+test('F-18.23 with the metric setting (deviceMeta units, raw) the volume is ml and 30 ml stores { value: 30, unit: ml }', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'deviceMeta', { key: 'units', value: 'metric' });
+  await open(page, baseURL, '#/log/solids');
+  await foodBox(page).fill('Oats');
+  await likingBtn(page, 3).click();
+  await btn(page, 'ml').click();
+  await volumeBox(page).fill('30');
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect(dOf((await solidsOf(page))[0]!).amount).toEqual({ value: 30, unit: 'ml' });
+});
+
+test('F-18.24 each mixed-with option saves; untouched stores null; tapping the selected chip again clears it', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  const options: Array<[string, string | null]> = [['Nothing', 'nothing'], ['Formula', 'formula'], ['Breast milk', 'breast_milk'], ['Other', 'other'], ['', null]];
+  for (const [i, [label]] of options.entries()) {
+    await open(page, baseURL, '#/log/solids');
+    await fillRequired(page, `Food ${i}`);
+    if (label) await mixedBtn(page, label).click();
+    await saveBtn(page).click();
+    await expect(toast(page)).toContainText('Solids logged');
+  }
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Food 5');
+  await mixedBtn(page, 'Formula').click();
+  await expect(mixedBtn(page, 'Formula')).toHaveAttribute('aria-pressed', 'true');
+  await mixedBtn(page, 'Formula').click();
+  await expect(mixedBtn(page, 'Formula')).toHaveAttribute('aria-pressed', 'false');
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  const stored = (await solidsOf(page)).sort((a, b) => dOf(a).food.localeCompare(dOf(b).food));
+  expect(stored.map((e) => dOf(e).mixedWith)).toEqual(['nothing', 'formula', 'breast_milk', 'other', null, null]);
+});
+
+test('F-18.25 Save with no food, liking or amount shows the three messages, focuses Food, writes nothing', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await saveBtn(page).click();
+  for (const m of ['Enter the food.', 'Choose how much baby liked it.', 'Enter the amount.']) await expect(main(page).getByText(m)).toBeVisible();
+  await expect(foodBox(page)).toBeFocused();
+  expect(await solidsOf(page)).toHaveLength(0);
+});
+
+test('F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; tapping Banana fills the input and marks it pressed; Save stores Banana', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  for (const [food, mins] of [['Banana', 30], ['Oatmeal', 15]] as const) {
+    await open(page, baseURL, '#/log/solids');
+    await fillRequired(page, food);
+    await group(page, 'Time').getByRole('button', { name: new RegExp(`^[-−]${mins} min`) }).click();
+    await saveBtn(page).click();
+    await expect(toast(page)).toContainText('Solids logged');
+  }
+  await open(page, baseURL, '#/log/solids');
+  await expect(chips(page)).toHaveText(['Oatmeal', 'Banana']);
+  await chips(page).nth(1).click();
+  await expect(foodBox(page)).toHaveValue('Banana');
+  await expect(chips(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await likingBtn(page, 2).click();
+  await scaleBtn(page, 1).click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect((await solidsOf(page)).filter((e) => dOf(e).food === 'Banana')).toHaveLength(2);
+});
+
+test('F-18.27 "-15 min" stores start = now - 15 min; "Now" stores the current time', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Past');
+  await group(page, 'Time').getByRole('button', { name: CHIP_15 }).click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Now');
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  const by = Object.fromEntries((await solidsOf(page)).map((e) => [dOf(e).food, e]));
+  expect(by.Past!.start).toBe(T - 15 * MIN);
+  expect(by.Past!.startZone).toBe(NY);
+  expect(Math.abs(by.Now!.start - T)).toBeLessThanOrEqual(1000);
+});
+
+test('F-18.28 location defaults to Home and a comment saves', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page);
+  await (await openComment(page)).fill('Made a mess');
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect(await solidsOf(page)).toMatchObject([{ location: { placeId: 'home', name: 'Home' }, comment: 'Made a mess' }]);
+});
+
+test('F-18.29 toast "Solids logged · Banana · 10:00 PM"; Edit opens "Edit solids" prefilled; liking 2 and Save updates the same id', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page);
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged · Banana · 10:00 PM');
+  const [first] = await solidsOf(page);
+  await toast(page).getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByText('Edit solids')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe(`#/log/solids/${first!.id}`);
+  await expect(foodBox(page)).toHaveValue('Banana');
+  await expect(likingBtn(page, 4)).toHaveAttribute('aria-pressed', 'true');
+  await context.clock.setFixedTime(new Date(T + MIN));
+  await likingBtn(page, 2).click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids updated');
+  const all = await solidsOf(page);
+  expect(all).toHaveLength(1);
+  expect(all[0]).toMatchObject({ id: first!.id, updatedAt: T + MIN });
+  expect(dOf(all[0]!).liking).toBe(2);
+});
+
+test('F-18.30 a dirty solids form asks "Discard this entry?" on Back; Keep editing keeps the values; Discard leaves with nothing written', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await foodBox(page).fill('Banana');
+  await backBtn(page).click();
+  await expect(page.getByText('Discard this entry?')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(foodBox(page)).toHaveValue('Banana');
+  await backBtn(page).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('button', { name: 'Solids', exact: true })).toBeVisible();
+  expect(await solidsOf(page)).toHaveLength(0);
+});
+
+test('F-18.31 an HTML-looking food and a right-to-left name show as text in the chip, toast and edit form (no img element, each in a bdi)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  const html = '<img src=x onerror=alert(1)>';
+  const rtl = '\u05D1\u05E0\u05E0\u05D4';
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  for (const food of [html, rtl]) {
+    await open(page, baseURL, '#/log/solids');
+    await fillRequired(page, food);
+    await saveBtn(page).click();
+    await expect(toast(page)).toContainText('Solids logged');
+    await expect(toast(page).locator('bdi', { hasText: food })).toBeVisible();
+  }
+  await open(page, baseURL, '#/log/solids');
+  await expect(chips(page).filter({ hasText: html }).locator('bdi')).toHaveCount(1);
+  await expect(chips(page).filter({ hasText: rtl }).locator('bdi')).toHaveCount(1);
+  await chips(page).filter({ hasText: html }).click();
+  await expect(foodBox(page)).toHaveValue(html);
+  expect(await page.locator('img').count()).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('F-18.32 every control is at least 60 px tall; the five 1-5 buttons share one row at 393 px; dark mode passes', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, baseURL, '#/log/solids');
+  const controls = main(page).locator('button, input, textarea, select');
+  const n = await controls.count();
+  expect(n).toBeGreaterThan(15);
+  for (let i = 0; i < n; i += 1) {
+    const c = controls.nth(i);
+    if (!(await c.isVisible())) continue;
+    const b = (await c.boundingBox())!;
+    expect(b.height, `control ${i} ${await c.innerText().catch(() => '')}`).toBeGreaterThanOrEqual(60);
+  }
+  for (const g of [/like/i, /eat/i]) {
+    const ys = new Set<number>();
+    for (let k = 1; k <= 5; k += 1) ys.add(Math.round((await group(page, g).getByRole('button', { name: String(k), exact: true }).boundingBox())!.y));
+    expect(ys.size).toBe(1);
+  }
+  await darkScan(page);
+});
+
+test('F-18.33 the edit route of a deleted entry says "This entry was deleted."; of a diaper id, "This entry can\'t be edited on this screen."', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedSolidsRaw(page, ID_A, { food: 'Banana', liking: 4, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: null }, { deleted: 1 });
+  await seedDiaper(page, { start: T - HOUR });
+  await goTo(page, `#/log/solids/${ID_A}`);
+  await expect(main(page).getByText('This entry was deleted.')).toBeVisible();
+  const diaper = (await allEntries(page)).find((e) => e.kind === 'diaper')!;
+  await goTo(page, `#/log/solids/${diaper.id}`);
+  await expect(main(page).getByText("This entry can't be edited on this screen.")).toBeVisible();
+  expect((await entryOf(page, ID_A)).deleted).toBe(1);
+});
+
+test('P-09.S17 tampered solids records show the load error (not the form), the chips skip them, a valid HTML-text food shows as text, and nothing throws', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, baseURL);
+  const ok = { liking: 3, reaction: 'none', amount: null, mixedWith: null };
+  const bad: Array<[string, unknown]> = [
+    ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab1', null],
+    ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab2', { ...ok, food: 'Banana', amount: 'x' }],
+    ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab3', { ...ok, food: 'Banana', liking: '<img src=x onerror=alert(1)>' }],
+    ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab4', { ...ok, food: 'Ba\u202Enana' }],
+  ];
+  for (const [i, [id, d]] of bad.entries()) await seedSolidsRaw(page, id, d, { start: T - (i + 2) * HOUR, localSeq: i + 2 });
+  const htmlFood = '<b>x</b><img src=x onerror=alert(1)>';
+  await seedSolidsRaw(page, ID_B, { ...ok, food: htmlFood });
+  for (const [id] of bad) {
+    await goTo(page, `#/log/solids/${id}`);
+    await expect(main(page).getByText(COULDNT_LOAD)).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Home' })).toBeVisible();
+    await expect(foodBox(page)).toHaveCount(0);
+  }
+  await goTo(page, '#/log/solids');
+  await expect(chips(page)).toHaveCount(1);
+  await expect(chips(page).first().locator('bdi')).toHaveText(htmlFood);
+  await goTo(page, `#/log/solids/${ID_B}`);
+  await expect(foodBox(page)).toHaveValue(htmlFood);
+  expect(await page.locator('img, b').count()).toBe(0);
+  expect(errors).toEqual([]);
+});

@@ -78,7 +78,7 @@ test('D-09.30 Export backup (JSON) then Save file: the shared File has the right
   // without importing app code (a missing module must not stop Playwright listing every spec).
   const env = JSON.parse(files[0]!.text) as { format: string; schemaVersion: number; exportedAt: number; exportedBy: string; entries: unknown[] };
   expect(env.format).toBe('baby-tracker-export');
-  expect(env.schemaVersion).toBe(1);
+  expect(env.schemaVersion).toBe(2);
   expect(env.entries).toHaveLength(2);
   expect(env.exportedAt).toBe(T);
   expect(env.exportedBy).toBe(await deviceId(page));

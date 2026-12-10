@@ -31,6 +31,16 @@ export function cleanDetails(kind: unknown, d: unknown): unknown {
   if (kind === 'sleep') {
     return { type: own(d, 'type'), rating: own(d, 'rating'), settleMinutes: own(d, 'settleMinutes') };
   }
+  if (kind === 'solids') {
+    const a = own(d, 'amount');
+    return {
+      food: own(d, 'food'),
+      liking: own(d, 'liking'),
+      reaction: own(d, 'reaction'),
+      amount: isPlain(a) ? { value: own(a, 'value'), unit: own(a, 'unit') } : a,
+      mixedWith: own(d, 'mixedWith'),
+    };
+  }
   if (kind === 'feed') {
     const method = own(d, 'method');
     if (method === 'bottle') {

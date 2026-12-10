@@ -84,7 +84,7 @@ const IMPORTED = /Imported: .*\d+ new/;
 async function setHomeNameAndZone(page: Page, name: string, zone: string) {
   const home = (await getAll<Record<string, unknown>>(page, 'places')).find((p) => p.id === 'home')!;
   await putRaw(page, 'places', { ...home, name, updatedAt: T, dirty: 1, localSeq: 2 });
-  await putRaw(page, 'sharedSettings', { key: 'homeZone', value: zone, schemaVersion: 1, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
+  await putRaw(page, 'sharedSettings', { key: 'homeZone', value: zone, schemaVersion: 2, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
 }
 
 test.describe('D-09.32 round trip through the UI', () => {
@@ -212,7 +212,7 @@ test.describe('D-09.33 dry run and the same file again', () => {
 test.describe('D-09.34 refusals show their reason, change nothing and offer another file', () => {
   const cases: [string, () => Promise<ReturnType<typeof asFile>> | ReturnType<typeof asFile>, string | RegExp][] = [
     ['an empty file (D-09.19)', () => asFile('', 'empty.json'), TXT.empty],
-    ['a newer schema version', () => asFile(envelope({ schemaVersion: 2 })), TXT.newer],
+    ['a newer schema version', () => asFile(envelope({ schemaVersion: 3 })), TXT.newer],
     ['a JSON file that is not an export', () => asFile({ hello: 'world' }), TXT.notBackup],
     ['text that is not JSON', () => asFile('this is not json'), TXT.notBackup],
     ['a record that cannot be read', () => asFile(envelope({ entries: [fileDiaper(E1, T - HOUR, { start: 'noon' })] })), TXT.damaged],

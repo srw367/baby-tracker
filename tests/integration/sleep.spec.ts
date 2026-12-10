@@ -159,7 +159,7 @@ async function seedSleep(
   await putRaw(page, 'entries', {
     id: o.id,
     kind: 'sleep',
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdBy: meta!.value,
     createdAt: o.start,
     updatedAt: o.start,
@@ -182,7 +182,7 @@ async function seedRunningFeed(page: Page, id: string, start: number) {
   await putRaw(page, 'entries', {
     id,
     kind: 'feed',
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdBy: meta!.value,
     createdAt: start,
     updatedAt: start,

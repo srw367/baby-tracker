@@ -1,5 +1,5 @@
 // Boot errors: classification, texts and the watchdog (design 9.4, ADR 0017). Pure.
-export type BootErrorKind = 'no-indexeddb' | 'no-crypto-uuid' | 'db-too-new' | 'db-timeout' | 'db-blocked' | 'quota' | 'unknown';
+export type BootErrorKind = 'no-indexeddb' | 'no-crypto-uuid' | 'db-too-new' | 'db-timeout' | 'db-blocked' | 'db-upgrade-failed' | 'quota' | 'unknown';
 
 export class BootTimeoutError extends Error {
   constructor(ms: number) {
@@ -23,6 +23,8 @@ export function classifyBootError(e: unknown): BootErrorKind {
       return 'db-timeout';
     case 'BlockedError':
       return 'db-blocked';
+    case 'UpgradeError':
+      return 'db-upgrade-failed';
     default:
       return 'unknown';
   }
@@ -34,6 +36,7 @@ export const BOOT_ERROR_TEXT: Record<BootErrorKind, { title: string; help: strin
   'db-too-new': { title: 'This copy of the app is older than your data', help: 'Reload to update. Your entries are safe.' },
   'db-timeout': { title: 'The app is taking too long to open', help: 'Close the app fully and open it again. Your entries are safe.' },
   'db-blocked': { title: 'The app is open in another window', help: 'Close the other window, then try again.' },
+  'db-upgrade-failed': { title: 'The app could not update your data', help: 'Try again. If it keeps happening, close the app fully and reopen it. Your entries are safe.' },
   quota: { title: 'The phone is out of storage', help: 'Free some space on the phone, then try again. Your entries are safe.' },
   unknown: { title: 'Something went wrong', help: 'Try again. If it keeps happening, close the app fully and reopen it. Your entries are safe.' },
 };

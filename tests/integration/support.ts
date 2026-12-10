@@ -104,7 +104,7 @@ async function base(page: Page, id: string, kind: string, start: number, over: R
   return putRaw(page, 'entries', {
     id,
     kind,
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdBy: await deviceId(page),
     createdAt: start,
     updatedAt: start,

@@ -295,7 +295,7 @@ test('F-04.U4 a running sleep timer survives an applied update with the same sta
     });
     const tx = db.transaction('entries', 'readwrite');
     tx.objectStore('entries').put({
-      id, kind: 'sleep', schemaVersion: 1, createdBy: crypto.randomUUID(), createdAt: startMs, updatedAt: startMs,
+      id, kind: 'sleep', schemaVersion: 2, createdBy: crypto.randomUUID(), createdAt: startMs, updatedAt: startMs,
       rev: null, deleted: 0, start: startMs, startZone: 'America/New_York', end: null, endZone: null, running: 1,
       location: { placeId: 'home', name: 'Home' }, comment: '', details: { type: 'nap', rating: null, settleMinutes: null },
     });

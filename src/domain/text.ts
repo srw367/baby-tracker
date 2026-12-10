@@ -43,6 +43,9 @@ export function normalizePlaceName(raw: string): string {
   return s.normalize('NFC');
 }
 
+/** The stored form of a solids food name: the same rules as a place name (#33). */
+export const normalizeFoodName = normalizePlaceName;
+
 /** True when `s` has at least one character a person can see. */
 export function hasVisibleChar(s: string): boolean {
   // Blank-looking characters, written as escapes: U+3164, U+115F, U+1160 and U+FFA0 (Hangul fillers) and U+2800 (blank braille).

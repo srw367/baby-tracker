@@ -169,6 +169,38 @@
           "unit": "ml"
         }
       }
+    },
+    {
+      "id": "00000001-0000-4000-8000-000000000007",
+      "kind": "feed",
+      "schemaVersion": 1,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800070200000,
+      "updatedAt": 1800070200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800070200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 1,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "method": "breast",
+        "segments": [
+          {
+            "side": "left",
+            "start": 1800070200000,
+            "startZone": "America/New_York",
+            "end": null,
+            "endZone": null
+          }
+        ]
+      }
     }
   ],
   "places": [

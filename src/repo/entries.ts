@@ -6,8 +6,9 @@
 // listByDay is a read (design 4.2): it takes the home zone from the caller and
 // writes nothing. Not built here (later issue): undoLast (#11). The write results
 // already carry the UndoToken it will use.
-import { cleanDetails } from '../domain/rebuild';
-import { normalizeComment as normalizeCommentText, normalizePlaceName } from '../domain/text';
+import { pickRecentFoods } from '../domain/foods';
+import { cleanDetails, own } from '../domain/rebuild';
+import { normalizeComment as normalizeCommentText, normalizeFoodName, normalizePlaceName } from '../domain/text';
 import { resolveDefaultLocation } from './locations';
 import type {
   BottleFeed,
@@ -21,10 +22,11 @@ import type {
   IanaZone,
   LocationRef,
   SleepEntry,
+  SolidsDetails,
   UtcMs,
   Uuid,
 } from '../domain/types';
-import { MAX_INTERVAL_MS } from '../domain/limits';
+import { MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
 import { effectiveEnd, overlapsDay } from '../domain/time-rules';
 import { validateEntry } from '../domain/validate';
 import { dayBounds } from '../time/days';
@@ -41,8 +43,11 @@ export type SegmentInput = Omit<BreastSegment, 'startZone' | 'endZone'> & {
   startZone?: IanaZone;
   endZone?: IanaZone | null;
 };
+/** Solids input: the fields a parent may leave out are filled by the repository (solids.md 2.2). */
+export type SolidsDetailsInput = Pick<SolidsDetails, 'food'> & Partial<Omit<SolidsDetails, 'food'>>;
 export type DetailsInput =
   | DiaperEntry['details']
+  | SolidsDetailsInput
   | SleepEntry['details']
   | BottleFeed
   | { method: 'breast'; segments: SegmentInput[] };
@@ -95,6 +100,8 @@ export interface EntryRepository {
   latestByKind(kind: EntryKind): Promise<Entry | undefined>;
   /** The newest non-deleted bottle (design 6.3), for "Repeat last bottle" and the prefill. */
   latestBottle(): Promise<FeedEntry | undefined>;
+  /** Food names of the newest solids entries for the form chips (F-18): distinct by foodKey, newest first. */
+  recentFoods(limit?: number): Promise<string[]>;
   listRunning(): Promise<Entry[]>;
   countPending(): Promise<number>;
 }
@@ -114,6 +121,23 @@ function toEntry(rec: EntryRecord): Entry {
 function normalizeLocation(loc: unknown): unknown {
   if (!isRec(loc)) return loc;
   return { placeId: loc.placeId, name: typeof loc.name === 'string' ? normalizePlaceName(loc.name) : loc.name };
+}
+
+/**
+ * User writes only (create and update): normalises a solids food name and fills the omitted fields
+ * (solids.md 2.2, 5.1). Imports go through cleanDetails alone: nothing is repaired or filled there.
+ */
+function prepareDetails(kind: unknown, d: unknown): unknown {
+  if (kind !== 'solids' || !isRec(d)) return d;
+  const food = own(d, 'food');
+  const orDefault = (key: string, fallback: unknown): unknown => (Object.hasOwn(d, key) && d[key] !== undefined ? d[key] : fallback);
+  return {
+    food: typeof food === 'string' ? normalizeFoodName(food) : food,
+    liking: orDefault('liking', null),
+    reaction: orDefault('reaction', 'none'),
+    amount: orDefault('amount', null),
+    mixedWith: orDefault('mixedWith', null),
+  };
 }
 
 function normalizeComment(comment: unknown): unknown {
@@ -255,7 +279,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           input.location !== undefined ? normalizeLocation(input.location) : await defaultLocation();
         const entry: Rec = {
           ...fresh(t, input.kind, location, input.comment),
-          details: cleanDetails(input.kind, structuredClone(input.details)),
+          details: cleanDetails(input.kind, prepareDetails(input.kind, structuredClone(input.details))),
           running: 0,
         };
 
@@ -316,7 +340,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
 
         if (has('details')) {
           if (rec.running === 1 && rec.kind === 'feed') fail('details', 'use-switchSide-or-stopTimer');
-          next.details = cleanDetails(rec.kind, structuredClone(patch.details));
+          next.details = cleanDetails(rec.kind, prepareDetails(rec.kind, structuredClone(patch.details)));
         }
 
         if (nowBreast) {
@@ -500,6 +524,16 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .filter((r) => r.deleted === 0 && r.kind === 'feed' && r.details.method === 'bottle')
         .first();
       return rec ? (toEntry(rec) as FeedEntry) : undefined;
+    },
+
+    async recentFoods(limit = RECENT_FOODS_MAX) {
+      const recs = await db.entries
+        .where('[kind+start]')
+        .between(['solids', -Infinity], ['solids', Infinity], true, true)
+        .reverse()
+        .limit(RECENT_FOODS_SCAN)
+        .toArray();
+      return pickRecentFoods(recs, limit);
     },
 
     async listByDay(day, homeZone) {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { classifyBootError, BOOT_ERROR_TEXT, withWatchdog } from '../../../src/ui/boot-error';
 
 const named = (name: string) => Object.assign(new Error('x'), { name });
-const KINDS = ['no-indexeddb', 'no-crypto-uuid', 'db-too-new', 'db-timeout', 'db-blocked', 'quota', 'unknown'] as const;
+const KINDS = ['no-indexeddb', 'no-crypto-uuid', 'db-too-new', 'db-timeout', 'db-blocked', 'db-upgrade-failed', 'quota', 'unknown'] as const;
 
 describe('N-04.6 classifyBootError', () => {
   it.each([
@@ -11,6 +11,7 @@ describe('N-04.6 classifyBootError', () => {
     ['QuotaExceededError', 'quota'],
     ['BootTimeoutError', 'db-timeout'],
     ['DatabaseClosedError', 'unknown'],
+    ['UpgradeError', 'db-upgrade-failed'], // N-07.8 (solids.md 10): Dexie's upgrade error, not 'unknown'
   ])('N-04.6 %s -> %s', (name, kind) => {
     expect(classifyBootError(named(name))).toBe(kind);
   });

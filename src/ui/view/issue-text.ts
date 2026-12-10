@@ -1,4 +1,5 @@
 // Issue -> plain sentence (design 4.6). App text only, never user text.
+import type { EntryKind } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
 
 const NOT_STORABLE = "This text has characters the app can't store.";
@@ -25,6 +26,10 @@ const TEXT: Record<string, string> = {
   'details.amount/required': 'Enter the amount.',
   'details.milk/bad-value': 'Choose breast milk or formula.',
   'details.type/bad-value': 'Choose nap or night.',
+  'details.food/required': 'Enter the food.',
+  'details.food/length': 'Food names are up to 80 characters.',
+  'details.food/no-visible': 'Type a food name.',
+  'details.liking/required': 'Choose how much baby liked it.',
   'name/duplicate': 'You already have a place with that name.',
   'name/length': NAME_LEN,
   'name/no-visible': NO_NAME,
@@ -49,9 +54,10 @@ export const LATE_WRITE_TEXT = "A change to the running timer wasn't saved.";
 
 export const TEMP_DEFAULT_TEXT = 'This place is the default for new entries. Clear the default first.';
 
-export function issueText(issue: Issue, ctx: { unit?: 'oz' | 'ml' } = {}): string {
+export function issueText(issue: Issue, ctx: { unit?: 'oz' | 'ml'; kind?: EntryKind } = {}): string {
   const key = `${issue.field.replace(/\[\d+\]/g, '')}/${issue.code}`;
   if (key === 'details.amount.value/out-of-range') {
+    if (ctx.kind === 'solids') return ctx.unit === 'ml' ? 'Between 3 and 500 ml.' : 'Between 0.1 and 16 oz.';
     return ctx.unit === 'ml' ? 'Between 5 and 1,000 ml.' : 'Between 0.5 and 32 oz.';
   }
   return TEXT[key] ?? 'Please check this field.';

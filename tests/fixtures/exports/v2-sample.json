@@ -1,0 +1,223 @@
+{
+  "format": "baby-tracker-export",
+  "schemaVersion": 2,
+  "exportedAt": 1800082800000,
+  "exportedBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "appVersion": "0.0.0-fixture",
+  "entries": [
+    {
+      "id": "00000002-0000-4000-8000-000000000001",
+      "kind": "diaper",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800061200000,
+      "updatedAt": 1800061200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800061200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "wet"
+      }
+    },
+    {
+      "id": "00000002-0000-4000-8000-000000000002",
+      "kind": "feed",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800064800000,
+      "updatedAt": 1800064800000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800064800000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "method": "bottle",
+        "milk": "formula",
+        "amount": {
+          "value": 4,
+          "unit": "oz"
+        }
+      }
+    },
+    {
+      "id": "00000002-0000-4000-8000-000000000003",
+      "kind": "solids",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800068400000,
+      "updatedAt": 1800068400000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800068400000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Banana",
+        "liking": 4,
+        "reaction": "none",
+        "amount": {
+          "value": 3,
+          "unit": "scale"
+        },
+        "mixedWith": "formula"
+      }
+    },
+    {
+      "id": "00000002-0000-4000-8000-000000000004",
+      "kind": "solids",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800069000000,
+      "updatedAt": 1800069000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800069000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "synthetic fixture",
+      "details": {
+        "food": "Pear",
+        "liking": 5,
+        "reaction": "s",
+        "amount": {
+          "value": 1.5,
+          "unit": "oz"
+        },
+        "mixedWith": "nothing"
+      }
+    },
+    {
+      "id": "00000002-0000-4000-8000-000000000005",
+      "kind": "solids",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800069600000,
+      "updatedAt": 1800069600000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800069600000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Peas",
+        "liking": 2,
+        "reaction": "m",
+        "amount": {
+          "value": 30,
+          "unit": "ml"
+        },
+        "mixedWith": null
+      }
+    },
+    {
+      "id": "00000002-0000-4000-8000-000000000006",
+      "kind": "solids",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800070200000,
+      "updatedAt": 1800070800000,
+      "rev": null,
+      "deleted": 1,
+      "start": 1800070200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Oatmeal",
+        "liking": null,
+        "reaction": "none",
+        "amount": null,
+        "mixedWith": null
+      }
+    },
+    {
+      "id": "00000002-0000-4000-8000-000000000007",
+      "kind": "sleep",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1800072000000,
+      "updatedAt": 1800072000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1800072000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 1,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "night",
+        "rating": null,
+        "settleMinutes": null
+      }
+    }
+  ],
+  "places": [
+    {
+      "id": "home",
+      "name": "Home",
+      "schemaVersion": 2,
+      "createdBy": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "createdAt": 1798761600000,
+      "updatedAt": 1798761600000,
+      "rev": null,
+      "deleted": 0
+    }
+  ],
+  "sharedSettings": [
+    {
+      "key": "homeZone",
+      "value": "America/New_York",
+      "schemaVersion": 2,
+      "updatedAt": 1798934400000,
+      "rev": null
+    }
+  ]
+}

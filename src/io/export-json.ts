@@ -77,7 +77,7 @@ export function splitSnapshot(snapshot: Snapshot, now: UtcMs): Split {
 }
 
 export function countsOf(s: Split): ExportCounts {
-  const kinds: Record<EntryKind, number> = { diaper: 0, feed: 0, sleep: 0 };
+  const kinds: Record<EntryKind, number> = { diaper: 0, feed: 0, sleep: 0, solids: 0 };
   let deleted = 0;
   let running = 0;
   for (const e of s.entries) {

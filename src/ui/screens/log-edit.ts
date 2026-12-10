@@ -210,7 +210,8 @@ function partFor(e: Entry): Part {
   if (e.kind === 'diaper') return diaperPart(e);
   if (e.kind === 'feed' && e.details.method === 'bottle') return bottlePart(e as FeedEntry & { details: { method: 'bottle' } });
   if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } });
-  return sleepPart(e);
+  if (e.kind === 'sleep') return sleepPart(e);
+  throw new Error('This kind has its own edit screen'); // solids: screens/log-solids.ts
 }
 
 export const logEdit: Screen = (root, ctx, route) => {

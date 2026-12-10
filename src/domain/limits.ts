@@ -10,6 +10,13 @@ export const COMMENT_MAX = 1000;
 export const PLACE_NAME_MAX = 80;
 export const BOTTLE_MIN = { oz: 0.5, ml: 5 } as const; // smallest bottle (matches the form)
 export const BOTTLE_MAX = { oz: 32, ml: 1000 } as const; // typo guard
+export const FOOD_NAME_MAX = PLACE_NAME_MAX; // solids food name (#33)
+export const SOLIDS_VOLUME_MIN = { oz: 0.1, ml: 3 } as const; // inclusive; sized for spoon portions
+export const SOLIDS_VOLUME_MAX = { oz: 16, ml: 500 } as const; // inclusive; typo guard
+export const SCALE_MIN = 1; // solids liking and amount scale
+export const SCALE_MAX = 5;
+export const RECENT_FOODS_MAX = 8; // chips on the solids form
+export const RECENT_FOODS_SCAN = 200; // most solids records read for the chips
 export const SETTLE_MAX_MINUTES = 240; // typo guard
 export const SEGMENTS_MAX = 20; // breast-feed side segments; typo guard
 

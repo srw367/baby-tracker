@@ -87,7 +87,7 @@ export const writesOf = (plan: unknown): PlannedWrite[] | undefined =>
 
 type Rec = Record<string, unknown>;
 const zeroCounts = (): Counts => ({ new: 0, updated: 0, unchanged: 0, skipped: 0 });
-const zeroKinds = <T>(v: () => T): Record<EntryKind, T> => ({ diaper: v(), feed: v(), sleep: v() });
+const zeroKinds = <T>(v: () => T): Record<EntryKind, T> => ({ diaper: v(), feed: v(), sleep: v(), solids: v() });
 const VALIDATE_CTX = { now: 0, mode: 'import' } as const;
 
 interface Local {
@@ -269,7 +269,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
       places,
       settings,
       newDeleted,
-      willDelete: { entries: willEntries, places: willPlaces, total: willEntries.diaper + willEntries.feed + willEntries.sleep + willPlaces },
+      willDelete: { entries: willEntries, places: willPlaces, total: willEntries.diaper + willEntries.feed + willEntries.sleep + willEntries.solids + willPlaces },
       settingChanges,
       keptLocal,
       unreadableInFile: checked.unreadableInFile,

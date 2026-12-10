@@ -92,7 +92,7 @@ export function buildDiaperInput(type: DiaperType, state: FormState, location: L
 export function editBlock(e: unknown, routeKind: EntryKind): 'ok' | 'wrong-kind' | 'unreadable' {
   if (typeof e !== 'object' || e === null || Array.isArray(e)) return 'unreadable';
   const rec = e as { kind?: unknown };
-  if (rec.kind !== 'diaper' && rec.kind !== 'feed' && rec.kind !== 'sleep') return 'unreadable';
+  if (rec.kind !== 'diaper' && rec.kind !== 'feed' && rec.kind !== 'sleep' && rec.kind !== 'solids') return 'unreadable';
   if (rec.kind !== routeKind) return 'wrong-kind';
   try {
     return validateEntry(e as Entry, { now: 0, mode: 'import' }).length === 0 ? 'ok' : 'unreadable';

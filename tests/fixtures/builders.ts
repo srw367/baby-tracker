@@ -9,6 +9,7 @@ import type {
   DiaperEntry,
   FeedEntry,
   SleepEntry,
+  SolidsEntry,
 } from '../../src/domain/types';
 import { SCHEMA_VERSION } from '../../src/db/schema';
 
@@ -91,6 +92,21 @@ export function buildBottle(over: Partial<FeedEntry> = {}): FeedEntry {
     kind: 'feed',
     details: { method: 'bottle', milk: 'formula', amount: { value: 4, unit: 'oz' } },
     start: NOW - HOUR,
+    startZone: NY,
+    end: null,
+    endZone: null,
+    running: 0,
+    ...over,
+  };
+}
+
+/** Banana at 8:50 PM EST (NOW - 70 min), liking 4, scale 3, with formula, no reaction. A point entry (#33). */
+export function buildSolids(over: Partial<SolidsEntry> = {}): SolidsEntry {
+  return {
+    ...common(ID1),
+    kind: 'solids',
+    details: { food: 'Banana', liking: 4, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: 'formula' },
+    start: NOW - 70 * MIN,
     startZone: NY,
     end: null,
     endZone: null,
