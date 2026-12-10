@@ -6,7 +6,7 @@ export type DayKey = string; // 'YYYY-MM-DD', a calendar day in the HOME zone
 export type Flag = 0 | 1; // IndexedDB cannot index booleans
 export type Uuid = string; // lowercase RFC 4122 v4
 
-export type EntryKind = 'diaper' | 'feed' | 'sleep'; // Phase 1 only
+export type EntryKind = 'diaper' | 'feed' | 'sleep' | 'solids'; // Phase 1 only
 export type Side = 'left' | 'right';
 
 export interface LocationRef {
@@ -76,7 +76,25 @@ export interface SleepEntry extends EntryCommon {
   details: SleepDetails;
 }
 
-export type Entry = DiaperEntry | FeedEntry | SleepEntry;
+// Solids (#33, ADR 0024): a point in time, never a timer. liking is typed number | null for the same reason as the sleep rating.
+export type SolidsAmount =
+  | { value: number; unit: 'oz' | 'ml' } // volume, as entered (ADR 0008)
+  | { value: number; unit: 'scale' }; // whole number 1-5
+
+export interface SolidsDetails {
+  food: string; // normalised one-line name, 1-80 chars
+  liking: number | null; // 1-5 whole number; null = not recorded
+  reaction: 'none' | 's' | 'm' | 'l';
+  amount: SolidsAmount | null; // null = not recorded
+  mixedWith: 'nothing' | 'formula' | 'breast_milk' | 'other' | null; // null = not recorded
+}
+
+export interface SolidsEntry extends EntryCommon {
+  kind: 'solids';
+  details: SolidsDetails;
+}
+
+export type Entry = DiaperEntry | FeedEntry | SleepEntry | SolidsEntry;
 
 // Stored record = synced shape + local-only state (design 2.3, ADR 0009).
 export interface LocalState {

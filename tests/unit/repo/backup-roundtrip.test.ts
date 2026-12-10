@@ -147,9 +147,11 @@ describe('D-09.2 export, wipe (a new database), import: the data is identical', 
     if (!planned.ok) return;
     expect((await h.backup.applyImport(checked.checked, planned.plan, body.length)).ok).toBe(true);
     const dump = await rawDump(h.factory, h.name);
-    expect(byKey(stripLocal(dump.entries))).toEqual(byKey(file.entries!));
-    expect(byKey(stripLocal(dump.places))).toEqual(byKey(file.places!));
-    expect(byKey(stripLocal(dump.sharedSettings))).toEqual(byKey(file.sharedSettings!));
+    // Version 1 records are migrated on import (#33): the same data, stamped schemaVersion 2.
+    const v2 = (rs: Rec[]) => rs.map((r) => ({ ...r, schemaVersion: 2 }));
+    expect(byKey(stripLocal(dump.entries))).toEqual(byKey(v2(file.entries!)));
+    expect(byKey(stripLocal(dump.places))).toEqual(byKey(v2(file.places!)));
+    expect(byKey(stripLocal(dump.sharedSettings))).toEqual(byKey(v2(file.sharedSettings!)));
     expect(dump.entries).toHaveLength(6);
     expect(await h.settings.getHomeZone()).toBe(CHI);
   });
@@ -215,7 +217,7 @@ describe('D-09.10 the dry run writes nothing; apply writes exactly the plan', ()
     expect(s.places).toEqual({ new: 1, updated: 1, unchanged: 0, skipped: 0 });
     expect(s.settings).toEqual({ new: 2, updated: 1, unchanged: 0, skipped: 0 });
     expect(s.newDeleted).toBe(1);
-    expect(s.willDelete).toEqual({ entries: { diaper: 0, sleep: 1, feed: 0 }, places: 0, total: 1 });
+    expect(s.willDelete).toEqual({ entries: { diaper: 0, sleep: 1, feed: 0, solids: 0 }, places: 0, total: 1 });
     expect(s.keptLocal).toBe(1);
     expect(s.unreadableInFile).toBe(2);
     expect(s.changesExisting).toBe(true);

@@ -2,6 +2,7 @@
 // Each step N -> N+1 is a pure function in vNNN.ts (v002.ts, v003.ts, ...).
 // Dexie's upgrade() and the importer both run records through migrateRecord.
 import { SCHEMA_VERSION } from '../schema';
+import { migrateV2 } from './v002';
 
 export type MigrationTable = 'entries' | 'places' | 'sharedSettings';
 
@@ -9,11 +10,10 @@ export type MigrationTable = 'entries' | 'places' | 'sharedSettings';
 export type MigrationStep = (record: Record<string, unknown>, table: MigrationTable) => Record<string, unknown>;
 
 /**
- * Steps keyed by the version they produce: steps[2] migrates v1 to v2.
- * Version 1 is the first release, so there are none yet. When v2 ships, add
- * the import of migrateV2 from './v002' and the entry 2: migrateV2 here.
+ * Steps keyed by the version they produce: steps[2] migrates v1 to v2 (solids, #33).
+ * A new version adds its vNNN.ts import and its entry here.
  */
-const steps: Record<number, MigrationStep> = {};
+const steps: Record<number, MigrationStep> = { 2: migrateV2 };
 
 /**
  * Runs every step from `fromVersion` up to SCHEMA_VERSION and stamps the result

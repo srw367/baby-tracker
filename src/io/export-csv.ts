@@ -68,6 +68,16 @@ function row(e: Entry, homeZone: IanaZone, names: Map<string, string>): Record<C
     if (ended) r.duration_min = mins(e.end! - e.start);
     if (typeof d.rating === 'number') r.rating = String(d.rating);
     if (typeof d.settleMinutes === 'number') r.settle_min = String(d.settleMinutes);
+  } else if (e.kind === 'solids') {
+    const a = d.amount as { value: number; unit: string } | null;
+    r.food = String(d.food);
+    if (typeof d.liking === 'number') r.liking = String(d.liking);
+    r.reaction = String(d.reaction);
+    if (a !== null && typeof a === 'object') {
+      r.amount_value = String(a.value);
+      r.amount_unit = a.unit;
+    }
+    if (typeof d.mixedWith === 'string') r.mixed_with = d.mixedWith;
   } else if (d.method === 'bottle') {
     const a = d.amount as { value: number; unit: string };
     r.subtype = 'bottle';

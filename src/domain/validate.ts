@@ -7,12 +7,17 @@ import {
   BOTTLE_MIN,
   COMMENT_MAX,
   EARLIEST_TIME_MS,
+  FOOD_NAME_MAX,
   FUTURE_TOLERANCE_MS,
   LATEST_TIME_MS,
   MAX_INTERVAL_MS,
   PLACE_NAME_MAX,
+  SCALE_MAX,
+  SCALE_MIN,
   SEGMENTS_MAX,
   SETTLE_MAX_MINUTES,
+  SOLIDS_VOLUME_MAX,
+  SOLIDS_VOLUME_MIN,
 } from './limits';
 import { SCHEMA_VERSION } from './schema-version';
 import { parseTempLocation } from './temp-location';
@@ -82,7 +87,7 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
   if (!isRec(e)) return [{ field: 'entry', code: 'not-object' }];
 
   if (!isUuid(e.id)) issues.push({ field: 'id', code: 'bad-uuid' });
-  if (e.kind !== 'diaper' && e.kind !== 'feed' && e.kind !== 'sleep') {
+  if (e.kind !== 'diaper' && e.kind !== 'feed' && e.kind !== 'sleep' && e.kind !== 'solids') {
     issues.push({ field: 'kind', code: 'unknown-kind' });
   }
   if (e.schemaVersion !== SCHEMA_VERSION) issues.push({ field: 'schemaVersion', code: 'mismatch' });
@@ -160,6 +165,12 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
       }
       break;
     }
+    case 'solids': {
+      validateSolids(issues, details);
+      if (e.end !== null) issues.push({ field: 'end', code: 'must-be-null' });
+      if (e.running !== 0) issues.push({ field: 'running', code: 'not-a-timer' });
+      break;
+    }
     default:
       break;
   }
@@ -235,6 +246,52 @@ function validateBottle(issues: Issue[], details: Rec): void {
     issues.push({ field: 'details.amount.value', code: 'out-of-range' });
   } else if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-7) {
     issues.push({ field: 'details.amount.value', code: 'too-many-decimals' });
+  }
+}
+
+/** The issues of a solids `details` value alone (the pure view helpers use it; solids.md 7.2). */
+export function solidsDetailsIssues(details: unknown): Issue[] {
+  const issues: Issue[] = [];
+  validateSolids(issues, details);
+  return issues;
+}
+
+/** Solids details (solids.md 4). The rules hold in both modes; none depends on the clock. */
+function validateSolids(issues: Issue[], details: unknown): void {
+  if (!isRec(details)) {
+    issues.push({ field: 'details', code: 'not-object' });
+    return;
+  }
+  checkName(issues, 'details.food', details.food, FOOD_NAME_MAX);
+  const l = details.liking;
+  if (l !== null && !(typeof l === 'number' && Number.isInteger(l) && l >= SCALE_MIN && l <= SCALE_MAX)) {
+    issues.push({ field: 'details.liking', code: 'bad-value' });
+  }
+  const r = details.reaction;
+  if (r !== 'none' && r !== 's' && r !== 'm' && r !== 'l') issues.push({ field: 'details.reaction', code: 'bad-value' });
+  const m = details.mixedWith;
+  if (m !== null && m !== 'nothing' && m !== 'formula' && m !== 'breast_milk' && m !== 'other') {
+    issues.push({ field: 'details.mixedWith', code: 'bad-value' });
+  }
+  const a = details.amount;
+  if (a === null) return;
+  if (!isRec(a)) {
+    issues.push({ field: 'details.amount', code: 'bad-value' });
+    return;
+  }
+  const v = a.value;
+  if (a.unit === 'scale') {
+    if (!(typeof v === 'number' && Number.isInteger(v) && v >= SCALE_MIN && v <= SCALE_MAX)) {
+      issues.push({ field: 'details.amount.value', code: 'out-of-range' });
+    }
+  } else if (a.unit === 'oz' || a.unit === 'ml') {
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < SOLIDS_VOLUME_MIN[a.unit] || v > SOLIDS_VOLUME_MAX[a.unit]) {
+      issues.push({ field: 'details.amount.value', code: 'out-of-range' });
+    } else if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-7) {
+      issues.push({ field: 'details.amount.value', code: 'too-many-decimals' });
+    }
+  } else {
+    issues.push({ field: 'details.amount.unit', code: 'bad-value' });
   }
 }
 

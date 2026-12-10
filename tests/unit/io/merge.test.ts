@@ -194,7 +194,7 @@ describe('D-09.21 tombstones [D-05]', () => {
       entries: local.map((r) => stored(r)),
       places: [stored(fHome()), stored(fPlace(PLACE_ID, 'Park'))],
     });
-    expect(p.summary.willDelete).toEqual({ entries: { diaper: 1, sleep: 2, feed: 1 }, places: 1, total: 5 });
+    expect(p.summary.willDelete).toEqual({ entries: { diaper: 1, sleep: 2, feed: 1, solids: 0 }, places: 1, total: 5 });
     expect(p.summary.changesExisting).toBe(true);
     expect(p.summary.nothingToDo).toBe(false);
   });
@@ -516,7 +516,7 @@ describe('D-09.10 the summary for a mixed fixture (hand-calculated)', () => {
     expect(s.entries.diaper).toEqual({ new: 1, updated: 0, unchanged: 1, skipped: 0 });
     expect(s.entries.sleep).toEqual({ new: 1, updated: 1, unchanged: 0, skipped: 0 });
     expect(s.entries.feed).toEqual({ new: 1, updated: 0, unchanged: 0, skipped: 1 });
-    expect(Object.keys(s.entries).sort()).toEqual(['diaper', 'feed', 'sleep']);
+    expect(Object.keys(s.entries).sort()).toEqual(['diaper', 'feed', 'sleep', 'solids']);
     expect(s.places).toEqual({ new: 1, updated: 1, unchanged: 0, skipped: 0 });
     expect(s.settings).toEqual({ new: 2, updated: 1, unchanged: 0, skipped: 0 });
   });
@@ -524,7 +524,7 @@ describe('D-09.10 the summary for a mixed fixture (hand-calculated)', () => {
   test('D-09.10 newDeleted 1, willDelete (1 sleep, total 1), keptLocal 1, unreadableInFile 2', () => {
     const s = planOf(file(), locals()).summary;
     expect(s.newDeleted).toBe(1);
-    expect(s.willDelete).toEqual({ entries: { diaper: 0, sleep: 1, feed: 0 }, places: 0, total: 1 });
+    expect(s.willDelete).toEqual({ entries: { diaper: 0, sleep: 1, feed: 0, solids: 0 }, places: 0, total: 1 });
     expect(s.keptLocal).toBe(1);
     expect(s.unreadableInFile).toBe(2);
   });

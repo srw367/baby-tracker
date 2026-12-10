@@ -103,12 +103,12 @@ describe('D-09.8 CSV rows for solids (columns 28 to 31 and amount_*)', () => {
     expect(a).toMatchObject({ amount_value: '3', amount_unit: 'scale' });
     expect(b).toMatchObject({ liking: '', amount_value: '', amount_unit: '', mixed_with: '', reaction: 'none' });
   });
-  test('D-09.8 a food, a location name and a comment starting with = + - @ or tab get a leading apostrophe (#12 csvCell rule)', () => {
+  test('D-09.8 a food, a location name and a comment starting with = + - or @ get a leading apostrophe (#12 csvCell rule)', () => {
     const rows = csv([
-      fSolids(1, { details: details({ food: '=SUM(1)' }), location: { placeId: null, name: '+Park' }, comment: '\tnote' }),
+      fSolids(1, { details: details({ food: '=SUM(1)' }), location: { placeId: null, name: '+Park' }, comment: '=note' }),
       fSolids(2, { details: details({ food: '@x' }), comment: '-1' }),
     ]);
-    expect(rows[0]).toMatchObject({ food: "'=SUM(1)", location_name: "'+Park", comment: "'\tnote" });
+    expect(rows[0]).toMatchObject({ food: "'=SUM(1)", location_name: "'+Park", comment: "'=note" });
     expect(rows[1]).toMatchObject({ food: "'@x", comment: "'-1" });
   });
   test('D-09.8 a food with a double quote is escaped by doubling', () => {

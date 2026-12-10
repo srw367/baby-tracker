@@ -97,7 +97,7 @@ export interface CheckedFile {
 
 export type CheckResult = { ok: true; checked: CheckedFile } | { ok: false; refusal: Refusal };
 
-export const KNOWN_KINDS: readonly EntryKind[] = ['diaper', 'feed', 'sleep'];
+export const KNOWN_KINDS: readonly EntryKind[] = ['diaper', 'feed', 'sleep', 'solids'];
 export const refuse = (reason: RefusalReason, problems: RecordProblem[] = [], problemCount = problems.length): Refusal => ({
   reason,
   problems,

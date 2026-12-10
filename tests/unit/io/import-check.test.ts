@@ -120,13 +120,13 @@ describe('D-09.9 version gate and per-record versions [N-07]', () => {
 
   test('D-09.9 every record is migrated from its OWN version (the spy sees the record\'s version, once per record, per table)', () => {
     accepted(check(goodFile({ sharedSettings: [fHomeZone(), fSetting('tempLocation', null)] })));
-    // 4 entries + 2 places + 2 settings, each at version 1 here; the call is migrateRecord(record, table, ownVersion).
+    // 4 entries + 2 places + 2 settings, each at the current version here (the builders stamp SCHEMA_VERSION, 2 since #33); the call is migrateRecord(record, table, ownVersion).
     expect(migrateSpy).toHaveBeenCalledTimes(8);
     const tables = migrateSpy.mock.calls.map((c) => c[1]);
     expect(tables.filter((t) => t === 'entries')).toHaveLength(4);
     expect(tables.filter((t) => t === 'places')).toHaveLength(2);
     expect(tables.filter((t) => t === 'sharedSettings')).toHaveLength(2);
-    for (const call of migrateSpy.mock.calls) expect(call[2]).toBe(1);
+    for (const call of migrateSpy.mock.calls) expect(call[2]).toBe(2);
   });
 
   test('D-09.9 a migration that throws is record/migrate-failed, not a crash', () => {
