@@ -681,14 +681,16 @@ for (const kind of ['sleep', 'feed'] as const) {
     await expect(box).toBeVisible();
 
     await failNextSettingWrites(page, 1);
-    await box.check();
+    // click(), not check(): the failed write repaints the field from storage (decision 141), so the box is un-ticked again
+    // within milliseconds, and check() would fail on "did not change its state" when it reads the box after that repaint.
+    await box.click();
     await expect(saveFailedAlert(page)).toBeVisible();
+    await expect(box, 'the failed default un-ticked the box: the field shows what is stored').not.toBeChecked();
     expect(await injectedLeft(page, 'sharedSettings'), 'setTempLocation used the injected failure').toBe(0);
     expect((await entryOf(page, idOf(kind))).location.name).toBe('Daycare');
     expect(await tempLocation(page), 'no temporary default was stored').toBeNull();
 
-    // The choice again, with "until I clear it" (the chip tap itself would clear the box, so the parent un-ticks and ticks it).
-    await box.uncheck();
+    // The choice again, with "until I clear it" (the chip tap itself would clear the box; the failed write already un-ticked it, so the parent ticks it again).
     await box.check();
     await expect.poll(async () => (await tempLocation(page))?.name, { message: 'the retry applied the temporary default' }).toBe('Daycare');
     await placeChip(page, 'Daycare').click(); // one more tap
