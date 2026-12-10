@@ -1,10 +1,11 @@
 // Bottle view model (design entry-logging-ui 4.5, 6.3). Pure. A bottle is a point in time with a required amount
-// and a milk type; the amount is stored as typed, in its own unit (F-13 hook: no conversion here).
+// and a milk type; the amount is stored as typed, in its own unit (conversion only for the prefill, F-13.9).
 import { BOTTLE_MAX } from '../../domain/limits';
 import type { BottleFeed, FeedEntry } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
 import type { NewEntryInput } from '../../repo/entries';
 import { normalizeComment } from '../../domain/text';
+import { convertVolume } from '../../domain/units';
 import { resolveTime } from './time-vm';
 import type { FormState } from './entry-form-vm';
 import type { LocationRef } from '../../domain/types';
@@ -91,9 +92,16 @@ export function repeatBottleLabel(last: FeedEntry): string {
   return `Repeat last bottle · ${b.amount.value} ${b.amount.unit} ${MILK_TEXT[b.milk]}`;
 }
 
-/** The Bottle... form starts from the last bottle; an amount in the other unit is left empty, never converted. */
+/**
+ * The Bottle... form starts from the last bottle. Same unit: the amount is copied exactly. Other unit (F-13.9):
+ * converted, rounded to the form's step (half up) and clamped to its min/max.
+ */
 export function prefillBottle(last: FeedEntry | undefined, unit: VolumeUnit): { milk: Milk | null; amountText: string } {
   if (!last || last.details.method !== 'bottle') return { milk: null, amountText: '' };
   const b = last.details;
-  return { milk: b.milk, amountText: b.amount.unit === unit ? String(b.amount.value) : '' };
+  if (b.amount.unit === unit) return { milk: b.milk, amountText: String(b.amount.value) };
+  const s = spec(unit);
+  const v = convertVolume(b.amount, unit).value;
+  const stepped = Math.floor(v / s.step + 0.5) * s.step;
+  return { milk: b.milk, amountText: String(Math.min(s.max, Math.max(s.min, Math.round(stepped * 100) / 100))) };
 }

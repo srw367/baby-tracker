@@ -785,12 +785,13 @@ confirms it on the real phone.
   ```
 
   `units` comes from `ctx.settings.getUnits()` (per phone, default `us`). The
-  amount is stored as entered, `{ value, unit }` (data-model §2.2). #9 adds
-  conversion for display (for example a last bottle in the other unit); until
-  then a value is shown in its own unit.
-- Prefill: amount and milk from `latestBottle()` when its unit matches the
-  display unit; otherwise amount empty. With no previous bottle, milk is
-  unselected and must be chosen.
+  amount is stored as entered, `{ value, unit }` (data-model §2.2); the edit
+  screen keeps the stored unit.
+- Prefill: milk and amount from `latestBottle()`. Same unit: the amount is
+  copied exactly. Other unit (F-13.9, decision 165): converted with
+  `convertVolume` (`src/domain/units.ts`), rounded to the form's step (0.5 oz
+  or 10 ml, half up) and clamped to the form's min/max. With no previous
+  bottle, milk is unselected and must be chosen.
 - **Repository change:** `latestBottle(): Promise<FeedEntry | undefined>` —
   newest non-deleted feed with `details.method === 'bottle'`, read through the
   `[kind+start]` index in reverse.

@@ -1,4 +1,4 @@
-// Settings (#5): the Location section. #9 (units) and #12 (export) add their sections later.
+// Settings: Location (#5), Units (#9, saved on change), Data (#12).
 // Place names reach the DOM only as bdi text nodes or an input's value (ADR 0012, design 9).
 import type { LocationRef, PlaceRecord } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
@@ -43,6 +43,46 @@ export const settings: Screen = (root, ctx) => {
   addError.hidden = true;
   const addForm = h('form', { class: 'add-place', novalidate: '' }, addInput, h('button', { type: 'submit', class: 'btn' }, 'Add'));
   root.append(h('section', { 'aria-labelledby': 'loc-h' }, h('h2', { id: 'loc-h' }, 'Location'), status, list, addForm, addError));
+
+  // Units (#9, F-13): a radio group that saves on change.
+  const unitsError = h('p', { class: 'field-error', role: 'alert' });
+  unitsError.hidden = true;
+  const unitRadios: Record<'us' | 'metric', HTMLInputElement> = {
+    us: h('input', { type: 'radio', name: 'units', value: 'us' }),
+    metric: h('input', { type: 'radio', name: 'units', value: 'metric' }),
+  };
+  const unitRow = (u: 'us' | 'metric', label: string) => h('label', { class: 'check-row' }, unitRadios[u], label);
+  const unitsGroup = h(
+    'div',
+    { role: 'radiogroup', 'aria-labelledby': 'units-h', class: 'units-group' },
+    unitRow('us', 'US (oz, lb, °F)'),
+    unitRow('metric', 'Metric (ml, kg, °C)'),
+  );
+  root.append(h('section', { 'aria-labelledby': 'units-h', class: 'data-section' }, h('h2', { id: 'units-h' }, 'Units'), unitsGroup, unitsError));
+  const showUnits = (u: 'us' | 'metric') => {
+    unitRadios.us.checked = u === 'us';
+    unitRadios.metric.checked = u === 'metric';
+  };
+  showUnits('us');
+  for (const u of ['us', 'metric'] as const) {
+    unitRadios[u].addEventListener('change', () => {
+      void (async () => {
+        try {
+          await ctx.settings.setUnits(u);
+          unitsError.hidden = true;
+        } catch (e) {
+          unitsError.textContent = errorText(e);
+          unitsError.hidden = false;
+          showUnits(await ctx.settings.getUnits().catch(() => 'us' as const));
+        }
+      })();
+    });
+  }
+  const stopUnits = ctx.live.watch(
+    () => ctx.settings.getUnits(),
+    showUnits,
+    () => {},
+  );
 
   // Data: export and import (#12). The panel shows the file before anything is shared.
   const lastExported = h('p', { class: 'last-exported' }, '');
@@ -250,6 +290,7 @@ export const settings: Screen = (root, ctx) => {
   return () => {
     stopWatch();
     stopLast();
+    stopUnits();
     panel.destroy();
     unregister();
   };

@@ -109,6 +109,7 @@
 .add-place-row .input { flex: 1; min-width: 0; }
 .check-row { display: flex; align-items: center; gap: 12px; min-height: var(--tap-min); }
 .check-row input { width: 28px; height: 28px; flex: none; }
+.check-row input[type="radio"] { color: var(--text); accent-color: var(--accent); }
 textarea.input { padding: 12px 16px; min-height: 96px; }
 .btn-action { width: 100%; min-height: var(--tap-quick); font-size: 1.3rem; }
 .actions { display: grid; gap: 12px; margin-top: 12px; }
