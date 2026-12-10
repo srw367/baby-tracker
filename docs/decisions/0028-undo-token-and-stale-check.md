@@ -1,7 +1,7 @@
 # 0028. Undo bound to its toast, stale-checked by localSeq; delete without confirm
 
 - Date: 2026-12-10
-- Status: proposed
+- Status: accepted (2026-12-10, decision 181; security design review PASS)
 - Requirements: N-09, F-07, D-05, D-04, N-03
 
 ## Context
