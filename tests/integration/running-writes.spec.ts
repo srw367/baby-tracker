@@ -482,6 +482,7 @@ test('F-04.34 running feed: a comment typed (not blurred), the entry soft-delete
   await open(page, baseURL);
   await seedBreast(page, { id: ID_FEED, start: T - 20 * MIN, side: 'left' });
   await goTo(page, route('feed'));
+  await expect(stopBtn(page), 'the running screen has finished mounting').toBeVisible();
   await openComment(page);
   await inOneTask(
     page,
@@ -506,6 +507,7 @@ test('F-04.34 running feed with no conflict: a comment typed then Back (same tas
   await open(page, baseURL);
   await seedBreast(page, { id: ID_FEED, start: T - 20 * MIN, side: 'left' });
   await goTo(page, route('feed'));
+  await expect(stopBtn(page), 'the running screen has finished mounting').toBeVisible();
   await openComment(page);
   await inOneTask(page, [
     { act: 'type', el: commentBox(page), value: 'burped twice' },
@@ -524,6 +526,7 @@ test('F-04.36 page A on the running sleep has an unblurred comment and a pending
   await open(page, baseURL);
   await seedSleep(page, { id: ID_SLEEP, start: T - 2 * HOUR, type: 'night', rating: 3 });
   await goTo(page, route('sleep'));
+  await expect(stopBtn(page), 'the running screen has finished mounting').toBeVisible();
   await openComment(page);
   const b = await secondTab(context, baseURL, route('sleep'));
   await expect(stopBtn(b)).toBeVisible();
@@ -620,6 +623,7 @@ for (const how of ['pagehide', 'hidden'] as const) {
     await open(page, baseURL);
     await seedSleep(page, { id: ID_SLEEP, start: T - 2 * HOUR, type: 'night', rating: 3 });
     await goTo(page, route('sleep'));
+    await expect(stopBtn(page), 'the running screen has finished mounting').toBeVisible();
     await openComment(page);
     await inOneTask(page, [
       { act: 'type', el: settleBox(page), value: '20', focus: false },
@@ -639,6 +643,7 @@ for (const how of ['pagehide', 'hidden'] as const) {
     await open(page, baseURL);
     await seedBreast(page, { id: ID_FEED, start: T - 20 * MIN, side: 'left' });
     await goTo(page, route('feed'));
+    await expect(stopBtn(page), 'the running screen has finished mounting').toBeVisible();
     await openComment(page);
     await inOneTask(page, [
       { act: 'type', el: commentBox(page), value: 'in my pocket' },

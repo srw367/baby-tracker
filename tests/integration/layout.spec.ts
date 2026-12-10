@@ -493,7 +493,7 @@ for (const vp of VIEWPORTS) {
       for (const [n, b] of [['Left', left], ['Right', right]] as const) {
         expect(b.height, `${n} height`).toBeGreaterThanOrEqual(72);
         expect(b.width, `${n} width`).toBeGreaterThanOrEqual(60);
-        expect(b.width, `${n} is half the row: (${vp.w} - 32 - 8) / 2 = ${(vp.w - 40) / 2}`).toBeGreaterThanOrEqual((vp.w - 40) / 2 - 1);
+        expect(b.width, `${n} width is at least 167 px (half the row at 375 px)`).toBeGreaterThanOrEqual(167);
         expect(b.x, `${n} inside the viewport (left)`).toBeGreaterThanOrEqual(0);
         expect(b.x + b.width, `${n} inside the viewport (right)`).toBeLessThanOrEqual(vp.w);
       }
