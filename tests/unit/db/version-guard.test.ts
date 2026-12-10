@@ -99,7 +99,7 @@ describe('N-07.9 refuse a database newer than the app', () => {
     const factory = new IDBFactory();
     const name = 'newer-3';
     // Only one entry; the three tables that seed() and requestPersistence() write to are empty.
-    await createNewerDatabase(factory, name, { entries: newerRows().entries });
+    await createNewerDatabase(factory, name, { entries: newerRows().entries! });
     const before = await dump(factory, name);
     expect(before.deviceMeta).toEqual([]);
     expect(before.places).toEqual([]);

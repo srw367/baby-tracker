@@ -1365,10 +1365,10 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the "Couldn't load this entry." screen for a damaged copy of the entry is exactly the app text and a Home button; no img element, no dialog, no CSP violation | passing (already holds; pins the rule for #34/#35) |
 | P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the after-first-switch message (F-04.26 set-up) is exactly the app text; no img element, no dialog, no CSP violation | passing |
 | F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.28 opening #/log/%s/<id> of %s: "%s" and a Home button; no running screen, no edit form, no uncaught error, record unchanged | passing (already holds; pins the rule for #34/#35) |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 refuses a native-version-20 database with the same stores: rejects with a VersionError that classifies as db-too-new | failing (needs #38 fix) |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 nothing is written: entries, places, sharedSettings and deviceMeta are exactly as before (rows from the newer app, unchanged) | failing (needs #38 fix) |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 no seeding on refusal: a newer database with empty settings tables stays empty (no deviceId, no Home place, no homeZone, no persisted flag) | failing (needs #38 fix) |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 storage.persist() is not requested for a refused database | failing (needs #38 fix) |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 refuses a native-version-20 database with the same stores: rejects with a VersionError that classifies as db-too-new | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 nothing is written: entries, places, sharedSettings and deviceMeta are exactly as before (rows from the newer app, unchanged) | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 no seeding on refusal: a newer database with empty settings tables stays empty (no deviceId, no Home place, no homeZone, no persisted flag) | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 storage.persist() is not requested for a refused database | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the refusal leaves the connection closed: the newer app can still upgrade the database straight away | passing (guards the fix) |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a database at the same version (native 10) still opens and keeps its rows | passing (guards the fix) |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a brand-new database opens at native version 10 and is seeded | passing (guards the fix) |
