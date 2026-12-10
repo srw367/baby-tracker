@@ -352,15 +352,15 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-04 | 1 | `tests/unit/db/schema.test.ts` | N-04.7 default awaitPersistence (true) waits up to persistTimeoutMs, then resolves | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains %s (XMLHttpRequest, WebSocket, sendBeacon, EventSource) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains an http:// or https:// URL | passing |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a CDN script src | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a fetch to an API | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls flags a protocol-relative //cdn url | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls allows the w3.org SVG and XML namespaces | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls allows localhost | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls returns nothing when there are no URLs | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 findExternalUrls reports every external URL, ignoring allowed ones | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 check-bundle CLI exits 1 when a built file has an external URL | not found |
-| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 check-bundle CLI exits 0 when no external URLs are present | not found |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a CDN script src | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a fetch to an API | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a protocol-relative //cdn url | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 allows the w3.org SVG and XML namespaces | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 allows localhost | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 returns nothing when there are no URLs | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 reports every external URL, ignoring allowed ones | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 1 when a built file has an external URL | passing |
+| P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 0 when no external URLs are present | passing |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags ws:// URLs | passing |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags wss:// URLs | passing |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a bare IP host | passing |
@@ -372,7 +372,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows the exact XLink namespace | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows localhost and 127.0.0.1 | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 1 for a wss:// WebSocket | passing |
-| P-02 | 3 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title (smoke only; runs over http://localhost, so it does not verify HTTPS) | not found |
+| P-02 | 3 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title | passing |
 | P-02 | 3 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | manual – pending first deploy |
 | P-09 | 3 | `tests/integration/smoke.spec.ts` | P-09 every network request goes to the local preview origin only | passing (CI and local WebKit) |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes: %s | passing |
@@ -470,17 +470,17 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 breast variant: the feed is one entry, on home day 2027-01-14 only | passing |
 | D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 point variant: it belongs to home day 2027-01-15, shows 12:30 AM on the Eastern timeline and 11:30 PM CST as its local time | passing |
 | D-10 (TZ-02) | 1 | `tests/unit/tz/tz-02.test.ts` | TZ-02 / D-10 point variant: listByDay(2027-01-15) has it and listByDay(2027-01-14) does not | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 duration is N h of real elapsed time (UTC subtraction) | not found |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 duration is %s h of real elapsed time (UTC subtraction) | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the night shows 10:00 PM to 6:00 AM on the home clock, with the abbreviations switching | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 splitByDay cuts at home midnight into the hand-calculated parts, which sum to the whole night | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 no gap, no overlap: the parts touch exactly and the first/last parts match the night | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 overlapMs with each home day gives the same per-day hours | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the switch day is N h long | not found |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the switch day is %s h long | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the night is not 8 h: the naive wall-clock difference (22:00 to 06:00) is wrong across the switch | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 every home day of %s starts exactly where the previous one ended | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 the sum of the day lengths of a DST year is exactly 365 x 24 h (the 23 h and 25 h days cancel) | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 for each night, the per-day parts of the night partition it: no instant is counted on two days or on none | passing |
-| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a night created 10:00 PM to 6:00 AM stores the UTC instants and has a duration of N h | not found |
+| D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a night created 10:00 PM to 6:00 AM stores the UTC instants and has a duration of %s h | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / F-11 the night is listed on both home days and on no other | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a timer started at 10:00 PM and stopped at 6:00 AM has the same duration | passing |
 | D-10 (TZ-04) | 1 | `tests/unit/tz/tz-04.test.ts` | TZ-04 / D-10 a night timer started 10:00 PM EST has elapsed 5 h at 08:00Z (4:00 AM EDT), not 6 h | passing |
@@ -623,7 +623,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a promise that settles in time passes its value through | passing |
 | N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 a rejection in time keeps its own error | passing |
 | N-04 | 1 | `tests/unit/ui/boot-error.test.ts` | N-04.6 %s -> %s | passing |
-| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: three quick-log buttons in Feed, Sleep, Diaper order and no timers | not found |
+| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: four quick-log buttons in Feed, Solids, Sleep, Diaper order and no timers | passing (replaced by N-04.5) |
 | F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 a running sleep started 1 h before now shows 3,600,000 ms elapsed | passing |
 | F-04 | 1 | `tests/unit/ui/home-vm.test.ts` | F-04 elapsed grows with now and is never negative (clock behind start) | passing |
 | N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 the day is the local calendar day in the zone (2027-01-16 03:00Z is Jan 15 in New York) | passing |
@@ -706,7 +706,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 the deploy job permissions are exactly contents: read, pages: write, id-token: write | passing |
 | P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 index.html CSP has connect-src 'none' | passing |
 | P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 built dist/index.html CSP has connect-src 'none' | passing |
-| P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 index.html CSP has require-trusted-types-for 'script' (skipped, pending decision) | not found |
+| P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 index.html CSP has require-trusted-types-for 'script' (skipped: pending iOS WebKit evaluation and PM decision) | skipped |
 | P-09 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S9 under connect-src 'none' the service worker installs, precaches and serves offline | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 1 for fetch( in dist/foo.js | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.F2 exits 1 for fetch( in dist/nested/x.js and names the file | passing |
@@ -729,13 +729,13 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.16 records that fail validatePlace are dropped, in input order | passing |
 | F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.16 a deleted place is not usable | passing |
 | F-16 | 1 | `tests/unit/domain/places.test.ts` | F-16.16 usablePlaces does not throw on any junk and does not mutate its input | passing |
-| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] validatePlace: name with %s -> name/not-normalized | not found |
-| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] validateEntry: location name with %s -> location/not-normalized | not found |
-| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a name with no visible character -> no-visible (place and entry) | not found |
-| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a zero-width-only name is rejected | not found |
-| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a normalised name validates and the old not-trimmed code is gone | not found |
-| F-08 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a comment with CR is rejected as comment/not-normalized | not found |
-| F-08 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [user/import] a comment with LF and tab is valid | not found |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [%s] validatePlace: name with %s -> name/not-normalized | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [%s] validateEntry: location name with %s -> location/not-normalized | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [%s] a name with no visible character -> no-visible (place and entry) | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [%s] a zero-width-only name is rejected | passing |
+| F-16 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [%s] a normalised name validates and the old not-trimmed code is gone | passing |
+| F-08 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [%s] a comment with CR is rejected as comment/not-normalized | passing |
+| F-08 | 1 | `tests/unit/domain/validate-names.test.ts` | F-16.19 [%s] a comment with LF and tab is valid | passing |
 | F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.6 a case and space variant returns the existing place, created false, nothing written, casing kept | passing |
 | F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.7 Home's current name in any case returns place home | passing |
 | F-16 | 1 | `tests/unit/repo/places.test.ts` | F-16.8 a new name adds one place with a uuid id, normalised name, dirty 1, localSeq 1, rev null | passing |
@@ -941,7 +941,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.10 the label shows amount and milk: "Repeat last bottle · 4 oz formula" | passing |
 | F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 same unit: amount and milk come from the last bottle | passing |
 | F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 a decimal amount shows with a point | passing |
-| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 the last bottle is in the other unit: the amount is empty (never converted or mislabelled) | not found |
+| F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-13.9 last %s %s, %s form -> "%s" | passing (replaced by F-13.9) |
 | F-01 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-01.9 no previous bottle: no milk chosen and no amount | passing |
 | F-04 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-04.11 time "now" omits start, so the repository stamps now() (2-tap quick log) | passing |
 | F-06 | 1 | `tests/unit/ui/feed-vm.test.ts` | F-06.5 chip -%s min tapped at NOW gives start = NOW - that many minutes | passing |
@@ -1427,7 +1427,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.14 any other error keeps the card with "Couldn't save the rating. Try again."; tapping 5 makes exactly one more call, updateSleepDetails(id, { rating: 5 }) | passing (already holds; pins the rule, #40 item 5) |
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.14 Skip makes no repository call and closes the card | passing (already holds; pins the rule, #40 item 5) |
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.15 a failed write of 4 leaves 4 shown as selected; tapping 4 again sends rating 4 (not null), the card closes, and the stored rating ends as 4 | passing |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 refuses a native-version-20 database with the same stores: rejects with a VersionError that classifies as db-too-new | not found |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 refuses a native-version-30 database with the same stores: rejects with a VersionError that classifies as db-too-new | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 nothing is written: entries, places, sharedSettings and deviceMeta are exactly as before (rows from the newer app, unchanged) | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 no seeding on refusal: a newer database with empty settings tables stays empty (no deviceId, no Home place, no homeZone, no persisted flag) | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 storage.persist() is not requested for a refused database | passing |
@@ -1436,7 +1436,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 a native-version-11 database (Dexie schema-patch of a v1 database missing the running index) opens normally and keeps its rows | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a database at the same version (native 10) still opens and keeps its rows | passing (guards the fix) |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a brand-new database opens at native version 10 and is seeded | passing (guards the fix) |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the app under test is at SCHEMA_VERSION 1 (the premise of the other cases) | not found |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the app under test is at SCHEMA_VERSION 2 (the premise of the other cases) | passing |
 
 ## #12 Export and import JSON and CSV (D-09): failing tests written before the code
 
@@ -1809,9 +1809,9 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 TOTAL_SETTINGS_MAX 1,000: homeZone + 1,000 new settings is storage-limit; homeZone + 999 is imported | passing |
 | N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 the same places already on the phone do not count twice: re-importing 999 places after importing them is fine | passing |
 | N-10 | 1 | `tests/unit/io/storage-budget.test.ts` | N-10.3 the generator makes about 15,000 valid entries (none unreadable in the export) | passing |
-| N-10 | 1 | `tests/unit/io/storage-budget.test.ts` | N-10.3 the JSON of 2 years is well under the budget even at 3x IndexedDB overhead (15,706 entries, 7,934,487 bytes, x3 = 23.8 MB) | not found |
+| N-10 | 1 | `tests/unit/io/storage-budget.test.ts` | N-10.3 the JSON of 2 years is well under the budget even at 3x IndexedDB overhead | passing |
 | N-10 | 1 | `tests/unit/io/storage-budget.test.ts` | N-10.3 the JSON backup of 2 years is under IMPORT_MAX_BYTES (25 MiB), so it can be imported | passing |
-| N-10 | 1 | `tests/integration/storage-budget.spec.ts` | N-10.4 2 years of data: storage estimate under 100 MB (13,068,498 bytes), Home and the busy-day Timeline render within 2 s (smoke for the cut F-11.24) | not found |
+| N-10 | 1 | `tests/integration/storage-budget.spec.ts` | N-10.4 2 years of data: storage estimate under 100 MB, Home and the busy-day Timeline render within 2 s | passing (smoke for the cut F-11.24) |
 | D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 it returns every entry (live, tombstone, running), place (removed too) and setting, with dirty and localSeq | passing |
 | D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 it also returns a damaged record as it is (the export decides what is readable) and writes nothing | passing |
 | D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 an export built from the snapshot has the envelope and no deviceMeta (units, persisted, ratingSkipped, lastExportAt) | passing |
@@ -1908,8 +1908,8 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.3 a record without reaction is details.reaction/bad-value (the default belongs to the repository) | passing |
 | F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.4 scale %i is accepted | passing |
 | F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.4 scale %j is details.amount.value/out-of-range | passing |
-| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 %f %s is accepted | not found |
-| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 %f %s is details.amount.value/out-of-range | not found |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 %f %s is accepted | passing |
+| F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 %f %s is details.amount.value/out-of-range | passing |
 | F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.5 1.234 oz is details.amount.value/too-many-decimals | passing |
 | F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.6 unit g is details.amount.unit/bad-value | passing |
 | F-18 | 1 | `tests/unit/domain/solids-validate.test.ts` | F-18.6 a string amount is details.amount/bad-value | passing |
@@ -1999,23 +1999,23 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 
 | Req | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.1 the exact factors; F-13.1 ozToMl(%s) = %s; F-13.1 mlToOz(%s) = %s | not found |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.1 the exact factors; F-13.1 ozToMl(%s) = %s; F-13.1 mlToOz(%s) = %s | passing |
 | F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.4 lbToKg(%s) = %s; F-13.4 kgToLb(%s) = %s | passing |
 | F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.5 fToC(%s) = %s; F-13.5 cToF(%s) = %s | passing |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.6 results never have more than 2 decimals; negatives mirror positives; tiny negative is 0 not -0; round trips within tolerance; round trip of 4 oz | not found |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.7 non-finite input throws RangeError (each function, and convertVolume) | not found |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.8 convertVolume converts, is the identity for the same unit, does not change its argument | not found |
-| F-13 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-13.9 last %s %s, %s form -> "%s"; milk still prefilled; same unit copied exactly; prefilled text parses | not found |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.6 results never have more than 2 decimals; negatives mirror positives; tiny negative is 0 not -0; round trips within tolerance; round trip of 4 oz | passing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.7 non-finite input throws RangeError (each function, and convertVolume) | passing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.8 convertVolume converts, is the identity for the same unit, does not change its argument | passing |
+| F-13 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-13.9 last %s %s, %s form -> "%s"; milk still prefilled; same unit copied exactly; prefilled text parses | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.3 Settings > Units: US is checked when nothing is stored | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 choosing Metric saves at once; after a reload Metric is still checked and the Bottle form is in ml | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 switching back to US shows oz in the Bottle form again | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.11 changing the unit is a setting, not an entry | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.12 last bottle saved in ml, then US: the Bottle form is prefilled in oz | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.13 the edit screen keeps the stored unit | passing |
-| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 a JSON export of an upgraded phone with solids entries is made, and its text imports with the same counts (#51) | not found |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 a JSON export of an upgraded phone with solids entries is made, and its text imports with the same counts | passing (#51) |
 | D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the export of only one solids entry is made (nothing else in the file) | passing |
 | D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the detail lines count solids entries in the JSON and the CSV (live only in the CSV) | passing |
-| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the self-check still refuses a file whose counts differ: a record the importer rejects is not offered, with a reason code | not found |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the self-check still refuses a file whose counts differ: a record the importer rejects is not offered | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.40 a phone with a solids entry next to a diaper and a nap: Export backup (JSON) is offered with all 3 entries, and the file passes the import check (#51) | passing |
 
 #10 / #23 home totals (F-05, S-13, D-11, F-13.2), tests written before code. The old S-13.5 'not written' row is replaced by the S-13.5 rows below; the F-13.2 rows are the reserved 'summarizeDay sums' case. `tests/unit/ui/home-vm.test.ts` now passes `homeZone` instead of `zone` (buildHomeVm input change, see the header of `home-vm-totals.test.ts`).
@@ -2099,7 +2099,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.18 deleted "x" with a start on the day is shown as damaged; deleted 1 with details null is not | passing |
 | F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.18 deleted true (not the number 1) and deleted undefined are also shown, not hidden | passing |
 | F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.30 25 damaged records with a start today: 20 listed, moreDamaged true; delete the 20 shown and the other 5 appear | passing |
-| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.14 %s: only the four fields change and the record stays stored (each case) | not found |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.14 %s: only the four fields change and the record stays stored (each case) | passing |
 | F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.15 a feed with details null is soft-deleted, keeps its damaged fields, and leaves the timeline | passing |
 | F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.15 a record whose deleted flag is the string "x" can be deleted too | passing (already holds; pins the rule, #11) |
 | F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer on a running feed with details null: ConflictError or ValidationError, and nothing is written | passing |
@@ -2233,6 +2233,6 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.41 a diaper, a bottle, a breast feed, a sleep and a solids entry: export JSON, import that file on a fresh phone, the counts and kinds match | passing (#56) |
 | N-09 | 1 | `tests/integration/running-writes.spec.ts` | N-09.26 running feed screen: Switch shows "Switched to Right" with an Undo; Undo puts the feed back on Left | passing (#58) |
 | N-09 | 1 | `tests/integration/units.spec.ts` | N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo | passing (#58) |
-| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer and switchSide on {method:"breast", segments: null / "x" / {}}: ConflictError or ValidationError, nothing written | not found |
-| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.11 Home quick log: Feed and Solids share the first row, Sleep then Diaper full width below, at 390 and 320 px | not found |
-| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: four quick-log buttons in Feed, Solids, Sleep, Diaper order (order changed by PO, #56/#58 task) | not found |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer and switchSide on {method:"breast", segments: null / "x" / {}}: ConflictError or ValidationError, nothing written | passing |
+| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.11 Home quick log: Feed and Solids share the first row (Feed left), Sleep then Diaper are full width below, at 390 px and at 320 px with no wrapped label or overflow | passing |
+| N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: four quick-log buttons in Feed, Solids, Sleep, Diaper order and no timers | passing (order changed by PO, #56/#58 task) |
