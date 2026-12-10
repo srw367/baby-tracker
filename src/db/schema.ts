@@ -2,7 +2,7 @@
 // `schemaVersion` on every record and on every export (ADR 0010).
 // Every released version stays declared here. A change to tables, indexes or
 // record shape bumps SCHEMA_VERSION, adds a db.version(N).stores(...).upgrade(...)
-// that maps records through migrations/vNNN.ts, and adds the frozen schema
+// that maps records through migrations/vNNN.ts (a failure is rethrown as Dexie.UpgradeError, N-07.8), and adds the frozen schema
 // snapshot under tests/fixtures/schema/.
 import Dexie from 'dexie';
 import type { DexieOptions, Table } from 'dexie';
@@ -40,10 +40,16 @@ export class AppDb extends Dexie {
         deviceMeta: 'key',
       })
       .upgrade(async (tx) => {
-        for (const table of ['entries', 'places', 'sharedSettings'] as const) {
-          await tx.table(table).toCollection().modify((record: unknown, ctx: { value: unknown }) => {
-            ctx.value = migrateRecord(record, table, 1);
-          });
+        try {
+          for (const table of ['entries', 'places', 'sharedSettings'] as const) {
+            await tx.table(table).toCollection().modify((record: unknown, ctx: { value: unknown }) => {
+              ctx.value = migrateRecord(record, table, 1);
+            });
+          }
+        } catch (e) {
+          // Dexie rejects open() with whatever was thrown, which a plain Error would hide from the boot error screen.
+          // Rethrown as Dexie's UpgradeError (fixed text: no record content), the transaction aborts and the data stays at v1.
+          throw new Dexie.UpgradeError('The data upgrade to version 2 failed', e as Error);
         }
       });
   }
