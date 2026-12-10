@@ -90,7 +90,7 @@ export async function installShareStub(page: Page, mode: ShareMode) {
     Object.defineProperty(navigator, 'share', {
       configurable: true,
       value: async (data: { files?: File[] }) => {
-        for (const f of data.files ?? []) w.__shared.push({ name: f.name, type: f.type, text: await f.text() });
+        for (const f of data.files ?? []) w.__shared.push({ name: f.name, type: f.type, text: new TextDecoder("utf-8", { ignoreBOM: true }).decode(await f.arrayBuffer()) }); // keep a leading BOM (File.text() strips it)
         if (m === 'abort') throw new DOMException('closed', 'AbortError');
         if (m === 'fail') throw new DOMException('no', 'NotAllowedError');
       },

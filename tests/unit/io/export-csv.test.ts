@@ -157,6 +157,9 @@ describe('D-09.16 CSV structure', () => {
   });
 });
 
+// The TZ-04 nights are after EXPORTED_AT; export "now" must be later or rule 2 (over a day after now) quarantines them.
+const LATER = Date.UTC(2027, 11, 31);
+
 describe('D-09.17 times: UTC, the zone each endpoint was logged in, and the home zone', () => {
   const tz02 = fSleep(1, {
     start: Date.UTC(2027, 0, 15, 2, 0),
@@ -201,7 +204,7 @@ describe('D-09.17 times: UTC, the zone each endpoint was logged in, and the home
   });
 
   test('D-09.17 TZ-04 spring forward night: 10 PM EST 13 Mar to 6 AM EDT 14 Mar is 420 min', () => {
-    const r = one(fSleep(1, { start: Date.UTC(2027, 2, 14, 3, 0), end: Date.UTC(2027, 2, 14, 10, 0), endZone: NY }), { homeZone: NY });
+    const r = one(fSleep(1, { start: Date.UTC(2027, 2, 14, 3, 0), end: Date.UTC(2027, 2, 14, 10, 0), endZone: NY }), { homeZone: NY, now: LATER });
     expect(r.start_home).toBe('2027-03-13 22:00');
     expect(r.end_home).toBe('2027-03-14 06:00');
     expect(r.day_home).toBe('2027-03-13');
@@ -209,7 +212,7 @@ describe('D-09.17 times: UTC, the zone each endpoint was logged in, and the home
   });
 
   test('D-09.17 TZ-04 fall back night: 10 PM EDT 6 Nov to 6 AM EST 7 Nov is 540 min', () => {
-    const r = one(fSleep(1, { start: Date.UTC(2027, 10, 7, 2, 0), end: Date.UTC(2027, 10, 7, 11, 0), endZone: NY }), { homeZone: NY });
+    const r = one(fSleep(1, { start: Date.UTC(2027, 10, 7, 2, 0), end: Date.UTC(2027, 10, 7, 11, 0), endZone: NY }), { homeZone: NY, now: LATER });
     expect(r.start_home).toBe('2027-11-06 22:00');
     expect(r.end_home).toBe('2027-11-07 06:00');
     expect(r.duration_min).toBe('540');
