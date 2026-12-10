@@ -2077,3 +2077,146 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz = 7 oz; the diaper card does not change | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.9 the time-outside card is absent in Phase 1; the four other cards are shown | passing |
 | D-11 | 1 | `tests/integration/home-totals.spec.ts` | D-11.6 at 23:30 Eastern, today counts the Eastern day: a diaper at 01:00Z on the 16th counts, one at 04:00Z on the 15th (Eastern 14th) does not | passing |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.6 a mixed day (diaper, bottle, breast, nap, solids): entries equal listByDay and nothing is damaged | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.6 a soft-deleted entry is in neither list | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.15 details null, start on the day: one damaged record, no entry; the day before shows nothing | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.15 a damaged record does not hide its good neighbours: the good diaper is still an entry | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.15 the damaged record is not written to by the read (stored bytes are unchanged) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.16 running, details null, started 3 days ago: on today and on its start day, not on the days between | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.17 start as a string, a missing start and a NaN start: three damaged records on today, none yesterday | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.17 a start outside 2020..2100 (an out-of-range number) is also found on today | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.17 25 records with no start: the scan stops at the cap, 20 listed and moreDamaged is true | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.17 exactly 20 damaged records: all listed and moreDamaged is false (the cap is not a false alarm) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.18 deleted "x" with a start on the day is shown as damaged; deleted 1 with details null is not | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.18 deleted true (not the number 1) and deleted undefined are also shown, not hidden | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-11.30 25 damaged records with a start today: 20 listed, moreDamaged true; delete the 20 shown and the other 5 appear | failing (written first, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.14 %s: only the four fields change and the record stays stored (each case) | passing (already holds; pins the rule, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.15 a feed with details null is soft-deleted, keeps its damaged fields, and leaves the timeline | failing (written first, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.15 a record whose deleted flag is the string "x" can be deleted too | passing (already holds; pins the rule, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer on a running feed with details null: ConflictError or ValidationError, and nothing is written | failing (written first, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 switchSide on a running feed with details null: ConflictError or ValidationError | failing (written first, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer on a running feed whose details are a string or an array behaves the same | passing (already holds; pins the rule, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.19 a feed with details null, newer than a good bottle: the good bottle comes back, no TypeError | failing (written first, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.19 only damaged feeds exist: undefined, not a throw | failing (written first, #11) |
+| F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.19 the builder bottle (fixture sanity): a good bottle alone is returned | passing (already holds; pins the rule, #11) |
+| D-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | D-11.11 spring-forward day: its first ms and the last ms before the next midnight are in; one ms either side is out | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | D-11.11 fall-back day: 25 h long; the diaper at 2027-11-08T04:59:59.999Z is still on the 7th, 05:00Z is the 8th | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | D-11.11 an overnight sleep (10 PM EST 13 Mar to 8:10 AM EDT 14 Mar) is on both days, not on the 12th or the 15th | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/repo/timeline-day.test.ts` | D-11.14 home Eastern, phone in Chicago: a 11:30 PM CST entry (05:30Z on the 16th) is on the next Eastern day (the 16th) | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.6 undoLast(token) after create soft-deletes the entry; a second call returns null (slot emptied, no redo) | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.6 after a restart the slot is gone (memory only): undoLast returns null | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.7 every synced field equals before except updatedAt; rev unchanged; dirty 1; localSeq + 1 | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.8 after softDelete the entry is back (deleted 0) and listed again | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.8 after the delete of a running sleep, Undo makes it a running timer again with the same start | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.9 delete of a running sleep, another tab starts a new sleep: undo is refused with timer-running, nothing written, slot kept | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.9 stop of a feed, another tab starts a new feed: undo of the stop is refused with timer-running | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.9 a running timer of the OTHER kind does not block the undo | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.10 after stopTimer of a breast feed: running again, the open segment is back, end is null | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.11 after switchSide: the previous segment is open again and the new one is gone | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.12 two creates: undo of the first is refused with undo-stale, nothing written, and the slot still undoes the second | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.12 an autosave (an update of the same entry) after a create replaces the slot: the create Undo is stale | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.12 a token object that was never issued by this repository is refused as undo-stale | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.13 another tab edits the same entry: undo-changed, the other tab change stays, the slot is emptied | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.13 the record is gone from the store (raw delete): undo-changed, nothing is re-created | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.13 a raw change with a bumped localSeq (as a sync pull or import would leave it) is not overwritten | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.14 a committed import calls onImported; undoLast then returns null and the imported tombstone stays deleted | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.14 onImported runs after every committed import, also when 0 records changed (the same file twice) | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.15 a refused import (over budget) does not call onImported and keeps the slot: undoLast still works | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.15 forgetUndo empties the slot by itself: undoLast then returns null | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.16 updateSleepDetails then update with joinUndo: one Undo restores the original details and the original comment | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.16 updateSleepDetails also accepts joinUndo (the rating ask after a stop) | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.17 joinUndo with a stale token is a normal write with its own token (the old Undo stays stale) | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.17 joinUndo when the entry was changed elsewhere in between is a normal write | passing (already holds; pins the rule, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.18 softDelete of a tombstone is a no-op for the slot: the earlier Undo still works | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.18 restore of a live entry is a no-op for the slot | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.18 updateSleepDetails that changes nothing leaves the slot alone | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/repo/undo.test.ts` | N-09.19 the rating ask after a stop joins the stop token: Undo gives a running night sleep with no rating | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.6 getParentName is null afterwards; the record is still stored with value null, dirty 1, localSeq + 1 | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.6 clearing a name that was never set writes a null record without throwing; the name is still null | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.6 a set after a clear works again; the name of another phone is untouched | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.10 validateSharedSetting accepts null for a parentName:* key and still rejects a number, an object, an array, a boolean | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.10 null is not accepted for a key that never allowed it (homeZone) | passing (already holds; pins the rule, #11) |
+| F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.10 set a name, clear it, export: no unreadable record, the null setting is in the file; import it again: still cleared | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.10 onto a fresh phone the cleared name stays cleared (not "Parent A" from an older copy) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.7 equal starts: createdAt breaks the tie, then id | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.7 a damaged record is in vm.damaged, not in vm.rows, and rows are unaffected | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.8 on the second day (15 Jan) the start is prefixed with its date: "Jan 14 9:00 PM – 6:10 AM", title with 9h 10m | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.8 on the first day (14 Jan) the end is prefixed: "9:00 PM – Jan 15 6:10 AM", the same full duration (not clipped) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.8 across spring forward the duration comes from UTC: 10:00 PM EST 13 Mar to 8:10 AM EDT 14 Mar is 9h 10m, not 10h 10m | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.8 across fall back the duration is again real time: 11:00 PM EDT 6 Nov to 7:10 AM EST 7 Nov is 9h 10m | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.8 sleep rated null and settle null: no rating or settle part, the parent part is still there | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.9 running night sleep started 72 min before now: "Night sleep · running" and "1h 12m so far" | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.9 the elapsed time grows with now: 10 minutes later it says 1h 22m so far | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.9 a running sleep that started on the 14th is a row on today (15th): elapsed is the whole time, from UTC | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.10 running breast feed: the title shows the side that is open now (Right), elapsed from the first segment | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.10 after a switch back the title says Left | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.31 wet, dirty and both diapers; time is the start clock: 02:50Z = 9:50 PM | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.31 bottle: "Bottle · 4 oz formula"; breast milk and millilitres are shown as stored | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.31 stopped breast feed (left 12 min, right 10 min): "Breast feed · L 12m · R 10m" | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.31 solids: the food is user text (titleUser), the details start with the solids summary | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.11 Feeds shows the bottle, the breast feed and the solids; not the sleep or the diaper | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.12 Sleep shows only the nap; Diapers only the diaper; All shows all five | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.12 the chips are All, Feeds, Sleep, Diapers (no Other in Phase 1); only the chosen one is pressed | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.12 damaged records show under every filter | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.13 an empty day: "Nothing logged on this day." and no rows | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.13 a filter with no match names the filter: feeds, sleep, diapers | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.13 a day with rows has empty null | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.14 dayTitle: Today, Yesterday, and "Wed, Jan 13" for 13 Jan 2027 (a Wednesday) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.14 on today next is null, prev is the day before; the title is Today and the zone label is ET | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.14 prev and next cross a month end and a year end (non-leap February) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.14 "today" comes from now in the HOME zone: 00:30 on the 16th Eastern (05:30Z) is the new day, 23:30 on the 15th is not | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.19 a string comment and a string location name come as { user } parts, comment first | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.19 a comment that is %s gives no text (each case) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.19 a non-string location name, or a location that is not an object, gives no text and does not throw | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.19 a comment with markup stays one literal { user } text (no other field carries it) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.19 the kind word: "Sleep" for a known kind; null for an unknown kind, a non-string or markup | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.19 time: the usable start as a clock (15:00Z = 10:00 AM); a dash when there is none | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.20 canDelete is true for a string key and a numeric key; the key never appears in any shown text | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.20 a raw that is not an object at all still gives a deletable row without throwing | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.21 a running sleep whose only fault is a stale end can be stopped (end = now would be valid) | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.21 false for null details, for a stopped record, for a solids kind, for a non-running record | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.21 anything that is not an object gives false and does not throw | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.21 the Stop flag follows canStopDamaged in the row view model | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.22 a breast feed with 20 segments and a 1,000-character comment: no throw, the comment is kept whole | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.22 an entry with no comment has comment null | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.22 a record the row builder cannot read becomes a damaged row with no texts, and buildTimelineVm does not throw | failing (written first, #11) |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.23 Home is not shown; a saved place is a { user } part; a place with no id is shown too | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.3 a set name is a { user } part, also for the phone that is not this one | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.4 no name: this phone is "This phone", another id is "Other phone" | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.5 an empty-string or non-string stored name falls back like F-09.4 | failing (written first, #11) |
+| F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.3 the rows show the label: Parent A, Parent B, and an unnamed third phone is "Other phone" | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.7 New York is "ET" in winter and in summer; Los Angeles is "PT" | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.7 a zone with no generic short name still gives a non-empty label (the fallback is the abbreviation) | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.8 a Chicago entry shows the Eastern time and "(10:00 PM CST)"; a Detroit entry (same offset) shows no local time | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.9 an interval whose only the end is in another zone (TZ-02 shape) shows only the end local time: 5:10 AM CST | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.10 fall-back day (NY, 7 Nov 2027): 05:30Z is 1:30 AM EDT and 06:30Z is 1:30 AM EST | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.10 fall-back day: unambiguous clock faces get no suffix: 12:30 AM EDT, 2:30 AM EST, 3:00 PM EST | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.10 the rows of the two 1:30 AM diapers and a 3 PM diaper on the fall-back day | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.11 spring-forward day (NY, 14 Mar 2027): no suffix anywhere | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.11 a plain winter day never has a suffix | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.12 London fall back (31 Oct 2027, 60 min): 00:30Z and 01:30Z are both 1:30 AM and get different suffixes | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.12 Lord Howe fall back (4 Apr 2027, 30 min): 14:45Z and 15:15Z of the 3rd are both 1:45 AM and differ; 1:15 AM has no suffix | failing (written first, #11) |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.13 fixed input gives the same rows under any host zone (run with npm run test:tz -- Asia/Kolkata) | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.20 each reason maps to its design text | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.20 timer-running for a feed names the feed timer | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.20 an unknown error, a ConflictError with another reason, a plain Error and a non-error all give the generic text | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.20 no record value or error message ever reaches the text (P-09) | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.25 it shows the toast text once, with an undo attached, and does not call undoLast until Undo is tapped | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.25 tapping Undo calls undoLast with the very token object of the write, then shows "Undone." | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.25 null from undoLast says there is nothing to undo | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.25 a refusal shows its text (stale, changed) and a failure shows the generic text; nothing is thrown to the caller | failing (written first, #11) |
+| N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.25 the toast keeps its other parts: user text stays a { user } part and an Edit action is not lost | failing (written first, #11) |
+| F-07 | 1 | `tests/unit/ui/undo-vm.test.ts` | F-07.20 CONFIRM_DELETE is "running" (the PO may change it to "all"; change this one expectation then) | failing (written first, #11) |
+| F-11 | 1 | `tests/integration/timeline.spec.ts` | F-11.25 the arrows change the day in the URL and the rows; next is disabled on today; Back returns to the earlier day | failing (written first, #11) |
+| F-11 | 1 | `tests/integration/timeline.spec.ts` | F-11.26 tap a diaper row, edit Wet to Dirty, Save: back on the same timeline day with the change | failing (written first, #11) |
+| F-11 | 1 | `tests/integration/timeline.spec.ts` | F-11.27 a damaged record is never hidden; its markup comment is literal text in a bdi; Delete removes the row; the toast has no Undo | failing (written first, #11) |
+| F-11 | 1 | `tests/integration/timeline.spec.ts` | F-11.28 a damaged running sleep with a stale end offers Stop; after Stop the row is a normal sleep and the toast has no Undo | failing (written first, #11) |
+| F-07 | 1 | `tests/integration/timeline.spec.ts` | F-07.17 Delete on the edit screen of a diaper, bottle, nap and solids: the row leaves the timeline, the toast says deleted with Undo, no confirm | failing (written first, #11) |
+| F-07 | 1 | `tests/integration/timeline.spec.ts` | F-07.18 Delete on a running sleep asks first; Cancel keeps it; confirm removes the card from Home and Undo brings it back | failing (written first, #11) |
+| N-09 | 1 | `tests/integration/timeline.spec.ts` | N-09.21 the Undo button is in the toast of a logged diaper, the toast lasts 8 s (not 6), and tapping Undo hides it | failing (written first, #11) |
+| N-09 | 1 | `tests/integration/timeline.spec.ts` | N-09.22 Undo restores the timeline after a create (quick diaper), an edit (Wet to Dirty) and a delete | failing (written first, #11) |
+| N-09 | 1 | `tests/integration/timeline.spec.ts` | N-09.23 stop from the Home card, then Undo: the timer card is running again with the same start | failing (written first, #11) |
+| N-09 | 1 | `tests/integration/timeline.spec.ts` | N-09.24 two pages: edit in A, change the same entry in B, tap Undo in A: refused with the changed-since text and B keeps its change | failing (written first, #11) |
+| F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.8 entries from two named phones and one unnamed phone show Parent A, Parent B and Other phone | failing (written first, #11) |
+| F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.9 Settings: set "This phone's name" and this phone rows show it; saving it empty goes back to "This phone" | failing (written first, #11) |
+| D-11 | 1 | `tests/integration/timeline.spec.ts` | D-11.14 an entry logged at 11:30 PM CST is on the next Eastern day, with its local time | failing (written first, #11) |
