@@ -49,8 +49,12 @@ Option 3.
 - The decision is a pure function `decideUpdate(state)` (see the design),
   unit-tested in Vitest.
 - Deploy rule: never roll back a deploy that raised `SCHEMA_VERSION`; fix
-  forward. Old code cannot open a newer database (the boot error screen says
-  so, ADR 0017).
+  forward. Old code must not open a newer database, and Dexie alone does not
+  stop it: Dexie 4 reopens a newer database at its installed version when the
+  stores are compatible. From #38, `openDb` checks the native version after
+  opening and refuses a newer one before writing anything (the `db-too-new`
+  boot error screen says so, ADR 0017; `data-model-and-storage.md` §7.3.1).
+  Builds from before #38 do not have this check.
 
 ## Consequences
 
