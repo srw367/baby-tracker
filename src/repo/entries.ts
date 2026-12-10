@@ -189,9 +189,19 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     return rec;
   }
 
-  async function hasRunning(kind: EntryKind, exceptId?: Uuid): Promise<boolean> {
+  /** Running records that are valid timers. A record that fails validateEntry (tampered or damaged)
+   *  is treated as not running: it blocks nothing and is not listed, and it stays stored (#30, D-05).
+   *  Structure only: import mode skips the "not in the future" checks. */
+  async function validRunning(): Promise<EntryRecord[]> {
+    const t = deps.now();
     const running = await db.entries.where('running').equals(1).toArray();
-    return running.some((r) => r.deleted === 0 && r.kind === kind && r.id !== exceptId);
+    return running.filter(
+      (r) => r.deleted === 0 && validateEntry(toEntry(r), { now: t, mode: 'import' }).length === 0,
+    );
+  }
+
+  async function hasRunning(kind: EntryKind, exceptId?: Uuid): Promise<boolean> {
+    return (await validRunning()).some((r) => r.kind === kind && r.id !== exceptId);
   }
 
   /** Saves `next` (already validated) as the next local write of `rec`. */
@@ -313,7 +323,17 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
 
         if (nowBreast) {
-          if (has('start')) fail('start', 'derived-from-segments');
+          if (has('start')) {
+            // Only a running feed's first segment may move (the "Change" on the running screen, F-02.10); the entry
+            // start is derived from it. A stopped feed keeps its times in its segments.
+            const segs = (rec.details as { segments?: unknown }).segments;
+            if (rec.running !== 1 || !wasBreast || has('details') || !Array.isArray(segs) || segs.length === 0) {
+              fail('start', 'derived-from-segments');
+            }
+            const moved = segs.map((x: BreastSegment, i: number) => (i === 0 ? { ...x, start: patch.start } : x)) as BreastSegment[];
+            next.details = { method: 'breast', segments: moved };
+            mirrorSegments(next, moved);
+          }
           if (has('end')) fail('end', 'derived-from-segments');
           if (has('details')) {
             // Omitted zones: the existing segment at the same index, else the entry's startZone.
@@ -476,7 +496,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     },
 
     async listRunning() {
-      const recs = await db.entries.where('running').equals(1).filter((r) => r.deleted === 0).toArray();
+      const recs = await validRunning();
       return recs.sort((a, b) => a.start - b.start || a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)).map(toEntry);
     },
 

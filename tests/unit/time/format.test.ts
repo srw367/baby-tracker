@@ -13,7 +13,7 @@ const IST = 'Asia/Kolkata';
 
 // ICU may put a narrow no-break space (U+202F) before AM/PM. The tests accept
 // either that or a plain space, so they pin the clock face, not the ICU version.
-const norm = (s: string): string => s.replace(/[  ]/g, ' ');
+const norm = (s: string): string => s.replace(/[\u202f\u00a0]/g, ' ');
 
 describe('D-10 formatClock', () => {
   test.each([

@@ -26,6 +26,8 @@ export interface AppContext {
   nav: { go(r: Route): void; back(): void; current(): Route };
   ticker: { onTick(cb: (now: UtcMs) => void): () => void };
   toast: { show(t: ToastInput): void };
+  /** Decision 100: asks the put-down rating once more for a night sleep that was just stopped without one. */
+  askRating(id: Uuid): void;
   forms: FormGuard;
   update: UpdateClient;
   now(): UtcMs;

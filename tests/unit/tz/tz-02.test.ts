@@ -21,7 +21,7 @@ import { CHI, HOUR, MIN, NY } from '../../fixtures/builders';
 import { listDay, openHarness } from '../../fixtures/harness';
 
 const at = (iso: string): number => Date.parse(iso);
-const norm = (s: string): string => s.replace(/[  ]/g, ' ');
+const norm = (s: string): string => s.replace(/[\u202f\u00a0]/g, ' ');
 const night = { type: 'night' as const, rating: null, settleMinutes: null };
 
 const T_START = at('2027-01-15T02:00:00Z');
@@ -42,13 +42,13 @@ describe('TZ-02 / D-10.1 sleep timer started in New York, phone moves to Chicago
     return { h, id: started.entry.id, started, stopped };
   }
 
-  test('TZ-02 step 1: the started timer stores 02:00Z with startZone New York and is running', async () => {
+  test('TZ-02 / D-10 step 1: the started timer stores 02:00Z with startZone New York and is running', async () => {
     const h = await openHarness({ now: T_START, zone: NY });
     const { entry } = await h.entries.startSleep(night);
     expect(entry).toMatchObject({ start: T_START, startZone: NY, end: null, endZone: null, running: 1 });
   });
 
-  test('TZ-02 step 2: after the zone change (nothing written) the entry is unchanged and the elapsed time is exactly 1 h', async () => {
+  test('TZ-02 / D-10 step 2: after the zone change (nothing written) the entry is unchanged and the elapsed time is exactly 1 h', async () => {
     const h = await openHarness({ now: T_START, zone: NY });
     const { entry } = await h.entries.startSleep(night);
     h.clock.set(T_MID);
@@ -59,7 +59,7 @@ describe('TZ-02 / D-10.1 sleep timer started in New York, phone moves to Chicago
     expect(durationMs(again!, h.clock.t)).toBe(HOUR); // 03:00Z - 02:00Z
   });
 
-  test('TZ-02 step 3: stopping in Chicago stores end 04:00Z with endZone Chicago and keeps startZone New York', async () => {
+  test('TZ-02 / D-10 step 3: stopping in Chicago stores end 04:00Z with endZone Chicago and keeps startZone New York', async () => {
     const { stopped } = await run();
     expect(stopped.entry).toMatchObject({
       start: T_START,
@@ -95,7 +95,7 @@ describe('TZ-02 / D-10.1 sleep timer started in New York, phone moves to Chicago
     expect(durationMs(stopped, h.clock.t)).toBe(2 * HOUR);
   });
 
-  test('TZ-02 start and end are shown in their own zones: 9:00 PM EST and 10:00 PM CST', async () => {
+  test('TZ-02 / D-10 start and end are shown in their own zones: 9:00 PM EST and 10:00 PM CST', async () => {
     const { stopped } = await run();
     const e = stopped.entry;
     expect(norm(formatClock(e.start, e.startZone))).toBe('9:00 PM'); // 02:00Z - 5 h
@@ -104,7 +104,7 @@ describe('TZ-02 / D-10.1 sleep timer started in New York, phone moves to Chicago
     expect(zoneAbbrev(e.end!, e.endZone!)).toBe('CST');
   });
 
-  test('TZ-02 / D-11 on the home (Eastern) timeline: 9:00 PM to 11:00 PM; only the end also shows its local time (10:00 PM CST)', async () => {
+  test('TZ-02 / D-10 / D-11 on the home (Eastern) timeline: 9:00 PM to 11:00 PM; only the end also shows its local time (10:00 PM CST)', async () => {
     const { h, stopped } = await run();
     const e = stopped.entry;
     const home = await h.settings.getHomeZone();
@@ -115,14 +115,14 @@ describe('TZ-02 / D-10.1 sleep timer started in New York, phone moves to Chicago
     expect(needsLocalTime(e.end!, e.endZone!, home)).toBe(true); // -360 vs -300
   });
 
-  test('TZ-02 / F-11 the entry is on home day 2027-01-14 and listByDay(2027-01-14) has it; listByDay(2027-01-15) does not', async () => {
+  test('TZ-02 / D-10 / F-11 the entry is on home day 2027-01-14 and listByDay(2027-01-14) has it; listByDay(2027-01-15) does not', async () => {
     const { h, id } = await run();
     expect(dayKeyOf(T_START, NY)).toBe('2027-01-14');
     expect((await listDay(h, '2027-01-14')).map((e) => e.id)).toEqual([id]);
     expect(await listDay(h, '2027-01-15')).toEqual([]);
   });
 
-  test('TZ-02 / D-07 the zone change and the elapsed time survive an app restart between start and stop', async () => {
+  test('TZ-02 / D-10 / D-07 the zone change and the elapsed time survive an app restart between start and stop', async () => {
     const h0 = await openHarness({ now: T_START, zone: NY });
     const { entry } = await h0.entries.startSleep(night);
     h0.clock.set(T_MID);
@@ -135,7 +135,7 @@ describe('TZ-02 / D-10.1 sleep timer started in New York, phone moves to Chicago
   });
 });
 
-describe('TZ-02 variant across home midnight (design 3.3)', () => {
+describe('TZ-02 / D-10 variant across home midnight (design 3.3)', () => {
   // 2027-01-15T04:30Z = 11:30 PM EST on 14 Jan. Stop 2027-01-15T06:30Z = 1:30 AM EST = 12:30 AM CST on 15 Jan.
   const START = at('2027-01-15T04:30:00Z');
   const STOP = at('2027-01-15T06:30:00Z');
@@ -149,12 +149,12 @@ describe('TZ-02 variant across home midnight (design 3.3)', () => {
     return { h, stopped };
   }
 
-  test('TZ-02 midnight variant: duration is 2 h', async () => {
+  test('TZ-02 / D-10 midnight variant: duration is 2 h', async () => {
     const { h, stopped } = await run();
     expect(durationMs(stopped, h.clock.t)).toBe(2 * HOUR);
   });
 
-  test('TZ-02 midnight variant: splitByDay gives 30 min on 2027-01-14 and 90 min on 2027-01-15', async () => {
+  test('TZ-02 / D-10 midnight variant: splitByDay gives 30 min on 2027-01-14 and 90 min on 2027-01-15', async () => {
     const { stopped } = await run();
     const parts = splitByDay({ start: stopped.start, end: stopped.end! }, NY);
     expect(parts.map((p) => [p.day, p.end - p.start])).toEqual([
@@ -163,7 +163,7 @@ describe('TZ-02 variant across home midnight (design 3.3)', () => {
     ]);
   });
 
-  test('TZ-02 midnight variant: the entry is listed on both home days', async () => {
+  test('TZ-02 / D-10 midnight variant: the entry is listed on both home days', async () => {
     const { h, stopped } = await run();
     expect((await listDay(h, '2027-01-14')).map((e) => e.id)).toEqual([stopped.id]);
     expect((await listDay(h, '2027-01-15')).map((e) => e.id)).toEqual([stopped.id]);
@@ -171,7 +171,7 @@ describe('TZ-02 variant across home midnight (design 3.3)', () => {
     expect(await listDay(h, '2027-01-16')).toEqual([]);
   });
 
-  test('TZ-02 midnight variant: start shows 11:30 PM EST, end shows 12:30 AM CST in its own zone and 1:30 AM on the Eastern timeline', async () => {
+  test('TZ-02 / D-10 midnight variant: start shows 11:30 PM EST, end shows 12:30 AM CST in its own zone and 1:30 AM on the Eastern timeline', async () => {
     const { stopped } = await run();
     expect(norm(formatClock(stopped.start, stopped.startZone))).toBe('11:30 PM');
     expect(norm(formatClock(stopped.end!, stopped.endZone!))).toBe('12:30 AM');
@@ -179,7 +179,7 @@ describe('TZ-02 variant across home midnight (design 3.3)', () => {
   });
 });
 
-describe('TZ-02 breast-feed variant: switch sides after the phone moves to Chicago (design 3.3, ADR 0011)', () => {
+describe('TZ-02 / D-10 breast-feed variant: switch sides after the phone moves to Chicago (design 3.3, ADR 0011)', () => {
   // startBreastFeed('left') at 02:00Z in New York; phone moves to Chicago; switchSide at 02:10Z; stopTimer at 02:25Z.
   //   left  02:00Z-02:10Z  startZone New York, endZone Chicago
   //   right 02:10Z-02:25Z  startZone Chicago,  endZone Chicago
@@ -198,7 +198,7 @@ describe('TZ-02 breast-feed variant: switch sides after the phone moves to Chica
     return { h, stopped: stopped as FeedEntry };
   }
 
-  test('TZ-02 breast variant: segment zones are New York -> Chicago for left and Chicago for right; entry zones New York and Chicago', async () => {
+  test('TZ-02 / D-10 breast variant: segment zones are New York -> Chicago for left and Chicago for right; entry zones New York and Chicago', async () => {
     const { stopped } = await run();
     expect(stopped.details).toMatchObject({
       method: 'breast',
@@ -210,14 +210,14 @@ describe('TZ-02 breast-feed variant: switch sides after the phone moves to Chica
     expect(stopped).toMatchObject({ start: S, startZone: NY, end: END, endZone: CHI, running: 0 });
   });
 
-  test('TZ-02 breast variant: left 10 min, right 15 min, whole feed 25 min', async () => {
+  test('TZ-02 / D-10 breast variant: left 10 min, right 15 min, whole feed 25 min', async () => {
     const { h, stopped } = await run();
     expect(sideMs(stopped, 'left', h.clock.t)).toBe(10 * MIN);
     expect(sideMs(stopped, 'right', h.clock.t)).toBe(15 * MIN);
     expect(durationMs(stopped, h.clock.t)).toBe(25 * MIN);
   });
 
-  test('TZ-02 breast variant: each segment endpoint is shown in its own zone', async () => {
+  test('TZ-02 / D-10 breast variant: each segment endpoint is shown in its own zone', async () => {
     const { stopped } = await run();
     if (stopped.details.method !== 'breast') throw new Error('expected a breast feed');
     const [left, right] = stopped.details.segments;
@@ -229,18 +229,18 @@ describe('TZ-02 breast-feed variant: switch sides after the phone moves to Chica
     expect(norm(formatClock(right!.end!, NY))).toBe('9:25 PM');
   });
 
-  test('TZ-02 breast variant: the feed is one entry, on home day 2027-01-14 only', async () => {
+  test('TZ-02 / D-10 breast variant: the feed is one entry, on home day 2027-01-14 only', async () => {
     const { h, stopped } = await run();
     expect((await listDay(h, '2027-01-14')).map((e) => e.id)).toEqual([stopped.id]);
     expect(await listDay(h, '2027-01-15')).toEqual([]);
   });
 });
 
-describe('TZ-02 point variant: a diaper logged in Chicago at 11:30 PM CST (design 3.3)', () => {
+describe('TZ-02 / D-10 point variant: a diaper logged in Chicago at 11:30 PM CST (design 3.3)', () => {
   // 2027-01-15T05:30Z = 11:30 PM CST on 14 Jan = 12:30 AM EST on 15 Jan.
   const T = at('2027-01-15T05:30:00Z');
 
-  test('TZ-02 point variant: it belongs to home day 2027-01-15, shows 12:30 AM on the Eastern timeline and 11:30 PM CST as its local time', async () => {
+  test('TZ-02 / D-10 point variant: it belongs to home day 2027-01-15, shows 12:30 AM on the Eastern timeline and 11:30 PM CST as its local time', async () => {
     const h = await openHarness({ now: T, zone: CHI });
     const { entry } = await h.entries.create({ kind: 'diaper', details: { type: 'wet' } });
     expect(entry).toMatchObject({ start: T, startZone: CHI, end: null, endZone: null });
@@ -251,7 +251,7 @@ describe('TZ-02 point variant: a diaper logged in Chicago at 11:30 PM CST (desig
     expect(needsLocalTime(entry.start, entry.startZone, NY)).toBe(true);
   });
 
-  test('TZ-02 point variant: listByDay(2027-01-15) has it and listByDay(2027-01-14) does not', async () => {
+  test('TZ-02 / D-10 point variant: listByDay(2027-01-15) has it and listByDay(2027-01-14) does not', async () => {
     const h = await openHarness({ now: T, zone: CHI });
     const { entry } = await h.entries.create({ kind: 'diaper', details: { type: 'wet' } });
     expect((await listDay(h, '2027-01-15')).map((e) => e.id)).toEqual([entry.id]);

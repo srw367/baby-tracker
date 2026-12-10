@@ -23,7 +23,7 @@ import { HOUR, NY } from '../../fixtures/builders';
 import { listDay, openHarness } from '../../fixtures/harness';
 
 const at = (iso: string): number => Date.parse(iso);
-const norm = (s: string): string => s.replace(/[  ]/g, ' ');
+const norm = (s: string): string => s.replace(/[\u202f\u00a0]/g, ' ');
 const night = { type: 'night' as const, rating: null, settleMinutes: null };
 
 interface Night {

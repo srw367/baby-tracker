@@ -2,6 +2,7 @@
 import type { LocationRef } from '../domain/types';
 import type { AppContext, Route, Screen } from './context';
 import { createNavBar } from './components/nav-bar';
+import { createRatingAsk } from './components/rating-ask';
 import { createTempLocationBanner } from './components/temp-location-banner';
 import { createToast } from './components/toast';
 import { createUpdateBanner } from './components/update-banner';
@@ -15,9 +16,10 @@ import { clearTempDefault } from './temp-default';
 
 const SCREENS: Record<Route['name'], Screen> = { home, timeline: placeholder, log, settings };
 
-export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast'>): { ready: Promise<void>; destroy(): void } {
+export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
   const toast = createToast();
+  const rateAsk = createRatingAsk(ctx);
   const nav = createNavBar();
   const main = h('main', { class: 'screen' });
 
@@ -30,6 +32,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   const full: AppContext = {
     ...ctx,
     toast,
+    askRating: (id) => rateAsk.ask(id),
     nav: {
       go: (r) => {
         location.hash = formatRoute(r);
@@ -41,7 +44,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
 
   const tempBanner = createTempLocationBanner((prev) => void clearTempDefault(full, prev));
   clear(root);
-  root.append(h('header', { class: 'app-header' }, h('h1', {}, 'Baby Tracker')), banner.el, tempBanner.el, main, nav.el, toast.el);
+  root.append(h('header', { class: 'app-header' }, h('h1', {}, 'Baby Tracker')), banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el);
 
   const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log');
   const offUpdate = ctx.update.onChange(syncBanner);
@@ -61,6 +64,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     unmount?.();
     clear(main);
     current = parseRoute(location.hash);
+    if (current.name !== 'home') rateAsk.dismiss();
     nav.update(current);
     syncBanner();
     syncTemp();

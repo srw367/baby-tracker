@@ -8,6 +8,7 @@ export interface FormFrame {
   /** Append the fields and the kind-specific part here. */
   body: HTMLElement;
   showError(message: string): void;
+  setTitle(title: string): void;
   /** Unregister from the form guard (after a successful save, and on unmount). */
   release(): void;
 }
@@ -39,6 +40,7 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
   };
   release = ctx.forms.register(o.isDirty, confirmLeave);
 
+  const heading = h('h2', {}, o.title);
   const back = h('button', { type: 'button', class: 'btn btn-back' }, '‹ Back');
   back.addEventListener('click', () => {
     const go = () => ctx.nav.go({ name: 'home' });
@@ -46,11 +48,14 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
   });
 
   return {
-    el: h('div', { class: 'form-frame' }, h('div', { class: 'form-head' }, back, h('h2', {}, o.title)), bar, body, error),
+    el: h('div', { class: 'form-frame' }, h('div', { class: 'form-head' }, back, heading), bar, body, error),
     body,
     showError(message) {
       error.textContent = message;
       error.hidden = message === '';
+    },
+    setTitle(title) {
+      heading.textContent = title;
     },
     release: () => release(),
   };

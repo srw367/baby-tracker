@@ -1,0 +1,197 @@
+// Log a sleep (#8, design 6.4): the chooser. Nap and Night start a timer and open the running screen; "Past sleep..."
+// opens the past form. A running sleep is shown on top (Stop, Open) instead of Nap and Night.
+import type { Entry, LocationRef, SleepEntry } from '../../domain/types';
+import type { TimerInput } from '../../repo/entries';
+import { ConflictError, ValidationError } from '../../repo/errors';
+import { formatClock } from '../../time/format';
+import { createEntryFields } from '../components/entry-fields';
+import { createFormFrame } from '../components/form-frame';
+import { createTimerCard } from '../components/timer-card';
+import type { TimerCard } from '../components/timer-card';
+import type { Screen } from '../context';
+import { h } from '../dom';
+import { buildTimerInput, checkCommon, resolveLocation } from '../view/entry-form-vm';
+import type { FormState } from '../view/entry-form-vm';
+import { issueText } from '../view/issue-text';
+import { checkSleepStart } from '../view/sleep-vm';
+import type { SleepType } from '../view/sleep-vm';
+import { resolveTime } from '../view/time-vm';
+import { isUsableTimer } from '../view/timer-vm';
+import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+
+export const runningSleep = (list: Entry[]): SleepEntry | undefined =>
+  list.find((e): e is SleepEntry => isUsableTimer(e) && e.kind === 'sleep');
+
+const TYPE_TEXT: Record<SleepType, string> = { nap: 'Nap', night: 'Night' };
+export const sleepTypeText = (t: SleepType): string => TYPE_TEXT[t];
+export const newSleepDetails = (type: SleepType) => ({ type, rating: null, settleMinutes: null });
+
+export const logSleep: Screen = (root, ctx) => {
+  let disposed = false;
+  let cleanup: () => void = () => {};
+  void (async () => {
+    const [defaultLocation, homeZone, running0] = await Promise.all([
+      ctx.settings.getDefaultLocation(),
+      ctx.settings.getHomeZone(),
+      ctx.entries.listRunning(),
+    ]);
+    if (disposed) return;
+    let running = runningSleep(running0);
+
+    const fields = createEntryFields(ctx, { defaultLocation, zone: ctx.zone(), homeZone });
+    const frame = createFormFrame(ctx, { title: 'Sleep', isDirty: () => fields.isDirty() });
+    const runningBox = h('div', { class: 'running-box' });
+    const actions = h('div', { class: 'actions' });
+    const bar = h('div', { class: 'confirm-bar' });
+    bar.hidden = true;
+    frame.body.append(runningBox, fields.el, bar, actions);
+    root.append(frame.el);
+
+    let busy = false;
+    let buttons: HTMLButtonElement[] = [];
+    const setBusy = (v: boolean) => {
+      busy = v;
+      for (const b of buttons) b.disabled = v;
+    };
+
+    // ---- the running sleep on top
+    let card: TimerCard | undefined;
+    const paintRunning = (now: number) => {
+      if (!running) {
+        runningBox.replaceChildren();
+        card = undefined;
+        return;
+      }
+      if (card && card.update(running, now)) return;
+      card = createTimerCard(ctx, running, now);
+      const open = h('button', { type: 'button', class: 'btn' }, 'Open');
+      const id = running.id;
+      open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'sleep', id }));
+      runningBox.replaceChildren(card.el, open);
+    };
+
+    // ---- a sleep is already running (a stale screen): offer Open it / Stop it and start new
+    const showConflict = async (type: SleepType, input: TimerInput, state: FormState, loc: LocationRef) => {
+      const old = runningSleep(await ctx.entries.listRunning());
+      const since = old ? ` since ${formatClock(old.start, ctx.zone())}` : '';
+      const open = h('button', { type: 'button', class: 'btn' }, 'Open it');
+      const replace = h('button', { type: 'button', class: 'btn' }, 'Stop it and start new');
+      open.addEventListener('click', () => {
+        if (old) ctx.nav.go({ name: 'log', kind: 'sleep', id: old.id });
+        else bar.hidden = true;
+      });
+      replace.addEventListener('click', () => {
+        replace.disabled = true;
+        void (async () => {
+          try {
+            if (old) await ctx.entries.stopTimer(old.id);
+            const { entry } = await ctx.entries.startSleep(newSleepDetails(type), input);
+            frame.release();
+            try {
+              await applyMakeDefault(ctx, state, loc);
+            } catch {
+              // the sleep is running; the default stays as it was
+            }
+            ctx.nav.go({ name: 'log', kind: 'sleep', id: entry.id });
+          } catch {
+            replace.disabled = false;
+            frame.showError(SAVE_FAILED);
+          }
+        })();
+      });
+      bar.replaceChildren(h('p', {}, `A sleep is already running${since}.`), h('div', { class: 'row-actions' }, open, replace));
+      bar.hidden = false;
+    };
+
+    const start = async (type: SleepType) => {
+      if (busy) return;
+      setBusy(true);
+      frame.showError('');
+      bar.hidden = true;
+      let done = false;
+      try {
+        const state = fields.state();
+        const issues = [...checkCommon(state, ctx.now()), ...checkSleepStart(resolveTime(state.time), ctx.now())];
+        if (issues.length > 0) {
+          fields.showIssues(issues);
+          return;
+        }
+        fields.showIssues([]);
+        const loc = await resolveLocation(state.location.choice, ctx.settings);
+        const input = buildTimerInput(state, loc);
+        let id: string;
+        try {
+          id = (await ctx.entries.startSleep(newSleepDetails(type), input)).entry.id;
+        } catch (e) {
+          if (e instanceof ConflictError) {
+            await showConflict(type, input, state, loc);
+            return;
+          }
+          throw e;
+        }
+        done = true;
+        frame.release();
+        try {
+          await applyMakeDefault(ctx, state, loc);
+        } catch {
+          // the sleep is running; the default stays as it was
+        }
+        ctx.nav.go({ name: 'log', kind: 'sleep', id });
+      } catch (e) {
+        if (e instanceof ValidationError) {
+          const rest = fields.showIssues(e.issues);
+          if (rest[0]) frame.showError(issueText(rest[0]));
+        } else frame.showError(SAVE_FAILED);
+      } finally {
+        if (!done) setBusy(false);
+      }
+    };
+
+    let sig: string | undefined;
+    const paintActions = () => {
+      const next = running?.id ?? '';
+      if (next === sig) return;
+      sig = next;
+      buttons = [];
+      const add = (label: string, cls: string, onClick: () => void) => {
+        const b = h('button', { type: 'button', class: cls }, label);
+        b.addEventListener('click', onClick);
+        b.disabled = busy;
+        buttons.push(b);
+        return b;
+      };
+      if (!running) {
+        for (const type of ['nap', 'night'] as const) add(TYPE_TEXT[type], 'btn btn-primary btn-action', () => void start(type));
+      }
+      add('Past sleep…', 'btn btn-action', () => ctx.nav.go({ name: 'log', kind: 'sleep', variant: 'past' }));
+      actions.replaceChildren(...buttons);
+    };
+
+    paintRunning(ctx.now());
+    paintActions();
+    const stopRunWatch = ctx.live.watch(
+      () => ctx.entries.listRunning(),
+      (v) => {
+        running = runningSleep(v);
+        paintRunning(ctx.now());
+        paintActions();
+      },
+      () => {},
+    );
+    const stopTick = ctx.ticker.onTick((n) => paintRunning(n));
+
+    cleanup = () => {
+      stopRunWatch();
+      stopTick();
+      fields.dispose();
+      frame.release();
+    };
+    root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
+  })().catch(() => {
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+  });
+  return () => {
+    disposed = true;
+    cleanup();
+  };
+};

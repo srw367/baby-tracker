@@ -16,11 +16,11 @@ import type { FormState } from '../view/entry-form-vm';
 import { checkTimerStart } from '../view/feed-vm';
 import { issueText } from '../view/issue-text';
 import { resolveTime } from '../view/time-vm';
-import { sideText } from '../view/timer-vm';
+import { isUsableTimer, sideText } from '../view/timer-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
 export const runningFeed = (list: Entry[]): FeedEntry | undefined =>
-  list.find((e): e is FeedEntry => e.kind === 'feed' && e.running === 1 && e.details.method === 'breast');
+  list.find((e): e is FeedEntry => isUsableTimer(e) && e.kind === 'feed' && e.details.method === 'breast');
 
 export const logFeed: Screen = (root, ctx) => {
   let disposed = false;

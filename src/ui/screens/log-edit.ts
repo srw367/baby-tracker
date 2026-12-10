@@ -1,7 +1,7 @@
 // Edit a stopped entry (design 4.8): the same fields with the entry's values; Save sends only what changed.
-// Diaper, bottle and breast feed (#6, #7); #8 adds sleep and #11 adds Delete, Undo and segment editing.
+// Diaper, bottle, breast feed and sleep (#6, #7, #8); #11 adds Delete, Undo and segment editing.
 // Times are read and written in the entry's own zone (Q6). A stopped breast feed shows its segments read only.
-import type { DiaperEntry, Entry, FeedEntry } from '../../domain/types';
+import type { DiaperEntry, Entry, FeedEntry, SleepEntry } from '../../domain/types';
 import { sideMs } from '../../domain/time-rules';
 import { normalizeComment } from '../../domain/text';
 import type { Issue } from '../../domain/validate';
@@ -10,6 +10,7 @@ import { ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
+import { createRatingField } from '../components/rating';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
@@ -18,16 +19,20 @@ import type { Milk, VolumeUnit } from '../view/bottle-vm';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { DiaperType, FormState } from '../view/entry-form-vm';
 import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
+import { parseSettle, stepSettle, toRating } from '../view/sleep-vm';
+import type { Rating, SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
-import { sideText } from '../view/timer-vm';
+import { isUsableTimer, sideText } from '../view/timer-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
 import { MILK_LABEL } from './log-bottle';
+import { sleepTypeText } from './log-sleep';
 
 /** The kind-specific part of the edit screen. */
 interface Part {
   title: string;
   updated: string; // toast text after a save
   showTime: boolean;
+  timeLabel?: string; // label of the time field (default "Time")
   els: HTMLElement[]; // above the common fields
   isDirty(): boolean;
   /** Client checks; shows its own messages and returns the issues (empty = fine). */
@@ -128,11 +133,76 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }): Part {
   };
 }
 
+function sleepPart(e: SleepEntry): Part {
+  let type: SleepType = e.details.type;
+  let rating: Rating | null = toRating(e.details.rating);
+  const initialRating = rating;
+  const initialText = e.details.settleMinutes === null ? '' : String(e.details.settleMinutes);
+  let settleText = initialText;
+  const typeError = h('p', { class: 'field-error', role: 'alert' });
+  typeError.hidden = true;
+  const toggles = (['nap', 'night'] as const).map((t) => ({ t, b: h('button', { type: 'button', class: 'chip', 'aria-pressed': String(t === type) }, sleepTypeText(t)) }));
+  // A stopped sleep is not prompted: the rating is one row until opened (the second ask at Stop is decision 100).
+  const ratingField = createRatingField({ type, rating, skipped: true, onRate: (r) => (rating = r) });
+  for (const { t, b } of toggles) {
+    b.addEventListener('click', () => {
+      type = t;
+      typeError.hidden = true;
+      for (const x of toggles) x.b.setAttribute('aria-pressed', String(x.t === type));
+      ratingField.setType(type);
+    });
+  }
+  const settle = createStepper({
+    label: 'Time to put down',
+    inputmode: 'numeric',
+    unit: 'min',
+    initial: initialText,
+    step: stepSettle,
+    onChange: (t) => {
+      settleText = t;
+      const r = parseSettle(t);
+      settle.showError('issue' in r ? issueText(r.issue) : '');
+    },
+  });
+  const show = (issues: Issue[]) => {
+    const t = issues.find((i) => i.field === 'details.type');
+    const m = issues.find((i) => i.field === 'details.settleMinutes');
+    typeError.textContent = t ? issueText(t) : '';
+    typeError.hidden = !t;
+    settle.showError(m ? issueText(m) : '');
+  };
+  const changed = () => type !== e.details.type || rating !== initialRating || settleText.trim() !== initialText;
+  return {
+    title: 'Edit sleep',
+    updated: 'Sleep updated',
+    showTime: true,
+    timeLabel: 'Start',
+    els: [
+      h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...toggles.map((x) => x.b)), typeError),
+      ratingField.el,
+      h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settle.el),
+    ],
+    isDirty: changed,
+    check() {
+      const r = parseSettle(settleText);
+      const issues: Issue[] = 'issue' in r ? [r.issue] : [];
+      show(issues);
+      return issues;
+    },
+    details() {
+      const r = parseSettle(settleText);
+      if (!changed() || 'issue' in r) return undefined;
+      return { type, rating, settleMinutes: r.minutes };
+    },
+    show,
+  };
+}
+
 function partFor(e: Entry): Part | undefined {
   if (e.kind === 'diaper') return diaperPart(e);
   if (e.kind === 'feed' && e.details.method === 'bottle') return bottlePart(e as FeedEntry & { details: { method: 'bottle' } });
   if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } });
-  return undefined; // sleep arrives with #8
+  return sleepPart(e);
 }
 
 export const logEdit: Screen = (root, ctx, route) => {
@@ -153,6 +223,8 @@ export const logEdit: Screen = (root, ctx, route) => {
     if (!e) return missing('deleted');
     const part = route.name === 'log' && e.kind === route.kind ? partFor(e) : undefined;
     if (!part) return missing('wrong-kind');
+    // A running breast feed that is not a usable timer (a bad segment or zone) is damaged: its own message, never the form (F-04.23, F-04.24).
+    if (e.kind === 'feed' && e.details.method === 'breast' && e.running === 1 && !isUsableTimer(e)) return missing('load-error');
     const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
 
@@ -161,7 +233,7 @@ export const logEdit: Screen = (root, ctx, route) => {
       location: { choice: choiceFromRef(e.location), makeDefault: false },
       comment: e.comment,
     };
-    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial, showTime: part.showTime });
+    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial, showTime: part.showTime, ...(part.timeLabel ? { timeLabel: part.timeLabel } : {}) });
     const frame = createFormFrame(ctx, { title: part.title, isDirty: () => fields.isDirty() || part.isDirty() });
 
     const saveBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
@@ -170,7 +242,7 @@ export const logEdit: Screen = (root, ctx, route) => {
 
     const showRest = (issues: Issue[]) => {
       part.show(issues);
-      const rest = fields.showIssues(issues).find((i) => !i.field.startsWith('details.amount') && i.field !== 'details.milk');
+      const rest = fields.showIssues(issues).find((i) => !i.field.startsWith('details.amount') && i.field !== 'details.milk' && i.field !== 'details.settleMinutes' && i.field !== 'details.type');
       if (rest) frame.showError(issueText(rest));
     };
 

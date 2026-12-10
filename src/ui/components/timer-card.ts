@@ -6,6 +6,7 @@ import { ConflictError, ValidationError } from '../../repo/errors';
 import type { AppContext } from '../context';
 import { formatElapsed, h } from '../dom';
 import { formatRoute } from '../router';
+import { askRatingAtStop, toRating } from '../view/sleep-vm';
 import { buildTimerCard, sideText } from '../view/timer-vm';
 import type { TimerCardVm } from '../view/timer-vm';
 
@@ -19,7 +20,7 @@ export interface TimerCard {
 
 const signature = (vm: TimerCardVm): string => `${vm.title}|${vm.overLimit}`;
 
-export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone'>, e: Entry, now: number): TimerCard {
+export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone' | 'askRating'>, e: Entry, now: number): TimerCard {
   const vm0 = buildTimerCard(e, now);
   const route = { name: 'log', kind: vm0.kind, id: e.id } as const;
   const title = h('span', {}, vm0.title);
@@ -71,6 +72,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
           parts: [`${noun} stopped · ${formatElapsed(durationMs(entry, entry.end ?? 0))}`],
           action: { label: 'Edit', run: () => ctx.nav.go(route) },
         });
+        if (entry.kind === 'sleep' && askRatingAtStop({ type: entry.details.type, rating: toRating(entry.details.rating) })) ctx.askRating(entry.id);
       } catch (err) {
         if (err instanceof ValidationError) ctx.nav.go(route);
         else if (!(err instanceof ConflictError)) ctx.toast.show({ parts: ["Couldn't stop. Try again."] });

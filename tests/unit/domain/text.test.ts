@@ -12,35 +12,35 @@ describe('F-16.4 normalizePlaceName', () => {
     ['A\u0000B', 'A B'], // C0 control becomes a space
     ['A\u007fB', 'A B'],
     ['A\u0085B', 'A B'], // C1 control
-    ['A B', 'A B'],
-    ['A B', 'A B'],
+    ['A\u2028B', 'A B'],
+    ['A\u2029B', 'A B'],
   ])('F-16.4 %j becomes %j (spaces, controls and line breaks collapse to one space)', (raw, want) => {
     expect(normalizePlaceName(raw)).toBe(want);
   });
 
   test.each([
-    ['zero-width space', 'Pa​rk'],
-    ['zero-width non-joiner', 'Pa‌rk'],
-    ['word joiner', 'Pa⁠rk'],
-    ['BOM', 'Pa﻿rk'],
-    ['soft hyphen', 'Pa­rk'],
-    ['LRM', 'Pa‎rk'],
-    ['RLM', 'Pa‏rk'],
-    ['RLO', 'Pa‮rk'],
-    ['LRI', 'Pa⁦rk'],
-    ['PDI', 'Pa⁩rk'],
+    ['zero-width space', 'Pa\u200brk'],
+    ['zero-width non-joiner', 'Pa\u200crk'],
+    ['word joiner', 'Pa\u2060rk'],
+    ['BOM', 'Pa\ufeffrk'],
+    ['soft hyphen', 'Pa\u00adrk'],
+    ['LRM', 'Pa\u200erk'],
+    ['RLM', 'Pa\u200frk'],
+    ['RLO', 'Pa\u202erk'],
+    ['LRI', 'Pa\u2066rk'],
+    ['PDI', 'Pa\u2069rk'],
   ])('F-16.4 %s is removed', (_label, raw) => {
     expect(normalizePlaceName(raw)).toBe('Park');
   });
 
   test('F-16.4 NFC: e + combining acute becomes the single code point U+00E9', () => {
-    const out = normalizePlaceName('Café');
+    const out = normalizePlaceName('Cafe\u0301');
     expect(out).toBe('Café');
     expect(out.length).toBe(4);
   });
 
   test('F-16.4 U+200D (zero-width joiner) inside an emoji sequence is kept', () => {
-    const family = '\u{1F469}‍\u{1F467}'; // woman + ZWJ + girl
+    const family = '\u{1F469}\u200d\u{1F467}'; // woman + ZWJ + girl
     expect(normalizePlaceName(`Home ${family}`)).toBe(`Home ${family}`);
   });
 
@@ -50,7 +50,7 @@ describe('F-16.4 normalizePlaceName', () => {
   });
 
   test('F-16.4 normalising twice gives the same result (idempotent)', () => {
-    const once = normalizePlaceName('  Gr​anny  ‮house \uD800 ');
+    const once = normalizePlaceName('  Gr\u200banny\u2028 \u202ehouse \uD800 ');
     expect(normalizePlaceName(once)).toBe(once);
   });
 
@@ -65,9 +65,9 @@ describe('F-16.21 hasVisibleChar', () => {
     ['empty', ''],
     ['spaces', '   '],
     ['tab and newline', '\t\n'],
-    ['only U+200B', '​'],
-    ['only U+200D', '‍'],
-    ['only a combining mark', '́'],
+    ['only U+200B', '\u200b'],
+    ['only U+200D', '\u200d'],
+    ['only a combining mark', '\u0301'],
   ])('F-16.21 false for %s', (_l, s) => {
     expect(hasVisibleChar(s)).toBe(false);
   });

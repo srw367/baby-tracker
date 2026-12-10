@@ -22,7 +22,7 @@ export interface EntryFields {
 
 export function createEntryFields(
   ctx: Pick<AppContext, 'ticker' | 'now' | 'live' | 'settings'>,
-  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void; showTime?: boolean },
+  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void; showTime?: boolean; timeLabel?: string },
 ): EntryFields {
   const initial = o.initial ?? initialFormState(o.defaultLocation);
   let state: FormState = structuredClone(initial);
@@ -33,7 +33,7 @@ export function createEntryFields(
     o.showTime === false
       ? undefined
       : createTimeField(ctx, {
-          label: 'Time',
+          label: o.timeLabel ?? 'Time',
           zone: o.zone,
           homeZone: o.homeZone,
           initial: initial.time,

@@ -12,6 +12,8 @@ const TEXT: Record<string, string> = {
   'end/too-long': "That's over 24 hours. Check the start and end.",
   'start/required': 'Set when the sleep started.',
   'start/too-old': 'Use Past feed for older feeds.',
+  'start/too-old-sleep': 'Use Past sleep for older sleeps.',
+  'details.settleMinutes/bad-value': 'Enter whole minutes, 0 to 240.',
   'start/not-set': 'Set when the feed started.',
   'details.segments/required': 'Add at least one side.',
   'details.segments/count': 'A feed can have up to 20 sides.',

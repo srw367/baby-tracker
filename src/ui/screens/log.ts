@@ -1,4 +1,4 @@
-// Dispatcher for the log routes (design 8.1). Sleep stays on the placeholder until #8.
+// Dispatcher for the log routes (design 8.1).
 import type { Screen } from '../context';
 import { logBottle } from './log-bottle';
 import { logDiaper } from './log-diaper';
@@ -6,6 +6,9 @@ import { logEdit } from './log-edit';
 import { logFeed } from './log-feed';
 import { logFeedEntry } from './log-feed-run';
 import { logFeedPast } from './log-feed-past';
+import { logSleep } from './log-sleep';
+import { logSleepPast } from './log-sleep-past';
+import { logSleepEntry } from './log-sleep-run';
 import { placeholder } from './placeholder';
 
 export const log: Screen = (root, ctx, route) => {
@@ -16,6 +19,11 @@ export const log: Screen = (root, ctx, route) => {
     if (route.variant === 'bottle') return logBottle(root, ctx, route);
     if (route.variant === 'past') return logFeedPast(root, ctx, route);
     return logFeed(root, ctx, route);
+  }
+  if (route.kind === 'sleep') {
+    if (route.id) return logSleepEntry(root, ctx, route);
+    if (route.variant === 'past') return logSleepPast(root, ctx, route);
+    return logSleep(root, ctx, route);
   }
   return placeholder(root, ctx, route);
 };

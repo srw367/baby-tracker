@@ -31,7 +31,17 @@ export interface SettingsRepository {
   removePlace(id: PlaceRecord['id']): Promise<void>;
   getParentName(deviceId: Uuid): Promise<string | null>;
   setParentName(deviceId: Uuid, name: string): Promise<void>;
+  /** True when the put-down question was skipped on the running screen of this sleep (device-local, decision 100). */
+  wasRatingSkipped(id: Uuid): Promise<boolean>;
+  /** Remembers that skip. Keeps only the last RATING_SKIPPED_MAX ids, so old records do not pile up. */
+  markRatingSkipped(id: Uuid): Promise<void>;
 }
+
+/** How many skipped sleeps are remembered. Only a running sleep can need its skip, so a few is plenty. */
+export const RATING_SKIPPED_MAX = 20;
+
+const skippedIds = (value: unknown): Uuid[] =>
+  Array.isArray(value) ? value.filter((x): x is Uuid => typeof x === 'string' && UUID_V4.test(x)) : [];
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -212,6 +222,19 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     async getParentName(deviceId) {
       const rec = await db.sharedSettings.get(`parentName:${deviceId}`);
       return typeof rec?.value === 'string' ? rec.value : null;
+    },
+
+    async wasRatingSkipped(id) {
+      return skippedIds((await db.deviceMeta.get('ratingSkipped'))?.value).includes(id);
+    },
+
+    async markRatingSkipped(id) {
+      if (!UUID_V4.test(id)) fail('id', 'bad-uuid');
+      await db.transaction('rw', db.deviceMeta, async () => {
+        const ids = skippedIds((await db.deviceMeta.get('ratingSkipped'))?.value).filter((x) => x !== id);
+        ids.push(id);
+        await db.deviceMeta.put({ key: 'ratingSkipped', value: ids.slice(-RATING_SKIPPED_MAX) });
+      });
     },
 
     async setParentName(deviceId, name) {
