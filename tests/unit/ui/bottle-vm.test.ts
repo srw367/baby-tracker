@@ -195,10 +195,43 @@ describe('F-01.9 prefillBottle: the Bottle... form starts from the last bottle',
     const half = buildBottle({ details: { method: 'bottle', milk: 'breast_milk', amount: { value: 3.5, unit: 'oz' } } });
     expect(prefillBottle(half, 'oz')).toEqual({ milk: 'breast_milk', amountText: '3.5' });
   });
-  test('F-01.9 the last bottle is in the other unit: the amount is empty (never converted or mislabelled)', () => {
-    expect(prefillBottle(last, 'ml').amountText).toBe('');
-  });
+  // The old rule (other unit: empty amount) is replaced by F-13.9 below (decision 165).
   test('F-01.9 no previous bottle: no milk chosen and no amount', () => {
     expect(prefillBottle(undefined, 'oz')).toEqual({ milk: null, amountText: '' });
+  });
+});
+
+// #9 (F-13.9, decision 165): the last bottle in the other unit is converted (convertVolume), rounded to the form's
+// step (0.5 oz or 10 ml, half up) and clamped to the form's min/max. Milk is still prefilled. Same unit: copied as is.
+describe('F-13.9 prefillBottle across units', () => {
+  const bottle = (value: number, unit: 'oz' | 'ml', milk: 'formula' | 'breast_milk' = 'formula') =>
+    buildBottle({ details: { method: 'bottle', milk, amount: { value, unit } } });
+  test.each([
+    [120, 'ml', 'oz', '4'], // 4.06 oz -> 4
+    [4, 'oz', 'ml', '120'], // 118.29 ml -> 120
+    [1000, 'ml', 'oz', '32'], // 33.81 oz -> 34 -> clamped to max 32
+    [0.5, 'oz', 'ml', '10'], // 14.79 ml -> 10
+    [32, 'oz', 'ml', '950'], // 946.35 ml -> 950
+    [96.11, 'ml', 'oz', '3.5'], // 3.25 oz is a tie on the 0.5 step: half up -> 3.5
+    [5, 'oz', 'ml', '150'], // 147.87 ml -> 150
+    [15, 'ml', 'oz', '0.5'], // 0.51 oz -> 0.5
+    [5, 'ml', 'oz', '0.5'], // 0.17 oz -> 0 -> clamped to min 0.5
+    [150, 'ml', 'oz', '5'], // 5.07 oz -> 5
+  ] as const)('F-13.9 last %s %s, %s form -> "%s"', (value, from, to, text) => {
+    expect(prefillBottle(bottle(value, from), to).amountText).toBe(text);
+  });
+  test('F-13.9 the milk type is still prefilled when the unit differs', () => {
+    expect(prefillBottle(bottle(120, 'ml', 'breast_milk'), 'oz')).toEqual({ milk: 'breast_milk', amountText: '4' });
+    expect(prefillBottle(bottle(4, 'oz', 'formula'), 'ml')).toEqual({ milk: 'formula', amountText: '120' });
+  });
+  test('F-13.9 the same unit is copied exactly, not rounded to the step', () => {
+    expect(prefillBottle(bottle(125, 'ml'), 'ml').amountText).toBe('125');
+    expect(prefillBottle(bottle(4.25, 'oz'), 'oz').amountText).toBe('4.25');
+  });
+  test('F-13.9 the prefilled text always parses in the form unit', () => {
+    for (const [v, from, to] of [[120, 'ml', 'oz'], [4, 'oz', 'ml'], [1000, 'ml', 'oz'], [0.5, 'oz', 'ml'], [5, 'ml', 'oz']] as const) {
+      const text = prefillBottle(bottle(v, from), to).amountText;
+      expect('value' in parseAmount(text, to), `${v} ${from} -> "${text}" ${to}`).toBe(true);
+    }
   });
 });

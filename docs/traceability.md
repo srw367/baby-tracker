@@ -1991,3 +1991,21 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 Existing tests changed for #33 (solids.md 14, now expect schema version 2 or the new kind; fixed up with #33 as the code landed): `tests/unit/domain/validate.test.ts` (unknown kind is `medicine`), `tests/unit/ui/home-vm.test.ts` (quick list gains `solids`), `tests/unit/ui/boot-error.test.ts` (`db-upgrade-failed`), `tests/unit/db/version-guard.test.ts` (N-07.9: the newer database is native 30), `tests/unit/io/merge.test.ts`, `tests/unit/repo/clean-details-parity.test.ts`, `tests/unit/domain/text-24.test.ts`, `tests/integration/{feed,hardening,pwa-shell,sleep,support,import,export}` (seeds and expectations at version 2).
 
 Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and schema version 2; no assertion weakened): `tests/unit/io/export-json.test.ts`, `tests/unit/io/merge.test.ts`, `tests/unit/repo/backup-roundtrip.test.ts` (counts now carry `solids: 0`; a v1 file's records come back as schemaVersion 2), `tests/unit/io/import-check.test.ts` (the migrate spy sees version 2 for builder records), `tests/unit/io/solids-io.test.ts` (the CSV neutralising case no longer uses a comment that starts with a tab: comments are trimmed, so such a record never exists).
+
+#9 units (F-13), tests written before code (decision 165); the V&V case is "oz<->ml, lb<->kg, F<->C correct to 2 decimals". F-13.2 in the data-model design (`summarizeDay` unit sums) belongs to the stats work and is not written. The old test "F-01.9 the last bottle is in the other unit: the amount is empty" in `tests/unit/ui/bottle-vm.test.ts` was removed: F-13.9 replaces that rule.
+
+| Req | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.1 the exact factors; F-13.1 ozToMl(%s) = %s; F-13.1 mlToOz(%s) = %s | failing (no `src/domain/units.ts`) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.4 lbToKg(%s) = %s; F-13.4 kgToLb(%s) = %s | failing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.5 fToC(%s) = %s; F-13.5 cToF(%s) = %s | failing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.6 results never have more than 2 decimals; negatives mirror positives; tiny negative is 0 not -0; round trips within tolerance; round trip of 4 oz | failing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.7 non-finite input throws RangeError (each function, and convertVolume) | failing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.8 convertVolume converts, is the identity for the same unit, does not change its argument | failing |
+| F-13 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-13.9 last %s %s, %s form -> "%s"; milk still prefilled; same unit copied exactly; prefilled text parses | failing (conversion not built) |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.3 Settings > Units: US is checked when nothing is stored | failing (no Units section) |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 choosing Metric saves at once; after a reload Metric is still checked and the Bottle form is in ml | failing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 switching back to US shows oz in the Bottle form again | failing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.11 changing the unit is a setting, not an entry | failing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.12 last bottle saved in ml, then US: the Bottle form is prefilled in oz | failing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.13 the edit screen keeps the stored unit | failing (needs the Units control; the edit behaviour itself already exists) |
