@@ -33,7 +33,8 @@ export const TEXT = {
   notExported: 'Not exported yet',
 } as const;
 
-const sum = (c: ExportCounts) => c.entries.diaper + c.entries.feed + c.entries.sleep;
+/** Every entry kind. A kind missing here makes the self-check refuse a good file (#51: solids was left out). */
+const sum = (c: ExportCounts) => c.entries.diaper + c.entries.feed + c.entries.sleep + c.entries.solids;
 
 /** '812 bytes', '1.3 KB', '2.1 MB'. */
 export function formatSize(bytes: number): string {
@@ -74,12 +75,15 @@ export function unreadableWarnings(c: ExportCounts): string[] {
   return out;
 }
 
-/** Builds and checks the file. `ok: false` when it cannot be made or fails its own check: nothing is offered then. */
+/**
+ * Builds and checks the file. `ok: false` when it cannot be made or fails its own check: nothing is offered then.
+ * `reason` is a fixed code made of app words only (never text from a record), e.g. 'self-check:count-mismatch:entries'.
+ */
 export function prepareExport(
   kind: ExportKind,
   snapshot: Snapshot,
   env: { now: UtcMs; deviceId: Uuid; homeZone: IanaZone; appVersion: string },
-): { ok: true; prepared: PreparedExport } | { ok: false } {
+): { ok: true; prepared: PreparedExport } | { ok: false; reason: string } {
   try {
     const name = exportFileName(env.now, env.homeZone, kind);
     if (kind === 'csv') {
@@ -91,19 +95,15 @@ export function prepareExport(
     const text = JSON.stringify(file);
     // The self-check: the text must pass the importer's own check with the same counts (D-09.13).
     const check = checkImportText(text, { limits: 'none' });
-    if (!check.ok) return { ok: false };
+    if (!check.ok) return { ok: false, reason: `self-check:refused:${check.refusal.reason}` };
     const c = check.checked;
-    if (
-      c.entries.length !== sum(counts) ||
-      c.places.length !== counts.places ||
-      c.sharedSettings.length !== counts.settings ||
-      c.unreadableInFile !== counts.unreadable
-    ) {
-      return { ok: false };
-    }
+    if (c.entries.length !== sum(counts)) return { ok: false, reason: 'self-check:count-mismatch:entries' };
+    if (c.places.length !== counts.places) return { ok: false, reason: 'self-check:count-mismatch:places' };
+    if (c.sharedSettings.length !== counts.settings) return { ok: false, reason: 'self-check:count-mismatch:settings' };
+    if (c.unreadableInFile !== counts.unreadable) return { ok: false, reason: 'self-check:count-mismatch:unreadable' };
     const blob = new Blob([text], { type: 'application/json' });
     return { ok: true, prepared: { kind, name, blob, size: blob.size, counts, madeAt: env.now } };
   } catch {
-    return { ok: false };
+    return { ok: false, reason: 'build-threw' };
   }
 }
