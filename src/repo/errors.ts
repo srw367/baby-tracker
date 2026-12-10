@@ -18,11 +18,14 @@ export class NotFoundError extends Error {
   }
 }
 
+export type ConflictReason = 'start-changed' | 'undo-stale' | 'undo-changed' | 'timer-running';
+
 /** The action does not fit the record's current state (e.g. stopping a stopped timer). */
 export class ConflictError extends Error {
-  /** Set only for 'start-changed': a compare-and-set start write found a different stored start (#35). */
-  readonly reason?: 'start-changed';
-  constructor(message: string, reason?: 'start-changed') {
+  /** 'start-changed': a compare-and-set start write found a different stored start (#35).
+   *  'undo-stale' | 'undo-changed' | 'timer-running': an Undo was refused (#11, ADR 0028). */
+  readonly reason?: ConflictReason;
+  constructor(message: string, reason?: ConflictReason) {
     super(message);
     this.name = 'ConflictError';
     if (reason !== undefined) this.reason = reason;

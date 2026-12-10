@@ -29,7 +29,12 @@ class RefusedError extends Error {
 
 const VALIDATE_CTX = { now: 0, mode: 'import' } as const;
 
-export function createBackupRepository(db: AppDb, deps: Deps) {
+/** `onImported` runs after a committed import (even one that changed nothing), never after a refused one (#11, N-09). */
+export interface BackupHooks {
+  onImported?: () => void;
+}
+
+export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks = {}) {
   /** Reads what planMerge needs. Call inside a transaction that covers the three tables. */
   async function readLocals(checked: CheckedFile): Promise<LocalSnapshot> {
     const [entries, places, settings, running, nEntries, nPlaces, nSettings] = await Promise.all([
@@ -125,6 +130,11 @@ export function createBackupRepository(db: AppDb, deps: Deps) {
           await db.entries.bulkPut(rows('entries', 'put') as never[]);
           return again.plan.summary;
         });
+        try {
+          hooks.onImported?.();
+        } catch {
+          // a hook failure must not turn a committed import into a refusal
+        }
         return { ok: true, summary };
       } catch (e) {
         if (e instanceof RefusedError) return { ok: false, refusal: e.refusal };

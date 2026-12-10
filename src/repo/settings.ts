@@ -30,7 +30,8 @@ export interface SettingsRepository {
   renamePlace(id: PlaceRecord['id'], name: string): Promise<void>;
   removePlace(id: PlaceRecord['id']): Promise<void>;
   getParentName(deviceId: Uuid): Promise<string | null>;
-  setParentName(deviceId: Uuid, name: string): Promise<void>;
+  /** `null` clears the name: stored as a null value, a normal synced write (never a hard delete). */
+  setParentName(deviceId: Uuid, name: string | null): Promise<void>;
   /** True when the put-down question was skipped on the running screen of this sleep (device-local, decision 100). */
   wasRatingSkipped(id: Uuid): Promise<boolean>;
   /** Remembers that skip. Keeps only the last RATING_SKIPPED_MAX ids, so old records do not pile up. */
@@ -231,7 +232,7 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
 
     async setParentName(deviceId, name) {
       if (!UUID_V4.test(deviceId)) fail('deviceId', 'bad-uuid');
-      await putSetting(`parentName:${deviceId}`, cleanPlaceName('name', name));
+      await putSetting(`parentName:${deviceId}`, name === null ? null : cleanPlaceName('name', name));
     },
   };
 }
