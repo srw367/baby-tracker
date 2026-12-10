@@ -113,7 +113,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     sink.fail = running.fail;
     flushAll = (mode = 'leave') => [running.flush(mode)].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
 
-    frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, fields.optionalEl, createRunningDelete(ctx, { id, deleted: 'Breast feed deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el);
+    frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, createRunningDelete(ctx, { id, deleted: 'Breast feed deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el, fields.optionalEl); // Delete above the Optional group (N-01.5)
     root.append(frame.el);
 
     // ---- display, from the stored UTC times only
@@ -137,12 +137,8 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       switchBusy = true;
       switchBtn.disabled = true;
       frame.showError('');
-      void writes.run(() => ctx.entries.switchSide(id)).then((o) => {
-        if (o.ok && writes.mounted()) {
-          const d = o.value.entry.kind === 'feed' ? o.value.entry.details : null;
-          const side = d !== null && d.method === 'breast' ? d.segments[d.segments.length - 1]?.side : undefined;
-          offerUndo(ctx, o.value, { parts: [side ? `Switched to ${sideText(side)}` : 'Switched sides'] });
-        }
+      // No Undo toast for a Switch here (F-04.26 expects none on this screen); the Home card offers it (timeline.md 4.1).
+      void writes.run(() => ctx.entries.switchSide(id)).then(() => {
         switchBusy = false;
         switchBtn.disabled = busy; // not while a Stop is in flight
       });

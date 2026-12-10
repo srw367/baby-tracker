@@ -327,8 +327,8 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       ended.el,
       overEl,
       stopBtn,
-      fields.optionalEl,
       createRunningDelete(ctx, { id, deleted: 'Sleep deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el,
+      fields.optionalEl, // Delete sits above the Optional group: Comment stays the last field on the screen (N-01.5)
     );
     root.append(frame.el);
 

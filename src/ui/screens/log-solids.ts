@@ -224,7 +224,6 @@ export const logSolids: Screen = (root, ctx, route) => {
       h('div', { class: 'field', role: 'group', 'aria-label': 'Reaction' }, h('div', { class: 'field-label' }, 'Reaction'), h('div', { class: 'chips' }, ...reactionBtns.map((x) => x.b))),
       h('div', { class: 'field', role: 'group', 'aria-label': 'Mixed with (optional)' }, h('div', { class: 'field-label' }, 'Mixed with (optional)'), h('div', { class: 'chips' }, ...mixedBtns.map((x) => x.b))),
       h('div', { class: 'actions' }, save),
-      fields.optionalEl,
       ...(editing
         ? [
             createDeleteControl({
@@ -244,6 +243,7 @@ export const logSolids: Screen = (root, ctx, route) => {
             }).el,
           ]
         : []),
+      fields.optionalEl, // Delete sits above the Optional group: Comment stays the last field on the screen (N-01.5)
     );
     root.append(frame.el);
 

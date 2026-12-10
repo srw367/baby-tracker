@@ -272,7 +272,7 @@ export const logEdit: Screen = (root, ctx, route) => {
         }
       },
     });
-    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), fields.optionalEl, remove.el);
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), remove.el, fields.optionalEl);
     root.append(frame.el);
 
     const showRest = (issues: Issue[]) => {
