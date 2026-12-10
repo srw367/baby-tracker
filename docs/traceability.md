@@ -1996,16 +1996,16 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 
 | Req | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.1 the exact factors; F-13.1 ozToMl(%s) = %s; F-13.1 mlToOz(%s) = %s | failing (no `src/domain/units.ts`) |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.4 lbToKg(%s) = %s; F-13.4 kgToLb(%s) = %s | failing |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.5 fToC(%s) = %s; F-13.5 cToF(%s) = %s | failing |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.6 results never have more than 2 decimals; negatives mirror positives; tiny negative is 0 not -0; round trips within tolerance; round trip of 4 oz | failing |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.7 non-finite input throws RangeError (each function, and convertVolume) | failing |
-| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.8 convertVolume converts, is the identity for the same unit, does not change its argument | failing |
-| F-13 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-13.9 last %s %s, %s form -> "%s"; milk still prefilled; same unit copied exactly; prefilled text parses | failing (conversion not built) |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.3 Settings > Units: US is checked when nothing is stored | failing (no Units section) |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 choosing Metric saves at once; after a reload Metric is still checked and the Bottle form is in ml | failing |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 switching back to US shows oz in the Bottle form again | failing |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.11 changing the unit is a setting, not an entry | failing |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.12 last bottle saved in ml, then US: the Bottle form is prefilled in oz | failing |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.13 the edit screen keeps the stored unit | failing (needs the Units control; the edit behaviour itself already exists) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.1 the exact factors; F-13.1 ozToMl(%s) = %s; F-13.1 mlToOz(%s) = %s | passing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.4 lbToKg(%s) = %s; F-13.4 kgToLb(%s) = %s | passing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.5 fToC(%s) = %s; F-13.5 cToF(%s) = %s | passing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.6 results never have more than 2 decimals; negatives mirror positives; tiny negative is 0 not -0; round trips within tolerance; round trip of 4 oz | passing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.7 non-finite input throws RangeError (each function, and convertVolume) | passing |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.8 convertVolume converts, is the identity for the same unit, does not change its argument | passing |
+| F-13 | 1 | `tests/unit/ui/bottle-vm.test.ts` | F-13.9 last %s %s, %s form -> "%s"; milk still prefilled; same unit copied exactly; prefilled text parses | passing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.3 Settings > Units: US is checked when nothing is stored | passing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 choosing Metric saves at once; after a reload Metric is still checked and the Bottle form is in ml | passing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.10 switching back to US shows oz in the Bottle form again | passing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.11 changing the unit is a setting, not an entry | passing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.12 last bottle saved in ml, then US: the Bottle form is prefilled in oz | passing |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.13 the edit screen keeps the stored unit | passing |

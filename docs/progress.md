@@ -77,6 +77,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~16:45 | 58% (resets 19:10) | 79% | — | #33 built, reviews done, fixes 0aaba1c; PO rebooting PC |
 | 2026-12-10 ~16:55 | 69% (resets 19:10) | 80% | — | At PO reboot; #33 delta verifier next |
 | 2026-12-10 ~17:10 | 70% (resets 19:10) | 81% | — | After reboot; #33 delta verifier (Sonnet/medium) PASS; PR opened |
+| 2026-12-10 ~17:30 | 71% (resets 19:10) | 81% | — | PR #48 (#33) opened, CI running |
+| 2026-12-10 ~18:45 | 76% (resets 19:10) | 82% | — | #33 merged (#48) and deployed, phone check OK; #9 built (ca6fa9e), first verifier PASS |
 
 ## Status
 
