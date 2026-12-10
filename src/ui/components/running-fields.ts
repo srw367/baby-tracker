@@ -2,6 +2,10 @@
 // the screen's write queue. A place chip saves at once; the comment saves on blur, on leaving the screen, and when the app
 // goes away. Every handler queues SYNCHRONOUSLY; resolving a typed place and setting the temporary default happen inside the
 // queued write, so Stop (queued after them) always sees them done. Shared by the running feed and running sleep screens.
+//
+// #40 (decisions 135 and 141): failure state (commentFinal, the location keys, the repaint of a failed chip) is set INSIDE the
+// queued closure, through `onSettled` and try/catch there, never in a `.then` on the outcome: the next queued closure (a Stop's
+// check, a retry) starts before such a `.then` would run.
 import type { IanaZone, LocationRef, Uuid } from '../../domain/types';
 import { normalizeComment } from '../../domain/text';
 import { ValidationError } from '../../repo/errors';
@@ -16,12 +20,21 @@ import type { EntryFields } from './entry-fields';
 import type { FormFrame } from './form-frame';
 import type { RunningWrites, WriteOutcome } from './running-writes';
 
+/**
+ * Why the comment is being flushed:
+ *  - 'blur' (default): the parent left the box; a value already attempted is not queued again;
+ *  - 'retry' (Stop): a differing value is queued again unless its last failure was not retryable;
+ *  - 'leave' (Back, route change, pagehide, switch to the edit form): a value never queued is queued; one that already failed
+ *    retryably (or is still in flight) gets ONE more try in total for this visit; a not-retryable one is never queued again.
+ */
+export type FlushMode = 'blur' | 'retry' | 'leave';
+
 export interface RunningFields {
   fields: EntryFields;
   /** Shows a refused or failed save under the right field, or in the form-level line. */
   fail(e: unknown): void;
-  /** Queues the comment being typed, if it differs from the saved one. Undefined when there is nothing to write. */
-  flush(): Promise<WriteOutcome<unknown>> | undefined;
+  /** Queues the comment being typed, if it needs a write (see FlushMode). Undefined when nothing was queued. */
+  flush(mode?: FlushMode): Promise<WriteOutcome<unknown>> | undefined;
 }
 
 export function createRunningFields(
@@ -46,13 +59,18 @@ export function createRunningFields(
   };
   let savedLocation: LocationRef = o.location;
   let savedComment = o.comment;
-  // The choice last SAVED (set only after the write succeeded, so tapping the same chip again retries a failed one) and
-  // the choice queued but not finished (so a double tap is not queued twice).
-  let lastLocationKey = JSON.stringify(initial.location);
-  let inFlightKey: string | undefined;
-  // The comment text whose write was queued last, whether or not it succeeded: leaving the screen does not queue it again
-  // (#40 item 2). Typing again makes the comment pending again.
+  // Location keys (JSON of { choice, makeDefault }): `savedKey` is the choice whose write last SUCCEEDED; `queuedKey` is the
+  // choice queued LAST (in flight or waiting, else equal to savedKey). A tap is skipped only when it equals `queuedKey`; a
+  // failed write puts `queuedKey` back to `savedKey` (only if it still equals the failed key), so the same chip retries.
+  let savedKey = JSON.stringify(initial.location);
+  let queuedKey = savedKey;
+  // Comment: the text whose write was queued last, whether or not it succeeded (a blur does not queue it again); whether
+  // its last failure was not retryable; how many comment writes are queued or running; whether the one more try on
+  // leaving was already queued. Typing resets the first three, and the last.
   let attemptedComment: string | undefined;
+  let commentFinal = false;
+  let commentPending = 0;
+  let leaveRetried = false;
   let defaultApplied = false;
 
   const fail = (e: unknown) => {
@@ -62,19 +80,65 @@ export function createRunningFields(
     } else o.frame.showError(SAVE_FAILED);
   };
 
-  const flush = (): Promise<WriteOutcome<unknown>> | undefined => {
-    const c = normalizeComment(fields.state().comment);
-    if (c === savedComment || c === attemptedComment) return undefined;
+  const queueComment = (c: string): Promise<WriteOutcome<unknown>> => {
     attemptedComment = c; // marked when queued, not when it succeeds
+    commentPending += 1;
     return o.writes.run(
       async () => {
-        if (c === savedComment) return; // an earlier queued save (blur, then Back) already stored it
+        // Checked when the closure RUNS, after every earlier write settled: a blur write may have stored it already, or
+        // failed for good (the entry is deleted: a retry would only repeat the conflict).
+        if (c === savedComment) {
+          o.writes.clearFailure('comment'); // nothing left to write: no failure to hold Stop for
+          return;
+        }
+        if (commentFinal) return;
         await ctx.entries.update(o.id, { comment: c });
         savedComment = c;
-        fields.showIssues([]);
+        if (o.writes.mounted()) fields.showIssues([]);
       },
-      { input: true },
+      {
+        input: true,
+        field: 'comment',
+        onSettled: (r) => {
+          commentPending -= 1;
+          if (!r.ok && !r.retryable) commentFinal = true;
+        },
+      },
     );
+  };
+
+  const flush = (mode: FlushMode = 'blur'): Promise<WriteOutcome<unknown>> | undefined => {
+    const c = normalizeComment(fields.state().comment);
+    if (mode === 'blur') {
+      if (c === attemptedComment || (c === savedComment && commentPending === 0)) return undefined;
+      return queueComment(c);
+    }
+    if (mode === 'retry') {
+      // Decided now whether a write MAY be needed (a blur write still in flight may fail); the closure checks again.
+      if (commentFinal) return undefined;
+      if (c === savedComment && commentPending === 0) {
+        o.writes.clearFailure('comment');
+        return undefined;
+      }
+      return queueComment(c);
+    }
+    if (c === savedComment && commentPending === 0) return undefined;
+    if (c !== attemptedComment) return queueComment(c); // typed, never queued
+    if (commentFinal || leaveRetried) return undefined;
+    leaveRetried = true;
+    return queueComment(c);
+  };
+
+  /** The parent typed in the comment box: it is pending again, and what failed before is no longer what is in the box. */
+  const commentEdited = () => {
+    attemptedComment = undefined;
+    commentFinal = false;
+    leaveRetried = false;
+    o.writes.clearFailure('comment');
+  };
+
+  const showLocation = (key: string) => {
+    if (o.writes.mounted()) fields.setLocation(JSON.parse(key) as FormState['location']);
   };
 
   let commentSeen = o.comment;
@@ -83,12 +147,13 @@ export function createRunningFields(
     if (st.comment !== commentSeen) {
       // Typing in the comment (this callback is shared by every field): it is pending again, and the location is untouched.
       commentSeen = st.comment;
-      attemptedComment = undefined;
+      commentEdited();
       return;
     }
+    o.writes.clearFailure('location'); // the parent edited the place; a write follows if it differs from the queued one
     const key = JSON.stringify(st.location);
-    if (key === lastLocationKey || key === inFlightKey) return;
-    inFlightKey = key;
+    if (key === queuedKey) return;
+    queuedKey = key;
     void o.writes.run(
       async () => {
         const loc = await resolveLocation(st.location.choice, ctx.settings);
@@ -97,15 +162,24 @@ export function createRunningFields(
           savedLocation = loc;
         }
         if (st.location.makeDefault && !defaultApplied) {
-          defaultApplied = true;
           await applyMakeDefault(ctx, st, loc);
+          defaultApplied = true; // only after it was set: a failed default is applied by the next try
         } else if (!st.location.makeDefault) defaultApplied = false;
-        lastLocationKey = key; // only now: a failed write is retried by the same chip
+        savedKey = key; // only now: a failed write is retried by the same chip
       },
-      { input: true },
-    ).then(() => {
-      if (inFlightKey === key) inFlightKey = undefined;
-    });
+      {
+        input: true,
+        field: 'location',
+        onSettled: (r) => {
+          if (r.ok) return;
+          // A later tap stays the queued one and the field already shows it; otherwise go back to what is stored.
+          if (queuedKey === key) {
+            queuedKey = savedKey;
+            showLocation(savedKey);
+          }
+        },
+      },
+    );
   };
 
   const fields = createEntryFields(ctx, {

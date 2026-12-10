@@ -10,10 +10,12 @@ import type { Entry, SleepEntry } from '../../domain/types';
 import { createFormFrame } from '../components/form-frame';
 import { createRatingField } from '../components/rating';
 import { createRunningFields } from '../components/running-fields';
+import type { FlushMode } from '../components/running-fields';
 import { createRunningWrites } from '../components/running-writes';
-import type { WriteOutcome } from '../components/running-writes';
+import type { Settled, WriteOutcome } from '../components/running-writes';
 import { createStepper } from '../components/stepper';
 import { createStartedChange } from '../components/started-change';
+import { ValidationError } from '../../repo/errors';
 import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
@@ -64,7 +66,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
   let entry = first;
   const id = first.id;
   const stops: Array<() => void> = [];
-  let flushAll: () => Array<Promise<WriteOutcome<unknown>>> = () => [];
+  let flushAll: (mode?: FlushMode) => Array<Promise<WriteOutcome<unknown>>> = () => [];
   let leaveWrites: () => void = () => {};
 
   void (async () => {
@@ -80,13 +82,12 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     // that has a write from this screen still queued (so a tap does not flicker back).
     let type: SleepType = entry.details.type;
     let rating: Rating | null = toRating(entry.details.rating);
+    // Writes of a field queued and not yet settled. Counted down inside the queued closure (onSettled), so a failure sees
+    // whether a later write of the same field is still waiting.
     const inflight = { type: 0, rating: 0, settle: 0 };
-    const track = (field: keyof typeof inflight, p: Promise<unknown>) => {
-      inflight[field] += 1;
-      void p.finally(() => {
-        inflight[field] -= 1;
-      });
-    };
+    // What is stored, as far as this screen knows: the last live update, or its own last successful write.
+    let storedType: SleepType = entry.details.type;
+    let storedRating: Rating | null = toRating(entry.details.rating);
 
     const frame = createFormFrame(ctx, { title: runningTitle(type), isDirty: () => false });
     const sink: { fail(e: unknown): void } = { fail: () => {} };
@@ -113,24 +114,87 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
     let settleNext: number | null | undefined;
     let settleSent: number | null | undefined;
+    // A value whose write failed retryably and that no newer value replaced: it stays in the box and Stop still means to save
+    // it (decision 135). `settleFinal`: the last settle write failed for good (Conflict or NotFound), so nothing retries it.
+    let settleHeld: number | null | undefined;
+    let settleFinal = false;
+    let settleLeaveRetried = false;
     const baseSettle = (): number | null => (inflight.settle > 0 && settleSent !== undefined ? settleSent : entry.details.settleMinutes);
-    const flushSettle = (): Promise<WriteOutcome<unknown>> | undefined => {
+    const onSettleWritten = (value: number | null) => (r: Settled) => {
+      inflight.settle -= 1;
+      if (r.ok) {
+        settleHeld = undefined;
+        settleFinal = false;
+      } else if (!r.retryable) {
+        settleHeld = undefined;
+        settleFinal = true;
+      } else if (settleSent === value) settleHeld = value; // no newer value was queued since
+    };
+    const settleOnValidation = (e: ValidationError) => {
+      const s = e.issues.find((i) => i.field === 'details.settleMinutes');
+      if (s) settleBox.showError(issueText(s));
+      else sink.fail(e);
+    };
+    const queueSettle = (value: number | null): Promise<WriteOutcome<unknown>> => {
+      settleSent = value;
+      inflight.settle += 1;
+      return writes.run(() => ctx.entries.updateSleepDetails(id, { settleMinutes: value }), {
+        input: true,
+        field: 'settle',
+        onValidation: settleOnValidation,
+        onSettled: onSettleWritten(value),
+      });
+    };
+    /**
+     * Queues a write of the HELD value, decided when the closure runs (every earlier settle write has settled by then):
+     * nothing when none is held or when the last failure was not retryable. (updateSleepDetails itself writes nothing
+     * for a value equal to the stored one.)
+     */
+    const queueHeldSettle = (): Promise<WriteOutcome<unknown>> => {
+      inflight.settle += 1;
+      let sent: number | null | undefined;
+      return writes.run(
+        async () => {
+          const value = settleHeld;
+          if (value === undefined || settleFinal) return;
+          sent = value;
+          settleSent = value;
+          await ctx.entries.updateSleepDetails(id, { settleMinutes: value });
+        },
+        {
+          input: true,
+          field: 'settle',
+          onValidation: settleOnValidation,
+          onSettled: (r) => {
+            if (sent === undefined) inflight.settle -= 1; // nothing was written: no state changes
+            else onSettleWritten(sent)(r);
+          },
+        },
+      );
+    };
+    const flushSettle = (mode: FlushMode = 'blur'): Promise<WriteOutcome<unknown>> | undefined => {
       if (settleTimer !== undefined) clearTimeout(settleTimer);
       settleTimer = undefined;
-      if (settleNext === undefined) return undefined;
-      const value = settleNext;
-      settleNext = undefined;
-      settleSent = value;
-      const p = writes.run(() => ctx.entries.updateSleepDetails(id, { settleMinutes: value }), {
-        input: true,
-        onValidation: (e) => {
-          const s = e.issues.find((i) => i.field === 'details.settleMinutes');
-          if (s) settleBox.showError(issueText(s));
-          else sink.fail(e);
-        },
-      });
-      track('settle', p);
-      return p;
+      if (settleNext !== undefined) {
+        const value = settleNext;
+        settleNext = undefined;
+        return queueSettle(value);
+      }
+      if (mode === 'blur' || settleFinal) return undefined;
+      // Stop and leaving: a value that failed retryably, or whose write is still in flight, is tried again.
+      if (settleHeld === undefined && inflight.settle === 0) return undefined;
+      if (mode === 'leave') {
+        if (settleLeaveRetried) return undefined;
+        settleLeaveRetried = true;
+      }
+      return queueHeldSettle();
+    };
+    /** The parent edited the box (typed, or a step button): what failed before is no longer what is in it. */
+    const settleEdited = () => {
+      settleHeld = undefined;
+      settleFinal = false;
+      settleLeaveRetried = false;
+      writes.clearFailure('settle');
     };
     const onSettleText = (text: string) => {
       const r = parseSettle(text);
@@ -155,7 +219,10 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       unit: 'min',
       initial: entry.details.settleMinutes === null ? '' : String(entry.details.settleMinutes),
       step: stepSettle,
-      onChange: onSettleText,
+      onChange: (text) => {
+        settleEdited();
+        onSettleText(text);
+      },
       onBlur: (text) => {
         onSettleText(text);
         void flushSettle();
@@ -177,7 +244,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     });
     const { fields } = running;
     sink.fail = running.fail;
-    flushAll = () => [flushSettle(), running.flush()].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
+    flushAll = (mode = 'leave') => [flushSettle(mode), running.flush(mode)].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
 
     const elapsedEl = h('p', { class: 'timer-big' });
     const overEl = h('p', { class: 'field-error' }, 'Running over 24 h. Set the end time.');
@@ -198,7 +265,21 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       },
       onRate: (r) => {
         rating = r;
-        track('rating', writes.run(() => ctx.entries.updateSleepDetails(id, { rating: r }), { input: true }));
+        writes.clearFailure('rating'); // the parent edited it; this tap is the newer value
+        inflight.rating += 1;
+        void writes.run(() => ctx.entries.updateSleepDetails(id, { rating: r }), {
+          input: true,
+          field: 'rating',
+          onSettled: (res) => {
+            inflight.rating -= 1;
+            if (res.ok) storedRating = r;
+            else if (writes.mounted() && inflight.rating === 0 && rating !== storedRating) {
+              // A failed write causes no live update: show what is stored, not the rating that was never saved (decision 141).
+              rating = storedRating;
+              ratingField.setRating(storedRating);
+            }
+          },
+        });
       },
     });
     const showType = () => {
@@ -211,7 +292,20 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         if (t === type) return;
         type = t;
         showType();
-        track('type', writes.run(() => ctx.entries.updateSleepDetails(id, { type: t }), { input: true }));
+        writes.clearFailure('type'); // the parent edited it; this tap is the newer value
+        inflight.type += 1;
+        void writes.run(() => ctx.entries.updateSleepDetails(id, { type: t }), {
+          input: true,
+          field: 'type',
+          onSettled: (res) => {
+            inflight.type -= 1;
+            if (res.ok) storedType = t;
+            else if (writes.mounted() && inflight.type === 0 && type !== storedType) {
+              type = storedType; // a failed write causes no live update: show what is stored (decision 141)
+              showType();
+            }
+          },
+        });
       });
     }
 
@@ -246,6 +340,9 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
 
     /** Repaints type, rating and settle from the stored entry (another tab, the edit form), except what this screen is writing. */
     const repaintDetails = () => {
+      storedType = entry.details.type;
+      storedRating = toRating(entry.details.rating);
+      if (settleHeld !== undefined && entry.details.settleMinutes === settleHeld) settleHeld = undefined;
       if (inflight.type === 0 && entry.details.type !== type) {
         type = entry.details.type;
         showType();
@@ -257,7 +354,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
           ratingField.setRating(stored);
         }
       }
-      if (inflight.settle === 0 && settleNext === undefined && !settleBox.hasFocus() && 'minutes' in parseSettle(settleBox.value())) {
+      if (inflight.settle === 0 && settleNext === undefined && settleHeld === undefined && !settleBox.hasFocus() && 'minutes' in parseSettle(settleBox.value())) {
         const text = entry.details.settleMinutes === null ? '' : String(entry.details.settleMinutes);
         if (settleBox.value().trim() !== text) settleBox.setValue(text);
       }
@@ -272,7 +369,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       stopBtn.disabled = true;
       frame.showError('');
       ended.showError('');
-      const flushed = flushAll(); // queued here, synchronously, before the stop
+      const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
           const results = await Promise.all(flushed);

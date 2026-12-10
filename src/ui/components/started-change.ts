@@ -7,7 +7,9 @@
 //  - `lastWritten` = the start the repository returned for this visit's own successful Change, never the requested time;
 //  - Undo shows only when both exist and differ, and always sends { start: baseline } with ifStart: lastWritten, so it
 //    cannot overwrite a start another screen moved since. A refused Undo says so and clears both.
-// Text is app text only.
+// Undo is one write per tap (#40, decision 135): the button is disabled from the tap until the write settles, and a second tap
+// in the meantime is ignored. After the screen was left (dispose or unmount) the queued closures use the values captured at the
+// tap and never touch the old DOM (ADR 0026 J). Text is app text only.
 import type { IanaZone, UtcMs, Uuid } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
 import { formatClock } from '../../time/format';
@@ -44,6 +46,10 @@ export function createStartedChange(
   let field: TimeField | undefined;
   let baseline: UtcMs | undefined;
   let lastWritten: UtcMs | undefined;
+  let disposed = false;
+  let undoBusy = false;
+  /** The screen was left: a late result must not touch the old DOM (ADR 0026 J). */
+  const gone = () => disposed || !o.writes.mounted();
 
   const text = h('span', {}, '');
   const change = h('button', { type: 'button', class: 'btn', 'aria-expanded': 'false' }, 'Change');
@@ -95,7 +101,7 @@ export function createStartedChange(
             const { entry } = await ctx.entries.update(o.id, { start: at });
             start = entry.start;
             lastWritten = entry.start; // the stored value, never the requested time
-            paint();
+            if (!gone()) paint();
           },
           { onValidation: (e) => f?.showError(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })) },
         );
@@ -110,19 +116,24 @@ export function createStartedChange(
     else open();
   });
   undo.addEventListener('click', () => {
+    if (undoBusy) return; // one write per tap: disabled until it settles
+    undoBusy = true;
+    undo.disabled = true;
     showRefused('');
-    // Captured in the handler (#40 item 3): Back can run dispose() before this write starts, and that clears the live
-    // values. The tap itself is the parent's decision, so it must still be applied or reported.
+    // Captured in the handler (#40): Back can run dispose() before this write starts, and that clears the live values. The
+    // tap itself is the parent's decision, so it must still be applied or reported.
     const tappedBaseline = baseline;
     const tappedWritten = lastWritten;
     void o.writes.run(
       async () => {
-        // Read at run time first: an earlier queued Change may have landed since the tap. After dispose() the values
-        // captured at the tap are used. ifStart always compares against the start this visit last wrote.
-        const from = baseline ?? tappedBaseline;
-        const expected = lastWritten ?? tappedWritten;
+        // While mounted, read the live values at run time: an earlier queued Change may have landed since the tap, and an
+        // earlier Undo may have used them up. After the screen was left only the values captured at the tap exist.
+        const left = gone();
+        const from = left ? tappedBaseline : baseline;
+        const expected = left ? tappedWritten : lastWritten;
         if (from === undefined || expected === undefined) return;
         const { entry } = await ctx.entries.update(o.id, { start: from }, { ifStart: expected });
+        if (gone()) return;
         start = entry.start;
         baseline = undefined;
         lastWritten = undefined;
@@ -130,6 +141,13 @@ export function createStartedChange(
         paint();
       },
       {
+        onSettled() {
+          // Inside the queued closure. Enabled again after any result: on success and on a refusal Undo is hidden anyway, and
+          // after a failure the parent can retry.
+          if (gone()) return;
+          undoBusy = false;
+          undo.disabled = false;
+        },
         onStartChanged() {
           baseline = undefined;
           lastWritten = undefined;
@@ -140,7 +158,7 @@ export function createStartedChange(
           void ctx.entries
             .get(o.id)
             .then((e) => {
-              if (e && o.writes.mounted()) {
+              if (e && o.writes.mounted() && !disposed) {
                 start = e.start;
                 zone = e.startZone;
                 paint();
@@ -160,6 +178,7 @@ export function createStartedChange(
       paint();
     },
     dispose() {
+      disposed = true;
       baseline = undefined;
       lastWritten = undefined;
       close();

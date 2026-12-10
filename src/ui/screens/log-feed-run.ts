@@ -6,6 +6,7 @@
 // Stop is queued last; results that arrive after the screen was left never navigate.
 import type { Entry, FeedEntry } from '../../domain/types';
 import { createRunningFields } from '../components/running-fields';
+import type { FlushMode } from '../components/running-fields';
 import { createRunningWrites } from '../components/running-writes';
 import type { WriteOutcome } from '../components/running-writes';
 import { createFormFrame } from '../components/form-frame';
@@ -56,7 +57,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
   let entry = first;
   const id = first.id;
   const stops: Array<() => void> = [];
-  let flushAll: () => Array<Promise<WriteOutcome<unknown>>> = () => [];
+  let flushAll: (mode?: FlushMode) => Array<Promise<WriteOutcome<unknown>>> = () => [];
   let leaveWrites: () => void = () => {};
 
   void (async () => {
@@ -107,7 +108,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const running = createRunningFields(ctx, { id, location: entry.location, comment: entry.comment, defaultLocation, zone: ctx.zone(), homeZone, frame, writes });
     const { fields } = running;
     sink.fail = running.fail;
-    flushAll = () => [running.flush()].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
+    flushAll = (mode = 'leave') => [running.flush(mode)].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
 
     frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, fields.optionalEl);
     root.append(frame.el);
@@ -147,7 +148,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       switchBtn.disabled = true; // a Switch queued behind the Stop would hit a stopped entry (#40 item 4)
       frame.showError('');
       ended.showError('');
-      const flushed = flushAll(); // queued here, synchronously, before the stop
+      const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
           const results = await Promise.all(flushed);
