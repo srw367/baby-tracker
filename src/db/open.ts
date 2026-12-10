@@ -20,7 +20,9 @@ export interface OpenDbOptions {
 export type StorageLike = { persist(): Promise<boolean> };
 
 export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
-  const dexieOpts: DexieOptions = {};
+  // No query-result cache: every live query reads the store. The cache would serve a stale answer to a read of the same range
+  // when a record was written outside Dexie (a second tab's raw write, the Playwright seeds), and saves nothing at this size.
+  const dexieOpts: DexieOptions = { cache: 'disabled' };
   if (opts.indexedDB) dexieOpts.indexedDB = opts.indexedDB;
   if (opts.IDBKeyRange) dexieOpts.IDBKeyRange = opts.IDBKeyRange;
   const db = new AppDb(opts.name ?? 'baby-tracker', dexieOpts);

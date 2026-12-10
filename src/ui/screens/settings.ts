@@ -129,7 +129,8 @@ export const settings: Screen = (root, ctx) => {
   const stopName = ctx.live.watch(
     async () => ctx.settings.getParentName(await ctx.settings.getDeviceId()),
     (name) => {
-      if (!nameDirty) nameInput.value = name ?? '';
+      // Never overwrite a field the parent is in (typed or focused): the stored name only fills an untouched field.
+      if (!nameDirty && document.activeElement !== nameInput) nameInput.value = name ?? '';
     },
     () => {},
   );
