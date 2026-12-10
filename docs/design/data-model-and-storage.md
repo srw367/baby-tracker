@@ -3,13 +3,18 @@
 - Date: 2026-12-09
 - Status: accepted; revised 2026-12-09 with the product owner's answers
   (section 11). Main change: a breast feed is one entry with side segments.
-- Scope: entry shapes for diaper, feed (breast, bottle) and sleep; time
-  representation; IndexedDB storage via Dexie; settings storage; schema
+  Revised 2026-12-10 for solids (#33, PO decision 113; proposed, ADR 0024):
+  new kind `solids`, `SCHEMA_VERSION` 2 with an identity migration (§2.2,
+  §2.4, §4.1, §5.1–5.3, §6.2, §7.3).
+- Scope: entry shapes for diaper, feed (breast, bottle), sleep and solids;
+  time representation; IndexedDB storage via Dexie; settings storage; schema
   versioning; repository API; tooling and folder layout.
 - Out of scope here: UI and UI framework, service worker, export/import screen
   and CSV column details, unit conversion UI, anything from Phase 2+ beyond
-  reserving the shape. Solids (rest of F-01, F-18) is Phase 3.
-- Decisions: ADR 0002 to 0011 in `docs/decisions/` (all accepted).
+  reserving the shape. Solids UI, units and export details are in
+  `docs/design/solids.md`.
+- Decisions: ADR 0002 to 0011 in `docs/decisions/` (all accepted); ADR 0024
+  (solids kind and schema version 2, proposed).
 
 Requirement IDs appear in brackets on each design element, e.g. [D-10].
 
@@ -61,7 +66,7 @@ This is the shape that is exported (D-09) and, in Phase 2, sent to and from the
 server. Field order here is the canonical order for exports.
 
 ```ts
-type EntryKind = 'diaper' | 'feed' | 'sleep';          // Phase 1 only
+type EntryKind = 'diaper' | 'feed' | 'sleep' | 'solids';   // Phase 1 (solids: ADR 0024)
 
 interface LocationRef {                                 // [F-16, F-19]
   placeId: 'home' | Uuid | null;  // saved place id; null = typed, not saved
@@ -93,7 +98,7 @@ interface DiaperEntry extends EntryCommon {             // [F-03]
   details: { type: 'wet' | 'dirty' | 'both' };
 }
 
-interface FeedEntry extends EntryCommon {               // [F-01 minus solids]
+interface FeedEntry extends EntryCommon {               // [F-01 milk feeds; solids are their own kind, ADR 0024]
   kind: 'feed';
   details: BreastFeed | BottleFeed;
 }
@@ -123,8 +128,24 @@ interface SleepEntry extends EntryCommon {              // [F-02, F-15, F-17]
   };
 }
 
-type Entry = DiaperEntry | FeedEntry | SleepEntry;
+interface SolidsEntry extends EntryCommon {             // [F-01 solids, F-18, ADR 0024]
+  kind: 'solids';
+  details: {
+    food: string;                       // normalised one-line name, 1–80 chars
+    liking: number | null;              // 1–5 whole number; null = not recorded
+    reaction: 'none' | 's' | 'm' | 'l'; // default 'none'
+    amount:                             // one amount; null = not recorded
+      | { value: number; unit: 'oz' | 'ml' }   // volume as entered [F-13, ADR 0008]
+      | { value: number; unit: 'scale' }       // 1–5 whole number
+      | null;
+    mixedWith: 'nothing' | 'formula' | 'breast_milk' | 'other' | null;  // null = not recorded
+  };
+}
+
+type Entry = DiaperEntry | FeedEntry | SleepEntry | SolidsEntry;
 ```
+
+Field rules, form rules and examples for solids: `docs/design/solids.md` §2.
 
 ### 2.3 Stored record (Entry + local-only state) [D-07, ADR 0009]
 
@@ -147,6 +168,7 @@ sent to the server as data.
 | feed, `breast` | interval made of side segments (2.4.1); entry `start`/`end` mirror the first/last segment | required when `running = 0`; null when running | yes | yes, with side switching |
 | feed, `bottle` | point with optional end | optional (null = no end recorded) | never (0) (Q2, resolved) | no |
 | sleep | interval | required when `running = 0`; null when running | yes | yes |
+| solids | point (ADR 0024; one time, as bottles, ADR 0023) | always null | never (0) | no |
 
 Derived values (computed, never stored):
 
@@ -430,18 +452,23 @@ Database name `baby-tracker` (tests pass their own name and factory).
 
 ```ts
 // src/db/schema.ts
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;          // 2 since solids (ADR 0024, §7.3)
 
-db.version(1).stores({
+const V1_STORES = {
   entries:        'id, start, [kind+start], running, dirty',
   places:         'id, dirty',
   sharedSettings: 'key, dirty',
   deviceMeta:     'key',
-});
+};
+db.version(1).stores(V1_STORES);
+db.version(2).stores(V1_STORES)          // indexes unchanged
+  .upgrade(tx => /* every entries, places, sharedSettings record →
+                    migrateRecord(record, table, 1); see §7.3 */);
 ```
 
 Only indexed fields appear in the store strings; all other fields are stored
-as-is.
+as-is. Solids use the same indexes: `[kind+start]` with kind `solids` gives
+the latest solids entry and the recent foods (`solids.md` §5.1).
 
 | Index | Used by | Requirement |
 | --- | --- | --- |
@@ -528,6 +555,12 @@ BOTTLE_MIN           = { oz: 0.5, ml: 5 }    // smallest bottle, same as the for
 BOTTLE_MAX           = { oz: 32, ml: 1000 }  // typo guard; Q13 (resolved)
 SETTLE_MAX_MINUTES   = 240                   // typo guard; Q13 (resolved)
 SEGMENTS_MAX         = 20                    // breast-feed side segments; typo guard
+FOOD_NAME_MAX        = 80                    // solids food name (same as PLACE_NAME_MAX)
+SOLIDS_VOLUME_MIN    = { oz: 0.1, ml: 3 }    // inclusive (solids.md §2.3)
+SOLIDS_VOLUME_MAX    = { oz: 16, ml: 500 }   // inclusive; typo guard
+SCALE_MIN = 1; SCALE_MAX = 5                 // solids liking and amount scale
+RECENT_FOODS_MAX     = 8                     // food chips on the solids form
+RECENT_FOODS_SCAN    = 200                   // most solids records read for the chips
 ```
 
 Common rules:
@@ -535,7 +568,7 @@ Common rules:
 | Field | Rule |
 | --- | --- |
 | `id` | lowercase UUID v4 pattern |
-| `kind` | one of `diaper`, `feed`, `sleep` (anything else, including Phase 3 kinds, is rejected in Phase 1) |
+| `kind` | one of `diaper`, `feed`, `sleep`, `solids` (anything else, including Phase 3 kinds, is rejected in Phase 1) |
 | `schemaVersion` | equals `SCHEMA_VERSION` after migration |
 | `createdBy` | UUID |
 | `createdAt`, `updatedAt` | safe integers ≥ `EARLIEST_TIME_MS`; `updatedAt ≥ createdAt` |
@@ -557,7 +590,8 @@ Per-kind rules:
 | feed / breast | `segments` is an array of 1–`SEGMENTS_MAX` items; each `side` ∈ left, right; each segment's `start`/`end` follow the same time rules as the entry's (safe integers, ≥ `EARLIEST_TIME_MS`, not in the future in user mode, `start ≤ end`) and its zones are valid with `endZone` null iff `end` null; segments in order with no overlap (`seg[i].end ≤ seg[i+1].start`, gaps allowed); only the last segment may be open, and it is open iff `running = 1`; entry `start`/`startZone` equal the first segment's and `end`/`endZone` equal the last segment's; not running ⇒ `end` required (2.4.1) |
 | feed / bottle | `milk` ∈ breast_milk, formula; `amount.unit` ∈ oz, ml; `amount.value` finite, ≥ `BOTTLE_MIN[unit]`, ≤ `BOTTLE_MAX[unit]`, at most 2 decimals; `running` 0; `end` optional |
 | sleep | `type` ∈ nap, night; `rating` null or integer 1–5; `settleMinutes` null or integer 0–240; not running ⇒ `end` required |
-| feed (any) | `details.method` ∈ breast, bottle (solids rejected in Phase 1) |
+| feed (any) | `details.method` ∈ breast, bottle (`method: 'solids'` is rejected: solids are their own kind, ADR 0024) |
+| solids | `details.food` follows the place-name rule with `normalizeFoodName` (= `normalizePlaceName`): string, normalised, 1–`FOOD_NAME_MAX` chars, a visible character; `liking` null or whole number 1–5; `reaction` ∈ none, s, m, l (required; the repository fills `none` when the input omits it); `amount` null or `{ value, unit }` with unit `scale` (whole number 1–5) or `oz`/`ml` (finite, `SOLIDS_VOLUME_MIN[unit]`–`SOLIDS_VOLUME_MAX[unit]`, at most 2 decimals); `mixedWith` null or ∈ nothing, formula, breast_milk, other; `end` null; `running` 0. Both modes. Issue codes: `solids.md` §4 |
 
 `validatePlace` applies the same `name` rule as `location.name` above, in both
 modes. The repository normalises names and comments before validating every
@@ -585,7 +619,9 @@ breast feed is the start of its first segment (side switches never reset it;
 a running breast feed shows `state: 'running'` since that start, and the UI can
 show `currentSide`); bottle → its `start`; sleep → `end` (time awake), or
 running; diaper → `start`. Deleted entries never count (`latestByKind` skips
-them).
+them). Solids are not a feed (ADR 0024): `latestByKind('feed')` never returns
+one, so solids never reset "time since last feed". If a solids card is added
+later, its anchor is `start`.
 
 ### 5.3 Today totals [S-13]
 
@@ -603,6 +639,10 @@ summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'us' | 'metric'): 
 
 `breastMs` is cheap to provide and makes per-side time testable now; whether
 the home screen shows it is a UI choice.
+
+Solids entries are ignored by every field of `summarizeDay`: `feedCount`
+counts `kind: 'feed'` only and `bottleVolume` bottles only (ADR 0024,
+`solids.md` §7.1, pending PO question Q1 there).
 
 Time outside (also on the S-13 card list) needs outings, which are Phase 3; the
 card is hidden in Phase 1 (Q8, resolved).
@@ -639,7 +679,12 @@ type SegmentInput = Omit<BreastSegment, 'startZone' | 'endZone'>
                   & { startZone?: IanaZone; endZone?: IanaZone | null };
 type DetailsInput =
   | DiaperEntry['details'] | SleepEntry['details'] | BottleFeed
-  | { method: 'breast'; segments: SegmentInput[] };
+  | { method: 'breast'; segments: SegmentInput[] }
+  | SolidsDetailsInput;
+// Solids input: food required; omitted reaction → 'none', omitted liking,
+// amount, mixedWith → null (filled by the repository) [F-18, solids.md §2.2]
+type SolidsDetailsInput = Pick<SolidsEntry['details'], 'food'>
+                        & Partial<Omit<SolidsEntry['details'], 'food'>>;
 
 interface NewEntryInput {
   kind: EntryKind;
@@ -677,6 +722,7 @@ interface EntryRepository {
   latestByKind(kind: EntryKind): Promise<Entry | undefined>;               // F-05
   listRunning(): Promise<Entry[]>;                                         // F-04
   countPending(): Promise<number>;                                         // D-06 (shown in Phase 2)
+  recentFoods(limit?: number): Promise<string[]>;                          // F-18; solids.md §5.1
 }
 ```
 
@@ -718,6 +764,12 @@ Write rules:
   While the feed is running, `details` cannot be patched (use `switchSide` /
   `stopTimer`); location and comment can. Changing `method` (breast ↔ bottle)
   is allowed on a stopped feed, with the new details validated whole.
+- `create` / `update` of solids: the details are rebuilt to exactly
+  `{ food, liking, reaction, amount: { value, unit } | null, mixedWith }`
+  (unknown keys dropped), `food` goes through `normalizeFoodName`, omitted
+  fields are filled as in `SolidsDetailsInput`. `update` replaces `details`
+  whole. Solids are never running, so the timer functions refuse them
+  (`ConflictError`). [F-18, ADR 0024]
 - `softDelete`: sets `deleted = 1` (and leaves every other field as it was). A
   running entry is deleted as is; it then no longer counts as running.
 - `restore`: sets `deleted = 0` on a tombstone. Allowed when `rev === null`
@@ -820,6 +872,11 @@ entry survives an immediate app close [D-01, D-07].
 
 - `SCHEMA_VERSION` (an integer, starts at 1) equals the Dexie version. Any
   change to tables, indexes or record shape bumps it by one.
+
+  | Version | Change | Migration |
+  | --- | --- | --- |
+  | 1 | First release: diaper, feed (breast, bottle), sleep | — |
+  | 2 | New entry kind `solids` (#33, ADR 0024). Tables and indexes unchanged | `v002.ts`: sets `schemaVersion: 2`, nothing else (§7.3) |
 - Every record (`entries`, `places`, `sharedSettings`) and every export carries
   `schemaVersion`.
 - Each step N→N+1 has a pure function in `src/db/migrations/vNNN.ts`:
@@ -872,6 +929,52 @@ index on `updatedAt`.
 4. Guard: Dexie's version equals `SCHEMA_VERSION`; a migration file exists for
    every step from 1 to `SCHEMA_VERSION`.
 
+### 7.3 Version 2: solids (the real v1 → v2 step) [N-07, F-18, ADR 0024]
+
+Why a bump when no stored record changes: version 2 records can have
+`kind: 'solids'`, which a version 1 app rejects. With the bump, a version 1
+app refuses a version 2 export cleanly at the version check instead of
+aborting on an "unknown kind" record, and Phase 2 peers can tell which shapes
+the other understands (ADR 0010: a record-shape change bumps the version).
+
+Pure step, `src/db/migrations/v002.ts`:
+
+```ts
+export const migrateV2: MigrationStep = (record, _table) =>
+  ({ ...record, schemaVersion: 2 });     // every table; no other field changes
+```
+
+Registered in `migrations/index.ts` as `steps[2]`. The runner already copies
+the input (`structuredClone`), so the step never mutates it.
+
+Dexie upgrade (`db.version(2)`, §4.1): in the upgrade transaction, for each of
+`entries`, `places` and `sharedSettings`, replace every record with
+`migrateRecord(record, table, 1)`. `deviceMeta` has no `schemaVersion` and is
+not touched.
+
+Rules:
+
+- Not a user edit: `updatedAt`, `dirty` and `localSeq` are kept exactly, so the
+  upgrade adds no pending changes (`countPending()` unchanged) and, in Phase 2,
+  pushes nothing.
+- Tombstones and running timers migrate like any record (still deleted, still
+  running).
+- All or nothing: if any record throws (for example a stored value that is not
+  an object), Dexie aborts the upgrade and the data stays at version 1; the
+  boot error screen shows. Nothing is deleted.
+- Another open tab with the version 1 app gets `versionchange`, closes the
+  database and reloads (§4.3). An app older than the stored data gets Dexie's
+  version error and the existing "db too new" path (update check).
+- Import: a version 1 export runs the same step; a version 2 export into a
+  version 1 app is refused.
+- Fixtures: keep `tests/fixtures/schema/v1.ts` and `exports/v1-sample.json`
+  frozen; add `schema/v2.ts` and `exports/v2-sample.json` (synthetic, with
+  solids entries of both amount types and a solids tombstone).
+
+Tests: N-07.5 to N-07.7 in `docs/design/solids.md` §13. The existing §10
+N-07.1/N-07.2 tests, which run from version 1 to `SCHEMA_VERSION`, now
+exercise this step for real.
+
 ---
 
 ## 8. Tooling (ADRs 0002–0006)
@@ -921,6 +1024,7 @@ src/
     time-rules.ts             effectiveEnd, durationMs, overlapsDay
     summary.ts                timeSinceLast, summarizeDay
     units.ts                  oz/ml conversions
+    foods.ts                  foodKey, pickRecentFoods (solids, pure; solids.md §11)
   time/
     zones.ts                  deviceZone, isValidZone, offsetMinutes, toLocalParts, fromLocal
     days.ts                   dayKeyOf, dayBounds, addDays, overlapMs, splitByDay
@@ -930,7 +1034,8 @@ src/
     open.ts                   openDb, seeding, persist()
     migrations/
       index.ts                migration chain runner
-      (v002.ts …)             one file per step, from v2 on
+      v002.ts                 v1 → v2: schemaVersion only (§7.3)
+      (v003.ts …)             one file per later step
   repo/
     deps.ts                   Deps, defaults
     errors.ts                 ValidationError, NotFoundError, ConflictError
@@ -952,8 +1057,8 @@ tests/
     *.spec.ts                 Playwright, mobile viewport
   fixtures/
     builders.ts               entry builders with fixed ids/times
-    schema/                   frozen Dexie schema per released version (v1.ts …)
-    exports/                  frozen synthetic exports per version (v1-sample.json …)
+    schema/                   frozen Dexie schema per released version (v1.ts, v2.ts …)
+    exports/                  frozen synthetic exports per version (v1-sample.json, v2-sample.json …)
 ```
 
 Fixtures are synthetic only; the repo is public (ADR 0001).
@@ -989,7 +1094,7 @@ Unit unless marked (I) for integration. Test names should start with the ID.
 - D-06.1 Every write (create, update, delete, restore, start, stop, setting, place) sets `dirty = 1` and increments `localSeq` by 1.
 - D-06.2 `countPending()` counts dirty records across entries, places and shared settings.
 
-**F-01 feeds (no solids)**
+**F-01 feeds (milk feeds; solids are their own kind, tested as F-18.x, F-05.4, S-13.5, F-11.5, N-07.5–N-07.7 in `solids.md` §13)**
 - F-01.1 A past breast feed created with segments left 9:00–9:12 PM and right 9:15–9:25 PM saves as one entry; entry `start` = 9:00 PM and `end` = 9:25 PM are derived from the segments with their zones; omitted segment zones become `zone()`.
 - F-01.2 Bottle feed saves `milk` and `amount {value, unit}` exactly as entered, for oz and ml; value 0, negative, > max or with 3 decimals is rejected.
 - F-01.3 `method: 'solids'` and unknown kinds are rejected.
@@ -1141,8 +1246,10 @@ No conflicts with the requirements were found. Notes for the PM:
 - The V&V plan lists TZ-02 and TZ-04 at integration level for D-10; this
   design makes them unit tests as well (section 10, D-10.1–D-10.6). No
   requirement change is needed.
-- Phase 3 must decide whether solids is a feed `method` or its own `kind`;
-  either fits this model without changing the common fields.
+- ~~Phase 3 must decide whether solids is a feed `method` or its own `kind`.~~
+  Decided for Phase 1 (PO decision 113): its own `kind: 'solids'`, with
+  `SCHEMA_VERSION` 2 (ADR 0024, proposed; `docs/design/solids.md`). The common
+  fields are unchanged.
 - Breast-feed segments store a zone on each endpoint (not optional as in the
   product owner's sketch), because D-10 requires every stored time to carry
   its zone; the zones are optional only in the repository's input and are

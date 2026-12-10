@@ -59,6 +59,7 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~01:55 | 74% | 39% | 55% | #36 tests written (19 failing as expected + 1 damaged-route case); sw-engineer on #36 started (high, data loss) just under 75%. Reviews and the solids architect run around the 04:10 reset |
 | 2026-12-10 ~02:00 | **76%** (resets 04:10) | 39% | 56% | #36 fixed (244 e2e, f7215d8 pushed). Wind-down until ~03:37 UTC, when the #8 re-check, the security delta review and the solids architect start on leftover budget (decision 111) |
 | 2026-12-10 ~03:38 | **77%** (resets 04:10) | 40% | 20% | Near reset (decision 111): started verifier re-check of #8/#36, security delta review (6f89cd9..f7215d8) and the #33 solids architect, all high, running across the reset |
+| 2026-12-10 ~03:50 | **91%** (resets 04:10) | 42% | 27% | Verifier and security PASS on #8; #37 merged. Solids design done. At ≥90%: no agents until the reset; #34 + #35 start after 04:10 |
 
 ## Status
 
@@ -102,3 +103,12 @@ Numbers are rows in `docs/decision-log.md`.
    - Q5 the temporary default place can't be removed until the default is cleared. OK?
    - Q7 quick-log buttons save immediately (no separate Save), unlike the wireframe. OK?
    - (Q6 is a Phase 2 note, no answer needed.)
+2. **PM decisions to review** (marked [PO review] in the decision log): 110 (#8 test choices), 114 (time stays at the top; Comment moves down with Location), 115 (a second night-rating ask is not stored if the app closes right after Stop), 120 (order: layout, then export/import, then solids code).
+3. **Solids (#33) design questions** (`docs/design/solids.md` §16; the design follows each proposed answer, so nothing is blocked):
+   - Do solids count as a feed for "time since last feed" and today's feed totals? Proposed: no, and no solids card on Home in Phase 1 (they show on the timeline under Feeds).
+   - Required fields: food, liking and amount on the form; reaction defaults to None; mixed-with optional. OK?
+   - Amount is either oz/ml or the 1–5 scale, never both. OK?
+   - Reaction S/M/L = Small/Medium/Large. Right?
+   - Logging solids takes about 5 taps (Solids, recent food, liking, amount, Save), above the 2-tap goal (N-03). Accept?
+   - Mixed with "Other" has no text box; use the comment. OK?
+   - No end time for solids, like bottles. OK?
