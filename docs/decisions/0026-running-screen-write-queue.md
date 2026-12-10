@@ -241,8 +241,8 @@ Back could repaint the old screen.
    let both run and hide the refused line when the second one's `ifStart`
    fails; (c) compare the live values in the closure only. (b) hides a real
    cross-tab refusal; (c) alone still uses the captured stale values when the
-   live ones are cleared. Chosen: (a), re-enabled only if the write fails for
-   a retryable reason; the captured values are used only when the screen was
+   live ones are cleared. Chosen: (a), re-enabled after any result (Undo is hidden after a
+   non-retryable failure); the captured values are used only when the screen was
    disposed, and while mounted the closure uses the live values. After
    dispose the Change and Undo results check `mounted` before `close()` or
    `paint()` (option J above).

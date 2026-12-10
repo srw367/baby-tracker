@@ -1,7 +1,7 @@
 # 0025. Log screen order and Save placement
 
 - Date: 2026-12-10
-- Status: proposed
+- Status: Accepted (decision 148)
 - Requirements: N-01, N-02, N-03, F-01, F-06, F-08, F-15, F-16, F-17
 - Issue: #34 (PO decision 114). Design: `docs/design/entry-logging-ui.md` §5.5
 

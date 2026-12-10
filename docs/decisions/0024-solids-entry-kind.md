@@ -1,7 +1,7 @@
 # 0024. Solids are their own entry kind, with schema version 2
 
 - Date: 2026-12-10
-- Status: proposed
+- Status: Accepted (decision 148)
 - Requirements: F-01, F-18, F-05, S-02, S-13, S-17, N-07, D-04, D-07, D-09,
   P-09
 - Revised: 2026-12-10 after the security design review of #33 (newer-database
