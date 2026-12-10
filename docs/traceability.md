@@ -1365,3 +1365,418 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the "Couldn't load this entry." screen for a damaged copy of the entry is exactly the app text and a Home button; no img element, no dialog, no CSP violation | passing (already holds; pins the rule for #34/#35) |
 | P-09 | 1 | `tests/integration/running-writes.spec.ts` | P-09.S20 the after-first-switch message (F-04.26 set-up) is exactly the app text; no img element, no dialog, no CSP violation | passing |
 | F-04 | 1 | `tests/integration/hardening.spec.ts` | F-04.28 opening #/log/%s/<id> of %s: "%s" and a Home button; no running screen, no edit form, no uncaught error, record unchanged | passing (already holds; pins the rule for #34/#35) |
+
+## #12 Export and import JSON and CSV (D-09): failing tests written before the code
+
+Tests for `docs/design/export-import.md` section 13. They fail until #12 is built (missing modules under `src/io/`, `src/repo/backup.ts`, `src/domain/rebuild.ts`, `src/ui/files.ts`, `src/ui/view/*-vm.ts`, `src/ui/screens/import.ts`; the `.gitignore` line for the fixture guard). Exceptions: `tests/unit/repo/clean-details-parity.test.ts` pins today's repository output and passes before and after the `cleanDetails` move. Within `validate-bounds.test.ts` and `parent-name-normalise.test.ts` some cases pass today (they pin behaviour that must not change). The Playwright specs (`export.spec.ts`, `import.spec.ts`) were listed with `playwright test --list`, not run. Manual cases:
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 Export backup (JSON) then Save file: the shared File has the right name and type, its text passes the import check, "Last exported" shows the time and the check hint | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 share rejecting with AbortError (the sheet was closed): "Not saved.", the panel stays ready, lastExportAt is not set | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 share failing (not an abort): "Couldn't open the share sheet." with a Download button and the iCloud Drive warning; lastExportAt is not set until the download | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 with no navigator.share: Save file starts a download of the same file, the iCloud Drive warning shows, lastExportAt is set | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 Cancel on the ready panel closes it and writes nothing | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.13 if the file cannot be checked (JSON.stringify returns damaged text) the export fails: no file is offered and nothing is shared | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.31 Export spreadsheet (CSV): the file has the BOM and the 35-column header, =1+1 becomes '=1+1, a deleted entry is not in it, and the panel says so | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.34 Settings > Data: the three buttons are touch targets of at least 60 px and Import a backup opens #/settings/import | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.34 the export panel buttons (Save file, Cancel) are touch targets of at least 60 px | failing (needs #12) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.34 / N-02.3 Settings with the Data section and the ready export panel use the dark tokens | failing (needs #12) |
+| P-09 | 1 | `tests/integration/export.spec.ts` | P-09.S22 export through %s: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.32 export from one phone, import into a fresh empty one: the stores are equal apart from dirty and localSeq, and nothing else on the phone changes | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 choose a file, see the summary, Cancel: every store is unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 after importing a file, choosing it again says everything is already here, with no Import button; nothing changes | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 the summary of a file made by this phone says so | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 %s: reason text, "Nothing was changed", no Import button, stores unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a running timer on the phone and a different running sleep in the file: the running-timer text, nothing changed | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a bad record is listed as app text with each variable part in a bdi, and Choose another file returns to the picker | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 touch targets on the import screen: the file chooser, Import, Cancel, Choose another file are at least 60 px | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 / N-02.3 the picker, the summary and a refusal use the dark tokens | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.35 export: a stored entry dated in the year 2200 is kept in the file as unreadable and the panel says the times are in the future and to check the date and time | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.35 import: a file with an entry dated in the year 2200 is refused with the same future-time text; nothing changes | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 a file that deletes 1 feed and 1 sleep shows the deletion block, "Import 1 new, delete 2", a second step, Back writes nothing, Delete and import writes | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 "Export this phone first" is shown when the plan updates or deletes, opens the export panel and writes no data; it is hidden when the file only adds | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 a file that only adds shows no deletion block and no second step: one tap imports | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 a seed change is listed: "Home time zone" to America/Chicago and "Home is renamed" to Casa | failing (needs #12) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.37 / P-09.S21 a valid file renaming Home to an img tag shows that literal text inside a bdi, with no img element and no dialog | failing (needs #12) |
+| P-09 | 1 | `tests/integration/import.spec.ts` | P-09.S21 %s: only app text and numbers on the page, no img, dialog, CSP violation or console text with the sentinel | failing (needs #12) |
+| P-09 | 1 | `tests/integration/import.spec.ts` | P-09.S21 the sentinel in a valid file (a comment, an unknown key) is stored as data but never shown on the import screen | failing (needs #12) |
+| P-09 | 1 | `tests/integration/import.spec.ts` | P-09.S22 import of a valid file: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation | failing (needs #12) |
+| P-09 | 1 | `tests/unit/domain/rebuild.test.ts` | P-09.S19 own returns an own property and undefined for an inherited one | failing (needs #12) |
+| P-09 | 1 | `tests/unit/domain/rebuild.test.ts` | P-09.S19 own of %j (not an object) is undefined | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 a valid %s rebuilds to an equal object with exactly the 16 keys in canonical order | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 unknown keys at the top level, in details, location, amount and segments are dropped | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 a missing field stays undefined: no defaults are filled (sleep rating, segment endZone, comment) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 nothing is normalised: an un-normalised comment and name are passed on as they are | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 a value that is not an object where one is expected is passed through for validation | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 breast segments that are not an array are passed through; a segment that is not an object is passed through | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 rebuildEntry(%j) does not throw | failing (needs #12) |
+| P-09 | 1 | `tests/unit/domain/rebuild.test.ts` | P-09.S19 an inherited property is not read as data (top level, details, location, segment) | failing (needs #12) |
+| P-09 | 1 | `tests/unit/domain/rebuild.test.ts` | P-09.S19 __proto__, constructor and prototype keys are never copied (entry, details, location, segment, amount) | failing (needs #12) |
+| P-09 | 1 | `tests/unit/domain/rebuild.test.ts` | P-09.S19 place and setting rebuilds also ignore __proto__, constructor and prototype and inherited values | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 a place rebuilds to id, name, schemaVersion, createdBy, createdAt, updatedAt, rev, deleted; dirty, localSeq and extras are dropped | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 a setting rebuilds to key, value, schemaVersion, updatedAt, rev | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 a tempLocation value is rebuilt to { placeId, name }; null stays null; a parent name stays as is | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 diaper, sleep and bottle keep the per-kind keys and drop the rest | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 the new breast branch rebuilds { method, segments } and drops an unknown key in details and in a segment | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 the new breast branch does not fill a missing zone (that stays completeSegments in the repository) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/rebuild.test.ts` | D-09.29 unrecognised shapes pass through for validation: a string, null, an unknown method, an unknown kind | failing (needs #12) |
+| P-09 | 1 | `tests/unit/domain/rebuild.test.ts` | P-09.S19 cleanDetails reads own properties only | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 LATEST_TIME_MS is 2100-01-01T00:00:00Z | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 validateEntry reports too-late in %s mode | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 start = 8.7e15 (a safe integer Date and Intl cannot format) is too-late | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 start in the year 2200 is too-late | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 an end after LATEST_TIME_MS is too-late (start 2099-12-31T23:00Z, end 2100-01-01T01:00Z, a 2 h interval) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 a breast-segment time after LATEST_TIME_MS is too-late | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 createdAt and updatedAt after LATEST_TIME_MS are too-late | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 a start of exactly LATEST_TIME_MS is not too-late and LATEST + 1 ms is | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 2099-12-31T23:59:59.999Z as start, createdAt and updatedAt is valid in import mode | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 a place with createdAt and updatedAt after LATEST is too-late (%s mode) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 a place at 2099-12-31T23:59:59.999Z is valid | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 a shared setting with updatedAt after LATEST is too-late (%s mode) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 a shared setting at 2099-12-31T23:59:59.999Z is valid | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.35 a shared setting with updatedAt 0 is too-early and 1.5 is not-integer | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 entry rev %s is bad-rev | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 place rev %s is bad-rev | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 setting rev %s is bad-rev | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 rev %s is accepted on an entry, a place and a setting | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 accepts the three key forms with good values | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 key %j is key/unknown-key | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 homeZone with a bad zone is value/bad-zone | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 tempLocation %s is value/bad-value | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 parentName follows the place-name rule: not-normalized, length, no-visible | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 schemaVersion other than SCHEMA_VERSION after migration is schemaVersion/mismatch | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 never throws on odd input and returns issues | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 home with deleted = 1 is deleted/home-permanent in %s mode | failing (needs #12) |
+| D-09 | 1 | `tests/unit/domain/validate-bounds.test.ts` | D-09.29 a live home and a removed ordinary place are valid | failing (needs #12) |
+| D-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | D-09.34 src/%s exists | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | P-09.S22 the scan has files to look at (src/io has the design-11 modules, src/ui/files.ts exists) | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | P-09.S22 no file in src/io or src/ui/files.ts uses %s | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | P-09.S22 no URL literal (http://, https://, ws://, a protocol-relative //host/ string) in those files | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | P-09.S22 the scan itself catches each kind | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | P-09.S22 src/io/ is pure: it imports no Dexie, no repo, no ui and no db module except the migration runner | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | P-09.S22 src/io/ has no DOM: no document, window, navigator, localStorage, indexedDB or HTMLElement | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | P-09.S22 src/io/ does not eval: no eval( and no new Function | failing (needs #12) |
+| D-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | D-09.27 the scanner finds a try, a catch and a .catch() inside a transaction callback, and ignores one outside | failing (needs #12) |
+| D-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | D-09.27 backup.ts opens a write transaction, and its callback contains no try, catch or .catch() | failing (needs #12) |
+| D-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | D-09.27 the errors are mapped outside the transaction: backup.ts has a catch (for write-failed) at all | failing (needs #12) |
+| D-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | D-09.27 backup.ts never hard-deletes (D-05.4: no delete, bulkDelete or clear on a table) | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 there is no "!tests/fixtures/**" line (it would re-allow any file under tests/fixtures) | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 every exception ("!" line) names one fixture file: no wildcard and no directory | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the ignore patterns for real exports are still there: *export*.json, *.csv, baby-tracker-*.json | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 there is at least the frozen v1-sample.json | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 %s: every UUID is synthetic | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the id check accepts the design's two patterns and rejects an ordinary random v4 | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the guard finds a made-up real-looking export | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the scan finds the test files | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 no baby-tracker-*.json and no *.csv under tests/ (except the listed exceptions, none today) | failing (needs #12) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the name check flags the app's export names and any csv | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 the file starts with a byte-order mark (U+FEFF) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 the header row is exactly the 35 columns of design 3.2, in order (no deleted, rev or schema_version) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 an empty database still gives the BOM and the header, and no rows | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 row ends are CRLF: outside quotes there is no bare LF and no bare CR | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 every data cell is quoted | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 a comment with quotes and a line break round-trips through an RFC 4180 reader | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 one row per live entry, sorted by start then id | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 a running sleep is a row with running "true" and empty end columns and duration_min | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 a tombstone is not a row; unreadable records are not rows and are counted | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 places and shared settings are not in the CSV | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 buildCsv never throws on a fuzzed snapshot of raw records | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.17 TZ-02 sleep with home New York: day 2027-01-14, 21:00 to 23:00 home, 22:00 Chicago local, 120 min | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.17 with home zone Los Angeles the home columns change (18:00 to 20:00 PST) and the UTC and local columns do not | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.17 the home day can differ from the UTC day: 2027-01-15T02:00Z is still 14 Jan in New York | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.17 TZ-04 spring forward night: 10 PM EST 13 Mar to 6 AM EDT 14 Mar is 420 min | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.17 TZ-04 fall back night: 10 PM EDT 6 Nov to 6 AM EST 7 Nov is 540 min | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.17 minute values are rounded to 2 decimals with no trailing zeros: 7.5 min and 12m20s = 12.33 | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.17 the CSV output does not depend on the host time zone: a diaper at 02:50Z shows 21:50 on 15 Jan in New York | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 a 4 oz bottle and a 120 ml bottle keep value and unit as entered (no conversion) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 the data-model 2.4.1 breast feed: left 12, right 10, feeding 22, duration 25 and the segments cell | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 a running breast feed has "-" for the open end and empty minute columns | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 a segment whose zones differ keeps each zone in the segments cell (a Chicago stop) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 sleep rating and settle_min: nap rating 3 settled in 10 min; unrated night has both empty | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 diaper subtype is wet, dirty or both; solids columns stay empty | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 location: Home gives name Home and place id home; a saved place gives its id; a typed place has an empty id | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 created_by is the device UUID; created_by_name comes from a valid parentName setting, empty otherwise | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.18 the CSV never converts units: oz and ml rows sit side by side and no converted column exists | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 a value starting with %s gets a leading apostrophe and is quoted | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 a value that is only a trigger character is neutralised too | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 %j is only quoted, not changed | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 inner quotes are doubled and the cell is wrapped in quotes; an empty value is "" | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 a value that already starts with an apostrophe is not touched again | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 end to end: location_name, comment and created_by_name starting with = are neutralised in the file | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 end to end: every cell of every row that starts with a trigger character starts with an apostrophe | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/export-csv.test.ts` | P-09.S18 an entry stored with startZone +01:00 gives the start_zone cell '+01:00 (the engine accepts the offset zone) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.35 a stored entry with start = 8.7e15 does not throw, is not a row and is counted unreadable | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.35 a stored entry with start 2 days after now is left out of the CSV and counted unreadable | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 format, schemaVersion, exportedAt, exportedBy and appVersion | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 all 6 entries are there, including the tombstone and the running timer | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 both places (including the removed one) and both settings are there | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 no dirty or localSeq anywhere in the file | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 no deviceMeta value: the deviceId appears only as exportedBy and createdBy | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 counts: 1 diaper, 3 sleeps, 2 feeds, 1 deleted, 1 running, 2 places, 2 settings, 0 unreadable | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 with no bad records the unreadable key is absent | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 an empty database still gives a valid envelope | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.1 the stored records are not changed by the export | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.11 each entry has exactly the 16 canonical keys in order, whatever order the stored keys had | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.11 stray stored keys at the top level, in details, location and segments are not exported | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.11 entries are sorted by start then id; places home first then by id; settings by key | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.11 two exports of the same data are identical apart from exportedAt | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.12 the export does not throw and the readable records are unaffected | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.12 every bad record is in `unreadable` with its table, none is in `entries` | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.12 the unreadable copies are JSON-safe: [unsupported], epoch ms, null, [cycle], [truncated] | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.12 an unreadable record carries no dirty or localSeq | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.12 the whole file still serialises to JSON | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.12 an unreadable record is not imported later: the check counts it and refuses nothing | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.13 a mixed export is accepted and every count matches | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.35 a stored entry with start = 8.7e15 goes to unreadable, not to entries | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.35 a stored entry with start 2 days after now (exportedAt) is unreadable (rule 2) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.35 a start exactly 1 day after now is readable; 1 day + 1 ms is not | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.35 createdAt or updatedAt more than 1 day after now also makes the record unreadable | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.35 a breast-segment time 2 days after now makes the feed unreadable | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 2026-12-10T14:30Z with home zone New York is baby-tracker-2026-12-10-0930.json | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 the csv extension gives baby-tracker-2026-12-10-0930.csv | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 it uses the home zone, not the host zone: %s | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 the day changes with the home zone: 2027-01-16T03:00Z is 10:00 PM on 15 Jan in New York | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 midnight is 0000 (not 2400): 2027-01-16T05:00Z is 00:00 EST on 16 Jan | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 daylight saving: 2027-03-14T07:30Z is 3:30 AM EDT (02:00 EST was skipped); 06:59Z is 1:59 AM EST | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 fall back: 2027-11-07T05:30Z is 1:30 AM EDT; 06:30Z is 1:30 AM EST (the repeated hour) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 %s %s .%s matches the name pattern and nothing else | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check-versions.test.ts` | D-09.9 a v2 envelope holding a v1 entry and a v2 entry imports both, each migrated from its own version | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check-versions.test.ts` | D-09.9 an envelope at version 3 (newer than this pretend app) is refused before any record is migrated | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check-versions.test.ts` | D-09.9 in a v1 envelope a record claiming version 2 is schemaVersion/newer-record (a record cannot be newer than its file) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check-versions.test.ts` | D-09.9 a v1 envelope with only v1 records is migrated up from version 1 and accepted | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.5 schemaVersion = SCHEMA_VERSION + 1 is refused with reason newer | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.5 a much newer version (SCHEMA_VERSION + 50) is refused with reason newer | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.5 a file at the current version is accepted | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 a newer envelope whose arrays hold garbage is refused with `newer`, and migrateRecord is never called | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 envelope schemaVersion %s is bad-version | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 an envelope with no schemaVersion is bad-version | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 a record with schemaVersion above the envelope's is entries/schemaVersion/newer-record | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 a record with schemaVersion %s is schemaVersion/bad-version | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 a record with no schemaVersion is schemaVersion/bad-version (also a place and a setting) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 every record is migrated from its OWN version (the spy sees the record's version, once per record, per table) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 a migration that throws is record/migrate-failed, not a crash | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.9 a record that is not an object is record/not-object (a string, a number, null, an array) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 invalid JSON is not-json, including a stack-overflow depth and a message-free refusal | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 %s is not-export | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 a wrong format (%s) is not-export | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 a missing format is not-export | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 %s is bad-envelope | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 more records than a cap is too-many-records, per list (small injected limits) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 exactly at a cap is accepted; limits "none" lifts the caps | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 a leading BOM (U+FEFF) is accepted; two are not | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 unknown envelope keys are ignored | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 valid metadata is kept: schemaVersion, exportedAt, exportedBy, appVersion | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 exportedAt %s becomes null: no refusal | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 exportedAt at 2020-01-01 and at 2100-01-01 is kept | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 exportedBy %j becomes null | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 appVersion %j becomes null | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 appVersion %j is kept | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 an `unreadable` list is counted and never read: any garbage in it is fine | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 without an `unreadable` list unreadableInFile is 0 | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.19 a refusal at file level carries no problems and no text from the file | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.4 one bad entry among valid ones: bad-records, one problem at its index, and no CheckedFile | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.4 a bad place and a bad setting each refuse the file | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.4 problems from all three tables are collected together (the list is complete) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.4 a file with only valid records yields a CheckedFile with the rebuilt records in file order | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.4 import mode: a record from a phone whose clock was ahead (a start a year later) passes the check itself | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.4 a time above LATEST_TIME_MS (year 2200) or 8.7e15 is a too-late problem | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 every problem has exactly table, index, kind, field and code; field is a fixed path | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a record with kind "<img src=x>" (or any unknown kind) has kind null | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 the list stops at 50 problems and problemCount is the full count | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a duplicate entry id is entries/id/duplicate; a duplicate place id and a duplicate setting key too | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 two running sleeps in the file is running/duplicate-timer; so are two running feeds | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 one running sleep and one running feed together are fine; a deleted running sleep does not count | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a home place tombstone is places/deleted/home-permanent | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 an unknown setting key is sharedSettings/key/unknown-key | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 an un-normalised comment, location name or parentName is not-normalized (nothing is cleaned silently) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 rev %s is bad-rev (entry, place, setting) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a breast segment without endZone is refused: no zone is filled in, no throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a sleep without the rating key is refused (not filled with null) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 breast `segments` that is an object, and a segment that is a string, are refused with no throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a refusal never changes anything it was given (the text is parsed fresh each time) | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/import-check.test.ts` | P-09.S19 unknown keys at the top level, in details, location, segments, amount and the tempLocation value are dropped | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/import-check.test.ts` | P-09.S19 the envelope and every record level holding __proto__, constructor and prototype keys import normally | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/import-check.test.ts` | P-09.S19 entries with ids "__proto__", "constructor" and "hasOwnProperty" are refused with id/bad-uuid, never crash | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/import-check.test.ts` | P-09.S19 settings with the keys "__proto__", "constructor" and "hasOwnProperty" are refused with key/unknown-key | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/import-check.test.ts` | P-09.S19 two records whose id or key already failed validation are not also reported as duplicate | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/import-check.test.ts` | P-09.S19 an entry whose id is a real id and a file with entries holding "__proto__" as the whole record are safe | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-fuzz.test.ts` | D-09.39 the valid base file is accepted and plans (sanity for the generator) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-fuzz.test.ts` | D-09.39 2,000+ generated inputs: a result every time, nothing thrown, nothing written to the console | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-fuzz.test.ts` | D-09.39 %s: a refusal (not-json, not-export, bad-envelope or bad-records), no throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-fuzz.test.ts` | D-09.39 a 200,000-deep array inside `unreadable` is counted and never read: no throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-fuzz.test.ts` | D-09.39 5 MB strings in a comment, a place name and a setting key and value are refused without a throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/import-fuzz.test.ts` | D-09.39 planMerge on garbage instead of a CheckedFile, and on garbage locals, returns a PlanResult and does not throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 plain objects, arrays, strings, booleans, null and finite numbers are copied as they are | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 a number that is not finite becomes null | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 a Date becomes its epoch ms; an invalid Date becomes null | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 %s becomes "[unsupported]" | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 a cycle becomes "[cycle]" and the rest of the object is kept | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 the same object used twice (not a cycle) is copied both times | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 only own enumerable properties are copied | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 nesting beyond depth 16 becomes "[truncated]"; shallow nesting is kept whole | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 a 200,000-deep array does not overflow the stack and ends in "[truncated]" | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 an array of 1,000 items is kept; 1,001 items becomes "[truncated]" | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 an array of 5,000 items becomes "[truncated]" | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 an object with 200 keys is kept; 201 keys becomes "[truncated]" | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 a throwing getter, a revoked proxy and a symbol do not throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 the result of a mixed record is stable through JSON.stringify and JSON.parse | failing (needs #12) |
+| P-09 | 1 | `tests/unit/io/json-safe.test.ts` | P-09.S19 a record with an own "__proto__" key does not pollute and the copy keeps the Object prototype | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 IMPORT_MAX_BYTES is 25 MiB | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 record caps in a file: 60,000 entries, 1,000 places, 1,000 settings, 10,000 unreadable | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 totals on the phone after the merge: 60,000 entries, 1,000 places, 1,000 settings | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the storage budget is N-10's 100 MB (decimal: 100 * 1000 * 1000) | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the plan-time future allowance is exactly one day | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 at most 50 problems are listed | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the largest import (60,000 entries at about 1 KB each) fits N-10's budget with room to spare | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 an identical record is unchanged (the stored dirty and localSeq do not matter) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 a record whose comment differs is skipped (local-differs) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 clocks are not used: the file's updatedAt a year later, or a year earlier, changes nothing | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 a difference in %s is local-differs | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.3 the same holds for a place and a setting that differ (not seeds: localSeq 2) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 a file tombstone over a live local entry is updated (tombstone) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 a local tombstone against a live file copy is skipped (local-deleted) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 both deleted, other fields differ: unchanged (local bytes stay) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 both deleted and identical: unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 a tombstone for an id this phone has never seen is new, and counts in newDeleted | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 a place tombstone over a live place is updated (tombstone) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 a file tombstone for the place that is this phone's temporary default is skipped (temp-default) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.21 willDelete counts live local records the file marks deleted: per kind, places and total | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.22 a crafted file tombstone with rev 5 over a live local entry is still updated (tombstone) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.22 a file copy that differs from the local one only in rev is unchanged (either direction) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.22 rev never changes an outcome: file rev 5 vs local rev null with a different comment is skipped (local-differs) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.22 a new record with rev 7 is new (the rev is dropped when it is written, see backup tests) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.23 a fresh phone (Home "Home", New York, both localSeq 1, rev null) and a file with Casa and Chicago: both updated (seed) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.23 settingChanges lists "homeZone -> America/Chicago" and "homeName -> Casa" | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.23 after the parent renamed Home on the phone (localSeq 2) the file's Home is skipped and the name stays | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.23 a seed that has a server rev (not null) is not an untouched seed: skipped | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.23 an equal file (same name and zone as the seed) is unchanged, not updated | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.23 the seed rule is only for Home and homeZone: a place with localSeq 1 and another id is local-differs | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.23 a tempLocation and parent names that are new on this phone are new; settingChanges names them | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.24 a stored entry with the file's id but details null is updated (local-unreadable) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.24 %s is local-unreadable | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.24 a damaged local place and a damaged local setting are repaired the same way | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged local entry with own deleted 1 against a valid live file copy is updated (local-unreadable) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1 is skipped (local-deleted): the result would be an invalid home tombstone | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place that is not deleted is updated (local-unreadable) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 this phone runs sleep A, the file has a different running sleep B: refused (running-conflict) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file tombstone for running sleep A: refused (running-conflict) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file copy of A with another comment: skipped (local-differs), no refusal | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 the same running sleep on both sides is unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file copy of running A that is unreadable locally is handled by row 3 (a damaged record is not a running timer) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a running feed in the file while a sleep runs here is imported | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a running sleep in the file while this phone runs a DELETED sleep (a tombstone that still says running) is imported | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a running sleep in the file and no timer here is imported (restore onto a new phone) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file tombstone over a stopped local sleep is fine while another sleep runs here | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 start = now + 1 day + 1 ms is refused (future-time) with a problem for that record | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 start = now + 1 day exactly is accepted | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 an end, a segment time, createdAt and updatedAt at now + 1 day + 1 ms are each refused | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 one problem per record even when several of its times are too far ahead | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 a place or a setting stamped too far ahead is refused the same way | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.36 the rule uses the injected now: the same file is fine when now is a day later | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.19 (summary) an exportedAt later than now + 1 day becomes null in the summary; an earlier one is kept | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_ENTRIES_MAX 10: 8 stored + 3 new is storage-limit; 7 + 3 is accepted | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 only NEW records count: 9 stored + 3 in the file of which 2 already exist is 10 and accepted | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_PLACES_MAX 3: 2 stored + 2 new places is refused; 1 + 2 is accepted | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 TOTAL_SETTINGS_MAX 3: 2 stored + 2 new settings is refused; 1 + 2 is accepted | failing (needs #12) |
+| N-10 | 1 | `tests/unit/io/merge.test.ts` | N-10.2 a storage-limit refusal carries no problems that echo anything from the file | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 counts by kind: new / updated / unchanged / skipped | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 newDeleted 1, willDelete (1 sleep, total 1), keptLocal 1, unreadableInFile 2 | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 settingChanges: home zone Chicago, Home renamed Casa, temporary default Park, 1 parent name | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 changesExisting is true and nothingToDo is false | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 fromThisPhone is true when exportedBy is this phone's deviceId, false for another phone; meta is carried | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 outcomes are in file order and one per record | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 a file that only adds: changesExisting false, nothingToDo false | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 a file identical to this phone: nothingToDo true, changesExisting false (the backup check) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 a file where every difference is kept local (skipped) is nothingToDo true | failing (needs #12) |
+| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 an empty file (envelope only) plans to nothing | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 an entry added with one of the file's ids between the check and Import: refused (changed), nothing written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 a timer started that conflicts with a running sleep in the file: refused (changed or running-conflict), nothing written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 a setting changed meanwhile (the parent chose a home zone): refused (changed), nothing written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 when nothing changed meanwhile the same plan applies | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 applying the same checked file twice: the second time every record exists, so the plan has changed (changed) and nothing more is written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 applyImport accepts only a CheckedFile made by checkImportText: a hand-built or copied object is refused at run time | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 a hand-built plan is not trusted either: garbage as the plan is refused, nothing written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 (a) one bulkAdd item hits a ConstraintError: write-failed, nothing committed (not even the item that would have succeeded) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 (b) QuotaExceededError when the transaction ends: write-failed, all tables unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 (b) the refusal carries no message text from the thrown error | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 (c) a versionchange (a second connection opens a higher version) during applyImport: write-failed, nothing written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.27 applyImport never rejects: every failure above came back as a value | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 usage 99 MB and a 2 MB file is over-budget, and nothing is written | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 usage 50 MB and a 2 MB file is imported | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 the boundary: usage + file size = 100 MB exactly is allowed; one byte more is over-budget | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 %s: the check is skipped and the import proceeds | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 estimate is called once, before any transaction opens in applyImport (and never by the dry run) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone over a live local entry: stored = the file's record, rev null, dirty 1, localSeq + 1; it leaves listByDay | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a local tombstone against a live file copy: skipped, still deleted, bytes unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 both deleted (other fields differ): unchanged, local bytes stay | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a new tombstone is inserted deleted, and does not show in the day list | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone for the place that is this phone's temporary default is skipped (temp-default): the place stays live | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone for an ordinary place removes it from the list (soft: the record stays) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.22 a crafted tombstone with rev 5 over a live entry is stored with rev null, and restore(id) then succeeds | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.22 new records with rev 7 are stored with rev null (entries, places, settings) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.22 a file copy that differs from the local one only in rev is unchanged: local bytes stay | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.22 file rev 5 vs local rev null with a different comment: skipped, this phone's copy stays | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.23 a fresh database and a file with Home "Casa" and Chicago: both replaced; the app now reads Chicago and Casa | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.23 after the parent renamed Home on the phone (localSeq 2) the phone's name stays | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.24 a stored entry with the file's id but details null becomes the file's valid record (rev null, dirty 1, localSeq + 1) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.24 a local record whose localSeq is not a safe integer restarts at 1 | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a stored entry with the file's id, details null and own deleted 1, against a valid live file copy: stored deleted, not in the day list | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 with `deleted` only on the prototype (not an own property) the result is stored live | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1: skipped (local-deleted), stored unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 this phone runs sleep A, the file has a different running sleep B: refused (running-conflict), nothing written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file tombstone for running sleep A is refused (running-conflict); the timer keeps running | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file copy of A with another comment is skipped: the timer is untouched and the import goes ahead | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a running feed in the file while a sleep runs here is imported | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.36 start = now + 1 day + 1 ms is refused (future-time), a raw dump is unchanged; now + 1 day exactly is imported | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.36 the plan uses the injected clock, not the real one: the phone's now decides | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 TOTAL_PLACES_MAX 1,000: Home + 1,000 new places is storage-limit and nothing is written; Home + 999 is imported | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 TOTAL_SETTINGS_MAX 1,000: homeZone + 1,000 new settings is storage-limit; homeZone + 999 is imported | failing (needs #12) |
+| N-10 | 1 | `tests/unit/repo/backup-merge.test.ts` | N-10.2 the same places already on the phone do not count twice: re-importing 999 places after importing them is fine | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 it returns every entry (live, tombstone, running), place (removed too) and setting, with dirty and localSeq | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 it also returns a damaged record as it is (the export decides what is readable) and writes nothing | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.1 an export built from the snapshot has the envelope and no deviceMeta (units, persisted, ratingSkipped, lastExportAt) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.2 entries of every kind (one deleted, one running sleep), a renamed Home, home zone Chicago, a temporary default and a parent name deep-equal the originals | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.2 the frozen tests/fixtures/exports/v1-sample.json imports onto a fresh phone and the data equals the file | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.2 the backup gate: a fresh export of this phone checks as "everything is already here" (all unchanged) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.4 a file with one invalid record is refused by the check; no CheckedFile exists; a raw dump is unchanged | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.10 a raw dump of all four tables before and after check + planImport is deep-equal | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.10 the summary read from the real tables is right (counts, newDeleted, willDelete, settingChanges, keptLocal, unreadable, fromThisPhone) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.10 applyImport writes exactly the planned outcomes and nothing else | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.10 importing the same file again: nothing is new or updated, nothingToDo is true | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.3 an identical record and a record whose comment differs (even with a far later updatedAt) stay byte-equal after an import | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.15 it is null before any export, stored by setLastExportAt, read back, and survives a restart | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.15 it is stored as a deviceMeta row with no dirty or localSeq (never synced), and is not in an export | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.15 writing it does not touch entries, places or settings | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.28 inserts have rev null, dirty 1, localSeq 1 and the file's createdBy, createdAt and updatedAt; countPending rises by the records written | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.28 deviceMeta (deviceId, units, persisted, ratingSkipped, lastExportAt) is unchanged by an import | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/backup-roundtrip.test.ts` | D-09.28 records written by an import pass the repository's own validation: the stored copy is readable again | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/clean-details-parity.test.ts` | D-09.29 diaper: create stores exactly the fields of data-model 2.2 and no extra key from the input details | passing (pin: passes before and after the move) |
+| D-09 | 1 | `tests/unit/repo/clean-details-parity.test.ts` | D-09.29 sleep: a stopped nap keeps type, rating and settleMinutes only | passing (pin: passes before and after the move) |
+| D-09 | 1 | `tests/unit/repo/clean-details-parity.test.ts` | D-09.29 bottle: milk and amount { value, unit } only, amount rebuilt without extra keys | passing (pin: passes before and after the move) |
+| D-09 | 1 | `tests/unit/repo/clean-details-parity.test.ts` | D-09.29 breast feed with omitted zones: completeSegments fills them from zone() (Chicago) before cleaning, and the entry mirrors the segments | passing (pin: passes before and after the move) |
+| D-09 | 1 | `tests/unit/repo/clean-details-parity.test.ts` | D-09.29 breast feed update: omitted zones come from the segment at the same index, else the entry startZone (not zone()) | passing (pin: passes before and after the move) |
+| D-09 | 1 | `tests/unit/repo/clean-details-parity.test.ts` | D-09.29 running breast feed: switching sides closes the open segment and opens the next; no stray keys; zones from zone() | passing (pin: passes before and after the move) |
+| D-09 | 1 | `tests/unit/repo/clean-details-parity.test.ts` | D-09.29 sleep update (details replaced whole) drops an unknown key | passing (pin: passes before and after the move) |
+| D-09 | 1 | `tests/unit/repo/parent-name-normalise.test.ts` | D-09.29 %s | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/parent-name-normalise.test.ts` | D-09.29 a name the repository stores passes the import rule (validateSharedSetting) in import mode | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/parent-name-normalise.test.ts` | D-09.29 a name with no visible character is refused (ValidationError) and nothing is stored | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/parent-name-normalise.test.ts` | D-09.29 a name longer than 80 characters after normalising is refused; exactly 80 is stored | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/parent-name-normalise.test.ts` | D-09.29 the refusal never echoes the name (P-09.S12) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/repo/parent-name-normalise.test.ts` | D-09.29 getParentName returns the stored normalised value; a second write replaces it and bumps localSeq | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.19 size 0 is empty and file.text is not called | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.19 size above the maximum is too-big and file.text is not called | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.19 exactly the maximum is read | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.19 a normal file gives its text and size | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.19 a read that fails is read-failed (a value, not a rejection) and the picked file name is nowhere in it | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.19 the injected maximum is used (a 3-byte limit refuses a 4-byte file) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 canShare + share resolved: "shared", with a File of the right name and type | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 share rejecting with AbortError (the parent closed the sheet): "cancelled" | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 share rejecting with another error: "failed" (no rejection) | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 canShare false and no document (Node): the download fallback cannot run and ends in "failed", never a throw | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 parseRoute("#/settings/import") is { name: "import" } | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 formatRoute({ name: "import" }) is "#/settings/import" and the two round-trip | failing (needs #12) |
+| D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 #/settings is still the settings route, and other paths under settings are home | failing (needs #12) |
+| D-09 | 1 | manual (iPhone) | D-09.M1 backup gate procedure: Export backup (JSON), Save to Files, On My iPhone, then Import a backup shows "Everything in this file is already on this phone" | manual |
+| D-09 | 1 | manual (iPhone) | D-09.M2 Phase 1 exit round trip: export from the installed app, import into a Safari Private Browsing tab, two sample days match | manual |
+| D-09 | 1 | manual (iPhone) | D-09.M3 the CSV opens in Numbers: columns as section 3.2, times readable, a comment starting with = shows as text, no deleted entries | manual |
