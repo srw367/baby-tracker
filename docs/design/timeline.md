@@ -17,7 +17,7 @@
 | 2 | Damaged records are rows "Can't be read" at the top of the day, under every filter; tap expands inline Delete and (when a stop would validate) Stop. No new route | D-05, P-09 |
 | 3 | Undo is offered only in the toast after a write; the toast holds the `UndoToken` of that write; `undoLast(token)` refuses when a newer write or another change happened (ADR 0028) | N-09 |
 | 4 | A two-call edit (sleep details then common fields) and the post-stop rating ask **join** the first write's undo, so one Undo reverts the whole action (ADR 0028) | N-09, F-07 |
-| 5 | Delete has no confirm dialog; the Undo toast is the safety net (ADR 0028) | F-07, N-09, N-03 |
+| 5 | Finished entries delete at once with the 8 s Undo; a running timer asks "Delete this running timer?" first. One switch, `CONFIRM_DELETE: 'running' \| 'all' \| 'none'` (default `'running'`), in `ui/view/undo-vm.ts`, decides it (ADR 0028). A damaged-record Delete or Stop has no Undo (§4.1) | F-07, N-09, N-03 |
 | 6 | A successful import empties the undo slot through a hook in the backup repository | N-09, D-05 |
 | 7 | F-09: every row shows the parent; no name set → "This phone" (own deviceId) or "Other phone"; Settings gets one field "This phone's name" | F-09 |
 | 8 | Day label uses the home zone's generic name ("ET"); a clock face that occurs twice on a fall-back day gets its abbreviation (EDT/EST) | D-11, D-10 |
@@ -27,8 +27,10 @@
 ## 2. Module and file plan
 
 ```
-src/repo/entries.ts          + listTimelineDay, undoLast(token?), forgetUndo, opts.joinUndo     (repo, Dexie)
+src/repo/entries.ts          + listTimelineDay, undoLast(token), forgetUndo, opts.joinUndo; latestBottle fix (repo, Dexie)
 src/repo/settings.ts         setParentName(deviceId, name | null)                              (repo)
+src/domain/validate.ts       validateSharedSetting accepts null for parentName:* (§3.4)
+README.md                    backup warning also names the parent name (§3.4)
 src/repo/backup.ts           createBackupRepository(..., { onImported }) → entries.forgetUndo  (repo)
 src/ui/view/timeline-vm.ts   NEW pure: buildTimelineVm, rowVm, damagedRowVm, parentLabel,
                              dayTitle, homeZoneLabel, clockLabel, filterRows, canStopDamaged    (no DOM, no Dexie)
@@ -57,11 +59,11 @@ interface DamagedRecord {
   raw: Readonly<Record<string, unknown>>;   // synced fields as stored, never trusted
   usableStart: UtcMs | null;                // safe integer inside io/time-bounds, else null
 }
-interface TimelineDayData { entries: Entry[]; damaged: DamagedRecord[] }
+interface TimelineDayData { entries: Entry[]; damaged: DamagedRecord[]; moreDamaged: boolean }  // §3.2 C cap
 
 interface EntryRepository {                 // additions and changes only
   listTimelineDay(day: DayKey, homeZone: IanaZone): Promise<TimelineDayData>;     // F-11, D-11, D-05
-  undoLast(token?: UndoToken): Promise<WriteResult | null>;                       // N-09
+  undoLast(token: UndoToken): Promise<WriteResult | null>;                        // N-09; token REQUIRED
   forgetUndo(): void;                                                             // N-09 (import hook)
   update(id, patch, opts?: { ifStart?: UtcMs; joinUndo?: UndoToken }): Promise<WriteResult>;
   updateSleepDetails(id, part, opts?: { joinUndo?: UndoToken }): Promise<WriteResult>;
@@ -71,7 +73,10 @@ interface EntryRepository {                 // additions and changes only
 
 `UndoToken` keeps its public shape `{ id, before }`. The repository holds a
 private slot `{ token, afterSeq }`: `token` is the very object returned in the
-last `WriteResult`, `afterSeq` the record's `localSeq` after that write.
+last `WriteResult`, `afterSeq` the record's `localSeq` after that write. The slot
+is set inside the same write transaction as the write itself. The UI must always
+pass the token (`offerUndo` does); the tokenless form exists only in the
+data-model §6.2 unit tests and is not part of the UI-facing API.
 
 ### 3.2 listTimelineDay
 
@@ -93,7 +98,11 @@ C, records with no usable start, without a table scan on normal days:
 plus `where('start').below(MIN_UTC)` and `.above(MAX_UTC)` (io/time-bounds);
 then `entries.count()` is compared with the count of indexed starts; only if they
 differ (a record with a missing, `null`, `NaN` or object start is not in the
-index) does it run one `entries.filter(...)` scan. A damaged record therefore
+index) does it run one `entries.filter(...)` scan. **Cap (chosen over caching):**
+the whole damaged list is capped at `DAMAGED_CAP = 20` records, and the scan stops
+at the cap; then `moreDamaged = true` and the screen adds the line "and more
+that can't be read" under the group. Delete the shown ones and the next ones
+appear. A damaged record therefore
 always appears somewhere: on its start day, on today while it says running, or on
 today when it has no usable start. Nothing stored is hidden [§11 hook, D-05].
 
@@ -127,7 +136,16 @@ today when it has no usable start. Nothing stored is hidden [§11 hook, D-05].
   `.method` (a damaged running record must give `ConflictError` or
   `ValidationError`, not a `TypeError`).
 - `setParentName(deviceId, null)` deletes the name (stored as `value: null`, a
-  normal synced write; never a hard delete).
+  normal synced write; never a hard delete). It skips `cleanPlaceName` for null.
+- `validateSharedSetting` (src/domain/validate.ts, `checkName`) accepts `null`
+  for `parentName:*` keys, as it already does for `tempLocation`. Without this
+  every export lists the cleared record as unreadable and an import brings the
+  old name back [D-05, D-09]. Test F-09.10.
+- `latestBottle` (src/repo/entries.ts) guards `isRec(details)`: a damaged feed
+  with null details is skipped, no `TypeError`. Test F-07.19.
+- README: the backup warning also says that a parent name set on the phone is
+  written into the JSON and CSV backups (export-csv.ts), so backups are personal
+  data and never go into the repo [D-09, P-01].
 
 ## 4. Undo in the UI [N-09]
 
@@ -142,7 +160,8 @@ hides the toast first (no double tap).
 | --- | --- | --- | --- |
 | Create (quick diaper, repeat bottle, bottle form, past feed/sleep, solids) | any | existing "… logged · 9:41 PM" [Edit] [Undo] | entry soft-deleted |
 | Edit saved | edit screens | "Diaper updated" [Undo] | previous fields back (one Undo for the whole save, §3.3 join) |
-| Delete | edit, running, damaged row | "Diaper deleted" [Undo] | restored |
+| Delete | edit, running | "Diaper deleted" [Undo]; a running timer first asks "Delete this running timer?" (`CONFIRM_DELETE`, ADR 0028) | restored |
+| Delete or Stop of a damaged record | timeline row | "Entry deleted" / "Timer stopped", **no Undo** | none (Undo would be refused, §3.3 step 6 validates `before`; see §5.5) |
 | Stop (Home card or running screen) | Home, running | existing "… stopped" [Edit] [Undo] | timer runs again; the decision-100 rating ask joins this token, so it is undone too |
 | Switch side (Home card or running screen) | Home, running | "Switched to Right" [Undo] | previous side open again, new segment gone |
 | Timer start | — | none (goes to the running screen) | use Delete there |
@@ -253,11 +272,14 @@ day." (aria-live polite).
   into an attribute, `innerHTML`, a URL, an aria-label or an error message.
 - Tap toggles (`aria-expanded`) an action strip: **Delete** (always; the
   primary key is passed back as stored, since IndexedDB only stores valid keys;
-  `softDelete`, toast "Entry deleted" [Undo]) and **Stop** when
+  `softDelete`, toast "Entry deleted", **no Undo**: the restore would write the
+  damaged `before` back and step 6 would always refuse it) and **Stop** when
   `canStopDamaged(raw, now, zone)` is true: `running === 1`, kind `sleep` or
   `feed`, the simulated stop (end = now, close an open segment) passes
   `validateEntry` in import mode. Stop calls `stopTimer`; a refusal shows
-  "Couldn't stop this timer. You can delete it."
+  "Couldn't stop this timer. You can delete it." A successful Stop shows
+  "Timer stopped" with no Undo; neither action passes its result to `offerUndo`.
+  The tombstone of a damaged record has no restore path in the UI.
 
 ### 5.6 Who logged it [F-09]
 
@@ -339,14 +361,15 @@ Target: the timeline is ready in < 300 ms on the iPhone; CI check < 1.5 s with
 
 | Risk | Mitigation |
 | --- | --- |
-| Undo writes over a change made elsewhere (other tab, import, Phase 2 sync) | token identity + `localSeq` check (ADR 0028); `forgetUndo` on import; Phase 2 must also refuse when `rev` changed or the entry was pulled (`applyRemote` should call `forgetUndo` for that id) |
+| Undo writes over a change made elsewhere (other tab, import, Phase 2 sync) | token identity + `localSeq` check (ADR 0028); `forgetUndo` on import; Phase 2 must also refuse when `rev` changed. `applyRemote` MUST call `forgetUndo`: it does not bump `localSeq`, so the stale check cannot catch a sync pull |
 | The toast's Undo undoes a different action than it names | token-bound `undoLast(token)`; mismatch is refused |
 | A two-call edit undone only halfway | `joinUndo` |
 | Damaged record hidden by the day query | §3.2 rule C; F-11.15–F-11.18 tests |
 | Damaged text renders as markup | text nodes in `<bdi>` only; Playwright F-11.27 with `<img onerror>` text |
 | Unindexed-start scan on a year of data | runs only when counts differ; only for today |
 | `toEqual` tests on `WriteResult.undo` | unchanged shape; no test should break |
-| Delete without confirm is tapped by mistake | 8 s Undo; restore is exact (D-05 tombstone) |
+| Delete tapped by mistake | finished entries: 8 s Undo, restore is exact (D-05 tombstone); running timers: confirm. Once the toast is gone or replaced there is no restore path in the UI |
+| Many damaged records make the day read slow or the list long | `DAMAGED_CAP = 20` with "and more" (§3.2 C) |
 | Edit screen returning to timeline vs Home changes existing e2e expectations | only when `previous()` is the timeline; toast-Edit flows still go Home |
 | Ambiguous-hour rule wrong on unusual zones | unit cases for New York, London, Lord Howe (30 min change) |
 
@@ -379,7 +402,9 @@ Unit (Vitest) unless marked **P** (Playwright, mobile viewport). Names start wit
 | F-11.24 **P** | 11,000 seeded entries: `#/timeline/<day>` ready (bt:screen-ready) in < 1.5 s |
 | F-11.25 **P** | ‹ › navigation changes the URL and rows; › disabled on today; Back returns |
 | F-11.26 **P** | tap a diaper row → edit → Save → back on the same timeline day with the change |
-| F-11.27 **P** | damaged record with comment `<img src=x onerror=…>` shows the literal text in a `<bdi>`, no `img` element; Delete removes the row and Undo brings it back |
+| F-11.27 **P** | damaged record with comment `<img src=x onerror=…>` shows the literal text in a `<bdi>`, no `img` element; Delete removes the row; the toast has no Undo button |
+| F-11.29 | damaged Delete and damaged Stop toasts carry no Undo (offerUndo not called) |
+| F-11.30 | 25 damaged records: 20 listed, `moreDamaged` true, "and more" text; after deleting 20 the rest show |
 | F-11.28 **P** | damaged running sleep → Stop offered when stoppable; after Stop the row is a normal sleep |
 
 ### D-11 home-zone days (continues D-11.6)
@@ -404,8 +429,9 @@ Unit (Vitest) unless marked **P** (Playwright, mobile viewport). Names start wit
 | F-09.5 | empty-string or non-string stored name falls back as F-09.4 |
 | F-09.6 | setParentName(id, null) clears; getParentName then null; the record is soft (still stored, dirty = 1) |
 | F-09.7 | the name field uses the place-name rules (length, no-visible, not-normalized) |
-| F-09.8 **P** | entries from two device ids (seeded) with names "Sam" and "Alex" each show the right parent; an unnamed third shows "Other phone" (V&V F-09) |
+| F-09.8 **P** | entries from two device ids (seeded) with names "Parent A" and "Parent B" each show the right parent; an unnamed third shows "Other phone" (V&V F-09) |
 | F-09.9 **P** | Settings → set "This phone's name" → timeline rows of this phone show it |
+| F-09.10 | set a name, clear it (null), export, check no unreadable record, import the export again: name stays cleared (D-05, D-09); `validateSharedSetting` accepts null for `parentName:*` and still rejects non-string, non-null |
 
 ### F-07 edit and delete (continues F-07.13)
 
@@ -415,7 +441,8 @@ Unit (Vitest) unless marked **P** (Playwright, mobile viewport). Names start wit
 | F-07.15 | softDelete of a damaged record works (no validation on delete) |
 | F-07.16 | stopTimer/switchSide on a running record with null details → ConflictError or ValidationError, never TypeError |
 | F-07.17 **P** | Delete on the edit screen of a diaper, bottle, sleep and solids: row leaves the timeline, toast "… deleted" with Undo |
-| F-07.18 **P** | Delete on a running sleep screen: timer card leaves Home, Undo brings the running timer back |
+| F-07.18 **P** | Delete on a running sleep screen: "Delete this running timer?" appears; Cancel keeps it; confirm removes the card from Home, Undo brings it back. Finished entries delete with no confirm. Under `CONFIRM_DELETE = 'all'` every delete confirms |
+| F-07.19 | latestBottle with a damaged feed (details null) newer than a good bottle: returns the good bottle, no TypeError |
 
 ### N-09 undo (N-09.1–N-09.5 as in data-model §11; continues)
 
@@ -452,4 +479,6 @@ budget needs 12).
   is left out to keep #11 small; a stopped breast feed can be deleted and
   re-logged as a Past feed. Separate issue? This is a scope reading of F-07, not
   a requirement change.
-- **Q3.** Delete with no confirm dialog (Undo instead): confirm.
+- **Q3.** Delete: finished entries at once with Undo, running timers with a
+  confirm. Does the PO want a confirm on all deletes? It is one switch
+  (`CONFIRM_DELETE`), so the PM can change it without redesign.

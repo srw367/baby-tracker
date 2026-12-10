@@ -56,12 +56,21 @@ Delete option (ii): one tap fewer (N-03 spirit), the same safety as a dialog
 because a soft delete (D-05) is restored exactly, and it matches the quick-log
 toasts (ADR 0020).
 
+Plainly: a tombstone has no restore path in the UI once its toast is gone or
+replaced by a newer toast. Because a running timer is costly to lose, deleting
+a running timer asks "Delete this running timer?" first; finished entries
+delete at once with the 8 s Undo. The confirm is one switch
+(`CONFIRM_DELETE: 'running' | 'all' | 'none'`, default `'running'`); if the PO
+wants a confirm on all deletes the PM sets `'all'`. Deleting or stopping a
+damaged record offers no Undo (its restore would always be refused).
+`undoLast` takes a required token in the UI-facing API.
+
 ## Consequences
 
 - `UndoToken`'s public shape is unchanged; the slot keeps `afterSeq` privately.
 - An Undo whose toast is still visible can be refused after an autosave; the
   text says why. This is preferred over undoing the wrong thing.
-- Phase 2: the sync pull (`applyRemote`) must call `forgetUndo()` (or refuse
-  by `rev`) for any entry it writes; undo of a synced delete stays a Phase 2
+- Phase 2: the sync pull (`applyRemote`) MUST call `forgetUndo()`; it does not
+  bump `localSeq`, so the stale check cannot catch it (also refuse by `rev`); undo of a synced delete stays a Phase 2
   design item (data-model Q9).
 - If Delete-by-mistake proves common in the 3-day trial, add (iii) later.
