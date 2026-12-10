@@ -73,6 +73,10 @@ task list; this file is the running status and the usage budget.
 | 2026-12-10 ~14:50 | 6% (resets 19:10) | 70% | — | Window reset; #40 re-reviews (verifier Sonnet/medium, security Opus/medium) started 14:38; security PASS; #12 sw-engineer (Sonnet/high, wt-12, unit only) started |
 | 2026-12-10 ~15:15 | 24% (resets 19:10) | 73% | — | #40: F-19.16 test fix 3311641, CI x3 green; PR #45 CI on merge commit. #12 built (9c3b6dd, test-data fixes 9ef3771); WebKit installed locally |
 | 2026-12-10 ~15:40 | 44% (resets 19:10) | 77% | — | #45 merged (#40 closed). #12 reviews: security PASS, verifier FAIL on one flaky test; fixed in 0b88a75 (2245 unit, 375/375 e2e). Sev 3s → #46 |
+| 2026-12-10 ~15:55 | 48% (resets 19:10) | 77% | — | #12 merged (#47) and deployed; #33 test-engineer started |
+| 2026-12-10 ~16:45 | 58% (resets 19:10) | 79% | — | #33 built, reviews done, fixes 0aaba1c; PO rebooting PC |
+| 2026-12-10 ~16:55 | 69% (resets 19:10) | 80% | — | At PO reboot; #33 delta verifier next |
+| 2026-12-10 ~17:10 | 70% (resets 19:10) | 81% | — | After reboot; #33 delta verifier (Sonnet/medium) PASS; PR opened |
 
 ## Status
 
