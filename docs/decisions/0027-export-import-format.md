@@ -1,6 +1,7 @@
 # 0027. Export and import: one JSON backup file, a clock-free merge rule, CSV for reading only
 
-- Date: 2026-12-10
+- Date: 2026-12-10 (revised the same day after the #12 security design
+  review, PM decision 143)
 - Status: proposed
 - Requirements: D-09, D-04, D-05, D-10, D-11, N-07, N-10, P-09
 
@@ -16,13 +17,15 @@ taken on the phone passes this importer's dry run (decision 120,
   decision 9); every record carries `schemaVersion`; an app must refuse data
   newer than itself (§7.1, #38).
 - D-04 orders edits by a server revision, never by phone clocks. In Phase 1
-  there is no server: `rev` is `null` everywhere.
+  there is no server: `rev` is `null` everywhere, and a `rev` in a file can
+  only be stale or crafted.
 - D-05: deletes are tombstones that must not reappear.
 - `openDb` seeds the Home place and the home zone on a fresh phone, so a
   "wiped" phone is not empty when a backup is restored.
-- Security reviews (decisions 32, 79, 94, 122): rebuild records through the
-  repository's rules, refuse rather than clean user text, neutralise CSV
-  formulas, all or nothing, a dry run first, no file text in the UI.
+- Security reviews (decisions 32, 79, 94, 122, 143): rebuild records through
+  the repository's rules, refuse rather than clean user text, neutralise CSV
+  formulas, all or nothing, a dry run first, no file text in the UI, fixed
+  time bounds, no `rev` from files, deletions confirmed.
 - iOS: a home-screen web app saves files through the share sheet or a
   download; the parents must keep backups under On My iPhone (P-09).
 
@@ -62,25 +65,35 @@ Detailed design: `docs/design/export-import.md`.
    backup silently undoes later edits.
 3. Last `updatedAt` wins. Forbidden by D-04 (phone clocks).
 4. Clock-free rules in order: identical → unchanged; local unreadable → take
-   the file's; a tombstone on either side wins (D-05); an untouched seed
-   (Home, home zone at `localSeq 1`, `rev null`) takes the file's; a higher
-   server `rev` wins when the local copy has no unsynced change (D-04, Phase 2
-   only); otherwise keep this phone's copy.
+   the file's copy (kept deleted if the damaged local record was deleted); a
+   tombstone on either side wins (D-05); an untouched seed (Home, home zone
+   at `localSeq 1`, `rev null`) takes the file's; otherwise keep this phone's
+   copy. `rev` plays no part; every imported record is stored with
+   `rev = null`. (A first draft also let a higher `rev` win over a clean
+   local copy; the security review showed a crafted `rev` could then block
+   `restore()` and mislead Phase 2, so that rule moves to the Phase 2 sync
+   design.)
 
 ### D. Applying the import
 
 1. Record by record, keeping what succeeded. Leaves half-imported data.
 2. Validate the whole file first (dry run with a summary, nothing written),
-   then one transaction that re-plans and writes all or nothing.
+   then one transaction that re-plans and writes all or nothing. Deletions
+   get a warning block and a second confirmation; changes to a running timer
+   are refused.
 
 ### E. CSV scope
 
-1. Export only: one file, one row per entry including tombstones, home-zone
-   and UTC times, stored codes, every cell quoted and formula-neutralised.
-2. Also import CSV. Not required by D-09; CSV loses types and nesting (breast
+1. Export only: one file, one row per live entry, home-zone and UTC times,
+   stored codes, every cell quoted and formula-neutralised. Tombstones,
+   places, settings, `rev` and `schemaVersion` stay in the JSON only.
+2. As 1 but with tombstones (a `deleted` column). A more literal copy, but
+   a reading copy that may be shared or opened in other apps would then carry
+   entries the parents deleted, possibly on purpose (privacy).
+3. Also import CSV. Not required by D-09; CSV loses types and nesting (breast
    segments), so a CSV import would need its own parser, rules and tests for
    no gain over JSON.
-3. Several CSV files (entries, segments, places, settings). More complete for
+4. Several CSV files (entries, segments, places, settings). More complete for
    a spreadsheet, but harder to share and read; JSON already holds
    everything.
 
@@ -99,21 +112,24 @@ A1, B3, C4, D2, E1, F2.
 - A1: no second version number; a change to the envelope bumps
   `SCHEMA_VERSION`. Unknown envelope keys are ignored, unknown record keys
   dropped (decision 32). The newer-version check runs before any record is
-  read; each record is migrated from its own `schemaVersion`.
+  read; each record is migrated from its own `schemaVersion`. Times are
+  bounded by fixed constants (2020 to 2100) in every validation mode, and an
+  import with a time more than a day ahead of the phone is refused.
 - B3: the backup is always complete; damaged data is kept for a later fix
   but can never be written into a store by an import.
-- C4: it is the only option that is consistent with D-04 and D-05, makes
-  "export, wipe, import" identical (vv-plan D-09), lets a good backup repair
-  a damaged record, and never loses a parent's later edit. In Phase 1 it
-  reduces to: new ids are added, deletions propagate, seeds and unreadable
-  local records take the file's copy, and everything else stays as it is on
-  the phone.
+- C4: it is the only option consistent with D-04 (no clocks, no server
+  revision in Phase 1) and D-05, that makes "export, wipe, import" identical
+  (vv-plan D-09), lets a good backup repair a damaged record, and never loses
+  a parent's later edit. In Phase 1 it reduces to: new ids are added,
+  deletions propagate (after a second confirmation), seeds and unreadable
+  local records take the file's copy, everything else stays as it is.
 - D2: the dry run is also the backup check of decision 120.
-- E1: the CSV is for reading in a spreadsheet; JSON is the backup. Including
-  tombstones (with a `deleted` column) keeps it a faithful list of entries;
-  `solids.md` §8.2 had left this to #12.
+- E1: the CSV is for reading in a spreadsheet; JSON is the backup and keeps
+  tombstones (D-05). PM default on privacy grounds (decision 143), open for
+  the PO.
 - F2: steers the file to On My iPhone; the app cannot hide other share
-  targets, so the screen says which to choose.
+  targets, so the screen says which to choose, and the download fallback
+  warns that it may save to iCloud Drive.
 
 ## Consequences
 
@@ -121,20 +137,22 @@ A1, B3, C4, D2, E1, F2.
   validate, plan) used by the dry run, the export self-check, the import and,
   in Phase 2, mirrored by the Pi's import of Phase 1 data.
 - Easier: the repository and the importer share one rebuild module
-  (`src/domain/rebuild.ts`), so a user write and an imported record obey the
-  same rules.
+  (`src/domain/rebuild.ts`, own-property reads at every level), so a user
+  write and an imported record obey the same rules.
 - Harder: an import never overwrites a differing local entry in Phase 1. If
-  the parents ever want "make the phone exactly like this file" (for example
-  after a bad edit spree), that is a new feature ("replace" mode) and needs
-  its own decision; it would still not hard-delete (D-05).
-- Two places with the same name can exist after an import (ids differ);
-  the parents can remove one in Settings.
-- `data-model-and-storage.md` §7.1 rule 6 and test D-09.3 change from "skip
-  existing ids" to this rule.
+  the parents ever want "make the phone exactly like this file", that is a
+  new feature ("replace" mode) and needs its own decision; it would still not
+  hard-delete (D-05).
+- An import cannot move server revisions between phones; Phase 2 decides
+  whether a phone import may ever keep a file's `rev`.
+- Two places with the same name can exist after an import (ids differ); the
+  parents can remove one in Settings.
+- `data-model-and-storage.md` changes: §5.1 gains `LATEST_TIME_MS` and the
+  safe-integer `rev` rule; §7 adds the rule that migration steps are total
+  functions; §7.1 rule 6 and test D-09.3 change from "skip existing ids" to
+  this rule.
 - `setParentName` must normalise like place names so every stored value
   passes the import rule.
-- Revisit in Phase 2: whether imported records that carry a `rev` are stored
-  with `dirty = 0`, and how the Pi's import endpoint reports conflicts.
 - Open with the PO (design §12): phone wins over file for differing entries;
-  CSV without places/settings and without converted amounts; iCloud Backup
-  of On My iPhone files.
+  CSV with live entries only, no `rev`/`schema_version`, amounts as entered;
+  iCloud Backup with Advanced Data Protection.
