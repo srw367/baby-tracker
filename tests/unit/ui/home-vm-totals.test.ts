@@ -1,0 +1,73 @@
+// #10 / #23 Home view model: time since last, today's totals and the home-zone day (F-05, S-13, D-11).
+//
+// DESIGN CALL (the design gives summarizeDay and timeSinceLast, not buildHomeVm's input): buildHomeVm takes
+//   { now, homeZone, unit, running, dayEntries, latest: { feed?, sleep?, diaper? } }
+// and returns { dayKey, quick, timers, since: { feed, sleep, diaper }, totals }.
+//   homeZone replaces the old `zone` key (the Home screen reads it from settings.getHomeZone, not the phone: #23).
+//   dayEntries = listByDay(dayKey) for that home day; latest = latestByKind per kind.
+//   since.<kind> = timeSinceLast(latest.<kind>, now); totals = summarizeDay(dayEntries, dayBounds(dayKey, homeZone), now, unit).
+// Run under another host zone with: npm run test:tz -- Asia/Kolkata tests/unit/ui/home-vm-totals.test.ts
+import { describe, expect, test } from 'vitest';
+import { buildHomeVm } from '../../../src/ui/view/home-vm';
+import { buildBottle, buildDiaper, buildSleep, HOUR, MIN, NOW, NY, S0 } from '../../fixtures/builders';
+
+const at = (iso: string): number => Date.parse(iso);
+const input = (over: Record<string, unknown> = {}) => ({ now: NOW, homeZone: NY, unit: 'us' as const, running: [], dayEntries: [], latest: {}, ...over });
+
+describe('F-05.6 time since last on the home view model', () => {
+  test('F-05.6 nothing logged yet: each of feed, sleep and diaper is null', () => {
+    expect(buildHomeVm(input() as never).since).toEqual({ feed: null, sleep: null, diaper: null });
+  });
+  test('F-05.6 fixture: bottle 9:00 PM, diaper 9:50 PM, sleep ended 9:00 PM, now 10:00 PM gives 60, 10 and 60 min', () => {
+    const vm = buildHomeVm(input({ latest: { feed: buildBottle({ start: S0 }), diaper: buildDiaper({ start: NOW - 10 * MIN }), sleep: buildSleep() } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'ago', since: S0, ms: HOUR });
+    expect(vm.since.diaper).toEqual({ state: 'ago', since: NOW - 10 * MIN, ms: 10 * MIN });
+    expect(vm.since.sleep).toEqual({ state: 'ago', since: S0, ms: HOUR });
+  });
+  test('F-05.6 a running sleep is state running', () => {
+    const running = { ...buildSleep(), end: null, endZone: null, running: 1 as const };
+    expect(buildHomeVm(input({ running: [running], latest: { sleep: running } }) as never).since.sleep).toMatchObject({ state: 'running', since: running.start });
+  });
+});
+
+describe('S-13.6 today totals on the home view model', () => {
+  test('S-13.6 totals are summarizeDay of the home day: one 4 oz bottle, one wet diaper, a 2 h nap', () => {
+    const entries = [buildBottle({ start: at('2027-01-15T14:00:00Z') }), buildDiaper({ id: '22222222-2222-4222-8222-222222222222', start: at('2027-01-15T15:00:00Z') }), buildSleep({ id: '33333333-3333-4333-8333-333333333333', start: at('2027-01-15T16:00:00Z'), end: at('2027-01-15T18:00:00Z') })];
+    const t = buildHomeVm(input({ dayEntries: entries }) as never).totals;
+    expect(t.feedCount).toBe(1);
+    expect(t.bottleVolume).toEqual({ value: 4, unit: 'oz' });
+    expect(t.diapers).toEqual({ total: 1, wet: 1, dirty: 0 });
+    expect(t.sleepMs).toBe(2 * HOUR);
+  });
+  test('S-13.6 the unit follows the setting: 4 oz shows as 118.29 ml in metric', () => {
+    expect(buildHomeVm(input({ unit: 'metric', dayEntries: [buildBottle({ start: at('2027-01-15T14:00:00Z') })] }) as never).totals.bottleVolume).toEqual({ value: 118.29, unit: 'ml' });
+  });
+  test('S-13.6 empty day: zero totals', () => {
+    const t = buildHomeVm(input() as never).totals;
+    expect(t.feedCount).toBe(0);
+    expect(t.diapers.total).toBe(0);
+    expect(t.sleepMs).toBe(0);
+  });
+  test('S-13.6 a running sleep in the totals counts up to now: started 01:00Z, now 03:00Z = 2 h', () => {
+    const running = { ...buildSleep(), start: NOW - 2 * HOUR, end: null, endZone: null, running: 1 as const };
+    expect(buildHomeVm(input({ running: [running], dayEntries: [running] }) as never).totals.sleepMs).toBe(2 * HOUR);
+  });
+});
+
+describe('D-11.5 / #23 today is the home-zone day, not the phone day', () => {
+  // 2027-01-16T04:30Z = 23:30 EST on 15 Jan in New York; = 10:00 on 16 Jan in Kolkata (host in test:tz) and 13:30 in Tokyo.
+  const LATE = at('2027-01-16T04:30:00Z');
+  test('D-11.5 at 23:30 Eastern, today is 2027-01-15 whatever the host zone (run under npm run test:tz Asia/Kolkata)', () => {
+    expect(buildHomeVm(input({ now: LATE }) as never).dayKey).toBe('2027-01-15');
+  });
+  test('D-11.5 the totals use the Eastern day at 23:30: a diaper at 01:00Z on the 16th (20:00 EST on the 15th) counts; one at 04:00Z on the 15th (23:00 EST on the 14th) does not', () => {
+    const entries = [buildDiaper({ start: at('2027-01-16T01:00:00Z') }), buildDiaper({ id: '22222222-2222-4222-8222-222222222222', start: at('2027-01-15T04:00:00Z') })];
+    expect(buildHomeVm(input({ now: LATE, dayEntries: entries }) as never).totals.diapers.total).toBe(1);
+  });
+  test('D-11.5 the vm follows the home zone it is given: the same instant is 2027-01-16 in Kolkata', () => {
+    expect(buildHomeVm(input({ now: LATE, homeZone: 'Asia/Kolkata' }) as never).dayKey).toBe('2027-01-16');
+  });
+  test('D-11.5 at 00:30 Eastern (05:30Z on the 16th) a new day has begun: 2027-01-16', () => {
+    expect(buildHomeVm(input({ now: at('2027-01-16T05:30:00Z') }) as never).dayKey).toBe('2027-01-16');
+  });
+});
