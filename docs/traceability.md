@@ -1986,7 +1986,6 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | N-07 | 1 | `tests/unit/db/migration-rollback.test.ts` | N-07.8 a second attempt with the failure still in place fails the same way and changes nothing | passing |
 | N-07 | 1 | `tests/unit/db/migration-rollback.test.ts` | N-07.8 once the cause is gone the same data upgrades: v1 records come out as v2, nothing lost | passing |
 | N-07 | 1 | not written | N-07.11 WebKit raw reads and 5,000-record upgrade time | not written (needs the real-device pass) |
-| S-13 | 1 | not written | S-13.5 `summarizeDay` ignores solids: no `summarizeDay` exists yet (home totals not built) | not written (needs S-13 totals) |
 
 Existing tests changed for #33 (solids.md 14, now expect schema version 2 or the new kind; fixed up with #33 as the code landed): `tests/unit/domain/validate.test.ts` (unknown kind is `medicine`), `tests/unit/ui/home-vm.test.ts` (quick list gains `solids`), `tests/unit/ui/boot-error.test.ts` (`db-upgrade-failed`), `tests/unit/db/version-guard.test.ts` (N-07.9: the newer database is native 30), `tests/unit/io/merge.test.ts`, `tests/unit/repo/clean-details-parity.test.ts`, `tests/unit/domain/text-24.test.ts`, `tests/integration/{feed,hardening,pwa-shell,sleep,support,import,export}` (seeds and expectations at version 2).
 
@@ -2014,3 +2013,72 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the detail lines count solids entries in the JSON and the CSV (live only in the CSV) | passing |
 | D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.40 the self-check still refuses a file whose counts differ: a record the importer rejects is not offered, with a reason code | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.40 a phone with a solids entry next to a diaper and a nap: Export backup (JSON) is offered with all 3 entries, and the file passes the import check (#51) | passing |
+
+#10 / #23 home totals (F-05, S-13, D-11, F-13.2), tests written before code. The old S-13.5 'not written' row is replaced by the S-13.5 rows below; the F-13.2 rows are the reserved 'summarizeDay sums' case. `tests/unit/ui/home-vm.test.ts` now passes `homeZone` instead of `zone` (buildHomeVm input change, see the header of `home-vm-totals.test.ts`).
+
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.0 the fixture day is 24 h from 05:00Z to 05:00Z | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.1 no entries: every field is zero, the volume is in the user unit | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a nap inside the day counts in full: 10:00-11:30 EST = 90 min, all nap | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a night that began the evening before is clipped at midnight: 21:00 (14th) to 06:00 EST counts 00:00-06:00 = 360 min | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a night that ends after the day is clipped at the next midnight: 21:00 EST to 05:00 EST counts 21:00-24:00 = 180 min | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 the same night counts its other part on the next day: 02:00Z-10:00Z is 05:00Z-10:00Z = 300 min on the 16th | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a running sleep counts up to now: started 01:00Z, now 03:00Z = 120 min (night) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a running sleep grows with now: the same entry at now + 30 min counts 150 min | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a running sleep that began on the previous day, viewed at 03:00Z on the 16th, counts from 05:00Z on the 15th | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a sleep wholly outside the day adds nothing | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 a sleep that ends exactly at the day start adds nothing (half-open day) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.2 nap and night add up: 90 nap + 360 night (clipped) + 180 night (clipped) = 630 min, split 90 / 540 | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 feedCount counts bottles and breast feeds that START in the day: 3 feeds | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 a breast feed with two side segments is ONE feed | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 a bottle at 05:00Z exactly is in the day; one at 05:00Z the next day is not (half-open) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 a feed that started the evening before is not counted on this day (start 04:59:59.999Z) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 breastMs: left 12 min, right 10 min for the design 2.4.1 feed (9:00-9:12 left, 9:15-9:25 right) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 breastMs: an open right segment counts up to now: left 12 min, right from 02:15Z to 03:00Z = 45 min | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 breastMs clips each segment to the day: left 04:50Z-05:10Z on the 15th gives 10 min; the feed itself is not counted (it started on the 14th) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.3 a bottle does not add to breastMs | passing |
+| F-13 | 1 | `tests/unit/domain/summary.test.ts` | F-13.2 US: 4 oz + 5 oz = 9 oz | passing |
+| F-13 | 1 | `tests/unit/domain/summary.test.ts` | F-13.2 metric: 120 ml + 150 ml = 270 ml | passing |
+| F-13 | 1 | `tests/unit/domain/summary.test.ts` | F-13.2 US with mixed units: 4 oz + 120 ml (= 4.06 oz; 120 / 29.5735 = 4.0576) = 8.06 oz | passing |
+| F-13 | 1 | `tests/unit/domain/summary.test.ts` | F-13.2 metric with mixed units: 4 oz (= 118.29 ml; 4 x 29.5735 = 118.2941) + 120 ml = 238.29 ml | passing |
+| F-13 | 1 | `tests/unit/domain/summary.test.ts` | F-13.2 the sum is a clean 2-decimal number (0.1 oz + 0.2 oz is 0.3, not 0.30000000000000004) | passing |
+| F-13 | 1 | `tests/unit/domain/summary.test.ts` | F-13.2 only bottles that start in the day count: a bottle at 04:00Z on the 15th (the 14th, 23:00 EST) is left out | passing |
+| F-13 | 1 | `tests/unit/domain/summary.test.ts` | F-13.2 breast feeds add no volume | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.4 wet, wet, dirty, both: total 4, wet 3, dirty 2 (both counts in wet and dirty) | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.4 one both diaper: total 1, wet 1, dirty 1 | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.4 midnight edges: 05:00Z on the 15th is in, 04:59:59.999Z is out, 05:00Z on the 16th is out | passing |
+| D-05 | 1 | `tests/unit/domain/summary.test.ts` | D-05.2 a deleted diaper, bottle, nap and breast feed add nothing to any field | passing |
+| D-05 | 1 | `tests/unit/domain/summary.test.ts` | D-05.2 a deleted running sleep does not count | passing |
+| D-05 | 1 | `tests/unit/domain/summary.test.ts` | D-05.2 a deleted entry beside a live one: only the live one counts | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 adding solids with a volume amount in oz and one in ml changes no field | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a solids entry with a scale amount: feedCount stays 1 and bottleVolume stays 4 oz | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a day with only solids is an empty day | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 spring forward, NY 14 Mar 2027 is 23 h [05:00Z, 04:00Z next day): a night from 19:00 EST (00:00Z) to 08:00 EDT (12:00Z) counts 05:00Z-12:00Z = 420 min, not 8 h of wall clock | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back, NY 7 Nov 2027 is 25 h [04:00Z, 05:00Z next day): a night 04:00Z-12:00Z (00:00 EDT to 07:00 EST) counts 8 h of real time | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back: a running sleep since 22:00Z on the 6th, now 04:00Z on the 8th, counts the whole 25 h day minus the last hour = 24 h | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back: diapers at 05:30Z and 06:30Z are both 1:30 AM on the wall clock (EDT then EST) and both count, 2 diapers | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 no entry of the kind: null | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 bottle: since its start, 9:00 PM to 10:00 PM = 60 min | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 a stopped breast feed measures from the START of its first segment (9:00 PM), not from its end (9:25 PM) | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 a running breast feed is running since its start; a side switch does not move it | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 diaper: since its start, 9:50 PM to 10:00 PM = 10 min | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 a stopped sleep measures from its END (time awake): 7-9 PM sleep, now 10 PM = 60 min | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 a running sleep is running since its start | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 the value grows with now: the same diaper 25 h later is 90,000,000 ms ago | passing |
+| F-05 | 1 | `tests/unit/domain/summary.test.ts` | F-05.5 DST: an 11:00 PM EST diaper (04:00Z on 14 Mar 2027) and now 08:00 EDT (12:00Z) are 8 h of real time apart, not 9 h | passing |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.6 nothing logged yet: each of feed, sleep and diaper is null | passing |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.6 fixture: bottle 9:00 PM, diaper 9:50 PM, sleep ended 9:00 PM, now 10:00 PM gives 60, 10 and 60 min | passing |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.6 a running sleep is state running | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 totals are summarizeDay of the home day: one 4 oz bottle, one wet diaper, a 2 h nap | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 the unit follows the setting: 4 oz shows as 118.29 ml in metric | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 empty day: zero totals | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.6 a running sleep in the totals counts up to now: started 01:00Z, now 03:00Z = 2 h | passing |
+| D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 at 23:30 Eastern, today is 2027-01-15 whatever the host zone (run under npm run test:tz Asia/Kolkata) | passing |
+| D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 the totals use the Eastern day at 23:30: a diaper at 01:00Z on the 16th (20:00 EST on the 15th) counts; one at 04:00Z on the 15th (23:00 EST on the 14th) does not | passing |
+| D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 the vm follows the home zone it is given: the same instant is 2027-01-16 in Kolkata | passing |
+| D-11 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | D-11.5 at 00:30 Eastern (05:30Z on the 16th) a new day has begun: 2027-01-16 | passing |
+| F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.7 fixture: bottle 65 min ago, diaper 10 min ago, sleep ended 30 min ago show 1 h 5 min, 10 min and 30 min | passing |
+| F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.8 nothing logged: each time-since card says None yet; a running sleep says Running, not a time ago | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.7 logging a diaper, a bottle and a nap updates the cards at once, without a reload, and they match the stored day | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz = 7 oz; the diaper card does not change | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.9 the time-outside card is absent in Phase 1; the four other cards are shown | passing |
+| D-11 | 1 | `tests/integration/home-totals.spec.ts` | D-11.6 at 23:30 Eastern, today counts the Eastern day: a diaper at 01:00Z on the 16th counts, one at 04:00Z on the 15th (Eastern 14th) does not | passing |
