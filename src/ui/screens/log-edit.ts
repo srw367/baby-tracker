@@ -334,7 +334,6 @@ export const logEdit: Screen = (root, ctx, route) => {
           const newEnd = part.endChanged?.();
           if (newEnd !== undefined) {
             patch.end = newEnd;
-            patch.endZone = ctx.zone();
           }
           const loc = await resolveLocation(state.location.choice, ctx.settings);
           if (loc.placeId !== e.location.placeId || loc.name !== e.location.name) patch.location = loc;

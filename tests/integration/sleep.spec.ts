@@ -1548,10 +1548,11 @@ test('F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone s
   await page.locator('main li', { hasText: 'Nap' }).click();
   await expect(page.getByText('Edit sleep')).toBeVisible();
   await expect(picker(page, 'End')).toHaveValue('2027-01-16T11:30');
+  const zoneBefore = (await sleeps(page))[0]!.endZone;
   await picker(page, 'End').fill('2027-01-16T11:00');
   await saveBtn(page).click();
   const [e] = await sleeps(page);
-  expect(e).toMatchObject({ start: NAP_START, end: NAP_END - 30 * MIN, endZone: NY, running: 0 });
+  expect(e).toMatchObject({ start: NAP_START, end: NAP_END - 30 * MIN, endZone: zoneBefore, running: 0 });
   await expect(page.locator('main li', { hasText: 'Nap' })).toContainText('11:00 AM');
   await expect(page.locator('main li', { hasText: 'Nap' })).toContainText("1h 0m");
   await expect(page.locator('main li', { hasText: 'Nap' })).not.toContainText('11:30 AM');
