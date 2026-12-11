@@ -1534,3 +1534,51 @@ test.describe('N-01.4 dark mode scan of the sleep screens', () => {
     await scan(page);
   });
 });
+
+// #64: the edit form of a stopped sleep has an End control (same component as Past sleep); a running sleep has none.
+const NAP_START = Date.parse('2027-01-16T15:00:00Z'); // 10:00 AM EST
+const NAP_END = Date.parse('2027-01-16T16:30:00Z'); // 11:30 AM EST
+const NOW_64 = Date.parse('2027-01-16T20:00:00Z');
+
+test('F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone set; the Timeline row shows the new range and duration; Undo restores the old end', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW_64);
+  await open(page, baseURL);
+  await seedSleep(page, { id: EDIT_ID, start: NAP_START, end: NAP_END, type: 'nap' });
+  await goTo(page, '#/timeline');
+  await page.locator('main li', { hasText: 'Nap' }).click();
+  await expect(page.getByText('Edit sleep')).toBeVisible();
+  await expect(picker(page, 'End')).toHaveValue('2027-01-16T11:30');
+  const zoneBefore = (await sleeps(page))[0]!.endZone;
+  await picker(page, 'End').fill('2027-01-16T11:00');
+  await saveBtn(page).click();
+  const [e] = await sleeps(page);
+  expect(e).toMatchObject({ start: NAP_START, end: NAP_END - 30 * MIN, endZone: zoneBefore, running: 0 });
+  await expect(page.locator('main li', { hasText: 'Nap' })).toContainText('11:00 AM');
+  await expect(page.locator('main li', { hasText: 'Nap' })).toContainText("1h 0m");
+  await expect(page.locator('main li', { hasText: 'Nap' })).not.toContainText('11:30 AM');
+  await undoBtn(page).click();
+  await expect.poll(async () => (await sleeps(page))[0]!.end).toBe(NAP_END);
+  expect((await sleeps(page))[0]!.start).toBe(NAP_START);
+});
+
+test('F-07.19 Edit sleep End equal to or before Start shows "The end is before the start." and saves nothing', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW_64);
+  await open(page, baseURL);
+  await seedSleep(page, { id: EDIT_ID, start: NAP_START, end: NAP_END, type: 'nap' });
+  await goTo(page, `#/log/sleep/${EDIT_ID}`);
+  for (const v of ['2027-01-16T10:00', '2027-01-16T09:30']) {
+    await picker(page, 'End').fill(v); // equal to Start, then before it
+    await saveBtn(page).click();
+    await expect(main(page)).toContainText('The end is before the start.');
+    expect((await sleeps(page))[0]!.end).toBe(NAP_END);
+  }
+});
+
+test('F-07.19 a running sleep edit form has no End control (it is stopped with Stop)', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW_64);
+  await open(page, baseURL);
+  await seedSleep(page, { id: EDIT_ID, start: NAP_START, type: 'nap' });
+  await goTo(page, `#/log/sleep/${EDIT_ID}`);
+  await expect(page.getByRole('button', { name: /^Stop/ }).first()).toBeVisible();
+  await expect(main(page).getByRole('group', { name: 'End', exact: true })).toHaveCount(0);
+});
