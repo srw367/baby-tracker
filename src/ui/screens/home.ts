@@ -55,7 +55,7 @@ export const home: Screen = (root, ctx) => {
   const napsLabel = h('span', {});
   const napsTime = h('span', { class: 'stat-value' });
   const napsRow = h('p', { class: 'naps-row' }, napsLabel, napsTime);
-  const nightCard = h('section', { class: 'card night-card', 'aria-label': 'Last night' }, nightTitle, nightBody, nightEmpty, napsRow);
+  const nightCard = h('section', { class: 'stats-card night-card', 'aria-label': 'Last night' }, nightTitle, nightBody, nightEmpty, napsRow);
   let barKey = '';
 
   const feedsTitle = h('h2', { class: 'card-title' });
@@ -72,12 +72,12 @@ export const home: Screen = (root, ctx) => {
   feedCells.breast.el.append(feedSub.breast);
   feedCells.bottle.el.append(feedSub.bottle);
   feedCells.solids.el.append(feedSub.solids);
-  const feedsCard = h('section', { class: 'card', 'aria-label': 'Feeds' }, feedsTitle, h('div', { class: 'tiles3' }, feedCells.breast.el, feedCells.bottle.el, feedCells.solids.el));
+  const feedsCard = h('section', { class: 'stats-card', 'aria-label': 'Feeds' }, feedsTitle, h('div', { class: 'tiles3' }, feedCells.breast.el, feedCells.bottle.el, feedCells.solids.el));
 
   const diapersTitle = h('h2', { class: 'card-title' });
   const wetPill = h('span', { class: 'pill pill-wet' });
   const dirtyPill = h('span', { class: 'pill pill-dirty' });
-  const diapersCard = h('section', { class: 'card', 'aria-label': 'Diapers' }, diapersTitle, h('div', { class: 'pills' }, wetPill, dirtyPill));
+  const diapersCard = h('section', { class: 'stats-card', 'aria-label': 'Diapers' }, diapersTitle, h('div', { class: 'pills' }, wetPill, dirtyPill));
   root.append(date, timers, nowBox, nightCard, feedsCard, diapersCard, quick);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
