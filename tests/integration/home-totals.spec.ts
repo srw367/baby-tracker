@@ -147,6 +147,14 @@ test('S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps
   await expect(page.getByText('Diapers · 3')).toBeVisible();
   await expect(page.getByText('Wet 2')).toBeVisible();
   await expect(page.getByText('Dirty 2')).toBeVisible();
+  for (const [name, sel] of [['Last night', '.night-bar'], ['Feeds', '.tiles3'], ['Diapers', '.pills']] as [string, string][]) {
+    const card = page.locator('section.stats-card').filter({ has: page.locator(sel) }).first();
+    const head = (await card.locator('.card-title').boundingBox())!;
+    const body = (await card.locator(sel).boundingBox())!;
+    const box = (await card.boundingBox())!;
+    expect(head.y + head.height, name + ' heading above content').toBeLessThanOrEqual(body.y + 0.5);
+    if (sel === '.night-bar') expect(body.width).toBeGreaterThanOrEqual(box.width * 0.8);
+  }
 });
 
 test.describe('N-02.9 dark mode', () => {
