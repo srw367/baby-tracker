@@ -1553,7 +1553,7 @@ test('F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone s
   const [e] = await sleeps(page);
   expect(e).toMatchObject({ start: NAP_START, end: NAP_END - 30 * MIN, endZone: NY, running: 0 });
   await expect(page.locator('main li', { hasText: 'Nap' })).toContainText('11:00 AM');
-  await expect(page.locator('main li', { hasText: 'Nap' })).toContainText(/1 h\b/);
+  await expect(page.locator('main li', { hasText: 'Nap' })).toContainText("1h 0m");
   await expect(page.locator('main li', { hasText: 'Nap' })).not.toContainText('11:30 AM');
   await undoBtn(page).click();
   await expect.poll(async () => (await sleeps(page))[0]!.end).toBe(NAP_END);

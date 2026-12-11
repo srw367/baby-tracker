@@ -3,6 +3,11 @@
 // Times are read and written in the entry's own zone (Q6). A stopped breast feed shows its segments read only.
 import type { DiaperEntry, Entry, FeedEntry, SleepEntry } from '../../domain/types';
 import { sideMs } from '../../domain/time-rules';
+import type { IanaZone, UtcMs } from '../../domain/types';
+import { createTimeField } from '../components/time-field';
+import type { TimeChoice } from '../view/time-vm';
+import type { AppContext } from '../context';
+import { checkSleepEnd } from '../view/sleep-vm';
 import { normalizeComment } from '../../domain/text';
 import type { Issue } from '../../domain/validate';
 import type { EntryPatch, WriteResult } from '../../repo/entries';
@@ -50,6 +55,11 @@ interface Part {
   sleepPatch?(): Partial<{ type: SleepType; rating: Rating | null; settleMinutes: number | null }> | undefined;
   /** Shows a repository issue under the kind's own fields; true when it did. */
   show(issues: Issue[]): void;
+  /** A stopped sleep has an End control (F-07.19): its element, the changed end (undefined = unchanged), a check and cleanup. */
+  endEl?: HTMLElement;
+  endChanged?(): UtcMs | undefined;
+  checkEnd?(start: UtcMs): Issue[];
+  dispose?(): void;
 }
 
 function diaperPart(e: DiaperEntry): Part {
@@ -145,7 +155,14 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }): Part {
   };
 }
 
-function sleepPart(e: SleepEntry): Part {
+function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
+  // End control only for a stopped sleep; running sleeps are stopped with Stop.
+  let endChoice: TimeChoice | undefined = e.end === null ? undefined : { mode: 'at', at: e.end, via: 'picker' };
+  const endField = e.end === null ? undefined : createTimeField(ctx, { label: 'End', zone: e.endZone ?? e.startZone, homeZone, initial: endChoice as TimeChoice, onChange: (c) => (endChoice = c) });
+  const endChanged = (): UtcMs | undefined => {
+    const at = endChoice ? resolveTime(endChoice) : undefined;
+    return at !== undefined && at !== e.end ? at : undefined;
+  };
   let type: SleepType = e.details.type;
   let rating: Rating | null = toRating(e.details.rating);
   const initialRating = rating;
@@ -183,8 +200,21 @@ function sleepPart(e: SleepEntry): Part {
     typeError.hidden = !t;
     settle.showError(m ? issueText(m) : '');
   };
-  const changed = () => type !== e.details.type || rating !== initialRating || settleText.trim() !== initialText;
+  const changed = () => type !== e.details.type || rating !== initialRating || settleText.trim() !== initialText || endChanged() !== undefined;
   return {
+    ...(endField
+      ? {
+          endEl: endField.el,
+          endChanged,
+          checkEnd(start: UtcMs): Issue[] {
+            const at = endChanged();
+            const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
+            endField.showError(issues[0] ? issueText(issues[0]) : '');
+            return issues;
+          },
+          dispose: endField.dispose,
+        }
+      : {}),
     title: 'Edit sleep',
     updated: 'Sleep updated',
     deleted: 'Sleep deleted',
@@ -216,11 +246,11 @@ function sleepPart(e: SleepEntry): Part {
   };
 }
 
-function partFor(e: Entry): Part {
+function partFor(e: Entry, ctx: AppContext, homeZone: IanaZone): Part {
   if (e.kind === 'diaper') return diaperPart(e);
   if (e.kind === 'feed' && e.details.method === 'bottle') return bottlePart(e as FeedEntry & { details: { method: 'bottle' } });
   if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } });
-  if (e.kind === 'sleep') return sleepPart(e);
+  if (e.kind === 'sleep') return sleepPart(e, ctx, homeZone);
   throw new Error('This kind has its own edit screen'); // solids: screens/log-solids.ts
 }
 
@@ -244,9 +274,9 @@ export const logEdit: Screen = (root, ctx, route) => {
     const block = route.name === 'log' ? editBlock(e, route.kind) : 'wrong-kind';
     if (block === 'wrong-kind') return missing('wrong-kind');
     if (block === 'unreadable') return missing('load-error');
-    const part = partFor(e);
     const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
+    const part = partFor(e, ctx, homeZone);
 
     const initial: FormState = {
       time: { mode: 'at', at: e.start, via: 'picker' },
@@ -272,7 +302,7 @@ export const logEdit: Screen = (root, ctx, route) => {
         }
       },
     });
-    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), remove.el, fields.optionalEl);
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(part.endEl ? [part.endEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), remove.el, fields.optionalEl);
     root.append(frame.el);
 
     const showRest = (issues: Issue[]) => {
@@ -291,7 +321,7 @@ export const logEdit: Screen = (root, ctx, route) => {
       void (async () => {
         try {
           const state = fields.state();
-          const issues = [...part.check(), ...checkCommon(state, ctx.now())];
+          const issues = [...part.check(), ...checkCommon(state, ctx.now()), ...(part.checkEnd?.(resolveTime(state.time) ?? e.start) ?? [])];
           if (issues.length > 0) {
             showRest(issues);
             return;
@@ -301,6 +331,11 @@ export const logEdit: Screen = (root, ctx, route) => {
           const details = part.details();
           if (details) patch.details = details;
           if (part.showTime && JSON.stringify(state.time) !== JSON.stringify(initial.time)) patch.start = resolveTime(state.time) ?? ctx.now();
+          const newEnd = part.endChanged?.();
+          if (newEnd !== undefined) {
+            patch.end = newEnd;
+            patch.endZone = ctx.zone();
+          }
           const loc = await resolveLocation(state.location.choice, ctx.settings);
           if (loc.placeId !== e.location.placeId || loc.name !== e.location.name) patch.location = loc;
           const comment = normalizeComment(state.comment);
@@ -337,6 +372,7 @@ export const logEdit: Screen = (root, ctx, route) => {
     });
 
     cleanup = () => {
+      part.dispose?.();
       fields.dispose();
       frame.release();
     };

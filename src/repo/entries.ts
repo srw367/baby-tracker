@@ -64,6 +64,7 @@ export interface NewEntryInput {
 export type EntryPatch = Partial<{
   start: UtcMs;
   end: UtcMs | null; // not for breast feeds (edit segments instead)
+  endZone: IanaZone; // zone of a changed end (default: keep the existing one); only with end
   location: LocationRef;
   comment: string;
   details: DetailsInput; // replaced whole; must match the entry's kind
@@ -378,7 +379,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
         if (!isRec(patch)) fail('patch', 'not-object');
 
-        const allowed = ['start', 'end', 'location', 'comment', 'details'];
+        const allowed = ['start', 'end', 'endZone', 'location', 'comment', 'details'];
         for (const [key, value] of Object.entries(patch)) {
           if (value !== undefined && !allowed.includes(key)) fail(key, 'not-editable');
         }
@@ -432,7 +433,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           if (has('end')) {
             next.end = patch.end;
             // Editing keeps the endpoint's zone; an end added where there was none takes startZone.
-            next.endZone = patch.end === null ? null : (rec.endZone ?? rec.startZone);
+            next.endZone = patch.end === null ? null : (has('endZone') ? patch.endZone : (rec.endZone ?? rec.startZone));
           }
         }
 

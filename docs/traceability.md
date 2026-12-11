@@ -1154,8 +1154,8 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.12 the toast Edit after a stop opens the edit form; Nap to Night, rating 3, settle 10 and a comment save to the same entry; times and zones stay | passing |
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.13 / D-10 a sleep logged in Chicago and ended in New York: the edit form shows its start in its own zone and saves with no data loss | passing |
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.12 a stopped sleep with a dirty edit form + Back asks "Discard this entry?"; Keep editing stays | passing |
-| F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone set; the Timeline row shows the new range and duration; Undo restores the old end (#64) | failing (not built) |
-| F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End equal to or before Start shows "The end is before the start." and saves nothing (#64) | failing (not built) |
+| F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone set; the Timeline row shows the new range and duration; Undo restores the old end (#64) | passing |
+| F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End equal to or before Start shows "The end is before the start." and saves nothing (#64) | passing |
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 a running sleep edit form has no End control (it is stopped with Stop) (#64) | passing (guard; holds before the fix) |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the chooser is stored trimmed on the new sleep | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the running screen is saved when the field loses focus, without a Save button, and the timer keeps running | passing |
