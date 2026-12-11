@@ -1,7 +1,7 @@
 # Build plan
 
 Five phases, each a small pass down and up the V. Real use starts after
-Phase 1, on the iPhone alone. Every one of the 68 requirements is in exactly
+Phase 1, on the iPhone alone. Every one of the 69 requirements is in exactly
 one phase.
 
 | Phase | Delivers | Requirements | Exit criteria |
@@ -11,6 +11,14 @@ one phase.
 | 3. Remaining event types | Pumping, medicine, temperature, outings, growth; custom types; settings; PIN lock (solids moved to Phase 1, decision 113) | F-10, F-12, F-14, F-20, F-21, P-08 | Phase tests pass; each new entry screen demonstrated on both phones |
 | 4. Stats | Charts, 24-hour pattern, week vs last week, home vs away, foods list, growth percentiles | S-01 to S-12, S-14 to S-17 | Stats fixtures match hand calculations; S-08 performance on both phones |
 | 5. Acceptance | 7-day home trial | UN-1 to UN-5 | All acceptance criteria met |
+
+## Phase 1b: medicine and temperature (PO decision 220, 2026-12-11)
+
+Built right after the Phase 1 exit (#14) and before Phase 2 sync, issue #71:
+the medicine and temperature parts of F-10, F-20, F-21 and S-18 (new). The rest
+of F-10 (pumping, weight, height) stays in Phase 3; S-11/S-12 charts stay in
+Phase 4. Exit: phase tests pass, security review of the new kinds, used on the
+iPhone.
 
 ## Planned deviation in Phase 1
 

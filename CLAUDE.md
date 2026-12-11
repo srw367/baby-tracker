@@ -8,7 +8,7 @@ AI or analytics service.
 
 All in this repo; they are the baseline:
 
-- `docs/requirements.md`: 68 requirements with IDs (F, S, D, P, N)
+- `docs/requirements.md`: 69 requirements with IDs (F, S, D, P, N)
 - `docs/vv-plan.md`: user needs, test levels, traceability matrix, key cases (SYNC, TZ, BKP), acceptance, risks
 - `docs/build-plan.md`: which requirements each phase delivers, and its exit criteria
 - `docs/wireframes.md` (and `docs/wireframes/` if exported): screen layouts
