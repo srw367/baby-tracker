@@ -1,60 +1,65 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { btn, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedDiaper, seedSleep, setNow, stopBtn, T, toast } from './support';
+import { btn, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
 
-// #10 / #23 Home: time since last (F-05), today's totals (S-13), home-zone day (D-11).
+// #10 / #23 / #65 Home: right now (F-05), last night and today's totals (S-13, ADR 0030), home-zone day (D-11).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
 //
-// SELECTOR ASSUMPTIONS (the wireframe lists the cards, not the markup); adapt with the PM if needed:
-//  - Home has <section aria-label="Time since last"> with one element per kind: [data-since="feed"], [data-since="sleep"],
-//    [data-since="diaper"]. Each shows a label and a value. Value text: "<n> h <m> min ago" (hours part only when >= 1 h,
-//    e.g. "10 min ago", "1 h 5 min ago"), "Running" text for a running sleep, and "None yet" when no entry of the kind.
-//  - Home has <section aria-label="Today's totals"> with [data-stat="sleep"], [data-stat="feeds"], [data-stat="bottle"],
-//    [data-stat="diapers"]. Values: sleep "<h> h <m> min" ("30 min" under an hour), feeds and diapers a bare count
-//    inside the text, bottle "<n> oz" / "<n> ml" (at most 2 decimals, no trailing zeros).
-//  - There is no element [data-stat="outside"] and no text "Time outside" on Home (Phase 3).
+// SELECTOR ASSUMPTIONS (accessible queries only; adapt with the PM if needed):
+//  - Home has <section aria-label="Right now"> (role region) with three tiles whose text holds "Awake", "Last feed",
+//    "Last diaper" and a value: "<h> h <m> min ago" / "<m> min ago", "None yet" when empty; while a sleep runs the Awake
+//    tile reads "Asleep" and the elapsed time. The old "Time since last" section is gone.
+//  - The night card shows "<h> h <m> m asleep" (e.g. "8 h 20 m asleep"), "woke N×", "longest <h> h <m> m", a bar with
+//    role=img whose aria-label lists the times, and "No night sleep logged" when empty.
+//  - Text "Naps today · N"; "Feeds · N" (breast + bottle + solids) with the bottle volume as "<n> oz";
+//    "Diapers · N" with the pills "Wet N" and "Dirty N".
 //  - A nap is started by Home > Sleep > Nap and stopped with the /^Stop/ button; a bottle is logged on #/log/feed/bottle
 //    with "Amount (oz)", a milk button and Save; a diaper by Home > Diaper > Wet.
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
-const since = (page: Page, k: 'feed' | 'sleep' | 'diaper') => page.locator(`section[aria-label="Time since last"] [data-since="${k}"]`);
-const stat = (page: Page, k: 'sleep' | 'feeds' | 'bottle' | 'diapers') => page.locator(`section[aria-label="Today's totals"] [data-stat="${k}"]`);
+const ready = (page: Page) => expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+const now = (page: Page) => page.getByRole('region', { name: 'Right now' });
 
-test('F-05.7 fixture: bottle 65 min ago, diaper 10 min ago, sleep ended 30 min ago show 1 h 5 min, 10 min and 30 min', async ({ page, context, baseURL }) => {
+test('F-05.7 fixture: bottle 65 min ago, diaper 10 min ago, sleep ended 30 min ago show in the Right now tiles', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await seedBottle(page, { start: T - 65 * MIN });
   await seedDiaper(page, { start: T - 10 * MIN });
   await seedSleep(page, { start: T - 3 * HOUR, end: T - 30 * MIN, type: 'nap' });
   await page.reload();
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-  await expect(since(page, 'feed')).toContainText(/1 h\s*5 min/);
-  await expect(since(page, 'diaper')).toContainText(/10 min/);
-  await expect(since(page, 'sleep')).toContainText(/30 min/);
+  await ready(page);
+  await expect(page.getByText('Time since last')).toHaveCount(0);
+  await expect(now(page).getByText('Awake')).toBeVisible();
+  await expect(now(page).getByText('Last feed')).toBeVisible();
+  await expect(now(page).getByText('Last diaper')).toBeVisible();
+  await expect(now(page)).toContainText(/1 h\s*5 min/);
+  await expect(now(page)).toContainText(/10 min/);
+  await expect(now(page)).toContainText(/30 min/);
 });
 
-test('F-05.8 nothing logged: each time-since card says None yet; a running sleep says Running, not a time ago', async ({ page, context, baseURL }) => {
+test('F-05.8 nothing logged: all three tiles say None yet and the night card says No night sleep logged; a running sleep makes Awake read Asleep', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
-  for (const k of ['feed', 'sleep', 'diaper'] as const) await expect(since(page, k)).toContainText(/none yet/i);
+  await expect(now(page).getByText(/none yet/i)).toHaveCount(3);
+  await expect(page.getByText('No night sleep logged')).toBeVisible();
   await seedSleep(page, { start: T - HOUR }); // running night
   await page.reload();
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-  await expect(since(page, 'sleep')).toContainText(/running/i);
-  await expect(since(page, 'sleep')).not.toContainText(/ago/);
+  await ready(page);
+  await expect(now(page).getByText('Asleep')).toBeVisible();
+  await expect(now(page).getByText('Awake')).toHaveCount(0);
 });
 
 test('S-13.7 logging a diaper, a bottle and a nap updates the cards at once, without a reload, and they match the stored day', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
-  await expect(stat(page, 'diapers')).toContainText('0');
-  await expect(stat(page, 'feeds')).toContainText('0');
+  await expect(page.getByText('Diapers · 0')).toBeVisible();
+  await expect(page.getByText('Feeds · 0')).toBeVisible();
   await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true)); // lost on a reload
 
   await btn(page, 'Diaper').click();
   await btn(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);
   await goTo(page, '#/');
-  await expect(stat(page, 'diapers')).toContainText('1');
+  await expect(page.getByText('Diapers · 1')).toBeVisible();
 
   await goTo(page, '#/log/feed/bottle');
   await page.getByRole('textbox', { name: /amount/i }).fill('4');
@@ -62,15 +67,16 @@ test('S-13.7 logging a diaper, a bottle and a nap updates the cards at once, wit
   await saveBtn(page).click();
   await expect(toast(page)).toContainText(/logged/);
   await goTo(page, '#/');
-  await expect(stat(page, 'feeds')).toContainText('1');
-  await expect(stat(page, 'bottle')).toContainText('4 oz');
+  await expect(page.getByText('Feeds · 1')).toBeVisible();
+  await expect(page.getByText('4 oz')).toBeVisible();
 
   await btn(page, 'Sleep').click();
   await btn(page, 'Nap').click();
   await setNow(context, T + 30 * MIN);
   await stopBtn(page).click();
   await goTo(page, '#/');
-  await expect(stat(page, 'sleep')).toContainText(/30 min/);
+  await expect(page.getByText('Naps today · 1')).toBeVisible();
+  await expect(page.getByText(/30 min/).first()).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
 });
 
@@ -81,24 +87,83 @@ test('S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz
   await seedDiaper(page, { start: T - 10 * MIN, type: 'both' });
   await page.reload();
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-  await expect(stat(page, 'bottle')).toContainText('4 oz');
-  await expect(stat(page, 'diapers')).toContainText('1');
+  await expect(page.getByText('4 oz')).toBeVisible();
+  await expect(page.getByText('Diapers · 1')).toBeVisible();
   await goTo(page, '#/log/feed/bottle');
   await page.getByRole('textbox', { name: /amount/i }).fill('3');
   await btn(page, 'Formula').click();
   await saveBtn(page).click();
   await goTo(page, '#/');
-  await expect(stat(page, 'bottle')).toContainText('7 oz');
-  await expect(stat(page, 'feeds')).toContainText('2');
-  await expect(stat(page, 'diapers')).toContainText('1');
+  await expect(page.getByText('7 oz')).toBeVisible();
+  await expect(page.getByText('Feeds · 2')).toBeVisible();
+  await expect(page.getByText('Diapers · 1')).toBeVisible();
 });
 
-test('S-13.9 the time-outside card is absent in Phase 1; the four other cards are shown', async ({ page, context, baseURL }) => {
+test('S-13.9 the time-outside card is absent in Phase 1; the Naps, Feeds and Diapers cards are shown', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
-  for (const k of ['sleep', 'feeds', 'bottle', 'diapers'] as const) await expect(stat(page, k)).toBeVisible();
-  await expect(page.locator('[data-stat="outside"]')).toHaveCount(0);
+  for (const t of ['Naps today · 0', 'Feeds · 0', 'Diapers · 0']) await expect(page.getByText(t)).toBeVisible();
   await expect(page.getByText(/time outside/i)).toHaveCount(0);
+});
+
+// Fixture (EST, UTC-5), now = 2027-01-15T20:00Z = 15:00 EST. Last night window = [14 Jan 18:00, 15 Jan 12:00) = [23:00Z, 17:00Z).
+//   night sleeps 01:00-04:00Z (3 h), 06:00-09:30Z (3 h 30), 10:30-12:20Z (1 h 50) = 8 h 20 m, woke 2x, longest 3 h 30, first 8:00 PM.
+//   naps today 17:30-18:30Z (1 h) and 19:00-19:30Z (30 min) = 2 naps; Awake = since 19:30Z = 30 min.
+//   feeds: bottle 18:55Z (4 oz), breast 16:00Z, solids 17:00Z = 3; last feed 65 min ago. diapers: wet, dirty, both = 3, Wet 2, Dirty 2.
+const NOW15 = Date.parse('2027-01-15T20:00:00Z');
+const z = (iso: string) => Date.parse(`2027-01-15T${iso}:00Z`);
+async function seedDay(page: Page) {
+  const id = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
+  await seedSleep(page, { id: id(1), start: z('01:00'), end: z('04:00'), type: 'night' });
+  await seedSleep(page, { id: id(2), start: z('06:00'), end: z('09:30'), type: 'night' });
+  await seedSleep(page, { id: id(3), start: z('10:30'), end: z('12:20'), type: 'night' });
+  await seedSleep(page, { id: id(4), start: z('17:30'), end: z('18:30'), type: 'nap' });
+  await seedSleep(page, { id: id(5), start: z('19:00'), end: z('19:30'), type: 'nap' });
+  await seedBottle(page, { id: id(6), start: z('18:55'), oz: 4 });
+  await seedBreast(page, { id: id(7), start: z('16:00'), end: z('16:10') });
+  await seedSolids(page, { id: id(8), start: z('17:00') });
+  await seedDiaper(page, { id: id(9), start: z('19:50'), type: 'wet' });
+  await seedDiaper(page, { id: '0000000a-0000-4000-8000-000000000000', start: z('15:00'), type: 'dirty' });
+  await seedDiaper(page, { id: '0000000b-0000-4000-8000-000000000000', start: z('14:00'), type: 'both' });
+}
+
+test('S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps, feeds with solids, diapers with wet and dirty', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW15);
+  await open(page, baseURL);
+  await seedDay(page);
+  await page.reload();
+  await ready(page);
+  await expect(now(page)).toContainText(/30 min/); // Awake
+  await expect(now(page)).toContainText(/1 h\s*5 min/); // Last feed
+  await expect(now(page)).toContainText(/10 min/); // Last diaper
+  await expect(page.getByText(/Last night/)).toBeVisible();
+  await expect(page.getByText('8 h 20 m asleep')).toBeVisible();
+  await expect(page.getByText('woke 2×')).toBeVisible();
+  await expect(page.getByText(/longest 3 h 30 m/)).toBeVisible();
+  await expect(page.getByRole('img', { name: /8:00/ })).toBeVisible();
+  await expect(page.getByText('Naps today · 2')).toBeVisible();
+  await expect(page.getByText('Feeds · 3')).toBeVisible();
+  await expect(page.getByText('4 oz')).toBeVisible();
+  await expect(page.getByText('Diapers · 3')).toBeVisible();
+  await expect(page.getByText('Wet 2')).toBeVisible();
+  await expect(page.getByText('Dirty 2')).toBeVisible();
+});
+
+test.describe('N-02.9 dark mode', () => {
+  test('N-02.9 in dark mode a Right now tile background is rgb(18, 27, 37)', async ({ page, context, baseURL }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await fixClock(context, NOW15);
+    await open(page, baseURL);
+    await ready(page);
+    const bg = await now(page).getByText('Awake').evaluate((el) => {
+      for (let e: Element | null = el; e; e = e.parentElement) {
+        const c = getComputedStyle(e).backgroundColor;
+        if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c;
+      }
+      return '';
+    });
+    expect(bg).toBe('rgb(18, 27, 37)');
+  });
 });
 
 test.describe('D-11.6 / #23 the phone is in Tokyo, the home zone is Eastern', () => {
@@ -113,8 +178,8 @@ test.describe('D-11.6 / #23 the phone is in Tokyo, the home zone is Eastern', ()
     await seedBottle(page, { start: Date.parse('2027-01-15T06:00:00Z'), oz: 5 }); // 01:00 EST on the 15th: in today
     await page.reload();
     await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-    await expect(stat(page, 'diapers')).toContainText('1');
-    await expect(stat(page, 'bottle')).toContainText('5 oz');
+    await expect(page.getByText('Diapers · 1')).toBeVisible();
+    await expect(page.getByText('5 oz')).toBeVisible();
     // The Tokyo day would be [01-15T15:00Z, ...): it would show 0 diapers and 0 oz.
   });
 });

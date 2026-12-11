@@ -11,6 +11,14 @@
   --primary-bg: #8a4b12;
   --primary-fg: #ffffff;
   --danger: #a1261b;
+  --now-bg: #34495e;
+  --now-fg: #ffffff;
+  --bar: #34495e;
+  --wet: #d6e4f5;
+  --dirty: #f3e9dc;
+  --wet-fg: #1c1c1e;
+  --dirty-fg: #1c1c1e;
+  --pill-border: 1px solid transparent;
   --tap-min: 60px;
   --tap-quick: 72px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
@@ -28,5 +36,13 @@
     --primary-bg: #241709;
     --primary-fg: #b77a3c;
     --danger: #b0574e;
+    --now-bg: #121b25;
+    --now-fg: #9aabbb;
+    --bar: #5b7fa3;
+    --wet: #0f1b2c;
+    --dirty: #1f160b;
+    --wet-fg: #88a8cf;
+    --dirty-fg: #c9a27a;
+    --pill-border: 1px solid currentColor;
   }
 }
