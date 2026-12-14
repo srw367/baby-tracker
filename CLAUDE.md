@@ -132,6 +132,13 @@ Scope (requirement IDs in the build plan):
 - App installed on the iPhone; export/import round trip verified on the phone
 - 3 days of real use
 
+## Phase 1b: medicine and temperature (PO decision 220)
+
+Built right after the Phase 1 exit and before Phase 2 sync (issue #71): the
+medicine and temperature parts of F-10, F-20, F-21 and S-18. See
+`docs/build-plan.md`. This work may be done in Codex sessions under
+`AGENTS.md`; review their branches like any other.
+
 ## Later phases (do not build yet)
 
 - Phase 2: Raspberry Pi server (Python, FastAPI, SQLite) on its own port, HTTPS
@@ -140,9 +147,8 @@ Scope (requirement IDs in the build plan):
   data stays in its own SQLite file and never goes into any of their databases
   or dashboards. Host details (ports, services) are kept out of this public
   repo; the PM keeps them in its private notes.
-- Phase 3: pumping, medicine
-  (Tylenol and Motrin presets), temperature (with method), outings, growth,
-  settings, PIN lock.
+- Phase 3: pumping, the rest of F-10 (weight, height), outings, growth,
+  custom types, settings, PIN lock (medicine and temperature moved to Phase 1b).
 - Phase 4: stats and charts.
 - Phase 5: 7-day acceptance trial.
 
