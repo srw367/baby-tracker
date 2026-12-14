@@ -1,5 +1,6 @@
 // Shared helpers for the #34 / #35 Playwright specs (layout.spec.ts, running-writes.spec.ts). Not a spec file.
 // Stored data is read and seeded with the raw IndexedDB API (no test hooks in the app). Synthetic data only.
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { expect } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 
@@ -104,7 +105,7 @@ async function base(page: Page, id: string, kind: string, start: number, over: R
   return putRaw(page, 'entries', {
     id,
     kind,
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     createdBy: await deviceId(page),
     createdAt: start,
     updatedAt: start,

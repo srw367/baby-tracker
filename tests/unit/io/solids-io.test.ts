@@ -1,6 +1,7 @@
 // #33 solids in export and import, following the MERGED #12 design (docs/design/export-import.md 3.2, 5.2, 5.4), not solids.md 8
 // where they differ: CSV neutralises with a leading apostrophe (csvCell), columns 28 to 31 already exist, the CSV holds live
 // entries only. Cases D-09.6, D-09.7, D-09.8, and "a v1 file imports into the v2 app". Synthetic data only.
+import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -23,7 +24,7 @@ describe('D-09.6 JSON export and import of solids', () => {
     const rec = fSolids(1);
     const gone = tomb(solidsRec(2, details({ food: 'Pear', amount: { value: 1.5, unit: 'oz' } })));
     const { file } = buildExport(snap([rec, gone]), { now: EXPORTED_AT, deviceId: DEVICE_ID, appVersion: '0.4.0' });
-    expect(file.schemaVersion).toBe(2);
+    expect(file.schemaVersion).toBe(SCHEMA_VERSION);
     expect(file.entries).toHaveLength(2);
     const out = file.entries as unknown as Rec[];
     expect(out.find((e) => e.id === eid(1))!.details).toEqual(rec.details);
@@ -56,12 +57,12 @@ describe('D-09.6 JSON export and import of solids', () => {
     expect(restored.entries).toHaveLength(3);
   });
 
-  test('D-09.6 a v1 file (the frozen sample) imports into the v2 app: every record is schemaVersion 2', () => {
+  test('D-09.6 a v1 file (the frozen sample) imports into the current app: every record has the current schema version', () => {
     const body = readFileSync(join(__dirname, '..', '..', 'fixtures', 'exports', 'v1-sample.json'), 'utf8');
     const res = checkImportText(body);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    for (const r of [...res.checked.entries, ...res.checked.places, ...res.checked.sharedSettings]) expect(r.schemaVersion).toBe(2);
+    for (const r of [...res.checked.entries, ...res.checked.places, ...res.checked.sharedSettings]) expect(r.schemaVersion).toBe(SCHEMA_VERSION);
   });
 
   test('D-09.6 unknown keys inside solids details and amount are dropped on import (decision 32), not refused', () => {

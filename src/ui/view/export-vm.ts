@@ -6,7 +6,7 @@ import { buildCsv } from '../../io/export-csv';
 import { buildExport } from '../../io/export-json';
 import { exportFileName } from '../../io/file-names';
 import { checkImportText } from '../../io/import-check';
-import { formatClock } from '../../time/format';
+import { formatClock, formatInZone } from '../../time/format';
 
 export type ExportKind = 'json' | 'csv';
 
@@ -22,19 +22,20 @@ export interface PreparedExport {
 
 export const TEXT = {
   preparing: 'Preparing the file…',
-  hint: "In the share sheet choose Save to Files, then On My iPhone. Don't choose iCloud Drive, Mail or Messages: they copy the file off this phone.",
+  hint: "In the share sheet choose Save to Files, then On My iPhone. Avoid iCloud Drive, Mail and Messages.",
+  jsonNote: 'This private backup contains the full care records.',
   csvNote: 'Deleted entries are only in the JSON backup.',
-  saved: 'Saved. Keep it under On My iPhone. Check the file with Import a backup.',
+  saved: 'Saved. Verify the file under On My iPhone. Check the file with Import a backup.',
   notSaved: 'Not saved.',
   makeFailed: "Couldn't make the file. Nothing was saved.",
   shareFailed: "Couldn't open the share sheet.",
-  downloadWarning: 'This download may save to iCloud Drive. Check where your browser saves downloads, and keep the file on this phone.',
+  shareUnavailable: 'Local file sharing is unavailable on this device. Nothing was saved.',
   futureEntries: "Some entries have times in the future. Check the phone's date and time.",
   notExported: 'Not exported yet',
 } as const;
 
 /** Every entry kind. A kind missing here makes the self-check refuse a good file (#51: solids was left out). */
-const sum = (c: ExportCounts) => c.entries.diaper + c.entries.feed + c.entries.sleep + c.entries.solids;
+const sum = (c: ExportCounts) => Object.values(c.entries).reduce((total, count) => total + count, 0);
 
 /** '812 bytes', '1.3 KB', '2.1 MB'. */
 export function formatSize(bytes: number): string {
@@ -45,7 +46,7 @@ export function formatSize(bytes: number): string {
 
 /** 'Jan 15, 10:00 PM' in the given zone. */
 export function formatDateTime(at: UtcMs, zone: IanaZone): string {
-  const day = new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric' }).format(at);
+  const day = formatInZone(at, zone, { month: 'short', day: 'numeric' }, 'en-US');
   return `${day}, ${formatClock(at, zone)}`;
 }
 

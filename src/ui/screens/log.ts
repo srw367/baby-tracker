@@ -1,6 +1,7 @@
 // Dispatcher for the log routes (design 8.1).
 import type { Screen } from '../context';
 import { logBottle } from './log-bottle';
+import { logCare } from './log-care';
 import { logDiaper } from './log-diaper';
 import { logEdit } from './log-edit';
 import { logFeed } from './log-feed';
@@ -27,5 +28,6 @@ export const log: Screen = (root, ctx, route) => {
     return logSleep(root, ctx, route);
   }
   if (route.kind === 'solids') return logSolids(root, ctx, route);
+  if (route.kind === 'medicine' || route.kind === 'temperature') return logCare(root, ctx, route);
   return placeholder(root, ctx, route);
 };

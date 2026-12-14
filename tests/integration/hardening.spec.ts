@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
 
 // #30 Sev 3 hardening from the #7 reviews, at the screen level (design entry-logging-ui 3.3, 4.5, 6.2, 9, 10).
@@ -87,7 +88,7 @@ async function base(page: Page, kind: 'sleep' | 'feed') {
   return {
     id: BAD_ID,
     kind,
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     createdBy: meta!.value,
     createdAt: t,
     updatedAt: t,

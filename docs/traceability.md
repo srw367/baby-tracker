@@ -1430,16 +1430,15 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.14 any other error keeps the card with "Couldn't save the rating. Try again."; tapping 5 makes exactly one more call, updateSleepDetails(id, { rating: 5 }) | passing (already holds; pins the rule, #40 item 5) |
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.14 Skip makes no repository call and closes the card | passing (already holds; pins the rule, #40 item 5) |
 | F-15 | 1 | `tests/unit/ui/rating-ask.test.ts` | F-15.15 a failed write of 4 leaves 4 shown as selected; tapping 4 again sends rating 4 (not null), the card closes, and the stored rating ends as 4 | passing |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 refuses a native-version-30 database with the same stores: rejects with a VersionError that classifies as db-too-new | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 refuses a newer database with the same stores: rejects with a VersionError that classifies as db-too-new | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 nothing is written: entries, places, sharedSettings and deviceMeta are exactly as before (rows from the newer app, unchanged) | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 no seeding on refusal: a newer database with empty settings tables stays empty (no deviceId, no Home place, no homeZone, no persisted flag) | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 storage.persist() is not requested for a refused database | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the refusal closes its own connection: no connection opened by openDb is still open when it rejects (fails if the guard omits db.close()) | passing |
 | N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 after a refusal the newer app can still upgrade the database straight away | passing |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 a native-version-11 database (Dexie schema-patch of a v1 database missing the running index) opens normally and keeps its rows | passing |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a database at the same version (native 10) still opens and keeps its rows | passing (guards the fix) |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a brand-new database opens at native version 10 and is seeded | passing (guards the fix) |
-| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 the app under test is at SCHEMA_VERSION 2 (the premise of the other cases) | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 a patched current-version database (Dexie schema-patch missing the running index) opens normally and keeps its rows | passing |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a frozen v1 database still opens and keeps its rows | passing (guards the fix) |
+| N-07 | 1 | `tests/unit/db/version-guard.test.ts` | N-07.9 control: a brand-new database opens at the current version and is seeded | passing (guards the fix) |
 
 ## #12 Export and import JSON and CSV (D-09): failing tests written before the code
 
@@ -1449,15 +1448,15 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | --- | --- | --- | --- | --- |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 Export backup (JSON) then Save file: the shared File has the right name and type, its text passes the import check, "Last exported" shows the time and the check hint | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 share rejecting with AbortError (the sheet was closed): "Not saved.", the panel stays ready, lastExportAt is not set | passing |
-| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 share failing (not an abort): "Couldn't open the share sheet." with a Download button and the iCloud Drive warning; lastExportAt is not set until the download | passing |
-| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 with no navigator.share: Save file starts a download of the same file, the iCloud Drive warning shows, lastExportAt is set | passing |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 share failing (not an abort): "Couldn't open the share sheet." with a Download button and the iCloud Drive warning; lastExportAt is not set until the download | superseded by ADR 0040 tests below |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 / D-09.15 with no navigator.share: Save file starts a download of the same file, the iCloud Drive warning shows, lastExportAt is set | superseded by ADR 0040 tests below |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.30 Cancel on the ready panel closes it and writes nothing | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.13 if the file cannot be checked (JSON.stringify returns damaged text) the export fails: no file is offered and nothing is shared | passing |
-| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.31 Export spreadsheet (CSV): the file has the BOM and the 35-column header, =1+1 becomes '=1+1, a deleted entry is not in it, and the panel says so | passing |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.31 Export spreadsheet (CSV): the file has the BOM and current header, =1+1 becomes '=1+1, a deleted entry is not in it, and the panel says so | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.34 Settings > Data: the three buttons are touch targets of at least 60 px and Import a backup opens #/settings/import | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.34 the export panel buttons (Save file, Cancel) are touch targets of at least 60 px | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.34 / N-02.3 Settings with the Data section and the ready export panel use the dark tokens | passing |
-| P-09 | 1 | `tests/integration/export.spec.ts` | P-09.S22 export through %s: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation | passing |
+| P-09 | 1 | `tests/integration/export.spec.ts` | P-09.S22 export with {available, unavailable} sharing: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation | available passed; unavailable red for #71 |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.32 export from one phone, import into a fresh empty one: the stores are equal apart from dirty and localSeq, and nothing else on the phone changes | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 choose a file, see the summary, Cancel: every store is unchanged | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 after importing a file, choosing it again says everything is already here, with no Import button; nothing changes | passing |
@@ -1550,7 +1549,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 no baby-tracker-*.json and no *.csv under tests/ (except the listed exceptions, none today) | passing |
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the name check flags the app's export names and any csv | passing |
 | D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 the file starts with a byte-order mark (U+FEFF) | passing |
-| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 the header row is exactly the 35 columns of design 3.2, in order (no deleted, rev or schema_version) | passing |
+| D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 the current header columns are in order (no deleted, rev or schema_version) | passing |
 | D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 an empty database still gives the BOM and the header, and no rows | passing |
 | D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 row ends are CRLF: outside quotes there is no bare LF and no bare CR | passing |
 | D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 every data cell is quoted | passing |
@@ -1855,7 +1854,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 canShare + share resolved: "shared", with a File of the right name and type | passing |
 | D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 share rejecting with AbortError (the parent closed the sheet): "cancelled" | passing |
 | D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 share rejecting with another error: "failed" (no rejection) | passing |
-| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 canShare false and no document (Node): the download fallback cannot run and ends in "failed", never a throw | passing |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.30 canShare false and no document (Node): the download fallback cannot run and ends in "failed", never a throw | superseded by ADR 0040 tests below |
 | D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 parseRoute("#/settings/import") is { name: "import" } | passing |
 | D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 formatRoute({ name: "import" }) is "#/settings/import" and the two round-trip | passing |
 | D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 #/settings is still the settings route, and other paths under settings are home | passing |
@@ -1871,7 +1870,7 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | --- | --- | --- | --- | --- |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 the export holds solids entries with details exactly as stored, tombstone included | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 export, wipe (a new database), import: solids of both amount types and a tombstone deep-equal the originals | passing |
-| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 a v1 file (the frozen sample) imports into the v2 app: every record is schemaVersion 2 | passing |
+| D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 a v1 file (the frozen sample) imports into the current app: every record has the current schema version | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.6 unknown keys inside solids details and amount are dropped on import (decision 32), not refused | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.7 %s: refused as bad-records, nothing imported, even next to a good record | passing |
 | D-09 | 1 | `tests/unit/io/solids-io.test.ts` | D-09.8 a solids row fills food, liking, reaction, amount_value, amount_unit, mixed_with with stored codes; subtype and bottle columns empty | passing |
@@ -1972,8 +1971,7 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.19 solids out-of-range names the solids limits; without kind the bottle text is unchanged | passing |
 | F-18 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.19 %s/%s reads "%s" | passing |
 | N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.5 %s: same record with schemaVersion 2, every other field equal, input not mutated | passing |
-| N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.6 the app is at SCHEMA_VERSION 2 | passing |
-| N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.10 every raw record equals its v1 original except schemaVersion 2; counts, tombstone and running timer kept | passing |
+| N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.10 every raw record equals its v1 original except for the current version stamp; counts, tombstone and running timer kept | passing |
 | N-07 | 1 | `tests/unit/db/migrations-v2.test.ts` | N-07.6 the upgrade is idempotent: opening again (still v2) changes nothing | passing |
 | P-09 | 1 | `tests/integration/solids.spec.ts` | P-09.S17 tampered solids records show the load error (not the form), the chips skip them, a valid HTML-text food shows as text, and nothing throws | passing |
 | P-09 | 1 | `tests/unit/domain/solids-validate.test.ts` | P-09.S17 %s gives issues and does not throw | passing |
@@ -1984,14 +1982,14 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 a valid but HTML-looking food is usable (shown as text only) | passing |
 | F-18 | 1 | manual (iPhone) | F-18.34 log solids with a recent food in 5 taps (Solids, chip, liking, amount, Save); log one with a new food and an oz amount | manual |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 the sample is a v2 export with solids of every amount type, a solids tombstone and a running sleep | passing |
-| N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 every record of the sample passes validation in import mode | passing |
-| N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 opening the v2 database: no record is rewritten (every raw record equals the fixture plus its local state), no version change | passing |
+| N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 every record of the sample passes validation with the current version stamp | passing |
+| N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 opening the v2 database preserves every raw field and local state except the version stamp | passing |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 the repository reads each v2 entry back equal to the fixture; the running sleep is still running; recent foods skip the tombstone | passing |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 the v2 sample passes the import check and every record comes out unchanged (migrating from v2 to the current version keeps every field) | passing |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 migrateRecord from version 2 to the current version only stamps the version | passing |
 | N-07 | 1 | `tests/unit/db/migration-rollback.test.ts` | N-07.8 openDb rejects, classifies as db-upgrade-failed, the native version stays 10 and every raw record is byte-for-byte as before | passing |
 | N-07 | 1 | `tests/unit/db/migration-rollback.test.ts` | N-07.8 a second attempt with the failure still in place fails the same way and changes nothing | passing |
-| N-07 | 1 | `tests/unit/db/migration-rollback.test.ts` | N-07.8 once the cause is gone the same data upgrades: v1 records come out as v2, nothing lost | passing |
+| N-07 | 1 | `tests/unit/db/migration-rollback.test.ts` | N-07.8 once the cause is gone the same data upgrades: v1 records come out at the current version, nothing lost | passing |
 | N-07 | 1 | not written | N-07.11 WebKit raw reads and 5,000-record upgrade time | not written (needs the real-device pass) |
 
 Existing tests changed for #33 (solids.md 14, now expect schema version 2 or the new kind; fixed up with #33 as the code landed): `tests/unit/domain/validate.test.ts` (unknown kind is `medicine`), `tests/unit/ui/home-vm.test.ts` (quick list gains `solids`), `tests/unit/ui/boot-error.test.ts` (`db-upgrade-failed`), `tests/unit/db/version-guard.test.ts` (N-07.9: the newer database is native 30), `tests/unit/io/merge.test.ts`, `tests/unit/repo/clean-details-parity.test.ts`, `tests/unit/domain/text-24.test.ts`, `tests/integration/{feed,hardening,pwa-shell,sleep,support,import,export}` (seeds and expectations at version 2).
@@ -2257,3 +2255,70 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer and switchSide on {method:"breast", segments: null / "x" / {}}: ConflictError or ValidationError, nothing written | passing |
 | N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.11 Home quick log: Feed and Solids share the first row (Feed left), Sleep then Diaper are full width below, at 390 px and at 320 px with no wrapped label or overflow | passing |
 | N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: four quick-log buttons in Feed, Solids, Sleep, Diaper order and no timers | passing (order changed by PO, #56/#58 task) |
+
+## #71 Phase 1b test handoff
+
+Observed on implementation baseline `4037467` plus test edits. The tests follow
+the design reviewed at `aee3fea` and PO decision 248. Braces in test names list
+parameterized variants. Browser cases that stop at a missing form, route or
+preview have downstream assertions ready for the implementation pass. P-10 is
+the #71 project rule against dosing advice, dose calculations and next-dose times.
+
+`npm test -- --reporter=dot` recorded 15 expected failures, 2,808 passes and
+2 pre-existing skips. The WebKit run
+`npm run test:e2e -- phase-1b export.spec.ts import.spec.ts smoke.spec.ts --workers=4 --reporter=list,json`
+recorded 44 expected failures and 43 passes, including three passing #71
+browser cases. TypeScript checking passed. WebKit required browser subprocess
+access after the sandbox rejected its launch.
+
+| Requirements | Test file | Test name | Baseline status |
+| --- | --- | --- | --- |
+| D-09, N-07 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 N-07 restores a released v{1,2} backup with a v3 version stamp and exact data | Red. Restored records carry version 2. |
+| D-09, F-20, F-21 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 F-20 F-21 JSON round trip preserves exact v3 pairs, weak links, tombstones and unused products | Red. v3 file refused as newer. |
+| D-09, D-05 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 D-05 refuses a readable same-UUID kind conflict even for a tombstone={false,true} | Red. Both previews accept the conflict. |
+| D-09, F-21 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 F-21 refuses an incoming product UUID with a different exact display label | Red. v3 file refused before catalog validation. |
+| D-09, N-09 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 N-09 invalidates a replacement preview after a concurrent change to {localSeq, content, damaged content} | Red. Apply accepts the changed readable rows. Preview counts zero deletions for the damaged row. |
+| N-07, D-07 | `tests/unit/db/phase-1b-migration.test.ts` | N-07 D-07 upgrades the frozen v{1,2} database to v3 with a stamp-only change | Red. Native version is 20 instead of 30. |
+| N-07 | `tests/unit/db/phase-1b-migration.test.ts` | N-07 rolls back the v3 database version and every table after a mid-upgrade exception | Red. v3 migration never called. |
+| D-09, P-09, F-13 | `tests/unit/io/phase-1b-csv.test.ts` | D-09 P-09 F-13 CSV appends the v3 columns and preserves signed numbers and formula-safe text | Red. Export omits the v3 rows and columns. |
+| D-09 | `tests/unit/io/phase-1b-csv.test.ts` | D-09 CSV remains export-only even when submitted to the JSON checker | Pass. |
+| D-09, P-09 | `tests/unit/ui/files.test.ts` | D-09 P-09 canShare false for {application/json,text/csv} never attempts a browser download | Red. The adapter tries to create a download anchor for both formats. |
+| F-10, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-10 F-21 P-10 presets log manual doses and generic history never supplies a pair | Red. Home has no Medicine quick-log control. |
+| F-06, F-21, N-03, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 N-03 P-10 named formulation requires manual first dose and explicit two-tap exact repeat | Red. Home has no Medicine quick-log control. |
+| F-06, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 P-10 exact product and backdated event choose history and a unit change clears the copied amount | Red. Home has no Medicine quick-log control. |
+| F-21, D-09, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 D-09 P-10 an imported label collision via {zero-width joiner, compatibility character, variation selector} blocks previously confirmed local history | Red. Home has no Medicine quick-log control. |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 rejects local product label {Tylenol with a joiner, blank braille with a joiner, Motrin with a variation selector} | Red. Home has no Medicine quick-log control. |
+| F-21, D-09, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 D-09 P-10 an unconfirmed imported winner blocks older history until explicitly reviewed and saved | Red. Home has no Medicine quick-log control. |
+| F-06, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 P-10 a pending medicine history lookup cannot replace a manually typed pair | Red. Home has no Medicine quick-log control. |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks the {initial, selected} medicine lookup when a different product becomes most recent | Red. Home has no Medicine quick-log control. |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks an unchanged visible medicine pair after a concurrent catalog collision | Red. Home has no Medicine quick-log control. |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 a stale copied dose refreshes to the earlier same-product pair and needs another save | Red. Home has no Medicine quick-log control. |
+| F-10, F-13, F-20, N-03 | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair | Red. Home has no Temperature quick-log control. |
+| F-20, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 F-11 a first temperature with method {Rectal, Forehead, Ear, Armpit, unspecified} is saved and appears in Timeline | Red. Home has no Temperature quick-log control. |
+| F-06, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-13 F-20 late temperature history preserves manual reading and refreshes only the stale method on save | Red. Home has no Temperature quick-log control. |
+| S-18, D-11 | `tests/integration/phase-1b-temperature.spec.ts` | S-18 D-11 Home independently expires UTC event-time tiles across midnight and spring DST | Red. The recent-event tiles are absent. |
+| N-01, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries | Pass in WebKit at 320 px. |
+| F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves | Red. Home has no Medicine quick-log control. |
+| F-07, D-05, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 D-05 N-09 a stale {edit, delete} preserves the corrected row; undo restores the actual pre-write record | Red. The medicine edit route is missing. |
+| F-07, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 N-09 a medicine edit patches the transaction row and undo restores that exact pre-write snapshot | Red. The medicine edit route is missing. |
+| F-21, D-05, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 D-05 N-09 deleting and undoing a temperature changes link resolution without rewriting the medicine | Red. The medicine edit route is missing. |
+| D-05, D-09 | `tests/integration/phase-1b-backup.spec.ts` | D-05 D-09 a single {medicine, temperature} tombstone requires two confirmations and writes only on the second | Red. v3 file refused before preview. |
+| D-09, D-10, D-11 | `tests/integration/phase-1b-backup.spec.ts` | D-09 D-10 D-11 legacy fixed-offset home zone works in Home, Timeline and both exports when Intl rejects raw offsets | Red. Import refuses the zones before Home, Timeline or export. |
+| D-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 the file picker refuses CSV input without offering an import | Pass. |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 {JSON, CSV} share-only save shows guidance and handles {missing-share, missing-canShare, unsupported, capability-error} without a download | Red. Both formats attempt a download. JSON also lacks the private-backup notice. |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 {JSON, CSV} share-only save shows guidance and handles failed without a download | Red. Both formats offer a Download action. |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 JSON share-only save shows guidance and handles {cancelled, success} without a download | Red. JSON lacks the private-backup notice. |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 CSV share-only save shows guidance and handles {cancelled, success} without a download | Pass. |
+| P-09 | `tests/integration/export.spec.ts` | P-09.S22 export with unavailable sharing: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation | Red. Unavailable sharing falls back to downloading. |
+
+### Real-device checks pending
+
+| Requirements | Device | Manual check |
+| --- | --- | --- |
+| D-09, N-07 | iPhone Home Screen PWA | Before deployment, confirm a current v2 JSON backup opens in preview. Cold-start the upgrade to v3 with existing data, then verify the data and a post-upgrade JSON backup round trip. |
+| D-09, P-09 | iPhone | With synthetic medicine, temperature and a link, verify the local-save guidance before sharing JSON and CSV. Save JSON through **Save to Files → On My iPhone** and confirm that the file exists there. Exercise chooser cancellation. |
+| D-09, D-05, D-01 | Android | Use **Settings → Import a backup** and select the saved JSON from the native file picker. Review the preview, confirm the new entries and link, repeat the import, verify that a conflicting local edit is kept, exercise single-deletion confirmation, and reopen offline. |
+| F-10, F-20, F-21, N-03, P-10, S-18 | iPhone | Verify both two-tap repeat flows using synthetic entries, visible history timestamps, explicit save, entered units, and independent tile expiry. The finished-feature review also checks the absence of advice and dose or next-dose calculations. |
+
+Secure transfer and OS save-destination enforcement are tracked in #76.
+Phase 1 exit remains the separate #14 build gate.

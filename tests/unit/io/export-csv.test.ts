@@ -55,10 +55,9 @@ describe('D-09.16 CSV structure', () => {
     expect(csv([fDiaper(1)]).text.charCodeAt(0)).toBe(0xfeff);
   });
 
-  test('D-09.16 the header row is exactly the 35 columns of design 3.2, in order (no deleted, rev or schema_version)', () => {
+  test('D-09.16 the current header columns are in order (no deleted, rev or schema_version)', () => {
     const { header } = csvRecords(csv([fDiaper(1)]).text);
     expect(header).toEqual([...CSV_COLUMNS]);
-    expect(header).toHaveLength(35);
     for (const banned of ['deleted', 'rev', 'schema_version', 'schemaVersion']) expect(header).not.toContain(banned);
   });
 
@@ -66,7 +65,7 @@ describe('D-09.16 CSV structure', () => {
     const out = csv([]);
     expect(out.text.charCodeAt(0)).toBe(0xfeff);
     const { header, rows } = csvRecords(out.text);
-    expect(header).toHaveLength(35);
+    expect(header).toHaveLength(CSV_COLUMNS.length);
     expect(rows).toHaveLength(0);
   });
 
@@ -82,7 +81,7 @@ describe('D-09.16 CSV structure', () => {
     const { cells } = csvRecords(csv([fDiaper(1), fSleep(2), fBottle(3), fBreast(4), fRunningSleep(5)]).text);
     expect(cells).toHaveLength(5);
     for (const row of cells) {
-      expect(row).toHaveLength(35);
+      expect(row).toHaveLength(CSV_COLUMNS.length);
       for (const c of row) expect(c.quoted).toBe(true);
     }
   });

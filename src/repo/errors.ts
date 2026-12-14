@@ -18,7 +18,7 @@ export class NotFoundError extends Error {
   }
 }
 
-export type ConflictReason = 'start-changed' | 'undo-stale' | 'undo-changed' | 'timer-running';
+export type ConflictReason = 'start-changed' | 'entry-changed' | 'undo-stale' | 'undo-changed' | 'timer-running';
 
 /** The action does not fit the record's current state (e.g. stopping a stopped timer). */
 export class ConflictError extends Error {

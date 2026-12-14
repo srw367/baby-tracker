@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Page } from '@playwright/test';
 import {
   CHIP_15, COULDNT_LOAD, HOUR, MIN, NY, T, allEntries, backBtn, boxOf, btn, darkScan, entryOf, fixClock, getAll, goTo, group, main, ofKind,
@@ -38,7 +39,7 @@ async function fillRequired(page: Page, food = 'Banana', liking = 4, scale = 3) 
 async function seedSolidsRaw(page: Page, id: string, details: unknown, over: Record<string, unknown> = {}) {
   const meta = (await getAll<{ key: string; value: string }>(page, 'deviceMeta')).find((x) => x.key === 'deviceId');
   await putRaw(page, 'entries', {
-    id, kind: 'solids', schemaVersion: 2, createdBy: meta!.value, createdAt: T - HOUR, updatedAt: T - HOUR, rev: null, deleted: 0,
+    id, kind: 'solids', schemaVersion: SCHEMA_VERSION, createdBy: meta!.value, createdAt: T - HOUR, updatedAt: T - HOUR, rev: null, deleted: 0,
     start: T - HOUR, startZone: NY, end: null, endZone: null, running: 0, location: { placeId: 'home', name: 'Home' }, comment: '',
     details, dirty: 1, localSeq: 1, ...over,
   });

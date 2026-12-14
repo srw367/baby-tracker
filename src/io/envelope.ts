@@ -33,8 +33,10 @@ export interface Snapshot {
   sharedSettings: unknown[];
 }
 
+export type EntryCounts<T> = Record<Exclude<EntryKind, 'medicine' | 'temperature'>, T> & Partial<Record<'medicine' | 'temperature', T>>;
+
 export interface ExportCounts {
-  entries: Record<EntryKind, number>;
+  entries: EntryCounts<number>;
   deleted: number;
   running: number;
   places: number;
@@ -97,7 +99,7 @@ export interface CheckedFile {
 
 export type CheckResult = { ok: true; checked: CheckedFile } | { ok: false; refusal: Refusal };
 
-export const KNOWN_KINDS: readonly EntryKind[] = ['diaper', 'feed', 'sleep', 'solids'];
+export { ENTRY_KINDS as KNOWN_KINDS } from '../domain/types';
 export const refuse = (reason: RefusalReason, problems: RecordProblem[] = [], problemCount = problems.length): Refusal => ({
   reason,
   problems,

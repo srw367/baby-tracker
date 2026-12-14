@@ -35,6 +35,9 @@ import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
 import type { Deps } from './deps';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
+import { addProduct, checkCareSave, getCare, latestCare, listProducts } from './care-history';
+import type { CareKind, CareRecord, CareSaveGuard, Product } from './care-history';
+import type { MedicineDetails, TemperatureDetails } from '../domain/types';
 
 // ---- Input and result types (design 6.2) --------------------------------
 
@@ -48,6 +51,8 @@ export type SolidsDetailsInput = Pick<SolidsDetails, 'food'> & Partial<Omit<Soli
 export type DetailsInput =
   | DiaperEntry['details']
   | SolidsDetailsInput
+  | MedicineDetails
+  | TemperatureDetails
   | SleepEntry['details']
   | BottleFeed
   | { method: 'breast'; segments: SegmentInput[] };
@@ -68,6 +73,8 @@ export type EntryPatch = Partial<{
   comment: string;
   details: DetailsInput; // replaced whole; must match the entry's kind
 }>;
+
+type UpdateOptions = { ifStart?: UtcMs; joinUndo?: UndoToken; ifLocalSeq?: number; care?: CareSaveGuard };
 
 export type TimerInput = { start?: UtcMs; location?: LocationRef; comment?: string }; // start default now()
 export interface UndoToken {
@@ -93,20 +100,20 @@ export interface TimelineDayData {
 export const DAMAGED_CAP = 20;
 
 export interface EntryRepository {
-  create(input: NewEntryInput): Promise<WriteResult>;
+  create(input: NewEntryInput, guard?: CareSaveGuard): Promise<WriteResult>;
   /**
    * `opts.ifStart` makes the write compare-and-set on the stored start (#35, ADR 0026).
    * `opts.joinUndo`: when it is the token of the last write to this entry (and nothing changed since), the write
    * keeps that token, so one Undo reverts both writes (#11, ADR 0028).
    */
-  update(id: Uuid, patch: EntryPatch, opts?: { ifStart?: UtcMs; joinUndo?: UndoToken }): Promise<WriteResult>;
+  update(id: Uuid, patch: EntryPatch, opts?: UpdateOptions): Promise<WriteResult>;
   /** Patches only the given sleep detail fields, merged with the stored details inside the transaction (#35). */
   updateSleepDetails(
     id: Uuid,
     part: Partial<{ type: SleepEntry['details']['type']; rating: SleepEntry['details']['rating']; settleMinutes: number | null }>,
     opts?: { joinUndo?: UndoToken },
   ): Promise<WriteResult>;
-  softDelete(id: Uuid): Promise<WriteResult>;
+  softDelete(id: Uuid, ifLocalSeq?: number): Promise<WriteResult>;
   restore(id: Uuid): Promise<WriteResult>;
   startSleep(details: SleepEntry['details'], input?: TimerInput): Promise<WriteResult>;
   startBreastFeed(side: 'left' | 'right', input?: TimerInput): Promise<WriteResult>;
@@ -125,6 +132,10 @@ export interface EntryRepository {
   /** Empties the undo slot (after an import, and by Phase 2 after a sync pull). */
   forgetUndo(): void;
   latestByKind(kind: EntryKind): Promise<Entry | undefined>;
+  getCare<K extends CareKind>(kind: K, id: Uuid): Promise<CareRecord<K> | undefined>;
+  latestCare<K extends CareKind>(kind: K, at: UtcMs, opts?: { after?: UtcMs; productId?: Uuid }): Promise<CareRecord<K> | undefined>;
+  listProducts(): Promise<Product[]>;
+  addProduct(name: string): Promise<Product>;
   /** The newest non-deleted bottle (design 6.3), for "Repeat last bottle" and the prefill. */
   latestBottle(): Promise<FeedEntry | undefined>;
   /** Food names of the newest solids entries for the form chips (F-18): distinct by foodKey, newest first. */
@@ -140,7 +151,7 @@ const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 
 /** The synced shape of a stored record: local-only fields removed (ADR 0009). */
 function toEntry(rec: EntryRecord): Entry {
-  const { dirty: _dirty, localSeq: _localSeq, ...entry } = rec;
+  const { dirty: _dirty, localSeq: _localSeq, doseHistoryConfirmed: _doseHistoryConfirmed, ...entry } = rec;
   return entry as Entry;
 }
 
@@ -224,6 +235,7 @@ const idText = (id: unknown): string => (typeof id === 'string' ? id : String(id
 
 /** The undo slot: the token of the last write and the record's localSeq right after it (ADR 0028). */
 interface UndoSlot {
+  beforeDoseConfirmed: boolean;
   token: UndoToken;
   afterSeq: number;
 }
@@ -264,16 +276,21 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
    * Saves `next` (already validated) as the next local write of `rec`, and sets the undo slot inside the same transaction.
    * `join`: the token of the previous write of the same action; kept when it still owns the slot (ADR 0028).
    */
-  async function commit(rec: EntryRecord | null, next: Entry, join?: UndoToken): Promise<WriteResult> {
+  async function commit(rec: EntryRecord | null, next: Entry, join?: UndoToken, confirmDose = false): Promise<WriteResult> {
     const seq = (rec?.localSeq ?? 0) + 1;
     const stored: EntryRecord = { ...next, dirty: 1, localSeq: seq };
+    if (next.kind === 'medicine' && isRec(next.details) && next.details.medicineProductId != null && isRec(next.details.dose) && (confirmDose || (
+      rec?.kind === 'medicine' && rec.doseHistoryConfirmed === 1 && isRec(rec.details) && isRec(rec.details.dose) &&
+      rec.details.medicineProductId === next.details.medicineProductId && rec.details.medicineName === next.details.medicineName &&
+      rec.details.dose.value === next.details.dose.value && rec.details.dose.unit === next.details.dose.unit
+    ))) stored.doseHistoryConfirmed = 1;
     // Brand-new records use add so a repeated id fails loudly (D-03, D-05).
     if (rec) await db.entries.put(stored);
     else await db.entries.add(stored);
     const joined =
       join !== undefined && rec !== null && slot !== null && slot.token === join && join.id === next.id && rec.localSeq === slot.afterSeq;
     const undo: UndoToken = joined ? slot!.token : { id: next.id, before: rec ? toEntry(rec) : null };
-    slot = { token: undo, afterSeq: seq };
+    slot = { token: undo, afterSeq: seq, beforeDoseConfirmed: joined ? slot!.beforeDoseConfirmed : rec?.doseHistoryConfirmed === 1 };
     return { entry: next, undo };
   }
 
@@ -327,7 +344,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
   }
 
   return {
-    async create(input) {
+    async create(input, guard) {
       const t = deps.now();
       const z = deps.zone();
       return tx(async () => {
@@ -359,8 +376,10 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           entry.endZone = end === null ? null : z;
         }
 
-        checkValid(entry as unknown as Entry, t);
-        return commit(null, entry as unknown as Entry);
+        const next = entry as unknown as Entry;
+        checkValid(next, t);
+        const confirmed = next.kind === 'medicine' || next.kind === 'temperature' ? await checkCareSave(db, next, null, guard) : false;
+        return commit(null, next, undefined, confirmed);
       });
     },
 
@@ -372,6 +391,9 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         const ifStart = guarded ? (opts as Rec).ifStart : undefined;
         if (guarded && !Number.isSafeInteger(ifStart)) fail('ifStart', 'bad-value');
         const rec = await load(id);
+        if (opts?.ifLocalSeq !== undefined && (rec.localSeq !== opts.ifLocalSeq || rec.deleted !== 0)) {
+          throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
+        }
         if (rec.deleted === 1) throw new ConflictError('Entry is deleted; restore it first');
         if (guarded && rec.start !== ifStart) {
           throw new ConflictError('The start was changed since it was read', 'start-changed');
@@ -437,8 +459,11 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
 
         next.updatedAt = t;
-        checkValid(next as unknown as Entry, t);
-        return commit(rec, next as unknown as Entry, isRec(opts) ? opts.joinUndo : undefined);
+        const candidate = next as unknown as Entry;
+        checkValid(candidate, t);
+        const confirmed = (candidate.kind === 'medicine' || candidate.kind === 'temperature') && (rec.kind === 'medicine' || rec.kind === 'temperature')
+          ? await checkCareSave(db, candidate, rec, opts?.care) : false;
+        return commit(rec, candidate, isRec(opts) ? opts.joinUndo : undefined, confirmed);
       });
     },
 
@@ -469,10 +494,13 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       });
     },
 
-    async softDelete(id) {
+    async softDelete(id, ifLocalSeq) {
       const t = deps.now();
       return tx(async () => {
         const rec = await load(id);
+        if (ifLocalSeq !== undefined && (rec.localSeq !== ifLocalSeq || rec.deleted !== 0)) {
+          throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
+        }
         const before = toEntry(rec);
         if (rec.deleted === 1) return { entry: before, undo: { id, before } };
         const next = { ...before, deleted: 1 as const, updatedAt: t };
@@ -574,6 +602,11 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .first();
       return rec ? toEntry(rec) : undefined;
     },
+
+    getCare: (kind, id) => getCare(db, kind, id),
+    latestCare: (kind, at, opts) => db.transaction('r', db.entries, () => latestCare(db, kind, at, opts)),
+    listProducts: () => listProducts(db),
+    addProduct: (name) => addProduct(db, name, deps.uuid(), deps.now()),
 
     async latestBottle() {
       const rec = await db.entries
@@ -703,6 +736,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
         if (next.deleted === 0) await refuseSecondTimer(next);
         const stored: EntryRecord = { ...next, dirty: 1, localSeq: rec.localSeq + 1 };
+        if (next.kind === 'medicine' && s.beforeDoseConfirmed) stored.doseHistoryConfirmed = 1;
         await db.entries.put(stored);
         slot = null; // no redo
         return { entry: next, undo: { id: next.id, before: toEntry(rec) } };

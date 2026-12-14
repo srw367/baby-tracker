@@ -10,9 +10,9 @@ import type { ExportKind, PreparedExport } from '../view/export-vm';
 type PanelState =
   | { s: 'idle' }
   | { s: 'preparing' }
-  | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'share-failed' }
+  | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'unavailable' | 'share-failed' }
   | { s: 'saving'; p: PreparedExport }
-  | { s: 'saved'; p: PreparedExport; downloaded: boolean }
+  | { s: 'saved' }
   | { s: 'failed'; reason: string };
 
 export interface ExportPanel {
@@ -64,16 +64,17 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
     }
   };
 
-  const save = async (p: PreparedExport, preferDownload: boolean) => {
+  const save = async (p: PreparedExport) => {
     const mine = token;
     set({ s: 'saving', p });
-    const result = await saveFile(p.blob, p.name, { preferDownload });
+    const result = await saveFile(p.blob, p.name);
     if (mine !== token || destroyed) return;
     if (result === 'cancelled') return set({ s: 'ready', p, note: 'not-saved' });
+    if (result === 'unavailable') return set({ s: 'ready', p, note: 'unavailable' });
     if (result === 'failed') return set({ s: 'ready', p, note: 'share-failed' });
     await record(p);
     if (mine !== token || destroyed) return;
-    set({ s: 'saved', p, downloaded: result === 'downloaded' });
+    set({ s: 'saved' });
   };
 
   function paint() {
@@ -90,7 +91,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         add(line(TEXT.makeFailed, 'field-error'), h('p', { class: 'muted reason-code' }, `Code: ${state.reason}`), h('div', { class: 'row-actions' }, button('Close', close)));
         break;
       case 'saved':
-        add(line(TEXT.saved), state.downloaded ? line(TEXT.downloadWarning, 'warn') : null, h('div', { class: 'row-actions' }, button('Close', close)));
+        add(line(TEXT.saved), h('div', { class: 'row-actions' }, button('Close', close)));
         break;
       case 'saving':
       case 'ready': {
@@ -99,17 +100,16 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         add(h('p', { class: 'file-name' }, p.name), line(detailLine(p)));
         for (const w of unreadableWarnings(p.counts)) add(line(w, 'warn'));
         add(line(TEXT.hint));
-        if (p.kind === 'csv') add(line(TEXT.csvNote));
+        add(line(p.kind === 'json' ? TEXT.jsonNote : TEXT.csvNote));
         if (ready?.note === 'not-saved') add(line(TEXT.notSaved));
-        if (ready?.note === 'share-failed') add(line(TEXT.shareFailed, 'field-error'), line(TEXT.downloadWarning, 'warn'));
+        if (ready?.note === 'share-failed') add(line(TEXT.shareFailed, 'field-error'));
+        if (ready?.note === 'unavailable') add(line(TEXT.shareUnavailable, 'field-error'));
         const busy = state.s === 'saving';
         add(
           h(
             'div',
             { class: 'btn-pair' },
-            ready?.note === 'share-failed'
-              ? button('Download', () => void save(p, true), true, busy)
-              : button('Save file', () => void save(p, false), true, busy),
+            button('Save file', () => void save(p), true, busy),
             button('Cancel', close, false, busy),
           ),
         );

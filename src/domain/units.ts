@@ -6,6 +6,8 @@ export const LB_TO_KG = 0.45359237;
 function round2(x: number): number {
   if (!Number.isFinite(x)) throw new RangeError('not a finite number');
   const abs = Math.abs(x);
+  if (abs < 0.005) return 0;
+  if (abs >= 1e15) return x;
   // Decimal-exponent shift avoids binary noise such as 1.005 * 100 = 100.49999.
   const r = Number(Math.round(Number(`${abs}e2`)) + 'e-2');
   const out = x < 0 ? -r : r;

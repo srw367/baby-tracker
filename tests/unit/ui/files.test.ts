@@ -52,6 +52,7 @@ describe('D-09.19 readPickedFile checks the size first and never reads a refused
 describe('D-09.30 saveFile (Node side: the share sheet is stubbed on navigator)', () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   afterEach(() => {
+    vi.unstubAllGlobals();
     if (original) Object.defineProperty(globalThis, 'navigator', original);
     else delete (globalThis as { navigator?: unknown }).navigator;
   });
@@ -79,8 +80,14 @@ describe('D-09.30 saveFile (Node side: the share sheet is stubbed on navigator)'
     expect(await saveFile(blob(), 'a.json')).toBe('failed');
   });
 
-  test('D-09.30 canShare false and no document (Node): the download fallback cannot run and ends in "failed", never a throw', async () => {
-    setNavigator({ canShare: () => false });
-    await expect(saveFile(blob(), 'a.json')).resolves.toMatch(/^(downloaded|failed)$/);
+  test.each(['application/json', 'text/csv'])('D-09 P-09 canShare false for %s never attempts a browser download', async (type) => {
+    const share = vi.fn();
+    const createElement = vi.fn(() => { throw new Error('Unexpected browser download attempt'); });
+    vi.stubGlobal('document', { createElement });
+    setNavigator({ canShare: () => false, share });
+    const result = await saveFile(new Blob(['synthetic file'], { type }), type === 'text/csv' ? 'a.csv' : 'a.json');
+    expect(result).not.toMatch(/^(shared|downloaded)$/);
+    expect(share).not.toHaveBeenCalled();
+    expect(createElement).not.toHaveBeenCalled();
   });
 });

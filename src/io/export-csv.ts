@@ -13,6 +13,7 @@ const COLUMNS = [
   'location_name', 'location_place_id', 'comment', 'milk', 'amount_value', 'amount_unit',
   'left_min', 'right_min', 'feeding_min', 'segments', 'rating', 'settle_min',
   'food', 'liking', 'reaction', 'mixed_with', 'created_by', 'created_by_name', 'created_at_utc', 'updated_at_utc',
+  'medicine_name', 'dose_value', 'dose_unit', 'temperature_entry_id', 'temperature_value', 'temperature_unit', 'temperature_method',
 ] as const;
 type Column = (typeof COLUMNS)[number];
 
@@ -23,6 +24,14 @@ const TRIGGERS = new Set(['=', '+', '-', '@', '\t', '\n', '\r', '\uFF1D', '\uFF0
 export function csvCell(value: string): string {
   const v = value.length > 0 && TRIGGERS.has(value[0]!) ? `'${value}` : value;
   return `"${v.replace(/"/g, '""')}"`;
+}
+
+/** The token is derived from a validated number, never from user-provided text. */
+function temperatureCell(value: number): string {
+  if (!Number.isFinite(value)) throw new RangeError('Invalid temperature value');
+  const token = String(value);
+  if (!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/u.test(token)) throw new RangeError('Invalid numeric token');
+  return `"${token}"`;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -78,6 +87,14 @@ function row(e: Entry, homeZone: IanaZone, names: Map<string, string>): Record<C
       r.amount_unit = a.unit;
     }
     if (typeof d.mixedWith === 'string') r.mixed_with = d.mixedWith;
+  } else if (e.kind === 'medicine') {
+    r.medicine_name = e.details.medicineName;
+    r.dose_value = String(e.details.dose.value);
+    r.dose_unit = e.details.dose.unit === 'ml' ? 'mL' : 'mg';
+    r.temperature_entry_id = e.details.temperatureEntryId ?? '';
+  } else if (e.kind === 'temperature') {
+    r.temperature_unit = e.details.reading.unit === 'c' ? '°C' : '°F';
+    r.temperature_method = e.details.method ?? '';
   } else if (d.method === 'bottle') {
     const a = d.amount as { value: number; unit: string };
     r.subtype = 'bottle';
@@ -124,7 +141,9 @@ export function buildCsv(
     if (e.deleted === 1) continue;
     try {
       const r = row(e, opts.homeZone, names);
-      lines.push(COLUMNS.map((c) => csvCell(r[c])).join(','));
+      lines.push(COLUMNS.map((c) => c === 'temperature_value' && e.kind === 'temperature'
+        ? temperatureCell(e.details.reading.value)
+        : csvCell(r[c])).join(','));
     } catch {
       // a row that cannot be written is left out, never an exception
     }

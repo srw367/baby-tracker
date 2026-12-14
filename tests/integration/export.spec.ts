@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { test, expect, devices } from '@playwright/test';
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { CSV_COLUMNS, csvRecords } from '../fixtures/csv-parse';
 import {
   HOUR,
@@ -34,13 +34,14 @@ import {
   watchPage,
 } from './transfer-support';
 
-// #12 export (D-09, N-01, N-02, P-09): Settings > Data, the export panel, saving through the share sheet or a download.
+// #12 export (D-09, N-01, N-02, P-09): Settings > Data and the export panel.
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
 // Cases: D-09.30, D-09.31, D-09.13 (the failed-export half), D-09.15 (lastExportAt rules), D-09.14 (the name in the UI),
 // D-09.34 (Settings touch targets and dark mode), P-09.S22 (no network while exporting). The V halves are Vitest tests.
 // The clock is fixed at T = 2027-01-16T03:00Z = 10:00 PM EST on 15 Jan 2027, so the file name is
 // baby-tracker-2027-01-15-2200.json (hand-calculated) and "Last exported" reads "Jan 15, 10:00 PM".
-// The share sheet is stubbed by an init script (transfer-support.ts installShareStub); a download is read from the download event.
+// The share sheet is stubbed by an init script (transfer-support.ts installShareStub).
+// ADR 0040 failure and cancellation coverage for both formats is in phase-1b-backup.spec.ts.
 // SELECTOR ASSUMPTIONS: see the header of transfer-support.ts.
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
@@ -79,7 +80,7 @@ test('D-09.30 Export backup (JSON) then Save file: the shared File has the right
   // without importing app code (a missing module must not stop Playwright listing every spec).
   const env = JSON.parse(files[0]!.text) as { format: string; schemaVersion: number; exportedAt: number; exportedBy: string; entries: unknown[] };
   expect(env.format).toBe('baby-tracker-export');
-  expect(env.schemaVersion).toBe(2);
+  expect(env.schemaVersion).toBe(SCHEMA_VERSION);
   expect(env.entries).toHaveLength(2);
   expect(env.exportedAt).toBe(T);
   expect(env.exportedBy).toBe(await deviceId(page));
@@ -99,39 +100,6 @@ test('D-09.30 / D-09.15 share rejecting with AbortError (the sheet was closed): 
   await expect(main(page).getByText(/Last exported/)).toHaveCount(0);
   await expect(main(page).getByText('Not exported yet')).toBeVisible();
   expect(await lastExportAt(page)).toBeUndefined();
-});
-
-test('D-09.30 / D-09.15 share failing (not an abort): "Couldn\'t open the share sheet." with a Download button and the iCloud Drive warning; lastExportAt is not set until the download', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await installShareStub(page, 'fail');
-  await open(page, baseURL, '#/settings');
-  await seedTwo(page);
-  await exportJsonButton(page).click();
-  await saveFileButton(page).click();
-  await expect(main(page).getByText(TXT.shareFailed)).toBeVisible();
-  await expect(main(page).getByText(TXT.iCloudWarning)).toBeVisible();
-  expect(await lastExportAt(page)).toBeUndefined();
-
-  const shared = (await sharedFiles(page))[0]!;
-  const [download] = await Promise.all([page.waitForEvent('download'), main(page).getByRole('button', { name: 'Download' }).click()]);
-  expect(download.suggestedFilename()).toBe(NAME_JSON);
-  expect(readFileSync(await download.path()!, 'utf8')).toBe(shared.text); // the same file as the share attempt
-  await expect.poll(() => lastExportAt(page)).toBe(T);
-});
-
-test('D-09.30 / D-09.15 with no navigator.share: Save file starts a download of the same file, the iCloud Drive warning shows, lastExportAt is set', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await installShareStub(page, 'none');
-  await open(page, baseURL, '#/settings');
-  await seedTwo(page);
-  await exportJsonButton(page).click();
-  await expect(main(page).getByText(NAME_JSON)).toBeVisible();
-  const [download] = await Promise.all([page.waitForEvent('download'), saveFileButton(page).click()]);
-  expect(download.suggestedFilename()).toBe(NAME_JSON);
-  expect((JSON.parse(readFileSync(await download.path()!, 'utf8')) as { format: string }).format).toBe('baby-tracker-export');
-  await expect(main(page).getByText(TXT.iCloudWarning)).toBeVisible();
-  await expect(main(page).getByText(LAST_EXPORTED)).toBeVisible();
-  expect(await lastExportAt(page)).toBe(T);
 });
 
 test('D-09.30 Cancel on the ready panel closes it and writes nothing', async ({ page, context, baseURL }) => {
@@ -155,7 +123,7 @@ test('D-09.40 a phone with a solids entry next to a diaper and a nap: Export bac
   await seedTwo(page);
   const id = await deviceId(page);
   await putRaw(page, 'entries', {
-    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', kind: 'solids', schemaVersion: 2, createdBy: id, createdAt: T - HOUR, updatedAt: T - HOUR, rev: null,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', kind: 'solids', schemaVersion: SCHEMA_VERSION, createdBy: id, createdAt: T - HOUR, updatedAt: T - HOUR, rev: null,
     deleted: 0, start: T - HOUR, startZone: 'America/New_York', end: null, endZone: null, running: 0, location: { placeId: 'home', name: 'Home' },
     comment: '', details: { food: 'Banana', liking: 4, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: 'formula' }, dirty: 1, localSeq: 1,
   });
@@ -182,7 +150,7 @@ test('D-09.13 if the file cannot be checked (JSON.stringify returns damaged text
   expect(await lastExportAt(page)).toBeUndefined();
 });
 
-test('D-09.31 Export spreadsheet (CSV): the file has the BOM and the 35-column header, =1+1 becomes \'=1+1, a deleted entry is not in it, and the panel says so', async ({ page, context, baseURL }) => {
+test('D-09.31 Export spreadsheet (CSV): the file has the BOM and current header, =1+1 becomes \'=1+1, a deleted entry is not in it, and the panel says so', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await installShareStub(page, 'share');
   await open(page, baseURL, '#/settings');
@@ -251,7 +219,7 @@ test.describe('N-02 dark mode follows the phone on the export screens', () => {
 test.describe('P-09.S22 nothing leaves the page while exporting', () => {
   const NETWORK_TYPES = ['fetch', 'xhr', 'websocket', 'eventsource', 'ping', 'other'];
   for (const mode of ['share', 'none'] as const) {
-    test(`P-09.S22 export through ${mode === 'share' ? 'the share sheet' : 'a download'}: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation`, async ({ page, context, baseURL }) => {
+    test(`P-09.S22 export with ${mode === 'share' ? 'available' : 'unavailable'} sharing: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation`, async ({ page, context, baseURL }) => {
       const origin = new URL(baseURL ?? 'http://localhost:4173').origin;
       await fixClock(context);
       await installShareStub(page, mode);
@@ -264,9 +232,9 @@ test.describe('P-09.S22 nothing leaves the page while exporting', () => {
 
       await exportJsonButton(page).click();
       await expect(saveFileButton(page)).toBeVisible();
-      if (mode === 'none') await Promise.all([page.waitForEvent('download'), saveFileButton(page).click()]);
-      else await saveFileButton(page).click();
-      await expect(main(page).getByText(TXT.checkHint)).toBeVisible();
+      await saveFileButton(page).click();
+      if (mode === 'share') await expect(main(page).getByText(TXT.checkHint)).toBeVisible();
+      else await expect.soft(main(page).getByText(/unavailable|not supported|can.t share/i).first()).toBeVisible();
       await exportCsvButton(page).click();
       await expect(saveFileButton(page)).toBeVisible();
 

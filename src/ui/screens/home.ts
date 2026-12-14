@@ -1,7 +1,9 @@
 // Home (#4, #7, #10, #23): date, running timer cards, time since last, today's totals and the quick-log buttons.
 // "Today" is the day in the home zone from settings, not the phone's zone (D-11).
-import type { Entry, IanaZone, Uuid } from '../../domain/types';
+import type { Entry, IanaZone, MedicineEntry, TemperatureEntry, Uuid } from '../../domain/types';
+import { readingText } from '../../domain/care-measurements';
 import { addDays, dayKeyOf } from '../../time/days';
+import { formatInZone } from '../../time/format';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
 import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
@@ -16,7 +18,11 @@ interface HomeData {
   dayEntries: Entry[];
   nightEntries: Entry[];
   latest: { feed?: Entry; sleep?: Entry; diaper?: Entry };
+  medicine: MedicineEntry | undefined;
+  temperature: TemperatureEntry | undefined;
 }
+
+const CARE_WINDOW = 86_400_000;
 
 /** A label and a value; only changed text is repainted. */
 function makeCell(attr: string, key: string, label: string, cls: string) {
@@ -43,6 +49,16 @@ export const home: Screen = (root, ctx) => {
     diaper: makeCell('data-now', 'diaper', 'Last diaper', 'tile'),
   };
   const nowBox = h('section', { class: 'now-strip', 'aria-label': 'Right now' }, nowCells.sleep.el, nowCells.feed.el, nowCells.diaper.el);
+  const name = h('bdi', { class: 'stat-value' });
+  const medicineAge = h('span', { class: 'muted' });
+  const temperatureValue = h('span', { class: 'stat-value' });
+  const temperatureAge = h('span', { class: 'muted' });
+  const medicineTile = h('div', { class: 'tile' }, h('span', { class: 'stat-label' }, 'Last medicine'), name, medicineAge);
+  const temperatureTile = h('div', { class: 'tile' }, h('span', { class: 'stat-label' }, 'Last temperature'), temperatureValue, temperatureAge);
+  const careTiles = h('section', { class: 'now-strip', 'aria-label': 'Recent care' }, medicineTile, temperatureTile);
+  careTiles.hidden = true;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  const clearExpiry = () => { if (expiry !== undefined) clearTimeout(expiry); expiry = undefined; };
 
   // Night card: heading, summary line, bar, facts row; naps divider always shown.
   const nightTitle = h('h2', { class: 'card-title' });
@@ -78,11 +94,11 @@ export const home: Screen = (root, ctx) => {
   const wetPill = h('span', { class: 'pill pill-wet' });
   const dirtyPill = h('span', { class: 'pill pill-dirty' });
   const diapersCard = h('section', { class: 'stats-card', 'aria-label': 'Diapers' }, diapersTitle, h('div', { class: 'pills' }, wetPill, dirtyPill));
-  root.append(date, timers, nowBox, nightCard, feedsCard, diapersCard, quick);
+  root.append(date, timers, nowBox, careTiles, nightCard, feedsCard, diapersCard, quick);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
-  for (const q of vm0.quick) {
-    const b = h('button', { type: 'button', class: 'btn btn-quick' }, q.label);
+  for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const]) {
+    const b = h('button', { type: 'button', class: 'btn btn-quick', 'data-log-kind': q.kind }, q.label);
     b.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: q.kind }));
     quick.append(b);
   }
@@ -93,7 +109,7 @@ export const home: Screen = (root, ctx) => {
     if (!data) return;
     const running = data.running;
     const vm = buildHomeVm({ now, homeZone: data.homeZone, unit: data.unit, running, dayEntries: data.dayEntries, nightEntries: data.nightEntries, latest: data.latest });
-    date.textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: data.homeZone }).format(now);
+    date.textContent = formatInZone(now, data.homeZone, { weekday: 'long', month: 'long', day: 'numeric' });
     const zone = data.homeZone;
 
     const sl = vm.since.sleep;
@@ -101,6 +117,21 @@ export const home: Screen = (root, ctx) => {
     nowCells.sleep.set(sl?.state === 'running' ? sleepText(Math.max(0, now - sl.since)) : sinceText(sl));
     nowCells.feed.set(sinceText(vm.since.feed));
     nowCells.diaper.set(sinceText(vm.since.diaper));
+    const visible = (e: Entry | undefined): boolean => !!e && e.start <= now && e.start > now - CARE_WINDOW;
+    const medicine = visible(data.medicine) ? data.medicine : undefined;
+    const temperature = visible(data.temperature) ? data.temperature : undefined;
+    medicineTile.hidden = !medicine;
+    temperatureTile.hidden = !temperature;
+    careTiles.hidden = !medicine && !temperature;
+    const age = (start: number) => sinceText({ state: 'ago', since: start, ms: now - start });
+    if (medicine) { setText(name, medicine.details.medicineName); setText(medicineAge, age(medicine.start)); }
+    if (temperature) {
+      setText(temperatureValue, readingText(temperature.details.reading, data.unit === 'metric' ? 'c' : 'f'));
+      setText(temperatureAge, age(temperature.start));
+    }
+    clearExpiry();
+    const earliest = Math.min(medicine?.start ?? Infinity, temperature?.start ?? Infinity);
+    if (Number.isFinite(earliest)) expiry = setTimeout(() => paint(ctx.now()), earliest + CARE_WINDOW - now);
 
     const t = vm.totals;
     const n = vm.night;
@@ -175,18 +206,21 @@ export const home: Screen = (root, ctx) => {
     stopWatch = ctx.live.watch<HomeData>(
       async () => {
         const [homeZone, unit] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
-        const key = dayKeyOf(ctx.now(), homeZone);
-        const [running, dayEntries, prevEntries, feed, sleep, diaper] = await Promise.all([
+        const now = ctx.now();
+        const key = dayKeyOf(now, homeZone);
+        const [running, dayEntries, prevEntries, feed, sleep, diaper, medicine, temperature] = await Promise.all([
           ctx.entries.listRunning(),
           ctx.entries.listByDay(key, homeZone),
           ctx.entries.listByDay(addDays(key, -1), homeZone),
           ctx.entries.latestByKind('feed'),
           ctx.entries.latestByKind('sleep'),
           ctx.entries.latestByKind('diaper'),
+          ctx.entries.latestCare('medicine', now, { after: now - CARE_WINDOW }),
+          ctx.entries.latestCare('temperature', now, { after: now - CARE_WINDOW }),
         ]);
         const seen = new Set(dayEntries.map((e) => e.id));
         const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];
-        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper } };
+        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper }, medicine, temperature };
       },
       (v) => {
         data = v;
@@ -208,7 +242,13 @@ export const home: Screen = (root, ctx) => {
     if (key !== watchedDay) subscribe(key);
     paint(n);
   });
+  const onResume = () => {
+    if (document.visibilityState === 'visible') subscribe(data ? dayKeyOf(ctx.now(), data.homeZone) : watchedDay);
+  };
+  document.addEventListener('visibilitychange', onResume);
   return () => {
+    document.removeEventListener('visibilitychange', onResume);
+    clearExpiry();
     stopWatch();
     stopTick();
   };

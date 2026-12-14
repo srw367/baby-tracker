@@ -1,6 +1,7 @@
 // #33 solids (docs/design/solids.md 5, 13): the repository. F-18.1, .3, .6, .7 (omitted), .9, .10 to .13,
 // F-05.4, F-11.5, P-09.S15, F-01.3 (unchanged). Fake IndexedDB, fake now/zone/uuid. Synthetic data only.
 // 2027-01-16T03:00Z = 10:00 PM EST on 15 Jan 2027 (NOW).
+import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 import { describe, expect, test } from 'vitest';
 import type { SolidsDetails } from '../../../src/domain/types';
 import { ConflictError, ValidationError } from '../../../src/repo/errors';
@@ -19,7 +20,7 @@ describe('F-18.1 create a solids entry', () => {
   test('F-18.1 saves, reads back after a restart field for field; end, endZone null, running 0, schemaVersion 2', async () => {
     const h = await openHarness();
     const { entry } = await h.entries.create(solids());
-    expect(entry).toMatchObject({ kind: 'solids', end: null, endZone: null, running: 0, schemaVersion: 2, start: NOW, startZone: NY });
+    expect(entry).toMatchObject({ kind: 'solids', end: null, endZone: null, running: 0, schemaVersion: SCHEMA_VERSION, start: NOW, startZone: NY });
     const h2 = await h.reopen();
     const back = await h2.entries.get(entry.id);
     expect(back).toEqual(entry);

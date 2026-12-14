@@ -7,6 +7,7 @@
 // 4 local tombstone vs live file -> skipped (local-deleted); 5 live local vs file tombstone -> updated (tombstone), but a
 // temp-default place -> skipped (temp-default); 6 both tombstones -> unchanged; 7 untouched seed (localSeq 1, rev null)
 // -> updated (seed); 8 anything else that differs -> skipped (local-differs). Clocks and rev never decide.
+import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 import { describe, expect, test } from 'vitest';
 import { checkImportText } from '../../../src/io/import-check';
 import { planMerge } from '../../../src/io/merge';
@@ -548,7 +549,7 @@ describe('D-09.10 the summary for a mixed fixture (hand-calculated)', () => {
     expect(planOf(file(), locals(), { deviceId: DEVICE_ID }).summary.file.fromThisPhone).toBe(true);
     const other = planOf(file(), locals(), { deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }).summary.file;
     expect(other.fromThisPhone).toBe(false);
-    expect(other).toMatchObject({ schemaVersion: 2, exportedAt: EXPORTED_AT, exportedBy: DEVICE_ID, appVersion: '0.4.0' });
+    expect(other).toMatchObject({ schemaVersion: SCHEMA_VERSION, exportedAt: EXPORTED_AT, exportedBy: DEVICE_ID, appVersion: '0.4.0' });
   });
 
   test('D-09.10 outcomes are in file order and one per record', () => {

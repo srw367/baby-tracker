@@ -147,11 +147,11 @@ describe('D-09.2 export, wipe (a new database), import: the data is identical', 
     if (!planned.ok) return;
     expect((await h.backup.applyImport(checked.checked, planned.plan, body.length)).ok).toBe(true);
     const dump = await rawDump(h.factory, h.name);
-    // Version 1 records are migrated on import (#33): the same data, stamped schemaVersion 2.
-    const v2 = (rs: Rec[]) => rs.map((r) => ({ ...r, schemaVersion: 2 }));
-    expect(byKey(stripLocal(dump.entries))).toEqual(byKey(v2(file.entries!)));
-    expect(byKey(stripLocal(dump.places))).toEqual(byKey(v2(file.places!)));
-    expect(byKey(stripLocal(dump.sharedSettings))).toEqual(byKey(v2(file.sharedSettings!)));
+    // Version 1 records retain their data with the current schema version on import.
+    const current = (rs: Rec[]) => rs.map((r) => ({ ...r, schemaVersion: SCHEMA_VERSION }));
+    expect(byKey(stripLocal(dump.entries))).toEqual(byKey(current(file.entries!)));
+    expect(byKey(stripLocal(dump.places))).toEqual(byKey(current(file.places!)));
+    expect(byKey(stripLocal(dump.sharedSettings))).toEqual(byKey(current(file.sharedSettings!)));
     expect(dump.entries).toHaveLength(7);
     expect(await h.settings.getHomeZone()).toBe(CHI);
   });

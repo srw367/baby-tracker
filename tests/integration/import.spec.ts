@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
@@ -84,7 +85,7 @@ const IMPORTED = /Imported: .*\d+ new/;
 async function setHomeNameAndZone(page: Page, name: string, zone: string) {
   const home = (await getAll<Record<string, unknown>>(page, 'places')).find((p) => p.id === 'home')!;
   await putRaw(page, 'places', { ...home, name, updatedAt: T, dirty: 1, localSeq: 2 });
-  await putRaw(page, 'sharedSettings', { key: 'homeZone', value: zone, schemaVersion: 2, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
+  await putRaw(page, 'sharedSettings', { key: 'homeZone', value: zone, schemaVersion: SCHEMA_VERSION, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
 }
 
 test.describe('D-09.32 round trip through the UI', () => {
@@ -167,7 +168,7 @@ test.describe('D-09.41 round trip with every logged kind together (#56)', () => 
     const deviceMeta = await getAll<{ key: string; value: string }>(a, 'deviceMeta');
     const me = deviceMeta.find((m) => m.key === 'deviceId')?.value ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     await putRaw(a, 'entries', {
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', kind: 'solids', schemaVersion: 2, createdBy: me, createdAt: T - 90 * MIN, updatedAt: T - 90 * MIN, rev: null,
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', kind: 'solids', schemaVersion: SCHEMA_VERSION, createdBy: me, createdAt: T - 90 * MIN, updatedAt: T - 90 * MIN, rev: null,
       deleted: 0, start: T - 90 * MIN, startZone: 'America/New_York', end: null, endZone: null, running: 0, location: { placeId: 'home', name: 'Home' },
       comment: '', details: { food: 'Banana', liking: 4, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: 'formula' }, dirty: 1, localSeq: 1,
     });
@@ -262,7 +263,7 @@ test.describe('D-09.33 dry run and the same file again', () => {
 test.describe('D-09.34 refusals show their reason, change nothing and offer another file', () => {
   const cases: [string, () => Promise<ReturnType<typeof asFile>> | ReturnType<typeof asFile>, string | RegExp][] = [
     ['an empty file (D-09.19)', () => asFile('', 'empty.json'), TXT.empty],
-    ['a newer schema version', () => asFile(envelope({ schemaVersion: 3 })), TXT.newer],
+    ['a newer schema version', () => asFile(envelope({ schemaVersion: SCHEMA_VERSION + 1 })), TXT.newer],
     ['a JSON file that is not an export', () => asFile({ hello: 'world' }), TXT.notBackup],
     ['text that is not JSON', () => asFile('this is not json'), TXT.notBackup],
     ['a record that cannot be read', () => asFile(envelope({ entries: [fileDiaper(E1, T - HOUR, { start: 'noon' })] })), TXT.damaged],

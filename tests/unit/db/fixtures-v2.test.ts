@@ -14,6 +14,7 @@ import { V2_DEVICE_ID, createV2Database, v2Sample } from '../../fixtures/schema/
 
 const IMPORT = { now: 0, mode: 'import' } as const;
 const entries = v2Sample.entries as unknown as Entry[];
+const atCurrentVersion = <T extends object>(record: T) => ({ ...record, schemaVersion: SCHEMA_VERSION });
 const solids = entries.filter((e) => e.kind === 'solids');
 
 const TABLES = ['entries', 'places', 'sharedSettings', 'deviceMeta'] as const;
@@ -45,15 +46,15 @@ describe('N-07.7 the frozen v2 fixtures are well formed', () => {
     for (const r of [...v2Sample.entries, ...v2Sample.places, ...v2Sample.sharedSettings]) expect(r.schemaVersion).toBe(2);
   });
 
-  test('N-07.7 every record of the sample passes validation in import mode', () => {
-    for (const e of entries) expect(validateEntry(e, IMPORT), e.id).toEqual([]);
-    for (const p of v2Sample.places) expect(validatePlace(p as never, IMPORT)).toEqual([]);
-    for (const s of v2Sample.sharedSettings) expect(validateSharedSetting(s as never, IMPORT)).toEqual([]);
+  test('N-07.7 every record of the sample passes validation with the current version stamp', () => {
+    for (const e of entries) expect(validateEntry(atCurrentVersion(e), IMPORT), e.id).toEqual([]);
+    for (const p of v2Sample.places) expect(validatePlace(atCurrentVersion(p) as never, IMPORT)).toEqual([]);
+    for (const s of v2Sample.sharedSettings) expect(validateSharedSetting(atCurrentVersion(s) as never, IMPORT)).toEqual([]);
   });
 });
 
 describe('N-07.7 the current app reads the frozen v2 data unchanged', () => {
-  test('N-07.7 opening the v2 database: no record is rewritten (every raw record equals the fixture plus its local state), no version change', async () => {
+  test('N-07.7 opening the v2 database preserves every raw field and local state except the version stamp', async () => {
     const factory = new IDBFactory();
     const name = 'v2-fixture';
     await createV2Database(factory, name);
@@ -64,11 +65,12 @@ describe('N-07.7 the current app reads the frozen v2 data unchanged', () => {
     h.db.close();
     const after = await rawDump(factory, name);
 
-    expect(after.version).toBe(before.version);
-    expect(after.rows.entries).toEqual(before.rows.entries);
-    expect(after.rows.places).toEqual(before.rows.places);
-    expect(after.rows.sharedSettings).toEqual(before.rows.sharedSettings);
-    expect(JSON.stringify(after.rows.entries)).toBe(JSON.stringify(before.rows.entries));
+    expect(after.version).toBe(SCHEMA_VERSION * 10);
+    for (const table of ['entries', 'places', 'sharedSettings'] as const) {
+      const expected = before.rows[table]!.map((record) => atCurrentVersion(record as object));
+      expect(after.rows[table]).toEqual(expected);
+      expect(JSON.stringify(after.rows[table])).toBe(JSON.stringify(expected));
+    }
     for (const m of before.rows.deviceMeta!) expect(after.rows.deviceMeta).toContainEqual(m);
   });
 
@@ -78,7 +80,7 @@ describe('N-07.7 the current app reads the frozen v2 data unchanged', () => {
     await createV2Database(factory, name);
     const h = await openHarness({ factory, name });
 
-    for (const e of entries) expect(await h.entries.get(e.id, { includeDeleted: true }), e.id).toEqual(e);
+    for (const e of entries) expect(await h.entries.get(e.id, { includeDeleted: true }), e.id).toEqual(atCurrentVersion(e));
     expect((await h.entries.listRunning()).map((e) => e.id)).toEqual(entries.filter((e) => e.running === 1).map((e) => e.id));
     expect(await h.entries.recentFoods()).toEqual(['Peas', 'Pear', 'Banana']);
     expect((await h.entries.latestByKind('solids'))?.id).toBe(solids[2]!.id);
@@ -86,16 +88,16 @@ describe('N-07.7 the current app reads the frozen v2 data unchanged', () => {
     // nothing became pending because the app opened the database
     const dirty = await h.db.entries.where('dirty').equals(1).count();
     expect(dirty).toBe(entries.length);
-    expect(synced((await h.db.entries.get(entries[0]!.id))!)).toEqual(entries[0]);
+    expect(synced((await h.db.entries.get(entries[0]!.id))!)).toEqual(atCurrentVersion(entries[0]!));
   });
 
   test('N-07.7 the v2 sample passes the import check and every record comes out unchanged (migrating from v2 to the current version keeps every field)', () => {
     const res = checkImportText(JSON.stringify(v2Sample));
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.checked.entries).toEqual(entries);
-    expect(res.checked.places).toEqual(v2Sample.places);
-    expect(res.checked.sharedSettings).toEqual(v2Sample.sharedSettings);
+    expect(res.checked.entries).toEqual(entries.map(atCurrentVersion));
+    expect(res.checked.places).toEqual(v2Sample.places.map(atCurrentVersion));
+    expect(res.checked.sharedSettings).toEqual(v2Sample.sharedSettings.map(atCurrentVersion));
   });
 
   test('N-07.7 migrateRecord from version 2 to the current version only stamps the version', () => {

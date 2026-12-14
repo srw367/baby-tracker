@@ -3,6 +3,7 @@ import type { DayKey, Entry, EntryKind, IanaZone, UtcMs, Uuid } from '../../doma
 import { summarizeDay, summarizeNight, timeSinceLast } from '../../domain/summary';
 import type { DaySummary, NightSummary, TimeSince } from '../../domain/summary';
 import { dayBounds, dayKeyOf } from '../../time/days';
+import { formatInZone } from '../../time/format';
 
 export interface TimerVm {
   id: Uuid;
@@ -89,5 +90,5 @@ export function shortDurationText(ms: number): string {
 
 /** Clock time in the home zone, e.g. "8:00 PM". */
 export function clockText(t: UtcMs, zone: IanaZone): string {
-  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(t);
+  return formatInZone(t, zone, { hour: 'numeric', minute: '2-digit' }, 'en-US');
 }

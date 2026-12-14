@@ -1,7 +1,7 @@
 // Pure validation (design 5.1, 2.4, 2.4.1). No db, no clock: `now` comes in.
 // The input is `unknown`-shaped on purpose: imports and edits can hand us
 // anything, and validation must report issues rather than throw.
-import { isValidZone } from '../time/zones';
+import { isNamedZone, isValidZone } from '../time/zones';
 import {
   BOTTLE_MAX,
   BOTTLE_MIN,
@@ -20,9 +20,11 @@ import {
   SOLIDS_VOLUME_MIN,
 } from './limits';
 import { SCHEMA_VERSION } from './schema-version';
+import { MEDICINE_PRODUCT_PREFIX } from './medicine-label';
 import { parseTempLocation } from './temp-location';
 import { hasVisibleChar, normalizeComment, normalizePlaceName } from './text';
 import type { Entry, PlaceRecord, SharedSettingRecord, UtcMs } from './types';
+import { ENTRY_KINDS, TEMPERATURE_METHODS } from './types';
 
 export interface Issue {
   field: string;
@@ -87,7 +89,7 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
   if (!isRec(e)) return [{ field: 'entry', code: 'not-object' }];
 
   if (!isUuid(e.id)) issues.push({ field: 'id', code: 'bad-uuid' });
-  if (e.kind !== 'diaper' && e.kind !== 'feed' && e.kind !== 'sleep' && e.kind !== 'solids') {
+  if (!ENTRY_KINDS.some((kind) => kind === e.kind)) {
     issues.push({ field: 'kind', code: 'unknown-kind' });
   }
   if (e.schemaVersion !== SCHEMA_VERSION) issues.push({ field: 'schemaVersion', code: 'mismatch' });
@@ -105,7 +107,9 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
 
   // Times of the entry itself.
   const startOk = checkTime(issues, 'start', e.start, ctx);
-  checkZone(issues, 'startZone', e.startZone);
+  if (e.kind === 'medicine' || e.kind === 'temperature') {
+    if (typeof e.startZone !== 'string' || !isNamedZone(e.startZone)) issues.push({ field: 'startZone', code: 'bad-zone' });
+  } else checkZone(issues, 'startZone', e.startZone);
   if (e.end === null) {
     if (e.endZone !== null) issues.push({ field: 'endZone', code: 'zone-without-end' });
   } else {
@@ -167,6 +171,29 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
     }
     case 'solids': {
       validateSolids(issues, details);
+      if (e.end !== null) issues.push({ field: 'end', code: 'must-be-null' });
+      if (e.running !== 0) issues.push({ field: 'running', code: 'not-a-timer' });
+      break;
+    }
+    case 'medicine':
+    case 'temperature': {
+      if (!isRec(details)) issues.push({ field: 'details', code: 'not-object' });
+      else if (e.kind === 'medicine') {
+        checkName(issues, 'details.medicineName', details.medicineName, PLACE_NAME_MAX);
+        if (details.medicineProductId !== null && !isUuid(details.medicineProductId)) issues.push({ field: 'details.medicineProductId', code: 'bad-uuid' });
+        if (details.temperatureEntryId !== null && !isUuid(details.temperatureEntryId)) issues.push({ field: 'details.temperatureEntryId', code: 'bad-uuid' });
+        const dose = details.dose;
+        if (!isRec(dose) || (dose.unit !== 'ml' && dose.unit !== 'mg') || typeof dose.value !== 'number' || !Number.isFinite(dose.value) || dose.value <= 0) {
+          issues.push({ field: 'details.dose', code: 'bad-value' });
+        }
+      } else {
+        const reading = details.reading;
+        if (!isRec(reading) || typeof reading.value !== 'number' || !Number.isFinite(reading.value) ||
+          (reading.unit !== 'c' && reading.unit !== 'f') || !Number.isFinite(reading.unit === 'c' ? reading.value * 1.8 + 32 : (reading.value - 32) / 1.8)) {
+          issues.push({ field: 'details.reading', code: 'bad-value' });
+        }
+        if (details.method !== null && !TEMPERATURE_METHODS.some((method) => method === details.method)) issues.push({ field: 'details.method', code: 'bad-value' });
+      }
       if (e.end !== null) issues.push({ field: 'end', code: 'must-be-null' });
       if (e.running !== 0) issues.push({ field: 'running', code: 'not-a-timer' });
       break;
@@ -390,6 +417,8 @@ export function validateSharedSetting(
   } else if (typeof key === 'string' && PARENT_KEY.test(key)) {
     // null = the name was cleared (#11, F-09.10): a normal synced write, accepted for parentName:* keys only.
     if (s.value !== null) checkName(issues, 'value', s.value, PLACE_NAME_MAX);
+  } else if (typeof key === 'string' && key.startsWith(MEDICINE_PRODUCT_PREFIX) && isUuid(key.slice(MEDICINE_PRODUCT_PREFIX.length))) {
+    checkName(issues, 'value', s.value, PLACE_NAME_MAX);
   } else {
     issues.push({ field: 'key', code: 'unknown-key' });
   }

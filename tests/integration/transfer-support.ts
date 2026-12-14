@@ -10,6 +10,7 @@
 //    <table>, buttons "Import ..." / "Cancel" / "Export this phone first" / "Done" / "Delete and import" / "Back" /
 //    "Choose another file" / "Check again", a deletion block with role "alert", and the app texts of 8.2.
 //  - A problem row is an <li> in <main> that starts with "Entry N", "Place N" or "Setting N"; each variable part is in a <bdi>.
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { T, getAll, main } from './support';
@@ -146,7 +147,7 @@ export const asFile = (content: string | object, name = 'backup.json') => ({
 export function envelope(over: Record<string, unknown> = {}) {
   return {
     format: 'baby-tracker-export',
-    schemaVersion: 2, // the app's current version since #33; records copied from the phone are stamped 2 and may not exceed it
+    schemaVersion: SCHEMA_VERSION, // Records copied from the app may use the current version.
     exportedAt: T,
     exportedBy: DEVICE,
     appVersion: '0.4.0',
