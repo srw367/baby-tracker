@@ -6,7 +6,7 @@
 
 ## Context
 
-The existing adapter hands a complete file to the OS share sheet, or initiates a browser download. It cannot verify where either path saves. ADR 0027 directs users to On My iPhone. Decision 148 approved OS backup with Advanced Data Protection, which is separate from user-directed export sharing. Phase 1b adds medicine and temperature records to exports. The PO wants to exchange JSON between the two phones before sync is available.
+The existing adapter hands a complete file to the OS share sheet, or initiates a browser download. It cannot verify where either path saves. ADR 0027 directs iPhone users to On My iPhone. Decision 148 approved OS backup with Advanced Data Protection, which is separate from user-directed export sharing. Phase 1b adds medicine and temperature records to exports. The PO wants to exchange JSON between their iPhone and their wife's Android phone before sync is available.
 
 ## Options
 
@@ -16,9 +16,13 @@ The existing adapter hands a complete file to the OS share sheet, or initiates a
 
 ## Decision
 
-Use option 2 for local saves and allow an explicit OS share handoff of JSON for nearby transfer to the other parent's phone. Explain that the full backup contains private records and identify the supported choices before opening the system sheet. Disable the automatic download fallback. The receiving parent chooses the file in the existing import screen, reviews the merge preview, and confirms any local deletions separately. A nearby AirDrop workflow is the proposed first path to check. The [Apple AirDrop guide](https://support.apple.com/en-mide/guide/iphone/iphcd8b9f0af/27/ios/27) documents that transfers can continue over the internet after leaving direct range. Verify a complete transfer with no internet route on both phones and with Wi-Fi and Bluetooth available. The existing P-09 boundary and decision 148 remain in effect.
+Use option 2 for local saves and support manual cross-platform transfer of the JSON file. Explain that the full backup contains private records before opening the system sheet. Disable the automatic download fallback. The receiving parent chooses the local file in the existing import screen, reviews the merge preview, and confirms any local deletions separately.
+
+Verify a compatible removable USB drive as the offline path. Save the file locally, copy it onto the drive, then open it from the receiving phone's local file picker or copy it to internal storage first. Confirm that the actual phones can read the drive and that the needed adapters are available. See [Apple's iPhone external storage guide](https://support.apple.com/en-euro/guide/iphone/iph95baac91f/ios) and [Google's Android USB storage guide](https://support.google.com/files/answer/9301516).
+
+AirDrop–Quick Share is optional for devices that support it. Confirm compatibility and complete a transfer with no internet route before offering it for these phones. Exclude hosted QR and download links. Google's documentation distinguishes direct cross-platform support from a QR flow that stores files on Google servers. See [Google's Quick Share guide](https://support.google.com/android/answer/9286773?hl=en). The existing P-09 boundary and decision 148 remain in effect.
 
 ## Consequences
 
 - The PWA generates and reads local files. The OS handles the parent-selected handoff outside the PWA's control. The app cannot restrict or verify the OS destination or transport.
-- Test the local save and the two-phone handoff with synthetic files under D-09. The P-09 review remains open until independent re-review. The handoff merges a point-in-time backup. Phase 2 remains responsible for continuous sync and change propagation.
+- Test iPhone save → offline transfer → Android import with synthetic files under D-09. Test Android export → iPhone import before documenting both directions. The P-09 review remains open until independent re-review. The handoff merges a point-in-time backup. Phase 2 remains responsible for continuous sync and change propagation.
