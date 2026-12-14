@@ -1,7 +1,7 @@
 # 0040. Retain manual JSON save and import for Phase 1b
 
 - Date: 2026-12-14
-- Status: PO scope confirmed, independent re-review pending
+- Status: share-only design passed independent re-review at `aee3fea`; removal of the download fallback in #71 pending PO approval
 - Requirements: D-09, P-09
 
 ## Context
