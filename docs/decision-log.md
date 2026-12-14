@@ -213,3 +213,10 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 205 | 2026-12-11 | PO on option F: right-now tiles not brown → slate (light #34495e/white 9.3:1; dark #1e2a36/#b9c6d2 8.4:1); dark wet pill clearer (#2a4b73 with #d0d6dc text 6.1:1; dirty #3a2914, 9.5:1). PO: wake-ups = stop/restart the night timer, app groups the night sleeps and counts the gaps (no schema change). S-13 wording still pending. | PO, PM | S-13 |
 | 206 | 2026-12-11 | #62 merged (e16dc83); CI on main green (test + deploy). Gate condition 1 met; recorded on #14. Remaining for #14: PO manual device checks + 3 days of real use. | PM | #14, #62 |
 | 207 | 2026-12-11 | PO: option F night bar uses the right-now tiles' slate blue (light #34495e; dark #4a6680, lightened so the bar shows on the dark panel). A canvas version (1796942351-dd98) appeared between my publishes — possibly a PO hand edit; my patch replaced only OptionF/OptionFDark. | PO, PM | S-13 |
+| 221 | 2026-12-14 | Proposed: store medicine and temperature as point kinds in `entries` and bump the schema to 3 with a stamp-only migration. | Architect | #71, ADR 0031 |
+| 222 | 2026-12-14 | Proposed: ship two presets, store custom choices as one setting per normalized name, and snapshot the name on each medicine entry. | Architect | #71, ADR 0032 |
+| 223 | 2026-12-14 | Proposed: prefill the exact last recorded dose pair for the selected name at or before the draft event time, with explicit save. | Architect | #71, ADR 0033 |
+| 224 | 2026-12-14 | Proposed: store temperature in the entered unit and convert for display using the device preference. | Architect | #71, ADR 0034 |
+| 225 | 2026-12-14 | Proposed: use a nullable temperature entry ID whose display resolves independently of editing, deletion, undo and import. | Architect | #71, ADR 0035 |
+| 226 | 2026-12-14 | Proposed: show two independent Home tiles using the preceding 24 elapsed hours of event time. | Architect | #71, ADR 0036 |
+| 227 | 2026-12-14 | Proposed: append dedicated medicine and temperature CSV columns and use the existing JSON restore format. | Architect | #71, ADR 0037 |
