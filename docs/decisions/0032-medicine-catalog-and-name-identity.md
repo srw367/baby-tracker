@@ -19,6 +19,8 @@ F-21 needs a persistent list including unused names and a consistent history loo
 
 Use built-in Tylenol and Motrin choices for manual logs and one `medicineProduct:<UUID>` setting per user-confirmed named formulation. Snapshot the normalized full label and UUID on the entry. Preserve the PO's single-name UI. “Tylenol infant 160 mg/5 mL” is an opaque label. Generic, missing, ambiguous and label-mismatched product identities cannot supply a dose prefill. Block local duplicate labels. An import retains distinct UUIDs and cannot bind history by a matching label.
 
+Use a medicine-only, comparison-only key for preset reservation and collision detection. Apply compatibility normalization, remove default-ignorable and format characters and blank braille, collapse whitespace, lowercase without a locale, and normalize to NFC. Apply the same key to catalog additions, the combined catalog during import and current catalog eligibility during prefill and save. Reject locally added reserved or duplicate keys. Preserve imported labels and UUIDs, but suppress prefill for reserved, visually empty or colliding keys. Using only the display normalizer would leave distinctions such as a trailing zero-width joiner. Using the key as identity could bind different products to the same history, so history remains keyed by UUID.
+
 ## Consequences
 
 - A backup carries unused choices and historical UUIDs. Restored entries stay readable even when catalog identity cannot be established. An imported dose is ineligible until explicitly reviewed on the current device, per ADR 0033.

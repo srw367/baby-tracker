@@ -16,11 +16,11 @@ The existing adapter hands a complete file to the OS share sheet, or initiates a
 
 ## Decision
 
-The PO chose the existing export/save and file-picker import flow (option 1) for Phase 1b. Keep the current privacy guidance, including the iPhone recommendation to save under “On My iPhone” and the warning about the download fallback. The receiving parent selects the saved JSON in the import screen, reviews the merge preview, and confirms any local deletions separately. Generating and reading the file are local app operations. The app provides no upload endpoint, hosted transfer service or new cross-platform transfer integration.
+The PO chose to retain manual JSON save and file-picker import for Phase 1b. Use option 2 for the v3 save action so that iPhone users still save with “Save to Files → On My iPhone”. Show that guidance before handing a file to the OS. When the file share capability is unavailable, refuses the file or fails, report the outcome without dispatching a download. Remove the secondary download action. Cancelling a share does not trigger a fallback. Apply this to both v3 export formats. The receiving parent selects the saved JSON in the import screen, reviews the merge preview, and confirms any local deletions separately. The app generates and reads files locally.
 
-Track a safer transfer route and options 2–3 in [#76](https://github.com/srw367/baby-tracker/issues/76). That follow-up can evaluate removable storage, direct nearby transfer with no internet route, or a handoff through the home Pi. The existing P-09 boundary and OS backup decision 148 remain in effect.
+Track a safer transfer route and destination enforcement from option 3 in [#76](https://github.com/srw367/baby-tracker/issues/76). That follow-up can evaluate removable storage, direct nearby transfer with no internet route, or a handoff through the home Pi. The existing P-09 boundary and OS backup decision 148 remain in effect.
 
 ## Consequences
 
-- The PWA cannot restrict or verify the OS save destination or any transfer the parent carries out separately. Keep this limitation in the independent P-09 re-review.
+- A browser without file sharing shows an unavailable state before any file handoff. After a successful share, the app asks the parent to verify the file in On My iPhone. The status does not claim that the app verified the destination or completed a transfer. The independent reviewer checks that limitation under P-09.
 - Verify iPhone export/save and Android file-picker import with synthetic data under D-09. The import merges a point-in-time backup. Phase 2 remains responsible for continuous sync and change propagation.
