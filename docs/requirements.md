@@ -1,6 +1,6 @@
 # Baby Tracker — Requirements
 
-Baseline as of 2026-12-09. 68 requirements. Verification for each is in
+Baseline as of 2026-12-09. 69 requirements (S-18 added 2026-12-11). Verification for each is in
 `docs/vv-plan.md`; phase assignment is in `docs/build-plan.md`.
 
 ## Purpose and scope
@@ -69,11 +69,12 @@ Stats are computed on demand from raw entries and never stored or sent anywhere 
 | S-10 | Pumping: total volume per day, split by side | Must |
 | S-11 | Medicine: time since last dose and doses per day, per medicine | Must |
 | S-12 | Temperature: readings over time with a fever line (default 100.4 °F, adjustable) | Must |
-| S-13 | Today summary cards: sleep, feeds, oz, diapers and time outside so far today | Must |
+| S-13 | Today summary cards: last night's sleep (night sleeps starting 6 PM–noon) with wake-ups, and today's naps; feeds (breast, bottle with volume, solids) with a total; diapers total with wet and dirty; time outside so far today (Phase 3) (changed by PO 2026-12-11, decision 220) | Must |
 | S-14 | This week vs last week: change in each daily average, with an up/down indicator | Should |
 | S-15 | Settling difficulty: average put-down rating per night over 7/30 days, shown separately for nights and naps | Must |
 | S-16 | Sleep by location: Home vs away, and per location, comparing average put-down rating, time to put down and sleep length, for nights and naps separately, with the number of entries behind each figure | Must |
 | S-17 | Foods list: per food, times tried, average liking, amount eaten, and any reactions, with foods that caused a reaction flagged | Should |
+| S-18 | Home shows the latest medicine (which one and time since) and the latest temperature (reading and time since), each only if logged in the last 24 hours (added by PO 2026-12-11, decision 220) | Must |
 
 ## Sync and data storage
 
