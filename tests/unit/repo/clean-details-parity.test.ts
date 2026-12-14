@@ -2,6 +2,7 @@
 // not change what the repository stores. These cases pin the stored record of every kind, written by create/update with
 // hand-written expected objects, so they hold BEFORE and AFTER the move (they are a regression net, not a new feature).
 // The existing repository suites must also pass unchanged. Zones are filled by completeSegments before cleaning.
+import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 import { describe, expect, test } from 'vitest';
 import { CHI, HOUR, MIN, NOW, NY, S0 } from '../../fixtures/builders';
 import { openHarness } from '../../fixtures/harness';
@@ -10,7 +11,7 @@ import type { Harness } from '../../fixtures/harness';
 const stored = async (h: Harness, id: string) => (await h.db.entries.get(id)) as unknown as Record<string, unknown>;
 const common = (h: Harness, id: string, over: Record<string, unknown>) => ({
   id,
-  schemaVersion: 2,
+  schemaVersion: SCHEMA_VERSION,
   createdBy: h.deviceId,
   createdAt: NOW,
   updatedAt: NOW,

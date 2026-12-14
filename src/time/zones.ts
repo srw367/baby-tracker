@@ -11,15 +11,26 @@ export function deviceZone(): IanaZone {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-/** True when Intl accepts the name as a time zone. */
-export function isValidZone(zone: string): boolean {
-  if (typeof zone !== 'string' || zone.length === 0) return false;
+/** Legacy backups may hold fixed offsets even when the receiving Intl does not support them. */
+export function fixedOffsetMinutes(zone: string): number | null {
+  const match = /^([+\-\u2212])([01][0-9]|2[0-3])(?::?([0-5][0-9]))?$/u.exec(zone);
+  if (!match || match[0] !== zone) return null;
+  const minutes = Number(match[2]) * 60 + Number(match[3] ?? 0);
+  return match[1] === '+' || minutes === 0 ? minutes : -minutes;
+}
+
+export function isNamedZone(zone: string): boolean {
+  if (typeof zone !== 'string' || zone.length === 0 || /^[+\-\u2212]/u.test(zone)) return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });
     return true;
   } catch {
     return false;
   }
+}
+
+export function isValidZone(zone: string): boolean {
+  return typeof zone === 'string' && (fixedOffsetMinutes(zone) !== null || isNamedZone(zone));
 }
 
 export interface LocalParts {
@@ -55,8 +66,11 @@ function partsFormatter(zone: IanaZone): Intl.DateTimeFormat {
 
 /** Wall-clock fields of an instant in a zone (milliseconds ignored). */
 export function toLocalParts(instant: UtcMs, zone: IanaZone): LocalParts {
+  const fixed = fixedOffsetMinutes(zone);
+  const formatterZone = fixed === null ? zone : 'UTC';
+  const wallInstant = fixed === null ? instant : instant + fixed * MIN_MS;
   const out: Record<string, number> = {};
-  for (const p of partsFormatter(zone).formatToParts(instant)) {
+  for (const p of partsFormatter(formatterZone).formatToParts(wallInstant)) {
     if (p.type !== 'literal') out[p.type] = Number(p.value);
   }
   const year = out.year!;
@@ -75,6 +89,8 @@ export function toLocalParts(instant: UtcMs, zone: IanaZone): LocalParts {
 
 /** Minutes east of UTC at that instant, e.g. -300 for EST. */
 export function offsetMinutes(instant: UtcMs, zone: IanaZone): number {
+  const fixed = fixedOffsetMinutes(zone);
+  if (fixed !== null) return fixed;
   const p = toLocalParts(instant, zone);
   const wallAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
   const wholeSeconds = Math.floor(instant / 1000) * 1000;
@@ -91,6 +107,8 @@ export function fromLocal(
   zone: IanaZone,
 ): UtcMs {
   const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second ?? 0);
+  const fixed = fixedOffsetMinutes(zone);
+  if (fixed !== null) return wall - fixed * MIN_MS;
   // The offsets in force a day before and a day after bracket any transition near `wall`.
   const before = offsetMinutes(wall - DAY_MS, zone);
   const after = offsetMinutes(wall + DAY_MS, zone);

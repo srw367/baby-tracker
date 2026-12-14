@@ -12,6 +12,7 @@ export function own(o: unknown, key: string): unknown {
 }
 
 const isPlain = (v: unknown): v is object => typeof v === 'object' && v !== null && !Array.isArray(v);
+const cleanQuantity = (v: unknown): unknown => isPlain(v) ? { value: own(v, 'value'), unit: own(v, 'unit') } : v;
 
 function rebuildSegment(raw: unknown): unknown {
   if (!isPlain(raw)) return raw;
@@ -31,6 +32,13 @@ export function cleanDetails(kind: unknown, d: unknown): unknown {
   if (kind === 'sleep') {
     return { type: own(d, 'type'), rating: own(d, 'rating'), settleMinutes: own(d, 'settleMinutes') };
   }
+  if (kind === 'medicine') return {
+    medicineName: own(d, 'medicineName'),
+    medicineProductId: own(d, 'medicineProductId'),
+    dose: cleanQuantity(own(d, 'dose')),
+    temperatureEntryId: own(d, 'temperatureEntryId'),
+  };
+  if (kind === 'temperature') return { reading: cleanQuantity(own(d, 'reading')), method: own(d, 'method') };
   if (kind === 'solids') {
     const a = own(d, 'amount');
     return {

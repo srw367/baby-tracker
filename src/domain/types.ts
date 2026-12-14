@@ -6,7 +6,8 @@ export type DayKey = string; // 'YYYY-MM-DD', a calendar day in the HOME zone
 export type Flag = 0 | 1; // IndexedDB cannot index booleans
 export type Uuid = string; // lowercase RFC 4122 v4
 
-export type EntryKind = 'diaper' | 'feed' | 'sleep' | 'solids'; // Phase 1 only
+export const ENTRY_KINDS = ['diaper', 'feed', 'sleep', 'solids', 'medicine', 'temperature'] as const;
+export type EntryKind = typeof ENTRY_KINDS[number];
 export type Side = 'left' | 'right';
 
 export interface LocationRef {
@@ -94,14 +95,29 @@ export interface SolidsEntry extends EntryCommon {
   details: SolidsDetails;
 }
 
-export type Entry = DiaperEntry | FeedEntry | SleepEntry | SolidsEntry;
+export type Dose = { value: number; unit: 'ml' | 'mg' };
+export type MedicineDetails = { medicineName: string; medicineProductId: Uuid | null; dose: Dose; temperatureEntryId: Uuid | null };
+export interface MedicineEntry extends EntryCommon {
+  kind: 'medicine';
+  details: MedicineDetails;
+}
+
+export const TEMPERATURE_METHODS = ['rectal', 'forehead', 'ear', 'armpit'] as const;
+export type TemperatureReading = { value: number; unit: 'f' | 'c' };
+export type TemperatureDetails = { reading: TemperatureReading; method: typeof TEMPERATURE_METHODS[number] | null };
+export interface TemperatureEntry extends EntryCommon {
+  kind: 'temperature';
+  details: TemperatureDetails;
+}
+
+export type Entry = DiaperEntry | FeedEntry | SleepEntry | SolidsEntry | MedicineEntry | TemperatureEntry;
 
 // Stored record = synced shape + local-only state (design 2.3, ADR 0009).
 export interface LocalState {
   dirty: Flag;
   localSeq: number;
 }
-export type EntryRecord = Entry & LocalState;
+export type EntryRecord = Entry & LocalState & { doseHistoryConfirmed?: Flag };
 
 // Settings and meta (design 2.5).
 export type DeviceMeta =

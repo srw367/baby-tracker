@@ -1,4 +1,4 @@
-// #33 (docs/design/solids.md 10, 13): the v1 -> v2 step. N-07.5 (migrateV2), N-07.6 (open v1 at v2, nothing becomes pending),
+// #33 (docs/design/solids.md 10, 13): the v1 -> v2 step. N-07.5 (migrateV2), N-07.6 (open v1 at the current version, nothing becomes pending),
 // N-07.10 (everything but schemaVersion kept byte for byte), upgrade idempotent (a second open changes nothing).
 // The frozen v1 database comes from tests/fixtures/schema/v1.ts; records are read with the raw IndexedDB API, not through
 // Dexie or the repository, so a `modify` that returns instead of assigning ctx.value is caught. Synthetic data only.
@@ -75,12 +75,8 @@ describe('N-07.5 migrateV2 is the identity apart from schemaVersion', () => {
   });
 });
 
-describe('N-07.6 / N-07.10 opening the frozen v1 database at v2', () => {
-  test('N-07.6 the app is at SCHEMA_VERSION 2', () => {
-    expect(SCHEMA_VERSION).toBe(2);
-  });
-
-  test('N-07.10 every raw record equals its v1 original except schemaVersion 2; counts, tombstone and running timer kept', async () => {
+describe('N-07.6 / N-07.10 opening the frozen v1 database at the current version', () => {
+  test('N-07.10 every raw record equals its v1 original except for the current version stamp; counts, tombstone and running timer kept', async () => {
     const factory = new IDBFactory();
     const name = 'v1-to-v2';
     await awkwardV1(factory, name);
@@ -93,12 +89,12 @@ describe('N-07.6 / N-07.10 opening the frozen v1 database at v2', () => {
     h.db.close();
 
     const after = await rawDump(factory, name);
-    expect(after.version).toBe(20);
+    expect(after.version).toBe(SCHEMA_VERSION * 10);
     for (const t of ['entries', 'places', 'sharedSettings'] as const) {
       expect(after.rows[t], `${t} count`).toHaveLength(before.rows[t].length);
       const bs = byId(before.rows[t]);
       const as = byId(after.rows[t]);
-      expect(as.map((r) => r.schemaVersion), t).toEqual(as.map(() => 2));
+      expect(as.map((r) => r.schemaVersion), t).toEqual(as.map(() => SCHEMA_VERSION));
       // Compared after removing only schemaVersion: dirty, localSeq, updatedAt, unknown keys, tombstones, damaged records.
       expect(as.map((r) => without(r, 'schemaVersion'))).toEqual(bs.map((r) => without(r, 'schemaVersion')));
     }
@@ -120,6 +116,6 @@ describe('N-07.6 / N-07.10 opening the frozen v1 database at v2', () => {
     const second = await rawDump(factory, name);
 
     expect(second).toEqual(first);
-    expect(second.version).toBe(20);
+    expect(second.version).toBe(SCHEMA_VERSION * 10);
   });
 });

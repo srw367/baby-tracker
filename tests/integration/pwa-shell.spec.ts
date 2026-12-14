@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Page } from '@playwright/test';
 
 // CI-only (decision 41: browsers are not installed on the dev machine). iPhone 13 profile (decision 56).
@@ -286,7 +287,7 @@ test('F-04.U4 a running sleep timer survives an applied update with the same sta
   await controlled(page);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
   const start = Date.now() - 5 * 60_000;
-  const id = await page.evaluate(async (startMs) => {
+  const id = await page.evaluate(async ({ startMs, schemaVersion }) => {
     const id = crypto.randomUUID();
     const open = indexedDB.open('baby-tracker');
     const db: IDBDatabase = await new Promise((res, rej) => {
@@ -295,7 +296,7 @@ test('F-04.U4 a running sleep timer survives an applied update with the same sta
     });
     const tx = db.transaction('entries', 'readwrite');
     tx.objectStore('entries').put({
-      id, kind: 'sleep', schemaVersion: 2, createdBy: crypto.randomUUID(), createdAt: startMs, updatedAt: startMs,
+      id, kind: 'sleep', schemaVersion, createdBy: crypto.randomUUID(), createdAt: startMs, updatedAt: startMs,
       rev: null, deleted: 0, start: startMs, startZone: 'America/New_York', end: null, endZone: null, running: 1,
       location: { placeId: 'home', name: 'Home' }, comment: '', details: { type: 'nap', rating: null, settleMinutes: null },
     });
@@ -305,7 +306,7 @@ test('F-04.U4 a running sleep timer survives an applied update with the same sta
     });
     db.close();
     return id;
-  }, start);
+  }, { startMs: start, schemaVersion: SCHEMA_VERSION });
   await page.reload();
   const timer = page.locator('a.timer');
   await expect(timer).toHaveCount(1);

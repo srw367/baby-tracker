@@ -19,6 +19,7 @@ interface Loaded {
   deviceId: Uuid;
   data: TimelineDayData;
   names: Map<Uuid, string>;
+  units: 'us' | 'metric';
 }
 
 /** The filter outlives a day change (the screen is mounted again for each day), not a visit from another screen. */
@@ -150,7 +151,7 @@ export const timeline: Screen = (root, ctx, route) => {
   function paint(): void {
     if (!loaded) return;
     const l = loaded;
-    const next = buildTimelineVm({ day: l.day, homeZone: l.homeZone, now, deviceId: l.deviceId, data: l.data, names: l.names, filter, deviceZone: ctx.zone() });
+    const next = buildTimelineVm({ day: l.day, homeZone: l.homeZone, now, deviceId: l.deviceId, data: l.data, names: l.names, filter, deviceZone: ctx.zone(), units: l.units });
     const sig = JSON.stringify([next, [...expanded]]);
     if (sig === signature) return;
     signature = sig;
@@ -180,7 +181,7 @@ export const timeline: Screen = (root, ctx, route) => {
   }
 
   const load = async (c: AppContext, key: DayKey | undefined): Promise<Loaded> => {
-    const [homeZone, deviceId] = await Promise.all([c.settings.getHomeZone(), c.settings.getDeviceId()]);
+    const [homeZone, deviceId, units] = await Promise.all([c.settings.getHomeZone(), c.settings.getDeviceId(), c.settings.getUnits()]);
     const today = dayKeyOf(c.now(), homeZone);
     const day = key === undefined || key > today ? today : key;
     const data = await c.entries.listTimelineDay(day, homeZone);
@@ -189,7 +190,7 @@ export const timeline: Screen = (root, ctx, route) => {
       const name = typeof id === 'string' ? await c.settings.getParentName(id) : null;
       if (name !== null) names.set(id, name);
     }
-    return { day, homeZone, deviceId, data, names };
+    return { day, homeZone, deviceId, data, names, units };
   };
 
   const subscribe = (key: DayKey | undefined) => {

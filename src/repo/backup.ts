@@ -6,6 +6,7 @@
 //  - errors are mapped once, outside the transaction, and their messages are dropped;
 //  - awaiting something that is not a Dexie call (the storage estimate) happens before the transaction opens.
 import type { AppDb } from '../db/schema';
+import { MEDICINE_PRODUCT_PREFIX } from '../domain/medicine-label';
 import { rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebuild';
 import type { Entry, UtcMs } from '../domain/types';
 import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
@@ -13,7 +14,7 @@ import { refuse } from '../io/envelope';
 import type { CheckedFile, Refusal, Snapshot, Table } from '../io/envelope';
 import { isCheckedFile } from '../io/import-check';
 import { STORAGE_BUDGET_BYTES } from '../io/limits';
-import { planMerge, writesOf } from '../io/merge';
+import { matchesPreview, planMerge, writesOf } from '../io/merge';
 import type { ImportPlan, ImportSummary, LocalSnapshot, PlanResult } from '../io/merge';
 import { EARLIEST_TIME_MS, LATEST_TIME_MS } from '../domain/limits';
 import type { Deps } from './deps';
@@ -37,7 +38,7 @@ export interface BackupHooks {
 export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks = {}) {
   /** Reads what planMerge needs. Call inside a transaction that covers the three tables. */
   async function readLocals(checked: CheckedFile): Promise<LocalSnapshot> {
-    const [entries, places, settings, running, nEntries, nPlaces, nSettings] = await Promise.all([
+    const [entries, places, settings, running, nEntries, nPlaces, nSettings, medicineProducts] = await Promise.all([
       db.entries.bulkGet(checked.entries.map((e) => e.id)),
       db.places.bulkGet(checked.places.map((p) => p.id)),
       db.sharedSettings.bulkGet([...checked.sharedSettings.map((s) => s.key), 'tempLocation']),
@@ -45,6 +46,8 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
       db.entries.count(),
       db.places.count(),
       db.sharedSettings.count(),
+      checked.sharedSettings.some((s) => s.key.startsWith(MEDICINE_PRODUCT_PREFIX))
+        ? db.sharedSettings.where('key').startsWith(MEDICINE_PRODUCT_PREFIX).toArray() : [],
     ]);
     const map = (keys: string[], rows: unknown[]) => {
       const m = new Map<string, unknown>();
@@ -58,6 +61,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
       places: map(checked.places.map((p) => p.id), places),
       sharedSettings: map([...checked.sharedSettings.map((s) => s.key), 'tempLocation'], settings),
       runningLocal: running,
+      medicineProducts,
       counts: { entries: nEntries, places: nPlaces, sharedSettings: nSettings },
     };
   }
@@ -117,7 +121,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
         const summary = await db.transaction('rw', db.entries, db.places, db.sharedSettings, async () => {
           const again = planFrom(checked, await readLocals(checked));
           if (!again.ok) throw new RefusedError(again.refusal);
-          if (JSON.stringify(again.plan.outcomes) !== JSON.stringify(plan.outcomes)) throw new ImportChangedError();
+          if (!matchesPreview(plan, again.plan)) throw new ImportChangedError();
           const writes = writesOf(again.plan) ?? [];
           for (const w of writes) if (!isValidToWrite(w.table, w.record)) throw new ImportChangedError();
           const rows = (table: Table, mode: 'add' | 'put') => writes.filter((w) => w.table === table && w.mode === mode).map((w) => w.record);

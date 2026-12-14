@@ -4,6 +4,7 @@
 // with its own text), the native version must still be 10 and every raw record of every table must equal what it was
 // before the attempt, so no data is lost. A second attempt with the mock still in place fails the same way.
 // Records are read with the raw IndexedDB API, not through Dexie or the repository. Synthetic data only.
+import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { openDb } from '../../../src/db/open';
@@ -90,7 +91,7 @@ describe('N-07.8 a failing migration step rolls back and loses nothing', () => {
     expect(after.rows).toEqual(before.rows);
   });
 
-  test('N-07.8 once the cause is gone the same data upgrades: v1 records come out as v2, nothing lost', async () => {
+  test('N-07.8 once the cause is gone the same data upgrades: v1 records come out at the current version, nothing lost', async () => {
     const factory = new IDBFactory();
     const name = 'rollback-3';
     await createV1Database(factory, name);
@@ -101,10 +102,10 @@ describe('N-07.8 a failing migration step rolls back and loses nothing', () => {
     const db = await open(factory, name);
     db.close();
     const after = await rawDump(factory, name);
-    expect(after.version).toBe(20);
+    expect(after.version).toBe(SCHEMA_VERSION * 10);
     for (const t of ['entries', 'places', 'sharedSettings'] as const) {
       expect(after.rows[t]).toHaveLength(before.rows[t]!.length);
-      for (const rec of after.rows[t] as Array<{ schemaVersion: number }>) expect(rec.schemaVersion).toBe(2);
+      for (const rec of after.rows[t] as Array<{ schemaVersion: number }>) expect(rec.schemaVersion).toBe(SCHEMA_VERSION);
     }
   });
 });

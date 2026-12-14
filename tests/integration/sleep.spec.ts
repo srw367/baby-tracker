@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // #8 log sleep (F-02, F-04, F-15, F-17, TZ-02 / D-10; design entry-logging-ui 5.1, 5.3, 6.4, 6.5, 10; decision 100).
@@ -159,7 +160,7 @@ async function seedSleep(
   await putRaw(page, 'entries', {
     id: o.id,
     kind: 'sleep',
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     createdBy: meta!.value,
     createdAt: o.start,
     updatedAt: o.start,
@@ -182,7 +183,7 @@ async function seedRunningFeed(page: Page, id: string, start: number) {
   await putRaw(page, 'entries', {
     id,
     kind: 'feed',
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     createdBy: meta!.value,
     createdAt: start,
     updatedAt: start,

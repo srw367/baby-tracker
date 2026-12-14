@@ -1,0 +1,368 @@
+import { readingText, readingValue } from '../../domain/care-measurements';
+import { normalizeComment } from '../../domain/text';
+import { TEMPERATURE_METHODS } from '../../domain/types';
+import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading } from '../../domain/types';
+import { eligibleDose, PRESETS } from '../../repo/care-history';
+import type { CareRecord, CareSaveGuard, Product } from '../../repo/care-history';
+import type { EntryPatch, WriteResult } from '../../repo/entries';
+import { ConflictError, ValidationError } from '../../repo/errors';
+import { addDays, dayKeyOf } from '../../time/days';
+import { formatClock } from '../../time/format';
+import { createDeleteControl } from '../components/delete-button';
+import { createEntryFields } from '../components/entry-fields';
+import { createFormFrame } from '../components/form-frame';
+import type { Screen } from '../context';
+import { h } from '../dom';
+import { returnRoute } from '../return-route';
+import { offerUndo } from '../undo';
+import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
+import type { FormState } from '../view/entry-form-vm';
+import { formatDateTime } from '../view/export-vm';
+import { resolveTime } from '../view/time-vm';
+import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const decimal = (text: string): number => /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(text) ? Number(text) : NaN;
+const action = (name: string, run: () => void, cls = 'btn') => {
+  const b = h('button', { type: 'button', class: cls }, name);
+  b.addEventListener('click', run);
+  return b;
+};
+
+export const logCare: Screen = (root, ctx, route) => {
+  if (route.name !== 'log' || (route.kind !== 'medicine' && route.kind !== 'temperature')) return () => {};
+  const { kind, id } = route;
+  let disposed = false;
+  let cleanup: () => void = () => {};
+
+  void (async () => {
+    const [editing, place, homeZone, units, catalog] = await Promise.all([
+      id ? ctx.entries.getCare(kind, id) : undefined,
+      ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone(), ctx.settings.getUnits(),
+      kind === 'medicine' ? ctx.entries.listProducts() : [],
+    ]);
+    if (disposed) return;
+    if (id && !editing) {
+      root.append(h('p', {}, 'This entry is no longer available.'), action('Home', () => ctx.nav.go({ name: 'home' })));
+      return;
+    }
+
+    const med = editing?.kind === 'medicine' ? editing : undefined;
+    const temp = editing?.kind === 'temperature' ? editing : undefined;
+    const initial: FormState | undefined = editing ? {
+      time: { mode: 'at', at: editing.start, via: 'picker' },
+      location: { choice: choiceFromRef(editing.location), makeDefault: false }, comment: editing.comment,
+    } : undefined;
+
+    let products = catalog;
+    let product: Product | undefined = med && { id: med.details.medicineProductId, label: med.details.medicineName };
+    let doseUnit: Dose['unit'] | undefined = med?.details.dose.unit;
+    let method: TemperatureDetails['method'] = temp?.details.method ?? null;
+    let linkId = med?.details.temperatureEntryId ?? null;
+    let linked = linkId ? await ctx.entries.getCare('temperature', linkId) : undefined;
+    if (disposed) return;
+    let checkedLink: CareRecord<'temperature'> | undefined;
+    let medSource: CareRecord<'medicine'> | undefined;
+    let tempSource: CareRecord<'temperature'> | undefined;
+    let allMedicine = true;
+    let numericIsManual = false;
+    let methodIsManual = false;
+    let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
+    let dirty = false;
+    let busy = false;
+    let requiresReopen = false;
+    let generation = 0;
+
+    const title = kind === 'medicine' ? 'Medicine' : 'Temperature';
+    const frame = createFormFrame(ctx, { title: editing ? `Edit ${title.toLowerCase()}` : title, isDirty: () => fields.isDirty() || dirty });
+    let lastAt: number | undefined;
+    const fields = createEntryFields(ctx, {
+      defaultLocation: place, zone: editing?.startZone ?? ctx.zone(), homeZone,
+      ...(initial && { initial }),
+      onChange() {
+        const at = resolveTime(fields.state().time);
+        if (!editing && at !== lastAt) {
+          lastAt = at;
+          allMedicine = false;
+          void refresh(false);
+        }
+      },
+    });
+    const eventTime = () => resolveTime(fields.state().time) ?? ctx.now();
+    const numeric = h('input', { type: 'text', inputmode: 'decimal', class: 'input', 'aria-label': kind === 'medicine' ? 'Dose' : 'Reading' });
+    numeric.value = med ? String(med.details.dose.value) : temp ? String(temp.details.reading.value) : '';
+    const sourceText = h('p', { class: 'muted' });
+    const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
+    const selectedLabel = h('p', { class: 'muted' });
+    const doseUnits = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dose unit' });
+    const methods = h('div', { class: 'chips', role: 'group', 'aria-label': 'Method' });
+    const unitLabel = h('span', {}, `°${unit.toUpperCase()}`);
+    let unavailable = false;
+    let adding = false;
+    const paint = () => {
+      if (disposed) return;
+      if (kind === 'medicine') {
+        selectedLabel.textContent = product?.label ?? '';
+        productChoices.replaceChildren(...[...PRESETS, ...products].map((p) => {
+          const b = action(p.label, () => {
+            if (editing) dirty = true;
+            product = p;
+            allMedicine = false;
+            numericIsManual = false;
+            clearDose();
+            paint();
+            if (!editing) void refresh(false);
+          });
+          b.setAttribute('aria-pressed', String(p.id === product?.id && p.label === product.label));
+          return b;
+        }));
+        doseUnits.replaceChildren(...(['ml', 'mg'] as const).map((curr) => {
+          const b = action(curr === 'ml' ? 'mL' : 'mg', () => {
+            dirty = true;
+            generation += 1;
+            if (medSource && doseUnit !== curr) { medSource = undefined; numeric.value = ''; }
+            if (!medSource) numericIsManual = true;
+            doseUnit = curr;
+            paint();
+          });
+          b.setAttribute('aria-pressed', String(doseUnit === curr));
+          return b;
+        }));
+        addButton.hidden = adding;
+        namedButton.hidden = adding || product?.id !== null;
+        sourceText.textContent = medSource ? `Last recorded dose · ${formatDateTime(medSource.start, medSource.startZone)}` : unavailable ? 'Medicine history unavailable for this product.' : '';
+      } else {
+        unitLabel.textContent = `°${unit.toUpperCase()}`;
+        methods.replaceChildren(...[...TEMPERATURE_METHODS, null].map((curr) => {
+          const b = action(curr ? curr[0]!.toUpperCase() + curr.slice(1) : 'Unspecified', () => {
+            method = curr;
+            methodIsManual = true;
+            dirty = true;
+            generation += 1;
+            paint();
+          });
+          b.setAttribute('aria-pressed', String(method === curr));
+          return b;
+        }));
+        sourceText.textContent = tempSource && (!numericIsManual || !methodIsManual)
+          ? `Last recorded ${numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method'} · ${formatDateTime(tempSource.start, tempSource.startZone)}${numericIsManual ? '' : ` · ${readingText(tempSource.details.reading)}`}` : '';
+      }
+    };
+    function clearDose() {
+      medSource = undefined;
+      unavailable = false;
+      numeric.value = '';
+      doseUnit = undefined;
+    }
+
+    async function refresh(choose: boolean, force = false): Promise<void> {
+      const gen = ++generation;
+      const at = eventTime();
+      try {
+        if (kind === 'medicine') {
+          if (numericIsManual && !force) return;
+          const id = product?.id;
+          const [latest, choices] = await Promise.all([
+            allMedicine ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
+            ctx.entries.listProducts(),
+          ]);
+          if (disposed || gen !== generation) return;
+          products = choices;
+          clearDose();
+          if (latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id)) {
+            product = { id: latest.details.medicineProductId, label: latest.details.medicineName };
+            medSource = latest;
+            doseUnit = latest.details.dose.unit;
+            numeric.value = String(latest.details.dose.value);
+          } else unavailable = !!latest;
+        } else {
+          const latest = await ctx.entries.latestCare('temperature', at);
+          if (disposed || gen !== generation) return;
+          tempSource = latest;
+          if (!numericIsManual) numeric.value = latest ? String(readingValue(latest.details.reading, unit)) : '';
+          if (!methodIsManual) method = latest?.details.method ?? null;
+        }
+        paint();
+      } catch {
+        if (!disposed && gen === generation) frame.showError('Could not load the previous entry.');
+      }
+    }
+    numeric.addEventListener('input', () => {
+      generation += 1;
+      numericIsManual = true;
+      medSource = undefined;
+      dirty = true;
+      paint();
+    });
+
+    const addPanel = h('div', { class: 'card' });
+    addPanel.hidden = true;
+    const productLabel = h('input', { type: 'text', class: 'input', maxlength: '80', 'aria-label': 'Product name' });
+    const productConfirm = h('input', { type: 'checkbox' });
+    const productError = h('p', { class: 'field-error', role: 'alert' });
+    const stopAdd = () => { adding = false; addPanel.hidden = true; paint(); };
+    const startAdd = () => {
+      adding = true;
+      addPanel.hidden = false;
+      productLabel.value = '';
+      productConfirm.checked = false;
+      productError.textContent = '';
+      paint();
+      productLabel.focus();
+    };
+    const addButton = action('Add medicine', startAdd);
+    const namedButton = action('Add named formulation', startAdd);
+    const submitProduct = action('Add product', () => void (async () => {
+      if (!productConfirm.checked) { productError.textContent = 'Confirm that the label identifies this product and formulation.'; return; }
+      submitProduct.disabled = true;
+      try {
+        product = await ctx.entries.addProduct(productLabel.value);
+        products = await ctx.entries.listProducts();
+        generation += 1;
+        allMedicine = false;
+        numericIsManual = false;
+        clearDose();
+        stopAdd();
+      } catch (error) {
+        productError.textContent = error instanceof ValidationError ? 'Use a visible, distinguishable product label. This label may already be used or reserved.' : 'Could not save the product.';
+      } finally { submitProduct.disabled = false; }
+    })());
+    addPanel.append(productLabel, h('label', {}, productConfirm, ' I confirm this label identifies the exact product and formulation'), submitProduct, action('Cancel', stopAdd), productError);
+
+    const linkPanel = h('div', { class: 'card' });
+    linkPanel.hidden = true;
+    const linkSummary = h('p', { class: 'muted' });
+    const clearLink = action('Clear linked reading', () => {
+      linkId = null; checkedLink = linked = undefined; dirty = true; paintLink();
+    });
+    function paintLink() {
+      linkSummary.textContent = linked ? readingText(linked.details.reading, units === 'metric' ? 'c' : 'f') : linkId ? 'Linked reading unavailable' : '';
+      clearLink.hidden = !linkId;
+    }
+    const pick = action('Link a temperature', () => void linkOnDay(dayKeyOf(eventTime(), homeZone)));
+    let pickerGeneration = 0;
+    async function linkOnDay(day: string) {
+      const gen = ++pickerGeneration;
+      linkPanel.hidden = false;
+      linkPanel.replaceChildren(h('p', {}, 'Loading readings…'));
+      try {
+        const rows = await ctx.entries.listByDay(day, homeZone);
+        const live = await Promise.all(rows.filter((r) => r.kind === 'temperature').map((r) => ctx.entries.getCare('temperature', r.id)));
+        if (disposed || gen !== pickerGeneration) return;
+        const close = action('Cancel', () => { pickerGeneration += 1; linkPanel.hidden = true; });
+        const next = action('Next day', () => void linkOnDay(addDays(day, 1)));
+        next.disabled = day >= dayKeyOf(ctx.now(), homeZone);
+        const choices = live.flatMap((row) => row ? [action(`${readingText(row.details.reading, units === 'metric' ? 'c' : 'f')} · ${formatClock(row.start, homeZone)}${row.details.method ? ` · ${row.details.method}` : ''}`, () => {
+          linkId = row.id;
+          checkedLink = linked = row;
+          linkPanel.hidden = true;
+          dirty = true;
+          paintLink();
+        })] : []);
+        linkPanel.replaceChildren(h('p', {}, day), action('Previous day', () => void linkOnDay(addDays(day, -1))), next, close,
+          ...(choices.length ? choices : [h('p', {}, 'No temperature readings on this day.')]));
+      } catch {
+        if (!disposed && gen === pickerGeneration) linkPanel.replaceChildren(h('p', {}, 'Could not load readings.'), action('Close', () => { linkPanel.hidden = true; }));
+      }
+    }
+    paintLink();
+
+    const done = (result: WriteResult, text: string) => {
+      if (disposed) return;
+      frame.release();
+      ctx.nav.go(returnRoute(ctx));
+      offerUndo(ctx, result, { parts: [text] });
+    };
+    const reportStale = () => {
+      requiresReopen = true;
+      frame.release();
+      frame.showError('The entry changed. Your draft was not saved. Reopen the entry to review the current values.');
+    };
+    const remove = editing ? createDeleteControl({ running: false, onDelete: async () => {
+      if (busy || requiresReopen) return false;
+      busy = true;
+      save.disabled = true;
+      try {
+        done(await ctx.entries.softDelete(editing.id, editing.localSeq), 'Deleted');
+        return true;
+      } catch (error) {
+        if (error instanceof ConflictError && error.reason === 'entry-changed') {
+          reportStale();
+          remove?.setDisabled(true);
+        } else frame.showError('Could not delete the entry.');
+        return false;
+      } finally { busy = false; save.disabled = requiresReopen; }
+    } }) : undefined;
+
+    const save = action(kind === 'medicine' ? 'Save dose given' : 'Save reading taken', () => void write(), 'btn btn-primary btn-action');
+    async function write() {
+      if (busy || requiresReopen) return;
+      frame.showError('');
+      const state = fields.state();
+      const issues = checkCommon(state, ctx.now());
+      fields.showIssues(issues);
+      if (issues.length > 0) return;
+      const number = medSource?.details.dose.value ?? (!numericIsManual && tempSource
+        ? tempSource.details.reading.value : decimal(numeric.value));
+      let details: MedicineDetails | TemperatureDetails;
+      const guard: CareSaveGuard = {};
+      if (kind === 'medicine') {
+        if (!product || !doseUnit || !Number.isFinite(number) || number <= 0) {
+          frame.showError('Choose the medicine and enter the dose given and its unit.');
+          return;
+        }
+        details = { medicineName: product.label, medicineProductId: product.id, dose: { value: number, unit: doseUnit }, temperatureEntryId: linkId };
+        if (medSource) guard.history = allMedicine ? { source: medSource } : { source: medSource, productId: product.id! };
+        if (checkedLink) guard.link = checkedLink;
+        if (med && ((!fields.isDirty() && !dirty) || !same(details.dose, med.details.dose) || details.medicineProductId !== med.details.medicineProductId)) guard.confirmDose = true;
+      } else {
+        if (!Number.isFinite(number)) { frame.showError('Enter the temperature reading taken.'); return; }
+        const reading: TemperatureReading = !numericIsManual && tempSource ? tempSource.details.reading : { value: number, unit };
+        details = { reading, method };
+        if (tempSource && (!numericIsManual || !methodIsManual)) guard.history = { source: tempSource };
+      }
+      busy = true;
+      save.disabled = true;
+      remove?.setDisabled(true);
+      try {
+        const patch: EntryPatch = {};
+        const at = resolveTime(state.time);
+        if (at !== undefined && at !== editing?.start) patch.start = at;
+        if (!editing || !same(state.location.choice, initial?.location.choice)) patch.location = await resolveLocation(state.location.choice, ctx.settings);
+        const comment = normalizeComment(state.comment);
+        if (!editing || comment !== editing.comment) patch.comment = comment;
+        if (!editing || !same(details, editing.details)) patch.details = details;
+        const result = editing
+          ? await ctx.entries.update(editing.id, patch, { ifLocalSeq: editing.localSeq, care: guard })
+          : await ctx.entries.create({ kind, details, ...patch }, guard);
+        if (state.location.makeDefault) {
+          try { await applyMakeDefault(ctx, state, result.entry.location); } catch { /* The entry already saved. */ }
+        }
+        done(result, editing ? 'Updated' : `${title} logged`);
+      } catch (error) {
+        if (disposed) return;
+        if (error instanceof ConflictError) {
+          if (error.reason === 'entry-changed') reportStale();
+          else frame.showError(error.message);
+          if (guard.history && /history changed/u.test(error.message)) {
+            await refresh(false, true);
+            allMedicine = false;
+          }
+        } else frame.showError(SAVE_FAILED);
+      } finally { busy = false; save.disabled = requiresReopen; remove?.setDisabled(requiresReopen); }
+    }
+    if (!editing) await refresh(true);
+    if (disposed) { fields.dispose(); frame.release(); return; }
+    paint();
+    const numericField = h('label', {}, kind === 'medicine' ? 'Dose given' : 'Reading', numeric, ...(kind === 'temperature' ? [unitLabel] : []));
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
+      ? [productChoices, selectedLabel, addButton, namedButton, addPanel, numericField, doseUnits, sourceText, linkSummary, pick, clearLink, linkPanel]
+      : [numericField, sourceText, methods]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
+    root.append(frame.el);
+    cleanup = () => { fields.dispose(); frame.release(); };
+    root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
+  })().catch(() => {
+    if (!disposed) root.append(h('p', { role: 'alert' }, 'Could not open this form.'));
+  });
+  return () => { disposed = true; cleanup(); };
+};

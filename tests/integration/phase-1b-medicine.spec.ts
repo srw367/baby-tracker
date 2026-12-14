@@ -1,0 +1,315 @@
+import { expect, test, type Page } from '@playwright/test';
+import { eid, stored } from '../fixtures/export-builders';
+import { medicine, phase1bFile, product, PRODUCT_LABEL, READING_ID, temperature } from '../fixtures/phase-1b';
+import {
+  HOUR, MIN, T, allEntries, btn, fixClock, getAll, goTo, inOneTask, main, ofKind,
+  open, patchRaw, putRaw, setNow,
+} from './support';
+import { asFile, importButton, openImport, pickFile } from './transfer-support';
+
+// Accessible selector assumptions for the new UI: selectable products, units and methods are buttons;
+// numeric fields have a dose/reading label, and the link picker lists readings by displayed value.
+test.use({ timezoneId: 'America/New_York' });
+
+const dose = (page: Page) => main(page).getByRole('textbox', { name: /dose|amount/i })
+  .or(main(page).getByRole('spinbutton', { name: /dose|amount/i }));
+const saveDose = (page: Page) => btn(page, 'Save dose given');
+const saveEdit = (page: Page) => saveDose(page).or(btn(page, 'Save'));
+const copiedDose = (page: Page) => main(page).getByText(/last recorded dose/i);
+const historyUnavailable = (page: Page) => main(page).getByText(/history.*(unavailable|could not|couldn.t|can.t)|last recorded dose.*unavailable/i);
+const staleMessage = (page: Page) => page.getByText(/changed|review.*again|reselect/i);
+const otherTime = (page: Page) => page.getByLabel('Other time', { exact: true });
+
+async function atHome(page: Page) {
+  await goTo(page, '#/');
+  await expect(btn(page, 'Medicine')).toBeVisible();
+}
+
+async function openMedicine(page: Page) {
+  await atHome(page);
+  await btn(page, 'Medicine').click();
+  await expect(dose(page)).toBeVisible();
+}
+
+async function selectProduct(page: Page, label: string) {
+  await btn(page, label).click();
+}
+
+async function addFormulation(page: Page, preset?: 'Tylenol' | 'Motrin', label = PRODUCT_LABEL) {
+  if (preset) await selectProduct(page, preset);
+  await btn(page, preset ? 'Add named formulation' : 'Add medicine').click();
+  await main(page).getByRole('textbox', { name: /name|label/i }).fill(label);
+  await main(page).getByRole('checkbox', { name: /product|formulation|strength|label/i }).check();
+  await btn(page, /^(add|save)( (medicine|formulation|product))?$/i).click();
+}
+
+async function writeNamedDose(page: Page, value = '1.375', unit: 'mL' | 'mg' = 'mL') {
+  await btn(page, unit).click();
+  await dose(page).fill(value);
+  await saveDose(page).click();
+  await atHome(page);
+}
+
+async function importFromPicker(page: Page, baseURL: string | undefined, file: object) {
+  await openImport(page, baseURL);
+  await pickFile(page, asFile(file));
+  await importButton(page).click();
+  await expect(main(page).getByText(/^Imported:/)).toBeVisible();
+}
+
+async function openEdit(page: Page, id: string) {
+  await goTo(page, `#/log/medicine/${id}`);
+  await expect(dose(page)).toBeVisible();
+}
+
+const expectNoAdvice = (page: Page) => expect(main(page).getByText(
+  /recommended dose|suggested dose|dose calculator|next dose|dose due|give again|dose reminder|countdown/i,
+)).toHaveCount(0);
+
+test('F-10 F-21 P-10 presets log manual doses and generic history never supplies a pair', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await openMedicine(page);
+  await expect(btn(page, 'Tylenol')).toBeVisible();
+  await expect(btn(page, 'Motrin')).toBeVisible();
+  await selectProduct(page, 'Tylenol');
+  await expect(dose(page)).toHaveValue('');
+  await expectNoAdvice(page);
+  expect(await allEntries(page)).toEqual([]);
+  await writeNamedDose(page, '2.125', 'mg');
+  expect(await ofKind(page, 'medicine')).toEqual([expect.objectContaining({
+    start: T, end: null, endZone: null, running: 0, location: { placeId: 'home', name: 'Home' },
+    details: { medicineName: 'Tylenol', medicineProductId: null, dose: { value: 2.125, unit: 'mg' }, temperatureEntryId: null },
+  })]);
+  await openMedicine(page);
+  await selectProduct(page, 'Tylenol');
+  await expect(dose(page)).toHaveValue('');
+  await expectNoAdvice(page);
+  expect(await ofKind(page, 'medicine')).toHaveLength(1);
+});
+
+test('F-06 F-21 N-03 P-10 named formulation requires manual first dose and explicit two-tap exact repeat', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await openMedicine(page);
+  await addFormulation(page, 'Tylenol');
+  await selectProduct(page, PRODUCT_LABEL);
+  await expect(dose(page)).toHaveValue('');
+  await expectNoAdvice(page);
+  expect(await ofKind(page, 'medicine')).toEqual([]);
+  await writeNamedDose(page);
+  const [first] = await ofKind(page, 'medicine');
+  expect(first!.details).toMatchObject({ medicineName: PRODUCT_LABEL, medicineProductId: expect.stringMatching(/^[\da-f-]{36}$/i), dose: { value: 1.375, unit: 'ml' } });
+
+  await setNow(context, T + 15 * MIN);
+  await btn(page, 'Medicine').click();
+  await expect(dose(page)).toHaveValue('1.375');
+  await expect(copiedDose(page)).toContainText(/10:00\s*PM/i);
+  await expect(main(page).getByText(PRODUCT_LABEL, { exact: true }).first()).toBeVisible();
+  await expectNoAdvice(page);
+  expect(await ofKind(page, 'medicine')).toHaveLength(1);
+  await saveDose(page).click();
+  await expect.poll(() => ofKind(page, 'medicine')).toHaveLength(2);
+  const repeated = (await ofKind(page, 'medicine')).find((row) => row.id !== first!.id);
+  expect(repeated).toMatchObject({ start: T + 15 * MIN, comment: '', details: first!.details });
+});
+
+test('F-06 F-21 P-10 exact product and backdated event choose history and a unit change clears the copied amount', async ({ page, context, baseURL }) => {
+  const other = 'Sample different strength label';
+  await fixClock(context);
+  await open(page, baseURL);
+  await openMedicine(page);
+  await addFormulation(page);
+  await selectProduct(page, PRODUCT_LABEL);
+  await writeNamedDose(page);
+  await setNow(context, T + 30 * MIN);
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  await writeNamedDose(page, '4.125', 'mg');
+  await setNow(context, T + HOUR);
+  await openMedicine(page);
+  await addFormulation(page, undefined, other);
+  await selectProduct(page, other);
+  await expect(dose(page)).toHaveValue('');
+  await writeNamedDose(page, '8.125', 'mg');
+
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('8.125');
+  await selectProduct(page, PRODUCT_LABEL);
+  await expect(dose(page)).toHaveValue('4.125');
+  await otherTime(page).fill('2027-01-15T22:15');
+  await expect(dose(page)).toHaveValue('1.375');
+  await btn(page, 'mg').click();
+  await expect(dose(page)).toHaveValue('');
+  await expectNoAdvice(page);
+  await writeNamedDose(page, '6.125', 'mg');
+  expect((await ofKind(page, 'medicine')).find((row) => row.start === T + 15 * MIN)?.details)
+    .toMatchObject({ medicineName: PRODUCT_LABEL, dose: { value: 6.125, unit: 'mg' } });
+});
+
+for (const [variant, collision] of [
+  ['zero-width joiner', 'Sample\u200D infant 160 mg/5 mL'],
+  ['compatibility character', 'Ｓample infant 160 mg/5 mL'],
+  ['variation selector', 'Sample\uFE0F infant 160 mg/5 mL'],
+] as const) {
+  test(`F-21 D-09 P-10 an imported label collision via ${variant} blocks previously confirmed local history`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await openMedicine(page);
+    await addFormulation(page);
+    await selectProduct(page, PRODUCT_LABEL);
+    await writeNamedDose(page);
+    await openMedicine(page);
+    await expect(dose(page)).toHaveValue('1.375'); // locally confirmed before catalog collision
+    await importFromPicker(page, baseURL, phase1bFile({ sharedSettings: [product(eid(715), collision)] }));
+    await openMedicine(page);
+    await expect(dose(page)).toHaveValue('');
+    await expect(historyUnavailable(page)).toBeVisible();
+    const choices = (await dumpProducts(page)).map((row) => row.value);
+    expect(choices).toEqual(expect.arrayContaining([PRODUCT_LABEL, collision]));
+    await expectNoAdvice(page);
+  });
+}
+
+const dumpProducts = async (page: Page) =>
+  (await getAll<{ key: string; value: string }>(page, 'sharedSettings')).filter((row) => row.key.startsWith('medicineProduct:'));
+
+for (const [variant, label] of [
+  ['Tylenol with a joiner', 'Tylenol\u200D'],
+  ['blank braille with a joiner', '\u2800\u200D'],
+  ['Motrin with a variation selector', 'Motrin\uFE0F'],
+] as const) {
+  test(`F-21 P-10 rejects local product label ${variant}`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await openMedicine(page);
+    await btn(page, 'Add medicine').click();
+    await main(page).getByRole('textbox', { name: /name|label/i }).fill(label);
+    await main(page).getByRole('checkbox', { name: /product|formulation|strength|label/i }).check();
+    const add = btn(page, /^(add|save)( (medicine|formulation|product))?$/i);
+    if (await add.isEnabled()) await add.click();
+    await expect(main(page).getByText(/valid|visible|already|reserved|distinguishable/i).first()).toBeVisible();
+    expect(await dumpProducts(page)).toEqual([]);
+  });
+}
+
+test('F-21 D-09 P-10 an unconfirmed imported winner blocks older history until explicitly reviewed and saved', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await openMedicine(page);
+  await addFormulation(page);
+  await selectProduct(page, PRODUCT_LABEL);
+  await writeNamedDose(page);
+  const [local] = await ofKind(page, 'medicine');
+  const id = String(local!.details.medicineProductId);
+  await setNow(context, T + HOUR);
+  const incoming = medicine(711, { medicineProductId: id, dose: { value: 5.375, unit: 'mg' } }, { start: T + MIN });
+  await importFromPicker(page, baseURL, phase1bFile({ exportedAt: T + HOUR, entries: [incoming], sharedSettings: [product(id)] }));
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('');
+  await selectProduct(page, PRODUCT_LABEL);
+  await expect(historyUnavailable(page)).toBeVisible();
+  await expect(dose(page)).toHaveValue('');
+  await openEdit(page, eid(711));
+  await expect(dose(page)).toHaveValue('5.375');
+  await saveEdit(page).click();
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('5.375');
+  await expect(copiedDose(page)).toBeVisible();
+});
+
+test('F-06 F-21 P-10 a pending medicine history lookup cannot replace a manually typed pair', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await openMedicine(page);
+  await addFormulation(page);
+  await selectProduct(page, PRODUCT_LABEL);
+  await writeNamedDose(page);
+  await setNow(context, T + HOUR);
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  // Both inputs dispatch in one task, before the earlier time change's IndexedDB result can arrive.
+  await inOneTask(page, [
+    { act: 'type', el: otherTime(page), value: '2027-01-15T22:15' },
+    { act: 'type', el: dose(page), value: '7.125' },
+  ]);
+  await expect(dose(page)).toHaveValue('7.125');
+  await saveDose(page).click();
+  await expect.poll(async () => (await ofKind(page, 'medicine')).find((row) => row.start === T + 15 * MIN)?.details)
+    .toMatchObject({ dose: { value: 7.125, unit: 'ml' } });
+});
+
+for (const lookup of ['initial', 'selected'] as const) {
+  test(`F-21 P-10 save rechecks the ${lookup} medicine lookup when a different product becomes most recent`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await openMedicine(page);
+    await addFormulation(page);
+    await selectProduct(page, PRODUCT_LABEL);
+    await writeNamedDose(page);
+    await setNow(context, T + HOUR);
+    await openMedicine(page);
+    await expect(dose(page)).toHaveValue('1.375');
+    if (lookup === 'selected') {
+      await otherTime(page).fill('2027-01-15T22:45'); // deliberate time change switches to selected-product mode
+      await expect(copiedDose(page)).toBeVisible();
+    }
+    await putRaw(page, 'entries', stored(medicine(713, {
+      medicineProductId: null, medicineName: 'Motrin', dose: { value: 9.125, unit: 'mg' },
+    }, { start: T + 30 * MIN })));
+    await saveDose(page).click();
+    if (lookup === 'initial') {
+      await expect(staleMessage(page).first()).toBeVisible();
+      await expect(dose(page)).toHaveValue('');
+      expect(await ofKind(page, 'medicine')).toHaveLength(2);
+      await expectNoAdvice(page);
+    } else {
+      await expect.poll(() => ofKind(page, 'medicine')).toHaveLength(3);
+      expect((await ofKind(page, 'medicine')).find((row) => row.start === T + 45 * MIN)?.details)
+        .toMatchObject({ medicineName: PRODUCT_LABEL, dose: { value: 1.375, unit: 'ml' } });
+    }
+  });
+}
+
+test('F-21 P-10 save rechecks an unchanged visible medicine pair after a concurrent catalog collision', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await openMedicine(page);
+  await addFormulation(page);
+  await selectProduct(page, PRODUCT_LABEL);
+  await writeNamedDose(page);
+  await setNow(context, T + HOUR);
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  await putRaw(page, 'sharedSettings', stored(product(eid(716), 'Sample\u200D infant 160 mg/5 mL')));
+  await saveDose(page).click();
+  await expect(dose(page)).toHaveValue('');
+  expect(await ofKind(page, 'medicine')).toHaveLength(1);
+  await expectNoAdvice(page);
+});
+
+test('F-21 P-10 a stale copied dose refreshes to the earlier same-product pair and needs another save', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await openMedicine(page);
+  await addFormulation(page);
+  await selectProduct(page, PRODUCT_LABEL);
+  await writeNamedDose(page);
+  await setNow(context, T + 15 * MIN);
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  await writeNamedDose(page, '6.125', 'mg');
+  const newer = (await ofKind(page, 'medicine')).find((row) => row.start === T + 15 * MIN)!;
+
+  await setNow(context, T + 30 * MIN);
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('6.125');
+  await patchRaw(page, newer.id, { deleted: 1, localSeq: newer.localSeq + 1 });
+  await saveDose(page).click();
+  await expect(dose(page)).toHaveValue('1.375');
+  expect(await ofKind(page, 'medicine')).toHaveLength(1);
+  await expect(copiedDose(page)).toContainText(/10:00\s*PM/i);
+  await saveDose(page).click();
+  await expect.poll(async () => (await ofKind(page, 'medicine')).find((row) => row.start === T + 30 * MIN)?.details)
+    .toMatchObject({ medicineName: PRODUCT_LABEL, dose: { value: 1.375, unit: 'ml' } });
+});

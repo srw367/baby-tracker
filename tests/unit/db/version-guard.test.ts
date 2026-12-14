@@ -3,7 +3,7 @@
 // are compatible, so a build at SCHEMA_VERSION 1 would open (and write into) a later
 // version's data. openDb must refuse it with the error the db-too-new screen maps from.
 //
-// "Newer" database: native IndexedDB version 20 (Dexie version 2 x 10) with the same stores
+// "Newer" database: one major version past the current schema, with the same stores
 // as v1, created through a raw Dexie so no app code touches it.
 import Dexie from 'dexie';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -14,6 +14,7 @@ import { classifyBootError } from '../../../src/ui/boot-error';
 import { V1_STORES, createV1Database } from '../../fixtures/schema/v1';
 
 const TABLES = Object.keys(V1_STORES);
+const NEWER_VERSION = SCHEMA_VERSION + 1;
 
 function raw(factory: IDBFactory, name: string, version: number): Dexie {
   const db = new Dexie(name, { indexedDB: factory as unknown as globalThis.IDBFactory, IDBKeyRange });
@@ -35,7 +36,7 @@ async function nativeVersion(factory: IDBFactory, name: string): Promise<number>
 }
 
 async function dump(factory: IDBFactory, name: string): Promise<Record<string, unknown[]>> {
-  const db = raw(factory, name, 3);
+  const db = raw(factory, name, NEWER_VERSION);
   await db.open();
   const out: Record<string, unknown[]> = {};
   for (const t of TABLES) out[t] = await db.table(t).toArray();
@@ -43,9 +44,9 @@ async function dump(factory: IDBFactory, name: string): Promise<Record<string, u
   return out;
 }
 
-/** A database at Dexie version 3 (native 30) holding only the given rows. */
+/** A database at the next Dexie version holding only the given rows. */
 async function createNewerDatabase(factory: IDBFactory, name: string, rows: Record<string, object[]>): Promise<void> {
-  const db = raw(factory, name, 3);
+  const db = raw(factory, name, NEWER_VERSION);
   await db.open();
   for (const [t, list] of Object.entries(rows)) await db.table(t).bulkPut(list);
   db.close();
@@ -63,15 +64,11 @@ function newerRows(): Record<string, object[]> {
 }
 
 describe('N-07.9 refuse a database newer than the app', () => {
-  test('N-07.9 the app under test is at SCHEMA_VERSION 2 (the premise of the other cases)', () => {
-    expect(SCHEMA_VERSION).toBe(2); // #33 bumped it; the 'newer' database below is native 30
-  });
-
-  test('N-07.9 refuses a native-version-30 database with the same stores: rejects with a VersionError that classifies as db-too-new', async () => {
+  test('N-07.9 refuses a newer database with the same stores: rejects with a VersionError that classifies as db-too-new', async () => {
     const factory = new IDBFactory();
     const name = 'newer-1';
     await createNewerDatabase(factory, name, newerRows());
-    expect(await nativeVersion(factory, name)).toBe(30);
+    expect(await nativeVersion(factory, name)).toBe(NEWER_VERSION * 10);
 
     const err = await openDb({ name, indexedDB: factory, IDBKeyRange, awaitPersistence: false }).then(
       () => undefined,
@@ -92,7 +89,7 @@ describe('N-07.9 refuse a database newer than the app', () => {
     await openDb({ name, indexedDB: factory, IDBKeyRange, awaitPersistence: true }).catch(() => undefined);
 
     expect(await dump(factory, name)).toEqual(before);
-    expect(await nativeVersion(factory, name)).toBe(30);
+    expect(await nativeVersion(factory, name)).toBe(NEWER_VERSION * 10);
   });
 
   test('N-07.9 no seeding on refusal: a newer database with empty settings tables stays empty (no deviceId, no Home place, no homeZone, no persisted flag)', async () => {
@@ -171,39 +168,39 @@ describe('N-07.9 refuse a database newer than the app', () => {
     await createNewerDatabase(factory, name, newerRows());
     await openDb({ name, indexedDB: factory, IDBKeyRange, awaitPersistence: false }).catch(() => undefined);
 
-    const next = raw(factory, name, 3);
+    const next = raw(factory, name, NEWER_VERSION);
     await next.open();
-    expect(next.verno).toBe(3);
+    expect(next.verno).toBe(NEWER_VERSION);
     next.close();
-    expect(await nativeVersion(factory, name)).toBe(30);
+    expect(await nativeVersion(factory, name)).toBe(NEWER_VERSION * 10);
   });
 
-  test('N-07.9 a native-version-11 database (Dexie schema-patch of a v1 database missing the running index) opens normally and keeps its rows', async () => {
-    // Dexie 4.4.7 bumps a same-major database to native 11..19 when the declared stores differ
-    // from the ones on disk (here: v1 created without the `running` index). That is the app's
+  test('N-07.9 a patched current-version database (Dexie schema-patch missing the running index) opens normally and keeps its rows', async () => {
+    // Dexie bumps a database to a higher native version within the same major version when the declared stores differ
+    // from the ones on disk (here: a current-version database created without the `running` index). That is the app's
     // own data, not a newer app's, so it must not be refused.
     const factory = new IDBFactory();
     const name = 'patched-1';
     const old = new Dexie(name, { indexedDB: factory as unknown as globalThis.IDBFactory, IDBKeyRange });
-    old.version(2).stores({ ...V1_STORES, entries: 'id, start, [kind+start], dirty' });
+    old.version(SCHEMA_VERSION).stores({ ...V1_STORES, entries: 'id, start, [kind+start], dirty' });
     await old.table('entries').bulkPut([
-      { id: 'e-old-1', schemaVersion: 2, kind: 'feed', start: 1_700_000_000_000, running: 0, deleted: 0, dirty: 1, localSeq: 1 },
+      { id: 'e-old-1', schemaVersion: SCHEMA_VERSION, kind: 'feed', start: 1_700_000_000_000, running: 0, deleted: 0, dirty: 1, localSeq: 1 },
     ]);
     await old.table('deviceMeta').bulkPut([{ key: 'deviceId', value: 'device-old' }]);
     old.close();
-    expect(await nativeVersion(factory, name)).toBe(20);
+    expect(await nativeVersion(factory, name)).toBe(SCHEMA_VERSION * 10);
 
     const db = await openDb({ name, indexedDB: factory, IDBKeyRange, awaitPersistence: false });
 
-    expect(await nativeVersion(factory, name), 'premise: Dexie patched the schema to a native 21..29 version').toBeGreaterThan(20);
-    expect(await nativeVersion(factory, name)).toBeLessThan(30);
+    expect(await nativeVersion(factory, name), 'premise: Dexie patched the schema within the current major version').toBeGreaterThan(SCHEMA_VERSION * 10);
+    expect(await nativeVersion(factory, name)).toBeLessThan(NEWER_VERSION * 10);
     expect(db.isOpen()).toBe(true);
     expect((await db.entries.get('e-old-1'))?.id).toBe('e-old-1');
     expect((await db.deviceMeta.get('deviceId'))?.value).toBe('device-old');
     db.close();
   });
 
-  test('N-07.9 control: a database at the same version (native 10) still opens and keeps its rows', async () => {
+  test('N-07.9 control: a frozen v1 database still opens and keeps its rows', async () => {
     const factory = new IDBFactory();
     const name = 'same-1';
     await createV1Database(factory, name);
@@ -217,7 +214,7 @@ describe('N-07.9 refuse a database newer than the app', () => {
     db.close();
   });
 
-  test('N-07.9 control: a brand-new database opens at native version 10 and is seeded', async () => {
+  test('N-07.9 control: a brand-new database opens at the current version and is seeded', async () => {
     const factory = new IDBFactory();
     const name = 'fresh-1';
 

@@ -3,12 +3,13 @@
 // do not depend on either. The plan also holds the exact records to write; applyImport takes them from a plan it made
 // again inside the write transaction, never from the one the screen showed.
 import { own, rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebuild';
+import { isDistinctMedicineLabel, medicineLabelKey, MEDICINE_PRODUCT_PREFIX } from '../domain/medicine-label';
 import { parseTempLocation } from '../domain/temp-location';
 import type { Entry, EntryKind, UtcMs, Uuid } from '../domain/types';
 import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
 import { KNOWN_KINDS, refuse } from './envelope';
-import type { CheckedFile, FileMeta, PlaceExport, RecordProblem, Refusal, SettingExport, Table } from './envelope';
+import type { CheckedFile, EntryCounts, FileMeta, PlaceExport, RecordProblem, Refusal, SettingExport, Table } from './envelope';
 import { resolveLimits } from './limits';
 import type { ImportLimits } from './limits';
 import { firstTimeAfter } from './time-bounds';
@@ -44,16 +45,17 @@ export type SettingChange =
 
 export interface ImportSummary {
   file: FileMeta & { fromThisPhone: boolean };
-  entries: Record<EntryKind, Counts>;
+  entries: EntryCounts<Counts>;
   places: Counts;
   settings: Counts;
   newDeleted: number;
-  willDelete: { entries: Record<EntryKind, number>; places: number; total: number };
+  willDelete: { entries: EntryCounts<number>; places: number; total: number };
   settingChanges: SettingChange[];
   keptLocal: number;
   unreadableInFile: number;
   changesExisting: boolean;
   nothingToDo: boolean;
+  ambiguousMedicineChoices?: boolean;
 }
 
 export interface ImportPlan {
@@ -68,6 +70,7 @@ export interface LocalSnapshot {
   places: Map<string, unknown>;
   sharedSettings: Map<string, unknown>;
   runningLocal: unknown[];
+  medicineProducts?: unknown[];
   counts: { entries: number; places: number; sharedSettings: number };
 }
 
@@ -81,13 +84,55 @@ export interface PlannedWrite {
 }
 
 const planWrites = new WeakMap<object, PlannedWrite[]>();
+const previewState = new WeakMap<ImportPlan, string>();
 /** The records a plan made by planMerge would write; undefined for any other object. */
 export const writesOf = (plan: unknown): PlannedWrite[] | undefined =>
   typeof plan === 'object' && plan !== null ? planWrites.get(plan) : undefined;
 
+export function matchesPreview(preview: ImportPlan, current: ImportPlan): boolean {
+  const before = previewState.get(preview);
+  return before !== undefined && before === previewState.get(current);
+}
+
+/** Refuse repairs of damaged rows if this comparison cannot represent their full stored state. */
+function snapshotForReplacement(value: unknown): string {
+  const seen = new WeakSet<object>();
+  function serialize(node: unknown, depth: number): string {
+    if (typeof node === 'string') return JSON.stringify(node);
+    if (typeof node === 'bigint') return `${node}n`;
+    if (typeof node === 'number') return Object.is(node, -0) ? '-0' : String(node);
+    if (node == null || typeof node === 'boolean') return String(node);
+    if (typeof node !== 'object' || depth > 32 || seen.has(node)) throw new Error('Unsupported stored value');
+    seen.add(node);
+    const prototype = Object.getPrototypeOf(node);
+    const descriptors = Object.getOwnPropertyDescriptors(node);
+    if (Array.isArray(node)) {
+      if (prototype !== Array.prototype || Reflect.ownKeys(descriptors).length !== node.length + 1) throw new Error('Unsupported stored array');
+      const items: string[] = [];
+      for (let i = 0; i < node.length; i++) {
+        const desc = descriptors[String(i)];
+        if (!desc || !('value' in desc) || !desc.enumerable) throw new Error('Unsupported stored array item');
+        items.push(serialize(desc.value, depth + 1));
+      }
+      return `[${items.join(',')}]`;
+    }
+    // Only own data participates in matching or repair. IndexedDB does not persist custom prototypes.
+    const hasPlainInheritedFields = prototype !== null && Object.getPrototypeOf(prototype) === Object.prototype && !Object.hasOwn(prototype, 'constructor');
+    if (prototype !== Object.prototype && prototype !== null && !hasPlainInheritedFields) throw new Error('Unsupported stored object');
+    const fields: string[] = [];
+    for (const key of Reflect.ownKeys(descriptors)) {
+      const desc = typeof key === 'string' ? descriptors[key] : undefined;
+      if (!desc || !('value' in desc) || !desc.enumerable) throw new Error('Unsupported stored field');
+      fields.push(`${JSON.stringify(key)}:${serialize(desc.value, depth + 1)}`);
+    }
+    return `${prototype === null ? 'null' : ''}{${fields.join(',')}}`;
+  }
+  return serialize(value, 0);
+}
+
 type Rec = Record<string, unknown>;
 const zeroCounts = (): Counts => ({ new: 0, updated: 0, unchanged: 0, skipped: 0 });
-const zeroKinds = <T>(v: () => T): Record<EntryKind, T> => ({ diaper: v(), feed: v(), sleep: v(), solids: v() });
+const zeroKinds = <T>(v: () => T): EntryCounts<T> => ({ diaper: v(), feed: v(), sleep: v(), solids: v() });
 const VALIDATE_CTX = { now: 0, mode: 'import' } as const;
 
 interface Local {
@@ -129,6 +174,9 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
 
   const outcomes: PlannedOutcome[] = [];
   const writes: PlannedWrite[] = [];
+  const replacements: string[] = [];
+  const conflicts: RecordProblem[] = [];
+  let conflictCount = 0;
   const written: Array<{ table: Table; index: number; rec: Rec; local: Local | null; outcome: Outcome; reason?: Reason }> = [];
 
   for (const [table, list] of lists) {
@@ -145,6 +193,15 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
           return { outcome: 'updated', reason: 'local-unreadable', ...(wasDeleted ? { deleted: 1 as const } : {}), local };
         }
         const lrec = local.rebuilt!;
+        const wrongKind = table === 'entries' && lrec.kind !== rec.kind;
+        const wrongProduct = table === 'sharedSettings' && id.startsWith(MEDICINE_PRODUCT_PREFIX) && lrec.value !== rec.value;
+        if (wrongKind || wrongProduct) {
+          conflictCount += 1;
+          if (conflicts.length < limits.PROBLEMS_SHOWN_MAX) {
+            conflicts.push({ table, index, kind: table === 'entries' ? rec.kind as EntryKind : null, field: wrongKind ? 'kind' : 'value', code: 'identity-conflict' });
+          }
+          return { outcome: 'skipped', local };
+        }
         if (canon(rec) === canon(lrec)) return { outcome: 'unchanged', local };
         const localDel = isDeleted(table, lrec);
         const fileDel = isDeleted(table, rec);
@@ -163,12 +220,34 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
       if (d.outcome === 'new') {
         writes.push({ table, mode: 'add', record: { ...rec, rev: null, dirty: 1, localSeq: 1 } });
       } else if (d.outcome === 'updated') {
+        replacements.push(snapshotForReplacement(d.local?.raw));
         writes.push({ table, mode: 'put', record: { ...rec, ...(d.deleted ? { deleted: 1 } : {}), rev: null, dirty: 1, localSeq: nextSeq(d.local?.raw) } });
       }
       written.push({ table, index, rec, local: d.local, outcome: d.outcome, ...(d.reason ? { reason: d.reason } : {}) });
     });
   }
 
+  if (conflictCount > 0) return { ok: false, refusal: refuse('bad-records', conflicts, conflictCount) };
+  const affectedLabels = checked.sharedSettings.filter((s) => s.key.startsWith(MEDICINE_PRODUCT_PREFIX));
+  const labelsById = new Map<string, string>();
+  for (const raw of locals.medicineProducts ?? []) {
+    const local = readLocal('sharedSettings', raw);
+    if (local.valid && typeof local.rebuilt?.key === 'string' && typeof local.rebuilt.value === 'string') {
+      labelsById.set(local.rebuilt.key, medicineLabelKey(local.rebuilt.value));
+    }
+  }
+  for (const write of writes) {
+    const { key, value } = write.record;
+    if (write.table === 'sharedSettings' && typeof key === 'string' && key.startsWith(MEDICINE_PRODUCT_PREFIX) && typeof value === 'string') {
+      labelsById.set(key, medicineLabelKey(value));
+    }
+  }
+  const labelCounts = new Map<string, number>();
+  for (const label of labelsById.values()) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+  const ambiguousMedicineChoices = affectedLabels.some((s) => {
+    const label = labelsById.get(s.key);
+    return label !== undefined && (!isDistinctMedicineLabel(label) || (labelCounts.get(label) ?? 0) > 1);
+  });
   const kindOf = (rec: Rec): EntryKind | null => KNOWN_KINDS.find((k) => k === rec.kind) ?? null;
   const problemAt = (w: (typeof written)[number], field: string, code: string): RecordProblem => ({
     table: w.table,
@@ -236,12 +315,13 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   const homeNameChange: SettingChange[] = [];
   const tempChange: SettingChange[] = [];
   for (const w of written) {
-    const counts = w.table === 'entries' ? entries[kindOf(w.rec) ?? 'diaper'] : w.table === 'places' ? places : settings;
+    const kind = kindOf(w.rec) ?? 'diaper';
+    const counts = w.table === 'entries' ? (entries[kind] ??= zeroCounts()) : w.table === 'places' ? places : settings;
     counts[w.outcome] += 1;
     if (w.reason === 'local-differs') keptLocal += 1;
     if (w.outcome === 'new' && isDeleted(w.table, w.rec)) newDeleted += 1;
-    if (w.outcome === 'updated' && w.reason === 'tombstone') {
-      if (w.table === 'entries') willEntries[kindOf(w.rec) ?? 'diaper'] += 1;
+    if (w.outcome === 'updated' && isDeleted(w.table, w.rec) && own(w.local?.raw, 'deleted') !== 1) {
+      if (w.table === 'entries') willEntries[kind] = (willEntries[kind] ?? 0) + 1;
       else willPlaces += 1;
     }
     if (w.outcome !== 'new' && w.outcome !== 'updated') continue;
@@ -250,7 +330,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
     } else if (w.table === 'sharedSettings') {
       if (w.rec.key === 'homeZone') homeZoneChange.push({ what: 'homeZone', to: String(w.rec.value) });
       else if (w.rec.key === 'tempLocation') tempChange.push({ what: 'tempLocation', to: w.rec.value === null ? null : String(own(w.rec.value, 'name')) });
-      else parentNames += 1;
+      else if (String(w.rec.key).startsWith('parentName:')) parentNames += 1;
     }
   }
   settingChanges.push(...homeZoneChange, ...homeNameChange, ...tempChange);
@@ -269,15 +349,17 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
       places,
       settings,
       newDeleted,
-      willDelete: { entries: willEntries, places: willPlaces, total: willEntries.diaper + willEntries.feed + willEntries.sleep + willEntries.solids + willPlaces },
+      willDelete: { entries: willEntries, places: willPlaces, total: KNOWN_KINDS.reduce((total, kind) => total + (willEntries[kind] ?? 0), willPlaces) },
       settingChanges,
       keptLocal,
       unreadableInFile: checked.unreadableInFile,
       changesExisting: outcomes.some((o) => o.outcome === 'updated'),
       nothingToDo: outcomes.every((o) => o.outcome === 'unchanged' || o.outcome === 'skipped'),
+      ...(ambiguousMedicineChoices && { ambiguousMedicineChoices: true }),
     },
   };
   planWrites.set(result, writes);
+  previewState.set(result, JSON.stringify({ outcomes, replacements, writes, willDelete: result.summary.willDelete, ambiguousMedicineChoices }));
   return { ok: true, plan: result };
 }
 

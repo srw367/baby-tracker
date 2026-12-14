@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
@@ -53,7 +54,7 @@ async function seedRaw(page: Page, id: string, start: number, over: Record<strin
   await putRaw(page, 'entries', {
     id,
     kind: 'diaper',
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     createdBy: await deviceIdOf(page),
     createdAt: start,
     updatedAt: start,
@@ -308,7 +309,7 @@ test('F-09.8 entries from two named phones and one unnamed phone show Parent A, 
   const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   for (const [key, name] of [[A, 'Parent A'], [B, 'Parent B']] as const) {
-    await putRaw(page, 'sharedSettings', { key: `parentName:${key}`, value: name, schemaVersion: 2, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
+    await putRaw(page, 'sharedSettings', { key: `parentName:${key}`, value: name, schemaVersion: SCHEMA_VERSION, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
   }
   await seedRaw(page, ID_DIAPER, T - 30 * MIN, { createdBy: A, details: { type: 'wet' } });
   await seedRaw(page, ID_D2, T - 20 * MIN, { createdBy: B, details: { type: 'dirty' } });

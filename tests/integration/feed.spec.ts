@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
 
 // #7 log a feed (F-01 no solids, F-04, F-06, F-08; design entry-logging-ui 5.1, 6.2, 6.3, 6.5, 10).
@@ -121,7 +122,7 @@ async function seedRunningFeed(page: Page, id: string, start: number, side: 'lef
   await putRaw(page, 'entries', {
     id,
     kind: 'feed',
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     createdBy: meta!.value,
     createdAt: start,
     updatedAt: start,

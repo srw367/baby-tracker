@@ -90,8 +90,11 @@ describe('D-03 common fields', () => {
   });
 
   test('F-01 unknown kinds (including Phase 3 kinds) are rejected', () => {
-    expect(fields({ ...buildDiaper(), kind: 'medicine' })).toContain('kind'); // solids became a real kind in #33
+    expect(fields({ ...buildDiaper(), kind: 'unsupported' })).toContain('kind');
     expect(fields({ ...buildDiaper(), kind: 'pumping' })).toContain('kind');
+    const medicineFields = fields({ ...buildDiaper(), kind: 'medicine' });
+    expect(medicineFields).not.toContain('kind');
+    expect(medicineFields).toContain('details.dose');
   });
 });
 

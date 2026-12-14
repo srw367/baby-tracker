@@ -2,17 +2,18 @@
 // no host zone: everything comes from the input (D-11, D-10). The screen renders this with h() and text nodes only;
 // user text (food, comment, place, parent name) always travels as { user } so it can be put in a <bdi> (P-09).
 import { currentSide, durationMs, sideMs } from '../../domain/time-rules';
+import { doseText, readingText } from '../../domain/care-measurements';
 import type { DayKey, Entry, EntryKind, FeedEntry, IanaZone, SleepEntry, UtcMs, Uuid } from '../../domain/types';
 import { validateEntry } from '../../domain/validate';
 import type { DamagedRecord, TimelineDayData } from '../../repo/entries';
 import { addDays, dayKeyOf } from '../../time/days';
 import { formatClock, needsLocalTime, zoneAbbrev } from '../../time/format';
-import { offsetMinutes } from '../../time/zones';
+import { fixedOffsetMinutes, offsetMinutes } from '../../time/zones';
 import type { Route } from '../context';
 import { MILK_TEXT } from './bottle-vm';
 import { solidsSummary } from './solids-vm';
 
-export type Filter = 'all' | 'feeds' | 'sleep' | 'diapers' | 'other';
+export type Filter = 'all' | 'feeds' | 'sleep' | 'diapers' | 'medicine' | 'temperature' | 'other';
 type Part = string | { user: string };
 
 export interface TimelineInput {
@@ -23,6 +24,7 @@ export interface TimelineInput {
   data: TimelineDayData;
   names: ReadonlyMap<Uuid, string>;
   filter: Filter;
+  units?: 'us' | 'metric';
   /** The phone's zone, used to judge whether a stop of a damaged timer would be valid. Defaults to the home zone. */
   deviceZone?: IanaZone;
 }
@@ -67,9 +69,11 @@ const CHIPS: Array<{ filter: Exclude<Filter, 'other'>; label: string }> = [
   { filter: 'feeds', label: 'Feeds' },
   { filter: 'sleep', label: 'Sleep' },
   { filter: 'diapers', label: 'Diapers' },
+  { filter: 'medicine', label: 'Medicine' },
+  { filter: 'temperature', label: 'Temperature' },
 ];
 const DIAPER_TITLE = { wet: 'Wet diaper', dirty: 'Dirty diaper', both: 'Wet + dirty diaper' } as const;
-const KIND_WORD: Record<EntryKind, string> = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids' };
+const KIND_WORD: Record<EntryKind, string> = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Medicine', temperature: 'Temperature' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAMAGED_TEXT_MAX = 300; // a stored string is cut before it is drawn; it is only ever a text node
@@ -84,6 +88,7 @@ const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 
 /** "ET", "PT": the zone's generic short name; the abbreviation when Intl has none. */
 export function homeZoneLabel(zone: IanaZone, at: UtcMs): string {
+  if (fixedOffsetMinutes(zone) !== null) return zoneAbbrev(at, zone);
   try {
     const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortGeneric' })
       .formatToParts(at)
@@ -155,6 +160,7 @@ interface RowCtx {
   now: UtcMs;
   deviceId: Uuid;
   names: ReadonlyMap<Uuid, string>;
+  units?: 'us' | 'metric';
 }
 
 /** The clock of one endpoint, prefixed with its short date when it is not on the day shown. */
@@ -207,6 +213,15 @@ export function rowVm(e: Entry, c: RowCtx): RowVm {
         .map((s) => `${s === 'left' ? 'L' : 'R'} ${sideMinutes(sideMs(f, s, c.now))}`);
       title = ['Breast feed', ...sides].join(DOT);
     }
+  } else if (e.kind === 'medicine') {
+    group = 'medicine';
+    title = 'Medicine';
+    titleUser = e.details.medicineName;
+    lead.push(doseText(e.details.dose));
+  } else if (e.kind === 'temperature') {
+    group = 'temperature';
+    title = `Temperature${DOT}${readingText(e.details.reading, c.units === 'metric' ? 'c' : 'f')}`;
+    if (e.details.method) lead.push(e.details.method);
   } else {
     group = 'sleep';
     const s: SleepEntry = e;
@@ -297,7 +312,7 @@ export function buildTimelineVm(i: TimelineInput): TimelineVm {
   const today = dayKeyOf(i.now, i.homeZone);
   const damaged: DamagedRowVm[] = i.data.damaged.map((d) => damagedRowVm(d, i.homeZone, i.now, i.deviceZone ?? i.homeZone));
   const rows: RowVm[] = [];
-  const c: RowCtx = { day: i.day, homeZone: i.homeZone, now: i.now, deviceId: i.deviceId, names: i.names };
+  const c: RowCtx = { day: i.day, homeZone: i.homeZone, now: i.now, deviceId: i.deviceId, names: i.names, units: i.units ?? 'us' };
 
   let entries: Entry[];
   try {
@@ -335,7 +350,8 @@ export function buildTimelineVm(i: TimelineInput): TimelineVm {
     zoneLabel: homeZoneLabel(i.homeZone, i.now),
     prev: addDays(i.day, -1),
     next: i.day >= today ? null : addDays(i.day, 1),
-    chips: CHIPS.map((x) => ({ ...x, pressed: x.filter === i.filter })),
+    chips: CHIPS.filter(({ filter }) => filter !== 'medicine' && filter !== 'temperature' || filter === i.filter || entries.some((e) => e.kind === filter))
+      .map((x) => ({ ...x, pressed: x.filter === i.filter })),
     damaged,
     moreDamaged: i.data.moreDamaged,
     rows,

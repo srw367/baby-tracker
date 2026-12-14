@@ -43,13 +43,32 @@ export class AppDb extends Dexie {
         try {
           for (const table of ['entries', 'places', 'sharedSettings'] as const) {
             await tx.table(table).toCollection().modify((record: unknown, ctx: { value: unknown }) => {
-              ctx.value = migrateRecord(record, table, 1);
+              ctx.value = migrateRecord(record, table, 1, 2);
             });
           }
         } catch (e) {
           // Dexie rejects open() with whatever was thrown, which a plain Error would hide from the boot error screen.
           // Rethrown as Dexie's UpgradeError (fixed text: no record content), the transaction aborts and the data stays at v1.
           throw new Dexie.UpgradeError('The data upgrade to version 2 failed', e as Error);
+        }
+      });
+
+    this.version(3)
+      .stores({
+        entries: 'id, start, [kind+start], running, dirty',
+        places: 'id, dirty',
+        sharedSettings: 'key, dirty',
+        deviceMeta: 'key',
+      })
+      .upgrade(async (tx) => {
+        try {
+          for (const table of ['entries', 'places', 'sharedSettings'] as const) {
+            await tx.table(table).toCollection().modify((record: unknown, ctx: { value: unknown }) => {
+              ctx.value = migrateRecord(record, table, 2, 3);
+            });
+          }
+        } catch (e) {
+          throw new Dexie.UpgradeError('The data upgrade to version 3 failed', e as Error);
         }
       });
   }

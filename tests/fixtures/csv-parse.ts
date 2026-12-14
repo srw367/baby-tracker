@@ -1,5 +1,7 @@
 // A small RFC 4180 reader for the #12 CSV tests (design 3.1): quoted cells, doubled quotes, line breaks inside quotes,
 // CRLF or LF row ends. Written separately from the code under test so a quoting bug there cannot hide here.
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
+
 export interface Cell {
   value: string;
   quoted: boolean;
@@ -70,7 +72,7 @@ export function csvRecords(input: string): { header: string[]; rows: Record<stri
 }
 
 /** The 35 columns of design 3.2, in order. */
-export const CSV_COLUMNS = [
+export const LEGACY_CSV_COLUMNS = [
   'id', 'kind', 'subtype', 'running', 'day_home', 'start_home', 'end_home', 'home_zone',
   'start_utc', 'start_zone', 'start_local', 'end_utc', 'end_zone', 'end_local', 'duration_min',
   'location_name', 'location_place_id', 'comment', 'milk', 'amount_value', 'amount_unit',
@@ -78,3 +80,12 @@ export const CSV_COLUMNS = [
   'food', 'liking', 'reaction', 'mixed_with', 'created_by', 'created_by_name',
   'created_at_utc', 'updated_at_utc',
 ] as const;
+
+/** ADR 0037 extends the fixed legacy header. */
+export const PHASE_1B_CSV_COLUMNS = [
+  'medicine_name', 'dose_value', 'dose_unit', 'temperature_entry_id',
+  'temperature_value', 'temperature_unit', 'temperature_method',
+] as const;
+export const CSV_COLUMNS = SCHEMA_VERSION >= 3
+  ? [...LEGACY_CSV_COLUMNS, ...PHASE_1B_CSV_COLUMNS]
+  : [...LEGACY_CSV_COLUMNS];

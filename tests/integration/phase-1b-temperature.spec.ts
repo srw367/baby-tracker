@@ -1,0 +1,253 @@
+import { expect, test, type Page } from '@playwright/test';
+import { eid, stored } from '../fixtures/export-builders';
+import { medicine, READING_ID, temperature } from '../fixtures/phase-1b';
+import {
+  HOUR, MIN, T, btn, entryOf, fixClock, goTo, inOneTask, main, ofKind, open,
+  openComment, patchRaw, putRaw, setNow, undoBtn,
+} from './support';
+
+test.use({ timezoneId: 'America/New_York' });
+
+// Accessible selector assumptions for the new forms and Home tiles.
+const reading = (page: Page) => main(page).getByRole('textbox', { name: /reading|temperature/i })
+  .or(main(page).getByRole('spinbutton', { name: /reading|temperature/i }));
+const dose = (page: Page) => main(page).getByRole('textbox', { name: /dose|amount/i })
+  .or(main(page).getByRole('spinbutton', { name: /dose|amount/i }));
+const saveReading = (page: Page) => btn(page, 'Save reading taken');
+const saveDose = (page: Page) => btn(page, 'Save dose given');
+const saveEdit = (page: Page) => saveDose(page).or(btn(page, 'Save'));
+const unavailable = (page: Page) => main(page).getByText('Linked reading unavailable');
+const changed = (page: Page) => page.getByText(/changed|reselect|review.*again/i);
+const pickReading = (page: Page) => btn(page, /link (a |to a )?(temperature|reading)/i);
+const lastMedicine = (page: Page) => main(page).getByText('Last medicine', { exact: true });
+const lastTemperature = (page: Page) => main(page).getByText('Last temperature', { exact: true });
+
+async function temperatureForm(page: Page) {
+  await goTo(page, '#/');
+  await expect(btn(page, 'Temperature')).toBeVisible();
+  await btn(page, 'Temperature').click();
+  await expect(reading(page)).toBeVisible();
+}
+
+async function edit(page: Page, kind: 'medicine' | 'temperature', id: string) {
+  await goTo(page, `#/log/${kind}/${id}`);
+  await expect(kind === 'temperature' ? reading(page) : dose(page)).toBeVisible();
+}
+
+test('F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await temperatureForm(page);
+  await expect(reading(page)).toHaveValue('');
+  await expect(main(page).getByText(/°F/).first()).toBeVisible();
+  await reading(page).fill('98.625');
+  await btn(page, 'Ear').click();
+  expect(await ofKind(page, 'temperature')).toEqual([]);
+  await saveReading(page).click();
+  await expect.poll(() => ofKind(page, 'temperature')).toHaveLength(1);
+  const [first] = await ofKind(page, 'temperature');
+  expect(first).toMatchObject({ start: T, end: null, endZone: null, running: 0, details: { reading: { value: 98.625, unit: 'f' }, method: 'ear' } });
+  await expect(main(page).getByText(/98\.6\d*\s*°F/).first()).toBeVisible();
+
+  await goTo(page, '#/settings');
+  const metric = main(page).getByRole('radio', { name: /metric/i });
+  await metric.click();
+  await expect(metric).toBeChecked();
+  await goTo(page, '#/');
+  await expect(main(page).getByText(/37(?:\.0\d*)?\s*°C/).first()).toBeVisible();
+
+  await setNow(context, T + 20 * MIN);
+  await btn(page, 'Temperature').click();
+  await expect(main(page).getByText(/last recorded reading.*10:00\s*PM/i)).toBeVisible();
+  await expect(main(page).getByText(/98\.625\s*°F/).first()).toBeVisible();
+  expect(await ofKind(page, 'temperature')).toHaveLength(1);
+  await saveReading(page).click();
+  await expect.poll(() => ofKind(page, 'temperature')).toHaveLength(2);
+  const repeat = (await ofKind(page, 'temperature')).find((row) => row.id !== first!.id);
+  expect(repeat).toMatchObject({ start: T + 20 * MIN, details: first!.details });
+
+  await goTo(page, '#/timeline');
+  await btn(page, 'Temperature').click(); // Timeline filter
+  await expect(main(page).getByText(/37(?:\.0\d*)?\s*°C/).first()).toBeVisible();
+  await edit(page, 'temperature', first!.id);
+  await expect(reading(page)).toHaveValue('98.625');
+  await expect(main(page).getByText(/°F/).first()).toBeVisible();
+});
+
+for (const method of ['Rectal', 'Forehead', 'Ear', 'Armpit', null] as const) {
+  test(`F-20 F-11 a first temperature with method ${method ?? 'unspecified'} is saved and appears in Timeline`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await temperatureForm(page);
+    await reading(page).fill('98.5');
+    if (method) await btn(page, method).click();
+    await saveReading(page).click();
+    await expect.poll(async () => (await ofKind(page, 'temperature'))[0]?.details).toEqual({
+      reading: { value: 98.5, unit: 'f' }, method: method?.toLowerCase() ?? null,
+    });
+    await goTo(page, '#/timeline');
+    await expect(main(page).getByText(/98\.5\s*°F/i).first()).toBeVisible();
+    if (method) await expect(main(page).getByText(new RegExp(`\\b${method}\\b`, 'i')).first()).toBeVisible();
+    else await expect(main(page).getByText(/\b(rectal|forehead|ear|armpit)\b/i)).toHaveCount(0);
+  });
+}
+
+test('F-06 F-13 F-20 late temperature history preserves manual reading and refreshes only the stale method on save', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.625, unit: 'f' } })));
+  await temperatureForm(page);
+  await expect(reading(page)).toHaveValue('98.625');
+  await inOneTask(page, [
+    { act: 'type', el: page.getByLabel('Other time', { exact: true }), value: '2027-01-15T21:55' },
+    { act: 'type', el: reading(page), value: '97.75' },
+  ]);
+  await expect(reading(page)).toHaveValue('97.75');
+  await inOneTask(page, [{ act: 'click', el: saveReading(page) }], {
+    id: READING_ID, set: { localSeq: 2 }, details: { method: 'armpit', reading: { value: 96.125, unit: 'f' } },
+  });
+  await expect(changed(page).first()).toBeVisible();
+  await expect(reading(page)).toHaveValue('97.75');
+  expect(await ofKind(page, 'temperature')).toHaveLength(1);
+  await saveReading(page).click();
+  await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.id !== READING_ID)?.details).toMatchObject({
+    reading: { value: 97.75, unit: 'f' }, method: 'armpit',
+  });
+});
+
+test('S-18 D-11 Home independently expires UTC event-time tiles across midnight and spring DST', async ({ page, context, baseURL }) => {
+  // 04:30 EDT after the spring jump. Medicine was 03:30 EST the prior day, 24 elapsed hours less 200 ms.
+  const now = Date.UTC(2027, 2, 14, 8, 30);
+  const day = 24 * HOUR;
+  // Let Dexie's initial live query finish before freezing time at the expiry boundary.
+  await context.clock.install({ time: now - MIN });
+  await open(page, baseURL);
+  const med = (n: number, name: string, over: Record<string, unknown>) => stored(medicine(n, {
+    medicineName: name, medicineProductId: null,
+  }, { createdAt: now, updatedAt: now, ...over }));
+  for (const row of [
+    med(710, 'Backdated', { start: now - day - 1 }),
+    med(711, 'Winner', { start: now - day + 200 }),
+    med(712, 'Future', { start: now + HOUR }),
+    med(713, 'Deleted', { start: now - MIN, deleted: 1 }),
+    med(714, 'Malformed', { start: now - MIN, details: null }),
+    stored(temperature(715, { reading: { value: 98.5, unit: 'f' } }, { start: now - 2 * HOUR, createdAt: now, updatedAt: now })),
+  ]) await putRaw(page, 'entries', row);
+  await page.reload();
+  await expect(lastMedicine(page)).toBeVisible();
+  await expect(lastTemperature(page)).toBeVisible();
+  await context.clock.pauseAt(now);
+  await expect(main(page).getByText('Winner', { exact: true })).toBeVisible();
+  await expect(main(page).getByText(/23 h\s*59 min ago/)).toBeVisible();
+  await expect(main(page).getByText(/2 h 0 min ago/)).toBeVisible();
+  await context.clock.runFor(199);
+  expect(await page.evaluate(() => Date.now())).toBe(now + 199);
+  await expect(lastMedicine(page)).toBeVisible();
+  await context.clock.runFor(1);
+  expect(await page.evaluate(() => Date.now())).toBe(now + 200);
+  await expect(lastMedicine(page).filter({ visible: true })).toHaveCount(0);
+  await expect(lastTemperature(page)).toBeVisible();
+  await context.clock.fastForward(22 * HOUR);
+  await expect(lastTemperature(page).filter({ visible: true })).toHaveCount(0);
+  await expect(btn(page, 'Medicine')).toBeVisible();
+  await expect(btn(page, 'Temperature')).toBeVisible();
+});
+
+test('F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } })));
+  await expect(btn(page, 'Medicine')).toBeVisible();
+  await btn(page, 'Medicine').click();
+  await btn(page, 'Tylenol').click();
+  await btn(page, 'mL').click();
+  await dose(page).fill('2.125');
+  await pickReading(page).click();
+  await btn(page, /98\.5\s*°F/).click();
+  await inOneTask(page, [{ act: 'click', el: saveDose(page) }], {
+    id: READING_ID, set: { localSeq: 2 }, details: { reading: { value: 99.5, unit: 'f' } },
+  });
+  await expect(changed(page).first()).toBeVisible();
+  expect(await ofKind(page, 'medicine')).toEqual([]);
+  await pickReading(page).click();
+  await btn(page, /99\.5\s*°F/).click();
+  await saveDose(page).click();
+  await expect.poll(async () => (await ofKind(page, 'medicine'))[0]?.details.temperatureEntryId).toBe(READING_ID);
+});
+
+for (const action of ['edit', 'delete'] as const) {
+  test(`F-07 D-05 N-09 a stale ${action} preserves the corrected row; undo restores the actual pre-write record`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    const id = eid(711);
+    await putRaw(page, 'entries', stored(medicine(711, { temperatureEntryId: READING_ID })));
+    await edit(page, 'medicine', id);
+    await expect(unavailable(page)).toBeVisible();
+    if (action === 'edit') await (await openComment(page)).fill('New comment');
+    const op = action === 'edit' ? saveEdit(page) : btn(page, 'Delete');
+    await inOneTask(page, [{ act: 'click', el: op }], {
+      id, set: { localSeq: 2, comment: 'Concurrent correction' }, details: { dose: { value: 3.125, unit: 'mg' } },
+    });
+    await expect(changed(page).first()).toBeVisible();
+    const corrected = await entryOf(page, id);
+    expect(corrected).toMatchObject({ localSeq: 2, deleted: 0, comment: 'Concurrent correction', details: {
+      dose: { value: 3.125, unit: 'mg' }, temperatureEntryId: READING_ID,
+    } });
+    await goTo(page, '#/');
+    await edit(page, 'medicine', id);
+    await expect(dose(page)).toHaveValue('3.125');
+    if (action === 'edit') await (await openComment(page)).fill('Reviewed comment');
+    await op.click();
+    await expect(undoBtn(page)).toBeVisible();
+    await undoBtn(page).click();
+    const { localSeq: _seq, updatedAt: _updated, ...before } = corrected;
+    await expect.poll(async () => await entryOf(page, id)).toMatchObject(before);
+    await edit(page, 'medicine', id);
+    await expect(unavailable(page)).toBeVisible();
+  });
+}
+
+test('F-07 N-09 a medicine edit patches the transaction row and undo restores that exact pre-write snapshot', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  const id = eid(711);
+  await putRaw(page, 'entries', stored(medicine(711, { temperatureEntryId: READING_ID }, { comment: 'Before edit' })));
+  await edit(page, 'medicine', id);
+  await expect(unavailable(page)).toBeVisible();
+  await (await openComment(page)).fill('After edit');
+
+  // Deliberately retain localSeq so the stale guard lets the surgical edit run. This distinguishes
+  // the actual pre-write row from a snapshot copied when the form opened.
+  const location = { placeId: null, name: 'Synthetic correction' };
+  await patchRaw(page, id, { location });
+  const preWrite = await entryOf(page, id);
+  await saveEdit(page).click();
+  await expect.poll(() => entryOf(page, id)).toMatchObject({ comment: 'After edit', location });
+  await undoBtn(page).click();
+  await expect.poll(() => entryOf(page, id)).toMatchObject({
+    comment: preWrite.comment, start: preWrite.start, startZone: preWrite.startZone, details: preWrite.details, location,
+  });
+});
+
+test('F-21 D-05 N-09 deleting and undoing a temperature changes link resolution without rewriting the medicine', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  const id = eid(711);
+  await putRaw(page, 'entries', stored(medicine(711, { temperatureEntryId: READING_ID })));
+  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } })));
+  const original = await entryOf(page, id);
+  await edit(page, 'medicine', id);
+  await expect(main(page).getByText(/98\.5\s*°F/).first()).toBeVisible();
+  await edit(page, 'temperature', READING_ID);
+  await btn(page, 'Delete').click();
+  await expect(undoBtn(page)).toBeVisible();
+  await expect.poll(async () => (await entryOf(page, READING_ID)).deleted).toBe(1);
+  await edit(page, 'medicine', id);
+  await expect(unavailable(page)).toBeVisible();
+  await undoBtn(page).click();
+  await expect.poll(async () => (await entryOf(page, READING_ID)).deleted).toBe(0);
+  await goTo(page, '#/');
+  await edit(page, 'medicine', id);
+  await expect(main(page).getByText(/98\.5\s*°F/).first()).toBeVisible();
+  expect(await entryOf(page, id)).toEqual(original);
+});

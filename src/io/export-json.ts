@@ -4,7 +4,7 @@
 // as a JSON-safe copy and is never imported. One bad record never stops an export.
 import { SCHEMA_VERSION } from '../domain/schema-version';
 import { rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebuild';
-import type { Entry, EntryKind, UtcMs, Uuid } from '../domain/types';
+import type { Entry, UtcMs, Uuid } from '../domain/types';
 import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
 import { EXPORT_FORMAT } from './envelope';
@@ -66,6 +66,7 @@ export function splitSnapshot(snapshot: Snapshot, now: UtcMs): Split {
       if (typeof safe === 'object' && safe !== null && !Array.isArray(safe)) {
         delete (safe as Record<string, unknown>).dirty;
         delete (safe as Record<string, unknown>).localSeq;
+        delete (safe as Record<string, unknown>).doseHistoryConfirmed;
       }
       out.unreadable.push({ table, record: safe });
     }
@@ -77,11 +78,11 @@ export function splitSnapshot(snapshot: Snapshot, now: UtcMs): Split {
 }
 
 export function countsOf(s: Split): ExportCounts {
-  const kinds: Record<EntryKind, number> = { diaper: 0, feed: 0, sleep: 0, solids: 0 };
+  const kinds: ExportCounts['entries'] = { diaper: 0, feed: 0, sleep: 0, solids: 0 };
   let deleted = 0;
   let running = 0;
   for (const e of s.entries) {
-    kinds[e.kind] += 1;
+    kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
     if (e.deleted === 1) deleted += 1;
     else if (e.running === 1) running += 1;
   }

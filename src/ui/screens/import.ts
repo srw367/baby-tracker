@@ -147,6 +147,7 @@ export const importScreen: Screen = (root, ctx) => {
       body.append(para(vm.TEXT.settingsWillChange), list);
     }
     for (const t of [vm.deletedInFileText(sum), vm.keptLocalText(sum), vm.unreadableInFileText(sum)]) if (t) body.append(para(t));
+    if (sum.ambiguousMedicineChoices) body.append(para('Some medicine choices are indistinguishable. Their doses will not prefill.'));
 
     if (sum.willDelete.total > 0) {
       body.append(
