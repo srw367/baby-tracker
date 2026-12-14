@@ -220,3 +220,8 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 225 | 2026-12-14 | Proposed: use a nullable temperature entry ID whose display resolves independently of editing, deletion, undo and import. | Architect | #71, ADR 0035 |
 | 226 | 2026-12-14 | Proposed: show two independent Home tiles using the preceding 24 elapsed hours of event time. | Architect | #71, ADR 0036 |
 | 227 | 2026-12-14 | Proposed: append dedicated medicine and temperature CSV columns and use the existing JSON restore format. | Architect | #71, ADR 0037 |
+| 228 | 2026-12-14 | Confirmed D-09 format scope: CSV and JSON export, JSON import only. | PO | #71, ADR 0037 |
+| 229 | 2026-12-14 | Confirmed the N-03 repeat-log path: open the form with last values filled, then tap Save. | PO | #71, ADRs 0033–0034 |
+| 230 | 2026-12-14 | Confirmed that custom names are sufficient to distinguish formulations for Phase 1b. | PO | #71, ADR 0032 |
+| 231 | 2026-12-14 | Confirmed that the S-18 Home window uses the care event time. | PO | #71, ADR 0036 |
+| 232 | 2026-12-14 | Phase 1 exit remains open. | PO | #14, #71 |

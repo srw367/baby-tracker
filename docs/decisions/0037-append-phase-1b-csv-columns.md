@@ -16,7 +16,7 @@ ADR 0027 defines a human-readable live-entry CSV and a JSON backup/import format
 
 ## Decision
 
-Append named columns for the medicine name, dose pair, linked entry ID, temperature pair and method. Export values as entered and apply the existing CSV cell escaping and formula defenses. JSON remains the D-09 import format. A separate PO decision would define any CSV import scope.
+Append named columns for the medicine name, dose pair, linked entry ID, temperature pair and method. Export values as entered and apply the existing CSV cell escaping and formula defenses. The PO confirmed D-09 scope: export CSV and JSON, and import JSON only.
 
 ## Consequences
 

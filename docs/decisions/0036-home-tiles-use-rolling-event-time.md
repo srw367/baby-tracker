@@ -16,7 +16,7 @@ Home displays one recent medicine and one recent temperature independently. The 
 
 ## Decision
 
-Propose the interval `(now − 24 h, now]` in UTC event time, evaluated independently for each kind. Skip tombstones, malformed and future records. Break equal-start ties with `createdAt` then `id`, in descending order. Use only event time for each displayed age. Ask the PO to confirm this interpretation.
+Use the interval `(now − 24 h, now]` in UTC event time, evaluated independently for each kind. The PO confirmed that the medicine tile ages from when the dose was given. Apply the same rule to when a temperature was taken. Skip tombstones, malformed and future records. Break equal-start ties with `createdAt` then `id`, in descending order. Use only event time for each displayed age.
 
 ## Consequences
 

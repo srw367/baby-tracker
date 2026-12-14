@@ -17,7 +17,7 @@ F-21 needs a persistent list including unused names and a consistent history loo
 
 ## Decision
 
-Use built-in Tylenol and Motrin choices and one `medicineName:<identity>` setting per explicitly added custom name. Derive identity from the NFC-normalized name and locale-independent lowercasing. Snapshot the normalized display name in each entry and compute its history key identically. Adding a name is a separate settings write. The PO must confirm whether name-only formulation identity is sufficient.
+Use built-in Tylenol and Motrin choices and one `medicineName:<identity>` setting per explicitly added custom name. Derive identity from the NFC-normalized name and locale-independent lowercasing. Snapshot the normalized display name in each entry and compute its history key identically. Adding a name is a separate settings write. The PO confirmed that custom names suffice to identify formulations for Phase 1b. “Tylenol infant 160 mg/5 mL” is a label whose strength text is never parsed.
 
 ## Consequences
 
