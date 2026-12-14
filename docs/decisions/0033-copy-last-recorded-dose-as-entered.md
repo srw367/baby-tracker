@@ -17,10 +17,10 @@ F-21 asks for last-dose prefill while excluding dose suggestions. A forgotten do
 
 ## Decision
 
-Open a new form with the name and exact value/unit pair from the most recent eligible medicine entry whose name is selectable. If the parent changes the name, clear the prior pair and look up the newest valid live entry for the new name at or before the draft event time. Label the source and require explicit save. Keep a first-time form blank. An existing entry opens with its own recorded pair. The form can only copy stored history or record parent input. It never calculates an amount, converts mL and mg, or calculates a next-dose time.
+Open a new form with the product and exact pair from the most recent valid medicine entry only when its stable product identity and local history confirmation pass ADR 0032 and the design's history checks. A generic or unconfirmed winning entry leaves the dose blank. When the parent chooses a product, clear the prior pair and look up the latest live entry for that UUID at or before the draft time. Label the source and require explicit save. An existing entry opens with its own recorded pair. Separate the local confirmation marker from exported data. A restored dose can become a source after the parent explicitly reviews and saves it for a matching, unambiguous product. Never calculate a dose or a next-dose time, or convert between mL and mg.
 
 ## Consequences
 
 - Backdating changes which records can prefill. Explicitly typed values survive a draft-time change.
-- The entry repository rechecks an untouched source during save. A concurrent change requires review of the refreshed value before the new entry can be saved.
+- The entry repository reruns the same ordered lookup and compares the winner and values in the write transaction. A new winner or changed source requires a refreshed form and another save. Draft generations prevent late lookups from overwriting manual edits.
 - Amounts from another medicine or a deleted entry never populate the draft.

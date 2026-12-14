@@ -18,6 +18,8 @@ ADR 0027 defines a human-readable live-entry CSV and a JSON backup/import format
 
 Append named columns for the medicine name, dose pair, linked entry ID, temperature pair and method. Export values as entered and apply the existing CSV cell escaping and formula defenses. The PO confirmed D-09 scope: export CSV and JSON, and import JSON only.
 
+Use a separate finite-number serializer for `temperature_value`. The serializer accepts only a validated number, checks its generated decimal token and CSV-quotes it. This keeps negative readings numeric without allowing text to bypass formula neutralization. Keeping the existing leading-minus apostrophe would preserve cell text but lose numeric behavior for signed readings.
+
 ## Consequences
 
 - Existing columns keep their positions and meanings. Consumers that require an exact header must account for the appended columns.

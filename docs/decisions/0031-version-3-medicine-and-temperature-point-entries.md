@@ -18,6 +18,8 @@ Both event types must participate in the same timeline, undo, backups and later 
 
 Add `medicine` and `temperature` with nested `details`, `end: null`, `endZone: null` and `running: 0`. Keep the common indexes. Declare schema version 3 with a pure stamp-only v2→v3 migration for versioned records, reused by Dexie and the JSON importer.
 
+For the two new kinds, validate that `startZone` is a named IANA identifier recognized by the runtime. Reject raw numeric offsets even when accepted by `Intl`. Retain accepted legacy zone strings through upgrade and restore. Preserve stored UTC start and zone on unrelated edits and undo.
+
 ## Consequences
 
 - Current records retain their data and local change state. New entries follow the existing write, delete and undo rules.

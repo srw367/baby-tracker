@@ -16,7 +16,7 @@ F-21 permits an optional temperature link. Entries support independent edits, to
 
 ## Decision
 
-Store a one-way UUID reference. Check newly selected targets at write time. Preserve existing or imported unresolved links and show a passive unavailable state. Avoid cascading writes.
+Store a one-way UUID reference. For newly selected links, capture and check the target version and the reading, time, zone and method shown to the parent at selection. Apply this in the same transaction as the entry write (ADR 0038). Preserve existing or imported unresolved links and show a passive unavailable state. Avoid cascading writes.
 
 ## Consequences
 

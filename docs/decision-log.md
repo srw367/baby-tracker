@@ -225,3 +225,11 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 230 | 2026-12-14 | Confirmed that custom names are sufficient to distinguish formulations for Phase 1b. | PO | #71, ADR 0032 |
 | 231 | 2026-12-14 | Confirmed that the S-18 Home window uses the care event time. | PO | #71, ADR 0036 |
 | 232 | 2026-12-14 | Phase 1 exit remains open. | PO | #14, #71 |
+| 233 | 2026-12-14 | Proposed review correction: use named formulation UUIDs and only reuse an unambiguous, explicitly confirmed dose with a matching product. Generic presets stay available for manual logs. | Architect | #71, ADRs 0032–0033 |
+| 234 | 2026-12-14 | Proposed review correction: invalidate late prefill responses on manual edits and recompute the winning history row and pair in the save transaction. | Architect | #71, ADRs 0033–0034 |
+| 235 | 2026-12-14 | Proposed review correction: guard medicine and temperature edits/deletes with local row versions, check changed link targets against the selected version and content, and capture undo at write time. | Architect | #71, ADRs 0035, 0038 |
+| 236 | 2026-12-14 | Proposed review correction: refuse readable same-UUID kind conflicts and bind import replacements to the local rows behind the confirmed preview. | Architect | #71, ADR 0039 |
+| 237 | 2026-12-14 | Proposed review correction: derive deletion warnings and confirmation from the planned transitions for every entry kind and supported place. | Architect | #71, ADR 0039 |
+| 238 | 2026-12-14 | Proposed review correction: require named IANA start zones for the new kinds and preserve accepted legacy zones on migration and restore. | Architect | #71, ADR 0031 |
+| 239 | 2026-12-14 | Proposed review correction: use a user-directed On My iPhone handoff without automatic download fallback for v3 exports. Confirm P-09 policy with the PO before approval. | Architect | #71, ADR 0040, decision 148 |
+| 240 | 2026-12-14 | Proposed review correction: serialize signed temperature values through a finite-number-only CSV path with formula neutralization retained for text. | Architect | #71, ADR 0037 |
