@@ -1,7 +1,7 @@
 # 0040. Retain manual JSON save and import for Phase 1b
 
 - Date: 2026-12-14
-- Status: share-only design passed independent re-review at `aee3fea`; removal of the download fallback in #71 pending PO approval
+- Status: accepted by the PO after independent re-review passed at `aee3fea`
 - Requirements: D-09, P-09
 
 ## Context
@@ -16,7 +16,7 @@ The existing adapter hands a complete file to the OS share sheet, or initiates a
 
 ## Decision
 
-The PO chose to retain manual JSON save and file-picker import for Phase 1b. Use option 2 for the v3 save action so that iPhone users still save with “Save to Files → On My iPhone”. Show that guidance before handing a file to the OS. When the file share capability is unavailable, refuses the file or fails, report the outcome without dispatching a download. Remove the secondary download action. Cancelling a share does not trigger a fallback. Apply this to both v3 export formats. The receiving parent selects the saved JSON in the import screen, reviews the merge preview, and confirms any local deletions separately. The app generates and reads files locally.
+The PO approved option 2 for JSON and CSV in #71 and retained manual JSON save and file-picker import. The iPhone local-save route is “Save to Files → On My iPhone”. Show that guidance before handing a file to the OS. When the file share capability is unavailable, refuses the file or fails, report the outcome without dispatching a download. Remove the secondary download action. Cancelling a share does not trigger a fallback. The receiving parent selects the saved JSON in the import screen, reviews the merge preview, and confirms any local deletions separately. The app generates and reads files locally.
 
 Track a safer transfer route and destination enforcement from option 3 in [#76](https://github.com/srw367/baby-tracker/issues/76). That follow-up can evaluate removable storage, direct nearby transfer with no internet route, or a handoff through the home Pi. The existing P-09 boundary and OS backup decision 148 remain in effect.
 
