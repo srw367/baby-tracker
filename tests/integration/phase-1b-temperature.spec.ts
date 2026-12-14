@@ -24,8 +24,8 @@ const lastTemperature = (page: Page) => main(page).getByText('Last temperature',
 
 async function temperatureForm(page: Page) {
   await goTo(page, '#/');
-  await expect(btn(page, 'Temperature')).toBeVisible();
-  await btn(page, 'Temperature').click();
+  await expect(btn(page, 'Temp')).toBeVisible();
+  await btn(page, 'Temp').click();
   await expect(reading(page)).toBeVisible();
 }
 
@@ -33,6 +33,32 @@ async function edit(page: Page, kind: 'medicine' | 'temperature', id: string) {
   await goTo(page, `#/log/${kind}/${id}`);
   await expect(kind === 'temperature' ? reading(page) : dose(page)).toBeVisible();
 }
+
+test('N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await fixClock(context);
+  await open(page, baseURL);
+  const quick = main(page).getByRole('region', { name: 'Quick log' });
+  const [feed, solids, meds, temp] = await Promise.all(['Feed', 'Solids', 'Meds', 'Temp'].map((name) =>
+    quick.getByRole('button', { name, exact: true }).boundingBox()));
+  expect(meds!.y).toBe(temp!.y);
+  expect(meds!.x).toBe(feed!.x);
+  expect(temp!.x).toBe(solids!.x);
+  expect(meds!.width).toBeCloseTo(feed!.width);
+  expect(temp!.width).toBeCloseTo(solids!.width);
+  expect(meds!.height).toBeGreaterThanOrEqual(72);
+  expect(temp!.height).toBeGreaterThanOrEqual(72);
+
+  await putRaw(page, 'entries', stored(medicine()));
+  await putRaw(page, 'entries', stored(temperature()));
+  await goTo(page, '#/timeline');
+  await btn(page, 'Meds').click();
+  await expect(main(page).getByRole('button', { name: /Meds · Sample infant/ })).toBeVisible();
+  await expect(main(page).getByRole('button', { name: /Temp ·/ })).toHaveCount(0);
+  await btn(page, 'Temp').click();
+  await expect(main(page).getByRole('button', { name: /Temp · / })).toBeVisible();
+  await expect(main(page).getByRole('button', { name: /Meds ·/ })).toHaveCount(0);
+});
 
 test('F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair', async ({ page, context, baseURL }) => {
   await fixClock(context);
@@ -57,7 +83,7 @@ test('F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves t
   await expect(main(page).getByText(/37(?:\.0\d*)?\s*°C/).first()).toBeVisible();
 
   await setNow(context, T + 20 * MIN);
-  await btn(page, 'Temperature').click();
+  await btn(page, 'Temp').click();
   await expect(main(page).getByText(/last recorded reading.*10:00\s*PM/i)).toBeVisible();
   await expect(main(page).getByText(/98\.625\s*°F/).first()).toBeVisible();
   expect(await ofKind(page, 'temperature')).toHaveLength(1);
@@ -67,7 +93,7 @@ test('F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves t
   expect(repeat).toMatchObject({ start: T + 20 * MIN, details: first!.details });
 
   await goTo(page, '#/timeline');
-  await btn(page, 'Temperature').click(); // Timeline filter
+  await btn(page, 'Temp').click(); // Timeline filter
   await expect(main(page).getByText(/37(?:\.0\d*)?\s*°C/).first()).toBeVisible();
   await edit(page, 'temperature', first!.id);
   await expect(reading(page)).toHaveValue('98.625');
@@ -149,16 +175,16 @@ test('S-18 D-11 Home independently expires UTC event-time tiles across midnight 
   await expect(lastTemperature(page)).toBeVisible();
   await context.clock.fastForward(22 * HOUR);
   await expect(lastTemperature(page).filter({ visible: true })).toHaveCount(0);
-  await expect(btn(page, 'Medicine')).toBeVisible();
-  await expect(btn(page, 'Temperature')).toBeVisible();
+  await expect(btn(page, 'Meds')).toBeVisible();
+  await expect(btn(page, 'Temp')).toBeVisible();
 });
 
 test('F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } })));
-  await expect(btn(page, 'Medicine')).toBeVisible();
-  await btn(page, 'Medicine').click();
+  await expect(btn(page, 'Meds')).toBeVisible();
+  await btn(page, 'Meds').click();
   await btn(page, 'Tylenol').click();
   await btn(page, 'mL').click();
   await dose(page).fill('2.125');

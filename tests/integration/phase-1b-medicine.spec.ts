@@ -22,12 +22,12 @@ const otherTime = (page: Page) => page.getByLabel('Other time', { exact: true })
 
 async function atHome(page: Page) {
   await goTo(page, '#/');
-  await expect(btn(page, 'Medicine')).toBeVisible();
+  await expect(btn(page, 'Meds')).toBeVisible();
 }
 
 async function openMedicine(page: Page) {
   await atHome(page);
-  await btn(page, 'Medicine').click();
+  await btn(page, 'Meds').click();
   await expect(dose(page)).toBeVisible();
 }
 
@@ -102,7 +102,7 @@ test('F-06 F-21 N-03 P-10 named formulation requires manual first dose and expli
   expect(first!.details).toMatchObject({ medicineName: PRODUCT_LABEL, medicineProductId: expect.stringMatching(/^[\da-f-]{36}$/i), dose: { value: 1.375, unit: 'ml' } });
 
   await setNow(context, T + 15 * MIN);
-  await btn(page, 'Medicine').click();
+  await btn(page, 'Meds').click();
   await expect(dose(page)).toHaveValue('1.375');
   await expect(copiedDose(page)).toContainText(/10:00\s*PM/i);
   await expect(main(page).getByText(PRODUCT_LABEL, { exact: true }).first()).toBeVisible();

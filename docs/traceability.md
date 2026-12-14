@@ -2297,6 +2297,7 @@ access after the sandbox rejected its launch.
 | F-20, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 F-11 a first temperature with method {Rectal, Forehead, Ear, Armpit, unspecified} is saved and appears in Timeline | Red. Home has no Temperature quick-log control. |
 | F-06, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-13 F-20 late temperature history preserves manual reading and refreshes only the stale method on save | Red. Home has no Temperature quick-log control. |
 | S-18, D-11 | `tests/integration/phase-1b-temperature.spec.ts` | S-18 D-11 Home independently expires UTC event-time tiles across midnight and spring DST | Red. The recent-event tiles are absent. |
+| N-01, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries | Pass in WebKit at 320 px. |
 | F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves | Red. Home has no Medicine quick-log control. |
 | F-07, D-05, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 D-05 N-09 a stale {edit, delete} preserves the corrected row; undo restores the actual pre-write record | Red. The medicine edit route is missing. |
 | F-07, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 N-09 a medicine edit patches the transaction row and undo restores that exact pre-write snapshot | Red. The medicine edit route is missing. |

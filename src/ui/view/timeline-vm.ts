@@ -64,16 +64,16 @@ export const NOTHING_LOGGED_TEXT = 'Nothing logged on this day.';
 export const MORE_DAMAGED_TEXT = "and more that can't be read";
 export const DAMAGED_TEXT = "Can't be read";
 
+const KIND_WORD: Record<EntryKind, string> = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Meds', temperature: 'Temp' };
 const CHIPS: Array<{ filter: Exclude<Filter, 'other'>; label: string }> = [
   { filter: 'all', label: 'All' },
   { filter: 'feeds', label: 'Feeds' },
   { filter: 'sleep', label: 'Sleep' },
   { filter: 'diapers', label: 'Diapers' },
-  { filter: 'medicine', label: 'Medicine' },
-  { filter: 'temperature', label: 'Temperature' },
+  { filter: 'medicine', label: KIND_WORD.medicine },
+  { filter: 'temperature', label: KIND_WORD.temperature },
 ];
 const DIAPER_TITLE = { wet: 'Wet diaper', dirty: 'Dirty diaper', both: 'Wet + dirty diaper' } as const;
-const KIND_WORD: Record<EntryKind, string> = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Medicine', temperature: 'Temperature' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAMAGED_TEXT_MAX = 300; // a stored string is cut before it is drawn; it is only ever a text node
@@ -215,12 +215,12 @@ export function rowVm(e: Entry, c: RowCtx): RowVm {
     }
   } else if (e.kind === 'medicine') {
     group = 'medicine';
-    title = 'Medicine';
+    title = KIND_WORD.medicine;
     titleUser = e.details.medicineName;
     lead.push(doseText(e.details.dose));
   } else if (e.kind === 'temperature') {
     group = 'temperature';
-    title = `Temperature${DOT}${readingText(e.details.reading, c.units === 'metric' ? 'c' : 'f')}`;
+    title = `${KIND_WORD.temperature}${DOT}${readingText(e.details.reading, c.units === 'metric' ? 'c' : 'f')}`;
     if (e.details.method) lead.push(e.details.method);
   } else {
     group = 'sleep';
@@ -284,7 +284,7 @@ export function damagedRowVm(d: DamagedRecord, homeZone: IanaZone, now: UtcMs, d
   const raw: unknown = d.raw;
   const rec: Rec = isRec(raw) ? raw : {};
   const kind = rec.kind;
-  const known = kind === 'diaper' || kind === 'feed' || kind === 'sleep' || kind === 'solids';
+  const known = kind === 'diaper' || kind === 'feed' || kind === 'sleep' || kind === 'solids' || kind === 'medicine' || kind === 'temperature';
   const location = rec.location;
   let time = '—';
   try {
