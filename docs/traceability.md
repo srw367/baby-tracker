@@ -2322,3 +2322,13 @@ access after the sandbox rejected its launch.
 
 Secure transfer and OS save-destination enforcement are tracked in #76.
 Phase 1 exit remains the separate #14 build gate.
+
+## #79 Meds and Temp selection highlight
+
+Both WebKit checks failed on the original styling after confirming the expected
+`aria-pressed` state. They passed after the forms adopted the shared chip style.
+
+| Requirements | Test file | Test name |
+| --- | --- | --- |
+| F-21, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 N-02 Meds highlights the filled medicine and unit and follows a new selection |
+| F-20, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 N-02 Temp highlights the filled method and follows a new selection in dark mode |

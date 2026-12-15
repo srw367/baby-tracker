@@ -112,7 +112,7 @@ export const logCare: Screen = (root, ctx, route) => {
             clearDose();
             paint();
             if (!editing) void refresh(false);
-          });
+          }, 'chip');
           b.setAttribute('aria-pressed', String(p.id === product?.id && p.label === product.label));
           return b;
         }));
@@ -124,7 +124,7 @@ export const logCare: Screen = (root, ctx, route) => {
             if (!medSource) numericIsManual = true;
             doseUnit = curr;
             paint();
-          });
+          }, 'chip');
           b.setAttribute('aria-pressed', String(doseUnit === curr));
           return b;
         }));
@@ -140,7 +140,7 @@ export const logCare: Screen = (root, ctx, route) => {
             dirty = true;
             generation += 1;
             paint();
-          });
+          }, 'chip');
           b.setAttribute('aria-pressed', String(method === curr));
           return b;
         }));
