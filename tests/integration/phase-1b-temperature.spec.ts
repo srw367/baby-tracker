@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { eid, stored } from '../fixtures/export-builders';
 import { medicine, PRODUCT_LABEL, product, READING_ID, temperature } from '../fixtures/phase-1b';
 import {
@@ -21,6 +21,13 @@ const changed = (page: Page) => page.getByText(/changed|reselect|review.*again/i
 const pickReading = (page: Page) => btn(page, /link (a |to a )?(temperature|reading)/i);
 const lastMedicine = (page: Page) => main(page).getByText('Last medicine', { exact: true });
 const lastTemperature = (page: Page) => main(page).getByText('Last temperature', { exact: true });
+const temperaturePicker = (page: Page) => main(page).getByRole('region', { name: 'Choose a temperature' });
+
+async function bounds(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Expected a visible element');
+  return box;
+}
 
 async function temperatureForm(page: Page) {
   await goTo(page, '#/');
@@ -71,17 +78,20 @@ test('F-20 N-02 Temp highlights the filled method and follows a new selection in
   await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'true');
   await expect(btn(page, 'Ear')).toHaveCSS('background-color', selectedColor);
 
-  await btn(page, 'Forehead').click();
+  await btn(page, 'Forehead').press('Space');
   await expect(btn(page, 'Forehead')).toHaveAttribute('aria-pressed', 'true');
   await expect(btn(page, 'Forehead')).toHaveCSS('background-color', selectedColor);
+  await expect(btn(page, 'Forehead')).toBeFocused();
   await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
   await expect(btn(page, 'Ear')).not.toHaveCSS('background-color', selectedColor);
 
-  await btn(page, 'Unspecified').click();
-  await expect(btn(page, 'Unspecified')).toHaveAttribute('aria-pressed', 'true');
-  await expect(btn(page, 'Unspecified')).toHaveCSS('background-color', selectedColor);
+  await expect(btn(page, 'Unspecified')).toHaveCount(0);
+  await btn(page, 'Forehead').click();
   await expect(btn(page, 'Forehead')).toHaveAttribute('aria-pressed', 'false');
   await expect(btn(page, 'Forehead')).not.toHaveCSS('background-color', selectedColor);
+  await expect(main(page).getByRole('group', { name: 'Method (optional)' }).getByRole('button', { pressed: true })).toHaveCount(0);
+  await saveReading(page).click();
+  await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.id !== READING_ID)?.details).toMatchObject({ method: null });
 });
 
 test('N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries', async ({ page, context, baseURL }) => {
@@ -229,6 +239,88 @@ test('S-18 D-11 Home independently expires UTC event-time tiles across midnight 
   await expect(btn(page, 'Temp')).toBeVisible();
 });
 
+test('F-21 N-01 P-10 the temperature picker stacks readings beneath date controls on a narrow phone', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } })));
+  await putRaw(page, 'entries', stored(temperature(713, { reading: { value: 99.5, unit: 'f' }, method: null })));
+  await putRaw(page, 'entries', stored(temperature(714, { reading: { value: 97.5, unit: 'f' } }, { start: T - 24 * HOUR })));
+  await btn(page, 'Meds').click();
+  await btn(page, 'Tylenol').click();
+  await btn(page, 'mL').click();
+  await dose(page).fill('2.125');
+  await pickReading(page).click();
+  const picker = temperaturePicker(page);
+  const prev = picker.getByRole('button', { name: 'Previous day' });
+  const next = picker.getByRole('button', { name: 'Next day' });
+  const first = picker.getByRole('button', { name: /98\.5\s*°F.*ear/i });
+  const second = picker.getByRole('button', { name: /99\.5\s*°F/i });
+  await expect(next).toBeDisabled();
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  const [panel, dateControl, firstReading, secondReading, value, metadata] = await Promise.all([
+    bounds(picker), bounds(prev), bounds(first), bounds(second),
+    bounds(first.getByText('98.5 °F', { exact: true })), bounds(first.getByText(/ear/i)),
+  ]);
+  const [top, bottom] = firstReading.y < secondReading.y ? [firstReading, secondReading] : [secondReading, firstReading];
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(320);
+  expect(top.y).toBeGreaterThanOrEqual(dateControl.y + dateControl.height);
+  expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height);
+  expect(metadata.y).toBeGreaterThanOrEqual(value.y + value.height);
+  expect(top.width).toBeGreaterThan(240);
+  expect(bottom.width).toBeCloseTo(top.width);
+  expect(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  await prev.click();
+  const priorReading = picker.getByRole('button', { name: /97\.5\s*°F/i });
+  await expect(priorReading).toBeVisible();
+  await next.click();
+  await expect(first).toBeVisible();
+  await prev.click();
+  await priorReading.click();
+  await expect(picker).toBeHidden();
+  await expect(btn(page, 'Clear linked reading')).toBeVisible();
+  await pickReading(page).click();
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(picker).toBeHidden();
+  await saveDose(page).click();
+  await expect.poll(async () => (await ofKind(page, 'medicine'))[0]?.details).toEqual({
+    medicineName: 'Tylenol', medicineProductId: null, dose: { value: 2.125, unit: 'ml' }, temperatureEntryId: eid(714),
+  });
+});
+
+test('F-21 the temperature picker opens on the backdated dose day and excludes a reading moved to another day', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } }, { start: T - 24 * HOUR })));
+  await putRaw(page, 'entries', stored(temperature(713, { reading: { value: 99.5, unit: 'f' } }, { start: T - 24 * HOUR })));
+  await btn(page, 'Meds').click();
+  await dose(page).waitFor();
+  await page.getByLabel('Other time', { exact: true }).fill('2027-01-14T21:55');
+  // Simulate the newer version observed by the picker when it resolves the selected day's IDs.
+  await page.evaluate(({ id, newStart }) => {
+    const get = IDBObjectStore.prototype.get;
+    const readResult = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result')!.get!;
+    IDBObjectStore.prototype.get = function (key) {
+      const result = get.call(this, key);
+      if (this.name === 'entries' && key === id) {
+        Object.defineProperty(result, 'result', { get() {
+          const row = readResult.call(result);
+          return row && { ...row, start: newStart, localSeq: row.localSeq + 1 };
+        } });
+      }
+      return result;
+    };
+  }, { id: READING_ID, newStart: T - MIN });
+  await pickReading(page).click();
+  const picker = temperaturePicker(page);
+  await expect(picker.getByText('Yesterday', { exact: true })).toBeVisible();
+  await expect(picker.getByRole('button', { name: /99\.5\s*°F/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: /98\.5\s*°F/ })).toHaveCount(0);
+});
+
 test('F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
@@ -248,7 +340,29 @@ test('F-21 F-07 a changed link target requires reselecting the displayed reading
   await pickReading(page).click();
   await btn(page, /99\.5\s*°F/).click();
   await saveDose(page).click();
-  await expect.poll(async () => (await ofKind(page, 'medicine'))[0]?.details.temperatureEntryId).toBe(READING_ID);
+  await expect.poll(async () => (await ofKind(page, 'medicine'))[0]?.details).toEqual({
+    medicineName: 'Tylenol', medicineProductId: null, dose: { value: 2.125, unit: 'ml' }, temperatureEntryId: READING_ID,
+  });
+});
+
+test('F-21 F-07 an existing link can be cleared after a changed target prevents replacement', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  const id = eid(711);
+  await putRaw(page, 'entries', stored(medicine(711, { temperatureEntryId: READING_ID })));
+  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } })));
+  await putRaw(page, 'entries', stored(temperature(713, { reading: { value: 99.5, unit: 'f' } })));
+  await edit(page, 'medicine', id);
+  await pickReading(page).click();
+  await temperaturePicker(page).getByRole('button', { name: /99\.5\s*°F/ }).click();
+  await inOneTask(page, [{ act: 'click', el: saveEdit(page) }], {
+    id: eid(713), set: { localSeq: 2 }, details: { reading: { value: 99.75, unit: 'f' } },
+  });
+  await expect(changed(page).first()).toBeVisible();
+  expect((await entryOf(page, id))?.details).toMatchObject({ temperatureEntryId: READING_ID });
+  await btn(page, 'Clear linked reading').click();
+  await saveEdit(page).click();
+  await expect.poll(async () => (await entryOf(page, id))?.details.temperatureEntryId).toBeNull();
 });
 
 for (const action of ['edit', 'delete'] as const) {
