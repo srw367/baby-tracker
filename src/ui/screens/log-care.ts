@@ -290,7 +290,8 @@ export const logCare: Screen = (root, ctx, route) => {
         const live = await Promise.all(rows.filter((r) => r.kind === 'temperature').map((r) => ctx.entries.getCare('temperature', r.id)));
         if (disposed || gen !== pickerGeneration) return;
         for (const row of live) {
-          if (!row) continue;
+          // A concurrent edit can move the record after listByDay finds its ID.
+          if (!row || dayKeyOf(row.start, homeZone) !== day) continue;
           const choice = h('button', { type: 'button', class: 'btn temperature-picker-reading' },
             h('strong', {}, readingText(row.details.reading, linkedUnit)), h('span', { class: 'muted' }, readingMeta(row)));
           choice.addEventListener('click', () => {
