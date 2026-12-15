@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { eid, stored } from '../fixtures/export-builders';
-import { medicine, READING_ID, temperature } from '../fixtures/phase-1b';
+import { medicine, PRODUCT_LABEL, product, READING_ID, temperature } from '../fixtures/phase-1b';
 import {
   HOUR, MIN, T, btn, entryOf, fixClock, goTo, inOneTask, main, ofKind, open,
   openComment, patchRaw, putRaw, setNow, undoBtn,
@@ -33,6 +33,56 @@ async function edit(page: Page, kind: 'medicine' | 'temperature', id: string) {
   await goTo(page, `#/log/${kind}/${id}`);
   await expect(kind === 'temperature' ? reading(page) : dose(page)).toBeVisible();
 }
+
+test('F-21 N-02 Meds highlights the filled medicine and unit and follows a new selection', async ({ page, context, baseURL }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'sharedSettings', stored(product()));
+  await putRaw(page, 'entries', stored(medicine(711, {}, { doseHistoryConfirmed: 1 })));
+  await btn(page, 'Meds').click();
+  await expect(dose(page)).toBeVisible();
+  const selectedColor = await saveDose(page).evaluate((button) => getComputedStyle(button).backgroundColor);
+
+  for (const name of [PRODUCT_LABEL, 'mL']) {
+    await expect(btn(page, name)).toHaveAttribute('aria-pressed', 'true');
+    await expect(btn(page, name)).toHaveCSS('background-color', selectedColor);
+  }
+
+  await btn(page, 'Motrin').click();
+  await btn(page, 'mg').click();
+  for (const name of ['Motrin', 'mg']) {
+    await expect(btn(page, name)).toHaveAttribute('aria-pressed', 'true');
+    await expect(btn(page, name)).toHaveCSS('background-color', selectedColor);
+  }
+  for (const name of [PRODUCT_LABEL, 'mL']) {
+    await expect(btn(page, name)).toHaveAttribute('aria-pressed', 'false');
+    await expect(btn(page, name)).not.toHaveCSS('background-color', selectedColor);
+  }
+});
+
+test('F-20 N-02 Temp highlights the filled method and follows a new selection in dark mode', async ({ page, context, baseURL }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature()));
+  await temperatureForm(page);
+  const selectedColor = await saveReading(page).evaluate((button) => getComputedStyle(button).backgroundColor);
+  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'true');
+  await expect(btn(page, 'Ear')).toHaveCSS('background-color', selectedColor);
+
+  await btn(page, 'Forehead').click();
+  await expect(btn(page, 'Forehead')).toHaveAttribute('aria-pressed', 'true');
+  await expect(btn(page, 'Forehead')).toHaveCSS('background-color', selectedColor);
+  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
+  await expect(btn(page, 'Ear')).not.toHaveCSS('background-color', selectedColor);
+
+  await btn(page, 'Unspecified').click();
+  await expect(btn(page, 'Unspecified')).toHaveAttribute('aria-pressed', 'true');
+  await expect(btn(page, 'Unspecified')).toHaveCSS('background-color', selectedColor);
+  await expect(btn(page, 'Forehead')).toHaveAttribute('aria-pressed', 'false');
+  await expect(btn(page, 'Forehead')).not.toHaveCSS('background-color', selectedColor);
+});
 
 test('N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 320, height: 844 });
