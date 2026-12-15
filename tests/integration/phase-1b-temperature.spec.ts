@@ -76,6 +76,12 @@ test('F-20 N-02 Temp highlights the filled method and follows a new selection in
   await expect(btn(page, 'Forehead')).toHaveCSS('background-color', selectedColor);
   await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
   await expect(btn(page, 'Ear')).not.toHaveCSS('background-color', selectedColor);
+
+  await btn(page, 'Unspecified').click();
+  await expect(btn(page, 'Unspecified')).toHaveAttribute('aria-pressed', 'true');
+  await expect(btn(page, 'Unspecified')).toHaveCSS('background-color', selectedColor);
+  await expect(btn(page, 'Forehead')).toHaveAttribute('aria-pressed', 'false');
+  await expect(btn(page, 'Forehead')).not.toHaveCSS('background-color', selectedColor);
 });
 
 test('N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries', async ({ page, context, baseURL }) => {
