@@ -19,6 +19,7 @@ import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-
 import type { FormState } from '../view/entry-form-vm';
 import { formatDateTime } from '../view/export-vm';
 import { resolveTime } from '../view/time-vm';
+import { dayTitle } from '../view/timeline-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -95,10 +96,23 @@ export const logCare: Screen = (root, ctx, route) => {
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
     const selectedLabel = h('p', { class: 'muted' });
     const doseUnits = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dose unit' });
-    const methods = h('div', { class: 'chips', role: 'group', 'aria-label': 'Method' });
+    const methods = h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'temperature-method-label' });
+    const methodField = h('div', { class: 'field' },
+      h('p', { class: 'field-label', id: 'temperature-method-label' }, 'Method (optional)'), methods);
     const unitLabel = h('span', {}, `°${unit.toUpperCase()}`);
     let unavailable = false;
     let adding = false;
+    const methodChoices = kind === 'temperature' ? TEMPERATURE_METHODS.map((value) => {
+      const button = action(value[0]!.toUpperCase() + value.slice(1), () => {
+        method = method === value ? null : value;
+        methodIsManual = true;
+        dirty = true;
+        generation += 1;
+        paint();
+      }, 'chip');
+      methods.append(button);
+      return { value, button };
+    }) : [];
     const paint = () => {
       if (disposed) return;
       if (kind === 'medicine') {
@@ -129,21 +143,10 @@ export const logCare: Screen = (root, ctx, route) => {
           return b;
         }));
         addButton.hidden = adding;
-        namedButton.hidden = adding || product?.id !== null;
         sourceText.textContent = medSource ? `Last recorded dose · ${formatDateTime(medSource.start, medSource.startZone)}` : unavailable ? 'Medicine history unavailable for this product.' : '';
       } else {
         unitLabel.textContent = `°${unit.toUpperCase()}`;
-        methods.replaceChildren(...[...TEMPERATURE_METHODS, null].map((curr) => {
-          const b = action(curr ? curr[0]!.toUpperCase() + curr.slice(1) : 'Unspecified', () => {
-            method = curr;
-            methodIsManual = true;
-            dirty = true;
-            generation += 1;
-            paint();
-          }, 'chip');
-          b.setAttribute('aria-pressed', String(method === curr));
-          return b;
-        }));
+        for (const { value, button } of methodChoices) button.setAttribute('aria-pressed', String(method === value));
         sourceText.textContent = tempSource && (!numericIsManual || !methodIsManual)
           ? `Last recorded ${numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method'} · ${formatDateTime(tempSource.start, tempSource.startZone)}${numericIsManual ? '' : ` · ${readingText(tempSource.details.reading)}`}` : '';
       }
@@ -211,7 +214,6 @@ export const logCare: Screen = (root, ctx, route) => {
       productLabel.focus();
     };
     const addButton = action('Add medicine', startAdd);
-    const namedButton = action('Add named formulation', startAdd);
     const submitProduct = action('Add product', () => void (async () => {
       if (!productConfirm.checked) { productError.textContent = 'Confirm that the label identifies this product and formulation.'; return; }
       submitProduct.disabled = true;
@@ -229,40 +231,81 @@ export const logCare: Screen = (root, ctx, route) => {
     })());
     addPanel.append(productLabel, h('label', {}, productConfirm, ' I confirm this label identifies the exact product and formulation'), submitProduct, action('Cancel', stopAdd), productError);
 
-    const linkPanel = h('div', { class: 'card' });
+    const linkedUnit = units === 'metric' ? 'c' : 'f';
+    const readingMeta = (row: CareRecord<'temperature'>) =>
+      [formatClock(row.start, homeZone), row.details.method].filter(Boolean).join(' · ');
+    const linkTitle = h('h3', { id: 'temperature-picker-title' }, 'Choose a temperature');
+    const linkPanel = h('section', {
+      class: 'temperature-picker', id: 'temperature-picker', 'aria-labelledby': 'temperature-picker-title',
+    });
     linkPanel.hidden = true;
     const linkSummary = h('p', { class: 'muted' });
     const clearLink = action('Clear linked reading', () => {
       linkId = null; checkedLink = linked = undefined; dirty = true; paintLink();
     });
     function paintLink() {
-      linkSummary.textContent = linked ? readingText(linked.details.reading, units === 'metric' ? 'c' : 'f') : linkId ? 'Linked reading unavailable' : '';
+      linkSummary.textContent = linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${formatDateTime(linked.start, homeZone)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
+        : linkId ? 'Linked reading unavailable' : '';
+      linkSummary.hidden = !linkId;
       clearLink.hidden = !linkId;
     }
-    const pick = action('Link a temperature', () => void linkOnDay(dayKeyOf(eventTime(), homeZone)));
+    const pick = action('Link a temperature', () => {
+      if (linkPanel.hidden) void linkOnDay(dayKeyOf(eventTime(), homeZone));
+      else closePicker();
+    });
+    pick.setAttribute('aria-controls', linkPanel.id);
+    pick.setAttribute('aria-expanded', 'false');
+    const linkDay = h('time', { class: 'day-label', 'aria-live': 'polite' });
+    const linkStatus = h('p', { class: 'muted', role: 'status' });
+    const linkChoices = h('ul', { class: 'temperature-picker-readings' });
+    let pickerDay = dayKeyOf(eventTime(), homeZone);
+    const prev = action('‹', () => void linkOnDay(addDays(pickerDay, -1)), 'btn day-arrow');
+    prev.setAttribute('aria-label', 'Previous day');
+    const next = action('›', () => void linkOnDay(addDays(pickerDay, 1)), 'btn day-arrow');
+    next.setAttribute('aria-label', 'Next day');
+    const cancel = action('Cancel', closePicker);
+    linkPanel.append(h('div', { class: 'temperature-picker-header' }, linkTitle, cancel),
+      h('div', { class: 'day-head' }, prev, linkDay, next), linkStatus, linkChoices);
     let pickerGeneration = 0;
+    function closePicker() {
+      pickerGeneration += 1;
+      linkPanel.hidden = true;
+      pick.setAttribute('aria-expanded', 'false');
+      pick.focus();
+    }
     async function linkOnDay(day: string) {
       const gen = ++pickerGeneration;
+      pickerDay = day;
+      const today = dayKeyOf(ctx.now(), homeZone);
       linkPanel.hidden = false;
-      linkPanel.replaceChildren(h('p', {}, 'Loading readings…'));
+      pick.setAttribute('aria-expanded', 'true');
+      linkDay.dateTime = day;
+      linkDay.textContent = dayTitle(day, today);
+      next.disabled = day >= today;
+      linkChoices.replaceChildren();
+      linkStatus.hidden = false;
+      linkStatus.textContent = 'Loading readings…';
       try {
         const rows = await ctx.entries.listByDay(day, homeZone);
         const live = await Promise.all(rows.filter((r) => r.kind === 'temperature').map((r) => ctx.entries.getCare('temperature', r.id)));
         if (disposed || gen !== pickerGeneration) return;
-        const close = action('Cancel', () => { pickerGeneration += 1; linkPanel.hidden = true; });
-        const next = action('Next day', () => void linkOnDay(addDays(day, 1)));
-        next.disabled = day >= dayKeyOf(ctx.now(), homeZone);
-        const choices = live.flatMap((row) => row ? [action(`${readingText(row.details.reading, units === 'metric' ? 'c' : 'f')} · ${formatClock(row.start, homeZone)}${row.details.method ? ` · ${row.details.method}` : ''}`, () => {
-          linkId = row.id;
-          checkedLink = linked = row;
-          linkPanel.hidden = true;
-          dirty = true;
-          paintLink();
-        })] : []);
-        linkPanel.replaceChildren(h('p', {}, day), action('Previous day', () => void linkOnDay(addDays(day, -1))), next, close,
-          ...(choices.length ? choices : [h('p', {}, 'No temperature readings on this day.')]));
+        for (const row of live) {
+          if (!row) continue;
+          const choice = h('button', { type: 'button', class: 'btn temperature-picker-reading' },
+            h('strong', {}, readingText(row.details.reading, linkedUnit)), h('span', { class: 'muted' }, readingMeta(row)));
+          choice.addEventListener('click', () => {
+            linkId = row.id;
+            checkedLink = linked = row;
+            dirty = true;
+            paintLink();
+            closePicker();
+          });
+          linkChoices.append(h('li', {}, choice));
+        }
+        linkStatus.textContent = linkChoices.childElementCount ? '' : 'No temperature readings on this day.';
+        linkStatus.hidden = !linkStatus.textContent;
       } catch {
-        if (!disposed && gen === pickerGeneration) linkPanel.replaceChildren(h('p', {}, 'Could not load readings.'), action('Close', () => { linkPanel.hidden = true; }));
+        if (!disposed && gen === pickerGeneration) linkStatus.textContent = 'Could not load readings.';
       }
     }
     paintLink();
@@ -356,8 +399,8 @@ export const logCare: Screen = (root, ctx, route) => {
     paint();
     const numericField = h('label', {}, kind === 'medicine' ? 'Dose given' : 'Reading', numeric, ...(kind === 'temperature' ? [unitLabel] : []));
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
-      ? [productChoices, selectedLabel, addButton, namedButton, addPanel, numericField, doseUnits, sourceText, linkSummary, pick, clearLink, linkPanel]
-      : [numericField, sourceText, methods]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
+      ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, linkSummary, pick, clearLink, linkPanel]
+      : [numericField, sourceText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
     cleanup = () => { fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));

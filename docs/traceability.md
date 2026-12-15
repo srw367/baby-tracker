@@ -2332,3 +2332,11 @@ Both WebKit checks failed on the original styling after confirming the expected
 | --- | --- | --- |
 | F-21, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 N-02 Meds highlights the filled medicine and unit and follows a new selection |
 | F-20, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 N-02 Temp highlights the filled method and follows a new selection in dark mode |
+
+### Phase 1b form follow-up
+
+| Requirements | Test file | Test name and additional coverage |
+| --- | --- | --- |
+| F-20, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 N-02 Temp highlights the filled method and follows a new selection in dark mode. A second tap clears the method and saves `null`. |
+| F-21, N-01 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 N-01 the temperature picker stacks readings beneath date controls on a narrow phone. Cancel keeps the existing link. |
+| F-06, F-21, N-03, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 N-03 P-10 named formulation requires manual first dose and explicit two-tap exact repeat. Custom names use **Add medicine** even when a preset is selected. |

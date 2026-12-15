@@ -37,7 +37,8 @@ async function selectProduct(page: Page, label: string) {
 
 async function addFormulation(page: Page, preset?: 'Tylenol' | 'Motrin', label = PRODUCT_LABEL) {
   if (preset) await selectProduct(page, preset);
-  await btn(page, preset ? 'Add named formulation' : 'Add medicine').click();
+  await expect(btn(page, 'Add named formulation')).toHaveCount(0);
+  await btn(page, 'Add medicine').click();
   await main(page).getByRole('textbox', { name: /name|label/i }).fill(label);
   await main(page).getByRole('checkbox', { name: /product|formulation|strength|label/i }).check();
   await btn(page, /^(add|save)( (medicine|formulation|product))?$/i).click();

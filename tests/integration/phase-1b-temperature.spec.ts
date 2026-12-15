@@ -71,17 +71,20 @@ test('F-20 N-02 Temp highlights the filled method and follows a new selection in
   await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'true');
   await expect(btn(page, 'Ear')).toHaveCSS('background-color', selectedColor);
 
-  await btn(page, 'Forehead').click();
+  await btn(page, 'Forehead').press('Space');
   await expect(btn(page, 'Forehead')).toHaveAttribute('aria-pressed', 'true');
   await expect(btn(page, 'Forehead')).toHaveCSS('background-color', selectedColor);
+  await expect(btn(page, 'Forehead')).toBeFocused();
   await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
   await expect(btn(page, 'Ear')).not.toHaveCSS('background-color', selectedColor);
 
-  await btn(page, 'Unspecified').click();
-  await expect(btn(page, 'Unspecified')).toHaveAttribute('aria-pressed', 'true');
-  await expect(btn(page, 'Unspecified')).toHaveCSS('background-color', selectedColor);
+  await expect(btn(page, 'Unspecified')).toHaveCount(0);
+  await btn(page, 'Forehead').click();
   await expect(btn(page, 'Forehead')).toHaveAttribute('aria-pressed', 'false');
   await expect(btn(page, 'Forehead')).not.toHaveCSS('background-color', selectedColor);
+  await expect(main(page).getByRole('group', { name: 'Method (optional)' }).getByRole('button', { pressed: true })).toHaveCount(0);
+  await saveReading(page).click();
+  await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.id !== READING_ID)?.details).toMatchObject({ method: null });
 });
 
 test('N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries', async ({ page, context, baseURL }) => {
@@ -227,6 +230,43 @@ test('S-18 D-11 Home independently expires UTC event-time tiles across midnight 
   await expect(lastTemperature(page).filter({ visible: true })).toHaveCount(0);
   await expect(btn(page, 'Meds')).toBeVisible();
   await expect(btn(page, 'Temp')).toBeVisible();
+});
+
+test('F-21 N-01 the temperature picker stacks readings beneath date controls on a narrow phone', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } })));
+  await putRaw(page, 'entries', stored(temperature(713, { reading: { value: 99.5, unit: 'f' }, method: null })));
+  await btn(page, 'Meds').click();
+  await pickReading(page).click();
+  const picker = main(page).getByRole('region', { name: 'Choose a temperature' });
+  const prev = picker.getByRole('button', { name: 'Previous day' });
+  const next = picker.getByRole('button', { name: 'Next day' });
+  const first = picker.getByRole('button', { name: /98\.5\s*°F.*ear/i });
+  const second = picker.getByRole('button', { name: /99\.5\s*°F/i });
+  await expect(next).toBeDisabled();
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  const [dateControl, firstReading, secondReading] = await Promise.all([prev.boundingBox(), first.boundingBox(), second.boundingBox()]);
+  if (!dateControl || !firstReading || !secondReading) throw new Error('Expected visible date controls and readings');
+  const [top, bottom] = firstReading.y < secondReading.y ? [firstReading, secondReading] : [secondReading, firstReading];
+  expect(top.y).toBeGreaterThanOrEqual(dateControl.y + dateControl.height);
+  expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height);
+  expect(top.width).toBeGreaterThan(240);
+  expect(bottom.width).toBeCloseTo(top.width);
+  expect(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  await prev.click();
+  await expect(picker.getByText('No temperature readings on this day.')).toBeVisible();
+  await next.click();
+  await first.click();
+  await expect(picker).toBeHidden();
+  await expect(btn(page, 'Clear linked reading')).toBeVisible();
+  await pickReading(page).click();
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(picker).toBeHidden();
+  await expect(btn(page, 'Clear linked reading')).toBeVisible();
 });
 
 test('F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves', async ({ page, context, baseURL }) => {
