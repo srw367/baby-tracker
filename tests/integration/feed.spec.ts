@@ -903,6 +903,31 @@ test('F-07.24 a breast feed End at or before its Start shows a field error and n
   }
 });
 
+test('F-07.22 a two-side feed End between its Start and the last side switch shows a field error on End and nothing changes (#83)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedStoppedFeed(page, SEEDED);
+  const [rec] = (await getAll<Record<string, unknown>>(page, 'entries')).filter((e) => e.id === SEEDED);
+  const mid = FEED_START + 30 * MIN;
+  await putRaw(page, 'entries', {
+    ...rec,
+    details: {
+      method: 'breast',
+      segments: [
+        { side: 'left', start: FEED_START, startZone: NY, end: mid, endZone: NY },
+        { side: 'right', start: mid, startZone: NY, end: FEED_END, endZone: NY },
+      ],
+    },
+  });
+  await goTo(page, `#/log/feed/${SEEDED}`);
+  await expect(page.getByText('Edit feed')).toBeVisible();
+  const [before] = await feeds(page);
+  await pickerOf(page, 'End').fill('2027-01-15T20:10'); // after Start (8:00 PM), before the switch (8:30 PM)
+  await saveBtn(page).click();
+  await expect(main(page)).toContainText('The end must be after the last side switch.');
+  expect((await feeds(page))[0]).toEqual(before);
+});
+
 // ---------------------------------------------------------------- a feed running over 24 h
 
 test('F-04.22 a feed running 25 h (raw data): the Home card says "Running over 24 h", its button opens the running screen, and a stop at a picked time inside 24 h saves', async ({ page, context, baseURL }) => {

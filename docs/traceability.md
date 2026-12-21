@@ -1167,6 +1167,8 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 a running breast feed refuses an end edit (it is stopped with Stop) and saves nothing (#83) | passing (guard; holds before the fix) |
 | F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.23 a stopped breast feed opened from the Timeline shows Start and End controls; End 8:30 PM saves, the row shows 30m, Undo restores (#83) | passing |
 | F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.24 a breast feed End at or before its Start shows a field error and nothing changes (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 an end of null on a stopped breast feed is rejected and saves nothing (#83) | passing |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.22 a two-side feed End between its Start and the last side switch shows a field error on End and nothing changes (#83) | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the chooser is stored trimmed on the new sleep | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the running screen is saved when the field loses focus, without a Save button, and the timer keeps running | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the past form is stored; whitespace only is stored as empty | passing |

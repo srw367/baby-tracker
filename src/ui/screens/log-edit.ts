@@ -12,7 +12,6 @@ import { normalizeComment } from '../../domain/text';
 import type { Issue } from '../../domain/validate';
 import type { EntryPatch, WriteResult } from '../../repo/entries';
 import { ValidationError } from '../../repo/errors';
-import { formatClock } from '../../time/format';
 import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
@@ -141,7 +140,8 @@ function bottlePart(e: FeedEntry & { details: { method: 'bottle' } }): Part {
 
 function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppContext, homeZone: IanaZone): Part {
   // A stopped feed's Start and End trim its outer segments (ADR 0042); the sides stay read only.
-  const { endChanged, parts: endParts } = endControl(e, ctx, homeZone);
+  const segs = e.details.segments;
+  const { endChanged, parts: endParts } = endControl(e, ctx, homeZone, { firstEnd: segs[0]?.end ?? null, lastStart: segs[segs.length - 1]?.start ?? e.start });
   const used = (['left', 'right'] as const).filter((s) => e.details.segments.some((x) => x.side === s));
   const text = used.map((s) => `${sideText(s)} ${formatElapsed(sideMs(e, s, e.end ?? e.start))}`).join(' · ');
   return {
@@ -151,7 +151,7 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppCo
     deleted: 'Breast feed deleted',
     showTime: e.end !== null,
     timeLabel: 'Start',
-    els: [h('section', { class: 'card segments' }, h('div', {}, h('p', {}, text), h('p', { class: 'muted' }, `Started ${formatClock(e.start, e.startZone)}`)))],
+    els: [h('section', { class: 'card segments' }, h('div', {}, h('p', {}, text)))],
     isDirty: () => endChanged() !== undefined,
     check: () => [],
     details: () => undefined,
@@ -160,7 +160,7 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppCo
 }
 
 /** The End control of a stopped entry (sleep F-07.19, breast feed ADR 0042): its parts for the Part, in the entry's own zone. */
-function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZone) {
+function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZone, sides?: { firstEnd: UtcMs | null; lastStart: UtcMs }) {
   let endChoice: TimeChoice | undefined = e.end === null ? undefined : { mode: 'at', at: e.end, via: 'picker' };
   const endField = e.end === null ? undefined : createTimeField(ctx, { label: 'End', zone: e.endZone ?? e.startZone, homeZone, initial: endChoice as TimeChoice, onChange: (c) => (endChoice = c) });
   const endChanged = (): UtcMs | undefined => {
@@ -174,7 +174,10 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
         checkEnd(start: UtcMs): Issue[] {
           const at = endChanged();
           const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
+          // A breast feed's outer times must stay inside its first and last sides (ADR 0042).
+          if (sides && issues.length === 0 && at !== undefined && at <= sides.lastStart) issues.push({ field: 'end', code: 'after-last-switch' });
           endField.showError(issues[0] ? issueText(issues[0]) : '');
+          if (sides && sides.firstEnd !== null && start !== e.start && start >= sides.firstEnd) issues.push({ field: 'start', code: 'after-first-switch' });
           return issues;
         },
         dispose: endField.dispose,

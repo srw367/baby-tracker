@@ -106,4 +106,11 @@ describe('F-07 edit a stopped breast feed start and end (#83)', () => {
     await expect(h.entries.update(entry.id, { end: S0 + 10 * MIN })).rejects.toBeInstanceOf(ValidationError);
     expect(await h.db.entries.get(entry.id)).toEqual(before);
   });
+
+  test('F-07.22 an end of null on a stopped breast feed is rejected and saves nothing (#83)', async () => {
+    const { h, entry } = await stoppedFeed();
+    const before = await h.db.entries.get(entry.id);
+    await expect(h.entries.update(entry.id, { end: null })).rejects.toBeInstanceOf(ValidationError);
+    expect(await h.db.entries.get(entry.id)).toEqual(before);
+  });
 });
