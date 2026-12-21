@@ -41,3 +41,15 @@ time control (new entries, past forms, Start/End in Edit) gets it.
 
 Past entries are typed in 2–4 taps after opening the form. The wheel is gone except as
 the date-only "Other day…". B2 (catch-up screen, F-22 proposed) will reuse this field.
+
+## Amendment 1 (2026-12-21, after the #87 verifier FAIL)
+
+- The typed time is applied on `change` (blur or the keyboard's Done/Enter), never on
+  each `input` event. While typing, only the result line previews the time; `onChange`
+  is not called. An empty or invalid box on `change` keeps the previous choice and shows
+  the error; it never writes. This matters most for the running timer's Started control
+  (`started-change.ts`), which saves on every `onChange` and must never get a partial time.
+- The day used for a typed time is the field's current day: set by Today, Yesterday or
+  Other day…, and also by Now or an offset chip (the day of that instant). In Edit it
+  starts as the day of the entry's time. It never falls back to an older stored day.
+- Tests type key by key (`pressSequentially`) for these paths; `fill()` alone is not enough.
