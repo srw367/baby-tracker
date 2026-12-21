@@ -232,3 +232,56 @@ test('F-06.38 Past sleep form: unreadable text in Start refuses Save, nothing is
   await expect(typedBox(page, 'Start')).toBeFocused();
   expect(await ofKind(page, 'sleep')).toHaveLength(0);
 });
+
+// ---- #91: every Save/Stop refuses while a typed time box is invalid (ADR 0043 amendment 1). Fixed clock: now 10:00 PM EST, start 7:00 PM.
+// Fixing the text to "930" resolves to 9:30 PM today (later not-future choice) = 2027-01-16T02:30:00Z.
+const NINE_THIRTY_PM = Date.parse('2027-01-16T02:30:00Z');
+for (const kind of ['sleep', 'feed'] as const) {
+  test(`F-06.39 running ${kind} screen: an invalid Ended box refuses Stop, nothing is written, the error shows; fixed, Stop saves`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    const id = kind === 'sleep' ? RUN_SLEEP : RUN_FEED;
+    if (kind === 'sleep') await seedSleep(page, { id, start: START_3H, type: 'night', rating: 3 });
+    else await seedBreast(page, { id, start: START_3H });
+    await goTo(page, `#/log/${kind}/${id}`);
+    await typeKeys(page, 'Ended', '7:60');
+    await main(page).getByRole('button', { name: /^Stop/ }).click();
+    await expect(group(page, 'Ended')).toContainText('Type a time like 7:45');
+    const e = await entryOf(page, id);
+    expect(e.running).toBe(1);
+    expect(e.end ?? null).toBeNull();
+    await typedBox(page, 'Ended').fill('930');
+    await main(page).getByRole('button', { name: /^Stop/ }).click();
+    await expect.poll(async () => (await entryOf(page, id)).running).toBe(0);
+    expect((await entryOf(page, id)).end).toBe(NINE_THIRTY_PM);
+  });
+}
+
+test('F-06.40 Past feed form: an invalid Time box refuses Save, nothing is stored, the error shows; fixed, Save stores it', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/feed/past');
+  await typeKeys(page, 'Time', '7:60');
+  const row1 = main(page).getByRole('group', { name: 'Side 1' });
+  await row1.getByRole('button', { name: 'Left', exact: true }).click();
+  await row1.getByRole('textbox', { name: /minutes/i }).fill('10');
+  await saveBtn(page).click();
+  await expect(timeGroup(page)).toContainText('Type a time like 7:45');
+  expect(await ofKind(page, 'feed')).toHaveLength(0);
+  await typedBox(page, 'Time').fill('800'); // 8:00 PM EST = 01:00Z, ends 8:10 PM
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText(/logged/);
+  expect(await ofKind(page, 'feed')).toMatchObject([{ start: Date.parse('2027-01-16T01:00:00Z'), end: Date.parse('2027-01-16T01:10:00Z') }]);
+});
+
+test('F-06.41 new diaper form: an invalid Time box refuses Wet, nothing is stored, the error shows; fixed, the next tap logs', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/diaper');
+  await typeKeys(page, 'Time', '7:60'); // no blur: the tap itself must refuse
+  await btn(page, 'Wet').click();
+  await expect(timeGroup(page)).toContainText('Type a time like 7:45');
+  expect(await ofKind(page, 'diaper')).toHaveLength(0);
+  await typedBox(page, 'Time').fill('930');
+  await btn(page, 'Wet').click();
+  await expect(toast(page)).toContainText(/logged/);
+  expect((await ofKind(page, 'diaper'))[0]!.start).toBe(NINE_THIRTY_PM);
+});

@@ -127,26 +127,66 @@ test('F-18.23 with the metric setting (deviceMeta units, raw) the volume is ml a
   expect(dOf((await solidsOf(page))[0]!).amount).toEqual({ value: 30, unit: 'ml' });
 });
 
-test('F-18.24 each mixed-with option saves; untouched stores null; tapping the selected chip again clears it', async ({ page, context, baseURL }) => {
+test('F-18.24a mixed-with Nothing saves', async ({ page, context, baseURL }) => {
   await fixClock(context);
-  const options: Array<[string, string | null]> = [['Nothing', 'nothing'], ['Formula', 'formula'], ['Breast milk', 'breast_milk'], ['Other', 'other'], ['', null]];
-  for (const [i, [label]] of options.entries()) {
-    await open(page, baseURL, '#/log/solids');
-    await fillRequired(page, `Food ${i}`);
-    if (label) await mixedBtn(page, label).click();
-    await saveBtn(page).click();
-    await expect(toast(page)).toContainText('Solids logged');
-  }
   await open(page, baseURL, '#/log/solids');
-  await fillRequired(page, 'Food 5');
+  await fillRequired(page, 'Food');
+  await mixedBtn(page, 'Nothing').click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['nothing']);
+});
+
+test('F-18.24b mixed-with Formula saves', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Food');
+  await mixedBtn(page, 'Formula').click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['formula']);
+});
+
+test('F-18.24c mixed-with Breast milk saves', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Food');
+  await mixedBtn(page, 'Breast milk').click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['breast_milk']);
+});
+
+test('F-18.24d mixed-with Other saves', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Food');
+  await mixedBtn(page, 'Other').click();
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['other']);
+});
+
+test('F-18.24e mixed-with untouched stores null', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Food');
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Solids logged');
+  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual([null]);
+});
+
+test('F-18.24f tapping the selected mixed-with chip again clears it and stores null', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/solids');
+  await fillRequired(page, 'Food');
   await mixedBtn(page, 'Formula').click();
   await expect(mixedBtn(page, 'Formula')).toHaveAttribute('aria-pressed', 'true');
   await mixedBtn(page, 'Formula').click();
   await expect(mixedBtn(page, 'Formula')).toHaveAttribute('aria-pressed', 'false');
   await saveBtn(page).click();
   await expect(toast(page)).toContainText('Solids logged');
-  const stored = (await solidsOf(page)).sort((a, b) => dOf(a).food.localeCompare(dOf(b).food));
-  expect(stored.map((e) => dOf(e).mixedWith)).toEqual(['nothing', 'formula', 'breast_milk', 'other', null, null]);
+  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual([null]);
 });
 
 test('F-18.25 Save with no food, liking or amount shows the three messages, focuses Food, writes nothing', async ({ page, context, baseURL }) => {
