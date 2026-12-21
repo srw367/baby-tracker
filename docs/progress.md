@@ -92,6 +92,9 @@ task list; this file is the running status and the usage budget.
 | 2026-12-21 ~16:20 | 27% | 4% | — | #84, #87 A merged; handoff, /clear |
 | 2026-12-21 ~16:40 | 29% | 5% | — | #87 B architect (Opus/high) started; #93 filed |
 | 2026-12-21 ~17:10 | 36% | 6% | — | #87 B design + security design review done; fold (Sonnet/medium) |
+| 2026-12-21 ~17:40 | 43% | 7% | — | #87 B tests written; build started |
+| 2026-12-21 ~18:30 | 51% | 8% | — | #87 B built; PR #94; combined review |
+| 2026-12-21 ~19:00 | 55% | 9% | — | Review PASS WITH CONDITIONS; fix round done; re-check |
 
 ## Status
 
