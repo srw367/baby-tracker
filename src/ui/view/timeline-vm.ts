@@ -308,7 +308,7 @@ export function damagedRowVm(d: DamagedRecord, homeZone: IanaZone, now: UtcMs, d
 // ---- The whole day -----------------------------------------------------------------------------
 
 const byOrder = (a: Entry, b: Entry): number =>
-  a.start - b.start || a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  b.start - a.start || b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
 /** Ids of non-deleted sleeps that overlap another one: [start, end), a running sleep ends at now (design 5.8). */
 export function overlappingSleepIds(rows: readonly Entry[], nowMs: UtcMs): Set<Uuid> {

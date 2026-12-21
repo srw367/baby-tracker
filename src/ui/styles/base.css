@@ -14,9 +14,9 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--nav-h) + env(safe-area-inset-bottom)) env(safe-area-inset-left);
 }
-h1 { font-size: 1.3rem; margin: 0; }
+h1 { font-size: 1.15rem; margin: 0; }
 h2 { font-size: 1.1rem; margin: 0 0 0.25rem; }
 p { margin: 0 0 0.5rem; }
 a { color: var(--accent); }

@@ -72,6 +72,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     if (unmount !== undefined) previous = shown; // the first mount has no earlier screen
     if (current.name !== 'home') rateAsk.dismiss();
     nav.update(current);
+    window.scrollTo(0, 0);
     syncBanner();
     syncTemp();
     unmount = SCREENS[current.name](main, full, current);
@@ -101,12 +102,36 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     mount();
   };
   window.addEventListener('hashchange', onHashChange);
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+  // iOS keyboard: hide the fixed nav while a text field has focus; it returns 150 ms after focus leaves (design 2.2).
+  const isTextEntry = (t: EventTarget | null): boolean => {
+    if (!(t instanceof HTMLElement)) return false;
+    if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return true;
+    return t instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(t.type);
+  };
+  let navTimer: ReturnType<typeof setTimeout> | undefined;
+  const onFocusIn = (e: FocusEvent) => {
+    if (!isTextEntry(e.target)) return;
+    clearTimeout(navTimer);
+    nav.el.hidden = true;
+  };
+  const onFocusOut = (e: FocusEvent) => {
+    if (!isTextEntry(e.target)) return;
+    clearTimeout(navTimer);
+    navTimer = setTimeout(() => (nav.el.hidden = false), 150);
+  };
+  root.addEventListener('focusin', onFocusIn);
+  root.addEventListener('focusout', onFocusOut);
   mount();
 
   return {
     ready,
     destroy() {
       window.removeEventListener('hashchange', onHashChange);
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+      clearTimeout(navTimer);
       offUpdate();
       offTemp();
       unmount?.();

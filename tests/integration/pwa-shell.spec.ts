@@ -276,6 +276,7 @@ test('F-04.U6 the update banner stays hidden and the nav bar stays shown on the 
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await page.getByRole('textbox', { name: /comment/i }).fill('typed, unsaved');
   await expect(banner).toBeHidden();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // the nav hides while a text field has focus (N-01.16)
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await page.waitForTimeout(500);
   await expect(banner).toBeHidden();

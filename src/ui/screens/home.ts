@@ -3,7 +3,6 @@
 import type { Entry, IanaZone, MedicineEntry, TemperatureEntry, Uuid } from '../../domain/types';
 import { readingText } from '../../domain/care-measurements';
 import { addDays, dayKeyOf } from '../../time/days';
-import { formatInZone } from '../../time/format';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
 import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
@@ -40,7 +39,6 @@ const setText = (el: HTMLElement, t: string) => el.textContent !== t && (el.text
 export const home: Screen = (root, ctx) => {
   let data: HomeData | null = null;
   let first = true;
-  const date = h('p', { class: 'muted date' });
   const timers = h('section', { class: 'timers', 'aria-label': 'Running timers' });
   const quick = h('section', { class: 'quick', 'aria-label': 'Quick log' });
   const nowCells = {
@@ -104,7 +102,7 @@ export const home: Screen = (root, ctx) => {
     moreBtn.setAttribute('aria-expanded', String(!moreMenu.hidden));
   });
   catchUpItem.addEventListener('click', () => ctx.nav.go({ name: 'catch-up' }));
-  root.append(date, timers, nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, h('section', { class: 'more', 'aria-label': 'More options' }, moreBtn, moreMenu));
+  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, h('section', { class: 'more', 'aria-label': 'More options' }, moreBtn, moreMenu), timers);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
   for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const]) {
@@ -119,7 +117,6 @@ export const home: Screen = (root, ctx) => {
     if (!data) return;
     const running = data.running;
     const vm = buildHomeVm({ now, homeZone: data.homeZone, unit: data.unit, running, dayEntries: data.dayEntries, nightEntries: data.nightEntries, latest: data.latest });
-    date.textContent = formatInZone(now, data.homeZone, { weekday: 'long', month: 'long', day: 'numeric' });
     const zone = data.homeZone;
 
     const sl = vm.since.sleep;
@@ -204,6 +201,10 @@ export const home: Screen = (root, ctx) => {
       }
       if (timers.children[i] !== card.el) timers.insertBefore(card.el, timers.children[i] ?? null); // moves nothing when in place
     });
+    // The section leads the page only while a timer runs, so the strip is the first element otherwise (S-13.15).
+    // Empty, it stays in the page (tests and assistive tech find the region) but at the end, out of the way.
+    if (running.length > 0 && root.firstElementChild !== timers) root.prepend(timers);
+    else if (running.length === 0 && root.lastElementChild !== timers) root.append(timers);
   };
 
   // One live query for everything Home reads. It is re-subscribed when the home day rolls over,

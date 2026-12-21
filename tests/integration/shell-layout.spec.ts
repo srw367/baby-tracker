@@ -170,7 +170,7 @@ test.describe('N-01.15 the nav is on every route and marks the current one', () 
     ['#/', 'Home'],
     ['#/timeline', 'Timeline'],
     ['#/settings', 'Settings'],
-    ['#/import', 'Settings'],
+    ['#/settings/import', 'Settings'],
     ['#/log/diaper', null],
     ['#/log/feed', null],
     ['#/log/sleep', null],
