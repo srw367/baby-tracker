@@ -1157,6 +1157,16 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone set; the Timeline row shows the new range and duration; Undo restores the old end (#64) | passing |
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End equal to or before Start shows "The end is before the start." and saves nothing (#64) | passing |
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 a running sleep edit form has no End control (it is stopped with Stop) (#64) | passing (guard; holds before the fix) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 updating the start moves only the first segment start and the entry start; inner segments and zones stay (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 updating the end moves only the last segment end and the entry end; inner segments and zones stay (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 end may be extended up to now (not past it); a one-side feed changes that side duration (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 start and end together in one update save as one write, one Undo restores the original entry exactly (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 a start at or after the first segment end is rejected and saves nothing (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 an end at or before the last segment start is rejected and saves nothing (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 an end in the future is rejected and saves nothing (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 a running breast feed refuses an end edit (it is stopped with Stop) and saves nothing (#83) | passing (guard; holds before the fix) |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.23 a stopped breast feed opened from the Timeline shows Start and End controls; End 8:30 PM saves, the row shows 30m, Undo restores (#83) | failing (needs #83) |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.24 a breast feed End at or before its Start shows a field error and nothing changes (#83) | failing (needs #83) |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the chooser is stored trimmed on the new sleep | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the running screen is saved when the field loses focus, without a Save button, and the timer keeps running | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the past form is stored; whitespace only is stored as empty | passing |
