@@ -138,13 +138,23 @@ export function summarizeNight(entries: Entry[], now: UtcMs, homeZone: IanaZone)
     }
   }
   if (chosen.length === 0) return null;
-  const segments = chosen.map((e) => ({ start: e.start, end: e.end ?? now, running: e.end == null }));
-  const lens = segments.map((s) => Math.max(0, s.end - s.start));
+  const ivs = chosen
+    .map((e) => ({ start: e.start, end: Math.max(e.start, e.end ?? now), running: e.end == null }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const segments: { start: UtcMs; end: UtcMs; running: boolean }[] = [];
+  for (const iv of ivs) {
+    const top = segments[segments.length - 1];
+    if (top && iv.start <= top.end) {
+      if (iv.end > top.end) top.end = iv.end;
+      top.running = top.running || iv.running;
+    } else segments.push({ ...iv });
+  }
+  const lens = segments.map((s) => s.end - s.start);
   const last = segments[segments.length - 1]!;
   return {
     label,
     asleepMs: lens.reduce((a, b) => a + b, 0),
-    wakeCount: Math.max(0, segments.length - 1),
+    wakeCount: segments.length - 1,
     longestMs: Math.max(...lens),
     segments,
     firstStart: segments[0]!.start,
