@@ -2516,7 +2516,7 @@ Design: `docs/design/catch-up.md` 10. Written before the code; all passing now t
 | F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 Today 2:30a is in the gap: it moves to 3:30 AM EDT (07:30Z) and the box shows 3:30 AM | passing |
 | F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 Yesterday sleep 10p to 6a: 10 PM EST 13 Mar (03:00Z) to 6 AM EDT 14 Mar (10:00Z) = 7 h by UTC | passing |
 | F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 endAt is UTC subtraction across the gap: 10 PM start, 6 AM end | passing |
-| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar shown | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.40 Home Catch up button -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar shown | passing |
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.41 Yesterday: two breast sides, a wet diaper, a night sleep 730-610 and a bottle save as 4 entries; Undo toast; the timeline shows them | passing |
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.42 the toast Undo removes all four entries; the Home tiles are as before | passing |
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.43 block: a box with 7:6x stops the save with the time message; fixing it shows the missing diaper type; fixing that saves | passing |
@@ -2531,6 +2531,7 @@ Design: `docs/design/catch-up.md` 10. Written before the code; all passing now t
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.63 the catch-up screen with rows passes the dark luminance checks | passing |
 | F-22 | 1 | `tests/unit/ui/undo-vm.test.ts` | F-22.64 a batch undo-changed gives UNDO_BATCH_CHANGED_TEXT; without batch it keeps the single-entry text | passing |
 | F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.65 breast segment zones are the batch zone; a caller-supplied zone is ignored (design 6.1 rule 1) | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.67 Home shows a direct "Catch up" button; one tap opens #/catch-up; no ⋯ menu (#104) | passing |
 | F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.66 createBatch runs prepareDetails/cleanDetails like create: stored details are identical for the same diaper, bottle, sleep and breast inputs | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.32 two overlapping sleeps are both flagged | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.33 touching ends do not overlap | passing |

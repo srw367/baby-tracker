@@ -7,7 +7,7 @@ import { HOUR, ID_SLEEP, NY, T, allEntries, darkScan, entryOf, fixClock, goTo, m
 // 6:40 PM = 23:40Z, 7:30 PM = 00:30Z 15 Jan, 6:10 AM 15 Jan = 11:10Z, 9:05 PM = 02:05Z 15 Jan.
 //
 // SELECTOR ASSUMPTIONS (the design gives behaviour and text, not markup; the sw-engineer adjusts the helpers below once if needed):
-//  - Home has a button named "More" (the ⋯ button) that opens a menu; its item is named "Catch up" (menuitem or button).
+//  - Home has a button named "Catch up" (direct, no menu; #104).
 //  - The screen: Cancel button, heading "Catch up", a group named "Day" with buttons "Today" and "Yesterday" (aria-pressed),
 //    add chips named "+ Diaper", "+ Bottle", "+ Breast", "+ Sleep", and a button "Save all (N)" / "Save anyway (N)".
 //  - Rows are the <li> elements of <main>; each row has input[inputmode="numeric"] boxes (Start first, End second for sleep and breast)
@@ -46,11 +46,10 @@ const diaperRow = async (page: Page, i: number, time: string, type: string | nul
   return row;
 };
 
-test('F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar shown', async ({ page, context, baseURL }) => {
+test('F-22.40 Home Catch up button -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar shown', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
-  await page.getByRole('button', { name: /^More/ }).click();
-  await page.getByRole('menuitem', { name: 'Catch up' }).or(page.getByRole('button', { name: 'Catch up', exact: true })).first().click();
+  await page.getByRole('button', { name: 'Catch up', exact: true }).click();
   await expect(page).toHaveURL(/#\/catch-up$/);
   await expect(page.getByRole('heading', { name: 'Catch up' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
@@ -225,7 +224,7 @@ test('F-22.46 a running sleep timer started before stays running and unchanged a
   expect((await entryOf(page, ID_SLEEP)).running).toBe(1);
 });
 
-test('F-22.47 touch targets: + chips and Save all >= 60 px; time boxes, AM/PM toggles, chips, x and the More menu item >= 44 px (N-01)', async ({ page, context, baseURL }) => {
+test('F-22.47 touch targets: + chips and Save all >= 60 px; time boxes, AM/PM toggles, chips, x and the Home Catch up button >= 44 px (N-01)', async ({ page, context, baseURL }) => {
   await openCatchUp(page, context, baseURL);
   const h = async (l: Locator) => (await l.boundingBox())!.height;
   for (const k of ['Diaper', 'Bottle', 'Breast', 'Sleep'] as const) expect(await h(main(page).getByRole('button', { name: new RegExp(`^\\+\\s*${k}$`) })), `+ ${k}`).toBeGreaterThanOrEqual(60);
@@ -237,8 +236,7 @@ test('F-22.47 touch targets: + chips and Save all >= 60 px; time boxes, AM/PM to
   for (const name of ['Nap', 'Night']) expect(await h(chip(row, name)), name).toBeGreaterThanOrEqual(44);
   expect(await h(row.getByRole('button', { name: /^(Remove|×)/ })), 'remove').toBeGreaterThanOrEqual(44);
   await goTo(page, '#/');
-  await page.getByRole('button', { name: /^More/ }).click();
-  const item = page.getByRole('menuitem', { name: 'Catch up' }).or(page.getByRole('button', { name: 'Catch up', exact: true })).first();
+  const item = page.getByRole('button', { name: 'Catch up', exact: true });
   expect(await h(item)).toBeGreaterThanOrEqual(44);
 });
 
@@ -320,4 +318,18 @@ test.describe('F-22.63 dark mode scan (N-02.3 luminance checks) of the catch-up 
     await add(page, 'Sleep');
     await darkScan(page);
   });
+});
+
+test('F-22.67 Home shows a direct "Catch up" button; one tap opens #/catch-up; no ⋯ menu (#104)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await expect(page.getByRole('button', { name: /^More/ })).toHaveCount(0);
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  const btn = page.getByRole('button', { name: 'Catch up', exact: true });
+  await expect(btn).toBeVisible();
+  const box = (await btn.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeLessThan(72);
+  await btn.click();
+  await expect(page).toHaveURL(/#\/catch-up$/);
 });
