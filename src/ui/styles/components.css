@@ -256,3 +256,20 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .pill-wet { background: var(--wet); color: var(--wet-fg); }
 .pill-dirty { background: var(--dirty); color: var(--dirty-fg); }
 [hidden] { display: none !important; }
+
+/* Typed time entry (ADR 0043) */
+.time-typed { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.time-typed .input { flex: 1; min-width: 0; }
+.field-hint { margin: 0 0 8px; color: var(--text); }
+.field-hint[hidden], .field .input[hidden] { display: none; }
+/* The time field has three rows of controls; keep the choosers within one screen at 375 x 667 (N-01) */
+.time-field .field-label { margin-bottom: 4px; }
+.time-field .chips { gap: 6px; margin-bottom: 6px; }
+.time-field .time-typed { gap: 6px; margin-bottom: 4px; }
+.time-field .chip { padding: 0 8px; }
+.time-field .chips { gap: 4px; margin-bottom: 4px; }
+.time-field .time-typed { gap: 4px; margin-bottom: 4px; }
+/* One scrolling row for Now and the offsets, to save a screen row (N-01) */
+.time-field .chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.time-field .chips-scroll::-webkit-scrollbar { display: none; }
+.time-field .chips-scroll .chip { flex: 0 0 auto; white-space: nowrap; }

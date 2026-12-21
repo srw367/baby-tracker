@@ -44,7 +44,7 @@ import {
   startedChip,
   stopBtn,
   toast,
-  undoBtn,
+  undoBtn, setTime,
 } from './support';
 
 // #40 running-screen edge cases after #34/#35 (design entry-logging-ui 10, "Decisions for #40"; ADR 0026; PM decisions 135
@@ -446,7 +446,7 @@ test('F-04.44 running feed: in one task Stop is clicked and Switch is then read 
 test('F-04.44 running feed: a refused Stop (Ended typed before the start) re-enables Stop and Switch, stores nothing, and Switch then works', async ({ page, context, baseURL }) => {
   await openRunning(page, context, baseURL, 'feed'); // started 9:40 PM
   const before = await entryOf(page, ID_FEED);
-  await group(page, 'Ended').locator('input[type="datetime-local"]').fill('2027-01-15T21:00'); // before the start
+  await setTime(page, 'Ended', '2027-01-15T21:00'); // before the start
   const stopEl = await stopBtn(page).elementHandle();
   const switchEl = await switchBtn(page).elementHandle();
   const disabled = await page.evaluate(

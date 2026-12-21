@@ -488,3 +488,25 @@ export async function startEntryTxCount(page: Page) {
   });
 }
 export const entryTxCount = (page: Page) => page.evaluate(() => (window as unknown as { __entryTx?: number }).__entryTx ?? 0);
+
+// Typed time entry (ADR 0043). `local` is 'YYYY-MM-DDTHH:MM' wall time in the field's zone.
+/** Sets a time field: Other day... plus the date, then the typed time with an explicit AM or PM. */
+export async function setTime(page: Page, groupName: string, local: string): Promise<void> {
+  const g = group(page, groupName);
+  const [d, t] = local.split('T') as [string, string];
+  const [hh, mm] = t.split(':').map(Number) as [number, number];
+  await g.getByRole('button', { name: 'Other day…', exact: true }).click();
+  await g.locator('input[type="date"]').fill(d);
+  await g.locator('input[inputmode="numeric"]').fill(`${hh % 12 || 12}:${String(mm).padStart(2, '0')}`);
+  const ampm = g.getByRole('button', { name: hh >= 12 ? 'PM' : 'AM', exact: true });
+  if ((await ampm.getAttribute('aria-pressed')) !== 'true') await ampm.click();
+}
+
+/** Asserts the field shows this day and clock time (the result line and the Other day date). */
+export async function expectTime(page: Page, groupName: string, local: string): Promise<void> {
+  const g = group(page, groupName);
+  const [d, t] = local.split('T') as [string, string];
+  const [hh, mm] = t.split(':').map(Number) as [number, number];
+  await expect(g.locator('input[type="date"]')).toHaveValue(d);
+  await expect(g.locator('.field-hint')).toContainText(`${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'PM' : 'AM'}`);
+}

@@ -1,4 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
+import { setTime } from './support';
 
 // #6 diaper and the shared entry form (F-03, F-06, F-08, F-16, F-19, N-01, N-03) plus the #24 follow-ups.
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -148,7 +149,7 @@ test('F-06.11 "Other time" set to 3 h ago in the picker: stored start matches an
   await open(page, baseURL, '#/log/diaper');
   await fixClock(page);
   // 3 h before 10:00 PM EST = 7:00 PM EST = 2027-01-16T00:00Z
-  await page.locator('main input[type="datetime-local"]').fill('2027-01-15T19:00');
+  await setTime(page, 'Time', '2027-01-15T19:00');
   await type(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);
   const [e] = await entries(page);
@@ -159,7 +160,7 @@ test('F-06.11 "Other time" set to 3 h ago in the picker: stored start matches an
 test('F-06.12 a picker time 10 min in the future shows "That time is in the future." and saves nothing', async ({ page, baseURL }) => {
   await open(page, baseURL, '#/log/diaper');
   await fixClock(page);
-  await page.locator('main input[type="datetime-local"]').fill('2027-01-15T22:10');
+  await setTime(page, 'Time', '2027-01-15T22:10');
   await type(page, 'Wet').click();
   await expect(page.getByText('That time is in the future.')).toBeVisible();
   expect(await entries(page)).toHaveLength(0);
@@ -171,7 +172,7 @@ test('F-06.12 a picker time 10 min in the future shows "That time is in the futu
 test('F-06.12 a picker time exactly 5 min ahead is accepted (tolerance)', async ({ page, baseURL }) => {
   await open(page, baseURL, '#/log/diaper');
   await fixClock(page);
-  await page.locator('main input[type="datetime-local"]').fill('2027-01-15T22:05');
+  await setTime(page, 'Time', '2027-01-15T22:05');
   await type(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);
   expect(await entries(page)).toHaveLength(1);
@@ -497,10 +498,10 @@ test('P-09.S12 a sentinel place and comment never appear in a console message or
   await page.getByRole('button', { name: 'Use' }).click();
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await page.getByRole('textbox', { name: /comment/i }).fill('ZZSENTINEL comment');
-  await page.locator('main input[type="datetime-local"]').fill('2027-01-15T22:30'); // future: validation message
+  await setTime(page, 'Time', '2027-01-15T22:30'); // future: validation message
   await type(page, 'Wet').click();
   await expect(page.getByText('That time is in the future.')).toBeVisible();
-  await page.locator('main input[type="datetime-local"]').fill('2027-01-15T21:30');
+  await setTime(page, 'Time', '2027-01-15T21:30');
   await type(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);
   expect((await entries(page))[0]!.location.name).toBe('ZZSENTINEL'); // not vacuous

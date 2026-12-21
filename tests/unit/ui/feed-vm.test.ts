@@ -35,7 +35,7 @@ describe('F-06.5 / F-04.11 buildTimerInput: the chooser time, location and comme
     expect(input).toEqual({ location: HOME, comment: '' });
     expect(input.start).toBeUndefined();
   });
-  test.each([5, 15, 30, 60] as const)('F-06.5 chip -%s min tapped at NOW gives start = NOW - that many minutes', (m) => {
+  test.each([5, 10, 15, 30, 60] as const)('F-06.5 chip -%s min tapped at NOW gives start = NOW - that many minutes', (m) => {
     expect(buildTimerInput({ ...form(), time: chooseOffset(m, NOW) }, HOME).start).toBe(NOW - m * MIN);
   });
   test('F-08.2 the comment is normalised (trimmed) and the location is passed through', () => {

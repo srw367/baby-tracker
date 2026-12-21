@@ -3,7 +3,7 @@ import { eid, stored } from '../fixtures/export-builders';
 import { medicine, PRODUCT_LABEL, product, READING_ID, temperature } from '../fixtures/phase-1b';
 import {
   HOUR, MIN, T, btn, entryOf, fixClock, goTo, inOneTask, main, ofKind, open,
-  openComment, patchRaw, putRaw, setNow, undoBtn,
+  openComment, patchRaw, putRaw, setNow, undoBtn, setTime,
 } from './support';
 
 test.use({ timezoneId: 'America/New_York' });
@@ -185,7 +185,7 @@ test('F-06 F-13 F-20 late temperature history preserves manual reading and refre
   await temperatureForm(page);
   await expect(reading(page)).toHaveValue('98.625');
   await inOneTask(page, [
-    { act: 'type', el: page.getByLabel('Other time', { exact: true }), value: '2027-01-15T21:55' },
+    { act: 'type', el: main(page).getByRole('group', { name: 'Time', exact: true }).locator('input[inputmode="numeric"]'), value: '9:55' },
     { act: 'type', el: reading(page), value: '97.75' },
   ]);
   await expect(reading(page)).toHaveValue('97.75');
@@ -298,7 +298,7 @@ test('F-21 the temperature picker opens on the backdated dose day and excludes a
   await putRaw(page, 'entries', stored(temperature(713, { reading: { value: 99.5, unit: 'f' } }, { start: T - 24 * HOUR })));
   await btn(page, 'Meds').click();
   await dose(page).waitFor();
-  await page.getByLabel('Other time', { exact: true }).fill('2027-01-14T21:55');
+  await setTime(page, 'Time', '2027-01-14T21:55');
   // Simulate the newer version observed by the picker when it resolves the selected day's IDs.
   await page.evaluate(({ id, newStart }) => {
     const get = IDBObjectStore.prototype.get;
