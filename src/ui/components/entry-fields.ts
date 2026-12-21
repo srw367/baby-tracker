@@ -67,7 +67,8 @@ export function createEntryFields(
     timeEl: time?.el,
     optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el),
     initial,
-    state: () => state,
+    // Unreadable typed text must stop the save: the form sees a time in the future (never sent to onChange).
+    state: () => (time?.invalid() ? { ...state, time: { mode: 'at', at: ctx.now() + 24 * 3_600_000, via: 'typed' } as const } : state),
     isDirty: () => isDirty(state, initial),
     setLocation(next) {
       state = { ...state, location: next };

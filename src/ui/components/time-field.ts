@@ -9,12 +9,13 @@ import type { LocalDay, OffsetMin, TimeChoice } from '../view/time-vm';
 export interface TimeField {
   el: HTMLElement;
   choice(): TimeChoice;
+  /** True while the typed text is not a time (the form must not save). */
+  invalid(): boolean;
   showError(message: string): void;
   dispose(): void;
 }
 
 const TYPED_ERROR = 'Type a time like 7:45';
-const FAR_FUTURE_MS = 10 * 365 * 86_400_000; // an unreadable typed time becomes a "future" instant, so no form saves it
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 const isoDay = (d: LocalDay) => `${pad(d.year, 4)}-${pad(d.month)}-${pad(d.day)}`;
 const sameDay = (a: LocalDay, b: LocalDay) => a.year === b.year && a.month === b.month && a.day === b.day;
@@ -91,10 +92,16 @@ export function createTimeField(
     amChip.setAttribute('aria-pressed', String(ampm === 'AM'));
     pmChip.setAttribute('aria-pressed', String(ampm === 'PM'));
     const showResolved = choice.mode === 'at' && (choice.via === 'typed' || choice.via === 'picker') && !invalid;
-    resolved.hidden = !showResolved;
-    if (showResolved && choice.mode === 'at') setText(resolved, timeLabel({ ...choice, via: 'typed' }, now, o.zone, o.homeZone));
+    resolved.hidden = !(showResolved || previewLabel !== '');
+    if (previewLabel !== '') setText(resolved, previewLabel);
+    else if (showResolved && choice.mode === 'at') setText(resolved, timeLabel({ ...choice, via: 'typed' }, now, o.zone, o.homeZone));
   };
+  // The field's current day (ADR 0043 amendment 1): set by the day chips, the date and by Now / offset chips (the day of that instant).
+  let dayState: LocalDay = dayOfChoice();
+  let previewLabel = '';
+  let typedDirty = false;
   const emit = (c: TimeChoice) => {
+    if (c.mode === 'at' && c.via === 'typed' && choice.mode === 'at' && choice.via === 'typed' && choice.at === c.at) return; // nothing changed: no write
     choice = c;
     paint(ctx.now());
     o.onChange(c);
@@ -104,11 +111,13 @@ export function createTimeField(
     ampm = null;
     invalid = false;
     otherOpen = false;
+    previewLabel = '';
     showErr();
   };
   const set = (c: TimeChoice) => {
     clearTyped();
     choice = c;
+    dayState = dayOfChoice();
     syncDate();
     paint(ctx.now());
     o.onChange(c);
@@ -116,31 +125,41 @@ export function createTimeField(
   nowChip.addEventListener('click', () => set({ mode: 'now' }));
   for (const { m, b } of offsetChips) b.addEventListener('click', () => set(chooseOffset(m as OffsetMin, ctx.now())));
 
-  // The typed state (day + text + AM/PM) to a choice. Empty text keeps the current time of day.
-  const apply = (day: LocalDay) => {
+  // The typed state (day + text + AM/PM) to an instant. Empty text keeps the current time of day. Null when the text is not a time.
+  const resolveState = (): UtcMs | null => {
     const now = ctx.now();
     let parsed = parseTyped(typed.value);
-    if (typed.value.trim() !== '' && !parsed) {
-      invalid = true;
-      showErr();
-      emit({ mode: 'at', at: now + FAR_FUTURE_MS, via: 'typed' });
-      return;
-    }
-    invalid = false;
     if (!parsed) {
+      if (typed.value.trim() !== '') return null;
       const p = toLocalParts(instant(now), o.zone);
       parsed = ampm === null ? { hour: p.hour, minute: p.minute, h24: true } : { hour: p.hour % 12 || 12, minute: p.minute, h24: false };
     }
+    return resolveTyped(dayState, parsed, ampm, now, o.zone);
+  };
+  // Commits the typed state as the choice (change / Enter / a chip tap). An unreadable or empty box keeps the previous choice.
+  const commit = (needText = false) => {
+    previewLabel = '';
+    typedDirty = false;
+    const at = needText && typed.value.trim() === '' ? null : resolveState();
+    if (at === null) {
+      invalid = true;
+      showErr();
+      paint(ctx.now());
+      return;
+    }
+    invalid = false;
+    if (choice.mode === 'at' && choice.via === 'typed' && choice.at === at) {
+      showErr();
+      return; // nothing changed (Enter then blur): no second write, and a refusal message stays
+    }
     plainError = '';
     showErr();
-    emit({ mode: 'at', at: resolveTyped(day, parsed, ampm, now, o.zone), via: 'typed' });
+    emit({ mode: 'at', at, via: 'typed' });
   };
-  const currentDay = (): LocalDay => (choice.mode === 'at' && choice.via === 'typed' && invalid ? savedDay : dayOfChoice());
-  let savedDay = dayOfChoice();
   const setDay = (d: LocalDay) => {
-    savedDay = d;
+    dayState = d;
     date.value = isoDay(d);
-    apply(d);
+    commit();
   };
   todayChip.addEventListener('click', () => {
     otherOpen = false;
@@ -166,20 +185,25 @@ export function createTimeField(
   for (const [b, v] of [[amChip, 'AM'], [pmChip, 'PM']] as const) {
     b.addEventListener('click', () => {
       ampm = ampm === v ? null : v;
-      apply(currentDay());
+      commit();
     });
   }
+  // While typing only the result line previews; the choice (and so any write) changes on change / Enter.
   typed.addEventListener('input', () => {
-    if (typed.value.trim() === '') {
-      invalid = false;
-      showErr();
-      return; // cleared: keep the previous choice
-    }
-    apply(currentDay());
-    if (!invalid) showErr();
-    else error.hidden = true; // while typing, the message waits for blur or a save tap
+    typedDirty = true;
+    invalid = false;
+    showErr();
+    const at = typed.value.trim() === '' ? null : resolveState();
+    previewLabel = at === null ? '' : timeLabel({ mode: 'at', at, via: 'typed' }, ctx.now(), o.zone, o.homeZone);
+    paint(ctx.now());
   });
-  typed.addEventListener('change', showErr);
+  typed.addEventListener('change', () => commit(true));
+  typed.addEventListener('blur', () => {
+    if (typedDirty) commit(true);
+  });
+  typed.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') commit(true);
+  });
 
   paint(ctx.now());
   const off = ctx.ticker.onTick((n) => paint(n));
@@ -198,6 +222,7 @@ export function createTimeField(
   return {
     el,
     choice: () => choice,
+    invalid: () => invalid,
     showError(message) {
       plainError = message;
       showErr();

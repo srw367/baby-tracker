@@ -232,6 +232,7 @@ test('F-06 F-21 P-10 a pending medicine history lookup cannot replace a manually
   // Both inputs dispatch in one task, before the earlier time change's IndexedDB result can arrive.
   await inOneTask(page, [
     { act: 'type', el: typedTime(page), value: '10:15' },
+    { act: 'change', el: typedTime(page) },
     { act: 'type', el: dose(page), value: '7.125' },
   ]);
   await expect(dose(page)).toHaveValue('7.125');

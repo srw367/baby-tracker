@@ -266,7 +266,7 @@ test('F-04.26 a picker time after the first switch is refused with the same mess
   await setNow(context, T);
   const before = await entryOf(page, ID_FEED);
   await changeBtn(page).click();
-  await group(page, 'Started').locator('input[inputmode="numeric"]').fill('9:50'); // 9:50 PM today (PM is the later not-future choice) = 02:50Z, after the switch at 02:40Z
+  await group(page, 'Started').locator('input[inputmode="numeric"]').fill('9:50'); await group(page, 'Started').locator('input[inputmode="numeric"]').press('Enter'); // 9:50 PM today (PM is the later not-future choice) = 02:50Z, after the switch at 02:40Z
   await expect(page.getByText(AFTER_FIRST_SWITCH)).toBeVisible();
   expect(await entryOf(page, ID_FEED)).toEqual(before);
 });

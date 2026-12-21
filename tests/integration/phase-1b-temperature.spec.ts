@@ -186,6 +186,7 @@ test('F-06 F-13 F-20 late temperature history preserves manual reading and refre
   await expect(reading(page)).toHaveValue('98.625');
   await inOneTask(page, [
     { act: 'type', el: main(page).getByRole('group', { name: 'Time', exact: true }).locator('input[inputmode="numeric"]'), value: '9:55' },
+    { act: 'change', el: main(page).getByRole('group', { name: 'Time', exact: true }).locator('input[inputmode="numeric"]') },
     { act: 'type', el: reading(page), value: '97.75' },
   ]);
   await expect(reading(page)).toHaveValue('97.75');

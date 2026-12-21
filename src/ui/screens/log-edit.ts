@@ -164,7 +164,7 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
   let endChoice: TimeChoice | undefined = e.end === null ? undefined : { mode: 'at', at: e.end, via: 'picker' };
   const endField = e.end === null ? undefined : createTimeField(ctx, { label: 'End', zone: e.endZone ?? e.startZone, homeZone, initial: endChoice as TimeChoice, onChange: (c) => (endChoice = c) });
   const endChanged = (): UtcMs | undefined => {
-    const at = endChoice ? resolveTime(endChoice) : undefined;
+    const at = endChoice ? (resolveTime(endChoice) ?? ctx.now()) : undefined; // the Now chip is the save moment
     return at !== undefined && at !== e.end ? at : undefined;
   };
   const parts: Partial<Part> = endField
