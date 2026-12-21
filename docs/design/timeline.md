@@ -310,6 +310,17 @@ edited it is not tracked (no `updatedBy`, out of F-09).
   timeline, else Home (today: always Home). Edit from a toast still returns Home.
 - A damaged record never reaches a form (`editBlock`), as now.
 
+### 5.8 Overlapping sleeps [F-11, #93]
+
+`overlappingSleepIds(rows, nowMs): Set<string>` in the timeline view model
+returns the ids of non-deleted sleep entries that overlap another one.
+Intervals are [start, end); a running sleep ends at now; a.start < b.end and
+b.start < a.end; touching ends do not overlap; nap vs night is irrelevant.
+`buildTimelineVm` sets `overlapsSleep` on each row (from all the day's entries,
+before the filter). A flagged sleep row shows the text "Overlaps another sleep"
+(textContent only, theme text colour, not colour alone). Display only: no data
+changes, night totals untouched. Cost is O(n log n) plus pairs on a day's sleeps.
+
 ## 6. View model (pure) [F-11, D-11, F-09]
 
 ```ts
@@ -407,6 +418,8 @@ Unit (Vitest) unless marked **P** (Playwright, mobile viewport). Names start wit
 | F-11.27 **P** | damaged record with comment `<img src=x onerror=…>` shows the literal text in a `<bdi>`, no `img` element; Delete removes the row; the toast has no Undo button |
 | F-11.29 | damaged Delete and damaged Stop toasts carry no Undo (offerUndo not called) |
 | F-11.30 | 25 damaged records: 20 listed, `moreDamaged` true, "and more" text; after deleting 20 the rest show |
+| F-11.32 to .39 | `overlappingSleepIds` and `rowVm.overlapsSleep`: overlap, touching, chains, running, deleted, non-sleep, nap vs night, DST pair |
+| F-11.40 **P** | two overlapping sleeps both show "Overlaps another sleep"; a separate sleep does not |
 | F-11.28 **P** | damaged running sleep → Stop offered when stoppable; after Stop the row is a normal sleep |
 
 ### D-11 home-zone days (continues D-11.6)

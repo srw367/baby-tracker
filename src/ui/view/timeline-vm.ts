@@ -38,6 +38,7 @@ export interface RowVm {
   details: Part[];
   comment: string | null;
   running: boolean;
+  overlapsSleep: boolean;
 }
 export interface DamagedRowVm {
   key: string;
@@ -251,6 +252,7 @@ export function rowVm(e: Entry, c: RowCtx): RowVm {
     details,
     comment: e.comment === '' ? null : e.comment,
     running,
+    overlapsSleep: false,
   };
   if (titleUser !== undefined) row.titleUser = titleUser;
   return row;
@@ -308,6 +310,27 @@ export function damagedRowVm(d: DamagedRecord, homeZone: IanaZone, now: UtcMs, d
 const byOrder = (a: Entry, b: Entry): number =>
   a.start - b.start || a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** Ids of non-deleted sleeps that overlap another one: [start, end), a running sleep ends at now (design 5.8). */
+export function overlappingSleepIds(rows: readonly Entry[], nowMs: UtcMs): Set<Uuid> {
+  const out = new Set<Uuid>();
+  const sl: Array<{ id: Uuid; s: number; e: number }> = [];
+  for (const r of rows) {
+    if (r.kind !== 'sleep' || r.deleted === 1) continue;
+    sl.push({ id: r.id, s: r.start, e: r.running === 1 || r.end === null ? nowMs : r.end });
+  }
+  sl.sort((a, b) => a.s - b.s);
+  for (let i = 0; i < sl.length; i++) {
+    const a = sl[i] as { id: Uuid; s: number; e: number };
+    for (let j = i + 1; j < sl.length; j++) {
+      const b = sl[j] as { id: Uuid; s: number; e: number };
+      if (b.s >= a.e) break; // sorted by start: nothing later can overlap a
+      out.add(a.id);
+      out.add(b.id);
+    }
+  }
+  return out;
+}
+
 export function buildTimelineVm(i: TimelineInput): TimelineVm {
   const today = dayKeyOf(i.now, i.homeZone);
   const damaged: DamagedRowVm[] = i.data.damaged.map((d) => damagedRowVm(d, i.homeZone, i.now, i.deviceZone ?? i.homeZone));
@@ -320,9 +343,16 @@ export function buildTimelineVm(i: TimelineInput): TimelineVm {
   } catch {
     entries = [...i.data.entries];
   }
+  let overlaps = new Set<Uuid>();
+  try {
+    overlaps = overlappingSleepIds(entries, i.now);
+  } catch {
+    // display only: a record it cannot read just gets no flag
+  }
   for (const e of entries) {
     try {
       const row = rowVm(e, c);
+      row.overlapsSleep = overlaps.has(e.id);
       if (i.filter === 'all' || row.group === i.filter) rows.push(row);
     } catch {
       // A record the row builder cannot read is a damaged row with no texts (never dropped, D-05).
