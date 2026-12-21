@@ -351,10 +351,10 @@ test.describe('N-01.18 toasts sit above the nav', () => {
 test.describe('N-01.20 spacing tokens applied', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('N-01.20 Home: header top padding 8 px; the cards are 8 px apart; quick-log buttons stay at least 72 px', async ({ page, context, baseURL }) => {
+  test('N-01.20 Home: top padding 8 px; the cards are 8 px apart; quick-log buttons stay at least 72 px', async ({ page, context, baseURL }) => {
     await fixClock(context);
     await open(page, baseURL);
-    expect(await page.locator('.app-header').evaluate((e) => getComputedStyle(e).paddingTop)).toBe('8px');
+    expect(await main(page).evaluate((e) => getComputedStyle(e).paddingTop)).toBe('8px');
     const strip = page.getByRole('region', { name: 'Right now' });
     const cards = [strip, main(page).locator('section.night-card'), page.getByRole('region', { name: 'Feeds' }), page.getByRole('region', { name: 'Diapers' })];
     for (let i = 0; i + 1 < cards.length; i++) {
@@ -440,7 +440,7 @@ test.describe('S-13.14 to S-13.16 Home has no date line', () => {
     const first = main(page).locator(':scope > *').first();
     await expect(first).toHaveAttribute('aria-label', 'Right now');
     for (const t of ['Awake', 'Last feed', 'Last diaper']) await expect(first).toContainText(t);
-    const hb = await boxOf(page.locator('header.app-header'), 'header');
+    const hb = { y: 0, height: 0 }; // no app header (#103): measure from the top of the page
     const fb = await boxOf(first, 'strip');
     expect(fb.y - (hb.y + hb.height), 'strip top under the header bottom').toBeLessThanOrEqual(16);
     expect(fb.y - (hb.y + hb.height)).toBeGreaterThanOrEqual(0);
@@ -458,7 +458,7 @@ test.describe('S-13.14 to S-13.16 Home has no date line', () => {
     const first = main(page).locator(':scope > *').first();
     await expect(first).toHaveAttribute('aria-label', 'Running timers');
     await expectBefore(first, 'timers', page.getByRole('region', { name: 'Right now' }), 'strip');
-    const hb = await boxOf(page.locator('header.app-header'), 'header');
+    const hb = { y: 0, height: 0 }; // no app header (#103): measure from the top of the page
     const fb = await boxOf(first, 'timers');
     expect(fb.y - (hb.y + hb.height), 'timers top under the header bottom').toBeLessThanOrEqual(16);
   });
