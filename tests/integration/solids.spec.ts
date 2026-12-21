@@ -221,10 +221,11 @@ test('F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; t
 
 // F-18.35 (#72): the recent-food chips show at most 8 foods AND at most 2 rows; chips that would wrap to a 3rd row are hidden (oldest first).
 const LONG_FOODS = Array.from({ length: 8 }, (_, i) => `Roasted butternut squash mash ${i + 1}`); // index 0 = newest
-async function seedLongFoods(page: Page, baseURL: string | undefined) {
+const MEDIUM_FOODS = Array.from({ length: 8 }, (_, i) => `Pear puree mix ${i + 1}`); // about 15 characters; index 0 = newest
+async function seedLongFoods(page: Page, baseURL: string | undefined, foods: string[] = LONG_FOODS) {
   await open(page, baseURL);
-  for (let i = 0; i < LONG_FOODS.length; i++) {
-    await seedSolidsRaw(page, `aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb0${i}`, { food: LONG_FOODS[i], liking: 3, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: null }, { start: T - (i + 1) * HOUR, createdAt: T - (i + 1) * HOUR, updatedAt: T - (i + 1) * HOUR, localSeq: i + 1 });
+  for (let i = 0; i < foods.length; i++) {
+    await seedSolidsRaw(page, `aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb0${i}`, { food: foods[i], liking: 3, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: null }, { start: T - (i + 1) * HOUR, createdAt: T - (i + 1) * HOUR, updatedAt: T - (i + 1) * HOUR, localSeq: i + 1 });
   }
   await goTo(page, '#/log/solids');
   await expect(group(page, /recent foods/i)).toBeVisible();
@@ -250,19 +251,19 @@ test('F-18.35 recent-food chips stop at 2 rows: long food names that would wrap 
 
 test('F-18.35 the chip rows are re-measured on resize: a narrower viewport shows fewer chips, a wider one more, never more than 8 or 2 rows', async ({ page, context, baseURL }) => {
   await fixClock(context);
-  await seedLongFoods(page, baseURL);
+  await seedLongFoods(page, baseURL, MEDIUM_FOODS);
   const base = await chipRows(page);
   await page.setViewportSize({ width: 320, height: 700 });
   await expect.poll(async () => (await chipRows(page)).texts.length).toBeLessThan(base.texts.length);
   const narrow = await chipRows(page);
   expect(narrow.rows).toBeLessThanOrEqual(2);
-  expect(narrow.texts).toEqual(LONG_FOODS.slice(0, narrow.texts.length));
+  expect(narrow.texts).toEqual(MEDIUM_FOODS.slice(0, narrow.texts.length));
   await page.setViewportSize({ width: 900, height: 700 });
   await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(base.texts.length);
   const wide = await chipRows(page);
   expect(wide.rows).toBeLessThanOrEqual(2);
   expect(wide.texts.length).toBeLessThanOrEqual(8);
-  expect(wide.texts).toEqual(LONG_FOODS.slice(0, wide.texts.length));
+  expect(wide.texts).toEqual(MEDIUM_FOODS.slice(0, wide.texts.length));
 });
 
 test('F-18.27 "-15 min" stores start = now - 15 min; "Now" stores the current time', async ({ page, context, baseURL }) => {
