@@ -109,6 +109,7 @@ export const logFeedPast: Screen = (root, ctx) => {
       let saved = false;
       void (async () => {
         try {
+          if (fields.blockOnInvalid()) return;
           const state = fields.state();
           const issues = [...checkCommon(state, ctx.now()), ...checkPastFeed(toRows(rows), state, ctx.now())];
           showRowIssues(issues);

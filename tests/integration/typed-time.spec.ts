@@ -202,3 +202,33 @@ test('F-06.36 a typed 7 after an invalid entry resolves on the current day (7:00
   await expect(toast(page)).toContainText(/logged/);
   expect((await ofKind(page, 'diaper'))[0]!.start).toBe(Date.parse('2027-01-16T00:00:00Z')); // 7:00 PM EST 15 Jan
 });
+
+test('F-06.37 Edit of a stopped sleep: typing "9:" in End, blur, Save stores nothing, shows the error and focuses the box', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  const ID = '66666666-6666-4666-8666-666666666666';
+  const start = Date.parse('2027-01-16T01:00:00Z');
+  const end = Date.parse('2027-01-16T02:45:00Z');
+  await seedSleep(page, { id: ID, start, end, type: 'nap' });
+  await goTo(page, `#/log/sleep/${ID}`);
+  await typeKeys(page, 'End', '9:');
+  await typedBox(page, 'End').blur();
+  await saveBtn(page).click();
+  await expect(group(page, 'End')).toContainText('Type a time like 7:45');
+  await expect(typedBox(page, 'End')).toBeFocused();
+  await expect(page.getByText('Edit sleep')).toBeVisible();
+  expect(await ofKind(page, 'sleep')).toMatchObject([{ start, end }]);
+});
+
+test('F-06.38 Past sleep form: unreadable text in Start refuses Save, nothing is stored, the error shows', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/sleep');
+  await btn(page, /^Past sleep/).click();
+  await typeKeys(page, 'Start', '7:60');
+  await typedBox(page, 'Start').blur();
+  await btn(page, 'Nap').click();
+  await saveBtn(page).click();
+  await expect(group(page, 'Start')).toContainText('Type a time like 7:45');
+  await expect(typedBox(page, 'Start')).toBeFocused();
+  expect(await ofKind(page, 'sleep')).toHaveLength(0);
+});

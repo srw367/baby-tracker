@@ -152,6 +152,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const REFUSED = Symbol('refused');
     stopBtn.addEventListener('click', () => {
       if (busy) return;
+      if (ended.focusInvalid()) return; // unreadable Ended text: nothing is stopped
       busy = true;
       stopBtn.disabled = true;
       switchBtn.disabled = true; // a Switch queued behind the Stop would hit a stopped entry (#40 item 4)

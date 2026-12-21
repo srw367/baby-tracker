@@ -82,6 +82,7 @@ export const logBottle: Screen = (root, ctx) => {
       let saved = false;
       void (async () => {
         try {
+          if (fields.blockOnInvalid()) return;
           const state = fields.state();
           const issues = [...checkBottle({ milk, amountText: amount.value() }, vol.unit), ...checkCommon(state, ctx.now())];
           showBottleIssues(issues);

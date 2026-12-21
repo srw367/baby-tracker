@@ -45,6 +45,7 @@ export const logDiaper: Screen = (root, ctx) => {
       frame.showError('');
       let saved = false;
       try {
+        if (fields.blockOnInvalid()) return;
         const state = fields.state();
         const issues = checkCommon(state, ctx.now());
         if (issues.length > 0) {

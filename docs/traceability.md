@@ -2380,3 +2380,5 @@ Both WebKit checks failed on the original styling after confirming the expected
 | F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.35 a new entry: Today with the AM/PM default, typed key by key: 9:30 -> 9:30 PM today; 1130 -> 11:30 AM today | passing |
 | F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.36 a typed 7 after an invalid entry resolves on the current day (7:00 PM today), not years ahead | passing |
 | F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.11 a stopped breast feed opens the edit form with its segments read only (now counts exactly the Start and End typed boxes) | passing |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.37 Edit of a stopped sleep: typing "9:" in End, blur, Save stores nothing, shows the error and focuses the box | passing |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.38 Past sleep form: unreadable text in Start refuses Save, nothing is stored, the error shows | passing |

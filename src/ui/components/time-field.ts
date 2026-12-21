@@ -11,6 +11,8 @@ export interface TimeField {
   choice(): TimeChoice;
   /** True while the typed text is not a time (the form must not save). */
   invalid(): boolean;
+  /** When the typed text is unreadable: shows its error, focuses the box and returns true (the form must not save). */
+  focusInvalid(): boolean;
   showError(message: string): void;
   dispose(): void;
 }
@@ -223,6 +225,12 @@ export function createTimeField(
     el,
     choice: () => choice,
     invalid: () => invalid,
+    focusInvalid() {
+      if (!invalid) return false;
+      showErr();
+      typed.focus();
+      return true;
+    },
     showError(message) {
       plainError = message;
       showErr();

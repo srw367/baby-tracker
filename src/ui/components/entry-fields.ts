@@ -17,6 +17,8 @@ export interface EntryFields {
   optionalEl: HTMLElement;
   initial: FormState;
   state(): FormState;
+  /** True (error shown, box focused) while the time box holds unreadable text: the form must not save. */
+  blockOnInvalid(): boolean;
   isDirty(): boolean;
   /** Shows `next` as the location choice without calling onChange (a running screen after a failed write). */
   setLocation(next: FormState['location']): void;
@@ -67,8 +69,8 @@ export function createEntryFields(
     timeEl: time?.el,
     optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el),
     initial,
-    // Unreadable typed text must stop the save: the form sees a time in the future (never sent to onChange).
-    state: () => (time?.invalid() ? { ...state, time: { mode: 'at', at: ctx.now() + 24 * 3_600_000, via: 'typed' } as const } : state),
+    state: () => state,
+    blockOnInvalid: () => time?.focusInvalid() ?? false,
     isDirty: () => isDirty(state, initial),
     setLocation(next) {
       state = { ...state, location: next };

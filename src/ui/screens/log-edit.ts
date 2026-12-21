@@ -58,6 +58,8 @@ interface Part {
   endEl?: HTMLElement;
   endChanged?(): UtcMs | undefined;
   checkEnd?(start: UtcMs): Issue[];
+  /** True (error shown, box focused) while the End box holds unreadable text. */
+  blocked?(): boolean;
   dispose?(): void;
 }
 
@@ -171,6 +173,7 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
     ? {
         endEl: endField.el,
         endChanged,
+        blocked: () => endField.focusInvalid(),
         checkEnd(start: UtcMs): Issue[] {
           const at = endChanged();
           const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
@@ -328,6 +331,7 @@ export const logEdit: Screen = (root, ctx, route) => {
     let busy = false;
     saveBtn.addEventListener('click', () => {
       if (busy) return;
+      if (fields.blockOnInvalid() || part.blocked?.()) return;
       busy = true;
       saveBtn.disabled = true;
       frame.showError('');
