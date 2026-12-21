@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { ConflictError, NotFoundError, ValidationError } from '../../../src/repo/errors';
 import type { UndoToken } from '../../../src/repo/entries';
 import { offerUndo } from '../../../src/ui/undo';
-import { CONFIRM_DELETE, undoFailureText } from '../../../src/ui/view/undo-vm';
+import { CONFIRM_DELETE, UNDO_BATCH_CHANGED_TEXT, undoFailureText } from '../../../src/ui/view/undo-vm';
 
 type Toast = { parts: Array<string | { user: string }>; undo?: unknown };
 const textOf = (t: Toast): string => t.parts.map((p) => (typeof p === 'string' ? p : p.user)).join('');
@@ -37,6 +37,14 @@ describe('N-09.20 undoFailureText', () => {
     expect(undoFailureText(conflict('undo-stale'))).toBe('Something else was saved since, so Undo was not applied.');
     expect(undoFailureText(conflict('undo-changed'))).toBe('This entry was changed since, so Undo was not applied.');
     expect(undoFailureText(conflict('timer-running', 'A sleep timer is already running'))).toBe('Another sleep timer is running, so Undo was not applied.');
+  });
+
+  test('F-22.64 a batch undo-changed gives UNDO_BATCH_CHANGED_TEXT; without batch it keeps the single-entry text', () => {
+    expect(UNDO_BATCH_CHANGED_TEXT).toBe('One of these entries was changed since, so Undo was not applied.');
+    expect(undoFailureText(conflict('undo-changed'), { batch: true })).toBe(UNDO_BATCH_CHANGED_TEXT);
+    expect(undoFailureText(conflict('undo-changed'), { batch: false })).toBe('This entry was changed since, so Undo was not applied.');
+    expect(undoFailureText(conflict('undo-stale'), { batch: true })).toBe('Something else was saved since, so Undo was not applied.');
+    expect(undoFailureText(new Error('boom'), { batch: true })).toBe("Undo didn't work. Try again.");
   });
 
   test('N-09.20 timer-running for a feed names the feed timer', () => {

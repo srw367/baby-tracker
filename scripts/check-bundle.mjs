@@ -11,8 +11,8 @@ const ALLOWED_AFTER_SCHEME =
 // Decision 50: exact-match allow-list of documentation links inside library code.
 const ALLOWLIST_FILE = join(dirname(fileURLToPath(import.meta.url)), 'bundle-allowlist.json');
 const defaultAllowlist = () => JSON.parse(readFileSync(ALLOWLIST_FILE, 'utf8'));
-// Decision 55 / N-04.13: gzip budget for the precached JS + CSS.
-export const BUDGET_BYTES = 100_000;
+// Decision 55, raised by decision 267 / N-04.13: gzip budget for the precached JS + CSS.
+export const BUDGET_BYTES = 125_000;
 const FETCH_CALL = /\bfetch\s*\(/;
 
 export function findExternalUrls(text, allowlist = defaultAllowlist()) {
@@ -67,7 +67,7 @@ function main() {
   }
   console.log(`check-bundle: precached JS + CSS = ${(gz / 1000).toFixed(1)} kB gzip (budget ${BUDGET_BYTES / 1000} kB)`);
   if (gz > BUDGET_BYTES) {
-    console.error(`Over the ${BUDGET_BYTES / 1000} kB gzip budget (N-04, decision 55)`);
+    console.error(`Over the ${BUDGET_BYTES / 1000} kB gzip budget (N-04, decisions 55, 267)`);
     bad++;
   }
   if (bad) process.exit(1);

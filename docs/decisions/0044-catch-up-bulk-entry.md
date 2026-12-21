@@ -55,7 +55,7 @@ Design: docs/design/catch-up.md. Four real choices came up.
 
 Also chosen without a close alternative: one `createBatch` call in one Dexie rw
 transaction (N separate `create` calls cannot be all-or-nothing); a compact row time
-box with an optional `a`/`p` suffix instead of a full TimeField per row; an end time
+box with an AM/PM toggle (option E2) instead of a full TimeField per row; an end time
 is the first matching wall time after the start (overnight sleep without extra
 taps); night rows show the optional 1–5 rating (F-15 "prompted for night"); no
 comment, location or time-to-put-down on rows; the draft is not persisted.

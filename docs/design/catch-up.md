@@ -121,7 +121,7 @@ matters (§4.2).
 | failed | "Couldn't save. Your entries are still here; try again." (`role="alert"`), shown only after the re-read found none of the batch | editing |
 | discard | dirty + Cancel or in-app leave: "Discard these entries?" [Discard] [Keep editing] | Home / stay |
 
-Dirty = at least one row exists. N in "Save all (N)" is the number of **entries** that
+Dirty = the parent has typed or chosen something on at least one row (decision 266); an added but untouched row is not dirty. N in "Save all (N)" is the number of **entries** that
 will be saved: a joined breast feed counts once (the rail shows why).
 
 ## 4. Time handling [F-06, D-10, D-11]

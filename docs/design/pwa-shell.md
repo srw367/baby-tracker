@@ -180,7 +180,7 @@ repo/*` brings in the repositories, so Dexie's code is in the entry chunk.
   `apache.org/licenses/`), those two would also be reported; they need the same
   treatment and the PM should record it under decision 50.
 - Size budget (new, to guard N-04): `check-bundle` also prints the gzip size
-  of the precached JS + CSS and fails above **100 kB gzip** in Phase 1. Dexie 4
+  of the precached JS + CSS and fails above **125 kB gzip** (100 kB by decision 55, raised by decision 267). Dexie 4
   is roughly a third of that.
 
 ---
@@ -489,7 +489,7 @@ any throw or unhandledrejection during 1–6 → classifyBootError → error scr
 | Step | Target |
 | --- | --- |
 | Worker start + `index.html` + CSS/JS from cache, first paint | ≤ 400 ms |
-| Parse and run JS (≤ 100 kB gzip budget, §4.3) | ≤ 150 ms |
+| Parse and run JS (≤ 125 kB gzip budget, §4.3) | ≤ 150 ms |
 | `openDb` (open, upgrade check, seed check) | ≤ 250 ms |
 | First reads + first render | ≤ 200 ms |
 | **Usable** | **≤ 1.0 s** (1.0 s margin) |
@@ -602,7 +602,7 @@ test, vv-plan).
 | N-04.10 | P | `performance.mark('bt:usable')` is ≤ 1,000 ms after navigation start, online and offline (CI regression guard, 3 runs each) |
 | N-04.11 | P | First visit: the worker's first activation does not reload the page (`controllerchange` without a prior controller) |
 | N-04.12 | P | With IndexedDB unavailable (init script deletes `indexedDB`) the error screen shows kind `no-indexeddb` and a "Try again" button; no data, no stack trace |
-| N-04.13 | — | `check-bundle` fails when precached JS + CSS exceed 100 kB gzip (script unit test, like the existing check-bundle tests) |
+| N-04.13 | — | `check-bundle` fails when precached JS + CSS exceed 125 kB gzip (script unit test, like the existing check-bundle tests) |
 | N-04.14 | M | Cold open on the iPhone < 2 s, online and offline, 5 runs each (vv-plan N-04) |
 
 ### Updates (ADR 0014) — F-04, D-07, N-07, N-09
@@ -698,4 +698,4 @@ No requirement changes.
   from this account during Phase 1 (recommended; Phase 2 moves to the Pi), or
   move this repo to a separate account. No requirement change, but it is a
   condition on ADR 0001. Confirm.
-- Q4. A 100 kB gzip size budget for JS + CSS in Phase 1 (§4.3). Acceptable?
+- Q4. A 125 kB gzip size budget (decisions 55, 267) for JS + CSS in Phase 1 (§4.3). Acceptable?

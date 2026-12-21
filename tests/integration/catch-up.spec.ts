@@ -1,5 +1,5 @@
 import { test, expect, devices, type Locator, type Page } from '@playwright/test';
-import { HOUR, ID_SLEEP, NY, T, allEntries, entryOf, fixClock, goTo, main, ofKind, open, seedDiaper, seedSleep, segsOf, toast, undoBtn } from './support';
+import { HOUR, ID_SLEEP, NY, T, allEntries, darkScan, entryOf, fixClock, goTo, main, ofKind, open, seedDiaper, seedSleep, segsOf, toast, undoBtn } from './support';
 
 // #87 part B / F-22 catch-up screen (docs/design/catch-up.md 10.4, ADR 0044): F-22.40 to F-22.49 and F-22.61.
 // iPhone, WebKit, fixed clock, synthetic data only. Clock: T = 2027-01-16T03:00Z = 10:00 PM EST on Fri 15 Jan 2027. Yesterday = 14 Jan.
@@ -154,6 +154,8 @@ test('F-22.43 block: a box with 7:6x stops the save with the time message; fixin
   await chip(rows(page).nth(1), 'Wet').click();
   await saveAll(page).click();
   await expect(main(page)).toContainText('Type a time like 7:45');
+  await expect(main(page)).toContainText('Choose wet, dirty or both.'); // both row messages after the same single tap
+  await expect(rows(page).first().locator(':focus')).toHaveCount(1); // focus goes to the first row with a problem (row 0, no type)
   expect(await ofKind(page, 'diaper')).toHaveLength(0);
   await expect(page).toHaveURL(/#\/catch-up$/);
   await typeTime(boxes(rows(page).nth(1)).first(), '745');
@@ -298,4 +300,24 @@ test('F-22.61 time box: numeric keypad; typing 1230 then tapping the toggle flip
   await expect(main(page)).toContainText("That's a long time");
   await expect(saveAll(page)).toHaveText('Save anyway (1)');
   expect(await ofKind(page, 'sleep')).toHaveLength(0);
+});
+
+test('F-22.62 an added but untouched row leaves the screen with no discard question (decision 266)', async ({ page, context, baseURL }) => {
+  await openCatchUp(page, context, baseURL);
+  await add(page, 'Diaper');
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Discard these entries?')).toBeHidden();
+  await expect(page).not.toHaveURL(/#\/catch-up/);
+  expect((await allEntries(page)).length).toBe(0);
+});
+
+test.describe('F-22.63 dark mode scan (N-02.3 luminance checks) of the catch-up screen', () => {
+  test.use({ colorScheme: 'dark' });
+  test('F-22.63 the catch-up screen with rows passes the dark luminance checks', async ({ page, context, baseURL }) => {
+    await openCatchUp(page, context, baseURL);
+    await diaperRow(page, 0, '600');
+    await add(page, 'Sleep');
+    await darkScan(page);
+  });
 });

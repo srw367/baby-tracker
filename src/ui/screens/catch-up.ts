@@ -417,7 +417,13 @@ export const catchUp: Screen = (root, ctx) => {
       yesterdayBtn.disabled = v;
       refreshAll();
     };
+    // Focus is applied once the busy state ends: boxes and controls are disabled while busy, and a disabled
+    // element cannot take focus.
+    let pendingFocus: (() => void) | null = null;
     const focusFirstProblem = (issues: readonly RowIssue[]) => {
+      pendingFocus = () => focusNow(issues);
+    };
+    const focusNow = (issues: readonly RowIssue[]) => {
       for (const row of draft.rows) {
         const own = issues.filter((i) => i.key === row.key);
         const box = views.get(row.key)!;
@@ -503,7 +509,12 @@ export const catchUp: Screen = (root, ctx) => {
         } catch {
           frame.showError(FAILED);
         } finally {
-          if (!disposed) setBusy(false);
+          if (!disposed) {
+            setBusy(false);
+            const f = pendingFocus;
+            pendingFocus = null;
+            f?.();
+          }
         }
       })();
     });

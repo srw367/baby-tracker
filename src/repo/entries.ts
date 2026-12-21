@@ -363,6 +363,56 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     });
   }
 
+  /**
+   * The one entry builder shared by create and createBatch. `report` throws in create (first problem) and
+   * collects in createBatch (all problems, per row). Batch rows need an explicit start (no default now), a
+   * sleep end, and take every zone from the batch zone `z`, ignoring any caller-supplied zone (F-22 design 6.1).
+   */
+  function buildEntry(
+    input: NewEntryInput & Rec,
+    o: { t: UtcMs; z: IanaZone; location: unknown; id?: Uuid; batch: boolean; report: (field: string, code: string) => void },
+  ): Rec {
+    const { t, z, report } = o;
+    const entry: Rec = {
+      ...fresh(t, input.kind, o.location, input.comment, o.id),
+      details: cleanDetails(input.kind, prepareDetails(input.kind, structuredClone(input.details))),
+      running: 0,
+    };
+    if (input.kind === 'feed' && isBreastDetails(input.details)) {
+      // A past breast feed: times come from the segments, so start/end are not accepted.
+      let bad = false;
+      const no = (field: string, code: string) => {
+        bad = true;
+        report(field, code);
+      };
+      if (input.start !== undefined) no('start', 'derived-from-segments');
+      if (input.end !== undefined) no('end', 'derived-from-segments');
+      const given = (input.details as { segments?: unknown }).segments;
+      if (o.batch && Array.isArray(given) && given.some((x) => !isRec(x) || x.end === null || x.end === undefined)) no('end', 'required');
+      if (!bad) {
+        const base = o.batch && Array.isArray(given) ? given.map((x) => (isRec(x) ? { ...x, startZone: undefined, endZone: undefined } : x)) : given;
+        const segments = completeSegments(base, () => z);
+        entry.details = { method: 'breast', segments };
+        entry.start = t;
+        entry.startZone = z;
+        entry.end = null;
+        entry.endZone = null;
+        mirrorSegments(entry, segments);
+      }
+    } else {
+      if (o.batch) {
+        if (input.start === undefined) report('start', 'required');
+        if (input.kind === 'sleep' && (input.end === undefined || input.end === null)) report('end', 'required');
+      }
+      const end = input.end === undefined ? null : input.end;
+      entry.start = input.start === undefined ? (o.batch ? input.start : t) : input.start;
+      entry.startZone = z;
+      entry.end = end;
+      entry.endZone = end === null ? null : z;
+    }
+    return entry;
+  }
+
   return {
     async create(input, guard) {
       const t = deps.now();
@@ -371,30 +421,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         if (!isRec(input)) fail('entry', 'not-object');
         const location =
           input.location !== undefined ? normalizeLocation(input.location) : await defaultLocation();
-        const entry: Rec = {
-          ...fresh(t, input.kind, location, input.comment),
-          details: cleanDetails(input.kind, prepareDetails(input.kind, structuredClone(input.details))),
-          running: 0,
-        };
-
-        if (input.kind === 'feed' && isBreastDetails(input.details)) {
-          // A past breast feed: times come from the segments, so start/end are not accepted.
-          if (input.start !== undefined) fail('start', 'derived-from-segments');
-          if (input.end !== undefined) fail('end', 'derived-from-segments');
-          const segments = completeSegments(input.details.segments, () => z);
-          entry.details = { method: 'breast', segments };
-          entry.start = t;
-          entry.startZone = z;
-          entry.end = null;
-          entry.endZone = null;
-          mirrorSegments(entry, segments);
-        } else {
-          const end = input.end === undefined ? null : input.end;
-          entry.start = input.start === undefined ? t : input.start;
-          entry.startZone = z;
-          entry.end = end;
-          entry.endZone = end === null ? null : z;
-        }
+        const entry = buildEntry(input, { t, z, location, batch: false, report: fail }) as Rec;
 
         const next = entry as unknown as Entry;
         checkValid(next, t);
@@ -775,34 +802,15 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           if (!isRec(raw)) return void issues.push({ field: pre, code: 'not-object' });
           if (!BATCH_KINDS.includes(input.kind)) return void issues.push({ field: `${pre}.kind`, code: 'not-in-batch' });
           const found: Issue[] = [];
-          const entry: Rec = {
-            ...fresh(t, input.kind, input.location !== undefined ? normalizeLocation(input.location) : location, input.comment, ids[i]),
-            details: cleanDetails(input.kind, structuredClone(input.details)),
-            running: 0,
-          };
-          if (input.kind === 'feed' && isBreastDetails(input.details)) {
-            if (input.start !== undefined) found.push({ field: 'start', code: 'derived-from-segments' });
-            if (input.end !== undefined) found.push({ field: 'end', code: 'derived-from-segments' });
-            const raw = (input.details as { segments?: unknown }).segments;
-            if (Array.isArray(raw) && raw.some((x) => !isRec(x) || x.end === null || x.end === undefined)) found.push({ field: 'end', code: 'required' });
-            if (found.length === 0) {
-              const segments = completeSegments(raw, () => z);
-              entry.details = { method: 'breast', segments };
-              entry.start = t;
-              entry.startZone = z;
-              entry.end = null;
-              entry.endZone = null;
-              mirrorSegments(entry, segments);
-            }
-          } else {
-            if (input.start === undefined) found.push({ field: 'start', code: 'required' });
-            if (input.kind === 'sleep' && (input.end === undefined || input.end === null)) found.push({ field: 'end', code: 'required' });
-            const end = input.end === undefined ? null : input.end;
-            entry.start = input.start;
-            entry.startZone = z;
-            entry.end = end;
-            entry.endZone = end === null ? null : z;
-          }
+          const location_ = input.location !== undefined ? normalizeLocation(input.location) : location;
+          const entry = buildEntry(input, {
+            t,
+            z,
+            location: location_,
+            id: ids[i],
+            batch: true,
+            report: (field, code) => void found.push({ field, code }),
+          }) as Rec;
           if (found.length === 0) found.push(...validateEntry(entry as unknown as Entry, { now: t, mode: 'user' }));
           issues.push(...found.map((x) => ({ field: x.field === '' ? pre : `${pre}.${x.field}`, code: x.code })));
           built.push(entry as unknown as Entry);

@@ -111,6 +111,22 @@ describe('F-22.20 createBatch stores every entry as an ordinary create', () => {
     h.db.close();
   });
 
+  test('F-22.65 breast segment zones are the batch zone; a caller-supplied zone is ignored (design 6.1 rule 1)', async () => {
+    const h = await openHarness({ now: NOW, zone: NY });
+    const input = breastIn();
+    const segs = (input.details as { segments: Array<Record<string, unknown>> }).segments;
+    for (const sg of segs) {
+      sg.startZone = CHI;
+      sg.endZone = 'Asia/Tokyo';
+    }
+    await batch(h, [input]);
+    const rec = (await rawEntries(h))[0]!;
+    const saved = (rec.details as { segments: Array<{ startZone: string; endZone: string }> }).segments;
+    expect(saved.map((x) => [x.startZone, x.endZone])).toEqual([[NY, NY], [NY, NY]]);
+    expect(rec.startZone).toBe(NY);
+    h.db.close();
+  });
+
   test('F-22.20 ids passed in opts.ids are the stored ids, in order; newBatchIds mints UUIDv4 ids with deps.uuid()', async () => {
     const h = await openHarness({ now: NOW });
     const ids = repo(h).newBatchIds(3);

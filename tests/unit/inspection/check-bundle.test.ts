@@ -172,11 +172,11 @@ describe('P-09.S5 protocol-relative splits', () => {
   });
 });
 
-// ---- Decision 55 / N-04.13: 100 kB gzip budget on precached JS + CSS ----
+// ---- Decisions 55, 267 / N-04.13: 125 kB gzip budget on precached JS + CSS ----
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
-describe('N-04.13 bundle size budget (100 kB gzip, decision 55)', () => {
+describe('N-04.13 bundle size budget (125 kB gzip, decisions 55 and 267)', () => {
   function runFiles(files: Record<string, string>) {
     const dir = mkdtempSync(join(tmpdir(), 'bundle-'));
     try {
@@ -193,21 +193,21 @@ describe('N-04.13 bundle size budget (100 kB gzip, decision 55)', () => {
   const gz = (s: string) => gzipSync(s).length;
 
   it('N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~130 kB over)', () => {
-    expect(gz(blob(80_000))).toBeLessThan(100_000);
-    expect(gz(blob(140_000))).toBeGreaterThan(100_000);
+    expect(gz(blob(80_000))).toBeLessThan(125_000);
+    expect(gz(blob(140_000))).toBeGreaterThan(125_000);
   });
   it('N-04.13 passes below the budget and prints the gzip size', () => {
     const r = runFiles({ 'app.js': blob(80_000) });
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/gzip/i);
   });
-  it('N-04.13 fails above 100 kB gzip of JS', () => {
+  it('N-04.13 fails above 125 kB gzip of JS', () => {
     const r = runFiles({ 'app.js': blob(140_000) });
     expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/budget|100/i);
+    expect(r.stderr).toMatch(/budget|125/i);
   });
-  it('N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under', () => {
-    const r = runFiles({ 'app.js': blob(60_000), 'app.css': blob(60_000) });
+  it('N-04.13 JS and CSS are summed: 70 kB + 70 kB gzip-ish fails although each is under', () => {
+    const r = runFiles({ 'app.js': blob(70_000), 'app.css': blob(70_000) });
     expect(r.status).toBe(1);
   });
   it('N-04.13 source maps and other non-precached files do not count', () => {
