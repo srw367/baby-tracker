@@ -428,8 +428,9 @@ See §3.4.
     again." (`role="alert"`), re-enable. The form keeps its state.
 - **Back / Cancel**: a clean form leaves at once. A dirty form shows an inline
   confirm bar: "Discard this entry?" [Discard] [Keep editing].
-- The nav bar is hidden on `log` routes (wireframe: bottom nav on main screens
-  only), so Back/Cancel are the only in-app exits.
+- ~~The nav bar is hidden on `log` routes~~ **Amended by #68 (ADR 0045):** the
+  fixed bottom nav is shown on every route, `log` included. Back/Cancel remain
+  exits; a nav tap from a dirty form goes through the form guard (§4.7).
 
 ### 4.5 Client checks before the write
 

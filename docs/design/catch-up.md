@@ -13,7 +13,7 @@ F-13, F-15, F-16, F-17, F-19, D-03, D-05, D-10, D-11, N-01, N-07, N-09, P-01, P-
 
 | # | Decision | Trace |
 | --- | --- | --- |
-| 1 | New route `#/catch-up`, opened from a new **More** (⋯) menu on Home. Nav bar hidden, form guard on, like `log` routes. | F-22, N-01 |
+| 1 | New route `#/catch-up`, opened from a new **More** (⋯) menu on Home. Form guard on, like `log` routes. (#68, ADR 0045: the nav bar is now shown here too, fixed at the bottom; "Save all" scrolls above it.) | F-22, N-01 |
 | 2 | One Day choice for the whole screen: **Today** / **Yesterday** (default Today). The day is a calendar day **in the phone's zone**, the same as ADR 0043's day chips. | F-22, F-06, D-10 |
 | 3 | Row kinds in round 1: diaper, bottle, sleep, breast side. No solids, medicine or temperature chip. The row model and the repository list of allowed kinds are the only places to extend. | F-22 (PO scope 258) |
 | 4 | Each row has a compact time box on the **number pad** (digits, ADR 0043 parsing) plus a per-row **AM/PM toggle**. Sleep and breast rows have Start "to" End, each with its own toggle. While an end toggle is untouched, the end is the **first matching wall time after the start**, so an overnight sleep needs no extra tap; once tapped, the toggle is explicit. | F-22, F-06, F-02, N-01 |
@@ -563,7 +563,7 @@ Unit tests (Vitest, `TZ=UTC` and `TZ=Asia/Kolkata` per data-model §3.1 rule 9) 
 
 | ID | Case |
 | --- | --- |
-| F-22.40 | Home More (⋯) → Catch up opens `#/catch-up`: Cancel, title "Catch up", Today pressed, Save all (0) disabled, nav bar hidden |
+| F-22.40 | Home More (⋯) → Catch up opens `#/catch-up`: Cancel, title "Catch up", Today pressed, Save all (0) disabled, nav bar hidden (**#68: nav bar visible, fixed at the bottom**) |
 | F-22.41 | Yesterday; add two breast sides (`610`–`622` Left, `625`–`635` Right), a diaper Wet `640`, a bottle 4 oz formula `905`, a night sleep `730`–`610` (digits key by key with `pressSequentially`; toggles left on their defaults, PM, the sleep end auto) → rows sorted, rail on the two sides, "(next day)" on the sleep end, "Save all (4)"; save → toast "4 entries logged" with Undo; timeline shows 4 entries and the feed with two sides |
 | F-22.42 | The toast's one Undo removes all four; the timeline and Home totals are as before |
 | F-22.43 | Block: a diaper with no type and a box with `7:6x` → nothing saved, messages on both rows, the first is focused; fix both → saves |

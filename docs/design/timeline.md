@@ -3,6 +3,10 @@
 - Status: proposed (architect, 2026-12-10)
 - Requirements: F-07, F-09, F-11, N-09, D-11, D-05 (also D-10, F-04, F-18, P-09, N-01, N-02)
 - ADR: [0028 Undo bound to its toast, stale-checked](../decisions/0028-undo-token-and-stale-check.md)
+- Amended by #68 (2026-12-21): rows newest first, time on its own line above the
+  title, Timeline opens at the top, nav shown on every route. See §5.3, §5.9 and
+  [shell-layout-and-polish.md](shell-layout-and-polish.md); ADR
+  [0045](../decisions/0045-fixed-bottom-nav-and-newest-first-timeline.md).
 - Builds on, by reference (not restated): data-model-and-storage.md §2 (createdBy,
   `parentName:<uuid>`), §4.2 (`listByDay`), §6.2 (repository and undo rules),
   §6.5 (write flow); entry-logging-ui.md §4.8 (edit mode), §5.2 (toasts), §6.5–6.6
@@ -227,9 +231,17 @@ changes in one visit, not in the URL. Damaged rows show under every filter.
 Empty result: "Nothing logged on this day." / with a filter: "No feeds on this
 day." (aria-live polite).
 
-### 5.3 Rows (sorted by start, createdAt, id; damaged group first)
+### 5.3 Rows (newest first; damaged group first)
 
-`time | title` and a grey details line, then an optional comment line.
+**#68 amendment.** Rows are sorted by start, createdAt, id **descending** (newest
+at the top, today and past days); the repository still returns ascending and the
+view model reverses once (`byOrder`). Layout is stacked: the time or range is its
+own muted line (`.row-time`), then the title, the grey details line and the
+optional comment line, all at the full row width (no left time column). Row
+text is unchanged. Details: shell-layout-and-polish.md §5.
+
+Rows show `time` over `title`, then a grey details line, then an optional comment
+line.
 
 | Kind | Title | Details (joined " · ", omitted when empty) |
 | --- | --- | --- |
@@ -244,7 +256,7 @@ day." (aria-live polite).
 
 - Location is shown when `placeId !== 'home'` (Home is the default and would be
   noise); the name is a `<bdi>` text node.
-- Time column: a point shows its start; an interval "9:00 PM – 6:00 AM"; a start
+- Time line (was "time column"): a point shows its start; an interval "9:00 PM – 6:00 AM"; a start
   or end on another home day is prefixed with the short date ("Jan 14 9:00 PM").
   Duration is the whole entry, not clipped to the day (stats clip, the timeline
   does not).
@@ -266,7 +278,7 @@ day." (aria-live polite).
 
 ### 5.5 Damaged rows [§11 hook, D-05, P-09]
 
-- Shown with a warning style and "Can't be read". Time column: `usableStart`
+- Shown with a warning style and "Can't be read". Time line: `usableStart`
   through `clockLabel`, else "—".
 - Details may include, each only if it is a string and passes no further parsing:
   `comment`, `location.name`; each is one text node inside its own `<bdi>`,
@@ -320,6 +332,16 @@ b.start < a.end; touching ends do not overlap; nap vs night is irrelevant.
 before the filter). A flagged sleep row shows the text "Overlaps another sleep"
 (textContent only, theme text colour, not colour alone). Display only: no data
 changes, night totals untouched. Cost is O(n log n) plus pairs on a day's sleeps.
+Order independent (#68): `overlappingSleepIds` sorts its own copy by start
+ascending, so the newest-first display order changes nothing here.
+
+### 5.9 Opens at the top [F-11, #68]
+
+Every route change scrolls the document to 0 (`app.ts` `mount()`; boot sets
+`history.scrollRestoration = 'manual'`), so the Timeline always opens with the
+newest entry visible, also after ‹ ›, a nav tap or a return from an edit.
+Live-query and minute-tick repaints never scroll. Tests F-11.45 to F-11.48 in
+shell-layout-and-polish.md §9.
 
 ## 6. View model (pure) [F-11, D-11, F-09]
 
@@ -395,7 +417,7 @@ Unit (Vitest) unless marked **P** (Playwright, mobile viewport). Names start wit
 | ID | Case |
 | --- | --- |
 | F-11.6 | listTimelineDay returns the same `entries` as listByDay for a mixed day (diaper, bottle, breast, sleep, solids) |
-| F-11.7 | buildTimelineVm sorts rows by start, createdAt, id; damaged group first |
+| F-11.7 | buildTimelineVm sorts rows by start, createdAt, id; damaged group first (**#68: rows now descending, see F-11.41 and shell-layout-and-polish.md §10**) |
 | F-11.8 | sleep 9 PM–6 AM appears on both days; on the second day the time shows "Jan 14 9:00 PM – 6:00 AM" and the full duration |
 | F-11.9 | running sleep: title "Night sleep · running", "1h 12m so far" from `now`; listed today and on the start day |
 | F-11.10 | running breast feed title shows the current side |
@@ -421,6 +443,9 @@ Unit (Vitest) unless marked **P** (Playwright, mobile viewport). Names start wit
 | F-11.32 to .39 | `overlappingSleepIds` and `rowVm.overlapsSleep`: overlap, touching, chains, running, deleted, non-sleep, nap vs night, DST pair |
 | F-11.40 **P** | two overlapping sleeps both show "Overlaps another sleep"; a separate sleep does not |
 | F-11.28 **P** | damaged running sleep → Stop offered when stoppable; after Stop the row is a normal sleep |
+
+F-11.41 to F-11.48 (#68: newest first, opens at top, stacked rows) are in
+[shell-layout-and-polish.md](shell-layout-and-polish.md) §9.
 
 ### D-11 home-zone days (continues D-11.6)
 

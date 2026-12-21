@@ -44,7 +44,8 @@ temporary default), comment box.
 ## Timeline
 - ‹ day › navigation, "ET" label
 - Filter chips: All, Feeds, Sleep, Diapers, Other
-- Rows: time | title (e.g. "Night sleep · running") + grey details (rating, settle time, location, parent; local time if logged in another zone)
+- Rows, newest first (#68): the time or range on its own line (e.g. "Dec 10 7:44 PM – 1:46 AM"), then the title (e.g. "Night sleep · running") and grey details (rating, settle time, location, parent; local time if logged in another zone), all at full row width
+- Bottom nav (Home, Timeline, Settings) fixed on every screen, above the home indicator; Home has no date line (#68, `docs/design/shell-layout-and-polish.md`)
 - Tap a row to edit or delete
 
 ## Stats overview (Phase 4)
