@@ -108,7 +108,7 @@ export const logBottle: Screen = (root, ctx) => {
             parts: [`Bottle logged · ${formatClock(entry.start, ctx.zone())}${note}`],
             action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }) },
           });
-          ctx.nav.go({ name: 'home' });
+          ctx.nav.finish({ name: 'home' });
         } catch (e) {
           if (e instanceof ValidationError) {
             showBottleIssues(e.issues);

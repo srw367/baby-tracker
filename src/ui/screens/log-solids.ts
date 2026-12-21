@@ -261,7 +261,7 @@ export const logSolids: Screen = (root, ctx, route) => {
                   const r = await ctx.entries.softDelete(editing.id);
                   frame.release();
                   offerUndo(ctx, r, { parts: ['Solids deleted'] });
-                  ctx.nav.go(returnRoute(ctx));
+                  ctx.nav.finish(returnRoute(ctx));
                   return true;
                 } catch {
                   frame.showError("Couldn't delete this entry. Try again.");
@@ -341,7 +341,7 @@ export const logSolids: Screen = (root, ctx, route) => {
               action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'solids', id: entry.id }) },
             });
           }
-          ctx.nav.go(editing ? returnRoute(ctx) : { name: 'home' });
+          ctx.nav.finish(editing ? returnRoute(ctx) : { name: 'home' });
         } catch (e) {
           if (e instanceof ValidationError) {
             const rest = fields.showIssues(showSolidsIssues(e.issues));

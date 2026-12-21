@@ -199,7 +199,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
           parts: [`Breast feed stopped · ${formatElapsed(length)}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id }) },
         });
-        ctx.nav.go({ name: 'home' });
+        ctx.nav.finish({ name: 'home' });
       });
     });
 

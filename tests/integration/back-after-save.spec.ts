@@ -11,6 +11,7 @@ test.use({ ...devices['iPhone 13'], timezoneId: NY });
 const hashOf = (page: Page) => new URL(page.url()).hash;
 const navLink = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 const notAForm = (h: string) => !h.startsWith('#/log');
+const isHome = (h: string) => h === '' || h === '#/' || h === '#';
 
 /** Home, then Timeline through the nav, then the diaper row's edit form. */
 async function homeTimelineEdit(page: Page, baseURL: string | undefined) {
@@ -31,8 +32,7 @@ test('F-07.25 Timeline > edit > Save > Back does not reopen the edit form', asyn
   await saveBtn(page).click();
   await expect.poll(() => hashOf(page)).toMatch(/^#\/timeline/);
   await page.goBack();
-  await page.waitForTimeout(300);
-  expect(notAForm(hashOf(page))).toBe(true);
+  await expect.poll(() => isHome(hashOf(page))).toBe(true); // one Back: the screen before the Timeline, not the Timeline twice
   await expect(saveBtn(page)).toHaveCount(0);
   expect(hashOf(page)).not.toContain(ID_DIAPER);
 });
@@ -44,8 +44,7 @@ test('F-07.26 Timeline > edit > Delete > Back does not reopen the deleted entry\
   await expect.poll(() => hashOf(page)).toMatch(/^#\/timeline/);
   expect((await allEntries(page)).filter((e) => e.deleted === 1)).toHaveLength(1);
   await page.goBack();
-  await page.waitForTimeout(300);
-  expect(notAForm(hashOf(page))).toBe(true);
+  await expect.poll(() => isHome(hashOf(page))).toBe(true);
   await expect(btn(page, 'Delete')).toHaveCount(0);
   expect(hashOf(page)).not.toContain(ID_DIAPER);
 });
@@ -56,24 +55,48 @@ test('F-07.27 Timeline > edit > Save with no change (No changes toast) > Back do
   await saveBtn(page).click();
   await expect.poll(() => hashOf(page)).toMatch(/^#\/timeline/);
   await page.goBack();
-  await page.waitForTimeout(300);
-  expect(notAForm(hashOf(page))).toBe(true);
+  await expect.poll(() => isHome(hashOf(page))).toBe(true);
   expect(hashOf(page)).not.toContain(ID_DIAPER);
 });
 
 test('N-03.5 Home > Diaper > Wet saves and returns Home; Back does not reopen the diaper form', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
+  await navLink(page, 'Timeline').click();
+  await expect.poll(() => hashOf(page)).toMatch(/^#\/timeline/);
+  await navLink(page, 'Home').click();
+  await expect.poll(() => isHome(hashOf(page))).toBe(true);
   await btn(page, 'Diaper').click();
   await expect.poll(() => hashOf(page)).toBe('#/log/diaper');
   await btn(page, 'Wet').click();
   await expect.poll(async () => (await allEntries(page)).length).toBe(1);
-  await expect.poll(() => hashOf(page)).not.toMatch(/^#\/log/);
+  await expect.poll(() => isHome(hashOf(page))).toBe(true);
   await page.goBack();
-  await page.waitForTimeout(300);
+  await expect.poll(() => hashOf(page)).toMatch(/^#\/timeline/); // as if the diaper form was never pushed
   expect(notAForm(hashOf(page))).toBe(true);
   await expect(main(page).getByRole('button', { name: 'Wet', exact: true })).toHaveCount(0);
   expect((await allEntries(page)).length).toBe(1); // Back logged nothing more
+});
+
+test('N-03.6 Home > Feed > Bottle... > Save returns Home; Back skips both forms (new-entry form other than diaper)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await navLink(page, 'Timeline').click();
+  await expect.poll(() => hashOf(page)).toMatch(/^#\/timeline/);
+  await navLink(page, 'Home').click();
+  await expect.poll(() => isHome(hashOf(page))).toBe(true);
+  await btn(page, 'Feed').click();
+  await btn(page, /^Bottle/).click();
+  await expect.poll(() => hashOf(page)).toBe('#/log/feed/bottle');
+  await page.getByRole('textbox', { name: /amount/i }).fill('4');
+  await btn(page, 'Formula').click();
+  await saveBtn(page).click();
+  await expect.poll(async () => (await allEntries(page)).length).toBe(1);
+  await expect.poll(() => isHome(hashOf(page))).toBe(true);
+  await page.goBack();
+  await expect.poll(() => hashOf(page)).toMatch(/^#\/timeline/);
+  await expect(saveBtn(page)).toHaveCount(0);
+  expect((await allEntries(page)).length).toBe(1);
 });
 
 test('F-07.28 Timeline > edit > Back without saving returns to the Timeline; a dirty form asks first (guard unchanged)', async ({ page, context, baseURL }) => {

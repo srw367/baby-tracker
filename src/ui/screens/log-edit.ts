@@ -311,7 +311,7 @@ export const logEdit: Screen = (root, ctx, route) => {
           const r = await ctx.entries.softDelete(e.id);
           frame.release(); // gone: nothing left to discard
           offerUndo(ctx, r, { parts: [part.deleted] });
-          ctx.nav.go(returnRoute(ctx));
+          ctx.nav.finish(returnRoute(ctx));
           return true;
         } catch {
           frame.showError(DELETE_FAILED);
@@ -375,7 +375,7 @@ export const logEdit: Screen = (root, ctx, route) => {
           const sameAsBefore = result !== undefined && JSON.stringify({ ...result.entry, updatedAt: 0 }) === JSON.stringify({ ...e, updatedAt: 0 });
           if (result && !sameAsBefore) offerUndo(ctx, result, { parts: [part.updated] });
           else ctx.toast.show({ parts: ['No changes'] });
-          ctx.nav.go(returnRoute(ctx));
+          ctx.nav.finish(returnRoute(ctx));
         } catch (err) {
           if (err instanceof ValidationError) showRest(err.issues);
           else frame.showError(SAVE_FAILED);

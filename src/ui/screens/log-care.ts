@@ -314,7 +314,7 @@ export const logCare: Screen = (root, ctx, route) => {
     const done = (result: WriteResult, text: string) => {
       if (disposed) return;
       frame.release();
-      ctx.nav.go(returnRoute(ctx));
+      ctx.nav.finish(returnRoute(ctx));
       offerUndo(ctx, result, { parts: [text] });
     };
     const reportStale = () => {

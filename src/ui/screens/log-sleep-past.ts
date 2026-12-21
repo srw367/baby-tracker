@@ -170,7 +170,7 @@ export const logSleepPast: Screen = (root, ctx) => {
             parts: [`Sleep logged · ${formatClock(entry.start, ctx.zone())}${note}`],
             action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id: entry.id }) },
           });
-          ctx.nav.go({ name: 'home' });
+          ctx.nav.finish({ name: 'home' });
         } catch (e) {
           if (e instanceof ValidationError) show(e.issues);
           else frame.showError(SAVE_FAILED);
