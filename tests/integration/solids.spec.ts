@@ -221,7 +221,7 @@ test('F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; t
 
 // F-18.35 (#72): the recent-food chips show at most 8 foods AND at most 2 rows; chips that would wrap to a 3rd row are hidden (oldest first).
 const LONG_FOODS = Array.from({ length: 8 }, (_, i) => `Roasted butternut squash mash ${i + 1}`); // index 0 = newest
-const MEDIUM_FOODS = Array.from({ length: 8 }, (_, i) => `Pear puree mix ${i + 1}`); // about 15 characters; index 0 = newest
+const MEDIUM_FOODS = Array.from({ length: 8 }, (_, i) => `Pear ${i + 1}`); // short, equal-length names; index 0 = newest
 async function seedLongFoods(page: Page, baseURL: string | undefined, foods: string[] = LONG_FOODS) {
   await open(page, baseURL);
   for (let i = 0; i < foods.length; i++) {
@@ -253,13 +253,22 @@ test('F-18.35 the chip rows are re-measured on resize: a narrower viewport shows
   await fixClock(context);
   await seedLongFoods(page, baseURL, MEDIUM_FOODS);
   const base = await chipRows(page);
-  await page.setViewportSize({ width: 320, height: 700 });
-  await expect.poll(async () => (await chipRows(page)).texts.length).toBeLessThan(base.texts.length);
+  expect(base.texts.length, 'precondition: the base viewport shows more than 2 chips (names are short enough)').toBeGreaterThan(2);
+  // Font-independent narrow width: the container just fits the widest visible chip, so every row holds exactly one chip.
+  const m = await group(page, /recent foods/i).evaluate((g) => ({
+    container: g.clientWidth,
+    widest: Math.max(...[...g.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect().width)),
+  }));
+  const vw = page.viewportSize()!.width;
+  const narrowVw = Math.ceil(vw - m.container + m.widest + 1);
+  expect(narrowVw).toBeLessThan(vw);
+  await page.setViewportSize({ width: narrowVw, height: 700 });
+  await expect.poll(async () => (await chipRows(page)).texts.length).toBe(2);
   const narrow = await chipRows(page);
-  expect(narrow.rows).toBeLessThanOrEqual(2);
-  expect(narrow.texts).toEqual(MEDIUM_FOODS.slice(0, narrow.texts.length));
+  expect(narrow.rows).toBe(2);
+  expect(narrow.texts).toEqual(MEDIUM_FOODS.slice(0, 2));
   await page.setViewportSize({ width: 900, height: 700 });
-  await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(base.texts.length);
+  await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(narrow.texts.length);
   const wide = await chipRows(page);
   expect(wide.rows).toBeLessThanOrEqual(2);
   expect(wide.texts.length).toBeLessThanOrEqual(8);
