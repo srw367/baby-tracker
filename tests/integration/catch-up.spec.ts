@@ -46,7 +46,7 @@ const diaperRow = async (page: Page, i: number, time: string, type: string | nul
   return row;
 };
 
-test('F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar hidden', async ({ page, context, baseURL }) => {
+test('F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar shown', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await page.getByRole('button', { name: /^More/ }).click();
@@ -59,7 +59,7 @@ test('F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today press
   await expect(saveAll(page)).toHaveText('Save all (0)');
   await expect(saveAll(page)).toBeDisabled();
   await expect(main(page)).toContainText('Add what you missed with the buttons below.');
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
 test('F-22.41 Yesterday: two breast sides, a wet diaper, a night sleep 730-610 and a bottle save as 4 entries; Undo toast; the timeline shows them', async ({ page, context, baseURL }) => {

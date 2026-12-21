@@ -72,6 +72,8 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     if (unmount !== undefined) previous = shown; // the first mount has no earlier screen
     if (current.name !== 'home') rateAsk.dismiss();
     nav.update(current);
+    syncNavHidden();
+    window.scrollTo(0, 0);
     syncBanner();
     syncTemp();
     unmount = SCREENS[current.name](main, full, current);
@@ -101,12 +103,50 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     mount();
   };
   window.addEventListener('hashchange', onHashChange);
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+  // iOS keyboard: hide the fixed nav while a text field has focus; it returns 150 ms after focus leaves (design 2.2).
+  const isTextEntry = (t: EventTarget | null): boolean => {
+    if (!(t instanceof HTMLElement)) return false;
+    if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return true;
+    return t instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(t.type);
+  };
+  let navTimer: ReturnType<typeof setTimeout> | undefined;
+  const onFocusIn = (e: FocusEvent) => {
+    if (!isTextEntry(e.target)) return;
+    clearTimeout(navTimer);
+    nav.el.hidden = true;
+  };
+  // WebKit fires no focusout when the focused element is removed (a screen change, Enter in "+ New"): re-check
+  // whenever the page content changes, and on every route change.
+  const syncNavHidden = () => {
+    clearTimeout(navTimer);
+    nav.el.hidden = isTextEntry(document.activeElement);
+  };
+  const observer = new MutationObserver(() => {
+    if (!nav.el.hidden || isTextEntry(document.activeElement)) return;
+    // Delayed like focusout, so a field that re-renders on blur does not slide the nav under a tap in progress.
+    clearTimeout(navTimer);
+    navTimer = setTimeout(syncNavHidden, 150);
+  });
+  observer.observe(main, { childList: true, subtree: true });
+  const onFocusOut = (e: FocusEvent) => {
+    if (!isTextEntry(e.target)) return;
+    clearTimeout(navTimer);
+    navTimer = setTimeout(() => (nav.el.hidden = false), 150);
+  };
+  root.addEventListener('focusin', onFocusIn);
+  root.addEventListener('focusout', onFocusOut);
   mount();
 
   return {
     ready,
     destroy() {
       window.removeEventListener('hashchange', onHashChange);
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+      clearTimeout(navTimer);
+      observer.disconnect();
       offUpdate();
       offTemp();
       unmount?.();

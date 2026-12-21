@@ -21,7 +21,16 @@
   --pill-border: 1px solid transparent;
   --tap-min: 60px;
   --tap-quick: 72px;
+  --nav-h: 52px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
+}
+
+@media (max-height: 700px) {
+  :root { --nav-h: 48px; }
 }
 
 @media (prefers-color-scheme: dark) {
