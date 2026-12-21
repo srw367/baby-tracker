@@ -273,3 +273,31 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .time-field .chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .time-field .chips-scroll::-webkit-scrollbar { display: none; }
 .time-field .chips-scroll .chip { flex: 0 0 auto; white-space: nowrap; }
+
+/* More menu on Home (F-22) */
+.more { margin-top: 12px; display: grid; gap: 8px; justify-items: start; }
+.btn-more { min-width: var(--tap-min); font-size: 1.4rem; }
+.more-menu { display: grid; gap: 8px; width: 100%; }
+.btn-menu-item { width: 100%; text-align: left; min-height: 48px; }
+
+/* Catch-up screen (F-22) */
+.catch-up-note { margin: 0 0 12px; }
+.catch-rows { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.catch-row { padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.catch-row[data-same-feed="true"] { border-left: 6px solid var(--accent); }
+.catch-times { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.catch-time { display: inline-flex; align-items: center; gap: 4px; }
+.catch-time-input { width: 5rem; min-height: 48px; text-align: center; padding: 0 8px; }
+.row-ampm { min-height: 48px; min-width: 48px; padding: 0 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; }
+.row-ampm[aria-pressed="true"] { border-color: var(--accent); font-weight: 700; }
+.catch-summary { display: flex; align-items: center; gap: 8px; }
+.catch-summary-btn { flex: 1; min-height: 48px; text-align: left; border: 0; background: transparent; color: var(--text); font: inherit; padding: 0; overflow-wrap: anywhere; }
+.catch-remove { min-width: 48px; min-height: 48px; padding: 0; font-size: 1.3rem; }
+.catch-details { margin-top: 8px; }
+.catch-details .chip { min-height: 48px; }
+.catch-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.catch-add .btn { min-height: 64px; }
+.catch-msg { margin: 4px 0 0; }
+.catch-warn { color: var(--accent); margin: 4px 0 0; }
+.catch-empty { margin: 0 0 12px; }
+.catch-details .rating { grid-template-columns: repeat(5, minmax(44px, 1fr)); }

@@ -25,3 +25,6 @@ export const PARENT_NAME_MAX = PLACE_NAME_MAX;
 
 /** Home zone used until the parents change it (D-11). */
 export const DEFAULT_HOME_ZONE = 'America/New_York';
+
+/** Most entries one catch-up save may write (F-22, ADR 0044): a typo guard and a size guard. */
+export const BATCH_MAX = 50;

@@ -150,7 +150,7 @@ describe('F-22.58 reconcile and retry', () => {
     };
     const out = await run(repo, draft);
     expect(out.kind).toBe('blocked');
-    expect(JSON.stringify(out.issues)).toContain(draft.rows[1]!.key);
+    expect(JSON.stringify(out.issues)).toContain((draft.rows[1] as { key: string }).key);
     expect(draft.ids).toBeNull();
     expect(repo.store.size).toBe(0);
   });

@@ -13,7 +13,7 @@ export interface FormFrame {
   release(): void;
 }
 
-export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { title: string; isDirty(): boolean }): FormFrame {
+export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { title: string; isDirty(): boolean; backLabel?: string; discardText?: string }): FormFrame {
   const bar = h('div', { class: 'confirm-bar' });
   bar.hidden = true;
   const error = h('p', { class: 'field-error', role: 'alert' });
@@ -35,13 +35,13 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
       bar.replaceChildren();
       bar.hidden = true;
     });
-    bar.append(h('p', {}, 'Discard this entry?'), h('div', { class: 'row-actions' }, discard, keep));
+    bar.append(h('p', {}, o.discardText ?? 'Discard this entry?'), h('div', { class: 'row-actions' }, discard, keep));
     bar.hidden = false;
   };
   release = ctx.forms.register(o.isDirty, confirmLeave);
 
   const heading = h('h2', {}, o.title);
-  const back = h('button', { type: 'button', class: 'btn btn-back' }, '‹ Back');
+  const back = h('button', { type: 'button', class: 'btn btn-back' }, o.backLabel ?? '‹ Back');
   back.addEventListener('click', () => {
     const go = () => ctx.nav.go({ name: 'home' });
     if (ctx.forms.guardLeave(go)) go();

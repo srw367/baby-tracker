@@ -108,8 +108,8 @@ test('F-22.41 Yesterday: two breast sides, a wet diaper, a night sleep 730-610 a
   expect((await ofKind(page, 'diaper'))[0]).toMatchObject({ start: Date.parse('2027-01-14T23:40:00Z'), details: { type: 'wet' } });
   expect((await ofKind(page, 'sleep'))[0]).toMatchObject({ start: Date.parse('2027-01-15T00:30:00Z'), end: Date.parse('2027-01-15T11:10:00Z'), details: { type: 'night' } });
   await expect(main(page)).toContainText(/Wet/);
-  await expect(main(page)).toContainText(/Left/);
-  await expect(main(page)).toContainText(/Right/);
+  await expect(main(page)).toContainText(/L 12m/); // the timeline shows a finished feed as 'L 12m · R 10m'
+  await expect(main(page)).toContainText(/R 10m/);
   await expect(main(page)).toContainText(/Night/);
 });
 

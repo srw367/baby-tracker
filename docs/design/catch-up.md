@@ -334,7 +334,7 @@ interface EntryRepository {
 Rules:
 
 0. Ids: `opts.ids` (length must equal `inputs.length`, each UUIDv4, all distinct, else
-   `batch/ids`) or, when absent, minted with `deps.uuid()` **before** the transaction.
+   `batch/ids`, listed with `batch/count` among the createBatch refusals) or, when absent, minted with `deps.uuid()` **before** the transaction.
    The screen mints them with `newBatchIds` and keeps them with the draft, so after an
    error it can look for them (§6.2) and a retry reuses the same ids.
 1. `t = deps.now()` and `z = deps.zone()` are read once; every entry gets

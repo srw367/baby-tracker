@@ -73,7 +73,7 @@ export async function boot(env: BootEnv): Promise<void> {
       reload: env.reload,
       now: env.now,
       forms,
-      screen: () => (parseRoute(location.hash).name === 'log' ? 'form' : 'main'),
+      screen: () => (['log', 'catch-up'].includes(parseRoute(location.hash).name) ? 'form' : 'main'),
     });
     await update.applyAtBoot();
 

@@ -7,6 +7,7 @@ import { createTempLocationBanner } from './components/temp-location-banner';
 import { createToast } from './components/toast';
 import { createUpdateBanner } from './components/update-banner';
 import { clear, h } from './dom';
+import { catchUp } from './screens/catch-up';
 import { formatRoute, parseRoute } from './router';
 import { home } from './screens/home';
 import { importScreen } from './screens/import';
@@ -15,7 +16,7 @@ import { settings } from './screens/settings';
 import { timeline } from './screens/timeline';
 import { clearTempDefault } from './temp-default';
 
-const SCREENS: Record<Route['name'], Screen> = { home, timeline, log, settings, import: importScreen };
+const SCREENS: Record<Route['name'], Screen> = { home, timeline, log, settings, import: importScreen, 'catch-up': catchUp };
 
 export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
@@ -49,7 +50,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   clear(root);
   root.append(h('header', { class: 'app-header' }, h('h1', {}, 'Baby Tracker')), banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el);
 
-  const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log');
+  const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log' && current.name !== 'catch-up');
   const offUpdate = ctx.update.onChange(syncBanner);
 
   // The temporary default shows on Home only: Settings has its own status line, log routes stay clear (F-19).
@@ -86,7 +87,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
       return;
     }
     const target = location.hash;
-    if (current.name === 'log' && target !== shownHash) {
+    if ((current.name === 'log' || current.name === 'catch-up') && target !== shownHash) {
       const proceed = () => {
         location.hash = target || '#/';
       };
