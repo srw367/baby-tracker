@@ -1,7 +1,7 @@
 # 0045. Fixed bottom nav (position: fixed) and newest-first Timeline
 
 - Date: 2026-12-21
-- Status: proposed (architect; PM to accept)
+- Status: accepted (PO decision 271, 2026-12-21)
 - Requirements: N-01, N-03, F-11, S-13 (also N-02, N-09)
 - Issue: #68. Design: `docs/design/shell-layout-and-polish.md`
 

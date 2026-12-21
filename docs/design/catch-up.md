@@ -29,7 +29,7 @@ F-13, F-15, F-16, F-17, F-19, D-03, D-05, D-10, D-11, N-01, N-07, N-09, P-01, P-
 ```
 src/ui/screens/home.ts            + More (⋯) button → menu with "Catch up" (round 1: the only item)
 src/ui/router.ts                  + '#/catch-up' → { name: 'catch-up' }
-src/ui/app.ts                     + 'catch-up' treated like 'log': nav bar hidden, form guard asked on leave
+src/ui/app.ts                     + 'catch-up' treated like 'log': form guard asked on leave (#68: the nav bar is shown)
 src/ui/screens/catch-up.ts        NEW  the screen (DOM only; all rules in the view model)
 src/ui/components/row-time-box.ts NEW  compact typed time box, same contract as TimeField's typed part
 src/ui/view/catch-up-vm.ts        NEW  pure: row model, time resolution, grouping, checks, warnings, inputs, texts

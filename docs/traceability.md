@@ -2544,7 +2544,7 @@ Design: `docs/design/catch-up.md` 10. Written before the code; all passing now t
 
 ### #68 Home, Timeline and shell polish (tests written first)
 
-Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing rows changed by the design are updated above and set to `failing`. New rows below.
+Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing rows changed by the design were updated above when the tests were written (they failed then; their status shows the current result). New rows below.
 
 | Req | Phase | Test file | Test | Status |
 | --- | --- | --- | --- | --- |
@@ -2579,7 +2579,7 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/: nav visible with Home, Timeline, Settings; current is Home; each item at least 48 px tall | passing (guard: holds before the change) |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/timeline: nav visible with Home, Timeline, Settings; current is Timeline; each item at least 48 px tall | passing (guard: holds before the change) |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/settings: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | passing (guard: holds before the change) |
-| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/import: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/settings/import: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/diaper: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/feed: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/sleep: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | passing |
@@ -2592,7 +2592,6 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.18 the "logged" toast with Undo is at or above the nav top; Undo is tappable, and the "Undone." toast is above the nav too | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.20 Home: header top padding 8 px; the cards are 8 px apart; quick-log buttons stay at least 72 px | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.20 Timeline: row top padding 8 px, list gap 6 px, row at least 60 px; the diaper form buttons stay at least 60 px | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.19 fit tests: fitsBottom also requires the nav visible and the element above the nav top (covers N-01.6/N-01.7 and the reserve R + nav) | passing |
 | N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.3 two taps log a wet diaper at 390x844: Home Diaper, then Wet; the quick button is hit-testable after scrolling, not covered by the nav | passing |
 | N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.3 two taps log a wet diaper at 375x667: Home Diaper, then Wet; the quick button is hit-testable after scrolling, not covered by the nav | passing |
 | N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/timeline one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing (guard: holds before the change) |
@@ -2609,3 +2608,9 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 a repaint from the minute tick does not scroll a Timeline the parent has scrolled (guard) | passing (guard: holds before the change) |
 | F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.47 every row kind: time above the title, same left edge, the main column spans the row; a 6 h range is on one line | passing |
 | F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.48 a sleep from Dec 10 7:44 PM to Dec 11 1:46 AM viewed on Dec 11 reads "Dec 10 7:44 PM – 1:46 AM" | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.16 Enter in New place brings the nav back (the focused input is removed; WebKit fires no focusout) | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.16 a route change with a focused text field shows the nav on the next screen | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.17 a dirty Catch-up scrolled to the bottom: a nav tap shows "Discard these entries?" inside the viewport, not under the nav | failing |
+| S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.15 while a timer runs the timers section is the first section on Home, before the strip | passing (guard: holds on the current build) |
+
+N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/integration/layout.spec.ts`, inside the `N-01.19 N-01.6 fit at 390 x 844` and `N-01.19 N-01.7 fit at 375 x 667` describes); there is no separate N-01.19 test name.

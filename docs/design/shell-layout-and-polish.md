@@ -1,6 +1,6 @@
 # Home, Timeline and shell polish (#68)
 
-- Status: proposed (architect, 2026-12-21)
+- Status: accepted (PO decision 271, 2026-12-21)
 - Requirements: N-01, N-03, F-11, S-13 (also N-02, N-09, F-05, F-22, D-11)
 - ADR: [0045 Fixed bottom nav and newest-first Timeline](../decisions/0045-fixed-bottom-nav-and-newest-first-timeline.md)
 - Builds on, by reference: pwa-shell.md §8 (tokens), §10 (UI frame); entry-logging-ui.md

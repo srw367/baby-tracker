@@ -95,7 +95,7 @@ const SCREENS: Screen[] = [
     last: (p) => main(p).locator('li').last(),
   },
   { name: 'Settings', hash: '#/settings' },
-  { name: 'Import', hash: '#/import' },
+  { name: 'Import', hash: '#/settings/import' },
   { name: 'diaper form', hash: '#/log/diaper' },
   { name: 'bottle form', hash: '#/log/feed/bottle', last: (p) => saveBtn(p) },
   {
@@ -269,6 +269,57 @@ test.describe('N-01.17 leaving a form by the nav', () => {
   });
 });
 
+test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and the confirm in view', () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test('N-01.16 Enter in New place brings the nav back (the focused input is removed; WebKit fires no focusout)', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL, '#/log/diaper');
+    await expect(nav(page)).toBeVisible();
+    await main(page).getByRole('button', { name: '+ New', exact: true }).click();
+    const input = main(page).getByRole('textbox', { name: 'New place' });
+    await input.fill('Grandma');
+    await expect(nav(page)).toBeHidden();
+    await input.press('Enter');
+    await expect(input).toHaveCount(0);
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+    await btn(page, 'Wet').click(); // to Home
+    await expect(toast(page)).toContainText(/logged/);
+    await expect(nav(page)).toBeVisible();
+  });
+
+  test('N-01.16 a route change with a focused text field shows the nav on the next screen', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL, '#/log/diaper');
+    const box = await openComment(page);
+    await box.focus();
+    await expect(nav(page)).toBeHidden();
+    await goTo(page, '#/timeline'); // the field is removed with the screen, no blur
+    await expect(main(page).getByRole('button', { name: /previous day/i })).toBeVisible();
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  test('N-01.17 a dirty Catch-up scrolled to the bottom: a nav tap shows "Discard these entries?" inside the viewport, not under the nav', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL, '#/catch-up');
+    await expect(nav(page)).toBeVisible();
+    for (let i = 0; i < 6; i++) await main(page).getByRole('button', { name: /^\+\s*Diaper$/ }).click();
+    await main(page).getByRole('button', { name: 'Wet', exact: true }).click(); // the newest row has its type chooser open; choosing touches a row, so the form is dirty
+    await scrollEnd(page);
+    expect(await page.evaluate(() => window.scrollY), 'the form is scrolled').toBeGreaterThan(0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await navLink(page, 'Timeline').click();
+    const q = page.getByText('Discard these entries?');
+    await expect(q).toBeVisible();
+    expect(hashOf(page)).toBe('#/catch-up');
+    const b = await boxOf(q, 'confirm');
+    const nb = await boxOf(nav(page), 'nav');
+    const H = await page.evaluate(() => window.innerHeight);
+    expect(b.y, 'confirm top inside the viewport').toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height, 'confirm bottom above the nav').toBeLessThanOrEqual(Math.min(H, nb.y) + 0.5);
+  });
+});
+
 test.describe('N-01.18 toasts sit above the nav', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -396,6 +447,20 @@ test.describe('S-13.14 to S-13.16 Home has no date line', () => {
     const order = [first, main(page).locator('section.night-card'), page.getByRole('region', { name: 'Feeds' }), page.getByRole('region', { name: 'Diapers' }), page.getByRole('region', { name: 'Quick log' })];
     const names = ['strip', 'night', 'feeds', 'diapers', 'quick log'];
     for (let i = 0; i + 1 < order.length; i++) await expectBefore(order[i]!, names[i]!, order[i + 1]!, names[i + 1]!);
+  });
+
+  test('S-13.15 while a timer runs the timers section is the first section on Home, before the strip', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await seedSleep(page, { start: T - 30 * MIN, type: 'nap' });
+    await page.reload();
+    await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+    const first = main(page).locator(':scope > *').first();
+    await expect(first).toHaveAttribute('aria-label', 'Running timers');
+    await expectBefore(first, 'timers', page.getByRole('region', { name: 'Right now' }), 'strip');
+    const hb = await boxOf(page.locator('header.app-header'), 'header');
+    const fb = await boxOf(first, 'timers');
+    expect(fb.y - (hb.y + hb.height), 'timers top under the header bottom').toBeLessThanOrEqual(16);
   });
 
   test('S-13.16 at home midnight the totals roll over to the new day, with no date element on Home', async ({ page, context, baseURL }) => {
