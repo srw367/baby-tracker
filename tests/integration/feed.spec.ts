@@ -839,7 +839,11 @@ test('F-07.11 a stopped breast feed opens the edit form with its segments read o
   await expect(page.getByText('Edit feed')).toBeVisible();
   await expect(main(page)).toContainText('Left');
   await expect(main(page)).toContainText('8:00'); // left side time from the stored UTC times
-  await expect(main(page).locator('input[type="text"]:not([inputmode="numeric"]), input:not([type]), input[inputmode]:not([inputmode="numeric"])')).toHaveCount(0); // no segment inputs (#11); the Start and End typed-time boxes are the time fields
+  await expect(main(page).locator('input[type="text"]:not([inputmode="numeric"]), input:not([type]), input[inputmode]:not([inputmode="numeric"])')).toHaveCount(0); // no segment inputs (#11)
+  // exactly the Start and End typed-time boxes, one each, and no other numeric input anywhere (no segment time boxes)
+  await expect(main(page).locator('input[inputmode="numeric"]')).toHaveCount(2);
+  await expect(main(page).getByRole('group', { name: 'Start', exact: true }).locator('input[inputmode="numeric"]')).toHaveCount(1);
+  await expect(main(page).getByRole('group', { name: 'End', exact: true }).locator('input[inputmode="numeric"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await page.getByRole('textbox', { name: /comment/i }).fill('burped');
   await saveBtn(page).click();

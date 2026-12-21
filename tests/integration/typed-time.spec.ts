@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { MIN, NY, T, btn, fixClock, group, main, ofKind, open, saveBtn, seedSleep, toast, goTo } from './support';
+import { HOUR, MIN, NY, T, btn, changeBtn, entryOf, entryPutLog, fixClock, goTo, group, main, ofKind, open, saveBtn, seedBreast, seedSleep, startEntryPutLog, toast } from './support';
 
 // #87 (part A) / #73 typed time entry in the shared time field (ADR 0043): F-06.28 to F-06.31. iPhone, WebKit, fixed clock.
 //
@@ -85,4 +85,120 @@ test('F-06.32 the Edit screen End field of a stopped sleep accepts a typed time 
   await expect(toast(page)).toContainText('Sleep updated');
   const [e] = await ofKind(page, 'sleep');
   expect(e).toMatchObject({ start, end: Date.parse('2027-01-16T01:30:00Z'), endZone: NY, running: 0 });
+});
+
+// ---- #87 Amendment 1 (verifier FAIL): apply on change, day follows the last chip. Always key by key.
+const typeKeys = async (page: Page, g: string, text: string) => {
+  const box = typedBox(page, g);
+  await box.click();
+  await box.pressSequentially(text);
+};
+const RUN_SLEEP = '88888888-8888-4888-8888-888888888888';
+const RUN_FEED = '77777777-7777-4777-8777-777777777777';
+const START_3H = T - 3 * HOUR; // 7:00 PM EST, running
+const TEN_THIRTY_AM = Date.parse('2027-01-15T15:30:00Z'); // 10:30 AM EST; 10:30 PM (22:30) is past now + 5 min, so the AM default
+
+for (const kind of ['sleep', 'feed'] as const) {
+  test(`F-02.10 / D-04 running ${kind}: typing 1030 key by key writes nothing until blur/Enter, then exactly one start`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    const id = kind === 'sleep' ? RUN_SLEEP : RUN_FEED;
+    if (kind === 'sleep') await seedSleep(page, { id, start: START_3H, type: 'night', rating: 3 });
+    else await seedBreast(page, { id, start: START_3H });
+    await goTo(page, `#/log/${kind}/${id}`);
+    await changeBtn(page).click();
+    await startEntryPutLog(page);
+    const box = typedBox(page, 'Started');
+    await box.click();
+    for (const ch of '1030') {
+      await box.pressSequentially(ch);
+      expect((await entryPutLog(page)).length, `no write after typing "${ch}"`).toBe(0);
+      expect((await entryOf(page, id)).start).toBe(START_3H);
+    }
+    if (kind === 'sleep') await box.blur();
+    else await box.press('Enter');
+    await expect.poll(async () => (await entryOf(page, id)).start).toBe(TEN_THIRTY_AM);
+    expect(await entryPutLog(page)).toHaveLength(1);
+  });
+
+  test(`F-02.10 / D-04 running ${kind}: typing 1, clearing the box and blurring keeps the stored start and shows the error`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    const id = kind === 'sleep' ? RUN_SLEEP : RUN_FEED;
+    if (kind === 'sleep') await seedSleep(page, { id, start: START_3H, type: 'night', rating: 3 });
+    else await seedBreast(page, { id, start: START_3H });
+    await goTo(page, `#/log/${kind}/${id}`);
+    await changeBtn(page).click();
+    await startEntryPutLog(page);
+    const box = typedBox(page, 'Started');
+    await box.click();
+    await box.pressSequentially('1');
+    await box.press('Backspace');
+    await box.blur();
+    await expect(group(page, 'Started')).toContainText('Type a time like 7:45');
+    expect((await entryOf(page, id)).start).toBe(START_3H);
+    expect(await entryPutLog(page)).toHaveLength(0);
+  });
+}
+
+test('F-06.33 Edit of a stopped sleep from 4 days ago: tap -10m (today), type 9:30 key by key, blur -> today in the result line and the saved Start', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  const ID = '66666666-6666-4666-8666-666666666666';
+  await seedSleep(page, { id: ID, start: Date.parse('2027-01-11T01:00:00Z'), end: Date.parse('2027-01-11T03:00:00Z'), type: 'nap' }); // 8-10 PM EST 10 Jan
+  await goTo(page, `#/log/sleep/${ID}`);
+  await expect(page.getByText('Edit sleep')).toBeVisible();
+  await group(page, 'Start').getByRole('button', { name: /^[-−]10 min/ }).click();
+  await group(page, 'End').getByRole('button', { name: /^Now|^[-−]5 min/ }).first().click(); // keep End after Start (24 h limit)
+  await typeKeys(page, 'Start', '9:30');
+  await typedBox(page, 'Start').blur();
+  await expect(group(page, 'Start').locator('.field-hint')).toContainText(/9:30\s*PM/);
+  await expect(group(page, 'Start').locator('.field-hint')).not.toContainText(/Jan|10/);
+  await saveBtn(page).click();
+  await expect(toast(page)).toContainText('Sleep updated');
+  const [e] = await ofKind(page, 'sleep');
+  expect(e!.start).toBe(Date.parse('2027-01-16T02:30:00Z')); // 9:30 PM EST on 15 Jan (today), not 10 Jan
+});
+
+test('F-06.34 a new entry: tap Yesterday, type 9:30 key by key (no AM/PM tap) -> yesterday, PM by default', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/diaper');
+  await timeGroup(page).getByRole('button', { name: 'Yesterday', exact: true }).click();
+  await typeKeys(page, 'Time', '9:30');
+  await typedBox(page, 'Time').blur();
+  await expect(timeGroup(page)).toContainText(/Yesterday\s+9:30\s*PM/);
+  await btn(page, 'Wet').click();
+  await expect(toast(page)).toContainText(/logged/);
+  expect((await ofKind(page, 'diaper'))[0]!.start).toBe(Date.parse('2027-01-15T02:30:00Z')); // 9:30 PM EST 14 Jan
+});
+
+test('F-06.35 a new entry: Today with the AM/PM default, typed key by key: 9:30 -> 9:30 PM today; 1130 -> 11:30 AM today', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/diaper');
+  await timeGroup(page).getByRole('button', { name: 'Today', exact: true }).click();
+  await typeKeys(page, 'Time', '930');
+  await typedBox(page, 'Time').blur();
+  await expect(timeGroup(page)).toContainText(/9:30\s*PM/);
+  await typedBox(page, 'Time').fill('');
+  await typeKeys(page, 'Time', '1130'); // 11:30 PM is after now + 5 min, so AM
+  await typedBox(page, 'Time').blur();
+  await expect(timeGroup(page)).toContainText(/11:30\s*AM/);
+  await btn(page, 'Dirty').click();
+  await expect(toast(page)).toContainText(/logged/);
+  expect((await ofKind(page, 'diaper'))[0]!.start).toBe(Date.parse('2027-01-15T16:30:00Z'));
+});
+
+test('F-06.36 a typed 7 after an invalid entry resolves on the current day (7:00 PM today), not years ahead', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/log/diaper');
+  await typeKeys(page, 'Time', '7:60');
+  await typedBox(page, 'Time').blur();
+  await expect(timeGroup(page)).toContainText('Type a time like 7:45');
+  await typedBox(page, 'Time').fill('');
+  await typeKeys(page, 'Time', '7');
+  await typedBox(page, 'Time').blur();
+  await expect(timeGroup(page)).not.toContainText('Type a time like 7:45');
+  await btn(page, 'Wet').click();
+  await expect(toast(page)).toContainText(/logged/);
+  expect((await ofKind(page, 'diaper'))[0]!.start).toBe(Date.parse('2027-01-16T00:00:00Z')); // 7:00 PM EST 15 Jan
 });
