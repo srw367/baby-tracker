@@ -71,3 +71,16 @@ describe('D-11.5 / #23 today is the home-zone day, not the phone day', () => {
     expect(buildHomeVm(input({ now: at('2027-01-16T05:30:00Z') }) as never).dayKey).toBe('2027-01-16');
   });
 });
+
+describe('S-13.13 Home night bar gets merged segments (#84)', () => {
+  test('S-13.13 buildHomeVm night.segments are the merged intervals: overlapping 00:26-04:16Z and 03:00-06:00Z give one segment 00:26-06:00Z', () => {
+    const now = at('2027-01-15T20:00:00Z');
+    const nightEntries = [
+      buildSleep({ id: 'a', start: at('2027-01-15T00:26:00Z'), end: at('2027-01-15T04:16:00Z'), details: { type: 'night' } as never }),
+      buildSleep({ id: 'b', start: at('2027-01-15T03:00:00Z'), end: at('2027-01-15T06:00:00Z'), details: { type: 'night' } as never }),
+    ];
+    const vm = buildHomeVm(input({ now, nightEntries }) as never);
+    expect(vm.night!.segments).toEqual([{ start: at('2027-01-15T00:26:00Z'), end: at('2027-01-15T06:00:00Z'), running: false }]);
+    expect(vm.night).toMatchObject({ asleepMs: 334 * MIN, wakeCount: 0 });
+  });
+});

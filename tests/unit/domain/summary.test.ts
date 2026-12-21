@@ -341,6 +341,60 @@ describe('S-13.11 last night window (ADR 0030): night sleeps that START in [18:0
   });
 });
 
+describe('S-13.13 last night merges overlapping night sleeps (ADR 0030 amendment 1, #84)', () => {
+  // 15 Jan 2027 EST (UTC-5), now 15:00 EST. Window [2027-01-14T23:00Z, 2027-01-15T17:00Z).
+  const NOW15 = at('2027-01-15T20:00:00Z');
+  const night = (n: number, startIso: string, endIso: string | null) => sleep(n, startIso, endIso, 'night');
+  const seg = (a: string, b: string, running = false) => ({ start: at(a), end: at(b), running });
+  // PO shape in America/New_York: 19:26-23:16 (00:26Z-04:16Z), 22:00-01:00 (03:00Z-06:00Z), 01:30-04:52 (06:30Z-09:52Z).
+  const po = () => [
+    night(1, '2027-01-15T00:26:00Z', '2027-01-15T04:16:00Z'),
+    night(2, '2027-01-15T03:00:00Z', '2027-01-15T06:00:00Z'),
+    night(3, '2027-01-15T06:30:00Z', '2027-01-15T09:52:00Z'),
+  ];
+  const poExpected = {
+    label: 'last',
+    asleepMs: 536 * MIN, // 00:26-06:00 = 334 + 06:30-09:52 = 202; the old sum was 230 + 180 + 202 = 612
+    wakeCount: 1,
+    longestMs: 334 * MIN,
+    segments: [seg('2027-01-15T00:26:00Z', '2027-01-15T06:00:00Z'), seg('2027-01-15T06:30:00Z', '2027-01-15T09:52:00Z')],
+    firstStart: at('2027-01-15T00:26:00Z'),
+    lastEnd: at('2027-01-15T09:52:00Z'),
+  };
+
+  test('S-13.13 PO case: two overlapping night sleeps plus one later = 536 min asleep (<= 566 min span), woke 1, longest 334, two merged segments', () => {
+    const r = summarizeNight(po(), NOW15, NY)!;
+    expect(r).toEqual(poExpected);
+    expect(r.asleepMs).toBeLessThanOrEqual(r.lastEnd! - r.firstStart);
+  });
+  test('S-13.13 input order does not matter: the PO case reversed gives the same summary', () => {
+    expect(summarizeNight(po().reverse(), NOW15, NY)).toEqual(poExpected);
+    const [a, b, c] = po();
+    expect(summarizeNight([b!, c!, a!], NOW15, NY)).toEqual(poExpected);
+  });
+  test('S-13.13 an exact duplicate and a sleep fully inside another count once: 01:00-05:00Z twice plus 02:00-03:00Z = 240 min, woke 0, one segment', () => {
+    const r = summarizeNight([night(1, '2027-01-15T01:00:00Z', '2027-01-15T05:00:00Z'), night(2, '2027-01-15T01:00:00Z', '2027-01-15T05:00:00Z'), night(3, '2027-01-15T02:00:00Z', '2027-01-15T03:00:00Z')], NOW15, NY)!;
+    expect(r).toMatchObject({ asleepMs: 240 * MIN, wakeCount: 0, longestMs: 240 * MIN, firstStart: at('2027-01-15T01:00:00Z'), lastEnd: at('2027-01-15T05:00:00Z') });
+    expect(r.segments).toEqual([seg('2027-01-15T01:00:00Z', '2027-01-15T05:00:00Z')]);
+  });
+  test('S-13.13 touching sleeps merge: 01:00-04:00Z then 04:00-07:00Z = 360 min, woke 0, longest 360, one segment', () => {
+    const r = summarizeNight([night(1, '2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z'), night(2, '2027-01-15T04:00:00Z', '2027-01-15T07:00:00Z')], NOW15, NY)!;
+    expect(r).toMatchObject({ asleepMs: 360 * MIN, wakeCount: 0, longestMs: 360 * MIN });
+    expect(r.segments).toEqual([seg('2027-01-15T01:00:00Z', '2027-01-15T07:00:00Z')]);
+  });
+  test('S-13.13 a running sleep overlapping a stopped one merges up to now: 12:00-14:00Z and running from 13:00Z, now 15:00Z = 180 min, woke 0, lastEnd null', () => {
+    const now = at('2027-01-15T15:00:00Z');
+    const r = summarizeNight([night(1, '2027-01-15T12:00:00Z', '2027-01-15T14:00:00Z'), night(2, '2027-01-15T13:00:00Z', null)], now, NY)!;
+    expect(r).toMatchObject({ asleepMs: 180 * MIN, wakeCount: 0, longestMs: 180 * MIN, lastEnd: null, firstStart: at('2027-01-15T12:00:00Z') });
+    expect(r.segments).toEqual([{ start: at('2027-01-15T12:00:00Z'), end: now, running: true }]);
+  });
+  test('S-13.13 sleeps with real gaps are unchanged: 01:00-04:00Z (180) and 05:00-06:30Z (90) = 270 min, woke 1, longest 180, two segments', () => {
+    const r = summarizeNight([night(1, '2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z'), night(2, '2027-01-15T05:00:00Z', '2027-01-15T06:30:00Z')], NOW15, NY)!;
+    expect(r).toMatchObject({ asleepMs: 270 * MIN, wakeCount: 1, longestMs: 180 * MIN });
+    expect(r.segments).toEqual([seg('2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z'), seg('2027-01-15T05:00:00Z', '2027-01-15T06:30:00Z')]);
+  });
+});
+
 describe('TZ-04 daylight saving days (D-10, D-11)', () => {
   test('TZ-04 spring forward, NY 14 Mar 2027 is 23 h [05:00Z, 04:00Z next day): a night from 19:00 EST (00:00Z) to 08:00 EDT (12:00Z) counts 05:00Z-12:00Z = 420 min, not 8 h of wall clock', () => {
     const day = dayBounds('2027-03-14', NY);
