@@ -26,7 +26,7 @@ import type {
   UtcMs,
   Uuid,
 } from '../domain/types';
-import { EARLIEST_TIME_MS, LATEST_TIME_MS, MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
+import { BATCH_MAX, EARLIEST_TIME_MS, LATEST_TIME_MS, MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
 import { effectiveEnd, overlapsDay } from '../domain/time-rules';
 import { validateEntry } from '../domain/validate';
 import { dayBounds, dayKeyOf } from '../time/days';
@@ -80,6 +80,13 @@ export type TimerInput = { start?: UtcMs; location?: LocationRef; comment?: stri
 export interface UndoToken {
   id: Uuid;
   before: Entry | null; // null = the action was a create
+  /** Set only by createBatch (F-22): every id of the batch; id = batch[0], before = null. Frozen. Undo never reads it from the caller's token. */
+  batch?: readonly Uuid[];
+}
+/** The result of createBatch: the entries in input order and one token that undoes all of them (F-22). */
+export interface BatchResult {
+  entries: Entry[];
+  undo: UndoToken;
 }
 export interface WriteResult {
   entry: Entry;
@@ -142,6 +149,15 @@ export interface EntryRepository {
   recentFoods(limit?: number): Promise<string[]>;
   listRunning(): Promise<Entry[]>;
   countPending(): Promise<number>;
+  /**
+   * Creates every input in one rw transaction, or none (F-22). Every input carries its own time (nothing defaults to now),
+   * is closed (no running timer) and is a diaper, bottle, breast feed or sleep. `expectedZone` is the zone the times were read
+   * in: a different `deps.zone()` throws ConflictError 'zone-changed' before any write (D-10). `ids` (UUIDv4, distinct, one per
+   * input) are used as the ids; else they are minted. The undo slot is set after the commit.
+   */
+  createBatch(inputs: readonly NewEntryInput[], opts: { expectedZone: IanaZone; ids?: readonly Uuid[] }): Promise<BatchResult>;
+  /** Mints n UUIDv4 with deps.uuid(); the catch-up screen calls it once per save attempt. */
+  newBatchIds(n: number): Uuid[];
 }
 
 // ---- Helpers ---------------------------------------------------------------
@@ -238,7 +254,11 @@ interface UndoSlot {
   beforeDoseConfirmed: boolean;
   token: UndoToken;
   afterSeq: number;
+  /** A batch's ids: the slot's private frozen copy, the only list an Undo reads (F-22.54). */
+  batchIds?: readonly Uuid[];
 }
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const BATCH_KINDS: readonly string[] = ['diaper', 'feed', 'sleep'];
 
 // ---- Repository -------------------------------------------------------------
 
@@ -288,7 +308,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     if (rec) await db.entries.put(stored);
     else await db.entries.add(stored);
     const joined =
-      join !== undefined && rec !== null && slot !== null && slot.token === join && join.id === next.id && rec.localSeq === slot.afterSeq;
+      join !== undefined && join.batch === undefined && rec !== null && slot !== null && slot.token === join && join.id === next.id && rec.localSeq === slot.afterSeq;
     const undo: UndoToken = joined ? slot!.token : { id: next.id, before: rec ? toEntry(rec) : null };
     slot = { token: undo, afterSeq: seq, beforeDoseConfirmed: joined ? slot!.beforeDoseConfirmed : rec?.doseHistoryConfirmed === 1 };
     return { entry: next, undo };
@@ -302,9 +322,9 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
   };
 
   /** Fields every new entry gets (design 6.2 "create"). */
-  function fresh(t: UtcMs, kind: EntryKind, location: unknown, comment: unknown): Rec {
+  function fresh(t: UtcMs, kind: EntryKind, location: unknown, comment: unknown, id: Uuid = deps.uuid()): Rec {
     return {
-      id: deps.uuid(),
+      id,
       kind,
       schemaVersion: SCHEMA_VERSION,
       createdBy: deps.deviceId,
@@ -343,6 +363,56 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     });
   }
 
+  /**
+   * The one entry builder shared by create and createBatch. `report` throws in create (first problem) and
+   * collects in createBatch (all problems, per row). Batch rows need an explicit start (no default now), a
+   * sleep end, and take every zone from the batch zone `z`, ignoring any caller-supplied zone (F-22 design 6.1).
+   */
+  function buildEntry(
+    input: NewEntryInput & Rec,
+    o: { t: UtcMs; z: IanaZone; location: unknown; id?: Uuid; batch: boolean; report: (field: string, code: string) => void },
+  ): Rec {
+    const { t, z, report } = o;
+    const entry: Rec = {
+      ...fresh(t, input.kind, o.location, input.comment, o.id),
+      details: cleanDetails(input.kind, prepareDetails(input.kind, structuredClone(input.details))),
+      running: 0,
+    };
+    if (input.kind === 'feed' && isBreastDetails(input.details)) {
+      // A past breast feed: times come from the segments, so start/end are not accepted.
+      let bad = false;
+      const no = (field: string, code: string) => {
+        bad = true;
+        report(field, code);
+      };
+      if (input.start !== undefined) no('start', 'derived-from-segments');
+      if (input.end !== undefined) no('end', 'derived-from-segments');
+      const given = (input.details as { segments?: unknown }).segments;
+      if (o.batch && Array.isArray(given) && given.some((x) => !isRec(x) || x.end === null || x.end === undefined)) no('end', 'required');
+      if (!bad) {
+        const base = o.batch && Array.isArray(given) ? given.map((x) => (isRec(x) ? { ...x, startZone: undefined, endZone: undefined } : x)) : given;
+        const segments = completeSegments(base, () => z);
+        entry.details = { method: 'breast', segments };
+        entry.start = t;
+        entry.startZone = z;
+        entry.end = null;
+        entry.endZone = null;
+        mirrorSegments(entry, segments);
+      }
+    } else {
+      if (o.batch) {
+        if (input.start === undefined) report('start', 'required');
+        if (input.kind === 'sleep' && (input.end === undefined || input.end === null)) report('end', 'required');
+      }
+      const end = input.end === undefined ? null : input.end;
+      entry.start = input.start === undefined ? (o.batch ? input.start : t) : input.start;
+      entry.startZone = z;
+      entry.end = end;
+      entry.endZone = end === null ? null : z;
+    }
+    return entry;
+  }
+
   return {
     async create(input, guard) {
       const t = deps.now();
@@ -351,30 +421,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         if (!isRec(input)) fail('entry', 'not-object');
         const location =
           input.location !== undefined ? normalizeLocation(input.location) : await defaultLocation();
-        const entry: Rec = {
-          ...fresh(t, input.kind, location, input.comment),
-          details: cleanDetails(input.kind, prepareDetails(input.kind, structuredClone(input.details))),
-          running: 0,
-        };
-
-        if (input.kind === 'feed' && isBreastDetails(input.details)) {
-          // A past breast feed: times come from the segments, so start/end are not accepted.
-          if (input.start !== undefined) fail('start', 'derived-from-segments');
-          if (input.end !== undefined) fail('end', 'derived-from-segments');
-          const segments = completeSegments(input.details.segments, () => z);
-          entry.details = { method: 'breast', segments };
-          entry.start = t;
-          entry.startZone = z;
-          entry.end = null;
-          entry.endZone = null;
-          mirrorSegments(entry, segments);
-        } else {
-          const end = input.end === undefined ? null : input.end;
-          entry.start = input.start === undefined ? t : input.start;
-          entry.startZone = z;
-          entry.end = end;
-          entry.endZone = end === null ? null : z;
-        }
+        const entry = buildEntry(input, { t, z, location, batch: false, report: fail }) as Rec;
 
         const next = entry as unknown as Entry;
         checkValid(next, t);
@@ -726,12 +773,81 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       return { entries, damaged: list.slice(0, DAMAGED_CAP), moreDamaged: more };
     },
 
+    newBatchIds(n) {
+      return Array.from({ length: n }, () => deps.uuid());
+    },
+
+    async createBatch(inputs, opts) {
+      const t = deps.now();
+      const z = deps.zone();
+      if (z !== opts.expectedZone) throw new ConflictError('The phone time zone changed', 'zone-changed');
+      if (!Array.isArray(inputs) || inputs.length < 1 || inputs.length > BATCH_MAX) fail('batch', 'count');
+      let ids: Uuid[];
+      if (opts.ids !== undefined) {
+        const given = opts.ids;
+        if (!Array.isArray(given) || given.length !== inputs.length || given.some((x) => typeof x !== 'string' || !UUID_V4.test(x)) || new Set(given).size !== given.length) {
+          fail('batch', 'ids');
+        }
+        ids = [...given];
+      } else {
+        ids = Array.from({ length: inputs.length }, () => deps.uuid()); // minted before the transaction
+      }
+      const entries = await tx(async () => {
+        const issues: Issue[] = [];
+        const location = await defaultLocation(); // read once for the whole batch (F-16, F-19)
+        const built: Entry[] = [];
+        inputs.forEach((raw, i) => {
+          const input = raw as NewEntryInput & Rec;
+          const pre = `batch[${i}]`;
+          if (!isRec(raw)) return void issues.push({ field: pre, code: 'not-object' });
+          if (!BATCH_KINDS.includes(input.kind)) return void issues.push({ field: `${pre}.kind`, code: 'not-in-batch' });
+          const found: Issue[] = [];
+          const location_ = input.location !== undefined ? normalizeLocation(input.location) : location;
+          const entry = buildEntry(input, {
+            t,
+            z,
+            location: location_,
+            id: ids[i],
+            batch: true,
+            report: (field, code) => void found.push({ field, code }),
+          }) as Rec;
+          if (found.length === 0) found.push(...validateEntry(entry as unknown as Entry, { now: t, mode: 'user' }));
+          issues.push(...found.map((x) => ({ field: x.field === '' ? pre : `${pre}.${x.field}`, code: x.code })));
+          built.push(entry as unknown as Entry);
+        });
+        if (issues.length > 0) throw new ValidationError(issues);
+        for (const e of built) await db.entries.add({ ...e, dirty: 1, localSeq: 1 }); // a repeated id aborts the whole transaction
+        return built;
+      });
+      // After the commit, with no other await in between: the slot names records that exist (F-22 design 6.1 rule 3).
+      const batchIds: readonly Uuid[] = Object.freeze(entries.map((e) => e.id));
+      const token: UndoToken = { id: entries[0]!.id, before: null, batch: Object.freeze([...batchIds]) };
+      slot = { token, afterSeq: 1, beforeDoseConfirmed: false, batchIds };
+      return { entries, undo: token };
+    },
+
     async undoLast(token) {
       const t = deps.now();
       return tx(async () => {
         const s = slot;
         if (!s) return null;
         if (token !== s.token) throw new ConflictError('Something else was saved since', 'undo-stale');
+        if (s.batchIds !== undefined) {
+          // A batch (F-22): all or nothing. The ids are the slot's own copy, never the caller's token.
+          const recs = await Promise.all(s.batchIds.map((id) => db.entries.get(id)));
+          if (recs.some((r) => !r || r.localSeq !== s.afterSeq)) {
+            slot = null;
+            throw new ConflictError('One of the entries changed since', 'undo-changed');
+          }
+          const written: Entry[] = [];
+          for (const r of recs as EntryRecord[]) {
+            const next: Entry = { ...toEntry(r), deleted: 1, updatedAt: t };
+            await db.entries.put({ ...next, dirty: 1, localSeq: r.localSeq + 1 });
+            written.push(next);
+          }
+          slot = null; // no redo
+          return { entry: written[0]!, undo: { id: written[0]!.id, before: toEntry(recs[0] as EntryRecord) } };
+        }
         const rec = await db.entries.get(s.token.id);
         if (!rec || rec.localSeq !== s.afterSeq) {
           slot = null;

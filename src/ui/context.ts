@@ -13,7 +13,8 @@ export type Route =
   | { name: 'timeline'; day?: DayKey }
   | { name: 'log'; kind: EntryKind; id?: Uuid; variant?: LogVariant }
   | { name: 'settings' }
-  | { name: 'import' };
+  | { name: 'import' }
+  | { name: 'catch-up' };
 
 export interface ToastInput {
   /** string = app text; { user } = user text, shown in its own bdi element. */

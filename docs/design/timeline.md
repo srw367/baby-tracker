@@ -129,6 +129,8 @@ today when it has no usable start. Nothing stored is hidden [§11 hook, D-05].
 - `forgetUndo()` empties the slot. Closing the app loses it (in memory).
 - Undo on another tab cannot see this tab's slot; another tab's write to the same
   entry bumps `localSeq`, so step 3 refuses (no blind overwrite).
+- A batch token (`token.batch`, from `createBatch`, F-22) undoes all its creates or
+  none, and `joinUndo` never joins it: docs/design/catch-up.md §7, ADR 0044.
 
 ### 3.4 Small fixes carried by #11
 

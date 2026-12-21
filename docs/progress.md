@@ -87,6 +87,14 @@ task list; this file is the running status and the usage budget.
 | 2026-12-11 ~01:30 | 67% (resets ~00:10+5h) | 93% | — | Gate reviews done; F-15.10 fix PR #62; Home stats wireframes rounds 1–3 |
 | 2026-12-11 ~02:00 | 70% | 94% | — | #62 merged, main CI green; option F revised; session paused for the weekly budget |
 | 2026-12-21 ~15:00 | 10% | 2% | — | #83 merged (test, sw, combined review, fix round); #87 wireframes; decision log 208–220, 249–257 |
+| 2026-12-21 ~15:40 | 17% | 3% | — | #87 A built, verifier running |
+| 2026-12-21 ~15:55 | 24% | 4% | — | #84 fixed; #87 fix round |
+| 2026-12-21 ~16:20 | 27% | 4% | — | #84, #87 A merged; handoff, /clear |
+| 2026-12-21 ~16:40 | 29% | 5% | — | #87 B architect (Opus/high) started; #93 filed |
+| 2026-12-21 ~17:10 | 36% | 6% | — | #87 B design + security design review done; fold (Sonnet/medium) |
+| 2026-12-21 ~17:40 | 43% | 7% | — | #87 B tests written; build started |
+| 2026-12-21 ~18:30 | 51% | 8% | — | #87 B built; PR #94; combined review |
+| 2026-12-21 ~19:00 | 55% | 9% | — | Review PASS WITH CONDITIONS; fix round done; re-check |
 
 ## Status
 

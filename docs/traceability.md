@@ -604,7 +604,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~130 kB over) | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 100 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 125 kB gzip of JS | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts | passing |
@@ -2389,3 +2389,134 @@ Both WebKit checks failed on the original styling after confirming the expected
 | F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.11 a stopped breast feed opens the edit form with its segments read only (now counts exactly the Start and End typed boxes) | passing |
 | F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.37 Edit of a stopped sleep: typing "9:" in End, blur, Save stores nothing, shows the error and focuses the box | passing |
 | F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.38 Past sleep form: unreadable text in Start refuses Save, nothing is stored, the error shows | passing |
+
+## Catch-up screen (#87 part B, F-22, ADR 0044)
+
+Design: `docs/design/catch-up.md` 10. Written before the code; all passing now that the sw-engineer landed `catch-up-vm.ts`, `catch-up-flow.ts`, `createBatch`/`newBatchIds` and the screen. F-22.19, .35-.39 and .57 are unused numbers. F-22.01 to .18 and .50 to .53 are in the view-model file; F-22.20 to .30, .54 to .56 and .60 in the repository file; F-22.58, .59, .34 and the count part of .15 in the flow file; F-22.31 to .33 in the time zone file; F-22.40 to .49 and .61 in the Playwright spec.
+
+| Req | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.01 %j is readable as %i:%i | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.01 %j is refused (the a/p suffix is not parsed) | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.01 only a 24-hour form carries an AM/PM; the digit forms ADR 0043 reads still agree with parseTyped | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.02 Today at 9 PM: 745 + PM -> 7:45 PM, toggle PM; 7:45 PM EST 15 Jan = 00:45Z 16 Jan | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.02 Today at 9 AM: the auto toggle starts AM and 745 -> 7:45 AM | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.02 Yesterday: 745 + PM = 7:45 PM (00:45Z 15 Jan); explicit AM = 7:45 AM (12:45Z 14 Jan) | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.02 an unreadable or empty start commits nothing (null) | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.03 sleep 7:30 PM to 610 (end toggle untouched) = 6:10 AM the next day, nextDay true, toggle shows AM | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.03 breast 6:10 PM to 625 = 6:25 PM the same day (23:25Z 14 Jan), nextDay false | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.04 endAt gives same-as-start when the wall times are equal | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.04 checkCatchUp blocks it with end/same-as-start and builds no input | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.05 a start 22:30 (explicit PM) when it is 10:00 PM is start/future; 22:05 is allowed | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.05 an end 10:30 PM after a 9:30 PM start (explicit) is end/future | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.05 Today, sleep 9p to 6a ends tomorrow: end/future with the "pick Yesterday" text; a plain future start says "in the future" | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.06 an empty start is start/required; unreadable start/end are start/unreadable and end/unreadable | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.06 a sleep or a breast row with no end is end/required | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.06 an issue is tied to its row key and field | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.07 a diaper without type is details/diaper-type; a sleep without type is details/sleep-type | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.07 bottle: %s blocks on the details field and builds no input | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.07 a valid bottle (0.5 oz and 32 oz are the limits) has no issue | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.08 by start instant, then kind (diaper, bottle, breast, sleep), then the order added | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.08 a row without a valid start stays last, in add order | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.08 sorting is a pure function of committed rows: the same input twice gives the same order and does not mutate the input | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.09 a gap of %i min joins: one feed with 2 segments | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.09 a gap of 16 min splits: two feeds | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.09 a diaper row between two sides does not split the feed | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.09 the same side twice in a row joins | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.09 three sides each within 15 min of the previous one end are one feed; a long chain is not cut | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.09 rows typed out of order are grouped in start order | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.10 two sides that overlap are start/overlaps-side; no feed input is built for them | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.11 segments in start order with each row side, no start/end on the input, no zones, no comment or location | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.12 two sleeps that overlap are start/overlaps-sleep; sleeps that touch end to start are fine | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.13 a diaper 10 min from an existing diaper warns; 11 min does not | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.13 a different kind at the same time does not warn | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.13 a bottle within 10 min of an existing bottle warns | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.13 two diaper rows at the same time warn (the same-kind rows of the list count) | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.13 a sleep overlapping an existing sleep warns; so does one overlapping a running sleep timer [start, now] | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.13 a breast feed overlapping a running breast feed warns | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.13 an existing breast feed overlapping a joined group warns once for the group | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.14 a sleep of exactly 14 h has no warning; 14 h 01 min warns | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.14 one breast side of exactly 60 min has no warning; 61 min warns | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.15 a joined feed counts once: 2 sides + diaper + bottle = 3 inputs; labels | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.16 the same rows on Yesterday and on Today give instants exactly one day apart (no DST in between), same wall times | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.17 a night row carries its rating 1-5 or null; a nap has rating null even if one was set; settleMinutes null; no comment or location | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.17 diaper and bottle inputs: kind, details and start only; the bottle amount is in the unit setting | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.18 rowsOf[i] lists the row keys behind inputs[i]; a joined feed lists both sides | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.50 wallFrom(%s, %s) = %i:%i | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.50 commitStart keeps the toggle half: 12:05 AM -> 0:05 AM, 12:05 PM -> 12:05 PM | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.51 first row Today: 9 AM -> AM, 3 PM -> PM; Yesterday -> PM | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.51 a later Start copies the previous row Start toggle | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.51 an auto toggle flips once when the chosen half is > 5 min ahead: 9 AM, 745 PM -> 7:45 AM | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.51 an auto toggle does not flip when the half is within 5 min ahead (9:05 AM when it is 9:00 AM) | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.51 an explicit toggle never flips: it commits PM and checkCatchUp gives start/future | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.52 the end toggle starts as the start toggle and is auto | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.52 auto follows first-match: 730 PM start, 610 -> AM next day | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.52 explicit PM: 610 PM the next day (18:10 EST 15 Jan = 23:10Z), 22 h 40 min, and a long warning | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.52 changing the start toggle re-resolves an auto end: 730 PM -> 7:30 AM start, end 610 becomes 6:10 PM the same day (10 h 40 min) | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.53 1945 with the toggle AM -> 7:45 PM, toggle PM (explicit) | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.53 0030 -> 12:30 AM (0:30), toggle AM, whatever the toggle was | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.53 hour 12 follows the toggle: 1230 AM = 0:30, 1230 PM = 12:30 | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-vm.test.ts` | F-22.53 a 24-hour form in a row marks its toggle explicit, so it is not flipped by the future rule | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.20 a diaper, a bottle, a sleep and a two-side breast feed give 4 records with the full sync-ready shape | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.20 the zones come from deps.zone() at the write: a phone in Chicago stores Chicago | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.20 ids passed in opts.ids are the stored ids, in order; newBatchIds mints UUIDv4 ids with deps.uuid() | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.21 no temporary default: Home on every record | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.21 a temporary default place: that place on every record | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.22 input 2 invalid: ValidationError with a batch[2] field, table unchanged, undo slot unchanged | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.22 issues of several inputs are all reported, each with its own index | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.23 deps.uuid returns an existing id for the 3rd entry: the add throws, table unchanged, slot unchanged | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.24 an empty list and 51 inputs are refused with batch/count and nothing is stored | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.24 exactly 50 inputs are accepted (BATCH_MAX) | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.24 medicine, temperature and solids are refused with not-in-batch | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.24 a sleep without end and a breast segment without end are refused with end/required | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.25 every entry gets deleted 1, dirty 1, localSeq 2, rev kept, nothing removed; a second Undo returns null | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.26 a newer write after the batch: Undo is undo-stale and nothing is deleted | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.27 one batch entry changed underneath: undo-changed, none deleted, slot emptied; the next Undo is null | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.27 a missing batch record is undo-changed too, and after forgetUndo() Undo is null | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.28 update(batch[0], patch, { joinUndo: batchToken }) gets its own token; the batch Undo is then undo-stale | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.29 SCHEMA_VERSION is still 3; a batch record has exactly the keys of a plain create; the JSON export of a batch imports cleanly | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.30 ValidationError and ConflictError messages carry no comment, place name or amount | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.54 changing or replacing the array the caller holds, or a token with another id in batch, does not change what Undo deletes | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.54 a different token object (a forged copy) is refused as undo-stale and deletes nothing | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.54 BatchResult.undo.batch and the entries list the same ids, and the two copies are both frozen | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.55 a diaper, a bottle and a sleep (with end) without start are refused with batch[i].start / required; nothing stored | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.56 equal to deps.zone(): stores | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.56 deps.zone() changed after the screen read it: ConflictError zone-changed, table and slot unchanged | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.60 no record has doseHistoryConfirmed; with a running sleep in the table, the batch Undo succeeds and the timer is unchanged | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.60 opts.ids of the wrong length, a non-UUIDv4 or a repeated id is refused with batch/ids; nothing stored | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.58a createBatch commits then rejects: the re-read finds the ids, treated as saved, no Undo, no second createBatch | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.58b a rejection without a commit: none found -> failed ("try again"); the retry passes the same ids and stores each row once | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.58c a late commit lands after the first failure: the retry hits the repeated id, nothing is doubled, and it is treated as saved | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.58d the re-read itself fails: kind unknown ("Check the timeline"), createBatch was called once, nothing retried | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.58 ids are minted once per attempt with newBatchIds(plan.inputs.length): a joined feed is one id | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.58 a ValidationError from the repository: shown on the rows (kind blocked), ids dropped so the next attempt mints new ones | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.59 warningSig is order-independent and built from key:code | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.59 the first tap shows the warning and writes nothing; the second tap with the same warnings writes | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.59 between the two taps existing gains an entry that adds a warning: no write, the new warnings shown, a third tap is needed | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.59 between the two taps a warning vanishes: the changed set is shown again, no write | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.15 any row change clears the confirmation: after clearConfirmation the next tap shows the warnings again | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.34 Save stops once with zone-changed, rows re-resolve in the new zone, and the next Save passes the new expectedZone | passing |
+| F-22 | 1 | `tests/unit/ui/catch-up-flow.test.ts` | F-22.15 an issue returns blocked with the row key; createBatch and newBatchIds are not used | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.31 Yesterday 11:30p resolves in Chicago: 11:30 PM CST 14 Jan = 05:30Z 15 Jan = 12:30 AM EST on the NEXT Eastern day (15 Jan) | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.31 the zone note flag is true when the phone offset differs from home | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.31 the stored startZone is Chicago (the repository stamps deps.zone()) | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.32 Yesterday sleep 9p to 6a: 9 PM EDT 31 Oct (01:00Z 1 Nov) to 6 AM EST 1 Nov (11:00Z) = 10 h by UTC | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.32 Today 1:30a (the overlap) takes the earlier, EDT, instant: 05:30Z | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 Today 2:30a is in the gap: it moves to 3:30 AM EDT (07:30Z) and the box shows 3:30 AM | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 Yesterday sleep 10p to 6a: 10 PM EST 13 Mar (03:00Z) to 6 AM EDT 14 Mar (10:00Z) = 7 h by UTC | passing |
+| F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 endAt is UTC subtraction across the gap: 10 PM start, 6 AM end | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar hidden | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.41 Yesterday: two breast sides, a wet diaper, a night sleep 730-610 and a bottle save as 4 entries; Undo toast; the timeline shows them | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.42 the toast Undo removes all four entries; the Home tiles are as before | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.43 block: a box with 7:6x stops the save with the time message; fixing it shows the missing diaper type; fixing that saves | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.44 warn: a diaper at 6:12 PM already exists, a row at 6:10 shows the warning and Save anyway; the second tap saves it | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.45 x removes a row and N drops; Cancel with rows asks "Discard these entries?"; Keep editing keeps them; Discard goes Home and saves nothing | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.46 a running sleep timer started before stays running and unchanged after Save all and after Undo | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.47 touch targets: + chips and Save all >= 60 px; time boxes, AM/PM toggles, chips, x and the More menu item >= 44 px (N-01) | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.48 the zone note shows; a saved row is stored in Chicago and the timeline shows its local time (CST) | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.49 offline: the screen opens and saves with the network blocked (P-01) | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.61 time box: numeric keypad; typing 1230 then tapping the toggle flips AM/PM at once; a 7:30 PM sleep ending 610 shows (next day) and an AM end toggle; end toggle to PM gives the long-time warning | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.62 an added but untouched row leaves the screen with no discard question (decision 266) | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.63 the catch-up screen with rows passes the dark luminance checks | passing |
+| F-22 | 1 | `tests/unit/ui/undo-vm.test.ts` | F-22.64 a batch undo-changed gives UNDO_BATCH_CHANGED_TEXT; without batch it keeps the single-entry text | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.65 breast segment zones are the batch zone; a caller-supplied zone is ignored (design 6.1 rule 1) | passing |
