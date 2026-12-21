@@ -154,7 +154,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 a whole feed longer than 24 h is rejected | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 update replaces the segments and re-derives entry start/end; zones of unchanged segments are kept | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 the update persists after a restart | passing |
-| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 start or end in the patch of a breast feed is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 an invalid start or end in the patch of a stopped breast feed is rejected and nothing is written (reworded for ADR 0042; valid edits are F-07.21) | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 patching details of a running feed is rejected; location and comment can still be patched | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 an invalid replacement (overlap) is a ValidationError and changes nothing | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 a stopped breast feed may be changed to a bottle feed (new details validated whole) | passing |
@@ -1247,7 +1247,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 a single open segment: the start moves, the side and the open segment are kept | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 start together with a details patch on a running feed is refused and nothing is written | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 start together with a comment patch moves the start and sets the comment in one write | passing (already holds; pins the rule for #34/#35) |
-| F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 on a STOPPED breast feed a start patch is ValidationError start/derived-from-segments and nothing is written | passing (already holds; pins the rule for #34/#35) |
+| F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 on a STOPPED breast feed a start patch moves segments[0].start and the entry start only; zones and the other segment are kept (ADR 0042, replaces the derived-from-segments rejection) | passing |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 the moved start is stored: it survives a restart with the segments still contiguous | passing (already holds; pins the rule for #34/#35) |
 | F-15 | 1 | `tests/unit/repo/rating-skipped.test.ts` | F-15.11 the cap is 20 ids | passing (already holds; pins the rule for #34/#35) |
 | F-15 | 1 | `tests/unit/repo/rating-skipped.test.ts` | F-15.11 mark then was: true for that id, false for another id and false before any mark | passing (already holds; pins the rule for #34/#35) |
