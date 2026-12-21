@@ -2389,6 +2389,10 @@ Both WebKit checks failed on the original styling after confirming the expected
 | F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.11 a stopped breast feed opens the edit form with its segments read only (now counts exactly the Start and End typed boxes) | passing |
 | F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.37 Edit of a stopped sleep: typing "9:" in End, blur, Save stores nothing, shows the error and focuses the box | passing |
 | F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.38 Past sleep form: unreadable text in Start refuses Save, nothing is stored, the error shows | passing |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.39 running sleep screen: an invalid Ended box refuses Stop, nothing is written, the error shows; fixed, Stop saves | passing |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.39 running feed screen: an invalid Ended box refuses Stop, nothing is written, the error shows; fixed, Stop saves | passing |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.40 Past feed form: an invalid Time box refuses Save, nothing is stored, the error shows; fixed, Save stores it | passing |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.41 new diaper form: an invalid Time box refuses Wet, nothing is stored, the error shows; fixed, the next tap logs | passing |
 
 ## Catch-up screen (#87 part B, F-22, ADR 0044)
 
@@ -2520,6 +2524,7 @@ Design: `docs/design/catch-up.md` 10. Written before the code; all passing now t
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.63 the catch-up screen with rows passes the dark luminance checks | passing |
 | F-22 | 1 | `tests/unit/ui/undo-vm.test.ts` | F-22.64 a batch undo-changed gives UNDO_BATCH_CHANGED_TEXT; without batch it keeps the single-entry text | passing |
 | F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.65 breast segment zones are the batch zone; a caller-supplied zone is ignored (design 6.1 rule 1) | passing |
+| F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.66 createBatch runs prepareDetails/cleanDetails like create: stored details are identical for the same diaper, bottle, sleep and breast inputs | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.32 two overlapping sleeps are both flagged | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.33 touching ends do not overlap | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.34 three sleeps, middle one overlapping; clear sleep unflagged | passing |

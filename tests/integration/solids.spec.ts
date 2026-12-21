@@ -130,14 +130,17 @@ test('F-18.23 with the metric setting (deviceMeta units, raw) the volume is ml a
 test('F-18.24 each mixed-with option saves; untouched stores null; tapping the selected chip again clears it', async ({ page, context, baseURL }) => {
   await fixClock(context);
   const options: Array<[string, string | null]> = [['Nothing', 'nothing'], ['Formula', 'formula'], ['Breast milk', 'breast_milk'], ['Other', 'other'], ['', null]];
+  // Six full reloads under the fixed clock made this spec the slowest to boot (page.goto timed out at 30 s on loaded CI, #92):
+  // load the app once, then move between screens by hash like the other multi-entry specs.
+  await open(page, baseURL);
   for (const [i, [label]] of options.entries()) {
-    await open(page, baseURL, '#/log/solids');
+    await goTo(page, '#/log/solids');
     await fillRequired(page, `Food ${i}`);
     if (label) await mixedBtn(page, label).click();
     await saveBtn(page).click();
     await expect(toast(page)).toContainText('Solids logged');
   }
-  await open(page, baseURL, '#/log/solids');
+  await goTo(page, '#/log/solids');
   await fillRequired(page, 'Food 5');
   await mixedBtn(page, 'Formula').click();
   await expect(mixedBtn(page, 'Formula')).toHaveAttribute('aria-pressed', 'true');

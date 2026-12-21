@@ -127,6 +127,19 @@ describe('F-22.20 createBatch stores every entry as an ordinary create', () => {
     h.db.close();
   });
 
+  test('F-22.66 createBatch runs prepareDetails/cleanDetails like create: stored details are identical for the same diaper, bottle, sleep and breast inputs', async () => {
+    const viaCreate = await openHarness({ now: NOW });
+    const viaBatch = await openHarness({ now: NOW });
+    const created = [];
+    for (const input of four()) created.push(await viaCreate.entries.create(input));
+    const r = await batch(viaBatch, four());
+    expect(r.entries.map((e) => e.details)).toEqual(created.map((c) => c.entry.details));
+    const stored = (h: Harness) => rawEntries(h).then((rows) => rows.sort((a, b) => a.kind.localeCompare(b.kind) || a.start - b.start).map((x) => x.details));
+    expect(await stored(viaBatch)).toEqual(await stored(viaCreate));
+    viaCreate.db.close();
+    viaBatch.db.close();
+  });
+
   test('F-22.20 ids passed in opts.ids are the stored ids, in order; newBatchIds mints UUIDv4 ids with deps.uuid()', async () => {
     const h = await openHarness({ now: NOW });
     const ids = repo(h).newBatchIds(3);
