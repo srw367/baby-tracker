@@ -72,6 +72,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     if (unmount !== undefined) previous = shown; // the first mount has no earlier screen
     if (current.name !== 'home') rateAsk.dismiss();
     nav.update(current);
+    syncNavHidden();
     window.scrollTo(0, 0);
     syncBanner();
     syncTemp();
@@ -116,6 +117,19 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     clearTimeout(navTimer);
     nav.el.hidden = true;
   };
+  // WebKit fires no focusout when the focused element is removed (a screen change, Enter in "+ New"): re-check
+  // whenever the page content changes, and on every route change.
+  const syncNavHidden = () => {
+    clearTimeout(navTimer);
+    nav.el.hidden = isTextEntry(document.activeElement);
+  };
+  const observer = new MutationObserver(() => {
+    if (!nav.el.hidden || isTextEntry(document.activeElement)) return;
+    // Delayed like focusout, so a field that re-renders on blur does not slide the nav under a tap in progress.
+    clearTimeout(navTimer);
+    navTimer = setTimeout(syncNavHidden, 150);
+  });
+  observer.observe(main, { childList: true, subtree: true });
   const onFocusOut = (e: FocusEvent) => {
     if (!isTextEntry(e.target)) return;
     clearTimeout(navTimer);
@@ -132,6 +146,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       clearTimeout(navTimer);
+      observer.disconnect();
       offUpdate();
       offTemp();
       unmount?.();

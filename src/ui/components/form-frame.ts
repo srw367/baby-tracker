@@ -1,5 +1,5 @@
 // Frame of every entry form: Back, title, discard confirm bar, a form-level error line, and the form guard
-// registration (design 4.4, 4.7). The nav bar is hidden on log routes, so Back is the in-app exit.
+// registration (design 4.4, 4.7). The nav bar is shown on log routes; Back and Cancel are also exits.
 import type { AppContext } from '../context';
 import { h } from '../dom';
 
@@ -37,6 +37,7 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
     });
     bar.append(h('p', {}, o.discardText ?? 'Discard this entry?'), h('div', { class: 'row-actions' }, discard, keep));
     bar.hidden = false;
+    bar.scrollIntoView({ block: 'nearest' }); // a nav tap from far down the form: show the question
   };
   release = ctx.forms.register(o.isDirty, confirmLeave);
 
