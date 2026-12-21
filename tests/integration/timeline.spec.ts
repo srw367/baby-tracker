@@ -366,7 +366,7 @@ test('F-11.40 two overlapping sleeps both show "Overlaps another sleep"; a separ
   await seedSleep(page, { id: '88888888-8888-4888-8888-000000000002', start: T - 5 * HOUR, end: T - 3 * HOUR, type: 'nap' });
   await seedSleep(page, { id: '88888888-8888-4888-8888-000000000003', start: T - 2 * HOUR, end: T - HOUR, type: 'nap' });
   await goTo(page, '#/timeline');
-  await expect(rows(page).filter({ hasText: 'Sleep' })).toHaveCount(3);
+  await expect(rows(page).filter({ hasText: /Nap|Sleep/ })).toHaveCount(3);
   await expect(main(page).getByText('Overlaps another sleep')).toHaveCount(2);
   await expect(rows(page).filter({ hasText: 'Overlaps another sleep' })).toHaveCount(2);
 });

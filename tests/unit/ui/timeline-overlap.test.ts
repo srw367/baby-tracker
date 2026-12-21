@@ -5,7 +5,7 @@ import { buildTimelineVm, overlappingSleepIds } from '../../../src/ui/view/timel
 import { buildDiaper, buildRunningSleep, buildSleep, DEVICE_ID, HOUR, NOW, NY } from '../../fixtures/builders';
 import { eid } from '../../fixtures/export-builders';
 
-const at = (h: number) => Date.UTC(2027, 0, 15, 12 + h, 0); // 12:00Z on 15 Jan + h hours
+const at = (h: number) => Date.UTC(2027, 0, 15, 12, Math.round(h * 60)); // 12:00Z on 15 Jan + h hours (minutes, so fractions survive)
 const sl = (n: number, s: number, e: number, over: Record<string, unknown> = {}) => buildSleep({ id: eid(n), start: at(s), end: at(e), ...over } as never);
 const ids = (rows: unknown[], now = NOW) => [...overlappingSleepIds(rows as never, now)].sort();
 
@@ -29,7 +29,7 @@ describe('#93 overlapping sleeps', () => {
   test('F-11.35 a running sleep ends at now: it overlaps a finished sleep that ends after its start, not one that ended before', () => {
     const running = buildRunningSleep({ id: eid(1), start: NOW - 2 * HOUR }); // [now-2h, now)
     const inside = buildSleep({ id: eid(2), start: NOW - 3 * HOUR, end: NOW - HOUR, details: { type: 'nap', rating: null, settleMinutes: null } });
-    const before = buildSleep({ id: eid(3), start: NOW - 5 * HOUR, end: NOW - 2 * HOUR }); // touches the start only
+    const before = buildSleep({ id: eid(3), start: NOW - 6 * HOUR, end: NOW - 4 * HOUR }); // ended before running started and before inside started
     expect(ids([running, inside, before])).toEqual([eid(1), eid(2)].sort());
   });
 

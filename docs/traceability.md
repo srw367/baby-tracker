@@ -2522,10 +2522,10 @@ Design: `docs/design/catch-up.md` 10. Written before the code; all passing now t
 | F-22 | 1 | `tests/unit/repo/entries-batch.test.ts` | F-22.65 breast segment zones are the batch zone; a caller-supplied zone is ignored (design 6.1 rule 1) | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.32 two overlapping sleeps are both flagged | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.33 touching ends do not overlap | passing |
-| F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.34 three sleeps, middle one overlapping; clear sleep unflagged | failing |
-| F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.35 running sleep ends at now | failing |
+| F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.34 three sleeps, middle one overlapping; clear sleep unflagged | passing |
+| F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.35 running sleep ends at now | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.36 a deleted sleep never counts | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.37 non-sleep ignored; nap vs night and identical times overlap | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.38 TZ: pair across the spring-forward night overlaps | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.39 rowVm overlapsSleep true/false | passing |
-| F-11 | 1 | `tests/integration/timeline.spec.ts` | F-11.40 two overlapping sleeps show "Overlaps another sleep"; a separate sleep does not | failing |
+| F-11 | 1 | `tests/integration/timeline.spec.ts` | F-11.40 two overlapping sleeps show "Overlaps another sleep"; a separate sleep does not | passing |
