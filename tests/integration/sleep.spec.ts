@@ -1,5 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { setTime, expectTime } from './support';
 
 // #8 log sleep (F-02, F-04, F-15, F-17, TZ-02 / D-10; design entry-logging-ui 5.1, 5.3, 6.4, 6.5, 10; decision 100).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -129,7 +130,6 @@ const main = (page: Page) => page.locator('main');
 const btn = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
 const group = (page: Page, name: string) => main(page).getByRole('group', { name });
 const timeChip = (page: Page, label: RegExp, g = 'Time') => group(page, g).getByRole('button', { name: label });
-const picker = (page: Page, g: string) => group(page, g).locator('input[type="datetime-local"]');
 const timers = (page: Page) => page.locator('section[aria-label="Running timers"]');
 const toast = (page: Page) => page.getByRole('status');
 const goTo = (page: Page, hash: string) => page.evaluate((h) => (location.hash = h), hash);
@@ -325,7 +325,7 @@ test('F-04.16 an Ended time in the picker is typed in the device zone and stored
   await open(page, baseURL);
   await startSleep(page, 'Nap');
   await setNow(context, T + HOUR);
-  await picker(page, 'Ended').fill('2027-01-15T22:40'); // 10:40 PM EST = 03:40Z
+  await setTime(page, 'Ended', '2027-01-15T22:40'); // 10:40 PM EST = 03:40Z
   await stopBtn(page).click();
   await expect.poll(async () => (await sleeps(page))[0]!.running).toBe(0);
   expect((await sleeps(page))[0]!.end).toBe(T + 40 * MIN);
@@ -355,7 +355,7 @@ test('F-02.10 Change on "Started" edits the start of a running sleep: 9:00 PM ES
   await open(page, baseURL);
   await startSleep(page, 'Night');
   await changeBtn(page).click(); // Change must exist: no "if"
-  await picker(page, 'Started').fill('2027-01-15T21:00'); // 02:00Z
+  await setTime(page, 'Started', '2027-01-15T21:00'); // 02:00Z
   await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T - HOUR);
   const [e] = await sleeps(page);
   expect(e!.running).toBe(1);
@@ -416,8 +416,8 @@ test.describe('F-02.10 / D-10 the phone zone differs from the entry start zone',
     await openAged(page, context, baseURL, NY); // start 00:00Z = 7:00 PM EST = 6:00 PM CST; now 9:00 PM CST
     await expect(main(page)).toContainText('Started 7:00 PM'); // the entry's own zone, not 6:00 PM
     await changeBtn(page).click();
-    await expect(picker(page, 'Started')).toHaveValue('2027-01-15T19:00'); // New York wall time
-    await picker(page, 'Started').fill('2027-01-15T21:00'); // 9:00 PM EST = 02:00Z (read as Chicago it would be 03:00Z = now)
+    await expectTime(page, 'Started', '2027-01-15T19:00'); // New York wall time
+    await setTime(page, 'Started', '2027-01-15T21:00'); // 9:00 PM EST = 02:00Z (read as Chicago it would be 03:00Z = now)
     await expect.poll(async () => (await sleeps(page))[0]!.start).toBe(T - HOUR);
     const [e] = await sleeps(page);
     expect(e!.startZone).toBe(NY);
@@ -527,7 +527,7 @@ test('F-04.18 a sleep running 25 h (raw data): the Home card says "Running over 
   await expect(timers(page)).toContainText('Running over 24 h');
   await timers(page).getByRole('button', { name: /stop|end/i }).click();
   await expect(page).toHaveURL(new RegExp(`#/log/sleep/${SEEDED}$`));
-  await picker(page, 'Ended').fill('2027-01-14T21:20'); // 20 min after the start, EST
+  await setTime(page, 'Ended', '2027-01-14T21:20'); // 20 min after the start, EST
   await stopBtn(page).click();
   await expect.poll(async () => (await sleeps(page))[0]!.running).toBe(0);
   const [e] = await sleeps(page);
@@ -555,19 +555,19 @@ for (const [label, min] of [
   });
 }
 
-test('F-02.9 the chooser time defaults to Now (pressed); the chips are 5, 15, 30 and 60 minutes and a picker', async ({ page, context, baseURL }) => {
+test('F-02.9 the chooser time defaults to Now (pressed); the chips are 5, 10, 15, 30 and 60 minutes, day chips and a typed time', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/sleep');
   const g = group(page, 'Time');
   await expect(g.getByRole('button', { name: /^Now/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(g.getByRole('button')).toHaveText([/^Now/, /^[-−]5 min/, /^[-−]15 min/, /^[-−]30 min/, /^[-−]1 h/]);
-  await expect(g.locator('input[type="datetime-local"]')).toHaveCount(1);
+  await expect(g.getByRole('button')).toHaveText([/^Now/, /^[-−]5 min/, /^[-−]10 min/, /^[-−]15 min/, /^[-−]30 min/, /^[-−]1 h/, 'Today', 'Yesterday', 'Other day…', 'AM', 'PM']);
+  await expect(g.locator('input[inputmode="numeric"]')).toHaveCount(1); // the typed time (ADR 0043)
 });
 
 test('F-02.9 a picker time 3 h ago starts the sleep then; startZone is the device zone', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/sleep');
-  await picker(page, 'Time').fill('2027-01-15T19:00'); // 7:00 PM EST = 00:00Z
+  await setTime(page, 'Time', '2027-01-15T19:00'); // 7:00 PM EST = 00:00Z
   await btn(page, 'Nap').click();
   await expect(page).toHaveURL(UUID_URL);
   const [e] = await sleeps(page);
@@ -578,7 +578,7 @@ test('F-02.9 a picker time 3 h ago starts the sleep then; startZone is the devic
 test('F-02.9 a start 25 h ago says "Use Past sleep for older sleeps." and saves nothing', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/sleep');
-  await picker(page, 'Time').fill('2027-01-14T21:00');
+  await setTime(page, 'Time', '2027-01-14T21:00');
   await btn(page, 'Night').click();
   await expect(page.getByText('Use Past sleep for older sleeps.')).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
@@ -588,7 +588,7 @@ test('F-02.9 a start 25 h ago says "Use Past sleep for older sleeps." and saves 
 test('F-02.9 a start 10 min in the future shows "That time is in the future." and saves nothing', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/sleep');
-  await picker(page, 'Time').fill('2027-01-15T22:10');
+  await setTime(page, 'Time', '2027-01-15T22:10');
   await btn(page, 'Nap').click();
   await expect(page.getByText('That time is in the future.')).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
@@ -931,8 +931,8 @@ test('F-02.7 Past night spanning midnight: 10:00 PM 15 Jan to 6:00 AM 16 Jan sav
   await fixClock(context, Date.parse('2027-01-16T13:00:00Z')); // 8:00 AM EST on 16 Jan
   await pastGo(page, baseURL);
   await typeBtn(page, 'Night').click();
-  await picker(page, 'Start').fill('2027-01-15T22:00');
-  await picker(page, 'End').fill('2027-01-16T06:00');
+  await setTime(page, 'Start', '2027-01-15T22:00');
+  await setTime(page, 'End', '2027-01-16T06:00');
   await ratingBtn(page, 4).click(); // the prompt is open for a night
   await settleBox(page).fill('20');
   await saveBtn(page).click();
@@ -970,8 +970,8 @@ test('F-02.3 Past sleep with the end before the start is refused: "The end is be
   await fixClock(context);
   await pastGo(page, baseURL);
   await typeBtn(page, 'Nap').click();
-  await picker(page, 'Start').fill('2027-01-15T21:00');
-  await picker(page, 'End').fill('2027-01-15T20:00');
+  await setTime(page, 'Start', '2027-01-15T21:00');
+  await setTime(page, 'End', '2027-01-15T20:00');
   await saveBtn(page).click();
   await expect(page.getByText('The end is before the start.')).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
@@ -981,7 +981,7 @@ test('F-02.3 Past sleep longer than 24 h is refused: "That\'s over 24 hours. Che
   await fixClock(context);
   await pastGo(page, baseURL);
   await typeBtn(page, 'Night').click();
-  await picker(page, 'Start').fill('2027-01-14T20:00'); // 26 h before now (10:00 PM 15 Jan)
+  await setTime(page, 'Start', '2027-01-14T20:00'); // 26 h before now (10:00 PM 15 Jan)
   await saveBtn(page).click();
   await expect(page.getByText("That's over 24 hours. Check the start and end.")).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
@@ -992,7 +992,7 @@ test('F-02.3 Past sleep that ends in the future is refused: "That time is in the
   await pastGo(page, baseURL);
   await typeBtn(page, 'Nap').click();
   await timeChip(page, /^[-−]1 h/, 'Start').click();
-  await picker(page, 'End').fill('2027-01-15T22:10');
+  await setTime(page, 'End', '2027-01-15T22:10');
   await saveBtn(page).click();
   await expect(page.getByText('That time is in the future.')).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
@@ -1039,7 +1039,7 @@ test.describe('F-02.6 / D-10 a past sleep logged on a phone in Chicago stores Ch
     await fixClock(context);
     await pastGo(page, baseURL);
     await typeBtn(page, 'Nap').click();
-    await picker(page, 'Start').fill('2027-01-15T20:00');
+    await setTime(page, 'Start', '2027-01-15T20:00');
     await saveBtn(page).click();
     await expect(toast(page)).toContainText(/logged/);
     const [e] = await sleeps(page);
@@ -1058,8 +1058,8 @@ for (const c of [
     await fixClock(context, Date.parse(c.now));
     await pastGo(page, baseURL);
     await typeBtn(page, 'Night').click();
-    await picker(page, 'Start').fill(c.startWall);
-    await picker(page, 'End').fill(c.endWall);
+    await setTime(page, 'Start', c.startWall);
+    await setTime(page, 'End', c.endWall);
     await skipBtn(page).click();
     await saveBtn(page).click();
     await expect(toast(page)).toContainText(/logged/);
@@ -1114,7 +1114,7 @@ test('F-07.13 / D-10 a sleep logged in Chicago and ended in New York: the edit f
   await seedSleep(page, { id: EDIT_ID, start, end, startZone: CHI, endZone: NY, type: 'night', rating: 2, settle: 12, comment: 'travelling' });
   await goTo(page, `#/log/sleep/${EDIT_ID}`);
   await expect(page.getByText('Edit sleep')).toBeVisible();
-  await expect(picker(page, 'Start')).toHaveValue('2027-01-15T20:00'); // the entry's own zone (Chicago), not 9:00 PM New York
+  await expectTime(page, 'Start', '2027-01-15T20:00'); // the entry's own zone (Chicago), not 9:00 PM New York
   await expect(ratingBtn(page, 2)).toHaveAttribute('aria-pressed', 'true');
   await expect(settleBox(page)).toHaveValue('12');
   await ratingBtn(page, 4).click();
@@ -1128,7 +1128,7 @@ test('F-07.13 / D-10 a sleep logged in Chicago and ended in New York: the edit f
 
   // change the start: typed in the entry's own zone (7:00 PM CST = 01:00Z); the zones stay
   await goTo(page, `#/log/sleep/${EDIT_ID}`);
-  await picker(page, 'Start').fill('2027-01-15T19:00');
+  await setTime(page, 'Start', '2027-01-15T19:00');
   await saveBtn(page).click();
   await expect(toast(page)).toContainText('Sleep updated');
   all = await sleeps(page);
@@ -1548,9 +1548,9 @@ test('F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone s
   await goTo(page, '#/timeline');
   await page.locator('main li', { hasText: 'Nap' }).click();
   await expect(page.getByText('Edit sleep')).toBeVisible();
-  await expect(picker(page, 'End')).toHaveValue('2027-01-16T11:30');
+  await expectTime(page, 'End', '2027-01-16T11:30');
   const zoneBefore = (await sleeps(page))[0]!.endZone;
-  await picker(page, 'End').fill('2027-01-16T11:00');
+  await setTime(page, 'End', '2027-01-16T11:00');
   await saveBtn(page).click();
   const [e] = await sleeps(page);
   expect(e).toMatchObject({ start: NAP_START, end: NAP_END - 30 * MIN, endZone: zoneBefore, running: 0 });
@@ -1568,7 +1568,7 @@ test('F-07.19 Edit sleep End equal to or before Start shows "The end is before t
   await seedSleep(page, { id: EDIT_ID, start: NAP_START, end: NAP_END, type: 'nap' });
   await goTo(page, `#/log/sleep/${EDIT_ID}`);
   for (const v of ['2027-01-16T10:00', '2027-01-16T09:30']) {
-    await picker(page, 'End').fill(v); // equal to Start, then before it
+    await setTime(page, 'End', v); // equal to Start, then before it
     await saveBtn(page).click();
     await expect(main(page)).toContainText('The end is before the start.');
     expect((await sleeps(page))[0]!.end).toBe(NAP_END);

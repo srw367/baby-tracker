@@ -110,6 +110,7 @@ export const logSleep: Screen = (root, ctx) => {
       bar.hidden = true;
       let done = false;
       try {
+        if (fields.blockOnInvalid()) return;
         const state = fields.state();
         const issues = [...checkCommon(state, ctx.now()), ...checkSleepStart(resolveTime(state.time), ctx.now())];
         if (issues.length > 0) {

@@ -3,7 +3,7 @@ import { eid, stored } from '../fixtures/export-builders';
 import { medicine, phase1bFile, product, PRODUCT_LABEL, READING_ID, temperature } from '../fixtures/phase-1b';
 import {
   HOUR, MIN, T, allEntries, btn, fixClock, getAll, goTo, inOneTask, main, ofKind,
-  open, patchRaw, putRaw, setNow,
+  open, patchRaw, putRaw, setNow, setTime,
 } from './support';
 import { asFile, importButton, openImport, pickFile } from './transfer-support';
 
@@ -18,7 +18,7 @@ const saveEdit = (page: Page) => saveDose(page).or(btn(page, 'Save'));
 const copiedDose = (page: Page) => main(page).getByText(/last recorded dose/i);
 const historyUnavailable = (page: Page) => main(page).getByText(/history.*(unavailable|could not|couldn.t|can.t)|last recorded dose.*unavailable/i);
 const staleMessage = (page: Page) => page.getByText(/changed|review.*again|reselect/i);
-const otherTime = (page: Page) => page.getByLabel('Other time', { exact: true });
+const typedTime = (page: Page) => main(page).getByRole('group', { name: 'Time', exact: true }).locator('input[inputmode="numeric"]');
 
 async function atHome(page: Page) {
   await goTo(page, '#/');
@@ -138,7 +138,7 @@ test('F-06 F-21 P-10 exact product and backdated event choose history and a unit
   await expect(dose(page)).toHaveValue('8.125');
   await selectProduct(page, PRODUCT_LABEL);
   await expect(dose(page)).toHaveValue('4.125');
-  await otherTime(page).fill('2027-01-15T22:15');
+  await setTime(page, 'Time', '2027-01-15T22:15');
   await expect(dose(page)).toHaveValue('1.375');
   await btn(page, 'mg').click();
   await expect(dose(page)).toHaveValue('');
@@ -231,7 +231,8 @@ test('F-06 F-21 P-10 a pending medicine history lookup cannot replace a manually
   await expect(dose(page)).toHaveValue('1.375');
   // Both inputs dispatch in one task, before the earlier time change's IndexedDB result can arrive.
   await inOneTask(page, [
-    { act: 'type', el: otherTime(page), value: '2027-01-15T22:15' },
+    { act: 'type', el: typedTime(page), value: '10:15' },
+    { act: 'change', el: typedTime(page) },
     { act: 'type', el: dose(page), value: '7.125' },
   ]);
   await expect(dose(page)).toHaveValue('7.125');
@@ -252,7 +253,7 @@ for (const lookup of ['initial', 'selected'] as const) {
     await openMedicine(page);
     await expect(dose(page)).toHaveValue('1.375');
     if (lookup === 'selected') {
-      await otherTime(page).fill('2027-01-15T22:45'); // deliberate time change switches to selected-product mode
+      await setTime(page, 'Time', '2027-01-15T22:45'); // deliberate time change switches to selected-product mode
       await expect(copiedDose(page)).toBeVisible();
     }
     await putRaw(page, 'entries', stored(medicine(713, {

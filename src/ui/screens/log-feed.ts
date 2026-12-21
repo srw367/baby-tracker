@@ -111,6 +111,7 @@ export const logFeed: Screen = (root, ctx) => {
       bar.hidden = true;
       let done = false;
       try {
+        if (fields.blockOnInvalid()) return;
         const state = fields.state();
         const issues = [...checkCommon(state, ctx.now()), ...checkTimerStart(resolveTime(state.time), ctx.now())];
         if (issues.length > 0) {
@@ -154,6 +155,7 @@ export const logFeed: Screen = (root, ctx) => {
       frame.showError('');
       let done = false;
       try {
+        if (fields.blockOnInvalid()) return;
         const state = fields.state();
         const issues = checkCommon(state, ctx.now());
         if (issues.length > 0) {

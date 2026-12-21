@@ -1,5 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
+import { setTime, expectTime } from './support';
 
 // #7 log a feed (F-01 no solids, F-04, F-06, F-08; design entry-logging-ui 5.1, 6.2, 6.3, 6.5, 10).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -410,19 +411,19 @@ for (const [label, min] of [
   });
 }
 
-test('F-06.17 the chooser time defaults to Now (pressed), the time chips are 5, 15, 30 and 60 minutes and a picker', async ({ page, context, baseURL }) => {
+test('F-06.17 the chooser time defaults to Now (pressed), the time chips are 5, 10, 15, 30 and 60 minutes, day chips and a typed time', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/feed');
   const group = main(page).getByRole('group', { name: 'Time' });
   await expect(group.getByRole('button', { name: /^Now/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(group.getByRole('button')).toHaveText([/^Now/, /^[-−]5 min/, /^[-−]15 min/, /^[-−]30 min/, /^[-−]1 h/]);
-  await expect(group.locator('input[type="datetime-local"]')).toHaveCount(1);
+  await expect(group.getByRole('button')).toHaveText([/^Now/, /^[-−]5 min/, /^[-−]10 min/, /^[-−]15 min/, /^[-−]30 min/, /^[-−]1 h/, 'Today', 'Yesterday', 'Other day…', 'AM', 'PM']);
+  await expect(group.locator('input[inputmode="numeric"]')).toHaveCount(1); // the typed time (ADR 0043)
 });
 
 test('F-06.18 a picker time 3 h ago starts the feed then; startZone is the device zone', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/feed');
-  await main(page).locator('input[type="datetime-local"]').fill('2027-01-15T19:00'); // 7:00 PM EST = 00:00Z
+  await setTime(page, 'Time', '2027-01-15T19:00'); // 7:00 PM EST = 00:00Z
   await btn(page, 'Right').click();
   await expect(page).toHaveURL(UUID_URL);
   const [e] = await feeds(page);
@@ -433,7 +434,7 @@ test('F-06.18 a picker time 3 h ago starts the feed then; startZone is the devic
 test('F-06.18 a start 25 h ago says "Use Past feed for older feeds." and saves nothing', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/feed');
-  await main(page).locator('input[type="datetime-local"]').fill('2027-01-14T21:00'); // 25 h before 10:00 PM 15 Jan
+  await setTime(page, 'Time', '2027-01-14T21:00'); // 25 h before 10:00 PM 15 Jan
   await btn(page, 'Left').click();
   await expect(page.getByText('Use Past feed for older feeds.')).toBeVisible();
   expect(await feeds(page)).toHaveLength(0);
@@ -443,7 +444,7 @@ test('F-06.18 a start 25 h ago says "Use Past feed for older feeds." and saves n
 test('F-06.12 a start 10 min in the future shows "That time is in the future." and saves nothing', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/feed');
-  await main(page).locator('input[type="datetime-local"]').fill('2027-01-15T22:10');
+  await setTime(page, 'Time', '2027-01-15T22:10');
   await btn(page, 'Left').click();
   await expect(page.getByText('That time is in the future.')).toBeVisible();
   expect(await feeds(page)).toHaveLength(0);
@@ -838,7 +839,11 @@ test('F-07.11 a stopped breast feed opens the edit form with its segments read o
   await expect(page.getByText('Edit feed')).toBeVisible();
   await expect(main(page)).toContainText('Left');
   await expect(main(page)).toContainText('8:00'); // left side time from the stored UTC times
-  await expect(main(page).locator('input[type="text"], input:not([type]), input[inputmode]')).toHaveCount(0); // no segment inputs (#11)
+  await expect(main(page).locator('input[type="text"]:not([inputmode="numeric"]), input:not([type]), input[inputmode]:not([inputmode="numeric"])')).toHaveCount(0); // no segment inputs (#11)
+  // exactly the Start and End typed-time boxes, one each, and no other numeric input anywhere (no segment time boxes)
+  await expect(main(page).locator('input[inputmode="numeric"]')).toHaveCount(2);
+  await expect(main(page).getByRole('group', { name: 'Start', exact: true }).locator('input[inputmode="numeric"]')).toHaveCount(1);
+  await expect(main(page).getByRole('group', { name: 'End', exact: true }).locator('input[inputmode="numeric"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await page.getByRole('textbox', { name: /comment/i }).fill('burped');
   await saveBtn(page).click();
@@ -853,7 +858,6 @@ test('F-07.11 a stopped breast feed opens the edit form with its segments read o
 // 2027-01-15 in New York: T = 10:00 PM EST. Left 8:00 PM to 9:45 PM is a forgotten timer: 1h 45m.
 const FEED_START = T - 2 * HOUR; // 8:00 PM EST
 const FEED_END = T - 15 * MIN; // 9:45 PM EST
-const pickerOf = (page: Page, g: string) => main(page).getByRole('group', { name: g, exact: true }).locator('input[type="datetime-local"]');
 const undoBtn83 = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
 async function seedStoppedFeed(page: Page, id: string) {
   await seedRunningFeed(page, id, FEED_START, 'left');
@@ -874,9 +878,9 @@ test('F-07.23 a stopped breast feed opened from the Timeline shows Start and End
   await goTo(page, '#/timeline');
   await page.locator('main li', { hasText: 'Breast feed' }).click();
   await expect(page.getByText('Edit feed')).toBeVisible();
-  await expect(pickerOf(page, 'Start')).toHaveValue('2027-01-15T20:00');
-  await expect(pickerOf(page, 'End')).toHaveValue('2027-01-15T21:45');
-  await pickerOf(page, 'End').fill('2027-01-15T20:30');
+  await expectTime(page, 'Start', '2027-01-15T20:00');
+  await expectTime(page, 'End', '2027-01-15T21:45');
+  await setTime(page, 'End', '2027-01-15T20:30');
   await saveBtn(page).click();
   const [e] = await feeds(page);
   expect(e).toMatchObject({ start: FEED_START, end: FEED_START + 30 * MIN, endZone: NY, running: 0 });
@@ -896,7 +900,7 @@ test('F-07.24 a breast feed End at or before its Start shows a field error and n
   await expect(page.getByText('Edit feed')).toBeVisible();
   const [before] = await feeds(page);
   for (const v of ['2027-01-15T20:00', '2027-01-15T19:30']) {
-    await pickerOf(page, 'End').fill(v); // equal to Start, then before it
+    await setTime(page, 'End', v); // equal to Start, then before it
     await saveBtn(page).click();
     await expect(main(page)).toContainText('The end is before the start.');
     expect((await feeds(page))[0]).toEqual(before);
@@ -922,7 +926,7 @@ test('F-07.22 a two-side feed End between its Start and the last side switch sho
   await goTo(page, `#/log/feed/${SEEDED}`);
   await expect(page.getByText('Edit feed')).toBeVisible();
   const [before] = await feeds(page);
-  await pickerOf(page, 'End').fill('2027-01-15T20:10'); // after Start (8:00 PM), before the switch (8:30 PM)
+  await setTime(page, 'End', '2027-01-15T20:10'); // after Start (8:00 PM), before the switch (8:30 PM)
   await saveBtn(page).click();
   await expect(main(page)).toContainText('The end must be after the last side switch.');
   expect((await feeds(page))[0]).toEqual(before);
@@ -942,7 +946,7 @@ test('F-04.22 a feed running 25 h (raw data): the Home card says "Running over 2
   await timers(page).getByRole('button', { name: /stop|end/i }).click();
   await expect(page).toHaveURL(new RegExp(`#/log/feed/${id}$`));
   // end 20 min after the start = 9:20 PM EST on 14 Jan
-  await main(page).getByRole('group', { name: 'Ended' }).locator('input[type="datetime-local"]').fill('2027-01-14T21:20');
+  await setTime(page, 'Ended', '2027-01-14T21:20');
   await btn(page, 'Stop').click();
   await expect.poll(async () => (await feeds(page))[0]!.running).toBe(0);
   const [e] = await feeds(page);
@@ -1206,8 +1210,8 @@ test.describe('F-02.10 / D-10 running feed: the phone zone differs from the entr
     await openAgedFeed(page, context, baseURL); // start 7:00 PM EST = 6:00 PM CST; now 9:00 PM CST
     await expect(main(page)).toContainText('Started 7:00 PM');
     await changeBtn(page).click();
-    await expect(startedGroup(page).locator('input[type="datetime-local"]')).toHaveValue('2027-01-15T19:00');
-    await startedGroup(page).locator('input[type="datetime-local"]').fill('2027-01-15T21:00'); // 02:00Z as New York time
+    await expectTime(page, 'Started', '2027-01-15T19:00');
+    await setTime(page, 'Started', '2027-01-15T21:00'); // 02:00Z as New York time
     await expect.poll(async () => (await feeds(page))[0]!.start).toBe(T - HOUR);
     expect((await feeds(page))[0]!.startZone).toBe(NY);
     expect((await feeds(page))[0]!.running).toBe(1);

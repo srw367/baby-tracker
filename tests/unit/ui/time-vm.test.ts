@@ -21,13 +21,13 @@ import { CHI, MIN, NOW, NY } from '../../fixtures/builders';
 const norm = (s: string): string => s.replace(/[\u00a0\u202f]/g, ' ');
 
 describe('F-06.5 resolveTime', () => {
-  test('F-06.5 the offsets are exactly 5, 15, 30 and 60 minutes', () => {
-    expect([...OFFSETS_MIN]).toEqual([5, 15, 30, 60]);
+  test('F-06.5 the offsets are exactly 5, 10, 15, 30 and 60 minutes', () => {
+    expect([...OFFSETS_MIN]).toEqual([5, 10, 15, 30, 60]);
   });
   test('F-06.5 now resolves to undefined so the repository stamps now() (start omitted)', () => {
     expect(resolveTime({ mode: 'now' })).toBeUndefined();
   });
-  test.each([5, 15, 30, 60] as const)('F-06.5 an offset chip tapped at T gives T - %i min', (m) => {
+  test.each([5, 10, 15, 30, 60] as const)('F-06.5 an offset chip tapped at T gives T - %i min', (m) => {
     const c = chooseOffset(m, NOW);
     expect(c).toMatchObject({ mode: 'at', via: 'offset', offsetMin: m });
     expect(resolveTime(c)).toBe(NOW - m * MIN);

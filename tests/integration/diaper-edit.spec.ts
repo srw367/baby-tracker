@@ -1,4 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
+import { setTime, expectTime } from './support';
 
 // #26 verifier findings on #6: the edit screen (design 4.8), dark mode (5.4) and touch targets (N-01).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -123,10 +124,9 @@ test('F-06.8 edit reads and writes the picker in the entry own zone (Chicago), n
   // pretend it was logged on a phone in Chicago (CST = UTC-6): 9:00 PM on 15 Jan
   await patchStored(page, first.id, { startZone: 'America/Chicago' });
   await goTo(page, `#/log/diaper/${first.id}`);
-  const picker = page.locator('main input[type="datetime-local"]');
-  await expect(picker).toHaveValue('2027-01-15T21:00'); // not 22:00, the device zone
+  await expectTime(page, 'Time', '2027-01-15T21:00'); // not 22:00, the device zone
   // 8:30 PM Chicago = 2027-01-16T02:30Z
-  await picker.fill('2027-01-15T20:30');
+  await setTime(page, 'Time', '2027-01-15T20:30');
   await save(page).click();
   await expect(toast(page)).toContainText('Diaper updated');
   const [e] = await entries(page);

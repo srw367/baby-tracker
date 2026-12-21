@@ -45,7 +45,7 @@ import {
   startedChip,
   stopBtn,
   toast,
-  undoBtn,
+  undoBtn, setTime,
 } from './support';
 
 // #35 running-screen write races and hardening (ADR 0026; design entry-logging-ui 4.8, 6.5, 6.6, 10):
@@ -200,7 +200,7 @@ for (const kind of ['sleep', 'feed'] as const) {
 test('F-02.10 running feed: Change then a picker time (9:00 PM EST) saves the new start at once: the first segment moves, the entry start follows, zone kept, still running; Undo restores the exact original', async ({ page, context, baseURL }) => {
   await openAged(page, context, baseURL, 'feed');
   await changeBtn(page).click();
-  await group(page, 'Started').locator('input[type="datetime-local"]').fill('2027-01-15T21:00'); // 02:00Z = T - 1 h
+  await setTime(page, 'Started', '2027-01-15T21:00'); // 02:00Z = T - 1 h
   await expect.poll(() => startOf(page, 'feed')).toBe(T - HOUR);
   const e = await entryOf(page, ID_FEED);
   expect(e.running).toBe(1);
@@ -266,7 +266,7 @@ test('F-04.26 a picker time after the first switch is refused with the same mess
   await setNow(context, T);
   const before = await entryOf(page, ID_FEED);
   await changeBtn(page).click();
-  await group(page, 'Started').locator('input[type="datetime-local"]').fill('2027-01-15T21:50'); // 02:50Z, after the switch at 02:40Z
+  await group(page, 'Started').locator('input[inputmode="numeric"]').fill('9:50'); await group(page, 'Started').locator('input[inputmode="numeric"]').press('Enter'); // 9:50 PM today (PM is the later not-future choice) = 02:50Z, after the switch at 02:40Z
   await expect(page.getByText(AFTER_FIRST_SWITCH)).toBeVisible();
   expect(await entryOf(page, ID_FEED)).toEqual(before);
 });

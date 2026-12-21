@@ -58,6 +58,8 @@ interface Part {
   endEl?: HTMLElement;
   endChanged?(): UtcMs | undefined;
   checkEnd?(start: UtcMs): Issue[];
+  /** True (error shown, box focused) while the End box holds unreadable text. */
+  blocked?(): boolean;
   dispose?(): void;
 }
 
@@ -164,13 +166,14 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
   let endChoice: TimeChoice | undefined = e.end === null ? undefined : { mode: 'at', at: e.end, via: 'picker' };
   const endField = e.end === null ? undefined : createTimeField(ctx, { label: 'End', zone: e.endZone ?? e.startZone, homeZone, initial: endChoice as TimeChoice, onChange: (c) => (endChoice = c) });
   const endChanged = (): UtcMs | undefined => {
-    const at = endChoice ? resolveTime(endChoice) : undefined;
+    const at = endChoice ? (resolveTime(endChoice) ?? ctx.now()) : undefined; // the Now chip is the save moment
     return at !== undefined && at !== e.end ? at : undefined;
   };
   const parts: Partial<Part> = endField
     ? {
         endEl: endField.el,
         endChanged,
+        blocked: () => endField.focusInvalid(),
         checkEnd(start: UtcMs): Issue[] {
           const at = endChanged();
           const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
@@ -328,6 +331,7 @@ export const logEdit: Screen = (root, ctx, route) => {
     let busy = false;
     saveBtn.addEventListener('click', () => {
       if (busy) return;
+      if (fields.blockOnInvalid() || part.blocked?.()) return;
       busy = true;
       saveBtn.disabled = true;
       frame.showError('');

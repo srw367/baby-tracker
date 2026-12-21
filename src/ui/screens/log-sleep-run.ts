@@ -369,6 +369,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     const REFUSED = Symbol('refused');
     stopBtn.addEventListener('click', () => {
       if (busy) return;
+      if (ended.focusInvalid()) return; // unreadable Ended text: nothing is stopped
       busy = true;
       stopBtn.disabled = true;
       frame.showError('');

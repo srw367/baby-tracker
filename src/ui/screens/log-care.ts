@@ -342,6 +342,7 @@ export const logCare: Screen = (root, ctx, route) => {
     async function write() {
       if (busy || requiresReopen) return;
       frame.showError('');
+      if (fields.blockOnInvalid()) return;
       const state = fields.state();
       const issues = checkCommon(state, ctx.now());
       fields.showIssues(issues);

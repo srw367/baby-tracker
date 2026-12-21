@@ -276,6 +276,7 @@ export const logSolids: Screen = (root, ctx, route) => {
       let saved = false;
       void (async () => {
         try {
+          if (fields.blockOnInvalid()) return;
           const form = fields.state();
           const issues = [...checkSolids(s), ...checkCommon(form, ctx.now())];
           const rest = fields.showIssues(showSolidsIssues(issues));
