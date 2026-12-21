@@ -93,6 +93,17 @@ targets are **not** reduced: quick-log buttons stay 72 px, buttons and form chip
 | `.row-btn` | padding | 12 16 | 8 16 (min-height `--tap-min` kept) |
 | `.row-main`, `.row-btn` | gap | 2 / 12 | 2 / 2 |
 
+Short screens (engineer addendum, PM decision): the nav's 48 px did not leave
+room for the bottle form at 375 x 667 (Save bottom 613 px against 599). Under
+`@media (max-height: 699px)` only, the log forms use: `.form-head` margin-bottom 0;
+`.field` margin-bottom `--sp-2` (8); `.field-label` margin-bottom `--sp-1` (4) and
+line-height 1.2 (was 1.4, font size unchanged); `.field .chips` margin-bottom
+`--sp-1`; `.actions` margin-top and gap `--sp-2`; `.optional-group` margin-top
+`--sp-3`, padding-top `--sp-2`; `.screen` padding-bottom `--sp-2`. Buttons, chips
+and inputs keep their sizes. Result: bottle form Save bottom 579 px against the
+599 limit (20 px headroom); diaper and sleep choosers 554, feed chooser 474.
+390 x 844 is unchanged (the query does not match).
+
 Log forms keep their #34 spacing (`.field` 12, `.form-head` 4); they gain room
 from the header and `.screen` rows above (about 20 px) and lose `--nav-h` + safe
 area at the bottom. Dark mode and colours are untouched.

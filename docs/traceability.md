@@ -1328,7 +1328,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 diaper chooser at 375x667: Wet, Dirty and Both fit | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 feed chooser at 375x667 (a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 sleep chooser at 375x667: Nap, Night and Past sleep... fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 bottle form at 375x667: amount, Breast milk, Formula and Save fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 bottle form at 375x667: amount, Breast milk, Formula and Save fit | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Wet, Dirty and Both are not in the top third of the screen | passing (already holds; pins the rule for #34/#35) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Left, Right and Repeat last bottle are not in the top third | passing (already holds; pins the rule for #34/#35) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Nap and Night are not in the top third | passing (already holds; pins the rule for #34/#35) |

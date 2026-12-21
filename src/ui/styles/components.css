@@ -319,3 +319,14 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 /* #68: filter chips are not quick-log buttons */
 .filter-chips { gap: 6px; }
 .filter-chips .chip { min-height: 44px; }
+
+/* #68: short screens (375 x 667): tighter gaps in the log forms so the nav fits under Save; targets keep their size */
+@media (max-height: 699px) {
+  .form-head { margin-bottom: 0; }
+  .field { margin-bottom: var(--sp-2); }
+  .field-label { margin-bottom: var(--sp-1); line-height: 1.2; }
+  .field .chips { margin-bottom: var(--sp-1); }
+  .actions { margin-top: var(--sp-2); gap: var(--sp-2); }
+  .optional-group { margin-top: var(--sp-3); padding-top: var(--sp-2); }
+  .screen { padding-bottom: var(--sp-2); }
+}
