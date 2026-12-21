@@ -395,7 +395,11 @@ moves Location and Comment to the bottom. The solids form follows it:
   enterkeyhint="done">`, font ≥ 16 px, label "Food". Plain free text; the app
   never looks a food up anywhere (no network, no bundled food list).
 - Recent-food chips under the input: `recentFoods()` (§5.1), at most 8,
-  newest first, wrapping onto a second line if needed. One tap puts that exact
+  newest first, and at most 2 rows, whichever is fewer (PO 2026-12-11, #72). After
+  layout, any chip whose top is below the 2nd row is set `hidden` (display:none, so
+  screen readers skip it too); the oldest chips therefore drop off first. The rows
+  are re-measured on window resize and orientation change (all chips are reset to
+  visible, then re-trimmed). UI only: nothing in storage changes. One tap puts that exact
   name in the input. A chip shows pressed while `foodKey(input) ===
   foodKey(chip)`. Each chip's text is a `<bdi>`.
 - The stored name is the normalised text as typed. "banana" and "Banana" are
@@ -818,6 +822,7 @@ Levels as in entry-logging-ui §10: **V** = Vitest (Node, fake-indexeddb, fake
 | F-18.32 | P | Every control on the solids form is ≥ 60 px tall; the five 1–5 buttons fit one row at 393 px; the existing dark-mode checks (N-02) pass on the form |
 | F-18.33 | P | `#/log/solids/<id>` of a deleted entry shows "This entry was deleted."; of a diaper id shows "This entry can't be edited on this screen." |
 | F-18.34 | M | On the iPhone: log solids with a recent food in 5 taps (Solids, chip, liking, amount, Save); log one with a new food and an oz amount |
+| F-18.35 | P | With 8 recent foods whose long names need more than 2 rows at 393 px, only the newest chips that fit 2 rows are visible (distinct tops ≤ 2, newest first, the rest `hidden`); narrowing the viewport shows fewer, widening shows more, never more than 8 |
 
 ### Related requirements
 

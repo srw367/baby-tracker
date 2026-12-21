@@ -1914,6 +1914,8 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.31 an HTML-looking food and a right-to-left name show as text in the chip, toast and edit form (no img element, each in a bdi) | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.32 every control is at least 60 px tall; the five 1-5 buttons share one row at 393 px; dark mode passes | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.33 the edit route of a deleted entry says "This entry was deleted."; of a diaper id, "This entry can\'t be edited on this screen." | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 recent-food chips stop at 2 rows: long food names that would wrap to a 3rd row are not shown, newest kept | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 the chip rows are re-measured on resize: a narrower viewport shows fewer chips, a wider one more, never more than 8 or 2 rows | passing |
 | F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 foodKey(%j) = %j | passing |
 | F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 case, NFKC and space variants share one key | passing |
 | F-18 | 1 | `tests/unit/domain/foods.test.ts` | F-18.14 distinct by key, newest spelling kept, newest first | passing |

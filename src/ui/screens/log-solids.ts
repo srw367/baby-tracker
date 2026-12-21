@@ -143,6 +143,34 @@ export const logSolids: Screen = (root, ctx, route) => {
       );
       chipsEl.hidden = foods.length === 0;
       paintChips();
+      trimChips();
+    };
+    // F-18.35: show at most 2 rows; hide chips below the 2nd row (the oldest, as the list is newest first).
+    const trimChips = () => {
+      const btns = Array.from(chipsEl.querySelectorAll('button'));
+      for (const b of btns) b.hidden = false;
+      if (chipsEl.hidden) return;
+      const tops: number[] = [];
+      for (const b of btns) {
+        if (!tops.includes(b.offsetTop)) tops.push(b.offsetTop);
+        if (tops.length > 2) b.hidden = true;
+      }
+    };
+    let chipsWidth = -1;
+    const chipsObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      const w = chipsEl.clientWidth; // width only, so hiding chips (a height change) does not re-trigger
+      if (w === chipsWidth) return;
+      chipsWidth = w;
+      trimChips();
+    });
+    chipsObserver?.observe(chipsEl);
+    const onWinResize = () => trimChips();
+    window.addEventListener('resize', onWinResize);
+    window.addEventListener('orientationchange', onWinResize);
+    const stopChipTrim = () => {
+      chipsObserver?.disconnect();
+      window.removeEventListener('resize', onWinResize);
+      window.removeEventListener('orientationchange', onWinResize);
     };
     foodInput.addEventListener('input', () => {
       s = { ...s, food: foodInput.value };
@@ -330,6 +358,7 @@ export const logSolids: Screen = (root, ctx, route) => {
 
     cleanup = () => {
       unwatch();
+      stopChipTrim();
       fields.dispose();
       frame.release();
     };

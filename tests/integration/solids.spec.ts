@@ -219,6 +219,62 @@ test('F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; t
   expect((await solidsOf(page)).filter((e) => dOf(e).food === 'Banana')).toHaveLength(2);
 });
 
+// F-18.35 (#72): the recent-food chips show at most 8 foods AND at most 2 rows; chips that would wrap to a 3rd row are hidden (oldest first).
+const LONG_FOODS = Array.from({ length: 8 }, (_, i) => `Roasted butternut squash mash ${i + 1}`); // index 0 = newest
+const MEDIUM_FOODS = Array.from({ length: 8 }, (_, i) => `Pear ${i + 1}`); // short, equal-length names; index 0 = newest
+async function seedLongFoods(page: Page, baseURL: string | undefined, foods: string[] = LONG_FOODS) {
+  await open(page, baseURL);
+  for (let i = 0; i < foods.length; i++) {
+    await seedSolidsRaw(page, `aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb0${i}`, { food: foods[i], liking: 3, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: null }, { start: T - (i + 1) * HOUR, createdAt: T - (i + 1) * HOUR, updatedAt: T - (i + 1) * HOUR, localSeq: i + 1 });
+  }
+  await goTo(page, '#/log/solids');
+  await expect(group(page, /recent foods/i)).toBeVisible();
+}
+/** Visible chips' texts and the number of distinct rows (offsetTop values) they sit on. */
+async function chipRows(page: Page) {
+  return group(page, /recent foods/i).evaluate((g) => {
+    const vis = [...g.querySelectorAll('button')].filter((b) => (b as HTMLElement).offsetParent !== null && !b.hidden);
+    return { texts: vis.map((b) => b.textContent!.trim()), rows: new Set(vis.map((b) => (b as HTMLElement).offsetTop)).size };
+  });
+}
+
+test('F-18.35 recent-food chips stop at 2 rows: long food names that would wrap to a 3rd row are not shown, newest kept', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seedLongFoods(page, baseURL);
+  const { texts, rows } = await chipRows(page);
+  expect(rows).toBeLessThanOrEqual(2);
+  expect(texts.length).toBeGreaterThanOrEqual(1);
+  expect(texts.length).toBeLessThan(8); // 8 of these names cannot fit in 2 rows at 393 px
+  expect(texts).toEqual(LONG_FOODS.slice(0, texts.length)); // the newest N, in order; the oldest dropped
+  await expect(chips(page)).toHaveCount(texts.length); // hidden chips are skipped by the accessibility tree
+});
+
+test('F-18.35 the chip rows are re-measured on resize: a narrower viewport shows fewer chips, a wider one more, never more than 8 or 2 rows', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seedLongFoods(page, baseURL, MEDIUM_FOODS);
+  const base = await chipRows(page);
+  expect(base.texts.length, 'precondition: the base viewport shows more than 2 chips (names are short enough)').toBeGreaterThan(2);
+  // Font-independent narrow width: the container just fits the widest visible chip, so every row holds exactly one chip.
+  const m = await group(page, /recent foods/i).evaluate((g) => ({
+    container: g.clientWidth,
+    widest: Math.max(...[...g.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect().width)),
+  }));
+  const vw = page.viewportSize()!.width;
+  const narrowVw = Math.ceil(vw - m.container + m.widest + 1);
+  expect(narrowVw).toBeLessThan(vw);
+  await page.setViewportSize({ width: narrowVw, height: 700 });
+  await expect.poll(async () => (await chipRows(page)).texts.length).toBe(2);
+  const narrow = await chipRows(page);
+  expect(narrow.rows).toBe(2);
+  expect(narrow.texts).toEqual(MEDIUM_FOODS.slice(0, 2));
+  await page.setViewportSize({ width: 900, height: 700 });
+  await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(narrow.texts.length);
+  const wide = await chipRows(page);
+  expect(wide.rows).toBeLessThanOrEqual(2);
+  expect(wide.texts.length).toBeLessThanOrEqual(8);
+  expect(wide.texts).toEqual(MEDIUM_FOODS.slice(0, wide.texts.length));
+});
+
 test('F-18.27 "-15 min" stores start = now - 15 min; "Now" stores the current time', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/solids');
