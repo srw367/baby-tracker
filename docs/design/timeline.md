@@ -475,6 +475,8 @@ F-11.41 to F-11.48 (#68: newest first, opens at top, stacked rows) are in
 
 ### F-07 edit and delete (continues F-07.13)
 
+A finished form replaces its history entry (#99): Save and Delete on an edit form, and Save on a new-entry log form, leave by replacing the form's history entry, so Back never reopens a form that is already finished. Cases F-07.25 to F-07.28 and N-03.5 in `tests/integration/back-after-save.spec.ts`.
+
 | ID | Case |
 | --- | --- |
 | F-07.14 | softDelete of every kind sets only `deleted`, `updatedAt`, `dirty`, `localSeq` (D-05; no record removed) |

@@ -2614,3 +2614,8 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.15 while a timer runs the timers section is the first section on Home, before the strip | passing (guard: holds on the current build) |
 
 N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/integration/layout.spec.ts`, inside the `N-01.19 N-01.6 fit at 390 x 844` and `N-01.19 N-01.7 fit at 375 x 667` describes); there is no separate N-01.19 test name.
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.25 Timeline > edit > Save > Back does not reopen the edit form (#99) | failing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.26 Timeline > edit > Delete > Back does not reopen the deleted entry's form (#99) | failing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.27 Timeline > edit > Save with no change > Back does not reopen the edit form (#99) | failing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.28 Timeline > edit > Back without saving returns to the Timeline; a dirty form asks first (#99 guard) | passing (guard: holds before the change) |
+| N-03 | 1 | `tests/integration/back-after-save.spec.ts` | N-03.5 Home > Diaper > Wet saves and returns Home; Back does not reopen the diaper form (#99) | failing |
