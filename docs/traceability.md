@@ -2354,3 +2354,22 @@ Both WebKit checks failed on the original styling after confirming the expected
 | F-21 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 the temperature picker opens on the backdated dose day and excludes a reading moved to another day. |
 | F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 an existing link can be cleared after a changed target prevents replacement. |
 | F-06, F-21, N-03, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 N-03 P-10 named formulation requires manual first dose and explicit two-tap exact repeat. Custom names use **Add medicine** even when a preset is selected. |
+
+## Typed time entry (#87, #73, ADR 0043)
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.20 OFFSETS_MIN is exactly 5, 10, 15, 30 and 60 | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.20 a -10 min chip tapped at T gives T - 10 min | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.21 %j reads as hour %i minute %i (24-hour: %s) | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.22 %j is not a time: null | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.23 AM/PM on past days, explicit choice, 12 AM/12 PM, 24-hour ignores toggle (5 tests) | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.24 AM/PM default on Today: later not-future, both-future error, midnight boundary (5 tests) | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.25 resolution in America/Chicago vs New York (2 tests) | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.26 DST parity with fromPickerValue: spring-forward 2:30, fall-back 1:30, after the gap (3 tests) | failing (needs #87) |
+| F-06 | 1 | `tests/unit/ui/time-typed.test.ts` | F-06.27 resolveTime of { mode: at, via: typed } is its instant | failing (needs #87) |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.28 Yesterday + type 745 + PM logs a diaper at 7:45 PM yesterday; the Timeline for yesterday shows 7:45 PM | failing (needs #87) |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.29 the -10 min chip exists and stores start = the tap time - 10 min | failing (needs #87) |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.30 typed text that is not a time shows "Type a time like 7:45" and Save stores nothing | failing (needs #87) |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.31 "Other day…" is a date-only picker (max today) and a typed time logs on that date | failing (needs #87) |
+| F-06 | 1 | `tests/integration/typed-time.spec.ts` | F-06.32 the Edit screen End field of a stopped sleep accepts a typed time and saves it in the entry zone | failing (needs #87) |
