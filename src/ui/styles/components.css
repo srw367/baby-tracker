@@ -1,5 +1,4 @@
-.app-header { padding: var(--sp-2) var(--sp-4) var(--sp-1); }
-.screen { flex: 1; padding: var(--sp-1) var(--sp-4) var(--sp-3); }
+.screen { flex: 1; padding: var(--sp-2) var(--sp-4) var(--sp-3); }
 .screen > :first-child { margin-top: 0; }
 .btn {
   min-height: var(--tap-min);

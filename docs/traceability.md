@@ -2614,3 +2614,4 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.15 while a timer runs the timers section is the first section on Home, before the strip | passing (guard: holds on the current build) |
 
 N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/integration/layout.spec.ts`, inside the `N-01.19 N-01.6 fit at 390 x 844` and `N-01.19 N-01.7 fit at 375 x 667` describes); there is no separate N-01.19 test name.
+| N-01 | 1 | `tests/integration/no-app-header.spec.ts` | N-01.22 no app title line: "Baby Tracker" header is not shown on Home, Timeline, Settings or a log form | passing |

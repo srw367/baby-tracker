@@ -48,7 +48,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
 
   const tempBanner = createTempLocationBanner((prev) => void clearTempDefault(full, prev));
   clear(root);
-  root.append(h('header', { class: 'app-header' }, h('h1', {}, 'Baby Tracker')), banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el);
+  root.append(banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el);
 
   const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log' && current.name !== 'catch-up');
   const offUpdate = ctx.update.onChange(syncBanner);

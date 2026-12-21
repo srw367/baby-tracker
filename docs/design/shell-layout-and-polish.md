@@ -304,3 +304,7 @@ All three answered by the PO on 2026-12-21.
 
 Test IDs: none of the new IDs (N-01.12 to 21, N-03.3 to 4, S-13.14 to 16, F-11.41 to 48)
 collided with `traceability.md` or `tests/`, so none was renumbered.
+
+## Update 2026-12-21 (#103): app header removed
+
+PO decision 2026-12-21: the "Baby Tracker" title line (`header.app-header`) is gone from every screen. `#app` keeps `env(safe-area-inset-top)` padding so content clears the status bar; `.screen` top padding is now `var(--sp-2)` (8 px), which replaces the header's 8 px. Screens keep their own headings (h2). Test N-01.22.
