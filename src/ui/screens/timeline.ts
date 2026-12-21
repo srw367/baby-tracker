@@ -141,6 +141,7 @@ export const timeline: Screen = (root, ctx, route) => {
       { class: 'row-main' },
       h('span', { class: 'row-title' }, ...titleNodes),
       r.details.length > 0 ? h('span', { class: 'row-details' }, ...partsToNodes(r.details)) : null,
+      r.overlapsSleep ? h('span', { class: 'row-details row-overlap' }, 'Overlaps another sleep') : null,
       r.comment !== null ? h('span', { class: 'row-comment' }, h('bdi', {}, r.comment)) : null,
     );
     const btn = h('button', { type: 'button', class: 'row-btn' }, h('span', { class: 'row-time' }, r.time), main);
