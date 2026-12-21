@@ -2097,6 +2097,13 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 tonight: at 19:00 EST (00:00Z on the 16th) a night sleep started 18:30 EST (23:30Z) is "tonight", 30 min, not last night | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 19:00 EST with no sleep yet tonight, Home still shows last night: label last, 180 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 17:59 EST (22:59Z) before 18:00 home time (17:59) Home shows the current window as last night | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 PO case: two overlapping night sleeps plus one later = 536 min asleep (<= 566 min span), woke 1, longest 334, two merged segments | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 input order does not matter: the PO case reversed gives the same summary | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 an exact duplicate and a sleep fully inside another count once: 01:00-05:00Z twice plus 02:00-03:00Z = 240 min, woke 0, one segment | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 touching sleeps merge: 01:00-04:00Z then 04:00-07:00Z = 360 min, woke 0, longest 360, one segment | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 a running sleep overlapping a stopped one merges up to now: 12:00-14:00Z and running from 13:00Z, now 15:00Z = 180 min, woke 0, lastEnd null | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 sleeps with real gaps are unchanged: 01:00-04:00Z (180) and 05:00-06:30Z (90) = 270 min, woke 1, longest 180, two segments | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.13 buildHomeVm night.segments are the merged intervals: overlapping 00:26-04:16Z and 03:00-06:00Z give one segment 00:26-06:00Z | passing |
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 %s %s: window edges use wall-clock 18:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back night (Nov 1 2026, 02:00 EDT to 01:00 EST): 20:00 EDT-01:00 EST (00:00Z-06:00Z, 360) + 06:30Z-13:00Z (390) = 750 min of real sleep, not the 690 wall clock | passing |
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 spring forward night (Mar 8 2026, 02:00 EST to 03:00 EDT): 20:00 EST (01:00Z) to 06:00Z (300) + 06:30Z-12:00Z (330) = 630 min, not the 690 wall clock | passing |

@@ -36,3 +36,16 @@ Option 2, picked by the PO.
 - No schema or storage change; the rule can be refined later at no data cost.
 - Edge cases accepted by the PO: a night sleep started before 6 PM, or a "night" logged
   after noon, falls outside the window.
+
+## Amendment 1 (2026-12-21, #84)
+
+PO screenshot: a night spanning 9 h 26 m showed "10 h 54 m asleep, woke 2×" with one
+visible gap: two night sleeps overlapped (likely the same sleep logged on both phones and
+merged by a JSON import), and the overlap was counted twice.
+
+- Asleep = the length of the UNION of the chosen night sleeps' intervals
+  ([start, end ?? now]); overlapping or touching intervals merge, so asleep ≤ the span.
+- Woke N× = number of gaps between the merged intervals (merged count − 1).
+- Longest = the longest merged interval. The bar draws the merged intervals.
+- Window membership by start (above) is unchanged. No schema or storage change; duplicate
+  entries are not deleted or hidden by this rule.
