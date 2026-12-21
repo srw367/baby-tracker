@@ -281,12 +281,15 @@ F-11.39) calls `overlappingSleepIds` directly and does not change.
 
 ## 11. Open questions for the PM / PO
 
-- **Q1.** Nav height 52 px (48 px on short phones) instead of 60 px. N-01 reads
-  "quick-log buttons at least 60 px"; the nav is not a quick-log button, so this
-  is a reading, not a change. Confirm, or the nav stays at 60 px and the forms
-  lose 8 px more.
-- **Q2.** Nav on log forms and catch-up (PO "every page") reverses the earlier
-  "Back is the only exit" rule (entry-logging-ui §4.4). Confirmed by the PO's
-  wording; flagging because it touches six existing tests.
-- **Q3.** Return from an edit to the Timeline lands at the top, not at the row
-  just edited. Acceptable?
+All three answered by the PO on 2026-12-21.
+
+- **Q1. Answered: yes.** The nav is 52 px, or 48 px under 700 px height (not 60 px).
+  N-01 reads "quick-log buttons at least 60 px"; the nav is not a quick-log button.
+- **Q2. Answered: yes.** The nav shows on every page, including the log forms and
+  Catch-up. This reverses the earlier "Back is the only exit" rule (entry-logging-ui
+  §4.4); the dirty-form guard protects against an accidental leave.
+- **Q3. Answered: yes.** After an edit the Timeline opens at the top, not at the
+  row just edited.
+
+Test IDs: none of the new IDs (N-01.12 to 21, N-03.3 to 4, S-13.14 to 16, F-11.41 to 48)
+collided with `traceability.md` or `tests/`, so none was renumbered.

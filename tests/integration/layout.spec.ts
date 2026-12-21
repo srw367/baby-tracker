@@ -108,6 +108,11 @@ async function fitsBottom(page: Page, loc: Locator, label: string, R: number) {
   const H = await page.evaluate(() => window.innerHeight);
   const b = await boxOf(loc, label);
   expect(b.y + b.height, `${label}: bottom ${b.y + b.height} must be <= ${H} - ${R}`).toBeLessThanOrEqual(H - R);
+  // N-01.19: the fixed nav is on the form screens and nothing in the fit set reaches under it
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav, `${label}: the nav is shown on this screen`).toBeVisible();
+  const nb = await boxOf(nav, 'nav');
+  expect(b.y + b.height, `${label}: bottom must be at or above the nav top ${nb.y}`).toBeLessThanOrEqual(nb.y + 0.5);
 }
 async function noScroll(page: Page, where: string) {
   expect(await page.evaluate(() => window.scrollY), `${where}: scrollY`).toBe(0);
@@ -304,9 +309,10 @@ async function bottleFormAmountAndMilk(page: Page) {
   return [main(page).getByRole('textbox', { name: /amount/i }), btn(page, 'Breast milk'), btn(page, 'Formula'), saveBtn(page)];
 }
 
-test.describe('N-01.6 fit at 390 x 844: every main choice and Save has bottom <= innerHeight - 93, with no scrolling', () => {
+test.describe('N-01.19 N-01.6 fit at 390 x 844: every main choice and Save has bottom <= innerHeight - 93 - nav 52, with no scrolling', () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  const R = 93;
+  // N-01.19: the old reserve 93 plus the fixed nav (52 px at this height)
+  const R = 93 + 52;
 
   test('N-01.6 diaper chooser at 390x844: Wet, Dirty and Both fit', async ({ page, context, baseURL }) => {
     await fixClock(context);
@@ -395,9 +401,10 @@ test.describe('N-01.6 fit at 390 x 844: every main choice and Save has bottom <=
   });
 });
 
-test.describe('N-01.7 fit at 375 x 667: every main choice and Save has bottom <= innerHeight - 20, no scrolling and no sideways scroll', () => {
+test.describe('N-01.19 N-01.7 fit at 375 x 667: every main choice and Save has bottom <= innerHeight - 20 - nav 48, no scrolling and no sideways scroll', () => {
   test.use({ viewport: { width: 375, height: 667 } });
-  const R = 20;
+  // N-01.19: the old reserve 20 plus the fixed nav (48 px under 700 px height)
+  const R = 20 + 48;
 
   test('N-01.7 diaper chooser at 375x667: Wet, Dirty and Both fit', async ({ page, context, baseURL }) => {
     await fixClock(context);

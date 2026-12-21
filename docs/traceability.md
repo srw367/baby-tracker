@@ -880,7 +880,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-03 | 1 | `tests/integration/diaper.spec.ts` | F-03.5 a double tap on Wet stores exactly one entry | passing |
 | F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.16 a dirty form + Back asks "Discard this entry?"; Keep editing stays; Discard leaves; history.back() is caught | passing |
 | F-06 | 1 | `tests/integration/diaper.spec.ts` | F-06.16 a time chip alone makes the form dirty (leaving asks); a saved form leaves without asking | passing |
-| F-04 | 1 | `tests/integration/diaper.spec.ts` | F-04.U6 the nav bar is absent on every log route; Home shows it again | passing |
+| F-04 | 1 | `tests/integration/diaper.spec.ts` | F-04.U6 N-01.15 the nav bar is present on every log route | failing |
 | N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 every button, chip, input and textarea on the diaper form and its toast is at least 60 px tall; Wet/Dirty/Both and Home quick-log at least 72 | passing |
 | N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.1 the "until I clear it" checkbox row is at least 60 px tall | passing |
 | F-07 | 1 | `tests/integration/diaper-edit.spec.ts` | F-07.8 the toast Edit opens the edit form; Wet to Dirty then Save updates the one entry, no duplicate | passing |
@@ -897,7 +897,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S10 a place named <b>x</b> and a comment <img src=x onerror=alert(1)> show as literal text; no element, no dialog | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S11 every location chip name is a bdi element; a right-to-left place name does not reorder app text | passing |
 | P-09 | 1 | `tests/integration/diaper.spec.ts` | P-09.S12 a sentinel place and comment never appear in a console message or page error, including on a validation error | passing |
-| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U6 the update banner and nav bar stay hidden on the diaper form even with a dirty form (#6 form guard) | passing |
+| F-04 | 1 | `tests/integration/pwa-shell.spec.ts` | F-04.U6 the update banner stays hidden and the nav bar stays shown on the diaper form even with a dirty form (#6 form guard) | failing |
 | F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 startBreastFeed("left", { start: now - 10 min }) stores one open left segment and the entry starting then, in zone() | passing |
 | F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 the start takes the zone from zone() at the write (Chicago phone: startZone Chicago) | passing |
 | F-04 | 1 | `tests/unit/repo/feed-start.test.ts` | F-04.11 elapsed time counts from the stored start: 10 min offset plus 10 min after the tap = 20 min | passing |
@@ -1177,7 +1177,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-16 | 1 | `tests/integration/sleep.spec.ts` | F-16.26 one tap on a saved place chip on the chooser selects it; the new sleep is saved there | passing |
 | F-16 | 1 | `tests/integration/sleep.spec.ts` | F-16.26 on the running screen a place chip saves as you go: the stored location changes and the timer keeps running | passing |
 | F-06 | 1 | `tests/integration/sleep.spec.ts` | F-06.19 a sleep chooser with a typed comment + Back asks "Discard this entry?"; Keep editing stays; Discard leaves with no sleep saved | passing |
-| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.U6 the nav bar and the update banner are absent on the sleep chooser, running screen and past form | passing |
+| F-04 | 1 | `tests/integration/sleep.spec.ts` | F-04.U6 N-01.15 the nav bar is shown and the update banner is absent on the sleep chooser, running screen and past form | failing |
 | N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 every button, chip, input and textarea on the sleep chooser, running screen, past form, second-ask card and edit form is at least 60 px tall; Nap and Night at least 72 | passing |
 | N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 the five rating buttons are each at least 60 x 60 px and sit in one row | passing |
 | N-01 | 1 | `tests/integration/sleep.spec.ts` | N-01.3 the second-ask card (decision 100): all five rating buttons are at least 60 x 60 px, in one row, inside the card and inside the 390 px screen | passing |
@@ -1317,18 +1317,18 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit bottle: Time; amount, Breast milk, Formula; Save; then Optional | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit sleep: Start; Nap/Night; Save; then Optional (Time to put down, Location, Comment) | passing |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.5 edit stopped breast feed: its segments, then Save, then Optional (Location, Comment); no time control | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 diaper chooser at 390x844: Wet, Dirty and Both fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 feed chooser at 390x844 (no feed running, a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 sleep chooser at 390x844: Nap, Night and Past sleep... fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 bottle form at 390x844: amount, Breast milk, Formula and Save fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running feed at 390x844: Stop fits | passing (already holds; pins the rule for #34/#35) |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a rated night (prompt closed): Stop and save fits | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a nap (prompt closed): Stop and save fits | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844 with the night prompt open: all five rating buttons and Skip are fully visible | passing (already holds; pins the rule for #34/#35) |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 diaper chooser at 375x667: Wet, Dirty and Both fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 feed chooser at 375x667 (a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 sleep chooser at 375x667: Nap, Night and Past sleep... fit | passing |
-| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 bottle form at 375x667: amount, Breast milk, Formula and Save fit | passing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 diaper chooser at 390x844: Wet, Dirty and Both fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 feed chooser at 390x844 (no feed running, a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 sleep chooser at 390x844: Nap, Night and Past sleep... fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 bottle form at 390x844: amount, Breast milk, Formula and Save fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running feed at 390x844: Stop fits | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a rated night (prompt closed): Stop and save fits | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844, a nap (prompt closed): Stop and save fits | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.6 running sleep at 390x844 with the night prompt open: all five rating buttons and Skip are fully visible | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 diaper chooser at 375x667: Wet, Dirty and Both fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 feed chooser at 375x667 (a previous bottle present): Left, Right, Repeat last bottle, Bottle... and Past feed... fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 sleep chooser at 375x667: Nap, Night and Past sleep... fit | failing (N-01.19: reserve plus the nav) |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.7 bottle form at 375x667: amount, Breast milk, Formula and Save fit | failing (N-01.19: reserve plus the nav) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Wet, Dirty and Both are not in the top third of the screen | passing (already holds; pins the rule for #34/#35) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Left, Right and Repeat last bottle are not in the top third | passing (already holds; pins the rule for #34/#35) |
 | N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.8 thumb reach %s: Nap and Night are not in the top third | passing (already holds; pins the rule for #34/#35) |
@@ -2192,7 +2192,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.10 null is not accepted for a key that never allowed it (homeZone) | passing (already holds; pins the rule, #11) |
 | F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.10 set a name, clear it, export: no unreadable record, the null setting is in the file; import it again: still cleared | passing |
 | F-09 | 1 | `tests/unit/repo/parent-name-clear.test.ts` | F-09.10 onto a fresh phone the cleared name stays cleared (not "Parent A" from an older copy) | passing |
-| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.7 equal starts: createdAt breaks the tie, then id | passing |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.41 F-11.7 rows are newest first; equal starts: later createdAt first, then larger id first | failing |
 | F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.7 a damaged record is in vm.damaged, not in vm.rows, and rows are unaffected | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.8 on the second day (15 Jan) the start is prefixed with its date: "Jan 14 9:00 PM – 6:10 AM", title with 9h 10m | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.8 on the first day (14 Jan) the end is prefixed: "9:00 PM – Jan 15 6:10 AM", the same full duration (not clipped) | passing |
@@ -2238,19 +2238,19 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.3 a set name is a { user } part, also for the phone that is not this one | passing |
 | F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.4 no name: this phone is "This phone", another id is "Other phone" | passing |
 | F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.5 an empty-string or non-string stored name falls back like F-09.4 | passing |
-| F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.3 the rows show the label: Parent A, Parent B, and an unnamed third phone is "Other phone" | passing |
+| F-09 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-09.3 the rows show the label: Parent A, Parent B, and an unnamed third phone is "Other phone" | failing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.7 New York is "ET" in winter and in summer; Los Angeles is "PT" | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.7 a zone with no generic short name still gives a non-empty label (the fallback is the abbreviation) | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.8 a Chicago entry shows the Eastern time and "(10:00 PM CST)"; a Detroit entry (same offset) shows no local time | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.9 an interval whose only the end is in another zone (TZ-02 shape) shows only the end local time: 5:10 AM CST | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.10 fall-back day (NY, 7 Nov 2027): 05:30Z is 1:30 AM EDT and 06:30Z is 1:30 AM EST | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.10 fall-back day: unambiguous clock faces get no suffix: 12:30 AM EDT, 2:30 AM EST, 3:00 PM EST | passing |
-| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.10 the rows of the two 1:30 AM diapers and a 3 PM diaper on the fall-back day | passing |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.44 D-11.10 the rows (newest first) of the two 1:30 AM diapers and a 3 PM diaper on the fall-back day | failing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.11 spring-forward day (NY, 14 Mar 2027): no suffix anywhere | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.11 a plain winter day never has a suffix | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.12 London fall back (31 Oct 2027, 60 min): 00:30Z and 01:30Z are both 1:30 AM and get different suffixes | passing |
 | D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.12 Lord Howe fall back (4 Apr 2027, 30 min): 14:45Z and 15:15Z of the 3rd are both 1:45 AM and differ; 1:15 AM has no suffix | passing |
-| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.13 fixed input gives the same rows under any host zone (run with npm run test:tz -- Asia/Kolkata) | passing |
+| D-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | D-11.13 fixed input gives the same rows under any host zone (run with npm run test:tz -- Asia/Kolkata) | failing |
 | N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.20 each reason maps to its design text | passing |
 | N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.20 timer-running for a feed names the feed timer | passing |
 | N-09 | 1 | `tests/unit/ui/undo-vm.test.ts` | N-09.20 an unknown error, a ConflictError with another reason, a plain Error and a non-error all give the generic text | passing |
@@ -2516,7 +2516,7 @@ Design: `docs/design/catch-up.md` 10. Written before the code; all passing now t
 | F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 Today 2:30a is in the gap: it moves to 3:30 AM EDT (07:30Z) and the box shows 3:30 AM | passing |
 | F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 Yesterday sleep 10p to 6a: 10 PM EST 13 Mar (03:00Z) to 6 AM EDT 14 Mar (10:00Z) = 7 h by UTC | passing |
 | F-22 | 1 | `tests/unit/tz/catch-up-tz.test.ts` | F-22.33 endAt is UTC subtraction across the gap: 10 PM start, 6 AM end | passing |
-| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar hidden | passing |
+| F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.40 Home More -> Catch up opens #/catch-up: Cancel, title, Today pressed, Save all (0) disabled, nav bar shown | failing |
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.41 Yesterday: two breast sides, a wet diaper, a night sleep 730-610 and a bottle save as 4 entries; Undo toast; the timeline shows them | passing |
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.42 the toast Undo removes all four entries; the Home tiles are as before | passing |
 | F-22 | 1 | `tests/integration/catch-up.spec.ts` | F-22.43 block: a box with 7:6x stops the save with the time message; fixing it shows the missing diaper type; fixing that saves | passing |
@@ -2541,3 +2541,71 @@ Design: `docs/design/catch-up.md` 10. Written before the code; all passing now t
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.38 TZ: pair across the spring-forward night overlaps | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-overlap.test.ts` | F-11.39 rowVm overlapsSleep true/false | passing |
 | F-11 | 1 | `tests/integration/timeline.spec.ts` | F-11.40 two overlapping sleeps show "Overlaps another sleep"; a separate sleep does not | passing |
+
+### #68 Home, Timeline and shell polish (tests written first)
+
+Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing rows changed by the design are updated above and set to `failing`. New rows below.
+
+| Req | Phase | Test file | Test | Status |
+| --- | --- | --- | --- | --- |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.42 same start and createdAt: the larger id is listed first (hand-ordered ids 1,2,3 give 3,2,1) | failing |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.41 start descending beats createdAt: a later start with an earlier createdAt is still first | failing |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.41 the damaged group stays above the rows (separate from vm.rows) | failing |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.43 overlap flags are the same for ascending and descending input (two overlapping naps flagged, a separate one not) (guard: passes before the change) | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.14 .nav is position: fixed at the bottom with env(safe-area-inset-bottom) in its height and padding | failing |
+| N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.14 #app padding-bottom holds var(--nav-h) and env(safe-area-inset-bottom) | failing |
+| N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.14 .toast bottom holds var(--nav-h) and env(safe-area-inset-bottom) and it sits above the nav (z-index 20 over 10) | failing |
+| N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.14 --nav-h is 52px, and 48px under a max-height: 700px media query | failing |
+| N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.21 tokens.css defines --sp-1..4 as 4, 8, 12, 16 px and --nav-h | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 Home: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 Home: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 Timeline (25 rows): scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 Timeline (25 rows): at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 Settings: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 Settings: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 Import: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 Import: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 diaper form: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 diaper form: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 bottle form: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 bottle form: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 running sleep: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 running sleep: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 running feed: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 running feed: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 catch-up: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 catch-up: at the end of the page the last element is at or above the nav top and is not covered by it | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 Home and the Timeline really do scroll at this height (the cases above are not vacuous) (guard) | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/: nav visible with Home, Timeline, Settings; current is Home; each item at least 48 px tall | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/timeline: nav visible with Home, Timeline, Settings; current is Timeline; each item at least 48 px tall | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/settings: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/import: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/diaper: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/feed: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/sleep: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/catch-up: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.16 focus in the comment textarea hides the nav; blur brings it back within 400 ms | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.16 moving focus between two inputs never shows the nav in between (sampled at 50 ms) | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.16 focus on a button or a choice chip does not hide the nav (guard) | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.17 dirty diaper form: Timeline in the nav asks first; Keep editing stays, Discard leaves | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.17 clean diaper form: one tap on Timeline leaves, with no confirm | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.18 the "logged" toast with Undo is at or above the nav top; Undo is tappable, and the "Undone." toast is above the nav too | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.20 Home: header top padding 8 px; the cards are 8 px apart; quick-log buttons stay at least 72 px | failing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.20 Timeline: row top padding 8 px, list gap 6 px, row at least 60 px; the diaper form buttons stay at least 60 px | failing |
+| N-01 | 1 | `tests/integration/layout.spec.ts` | N-01.19 fit tests: fitsBottom also requires the nav visible and the element above the nav top (covers N-01.6/N-01.7 and the reserve R + nav) | failing |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.3 two taps log a wet diaper at 390x844: Home Diaper, then Wet; the quick button is hit-testable after scrolling, not covered by the nav | failing |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.3 two taps log a wet diaper at 375x667: Home Diaper, then Wet; the quick button is hit-testable after scrolling, not covered by the nav | failing |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/timeline one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing (guard: holds before the change) |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/settings one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing (guard: holds before the change) |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/log/diaper one tap on Home reaches Home and one tap on Timeline reaches the Timeline | failing |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/log/sleep one tap on Home reaches Home and one tap on Timeline reaches the Timeline | failing |
+| S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.14 Home has no .date element and no weekday or "Month d" text in the main area | failing |
+| S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.15 with no timer the strip (Awake, Last feed, Last diaper) is the first element in main, within 16 px under the header; the cards follow in order | failing |
+| S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.16 at home midnight the totals roll over to the new day, with no date element on Home | failing |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.45 a day with three entries lists the latest start first, on today and on a past day | failing |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 from a scrolled Home, tapping Timeline in the nav shows the first row at scrollY 0 | passing (guard: holds before the change) |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 from a scrolled Timeline, the previous-day and next-day arrows land at the top | passing (guard: holds before the change) |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 after an edit Save the Timeline opens at the top, not at the edited row | failing |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 a repaint from the minute tick does not scroll a Timeline the parent has scrolled (guard) | passing (guard: holds before the change) |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.47 every row kind: time above the title, same left edge, the main column spans the row; a 6 h range is on one line | failing |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.48 a sleep from Dec 10 7:44 PM to Dec 11 1:46 AM viewed on Dec 11 reads "Dec 10 7:44 PM – 1:46 AM" | passing (guard: holds before the change) |

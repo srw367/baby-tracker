@@ -63,14 +63,14 @@ const flat = (r: { time: string; details: Array<string | { user: string }> }): s
   [r.time, ...r.details.map((d) => (typeof d === 'string' ? d : d.user))].join(' | ');
 
 describe('F-11.7 rows are sorted by start, createdAt, id; damaged records are their own group above the rows', () => {
-  test('F-11.7 equal starts: createdAt breaks the tie, then id', () => {
+  test('F-11.41 F-11.7 rows are newest first; equal starts: later createdAt first, then larger id first', () => {
     const start = at('2027-01-15T15:00:00Z');
     const early = buildDiaper({ id: eid(3), start: start - HOUR, createdAt: 5 });
     const a = buildDiaper({ id: eid(2), start, createdAt: 100 });
     const b = buildDiaper({ id: eid(1), start, createdAt: 200 });
     const c = buildDiaper({ id: eid(4), start, createdAt: 200 });
     const vm = vmOf([c, b, a, early]);
-    expect(vm.rows.map((r) => r.id)).toEqual([eid(3), eid(2), eid(1), eid(4)]);
+    expect(vm.rows.map((r) => r.id)).toEqual([eid(4), eid(1), eid(2), eid(3)]);
   });
 
   test('F-11.7 a damaged record is in vm.damaged, not in vm.rows, and rows are unaffected', () => {
@@ -79,6 +79,39 @@ describe('F-11.7 rows are sorted by start, createdAt, id; damaged records are th
     expect(vm.damaged).toHaveLength(1);
     expect(vm.damaged[0]!.canDelete).toBe(true);
     expect(vm.rows.map((r) => r.id)).toEqual([eid(1)]);
+  });
+});
+
+describe('F-11.42 / F-11.43 newest-first tie-breaks and overlap flags', () => {
+  test('F-11.42 same start and createdAt: the larger id is listed first (hand-ordered ids 1,2,3 give 3,2,1)', () => {
+    const start = at('2027-01-15T15:00:00Z');
+    const rows = [1, 2, 3].map((n) => buildDiaper({ id: eid(n), start, createdAt: 50 }));
+    expect(vmOf(rows).rows.map((r) => r.id)).toEqual([eid(3), eid(2), eid(1)]);
+  });
+
+  test('F-11.41 start descending beats createdAt: a later start with an earlier createdAt is still first', () => {
+    const late = buildDiaper({ id: eid(1), start: at('2027-01-15T16:00:00Z'), createdAt: 1 });
+    const early = buildDiaper({ id: eid(2), start: at('2027-01-15T14:00:00Z'), createdAt: 999 });
+    expect(vmOf([early, late]).rows.map((r) => r.id)).toEqual([eid(1), eid(2)]);
+  });
+
+  test('F-11.41 the damaged group stays above the rows (separate from vm.rows)', () => {
+    const a = buildDiaper({ id: eid(1), start: at('2027-01-15T14:00:00Z') });
+    const b = buildDiaper({ id: eid(2), start: at('2027-01-15T16:00:00Z') });
+    const vm = vmOf([a, b], { data: { entries: [a, b], damaged: [{ id: eid(9), raw: { kind: 'sleep' }, usableStart: NOW - HOUR }], moreDamaged: false } });
+    expect(vm.damaged.map((d) => d.id)).toEqual([eid(9)]);
+    expect(vm.rows.map((r) => r.id)).toEqual([eid(2), eid(1)]);
+  });
+
+  test('F-11.43 overlap flags are the same for ascending and descending input (two overlapping naps flagged, a separate one not)', () => {
+    const mk = (n: number, s: string, e: string) => buildSleep({ id: eid(n), details: { type: 'nap', rating: null, settleMinutes: null }, start: at(s), end: at(e) });
+    const x = mk(1, '2027-01-15T14:00:00Z', '2027-01-15T15:00:00Z');
+    const y = mk(2, '2027-01-15T14:30:00Z', '2027-01-15T15:30:00Z');
+    const z = mk(3, '2027-01-15T17:00:00Z', '2027-01-15T18:00:00Z');
+    const flagged = (rows: typeof x[]) =>
+      vmOf(rows).rows.filter((r) => r.overlapsSleep).map((r) => r.id).sort();
+    expect(flagged([x, y, z])).toEqual([eid(1), eid(2)]);
+    expect(flagged([z, y, x])).toEqual([eid(1), eid(2)]);
   });
 });
 
@@ -412,7 +445,7 @@ describe('F-09.3 to F-09.5 parentLabel', () => {
     const rows = [buildDiaper({ id: eid(1), createdBy: DEVICE_ID }), buildDiaper({ id: eid(2), createdBy: OTHER_DEVICE_ID }), buildDiaper({ id: eid(3), createdBy: third })];
     const vm = vmOf(rows, { names });
     const parents = vm.rows.map((r) => r.details[r.details.length - 1]);
-    expect(parents).toEqual([{ user: 'Parent A' }, { user: 'Parent B' }, 'Other phone']);
+    expect(parents).toEqual(['Other phone', { user: 'Parent B' }, { user: 'Parent A' }]);
   });
 });
 
@@ -461,11 +494,11 @@ describe('D-11.10 to D-11.12 clock labels on days with a clock change', () => {
     expect(clockLabel(at('2027-11-07T20:00:00Z'), NY)).toBe('3:00 PM');
   });
 
-  test('D-11.10 the rows of the two 1:30 AM diapers and a 3 PM diaper on the fall-back day', () => {
+  test('F-11.44 D-11.10 the rows (newest first) of the two 1:30 AM diapers and a 3 PM diaper on the fall-back day', () => {
     const day = '2027-11-07';
     const rows = [at('2027-11-07T05:30:00Z'), at('2027-11-07T06:30:00Z'), at('2027-11-07T20:00:00Z')].map((start, i) => buildDiaper({ id: eid(i + 1), start }));
     const vm = vmOf(rows, { day, now: at('2027-11-08T03:00:00Z') });
-    expect(vm.rows.map((r) => r.time)).toEqual(['1:30 AM EDT', '1:30 AM EST', '3:00 PM']);
+    expect(vm.rows.map((r) => r.time)).toEqual(['3:00 PM', '1:30 AM EST', '1:30 AM EDT']);
   });
 
   test('D-11.11 spring-forward day (NY, 14 Mar 2027): no suffix anywhere', () => {
@@ -505,8 +538,8 @@ describe('D-11.13 the view model does not depend on the host zone', () => {
       buildSleep({ id: eid(2), details: { type: 'nap', rating: 5, settleMinutes: null }, start: at('2027-01-15T17:00:00Z'), end: at('2027-01-15T18:35:00Z') }),
     ];
     const vm = vmOf(rows);
-    expect(vm.rows.map((r) => r.time)).toEqual(['10:00 AM', '12:00 PM – 1:35 PM']);
-    expect(vm.rows.map((r) => r.title)).toEqual(['Wet diaper', `Nap${DOT}1h 35m`]);
+    expect(vm.rows.map((r) => r.time)).toEqual(['12:00 PM – 1:35 PM', '10:00 AM']);
+    expect(vm.rows.map((r) => r.title)).toEqual([`Nap${DOT}1h 35m`, 'Wet diaper']);
     expect(vm.title).toBe('Today');
     expect(vm.zoneLabel).toBe('ET');
   });

@@ -268,7 +268,7 @@ test('F-04.U5 the update banner shows on Home when a worker is waiting and never
   await expect(banner).toBeVisible();
 });
 
-test('F-04.U6 the update banner and nav bar stay hidden on the diaper form even with a dirty form (#6 form guard)', async ({ page, baseURL }) => {
+test('F-04.U6 the update banner stays hidden and the nav bar stays shown on the diaper form even with a dirty form (#6 form guard)', async ({ page, baseURL }) => {
   await installAndSimulateUpdate(page, baseURL ?? '/');
   const banner = page.locator('.banner');
   await expect(banner).toBeVisible();
@@ -276,7 +276,7 @@ test('F-04.U6 the update banner and nav bar stay hidden on the diaper form even 
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await page.getByRole('textbox', { name: /comment/i }).fill('typed, unsaved');
   await expect(banner).toBeHidden();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await page.waitForTimeout(500);
   await expect(banner).toBeHidden();
   await expect(page.getByRole('textbox', { name: /comment/i })).toHaveValue('typed, unsaved'); // no reload happened

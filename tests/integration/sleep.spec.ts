@@ -1263,15 +1263,15 @@ test('F-06.19 a sleep chooser with a typed comment + Back asks "Discard this ent
   expect(await sleeps(page)).toHaveLength(0);
 });
 
-test('F-04.U6 the nav bar and the update banner are absent on the sleep chooser, running screen and past form', async ({ page, context, baseURL }) => {
+test('F-04.U6 N-01.15 the nav bar is shown and the update banner is absent on the sleep chooser, running screen and past form', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await startSleep(page, 'Nap');
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await goTo(page, '#/log/sleep/past');
   await expect(typeBtn(page, 'Nap')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await expect(page.locator('.banner')).toBeHidden();
 });
 

@@ -371,12 +371,12 @@ test('F-06.16 a time chip alone makes the form dirty (leaving asks); a saved for
   expect(await entries(page)).toHaveLength(1);
 });
 
-test('F-04.U6 the nav bar is absent on every log route; Home shows it again', async ({ page, baseURL }) => {
+test('F-04.U6 N-01.15 the nav bar is present on every log route', async ({ page, baseURL }) => {
   await open(page, baseURL);
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   for (const kind of ['diaper', 'feed', 'sleep']) {
     await goTo(page, `#/log/${kind}`);
-    await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   }
   await goTo(page, '#/');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
