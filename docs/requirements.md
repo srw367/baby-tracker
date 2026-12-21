@@ -1,6 +1,6 @@
 # Baby Tracker — Requirements
 
-Baseline as of 2026-12-09. 70 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21). Verification for each is in
+Baseline as of 2026-12-09. 70 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21, F-22 wording changed by PO 2026-12-21). Verification for each is in
 `docs/vv-plan.md`; phase assignment is in `docs/build-plan.md`.
 
 ## Purpose and scope
@@ -50,7 +50,7 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-19 | Set a temporary default location (e.g. Grandma's house) that applies to all new entries until it is cleared, then reverts to Home; shows as a banner on the home screen and syncs to both phones | Must |
 | F-20 | Temperature entries record an optional method: rectal, forehead, ear or armpit | Should |
 | F-21 | Medicine entries pick from a medicine list preset with Tylenol and Motrin, with others addable; each entry records the dose given (mL or mg), pre-filled with the last dose of that medicine, and can link to a temperature reading. The app never suggests a dose | Must |
-| F-22 | A catch-up screen logs several past entries for one day in one go. Each row is one entry: its kind, its details, and a time (or a start and end for sleep and breast feeds). All rows are checked before anything is saved, are saved together, and one Undo removes them all | Should |
+| F-22 | A catch-up screen logs several past entries for one day in one go. Each row is one entry, or one side of a breast feed; side rows close together are saved as one feed. A row holds its kind, its details, and a time (or a start and end for sleep and breast feeds). All rows are checked before anything is saved, are saved together, and one Undo removes them all | Should |
 
 ## Statistics
 
