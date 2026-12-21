@@ -67,8 +67,8 @@ export interface NewEntryInput {
 }
 
 export type EntryPatch = Partial<{
-  start: UtcMs;
-  end: UtcMs | null; // not for breast feeds (edit segments instead)
+  start: UtcMs; // breast feed: moves the first segment's start (ADR 0042)
+  end: UtcMs | null; // stopped breast feed: moves the last segment's end (ADR 0042); a running one uses stopTimer
   location: LocationRef;
   comment: string;
   details: DetailsInput; // replaced whole; must match the entry's kind
@@ -423,18 +423,34 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
 
         if (nowBreast) {
-          if (has('start')) {
-            // Only a running feed's first segment may move (the "Change" on the running screen, F-02.10); the entry
-            // start is derived from it. A stopped feed keeps its times in its segments.
+          if (has('start') || (has('end') && rec.running !== 1)) {
+            // A running feed's first segment may move (the "Change" on the running screen, F-02.10). A stopped feed
+            // (ADR 0042, #83) may also move its last segment's end; the entry start/end mirror the outer segments and
+            // every zone stays. Inner segments are untouched.
             const segs = (rec.details as { segments?: unknown }).segments;
-            if (rec.running !== 1 || !wasBreast || has('details') || !Array.isArray(segs) || segs.length === 0) {
-              fail('start', 'derived-from-segments');
+            if (!wasBreast || has('details') || !Array.isArray(segs) || segs.length === 0) {
+              fail(has('start') ? 'start' : 'end', 'derived-from-segments');
             }
-            const moved = segs.map((x: BreastSegment, i: number) => (i === 0 ? { ...x, start: patch.start } : x)) as BreastSegment[];
-            next.details = { method: 'breast', segments: moved };
-            mirrorSegments(next, moved);
+            if (rec.running !== 1 || has('start')) {
+              const last = segs.length - 1;
+              const moved = segs.map((x: BreastSegment, i: number) => {
+                const y = { ...x };
+                if (i === 0 && has('start')) y.start = patch.start as UtcMs;
+                if (i === last && has('end') && rec.running !== 1) y.end = patch.end as UtcMs;
+                return y;
+              }) as BreastSegment[];
+              if (rec.running !== 1) {
+                const first = moved[0]!;
+                const tail = moved[last]!;
+                if (has('start') && first.end !== null && (patch.start as number) >= first.end) fail('start', 'after-first-switch');
+                if (has('end') && (patch.end === null || (patch.end as number) <= tail.start)) fail('end', 'before-start');
+                if (has('end') && (patch.end as number) > t) fail('end', 'future');
+              }
+              next.details = { method: 'breast', segments: moved };
+              mirrorSegments(next, moved);
+            }
           }
-          if (has('end')) fail('end', 'derived-from-segments');
+          if (has('end') && rec.running === 1) fail('end', 'derived-from-segments');
           if (has('details')) {
             // Omitted zones: the existing segment at the same index, else the entry's startZone.
             const old = wasBreast ? (rec.details as { segments: BreastSegment[] }).segments : [];

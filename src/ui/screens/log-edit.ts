@@ -139,30 +139,53 @@ function bottlePart(e: FeedEntry & { details: { method: 'bottle' } }): Part {
   };
 }
 
-function breastPart(e: FeedEntry & { details: { method: 'breast' } }): Part {
+function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppContext, homeZone: IanaZone): Part {
+  // A stopped feed's Start and End trim its outer segments (ADR 0042); the sides stay read only.
+  const { endChanged, parts: endParts } = endControl(e, ctx, homeZone);
   const used = (['left', 'right'] as const).filter((s) => e.details.segments.some((x) => x.side === s));
   const text = used.map((s) => `${sideText(s)} ${formatElapsed(sideMs(e, s, e.end ?? e.start))}`).join(' · ');
   return {
+    ...endParts,
     title: 'Edit feed',
     updated: 'Feed updated',
     deleted: 'Breast feed deleted',
-    showTime: false,
+    showTime: e.end !== null,
+    timeLabel: 'Start',
     els: [h('section', { class: 'card segments' }, h('div', {}, h('p', {}, text), h('p', { class: 'muted' }, `Started ${formatClock(e.start, e.startZone)}`)))],
-    isDirty: () => false,
+    isDirty: () => endChanged() !== undefined,
     check: () => [],
     details: () => undefined,
     show: () => {},
   };
 }
 
-function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
-  // End control only for a stopped sleep; running sleeps are stopped with Stop.
+/** The End control of a stopped entry (sleep F-07.19, breast feed ADR 0042): its parts for the Part, in the entry's own zone. */
+function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZone) {
   let endChoice: TimeChoice | undefined = e.end === null ? undefined : { mode: 'at', at: e.end, via: 'picker' };
   const endField = e.end === null ? undefined : createTimeField(ctx, { label: 'End', zone: e.endZone ?? e.startZone, homeZone, initial: endChoice as TimeChoice, onChange: (c) => (endChoice = c) });
   const endChanged = (): UtcMs | undefined => {
     const at = endChoice ? resolveTime(endChoice) : undefined;
     return at !== undefined && at !== e.end ? at : undefined;
   };
+  const parts: Partial<Part> = endField
+    ? {
+        endEl: endField.el,
+        endChanged,
+        checkEnd(start: UtcMs): Issue[] {
+          const at = endChanged();
+          const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
+          endField.showError(issues[0] ? issueText(issues[0]) : '');
+          return issues;
+        },
+        dispose: endField.dispose,
+      }
+    : {};
+  return { endChanged, parts };
+}
+
+function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
+  // End control only for a stopped sleep; running sleeps are stopped with Stop.
+  const { endChanged, parts: endParts } = endControl(e, ctx, homeZone);
   let type: SleepType = e.details.type;
   let rating: Rating | null = toRating(e.details.rating);
   const initialRating = rating;
@@ -202,19 +225,7 @@ function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
   };
   const changed = () => type !== e.details.type || rating !== initialRating || settleText.trim() !== initialText || endChanged() !== undefined;
   return {
-    ...(endField
-      ? {
-          endEl: endField.el,
-          endChanged,
-          checkEnd(start: UtcMs): Issue[] {
-            const at = endChanged();
-            const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
-            endField.showError(issues[0] ? issueText(issues[0]) : '');
-            return issues;
-          },
-          dispose: endField.dispose,
-        }
-      : {}),
+    ...endParts,
     title: 'Edit sleep',
     updated: 'Sleep updated',
     deleted: 'Sleep deleted',
@@ -249,7 +260,7 @@ function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
 function partFor(e: Entry, ctx: AppContext, homeZone: IanaZone): Part {
   if (e.kind === 'diaper') return diaperPart(e);
   if (e.kind === 'feed' && e.details.method === 'bottle') return bottlePart(e as FeedEntry & { details: { method: 'bottle' } });
-  if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } });
+  if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } }, ctx, homeZone);
   if (e.kind === 'sleep') return sleepPart(e, ctx, homeZone);
   throw new Error('This kind has its own edit screen'); // solids: screens/log-solids.ts
 }
