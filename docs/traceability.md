@@ -1899,7 +1899,12 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.22 None is pressed when the form opens; saving without touching Reaction stores "none" | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.23 scale 3 and oz 1.5 store as entered; typing 2 oz then choosing 4 on the scale stores only the scale | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.23 with the metric setting (deviceMeta units, raw) the volume is ml and 30 ml stores { value: 30, unit: ml } | passing |
-| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24 each mixed-with option saves; untouched stores null; tapping the selected chip again clears it | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24a mixed-with Nothing saves | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24b mixed-with Formula saves | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24c mixed-with Breast milk saves | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24d mixed-with Other saves | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24e mixed-with untouched stores null | passing |
+| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24f tapping the selected mixed-with chip again clears it and stores null | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.25 Save with no food, liking or amount shows the three messages, focuses Food, writes nothing | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; tapping Banana fills the input and marks it pressed; Save stores Banana | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.27 "-15 min" stores start = now - 15 min; "Now" stores the current time | passing |
