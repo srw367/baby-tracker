@@ -154,7 +154,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.5 a whole feed longer than 24 h is rejected | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 update replaces the segments and re-derives entry start/end; zones of unchanged segments are kept | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 the update persists after a restart | passing |
-| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 start or end in the patch of a breast feed is rejected | passing |
+| F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 an invalid start or end in the patch of a stopped breast feed is rejected and nothing is written (reworded for ADR 0042; valid edits are F-07.21) | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 patching details of a running feed is rejected; location and comment can still be patched | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 an invalid replacement (overlap) is a ValidationError and changes nothing | passing |
 | F-01 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-01.7 a stopped breast feed may be changed to a bottle feed (new details validated whole) | passing |
@@ -1157,6 +1157,18 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End 30 min earlier: end changes, start stays, endZone set; the Timeline row shows the new range and duration; Undo restores the old end (#64) | passing |
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 Edit sleep End equal to or before Start shows "The end is before the start." and saves nothing (#64) | passing |
 | F-07 | 1 | `tests/integration/sleep.spec.ts` | F-07.19 a running sleep edit form has no End control (it is stopped with Stop) (#64) | passing (guard; holds before the fix) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 updating the start moves only the first segment start and the entry start; inner segments and zones stay (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 updating the end moves only the last segment end and the entry end; inner segments and zones stay (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 end may be extended up to now (not past it); a one-side feed changes that side duration (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.21 start and end together in one update save as one write, one Undo restores the original entry exactly (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 a start at or after the first segment end is rejected and saves nothing (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 an end at or before the last segment start is rejected and saves nothing (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 an end in the future is rejected and saves nothing (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 a running breast feed refuses an end edit (it is stopped with Stop) and saves nothing (#83) | passing (guard; holds before the fix) |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.23 a stopped breast feed opened from the Timeline shows Start and End controls; End 8:30 PM saves, the row shows 30m, Undo restores (#83) | passing |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.24 a breast feed End at or before its Start shows a field error and nothing changes (#83) | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07.22 an end of null on a stopped breast feed is rejected and saves nothing (#83) | passing |
+| F-07 | 1 | `tests/integration/feed.spec.ts` | F-07.22 a two-side feed End between its Start and the last side switch shows a field error on End and nothing changes (#83) | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the chooser is stored trimmed on the new sleep | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the running screen is saved when the field loses focus, without a Save button, and the timer keeps running | passing |
 | F-08 | 1 | `tests/integration/sleep.spec.ts` | F-08.8 a comment typed on the past form is stored; whitespace only is stored as empty | passing |
@@ -1237,7 +1249,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 a single open segment: the start moves, the side and the open segment are kept | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 start together with a details patch on a running feed is refused and nothing is written | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 start together with a comment patch moves the start and sets the comment in one write | passing (already holds; pins the rule for #34/#35) |
-| F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 on a STOPPED breast feed a start patch is ValidationError start/derived-from-segments and nothing is written | passing (already holds; pins the rule for #34/#35) |
+| F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 on a STOPPED breast feed a start patch moves segments[0].start and the entry start only; zones and the other segment are kept (ADR 0042, replaces the derived-from-segments rejection) | passing |
 | F-04 | 1 | `tests/unit/repo/running-feed-start.test.ts` | F-04.27 the moved start is stored: it survives a restart with the segments still contiguous | passing (already holds; pins the rule for #34/#35) |
 | F-15 | 1 | `tests/unit/repo/rating-skipped.test.ts` | F-15.11 the cap is 20 ids | passing (already holds; pins the rule for #34/#35) |
 | F-15 | 1 | `tests/unit/repo/rating-skipped.test.ts` | F-15.11 mark then was: true for that id, false for another id and false before any mark | passing (already holds; pins the rule for #34/#35) |

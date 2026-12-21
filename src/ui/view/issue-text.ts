@@ -11,6 +11,7 @@ const TEXT: Record<string, string> = {
   'start/future': 'That time is in the future.',
   'end/future': 'That time is in the future.',
   'end/before-start': 'The end is before the start.',
+  'end/after-last-switch': 'The end must be after the last side switch.',
   'end/too-long': "That's over 24 hours. Check the start and end.",
   'start/required': 'Set when the sleep started.',
   'start/too-old': 'Use Past feed for older feeds.',

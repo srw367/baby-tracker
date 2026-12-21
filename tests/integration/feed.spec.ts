@@ -849,6 +849,85 @@ test('F-07.11 a stopped breast feed opens the edit form with its segments read o
   expect(segs(after[0]!)).toEqual(segs(e!)); // segments unchanged
 });
 
+// #83, ADR 0042: Edit of a stopped breast feed has Start and End controls (the sleep edit's component).
+// 2027-01-15 in New York: T = 10:00 PM EST. Left 8:00 PM to 9:45 PM is a forgotten timer: 1h 45m.
+const FEED_START = T - 2 * HOUR; // 8:00 PM EST
+const FEED_END = T - 15 * MIN; // 9:45 PM EST
+const pickerOf = (page: Page, g: string) => main(page).getByRole('group', { name: g, exact: true }).locator('input[type="datetime-local"]');
+const undoBtn83 = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true });
+async function seedStoppedFeed(page: Page, id: string) {
+  await seedRunningFeed(page, id, FEED_START, 'left');
+  const [rec] = (await getAll<Record<string, unknown>>(page, 'entries')).filter((e) => e.id === id);
+  await putRaw(page, 'entries', {
+    ...rec,
+    end: FEED_END,
+    endZone: NY,
+    running: 0,
+    details: { method: 'breast', segments: [{ side: 'left', start: FEED_START, startZone: NY, end: FEED_END, endZone: NY }] },
+  });
+}
+
+test('F-07.23 a stopped breast feed opened from the Timeline shows Start and End controls; End 8:30 PM saves, the row shows 30m, Undo restores', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedStoppedFeed(page, SEEDED);
+  await goTo(page, '#/timeline');
+  await page.locator('main li', { hasText: 'Breast feed' }).click();
+  await expect(page.getByText('Edit feed')).toBeVisible();
+  await expect(pickerOf(page, 'Start')).toHaveValue('2027-01-15T20:00');
+  await expect(pickerOf(page, 'End')).toHaveValue('2027-01-15T21:45');
+  await pickerOf(page, 'End').fill('2027-01-15T20:30');
+  await saveBtn(page).click();
+  const [e] = await feeds(page);
+  expect(e).toMatchObject({ start: FEED_START, end: FEED_START + 30 * MIN, endZone: NY, running: 0 });
+  expect(segs(e!)).toEqual([{ side: 'left', start: FEED_START, startZone: NY, end: FEED_START + 30 * MIN, endZone: NY }]);
+  await expect(page.locator('main li', { hasText: 'Breast feed' })).toContainText('30m');
+  await expect(page.locator('main li', { hasText: 'Breast feed' })).not.toContainText('9:45 PM');
+  await undoBtn83(page).click();
+  await expect.poll(async () => (await feeds(page))[0]!.end).toBe(FEED_END);
+  expect(segs((await feeds(page))[0]!)[0]!.end).toBe(FEED_END);
+});
+
+test('F-07.24 a breast feed End at or before its Start shows a field error and nothing changes', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedStoppedFeed(page, SEEDED);
+  await goTo(page, `#/log/feed/${SEEDED}`);
+  await expect(page.getByText('Edit feed')).toBeVisible();
+  const [before] = await feeds(page);
+  for (const v of ['2027-01-15T20:00', '2027-01-15T19:30']) {
+    await pickerOf(page, 'End').fill(v); // equal to Start, then before it
+    await saveBtn(page).click();
+    await expect(main(page)).toContainText('The end is before the start.');
+    expect((await feeds(page))[0]).toEqual(before);
+  }
+});
+
+test('F-07.22 a two-side feed End between its Start and the last side switch shows a field error on End and nothing changes (#83)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedStoppedFeed(page, SEEDED);
+  const [rec] = (await getAll<Record<string, unknown>>(page, 'entries')).filter((e) => e.id === SEEDED);
+  const mid = FEED_START + 30 * MIN;
+  await putRaw(page, 'entries', {
+    ...rec,
+    details: {
+      method: 'breast',
+      segments: [
+        { side: 'left', start: FEED_START, startZone: NY, end: mid, endZone: NY },
+        { side: 'right', start: mid, startZone: NY, end: FEED_END, endZone: NY },
+      ],
+    },
+  });
+  await goTo(page, `#/log/feed/${SEEDED}`);
+  await expect(page.getByText('Edit feed')).toBeVisible();
+  const [before] = await feeds(page);
+  await pickerOf(page, 'End').fill('2027-01-15T20:10'); // after Start (8:00 PM), before the switch (8:30 PM)
+  await saveBtn(page).click();
+  await expect(main(page)).toContainText('The end must be after the last side switch.');
+  expect((await feeds(page))[0]).toEqual(before);
+});
+
 // ---------------------------------------------------------------- a feed running over 24 h
 
 test('F-04.22 a feed running 25 h (raw data): the Home card says "Running over 24 h", its button opens the running screen, and a stop at a picked time inside 24 h saves', async ({ page, context, baseURL }) => {

@@ -106,20 +106,17 @@ describe('F-04.27 update(id, { start }) on a running breast feed', () => {
     expect(after.localSeq).toBe(before!.localSeq + 1);
   });
 
-  test('F-04.27 on a STOPPED breast feed a start patch is ValidationError start/derived-from-segments and nothing is written', async () => {
+  test('F-04.27 on a STOPPED breast feed a start patch moves segments[0].start and the entry start only; zones and the other segment are kept (ADR 0042)', async () => {
     const h = await openHarness();
     const id = await twoSegmentFeed(h);
     await h.entries.stopTimer(id);
-    const before = await h.db.entries.get(id);
-    let caught: unknown;
-    try {
-      await h.entries.update(id, { start: NOW - 40 * MIN });
-    } catch (err) {
-      caught = err;
-    }
-    expect(caught).toBeInstanceOf(ValidationError);
-    expect((caught as ValidationError).issues).toContainEqual({ field: 'start', code: 'derived-from-segments' });
-    expect(await h.db.entries.get(id)).toEqual(before);
+    h.zone.current = CHI; // the phone travelled: the stored zones must not change
+    const before = (await h.db.entries.get(id))!;
+    const segsBefore = await segs(h, id);
+    await h.entries.update(id, { start: NOW - 40 * MIN });
+    const after = (await h.db.entries.get(id))!;
+    expect(after).toMatchObject({ start: NOW - 40 * MIN, startZone: NY, end: before.end, endZone: before.endZone, running: 0 });
+    expect(await segs(h, id)).toEqual([{ ...segsBefore[0]!, start: NOW - 40 * MIN }, segsBefore[1]]);
   });
 
   test('F-04.27 the moved start is stored: it survives a restart with the segments still contiguous', async () => {

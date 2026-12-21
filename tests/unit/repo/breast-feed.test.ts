@@ -261,10 +261,11 @@ describe('F-01.7 update of a breast feed', () => {
     expect(stored).toMatchObject({ start: S0, end: S0 + 5 * MIN });
   });
 
-  test('F-01.7 start or end in the patch of a breast feed is rejected', async () => {
+  test('F-01.7 an invalid start or end in the patch of a stopped breast feed is rejected and nothing is written (valid ones: F-07.21, ADR 0042)', async () => {
     const { h, id } = await stoppedFeed();
-    await expect(h.entries.update(id, { start: S0 - MIN })).rejects.toThrow();
-    await expect(h.entries.update(id, { end: S0 + 30 * MIN })).rejects.toThrow();
+    await expect(h.entries.update(id, { start: S0 + 25 * MIN })).rejects.toThrow(); // at the last segment end
+    await expect(h.entries.update(id, { end: S0 })).rejects.toThrow(); // at the first segment start
+    await expect(h.entries.update(id, { end: NOW + 10 * MIN })).rejects.toThrow(); // in the future
     expect(await raw(h, id)).toMatchObject({ start: S0, end: S0 + 25 * MIN, localSeq: 1 });
   });
 
