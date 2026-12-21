@@ -86,6 +86,7 @@ task list; this file is the running status and the usage budget.
 | 2026-12-11 ~00:00 | 54% (resets ~00:10) | 91% | — | #13 verifier PASS, PR #61 CI running; #14 gate next (~4%) |
 | 2026-12-11 ~01:30 | 67% (resets ~00:10+5h) | 93% | — | Gate reviews done; F-15.10 fix PR #62; Home stats wireframes rounds 1–3 |
 | 2026-12-11 ~02:00 | 70% | 94% | — | #62 merged, main CI green; option F revised; session paused for the weekly budget |
+| 2026-12-21 ~15:00 | 10% | 2% | — | #83 merged (test, sw, combined review, fix round); #87 wireframes; decision log 208–220, 249–257 |
 
 ## Status
 
