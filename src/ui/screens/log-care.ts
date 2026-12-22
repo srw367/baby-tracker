@@ -16,7 +16,7 @@ import { returnRoute } from '../return-route';
 import { offerUndo } from '../undo';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { FormState } from '../view/entry-form-vm';
-import { careAgedTimeText, careDayTitle, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careRowTimeText, careSourceLines } from '../view/care-time-vm';
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
@@ -68,7 +68,6 @@ export const logCare: Screen = (root, ctx, route) => {
     let newest: CareRecord | undefined; // of the source's medicine, or of all readings, up to now (#116)
     let allMedicine = true;
     let numericIsManual = false;
-    let unitPicked = false;
     let methodIsManual = false;
     let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
     let dirty = false;
@@ -97,6 +96,9 @@ export const logCare: Screen = (root, ctx, route) => {
     const sourceText = h('p', { class: 'muted' });
     const newestText = h('p', { class: 'muted' });
     newestText.hidden = true;
+    // A refused stale copy is said right above Save: the frame's error line is below the fold there (#116).
+    const historyError = h('p', { class: 'field-error', role: 'alert' });
+    historyError.hidden = true;
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
     const selectedLabel = h('p', { class: 'muted' });
     const doseUnits = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dose unit' });
@@ -137,7 +139,6 @@ export const logCare: Screen = (root, ctx, route) => {
         doseUnits.replaceChildren(...(['ml', 'mg'] as const).map((curr) => {
           const b = action(curr === 'ml' ? 'mL' : 'mg', () => {
             dirty = true;
-            unitPicked = true;
             generation += 1;
             if (medSource && doseUnit !== curr) { medSource = undefined; numeric.value = ''; }
             if (!medSource) numericIsManual = true;
@@ -166,6 +167,12 @@ export const logCare: Screen = (root, ctx, route) => {
           source: tempSource, ...(!numericIsManual && { detail: readingText(tempSource.details.reading) }),
         });
       }
+      // Nothing copied, or everything typed over: the newest recorded entry is still stated as a fact (#116).
+      if (!lines.newest && newest && (kind === 'medicine' ? !medSource : numericIsManual && methodIsManual || !tempSource)) {
+        // Without one catalog product chosen, say which medicine it was.
+        const name = newest.kind === 'medicine' && !product?.id ? `${newest.details.medicineName} · ` : '';
+        lines.newest = `Newest recorded ${kind === 'medicine' ? 'dose' : 'reading'} · ${name}${aged(newest)}`;
+      }
       setText(sourceText, lines.source);
       setText(newestText, lines.newest);
       newestText.hidden = !lines.newest;
@@ -173,13 +180,12 @@ export const logCare: Screen = (root, ctx, route) => {
     function clearDose() {
       medSource = undefined;
       unavailable = false;
-      unitPicked = false;
+      newest = undefined;
       numeric.value = '';
       doseUnit = undefined;
     }
 
-    // `byProduct` looks up the selected medicine only, and leaves the save check's lookup mode as it is.
-    async function refresh(choose: boolean, force = false, byProduct = false): Promise<void> {
+    async function refresh(choose: boolean, force = false): Promise<void> {
       const gen = ++generation;
       const at = eventTime();
       try {
@@ -187,7 +193,7 @@ export const logCare: Screen = (root, ctx, route) => {
           if (numericIsManual && !force) return;
           const id = product?.id;
           const [latest, choices] = await Promise.all([
-            allMedicine && !byProduct ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
+            allMedicine ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
             ctx.entries.listProducts(),
           ]);
           if (disposed || gen !== generation) return;
@@ -195,8 +201,8 @@ export const logCare: Screen = (root, ctx, route) => {
           const upToNow = usable ? await ctx.entries.latestCare('medicine', ctx.now(), { productId: latest!.details.medicineProductId! }) : undefined;
           if (disposed || gen !== generation) return;
           products = choices;
-          newest = upToNow;
           clearDose();
+          newest = upToNow;
           if (latest && usable) {
             product = { id: latest.details.medicineProductId, label: latest.details.medicineName };
             medSource = latest;
@@ -216,23 +222,19 @@ export const logCare: Screen = (root, ctx, route) => {
         if (!disposed && gen === generation) frame.showError('Could not load the previous entry.');
       }
     }
-    // Time passes and other tabs write while the form is open (#116). Only a newer entry moves the source here;
-    // anything else that changed under it is left to the save-time check.
+    // Time passes and other tabs write while the form is open (#116). This rereads for the text only: a value
+    // on screen changes by the parent's own action alone, and the save-time check refuses a stale copy.
     let rechecking = false;
     async function recheck(): Promise<void> {
-      const source = kind === 'medicine' ? medSource : tempSource;
-      if (!source || busy || rechecking) return;
+      if (editing || rechecking) return;
       rechecking = true;
       const gen = generation;
+      const productId = medSource?.details.medicineProductId ?? product?.id;
       try {
-        const of = source.kind === 'medicine' ? { productId: source.details.medicineProductId! } : {};
-        const [atFormTime, upToNow] = await Promise.all([
-          ctx.entries.latestCare(source.kind, eventTime(), of), ctx.entries.latestCare(source.kind, ctx.now(), of),
-        ]);
-        if (disposed || busy || gen !== generation) return;
-        newest = upToNow;
-        if (atFormTime && isNewerCare(atFormTime, source) && !unitPicked) await refresh(false, false, true);
-        else paintSource();
+        const latest = await ctx.entries.latestCare(kind, ctx.now(), productId ? { productId } : {});
+        if (disposed || gen !== generation) return;
+        newest = latest;
+        paintSource();
       } catch { /* The next tick tries again. */ } finally { rechecking = false; }
     }
     numeric.addEventListener('input', () => {
@@ -401,6 +403,7 @@ export const logCare: Screen = (root, ctx, route) => {
     async function write() {
       if (busy || requiresReopen) return;
       frame.showError('');
+      historyError.hidden = true;
       if (fields.blockOnInvalid()) return;
       const state = fields.state();
       const issues = checkCommon(state, ctx.now());
@@ -451,11 +454,12 @@ export const logCare: Screen = (root, ctx, route) => {
         }
         if (error instanceof ConflictError) {
           if (error.reason === 'entry-changed') reportStale();
-          else frame.showError(error.message);
-          if (guard.history && /history changed/u.test(error.message)) {
+          else if (guard.history && /history changed/u.test(error.message)) {
+            historyError.textContent = error.message;
+            historyError.hidden = false;
             await refresh(false, true);
             allMedicine = false;
-          }
+          } else frame.showError(error.message);
         } else frame.showError(SAVE_FAILED);
       } finally { busy = false; save.disabled = requiresReopen; remove?.setDisabled(requiresReopen); }
     }
@@ -471,7 +475,7 @@ export const logCare: Screen = (root, ctx, route) => {
     const numericField = h('label', {}, kind === 'medicine' ? 'Dose given' : 'Reading', numeric, ...(kind === 'temperature' ? [unitLabel] : []));
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
       ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
-      : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
+      : [numericField, sourceText, newestText, methodField]), historyError, save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
     cleanup = () => { stopTick(); fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
