@@ -245,3 +245,37 @@ export async function expectTouchTarget(loc: Locator, label: string) {
   expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(60);
 }
 
+
+// ---------------------------------------------------------------- is the export panel in view (#111)
+
+export const SCREENS = [
+  { width: 390, height: 844 },
+  { width: 375, height: 667 },
+] as const;
+
+/** Top and bottom, in viewport px, of the file name, the panel and `last`, and the top of the fixed nav. One read. */
+export const panelRects = (page: Page) =>
+  page.evaluate(() => {
+    const rect = (s: string) => document.querySelector(s)?.getBoundingClientRect();
+    const panel = rect('.export-panel')!;
+    const first = document.querySelector('.export-panel > :first-child')!.getBoundingClientRect();
+    const last = document.querySelector('.export-panel > :last-child')!.getBoundingClientRect();
+    return { panelTop: panel.top, panelBottom: panel.bottom, firstTop: first.top, lastBottom: last.bottom, navTop: rect('nav.nav')!.top };
+  });
+
+/**
+ * The panel's first line and its last row (the buttons) are on screen above the nav; with `whole`, all of it is.
+ * Polls, so it can follow the panel's state change.
+ */
+export async function expectPanelInView(page: Page, whole: boolean) {
+  await expect
+    .poll(async () => {
+      const r = await panelRects(page);
+      const hidden: string[] = [];
+      if (r.firstTop < 0) hidden.push(`first line above the screen (${r.firstTop})`);
+      if (r.lastBottom > r.navTop + 0.5) hidden.push(`buttons behind the nav (${r.lastBottom} > ${r.navTop})`);
+      if (whole && (r.panelTop < 0 || r.panelBottom > r.navTop + 0.5)) hidden.push(`panel ${r.panelTop}..${r.panelBottom}, nav ${r.navTop}`);
+      return hidden;
+    })
+    .toEqual([]);
+}

@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { CSV_COLUMNS, csvRecords } from '../fixtures/csv-parse';
 import {
@@ -11,11 +12,13 @@ import {
   TXT,
   cancelButton,
   cspViolations,
+  SCREENS,
   corruptExportStringify,
   darkScan,
   deviceId,
   exportCsvButton,
   exportJsonButton,
+  expectPanelInView,
   expectTouchTarget,
   fixClock,
   importLink,
@@ -23,6 +26,7 @@ import {
   lastExportAt,
   main,
   open,
+  panelRects,
   patchRaw,
   putRaw,
   recordCsp,
@@ -33,6 +37,7 @@ import {
   sharedFiles,
   watchPage,
 } from './transfer-support';
+import type { ShareMode } from './transfer-support';
 
 // #12 export (D-09, N-01, N-02, P-09): Settings > Data and the export panel.
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -257,4 +262,98 @@ test.describe('P-09.S22 nothing leaves the page while exporting', () => {
       expect(watch.errors).toEqual([]);
     });
   }
+});
+
+// #111: the panel opens at the end of the page, so it must scroll itself above the fixed nav. Taps are dispatched, not
+// clicked, after the page is scrolled to the top: Playwright's click would scroll for the app.
+for (const screen of SCREENS) {
+  test.describe(`D-09.49 to D-09.52 the export panel comes into view at ${screen.width}x${screen.height} (#111)`, () => {
+    test.use({ viewport: screen });
+    const whole = screen.height >= 844; // on the short screen: the first line and the buttons
+
+    async function settings(page: Page, context: BrowserContext, baseURL: string | undefined, mode: ShareMode) {
+      await fixClock(context);
+      await installShareStub(page, mode);
+      await open(page, baseURL, '#/settings');
+      await seedTwo(page);
+      await expect(main(page).getByText('Not exported yet')).toBeVisible();
+    }
+    const tapFromTop = async (page: Page, button: Locator) => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await button.dispatchEvent('click');
+    };
+
+    for (const [kind, button, name] of [
+      ['JSON', exportJsonButton, NAME_JSON],
+      ['CSV', exportCsvButton, NAME_CSV],
+    ] as const) {
+      test(`D-09.49 ${kind}: the file name, details and Save file are above the nav without scrolling`, async ({ page, context, baseURL }) => {
+        await settings(page, context, baseURL, 'share');
+        await tapFromTop(page, button(page));
+        await expect(main(page).getByText(name)).toBeVisible();
+        await expectPanelInView(page, whole);
+      });
+    }
+
+    for (const [id, what, mode, text] of [
+      ['D-09.50', 'the saved message', 'share', TXT.checkHint],
+      ['D-09.51', '"Not saved." after the share sheet is closed', 'abort', TXT.notSaved],
+      ['D-09.52', 'the share failure', 'fail', TXT.shareFailed.slice(0, -1)],
+    ] as const) {
+      test(`${id} ${what} is above the nav without scrolling`, async ({ page, context, baseURL }) => {
+        await settings(page, context, baseURL, mode);
+        await exportJsonButton(page).dispatchEvent('click');
+        await expect(saveFileButton(page)).toBeVisible();
+        await tapFromTop(page, saveFileButton(page));
+        await expect(main(page).getByText(text)).toBeVisible();
+        await expectPanelInView(page, whole);
+      });
+    }
+
+    test('D-09.52 the "Couldn\'t make the file" message is above the nav without scrolling', async ({ page, context, baseURL }) => {
+      await corruptExportStringify(page);
+      await settings(page, context, baseURL, 'share');
+      await tapFromTop(page, exportJsonButton(page));
+      await expect(main(page).getByText(TXT.makeFailed)).toBeVisible();
+      await expectPanelInView(page, true);
+    });
+  });
+}
+
+test('D-09.53 the view does not move when the panel is already in view, and is not scrolled while the file is being made (#111)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await installShareStub(page, 'abort');
+  await page.addInitScript(() => {
+    const w = window as unknown as { __scrolled: string[] };
+    w.__scrolled = [];
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+      w.__scrolled.push(this.closest('.export-panel')?.textContent ?? '');
+      real.call(this, arg);
+    };
+  });
+  await open(page, baseURL, '#/settings');
+  await seedTwo(page);
+  await exportJsonButton(page).click();
+  await saveFileButton(page).click();
+  await expect(main(page).getByText(TXT.notSaved)).toBeVisible();
+
+  // Room under the panel (test only), so it can sit mid-screen, neither at the top nor against the nav.
+  await page.evaluate(() => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '1000px';
+    document.querySelector('.export-panel')!.after(spacer);
+    const r = document.querySelector('.export-panel')!.getBoundingClientRect();
+    window.scrollBy(0, r.top - 100);
+  });
+  await expectPanelInView(page, true);
+  const before = await page.evaluate(() => window.scrollY);
+  await saveFileButton(page).dispatchEvent('click');
+  await expect.poll(async () => (await sharedFiles(page)).length).toBe(2);
+  await expect(main(page).getByText(TXT.notSaved)).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  expect((await panelRects(page)).panelTop).toBeCloseTo(100, 0);
+
+  const scrolled = await page.evaluate(() => (window as unknown as { __scrolled: string[] }).__scrolled);
+  expect(scrolled.filter((t) => t.startsWith('Preparing'))).toEqual([]);
 });

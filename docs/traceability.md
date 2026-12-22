@@ -2652,6 +2652,17 @@ N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/inte
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.28 a release that never arrives is forgotten at the next tap | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.29 a mouse released outside the page is noticed when it moves with no button down | passing |
 
+## #111 The export panel comes into view
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09, N-01, N-03 | 1 | `tests/integration/export.spec.ts` | D-09.49 {JSON, CSV}: the file name, details and Save file are above the nav without scrolling (390x844, 375x667) | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.50 the saved message is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.51 "Not saved." after the share sheet is closed is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.52 the share failure / the "Couldn't make the file" message is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.53 the view does not move when the panel is already in view, and is not scrolled while the file is being made | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/import.spec.ts` | D-09.54 "Export this phone first" brings the export panel above the nav, and again for the saved message | passing (#111) |
+
 ## #75 Another tab holds the database (ADR 0047)
 
 Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` tests of `schema.test.ts` above were changed to match the accepted design.
