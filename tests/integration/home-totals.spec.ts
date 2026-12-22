@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { btn, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
+import { btn, expectNewToast, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
 
 // #10 / #23 / #65 Home: right now (F-05), last night and today's totals (S-13, ADR 0030), home-zone day (D-11).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -64,8 +64,7 @@ test('S-13.7 logging a diaper, a bottle and a nap updates the cards at once, wit
   await goTo(page, '#/log/feed/bottle');
   await page.getByRole('textbox', { name: /amount/i }).fill('4');
   await btn(page, 'Formula').click();
-  await saveBtn(page).click();
-  await expect(toast(page)).toContainText(/logged/);
+  await expectNewToast(page, () => saveBtn(page).click(), /logged/);
   await goTo(page, '#/');
   await expect(page.getByText('Feeds · 1')).toBeVisible();
   await expect(page.getByText('4 oz')).toBeVisible();
@@ -92,7 +91,7 @@ test('S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz
   await goTo(page, '#/log/feed/bottle');
   await page.getByRole('textbox', { name: /amount/i }).fill('3');
   await btn(page, 'Formula').click();
-  await saveBtn(page).click();
+  await expectNewToast(page, () => saveBtn(page).click(), /logged/); // committed, or leaving asks to discard
   await goTo(page, '#/');
   await expect(page.getByText('7 oz')).toBeVisible();
   await expect(page.getByText('Feeds · 2')).toBeVisible();

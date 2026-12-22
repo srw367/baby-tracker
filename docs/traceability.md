@@ -2345,6 +2345,7 @@ access after the sandbox rejected its launch.
 | D-09, P-09 | iPhone | With synthetic medicine, temperature and a link, verify the local-save guidance before sharing JSON and CSV. Save JSON through **Save to Files → On My iPhone** and confirm that the file exists there. Exercise chooser cancellation. |
 | D-09, D-05, D-01 | Android | Use **Settings → Import a backup** and select the saved JSON from the native file picker. Review the preview, confirm the new entries and link, repeat the import, verify that a conflicting local edit is kept, exercise single-deletion confirmation, and reopen offline. |
 | F-10, F-20, F-21, N-03, P-10, S-18 | iPhone | Verify both two-tap repeat flows using synthetic entries, visible history timestamps, explicit save, entered units, and independent tile expiry. The finished-feature review also checks the absence of advice and dose or next-dose calculations. |
+| N-01 (ADR 0045, device check D5) | iPhone Home Screen PWA | Switch apps while typing, come back with the keyboard closed: the bottom nav is visible, or returns after one tap. |
 
 Secure transfer and OS save-destination enforcement are tracked in #76.
 Phase 1 exit remains the separate #14 build gate.
@@ -2633,6 +2634,23 @@ N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/inte
 | D-09, P-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.42 saveFile names the share error (NotAllowedError, InvalidStateError, DataError, TypeError); canShare false is cannot-share-file-type; odd or long names and non-objects become unknown; no message in the result | passing (#85) |
 | D-09, P-09 | 1 | `tests/unit/ui/share-failed-text.test.ts` | D-09.42 the share failure line names the whitelisted error, otherwise unknown | passing (#85) |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.42 share rejecting with NotAllowedError: the panel names the error and stays ready | passing (#85) |
+
+## #101 Playwright flakes: saves in flight and taps under the returning nav
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 the "Solids logged" toast shows only after the entry is stored, and a reload right after it keeps the entry | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 a tap on Timeline in the nav while the save is still being written asks first, and the save then finishes and goes Home | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 Discard after a tap on Timeline in the nav while the save is still being written: the parent stays on Timeline and the entry is stored once | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 the browser Back gesture while the save is still being written asks first, and the save then finishes and goes Home | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 Discard after the browser Back gesture while the save is still being written: the parent stays on Timeline and the entry is stored once | passing (pins the rule) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.23 a press that starts on a form button still counts when the nav comes back during it | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.24 a cancelled pointer (a scroll) lets the nav come back | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.25 a release with no click lets the nav come back | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.26 with two fingers down the nav waits for the last one | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.27 the page going hidden mid-press lets the nav come back | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.28 a release that never arrives is forgotten at the next tap | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.29 a mouse released outside the page is noticed when it moves with no button down | passing |
 
 ## #75 Another tab holds the database (ADR 0047)
 

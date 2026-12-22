@@ -1,5 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   HOUR,
   ID_FEED,
@@ -13,6 +13,7 @@ import {
   expectBefore,
   fixClock,
   goTo,
+  goToReady,
   main,
   ofKind,
   open,
@@ -21,6 +22,7 @@ import {
   seedBreast,
   seedDiaper,
   seedSleep,
+  seedSolids,
   setNow,
   toast,
   undoBtn,
@@ -116,7 +118,7 @@ async function openScreen(page: Page, context: Parameters<typeof fixClock>[0], b
   await fixClock(context);
   await open(page, baseURL);
   if (s.prepare) await s.prepare(page);
-  await goTo(page, s.hash);
+  if (s.hash !== '#/') await goToReady(page, s.hash); // painted, not just the nav and <main> of the screen before it
   await expect(nav(page)).toBeVisible(); // N-01.15 first, so the screen has mounted and the nav is up
   await expect(main(page)).toBeVisible();
   if (s.hash === '#/timeline') await expect(main(page).locator('li')).toHaveCount(25); // the rows have painted before any measuring
@@ -296,6 +298,94 @@ test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and th
     await expect(nav(page)).toBeHidden();
     await goTo(page, '#/timeline'); // the field is removed with the screen, no blur
     await expect(main(page).getByRole('button', { name: /previous day/i })).toBeVisible();
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  // #101: the nav returns 150 ms after a text field loses focus. If a press is in progress where it lands, the release
+  // hits the nav, no click fires and the tap is silently dropped (the cause of the F-18.21 / F-18.24 CI flakes).
+  test('N-01.23 a press that starts on a form button still counts when the nav comes back during it', async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await fixClock(context);
+    await open(page, baseURL);
+    await seedSolids(page, { start: T - HOUR }); // a recent food: its chip row puts the amount buttons at the bottom edge
+    await open(page, baseURL, '#/log/solids');
+    const navTop = (await boxOf(nav(page), 'nav')).y;
+    await main(page).getByRole('textbox', { name: /food/i }).fill('Peas');
+    await expect(nav(page)).toBeHidden();
+    const five = main(page).getByRole('group', { name: /eat/i }).getByRole('button', { name: '5', exact: true }).first();
+    await five.scrollIntoViewIfNeeded();
+    const b = await boxOf(five, 'amount 5');
+    const y = b.y + b.height / 2;
+    expect(y, 'the press is where the nav will come back (else this case is vacuous)').toBeGreaterThan(navTop);
+    await page.mouse.move(b.x + b.width / 2, y);
+    await page.mouse.down(); // the field loses focus here
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await expect(five).toHaveAttribute('aria-pressed', 'true');
+    await expect(nav(page)).toBeVisible(); // and the nav does come back afterwards
+  });
+
+  // #113: a press that ends without a plain release and click must not leave the nav hidden. Synthetic pointer events:
+  // Playwright cannot cancel a pointer, lose a release or hold two fingers in WebKit.
+  const fire = (page: Page, type: string, pointerId = 1, init: { pointerType?: string; isPrimary?: boolean; buttons?: number } = {}) => {
+    const o: Record<string, unknown> = { bubbles: true, pointerId, isPrimary: true, pointerType: 'touch', ...init };
+    return page.evaluate(([t, options]) => void document.body.dispatchEvent(new PointerEvent(t as string, options as object)), [type, o] as const);
+  };
+  async function blurDuringPress(page: Page, context: BrowserContext, baseURL: string | undefined, init: { pointerType?: string } = {}) {
+    await fixClock(context);
+    await open(page, baseURL, '#/log/diaper');
+    const box = await openComment(page);
+    await box.focus();
+    await expect(nav(page)).toBeHidden();
+    await fire(page, 'pointerdown', 1, init);
+    await box.blur();
+    await page.waitForTimeout(300);
+    await expect(nav(page), 'the nav waits for the press to end').toBeHidden();
+  }
+
+  test('N-01.24 a cancelled pointer (a scroll) lets the nav come back', async ({ page, context, baseURL }) => {
+    await blurDuringPress(page, context, baseURL);
+    await fire(page, 'pointercancel');
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  test('N-01.25 a release with no click lets the nav come back', async ({ page, context, baseURL }) => {
+    await blurDuringPress(page, context, baseURL);
+    await fire(page, 'pointerup');
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  test('N-01.26 with two fingers down the nav waits for the last one', async ({ page, context, baseURL }) => {
+    await blurDuringPress(page, context, baseURL);
+    await fire(page, 'pointerdown', 2, { isPrimary: false });
+    await fire(page, 'pointerup');
+    await fire(page, 'click');
+    await page.waitForTimeout(500);
+    await expect(nav(page)).toBeHidden();
+    await fire(page, 'pointerup', 2, { isPrimary: false });
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  test('N-01.27 the page going hidden mid-press lets the nav come back', async ({ page, context, baseURL }) => {
+    await blurDuringPress(page, context, baseURL);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  test('N-01.28 a release that never arrives is forgotten at the next tap', async ({ page, context, baseURL }) => {
+    await blurDuringPress(page, context, baseURL);
+    await fire(page, 'pointerdown', 2);
+    await fire(page, 'pointerup', 2);
+    await fire(page, 'click', 2);
+    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  test('N-01.29 a mouse released outside the page is noticed when it moves with no button down', async ({ page, context, baseURL }) => {
+    await blurDuringPress(page, context, baseURL, { pointerType: 'mouse' });
+    await fire(page, 'pointermove', 1, { pointerType: 'mouse', buttons: 0 });
     await expect(nav(page)).toBeVisible({ timeout: 1000 });
   });
 

@@ -135,7 +135,8 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   window.addEventListener('hashchange', onHashChange);
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
-  // iOS keyboard: hide the fixed nav while a text field has focus; it returns 150 ms after focus leaves (design 2.2).
+  // iOS keyboard: hide the fixed nav while a text field has focus; it returns 150 ms after focus leaves (design 2.2),
+  // but not during a press: a nav that appears under the finger takes the release and the click is lost (#113).
   const isTextEntry = (t: EventTarget | null): boolean => {
     if (!(t instanceof HTMLElement)) return false;
     if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return true;
@@ -153,17 +154,65 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     clearTimeout(navTimer);
     nav.el.hidden = isTextEntry(document.activeElement);
   };
+  const pointers = new Set<number>(); // pointers now down
+  let clickWait: ReturnType<typeof setTimeout> | undefined; // set from a release until its click
+  let navHeld = false; // the delay ran out during a press
+  const showNav = () => {
+    navHeld = pointers.size > 0 || clickWait !== undefined;
+    if (!navHeld) nav.el.hidden = isTextEntry(document.activeElement);
+  };
+  const navSoon = () => {
+    clearTimeout(navTimer);
+    navHeld = false;
+    navTimer = setTimeout(showNav, 150);
+  };
+  // The press is over. A held nav returns in a new task, after the click's own handlers.
+  const settle = () => {
+    clearTimeout(clickWait);
+    clickWait = undefined;
+    if (!navHeld || pointers.size > 0) return;
+    clearTimeout(navTimer);
+    navTimer = setTimeout(showNav, 0);
+  };
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.isPrimary) pointers.clear(); // anything still listed had its release lost
+    pointers.add(e.pointerId);
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    if (!pointers.delete(e.pointerId)) return;
+    clearTimeout(clickWait);
+    clickWait = setTimeout(settle, 400); // a drag, long press or second finger sends no click
+  };
+  const onPointerCancel = (e: PointerEvent) => {
+    if (pointers.delete(e.pointerId) && clickWait === undefined) settle();
+  };
+  // A mouse moving with no button down was released where the page could not see it.
+  const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.buttons === 0) onPointerCancel(e);
+  };
+  const onVisibility = () => {
+    if (document.visibilityState !== 'hidden') return;
+    pointers.clear();
+    settle();
+  };
+  const press = [
+    ['pointerdown', onPointerDown],
+    ['pointerup', onPointerUp],
+    ['pointercancel', onPointerCancel],
+    ['pointermove', onPointerMove],
+    ['click', settle],
+  ] as [string, EventListener][];
+  for (const [type, fn] of press) window.addEventListener(type, fn, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', onVisibility);
   const observer = new MutationObserver(() => {
     if (!nav.el.hidden || isTextEntry(document.activeElement)) return;
     // Delayed like focusout, so a field that re-renders on blur does not slide the nav under a tap in progress.
-    clearTimeout(navTimer);
-    navTimer = setTimeout(syncNavHidden, 150);
+    navSoon();
   });
   observer.observe(main, { childList: true, subtree: true });
   const onFocusOut = (e: FocusEvent) => {
     if (!isTextEntry(e.target)) return;
-    clearTimeout(navTimer);
-    navTimer = setTimeout(() => (nav.el.hidden = false), 150);
+    navSoon();
   };
   root.addEventListener('focusin', onFocusIn);
   root.addEventListener('focusout', onFocusOut);
@@ -175,7 +224,10 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
       window.removeEventListener('hashchange', onHashChange);
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
+      for (const [type, fn] of press) window.removeEventListener(type, fn, { capture: true });
+      document.removeEventListener('visibilitychange', onVisibility);
       clearTimeout(navTimer);
+      clearTimeout(clickWait);
       observer.disconnect();
       offUpdate();
       offTemp();
