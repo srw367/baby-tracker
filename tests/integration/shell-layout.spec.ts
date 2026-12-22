@@ -85,7 +85,7 @@ interface Screen {
   last?: (page: Page) => ReturnType<Page['locator']>;
 }
 const SCREENS: Screen[] = [
-  { name: 'Home', hash: '#/', last: (p) => p.getByRole('button', { name: 'More' }) },
+  { name: 'Home', hash: '#/', last: (p) => p.getByRole('button', { name: 'Catch up', exact: true }) },
   {
     name: 'Timeline (25 rows)',
     hash: '#/timeline',

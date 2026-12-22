@@ -92,17 +92,10 @@ export const home: Screen = (root, ctx) => {
   const wetPill = h('span', { class: 'pill pill-wet' });
   const dirtyPill = h('span', { class: 'pill pill-dirty' });
   const diapersCard = h('section', { class: 'stats-card', 'aria-label': 'Diapers' }, diapersTitle, h('div', { class: 'pills' }, wetPill, dirtyPill));
-  // More (⋯): a small menu; round 1 has one item, Catch up (F-22, #87).
-  const moreBtn = h('button', { type: 'button', class: 'btn btn-more', 'aria-label': 'More', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, '⋯');
-  const catchUpItem = h('button', { type: 'button', role: 'menuitem', class: 'btn btn-menu-item' }, 'Catch up');
-  const moreMenu = h('div', { class: 'more-menu', role: 'menu', 'aria-label': 'More' }, catchUpItem);
-  moreMenu.hidden = true;
-  moreBtn.addEventListener('click', () => {
-    moreMenu.hidden = !moreMenu.hidden;
-    moreBtn.setAttribute('aria-expanded', String(!moreMenu.hidden));
-  });
-  catchUpItem.addEventListener('click', () => ctx.nav.go({ name: 'catch-up' }));
-  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, h('section', { class: 'more', 'aria-label': 'More options' }, moreBtn, moreMenu), timers);
+  // Direct Catch up button (F-22, #87, #104).
+  const catchUpBtn = h('button', { type: 'button', class: 'btn btn-catch-up' }, 'Catch up');
+  catchUpBtn.addEventListener('click', () => ctx.nav.go({ name: 'catch-up' }));
+  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, h('section', { class: 'more', 'aria-label': 'Catch up' }, catchUpBtn), timers);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
   for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const]) {

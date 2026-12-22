@@ -287,11 +287,9 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .time-field .chips-scroll::-webkit-scrollbar { display: none; }
 .time-field .chips-scroll .chip { flex: 0 0 auto; white-space: nowrap; }
 
-/* More menu on Home (F-22) */
-.more { margin-top: var(--sp-2); display: grid; gap: 8px; justify-items: start; }
-.btn-more { min-width: var(--tap-min); font-size: 1.4rem; }
-.more-menu { display: grid; gap: 8px; width: 100%; }
-.btn-menu-item { width: 100%; text-align: left; min-height: 48px; }
+/* Catch up button on Home (F-22, #104): secondary, smaller than the 72 px quick-log buttons */
+.more { margin-top: var(--sp-2); display: grid; }
+.btn-catch-up { min-height: 48px; width: 100%; }
 
 /* Catch-up screen (F-22) */
 .catch-up-note { margin: 0 0 12px; }
