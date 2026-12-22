@@ -2653,9 +2653,9 @@ N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/inte
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| D-09, N-01, N-03 | 1 | `tests/integration/export.spec.ts` | D-09.43 {JSON, CSV}: the file name, details and Save file are above the nav without scrolling (390x844, 375x667) | passing (#111) |
-| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.44 the saved message is above the nav without scrolling | passing (#111) |
-| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.45 "Not saved." after the share sheet is closed is above the nav without scrolling | passing (#111) |
-| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.46 the share failure / the "Couldn't make the file" message is above the nav without scrolling | passing (#111) |
-| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.47 the view does not move when the panel is already in view, and is not scrolled while the file is being made | passing (#111) |
-| D-09, N-01 | 1 | `tests/integration/import.spec.ts` | D-09.48 "Export this phone first" brings the export panel above the nav, and again for the saved message | passing (#111) |
+| D-09, N-01, N-03 | 1 | `tests/integration/export.spec.ts` | D-09.49 {JSON, CSV}: the file name, details and Save file are above the nav without scrolling (390x844, 375x667) | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.50 the saved message is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.51 "Not saved." after the share sheet is closed is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.52 the share failure / the "Couldn't make the file" message is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.53 the view does not move when the panel is already in view, and is not scrolled while the file is being made | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/import.spec.ts` | D-09.54 "Export this phone first" brings the export panel above the nav, and again for the saved message | passing (#111) |

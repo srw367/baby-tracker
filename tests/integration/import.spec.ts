@@ -459,7 +459,7 @@ test.describe('D-09.37 deletions, safeguards and setting changes', () => {
   });
 
   for (const screen of SCREENS) {
-    test(`D-09.48 "Export this phone first" brings the export panel above the nav at ${screen.width}x${screen.height}, and again for the saved message (#111)`, async ({ page, context, baseURL }) => {
+    test(`D-09.54 "Export this phone first" brings the export panel above the nav at ${screen.width}x${screen.height}, and again for the saved message (#111)`, async ({ page, context, baseURL }) => {
       await page.setViewportSize(screen);
       await fixClock(context);
       await installShareStub(page, 'share');

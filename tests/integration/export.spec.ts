@@ -267,7 +267,7 @@ test.describe('P-09.S22 nothing leaves the page while exporting', () => {
 // #111: the panel opens at the end of the page, so it must scroll itself above the fixed nav. Taps are dispatched, not
 // clicked, after the page is scrolled to the top: Playwright's click would scroll for the app.
 for (const screen of SCREENS) {
-  test.describe(`D-09.43 to D-09.46 the export panel comes into view at ${screen.width}x${screen.height} (#111)`, () => {
+  test.describe(`D-09.49 to D-09.52 the export panel comes into view at ${screen.width}x${screen.height} (#111)`, () => {
     test.use({ viewport: screen });
     const whole = screen.height >= 844; // on the short screen: the first line and the buttons
 
@@ -287,7 +287,7 @@ for (const screen of SCREENS) {
       ['JSON', exportJsonButton, NAME_JSON],
       ['CSV', exportCsvButton, NAME_CSV],
     ] as const) {
-      test(`D-09.43 ${kind}: the file name, details and Save file are above the nav without scrolling`, async ({ page, context, baseURL }) => {
+      test(`D-09.49 ${kind}: the file name, details and Save file are above the nav without scrolling`, async ({ page, context, baseURL }) => {
         await settings(page, context, baseURL, 'share');
         await tapFromTop(page, button(page));
         await expect(main(page).getByText(name)).toBeVisible();
@@ -296,9 +296,9 @@ for (const screen of SCREENS) {
     }
 
     for (const [id, what, mode, text] of [
-      ['D-09.44', 'the saved message', 'share', TXT.checkHint],
-      ['D-09.45', '"Not saved." after the share sheet is closed', 'abort', TXT.notSaved],
-      ['D-09.46', 'the share failure', 'fail', TXT.shareFailed.slice(0, -1)],
+      ['D-09.50', 'the saved message', 'share', TXT.checkHint],
+      ['D-09.51', '"Not saved." after the share sheet is closed', 'abort', TXT.notSaved],
+      ['D-09.52', 'the share failure', 'fail', TXT.shareFailed.slice(0, -1)],
     ] as const) {
       test(`${id} ${what} is above the nav without scrolling`, async ({ page, context, baseURL }) => {
         await settings(page, context, baseURL, mode);
@@ -310,7 +310,7 @@ for (const screen of SCREENS) {
       });
     }
 
-    test('D-09.46 the "Couldn\'t make the file" message is above the nav without scrolling', async ({ page, context, baseURL }) => {
+    test('D-09.52 the "Couldn\'t make the file" message is above the nav without scrolling', async ({ page, context, baseURL }) => {
       await corruptExportStringify(page);
       await settings(page, context, baseURL, 'share');
       await tapFromTop(page, exportJsonButton(page));
@@ -320,7 +320,7 @@ for (const screen of SCREENS) {
   });
 }
 
-test('D-09.47 the view does not move when the panel is already in view, and is not scrolled while the file is being made (#111)', async ({ page, context, baseURL }) => {
+test('D-09.53 the view does not move when the panel is already in view, and is not scrolled while the file is being made (#111)', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await installShareStub(page, 'abort');
   await page.addInitScript(() => {
