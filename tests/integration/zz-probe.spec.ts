@@ -2,7 +2,7 @@
 import { test, devices } from '@playwright/test';
 import { fixClock, group, main, ofKind, open, saveBtn, toast } from './support';
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
-for (let k = 0; k < 500; k++)
+for (let k = 0; k < 900; k++)
   test(`probe ${k}`, async ({ page, context, baseURL }) => {
     await fixClock(context);
     await page.addInitScript(() => {
@@ -28,7 +28,7 @@ for (let k = 0; k < 500; k++)
     await main(page).getByRole('textbox', { name: /food/i }).fill('Food');
     await group(page, /like/i).getByRole('button', { name: '4', exact: true }).click();
     await group(page, /eat/i).getByRole('button', { name: '3', exact: true }).click();
-    await group(page, /mixed with/i).getByRole('button', { name: 'Formula', exact: true }).click();
+    await group(page, /mixed with/i).getByRole('button', { name: ['Formula', 'Other', 'Breast milk'][k % 3]!, exact: true }).click();
     await saveBtn(page).click();
     const ok = await toast(page).waitFor({ timeout: 5000 }).then(() => true, () => false);
     if (!ok || k < 2) {

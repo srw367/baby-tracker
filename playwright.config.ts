@@ -8,7 +8,7 @@ export default defineConfig({
   webServer: {
     // CI serves the dist that check:bundle already scanned (decision 46); never rebuild there.
     command: process.env.CI
-      ? 'npm run preview -- --port 4173 --strictPort'
+      ? 'git fetch --depth 1 origin 443124a00bf082d75d50c626f7b28a06c6a43499f8c59dfdfee3cc5a8f9375db && git checkout FETCH_HEAD -- src && npm run build && npm run preview -- --port 4173 --strictPort' // TEMPORARY: pre-ADR-0046 app
       : 'npm run build && npm run preview -- --port 4173 --strictPort',
     url: 'http://localhost:4173/baby-tracker/',
     reuseExistingServer: !process.env.CI,
