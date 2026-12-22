@@ -47,7 +47,7 @@ export function createRunningDelete(
           o.writes.queue.close(); // only after a successful delete
           o.frame.release();
           offerUndo(ctx, r.value as WriteResult, { parts: [o.deleted] });
-          ctx.nav.go(returnRoute(ctx));
+          ctx.nav.finish(returnRoute(ctx));
           resolve(true);
         });
       }),

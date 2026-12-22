@@ -30,7 +30,7 @@ export interface AppContext {
   backup: BackupRepository;
   live: { watch<T>(q: () => Promise<T>, onValue: (v: T) => void, onError: (e: unknown) => void): () => void };
   /** `previous()` is the route shown before this one (null at the start); edit screens return there (#11). */
-  nav: { go(r: Route): void; back(): void; current(): Route; previous(): Route | null };
+  nav: { go(r: Route): void; /** Leave a finished form (Save, Delete): Back never reopens it (#99). */ finish(r: Route): void; back(): void; current(): Route; previous(): Route | null };
   ticker: { onTick(cb: (now: UtcMs) => void): () => void };
   toast: { show(t: ToastInput): void };
   /** Decision 100: asks the put-down rating once more for a night sleep that was just stopped without one. */

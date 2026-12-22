@@ -67,7 +67,7 @@ export const logDiaper: Screen = (root, ctx) => {
           parts: [`${DIAPER_TOAST[type]} diaper logged · ${formatClock(entry.start, ctx.zone())}${note}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'diaper', id: entry.id }) },
         });
-        ctx.nav.go({ name: 'home' });
+        ctx.nav.finish({ name: 'home' });
       } catch (e) {
         if (e instanceof ValidationError) {
           const rest = fields.showIssues(e.issues);

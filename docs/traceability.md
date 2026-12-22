@@ -2615,8 +2615,21 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.15 while a timer runs the timers section is the first section on Home, before the strip | passing (guard: holds on the current build) |
 
 N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/integration/layout.spec.ts`, inside the `N-01.19 N-01.6 fit at 390 x 844` and `N-01.19 N-01.7 fit at 375 x 667` describes); there is no separate N-01.19 test name.
-| N-01 | 1 | `tests/integration/no-app-header.spec.ts` | N-01.22 no app title line: "Baby Tracker" header is not shown on Home, Timeline, Settings or a log form | passing |
 
+| Req | Phase | Test file | Test | Status |
+| --- | --- | --- | --- | --- |
+| N-01 | 1 | `tests/integration/no-app-header.spec.ts` | N-01.22 no app title line: "Baby Tracker" header is not shown on Home, Timeline, Settings or a log form | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.25 Timeline > edit > Save > Back does not reopen the edit form | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.26 Timeline > edit > Delete > Back does not reopen the deleted entry's form | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.27 Timeline > edit > Save with no change (No changes toast) > Back does not reopen the edit form | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.28 Timeline > edit > Back without saving returns to the Timeline; a dirty form asks first (guard unchanged) | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.29 Running sleep > Stop and save > Back does not reopen the running screen | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.30 Catch up > Save all > Back does not reopen Catch up | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.31 the form's own Back button leaves the form; system Back does not reopen it | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.32 a nav tap right after Save lands on the tapped screen | passing |
+| F-07 | 1 | `tests/integration/back-after-save.spec.ts` | F-07.33 a dirty Feed chooser + "Bottle…" asks "Discard this entry?"; Cancel keeps the typed comment; Discard opens the Bottle form | passing |
+| N-03 | 1 | `tests/integration/back-after-save.spec.ts` | N-03.5 Home > Diaper > Wet saves and returns Home; Back does not reopen the diaper form | passing |
+| N-03 | 1 | `tests/integration/back-after-save.spec.ts` | N-03.6 Home > Feed > Bottle... > Save returns Home; Back skips both forms (new-entry form other than diaper) | passing |
 | D-09, P-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.42 saveFile names the share error (NotAllowedError, InvalidStateError, DataError, TypeError); canShare false is cannot-share-file-type; odd or long names and non-objects become unknown; no message in the result | passing (#85) |
 | D-09, P-09 | 1 | `tests/unit/ui/share-failed-text.test.ts` | D-09.42 the share failure line names the whitelisted error, otherwise unknown | passing (#85) |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.42 share rejecting with NotAllowedError: the panel names the error and stays ready | passing (#85) |

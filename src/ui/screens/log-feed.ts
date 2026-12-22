@@ -177,7 +177,7 @@ export const logFeed: Screen = (root, ctx) => {
           parts: [`Bottle logged · ${formatClock(entry.start, ctx.zone())}${note}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }) },
         });
-        ctx.nav.go({ name: 'home' });
+        ctx.nav.finish({ name: 'home' });
       } catch (e) {
         if (e instanceof ValidationError) {
           const rest = fields.showIssues(e.issues);
@@ -211,8 +211,8 @@ export const logFeed: Screen = (root, ctx) => {
       const last = lastBottle;
       const repeatBtn = last ? add(repeatBottleLabel(last), 'btn btn-primary btn-action', () => void repeat(last)) : undefined;
       formPair.replaceChildren(
-        add('Bottle…', 'btn', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'bottle' })),
-        add('Past feed…', 'btn', () => ctx.nav.go({ name: 'log', kind: 'feed', variant: 'past' })),
+        add('Bottle…', 'btn', () => (fields.isDirty() ? ctx.nav.go : ctx.nav.finish)({ name: 'log', kind: 'feed', variant: 'bottle' })),
+        add('Past feed…', 'btn', () => (fields.isDirty() ? ctx.nav.go : ctx.nav.finish)({ name: 'log', kind: 'feed', variant: 'past' })),
       );
       actions.replaceChildren(sidePair, ...(repeatBtn ? [repeatBtn] : []), formPair);
     };

@@ -442,7 +442,7 @@ export const catchUp: Screen = (root, ctx) => {
       const text = o.count === 1 ? '1 entry logged' : `${o.count} entries logged`;
       if (o.kind === 'saved') offerUndo(ctx, o.result, { parts: [text] });
       else ctx.toast.show({ parts: [text] });
-      ctx.nav.go({ name: 'timeline', day: o.day });
+      ctx.nav.finish({ name: 'timeline', day: o.day });
     };
     const handle = (o: Outcome): void => {
       switch (o.kind) {
@@ -475,11 +475,11 @@ export const catchUp: Screen = (root, ctx) => {
           const back = h('button', { type: 'button', class: 'btn' }, 'Back');
           open.addEventListener('click', () => {
             frame.release();
-            ctx.nav.go({ name: 'timeline', day: o.day });
+            ctx.nav.finish({ name: 'timeline', day: o.day });
           });
           back.addEventListener('click', () => {
             frame.release();
-            ctx.nav.go({ name: 'home' });
+            ctx.nav.finish({ name: 'home' });
           });
           unknownBox.replaceChildren(h('div', { class: 'row-actions' }, open, back));
           unknownBox.hidden = false;

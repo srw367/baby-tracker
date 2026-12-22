@@ -40,6 +40,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
       go: (r) => {
         location.hash = formatRoute(r);
       },
+      finish: (r) => replaceWith(formatRoute(r)),
       back: () => history.back(),
       current: () => current,
       previous: () => previous,
@@ -90,9 +91,8 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     }
     const target = location.hash;
     if ((current.name === 'log' || current.name === 'catch-up') && target !== shownHash) {
-      const proceed = () => {
-        location.hash = target || '#/';
-      };
+      // Discard replaces the form's entry too, so Back never reopens it (#99).
+      const proceed = () => replaceWith(target || '#/');
       if (!ctx.forms.guardLeave(proceed)) {
         restoring = true;
         location.hash = shownHash;
@@ -102,6 +102,13 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     shownHash = target;
     mount();
   };
+  // A finished form leaves by replacing its history entry (#99, ADR 0046): synchronous, no guard, no history.go.
+  // replaceState fires no hashchange, so run the screen change by hand.
+  function replaceWith(hash: string): void {
+    history.replaceState(history.state, '', hash);
+    shownHash = location.hash;
+    mount();
+  }
   window.addEventListener('hashchange', onHashChange);
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 

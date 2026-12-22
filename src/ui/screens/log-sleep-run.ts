@@ -416,7 +416,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         });
         // Decision 100: the stop is saved; a night with no rating is asked once more.
         if (done.kind === 'sleep' && askRatingAtStop({ type: done.details.type, rating: toRating(done.details.rating) })) ctx.askRating(id, stopped.undo);
-        ctx.nav.go({ name: 'home' });
+        ctx.nav.finish({ name: 'home' });
       });
     });
 
