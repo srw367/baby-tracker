@@ -1,0 +1,70 @@
+// Time text of the medicine and temperature form (issue #116, design medicine-and-temperature.md 5.1).
+// Synthetic entries only. The home zone is Eastern unless a test says otherwise.
+import { describe, expect, test } from 'vitest';
+import type { Entry } from '../../../src/domain/types';
+import { careAgedTimeText, careDayTitle, careRowTimeText } from '../../../src/ui/view/care-time-vm';
+
+const NY = 'America/New_York';
+const LA = 'America/Los_Angeles';
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+const at = (iso: string, startZone: string = NY) =>
+  ({ start: Date.parse(iso), startZone, end: null, endZone: null, running: 0 }) as Entry;
+
+describe('F-21 / D-11 last recorded time on the care form', () => {
+  test('F-21.1 same zone: home time and age, no second time', () => {
+    const e = at('2027-01-16T03:00:00Z');
+    expect(careAgedTimeText(e, NY, e.start + 65 * MIN)).toBe('Jan 15, 10:00 PM · 1 h 5 min ago');
+  });
+
+  test('D-11.15 a Pacific dose read in Eastern shows Eastern time and its labelled Pacific time', () => {
+    const e = at('2027-01-15T23:00:00Z', LA); // 3:00 PM PST
+    expect(careAgedTimeText(e, NY, Date.parse('2027-01-16T00:00:00Z'))).toBe('Jan 15, 6:00 PM (3:00 PM PST) · 1 h 0 min ago');
+  });
+
+  test('D-11.16 across midnight: the date is the home date', () => {
+    const e = at('2027-01-15T07:30:00Z', LA); // 11:30 PM PST on the 14th
+    expect(careAgedTimeText(e, NY, e.start + 30 * MIN)).toBe('Jan 15, 2:30 AM (11:30 PM PST) · 30 min ago');
+  });
+
+  test('D-11.17 spring forward: the age is elapsed time, not the difference of the clock faces', () => {
+    const e = at('2027-03-14T06:30:00Z'); // 1:30 AM EST; one hour later the clock says 3:30 AM EDT
+    expect(careAgedTimeText(e, NY, e.start + HOUR)).toBe('Mar 14, 1:30 AM · 1 h 0 min ago');
+  });
+
+  test('D-11.18 fall back: a clock time that occurs twice carries its zone, as on the Timeline', () => {
+    const first = at('2027-11-07T05:30:00Z');
+    expect(careAgedTimeText(first, NY, first.start + HOUR)).toBe('Nov 7, 1:30 AM EDT · 1 h 0 min ago');
+    const second = at('2027-11-07T06:30:00Z');
+    expect(careAgedTimeText(second, NY, second.start)).toBe('Nov 7, 1:30 AM EST · 0 min ago');
+  });
+
+  test('F-21.2 a dose from last year shows its year', () => {
+    const e = at('2026-01-05T20:00:00Z');
+    expect(careAgedTimeText(e, NY, Date.parse('2027-01-05T20:00:00Z'))).toBe('Jan 5, 2026, 3:00 PM · 8760 h 0 min ago');
+  });
+
+  test('F-21.3 the year is judged in the home zone, just after New Year', () => {
+    const e = at('2027-01-01T04:00:00Z'); // 11:00 PM on 31 Dec 2026 in New York, already 2027 in UTC
+    expect(careAgedTimeText(e, NY, e.start + 2 * HOUR)).toBe('Dec 31, 2026, 11:00 PM · 2 h 0 min ago');
+    expect(careAgedTimeText(e, NY, e.start + 30 * MIN)).toBe('Dec 31, 11:00 PM · 30 min ago');
+  });
+
+  test('F-21.4 just now', () => {
+    const e = at('2027-01-16T03:00:00Z');
+    expect(careAgedTimeText(e, NY, e.start + 30_000)).toBe('Jan 15, 10:00 PM · 0 min ago');
+  });
+
+  test('D-11.19 a picker row shows the home clock and the labelled local time', () => {
+    expect(careRowTimeText(at('2027-01-15T23:00:00Z', LA), NY)).toBe('6:00 PM (3:00 PM PST)');
+    expect(careRowTimeText(at('2027-01-15T23:00:00Z'), NY)).toBe('6:00 PM');
+  });
+
+  test('F-21.5 the picker day title names the year when it is not the current one', () => {
+    expect(careDayTitle('2027-01-15', '2027-01-15')).toBe('Today');
+    expect(careDayTitle('2026-12-31', '2027-01-01')).toBe('Yesterday');
+    expect(careDayTitle('2027-01-04', '2027-01-15')).toBe('Mon, Jan 4');
+    expect(careDayTitle('2026-01-05', '2027-01-15')).toBe('Mon, Jan 5, 2026');
+  });
+});

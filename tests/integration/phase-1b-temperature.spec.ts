@@ -442,3 +442,15 @@ test('F-21 D-05 N-09 deleting and undoing a temperature changes link resolution 
   await expect(main(page).getByText(/98\.5\s*°F/).first()).toBeVisible();
   expect(await entryOf(page, id)).toEqual(original);
 });
+
+// #116: the times on the form are home-zone time, with the labelled local time and the age.
+test('D-11.22 F-21.8 a Pacific reading read in Eastern shows both times and an age that moves on', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, {}, { start: T - 4 * HOUR, startZone: 'America/Los_Angeles' })));
+  await temperatureForm(page);
+  const source = main(page).getByText(/^Last recorded/);
+  await expect(source).toHaveText('Last recorded reading and method · Jan 15, 6:00 PM (3:00 PM PST) · 4 h 0 min ago · 37.0625 °C');
+  await setNow(context, T + HOUR);
+  await expect(source).toHaveText('Last recorded reading and method · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · 37.0625 °C');
+});

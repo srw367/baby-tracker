@@ -315,3 +315,32 @@ test('F-21 P-10 a stale copied dose refreshes to the earlier same-product pair a
   await expect.poll(async () => (await ofKind(page, 'medicine')).find((row) => row.start === T + 30 * MIN)?.details)
     .toMatchObject({ medicineName: PRODUCT_LABEL, dose: { value: 1.375, unit: 'ml' } });
 });
+
+// #116: the times on the form are home-zone time, with the labelled local time and the age.
+const LA = 'America/Los_Angeles';
+
+test('D-11.20 F-21.6 a Pacific dose read in Eastern shows both times and an age that moves on', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'sharedSettings', stored(product()));
+  await putRaw(page, 'entries', stored(medicine(711, {}, { start: T - 4 * HOUR, startZone: LA, doseHistoryConfirmed: 1 })));
+  await openMedicine(page);
+  await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 6:00 PM (3:00 PM PST) · 4 h 0 min ago');
+  await setNow(context, T + HOUR);
+  await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago');
+  await expectNoAdvice(page);
+});
+
+test('D-11.21 F-21.7 the linked reading and the picker row show the labelled local time', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, {}, { start: T - 4 * HOUR, startZone: LA })));
+  await openMedicine(page);
+  await btn(page, 'Link a temperature').click();
+  const row = main(page).locator('.temperature-picker-reading');
+  await expect(row.locator('span')).toHaveText('6:00 PM (3:00 PM PST) · ear');
+  await row.click();
+  await expect(main(page).getByText(/^Linked:/)).toHaveText('Linked: 98.71 °F · Jan 15, 6:00 PM (3:00 PM PST) · 4 h 0 min ago · ear');
+  await setNow(context, T + HOUR);
+  await expect(main(page).getByText(/^Linked:/)).toHaveText('Linked: 98.71 °F · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · ear');
+});

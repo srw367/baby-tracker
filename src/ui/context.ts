@@ -33,6 +33,8 @@ export interface AppContext {
   nav: { go(r: Route): void; /** Leave a finished form (Save, Delete): Back never reopens it (#99). */ finish(r: Route): void; back(): void; current(): Route; previous(): Route | null };
   ticker: { onTick(cb: (now: UtcMs) => void): () => void };
   toast: { show(t: ToastInput): void };
+  /** How many slow writes have failed. Each one already got the "was not saved" toast, so a screen says no more (#75, #116). */
+  slowFailures(): number;
   /** Decision 100: asks the put-down rating once more for a night sleep that was just stopped without one. */
   askRating(id: Uuid, joinUndo?: UndoToken): void;
   forms: FormGuard;

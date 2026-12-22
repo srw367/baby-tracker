@@ -2686,3 +2686,19 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.17 %s: left %s within 5 s, the dialog appears on Timeline; after release the logged toast shows, the parent stays there and one entry is stored | passing (local WebKit) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.18 %s: left within 5 s and the write fails on release: the "not saved" toast shows and nothing is stored | passing (local WebKit) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.18 %s: the write fails on release with the form still open: it keeps its values and shows its own error, the toast shows, and a retry stores exactly one | passing (local WebKit) |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.1 same zone: home time and age, no second time | passing |
+| D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.15 a Pacific dose read in Eastern shows Eastern time and its labelled Pacific time | passing |
+| D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.16 across midnight: the date is the home date | passing |
+| D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.17 spring forward: the age is elapsed time, not the difference of the clock faces | passing |
+| D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.18 fall back: a clock time that occurs twice carries its zone, as on the Timeline | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.2 a dose from last year shows its year | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.3 the year is judged in the home zone, just after New Year | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.4 just now | passing |
+| D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.19 a picker row shows the home clock and the labelled local time | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.5 the picker day title names the year when it is not the current one | passing |
+| D-11 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | D-11.20 F-21.6 a Pacific dose read in Eastern shows both times and an age that moves on | passing |
+| D-11 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | D-11.21 F-21.7 the linked reading and the picker row show the labelled local time | passing |
+| D-11 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | D-11.22 F-21.8 a Pacific reading read in Eastern shows both times and an age that moves on | passing |
+| D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.19 %s: left, then the write fails inside 5 s: one message says the entry was not saved | passing |
+| D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.20 %s: left, then the write fails after 5 s: exactly one message | passing |
+| D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.21 medicine edit: left, then the write fails: the message says the changes were not saved | passing |

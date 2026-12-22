@@ -20,7 +20,7 @@ import { clearTempDefault } from './temp-default';
 
 const SCREENS: Record<Route['name'], Screen> = { home, timeline, log, settings, import: importScreen, 'catch-up': catchUp };
 
-export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>, writes: PendingWrites): { ready: Promise<void>; destroy(): void } {
+export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating' | 'slowFailures'>, writes: PendingWrites): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
   const toast = createToast();
   const saveWait = createSaveWait(writes, toast);
@@ -39,6 +39,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   const full: AppContext = {
     ...ctx,
     toast,
+    slowFailures: saveWait.failures,
     askRating: (id, join) => rateAsk.ask(id, join),
     nav: {
       go: (r) => {
