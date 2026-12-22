@@ -102,24 +102,34 @@ task list; this file is the running status and the usage budget.
 | 2026-12-21 ~20:30 UTC | 12% | 15% | — | #68 tests written; build started |
 | 2026-12-21 ~20:45 UTC | 15% | 16% | — | #68 building; PO away |
 | 2026-12-21 ~23:10 UTC | — | — | — | #68 merged (PR #100) |
+| 2026-12-21 ~23:20 UTC | 21% | 17% | — | #99, #103, #104 started |
+| 2026-12-22 ~16:45 UTC | 6% | 20% | — | #103, #104 merged; #99 rework |
+| 2026-12-22 ~17:05 UTC | 10% | 20% | — | #107 deployed; #85 diagnostic and #99 rework running |
+| 2026-12-22 ~17:35 UTC | 20% | 22% | — | #109 merged; #99 waiting on CI |
+| 2026-12-22 ~18:00 UTC | 26% | 23% | — | #99 merged; CLI session ends |
+| 2026-12-22 ~20:57 UTC | 30% (resets 21:10) | 24% | 36% | Desktop session resumes; #101 and #75 design started |
 
 ## Status
 
-| Issue | State |
+As of 2026-12-22. GitHub Issues are the task list; this is the summary.
+
+| Item | State |
 | --- | --- |
-| #1, #2, #3, #4, #15, #16, #18, #19, #20 | Done: merged in PR #17 on 2026-12-09, issues closed |
-| #5–#8, #34, #35 | Done and merged (#25, #28, #31, #37, #41) |
-| #38 version guard | Done: merged (#43), issue closed. Before #33 merges, confirm the phone runs a build with the guard |
-| #40 running-screen edges | Done: merged (#45), issue closed. Sev 3 follow-up #44 |
-| #12 export/import | Reviews done, fixes 0b88a75; PR and merge (ADR 0027 Accepted). Sev 3 follow-up #46 |
-| #21 Trusted Types, #42 additive schema | Moved to Phase 2 (decision 153) |
-| #44 | Opened as a follow-up (#40 Sev 3 items: failed location write closes the "+ New" row; settleHeld not cleared) |
-| Remaining Phase 1 order | #33, #9, #10+#23, #11, #13, #14 |
+| Phase 1 features | Built, merged and deployed |
+| Phase 1b (medicine, temperature) | Built and merged; gate review still to do, including the deferred code security review of #78 |
+| #101 flaky browser tests | In progress |
+| #75 app won't open while another tab holds the database (Android) | Design in progress |
+| #85 share sheet fails (Android) | Diagnostic shipped; waiting on the Android retry |
+| #98 solids chips follow-ups | Next |
+| #108 bottom nav once not fixed | Watching; not reproduced |
+| #77 iPhone device checks | Waiting on the PO |
+| #21, #42, #44, #46, #52, #76 | Phase 2 |
+| #50, #55, #57 | Phase 3 |
 
 ## Blocked / needs the product owner
 
-- The PO is away again (from ~20:45 UTC, 2026-12-09) and asked the PM to continue, decide, and log. New PM decisions are marked **[PO review]**; anything that needs the PO is listed under "Needs the PO on return" below.
-- PR #17 merged; the app deploys from `main` to https://srw367.github.io/baby-tracker/.
+- #85: retry JSON and CSV export on the Android phone and report the code shown in brackets.
+- #77: the remaining iPhone device checks.
 
 ## Questions for the PO on return
 
