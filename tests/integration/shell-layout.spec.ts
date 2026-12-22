@@ -13,6 +13,7 @@ import {
   expectBefore,
   fixClock,
   goTo,
+  goToReady,
   main,
   ofKind,
   open,
@@ -116,7 +117,7 @@ async function openScreen(page: Page, context: Parameters<typeof fixClock>[0], b
   await fixClock(context);
   await open(page, baseURL);
   if (s.prepare) await s.prepare(page);
-  await goTo(page, s.hash);
+  if (s.hash !== '#/') await goToReady(page, s.hash); // painted, not just the nav and <main> of the screen before it
   await expect(nav(page)).toBeVisible(); // N-01.15 first, so the screen has mounted and the nav is up
   await expect(main(page)).toBeVisible();
   if (s.hash === '#/timeline') await expect(main(page).locator('li')).toHaveCount(25); // the rows have painted before any measuring

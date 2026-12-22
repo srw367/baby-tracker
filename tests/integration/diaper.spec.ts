@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { setTime } from './support';
+import { expectNewToast, open, setTime } from './support';
 
 // #6 diaper and the shared entry form (F-03, F-06, F-08, F-16, F-19, N-01, N-03) plus the #24 follow-ups.
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -26,10 +26,6 @@ const MIN = 60_000;
 const STATUS = /default for new entries until cleared/;
 const STORE_DB = 'baby-tracker';
 
-async function open(page: Page, baseURL: string | undefined, hash = '') {
-  await page.goto((baseURL ?? '/') + hash);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-}
 
 /** Fixed clock: Date.now() is T for the whole test, so stored times are exact. */
 async function fixClock(page: Page) {
@@ -99,9 +95,8 @@ test('F-03.4 / N-03 Home > Diaper > Wet / Dirty / Both: two taps each; type, Hom
     await expect(page.getByRole('button', { name: 'Diaper' })).toBeVisible();
     const before = await page.evaluate(() => Date.now());
     await page.getByRole('button', { name: 'Diaper' }).click(); // tap 1
-    await type(page, t).click(); // tap 2
+    await expectNewToast(page, () => type(page, t).click(), /logged/); // tap 2
     taps.push(t);
-    await expect(toast(page)).toContainText(/logged/);
     const after = await page.evaluate(() => Date.now());
     const stored = [...(await entries(page))].sort((a, b) => a.start - b.start).at(-1)!; // newest by start
     expect(stored.kind).toBe('diaper');
@@ -232,8 +227,7 @@ test('F-16.15 "+ New" "Park" creates a place on save; next time "park" selects t
   await page.getByRole('button', { name: 'Use' }).click();
   await expect(chip(page, /^Park$/)).toHaveAttribute('aria-pressed', 'true');
   await expect(chip(page, /\(new\)/)).toHaveCount(0);
-  await type(page, 'Dirty').click();
-  await expect(toast(page)).toContainText(/logged/);
+  await expectNewToast(page, () => type(page, 'Dirty').click(), /logged/);
   expect(await getAll(page, 'places')).toHaveLength(2);
   expect((await entries(page)).at(-1)!.location).toEqual({ placeId: park.id, name: 'Park' });
 });
@@ -310,8 +304,7 @@ test('F-19.12 "until I clear it" + Wet saves at that place, shows the banner on 
   await expect(page.locator('#app > *:not(main)').locator('bdi', { hasText: 'Daycare' })).toBeVisible();
   await page.getByRole('button', { name: 'Diaper' }).click();
   await expect(chip(page, 'Daycare')).toHaveAttribute('aria-pressed', 'true');
-  await type(page, 'Dirty').click();
-  await expect(toast(page)).toContainText(/logged/);
+  await expectNewToast(page, () => type(page, 'Dirty').click(), /logged/);
   expect((await entries(page)).at(-1)!.location.name).toBe('Daycare');
 });
 

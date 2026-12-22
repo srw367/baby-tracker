@@ -2,15 +2,17 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests/integration',
-  testMatch: 'zz-probe.spec.ts', // TEMPORARY (#101 diagnostic)
+  // Playwright's default is half the cores (12 on a dev PC), each a whole WebKit: under load, page.goto timeouts were seen (#101). CI keeps its default (2).
+  workers: process.env.CI ? undefined : 3,
   use: { baseURL: 'http://localhost:4173/baby-tracker/' },
   projects: [{ name: 'webkit-iphone-13', use: { ...devices['iPhone 13'] } }],
   webServer: {
     // CI serves the dist that check:bundle already scanned (decision 46); never rebuild there.
     command: process.env.CI
-      ? 'git fetch --depth 1 origin 443124a00bf082d75d50c626f7b28a06c6a43499f8c59dfdfee3cc5a8f9375db && git checkout FETCH_HEAD -- src && npm run build && npm run preview -- --port 4173 --strictPort' // TEMPORARY: pre-ADR-0046 app
+      ? 'npm run preview -- --port 4173 --strictPort'
       : 'npm run build && npm run preview -- --port 4173 --strictPort',
     url: 'http://localhost:4173/baby-tracker/',
-    reuseExistingServer: !process.env.CI,
+    // Never reuse: another run's server serves an older build and dies with that run, so every later page.goto fails or hangs (#101).
+    reuseExistingServer: false,
   },
 });

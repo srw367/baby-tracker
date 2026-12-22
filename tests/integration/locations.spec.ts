@@ -1,4 +1,5 @@
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
+import { open } from './support';
 
 // #5 locations (F-16, F-19). WebKit, iPhone profile, against `vite preview` of the production build.
 // Synthetic data only. Entry-form parts (chips on the diaper chooser, "until I clear it") come with #6-#8.
@@ -15,10 +16,6 @@ test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
 const STATUS = /default for new entries until cleared/;
 
-async function open(page: Page, baseURL: string | undefined, hash = '') {
-  await page.goto((baseURL ?? '/') + hash);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-}
 
 async function readStored(page: Page, store: 'places' | 'sharedSettings', key: string): Promise<unknown> {
   return page.evaluate(
