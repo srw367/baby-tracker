@@ -143,11 +143,7 @@ export const logSolids: Screen = (root, ctx, route) => {
       );
       chipsEl.hidden = foods.length === 0;
       paintChips();
-      trimChips(); // new buttons: nothing to hold back
-      if (!awaitingFonts && document.fonts?.status === 'loading') {
-        awaitingFonts = true;
-        void document.fonts.ready.then(retrim); // a font swap reflows the chips without changing the width
-      }
+      trimChips();
     };
     // F-18.35: show at most 2 rows; hide chips below the 2nd row (the oldest, as the list is newest first).
     const trimChips = () => {
@@ -160,56 +156,21 @@ export const logSolids: Screen = (root, ctx, route) => {
         if (tops.length > 2) b.hidden = true;
       }
     };
-    // A later re-trim hides chips and moves the fields below them, so it waits while a finger or mouse is down (#113).
-    let awaitingFonts = false;
-    let trimWaiting = false;
-    let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-    const pointers = new Set<number>();
-    const retrim = () => {
-      trimWaiting = pointers.size > 0 || releaseTimer !== undefined;
-      if (!trimWaiting && !disposed) trimChips();
-    };
-    const release = () => {
-      clearTimeout(releaseTimer);
-      releaseTimer = undefined;
-      if (trimWaiting) retrim();
-    };
-    const releaseIn = (ms: number) => {
-      clearTimeout(releaseTimer);
-      releaseTimer = setTimeout(release, ms);
-    };
-    const press: [string, (e: Event) => void][] = [
-      ['pointerdown', (e) => {
-        if ((e as PointerEvent).isPrimary) pointers.clear(); // anything still listed had its release lost
-        pointers.add((e as PointerEvent).pointerId);
-      }],
-      ['pointerup', (e) => {
-        if (pointers.delete((e as PointerEvent).pointerId)) releaseIn(400); // a drag or long press sends no click
-      }],
-      ['pointercancel', (e) => {
-        if (pointers.delete((e as PointerEvent).pointerId)) release();
-      }],
-      ['click', () => {
-        if (releaseTimer !== undefined) releaseIn(0); // after the click's own handlers
-      }],
-    ];
-    for (const [type, fn] of press) window.addEventListener(type, fn, { capture: true, passive: true });
     let chipsWidth = -1;
     const chipsObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       const w = chipsEl.clientWidth; // width only, so hiding chips (a height change) does not re-trigger
       if (w === chipsWidth) return;
       chipsWidth = w;
-      retrim();
+      trimChips();
     });
     chipsObserver?.observe(chipsEl);
-    window.addEventListener('resize', retrim);
-    window.addEventListener('orientationchange', retrim);
+    const onWinResize = () => trimChips();
+    window.addEventListener('resize', onWinResize);
+    window.addEventListener('orientationchange', onWinResize);
     const stopChipTrim = () => {
       chipsObserver?.disconnect();
-      window.removeEventListener('resize', retrim);
-      window.removeEventListener('orientationchange', retrim);
-      for (const [type, fn] of press) window.removeEventListener(type, fn, { capture: true });
-      clearTimeout(releaseTimer);
+      window.removeEventListener('resize', onWinResize);
+      window.removeEventListener('orientationchange', onWinResize);
     };
     foodInput.addEventListener('input', () => {
       s = { ...s, food: foodInput.value };

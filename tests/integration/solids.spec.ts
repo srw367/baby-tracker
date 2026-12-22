@@ -1,5 +1,5 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
-import { test, expect, devices, type Locator, type Page } from '@playwright/test';
+import { test, expect, devices, type Page } from '@playwright/test';
 import {
   CHIP_15, COULDNT_LOAD, HOUR, MIN, NY, T, allEntries, backBtn, boxOf, btn, darkScan, entryOf, expectNewToast, fixClock, getAll, goTo, group, main, ofKind,
   open, openComment, putRaw, saveBtn, seedDiaper, toast, type Stored,
@@ -275,56 +275,10 @@ test('F-18.35 the chip rows are re-measured on resize: a narrower viewport shows
   expect(wide.texts).toEqual(MEDIUM_FOODS.slice(0, wide.texts.length));
 });
 
-// #98: the trim after a font swap, a re-render, a rotation; pressed state and tap-to-fill around hidden chips.
-/** Widens every chip to a full row without changing the container width (as a font swap would reflow them). */
+// #98: the trim after a re-render or a rotation; pressed state and tap-to-fill around hidden chips.
+/** Widens every chip to a full row without changing the container width (a reflow the ResizeObserver cannot see). */
 const widenChips = (page: Page) =>
   group(page, /recent foods/i).evaluate((g) => g.querySelectorAll('button').forEach((b) => ((b as HTMLElement).style.minWidth = '100%')));
-/** A stand-in for document.fonts that stays "loading" until finishFonts. */
-const holdFonts = (page: Page) =>
-  page.addInitScript(() => {
-    const fonts = { status: 'loading', ready: Promise.resolve() as Promise<unknown> };
-    fonts.ready = new Promise<void>((resolve) => {
-      (window as unknown as { finishFonts: () => void }).finishFonts = () => {
-        fonts.status = 'loaded';
-        resolve();
-      };
-    });
-    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
-  });
-const finishFonts = (page: Page) =>
-  page.evaluate(async () => {
-    (window as unknown as { finishFonts: () => void }).finishFonts();
-    await document.fonts.ready;
-  });
-const pointer = (target: Locator, type: string) => target.dispatchEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' });
-
-test('F-18.35 the chips are trimmed again when fonts that were still loading are ready', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await holdFonts(page);
-  await seedLongFoods(page, baseURL, MEDIUM_FOODS);
-  await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(2);
-  await widenChips(page);
-  await finishFonts(page);
-  expect(await chipRows(page)).toEqual({ texts: MEDIUM_FOODS.slice(0, 2), rows: 2 });
-});
-
-test('F-18.35 N-01 a font re-trim waits while a finger is down on a chip, and the tap still fills the food', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await holdFonts(page);
-  await seedLongFoods(page, baseURL, MEDIUM_FOODS);
-  await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(2);
-  const before = await chipRows(page);
-  const target = chips(page).nth(1);
-  await pointer(target, 'pointerdown');
-  await widenChips(page);
-  await finishFonts(page);
-  expect((await chipRows(page)).texts, 'no chip hidden under the finger').toEqual(before.texts);
-  await pointer(target, 'pointerup');
-  await target.dispatchEvent('click');
-  await expect(foodBox(page)).toHaveValue(MEDIUM_FOODS[1]!);
-  await expect.poll(async () => (await chipRows(page)).texts).toEqual(MEDIUM_FOODS.slice(0, 2));
-});
-
 test('F-18.35 a food logged elsewhere while the form is open appears as the first chip, still within 2 rows', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await seedLongFoods(page, baseURL);

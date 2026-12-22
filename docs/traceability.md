@@ -1916,8 +1916,6 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.33 the edit route of a deleted entry says "This entry was deleted."; of a diaper id, "This entry can\'t be edited on this screen." | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 recent-food chips stop at 2 rows: long food names that would wrap to a 3rd row are not shown, newest kept | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 the chip rows are re-measured on resize: a narrower viewport shows fewer chips, a wider one more, never more than 8 or 2 rows | passing |
-| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 the chips are trimmed again when fonts that were still loading are ready | passing |
-| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 N-01 a font re-trim waits while a finger is down on a chip, and the tap still fills the food | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 a food logged elsewhere while the form is open appears as the first chip, still within 2 rows | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 after a trim a tap fills the food and presses only that chip; a typed hidden food is pressed once its chip shows | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.35 the chips are trimmed again on an orientation change | passing |
