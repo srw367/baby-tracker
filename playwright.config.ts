@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests/integration',
+  testMatch: 'zz-probe.spec.ts', // TEMPORARY (#101 diagnostic)
   use: { baseURL: 'http://localhost:4173/baby-tracker/' },
   projects: [{ name: 'webkit-iphone-13', use: { ...devices['iPhone 13'] } }],
   webServer: {
