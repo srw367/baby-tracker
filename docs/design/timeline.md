@@ -475,7 +475,7 @@ F-11.41 to F-11.48 (#68: newest first, opens at top, stacked rows) are in
 
 ### F-07 edit and delete (continues F-07.13)
 
-A finished form replaces its history entry (#99): Save and Delete on an edit form, and Save on a new-entry log form, leave by replacing the form's history entry, so Back never reopens a form that is already finished. Cases F-07.25 to F-07.28 and N-03.5 in `tests/integration/back-after-save.spec.ts`.
+A finished form replaces its history entry (#99, ADR 0046): Save, Delete, Running Stop and save, Catch-up save, the form's own Back button, Discard in the leave guard and the Feed/Sleep chooser buttons leave by replacing the form's entry (never history.go), so Back never reopens a finished form. Accepted cost: Timeline > edit > Save > Back shows the Timeline again. Cases F-07.25 to F-07.32, N-03.5 and N-03.6 in `tests/integration/back-after-save.spec.ts`.
 
 | ID | Case |
 | --- | --- |

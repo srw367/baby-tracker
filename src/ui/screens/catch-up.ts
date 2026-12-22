@@ -475,11 +475,11 @@ export const catchUp: Screen = (root, ctx) => {
           const back = h('button', { type: 'button', class: 'btn' }, 'Back');
           open.addEventListener('click', () => {
             frame.release();
-            ctx.nav.go({ name: 'timeline', day: o.day });
+            ctx.nav.finish({ name: 'timeline', day: o.day });
           });
           back.addEventListener('click', () => {
             frame.release();
-            ctx.nav.go({ name: 'home' });
+            ctx.nav.finish({ name: 'home' });
           });
           unknownBox.replaceChildren(h('div', { class: 'row-actions' }, open, back));
           unknownBox.hidden = false;

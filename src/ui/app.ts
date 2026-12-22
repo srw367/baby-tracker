@@ -31,13 +31,6 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   let unmount: (() => void) | undefined;
   let shownHash = location.hash;
   let restoring = false;
-  let finishing = false;
-  // Our own model of the history stack (#99): history.state carries the entry's index; stack maps index -> hash.
-  const stack = new Map<number, string>();
-  let index = typeof (history.state as { bt?: unknown } | null)?.bt === 'number' ? (history.state as { bt: number }).bt : 0;
-  history.replaceState({ bt: index }, '');
-  stack.set(index, location.hash || '#/');
-
   const full: AppContext = {
     ...ctx,
     toast,
@@ -46,22 +39,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
       go: (r) => {
         location.hash = formatRoute(r);
       },
-      finish: (r) => {
-        const target = formatRoute(r);
-        finishing = true; // the dirty-form guard must not fire on a finished form
-        // Walk back over unfinished forms (feed form > Bottle...) to the return route: as if the forms were never pushed.
-        for (let k = 1; stack.has(index - k); k++) {
-          const h = stack.get(index - k)!;
-          if (h === target) {
-            history.go(-k);
-            return;
-          }
-          if (!h.startsWith('#/log') && h !== '#/catch-up') break;
-        }
-        history.replaceState({ bt: index }, '', target); // no hashchange from replaceState: run it by hand
-        stack.set(index, target);
-        onHashChange(true);
-      },
+      finish: (r) => replaceWith(formatRoute(r)),
       back: () => history.back(),
       current: () => current,
       previous: () => previous,
@@ -70,7 +48,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
 
   const tempBanner = createTempLocationBanner((prev) => void clearTempDefault(full, prev));
   clear(root);
-  root.append(h('header', { class: 'app-header' }, h('h1', {}, 'Baby Tracker')), banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el);
+  root.append(banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el);
 
   const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log' && current.name !== 'catch-up');
   const offUpdate = ctx.update.onChange(syncBanner);
@@ -105,28 +83,15 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   const ready = new Promise<void>((r) => (resolveReady = r));
   main.addEventListener('bt:screen-ready', () => resolveReady(), { once: true });
   // Leaving a dirty form by the browser's back gesture: put the old hash back and ask first (design 4.7).
-  const onHashChange = (replaced = false) => {
-    if (!replaced) {
-      const bt = (history.state as { bt?: unknown } | null)?.bt;
-      if (typeof bt === 'number') index = bt; // Back or Forward
-      else {
-        index += 1; // a push
-        for (const k of [...stack.keys()]) if (k >= index) stack.delete(k);
-        history.replaceState({ bt: index }, '');
-      }
-      stack.set(index, location.hash || '#/');
-    }
-    const done = finishing;
-    finishing = false;
+  const onHashChange = () => {
     if (restoring) {
       restoring = false;
       return;
     }
     const target = location.hash;
-    if (!done && (current.name === 'log' || current.name === 'catch-up') && target !== shownHash) {
-      const proceed = () => {
-        location.hash = target || '#/';
-      };
+    if ((current.name === 'log' || current.name === 'catch-up') && target !== shownHash) {
+      // Discard replaces the form's entry too, so Back never reopens it (#99).
+      const proceed = () => replaceWith(target || '#/');
       if (!ctx.forms.guardLeave(proceed)) {
         restoring = true;
         location.hash = shownHash;
@@ -136,8 +101,14 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     shownHash = target;
     mount();
   };
-  const hashListener = () => onHashChange();
-  window.addEventListener('hashchange', hashListener);
+  // A finished form leaves by replacing its history entry (#99, ADR 0046): synchronous, no guard, no history.go.
+  // replaceState fires no hashchange, so run the screen change by hand.
+  function replaceWith(hash: string): void {
+    history.replaceState(history.state, '', hash);
+    shownHash = location.hash;
+    mount();
+  }
+  window.addEventListener('hashchange', onHashChange);
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   // iOS keyboard: hide the fixed nav while a text field has focus; it returns 150 ms after focus leaves (design 2.2).
@@ -177,7 +148,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   return {
     ready,
     destroy() {
-      window.removeEventListener('hashchange', hashListener);
+      window.removeEventListener('hashchange', onHashChange);
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       clearTimeout(navTimer);

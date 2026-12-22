@@ -13,7 +13,7 @@ F-13, F-15, F-16, F-17, F-19, D-03, D-05, D-10, D-11, N-01, N-07, N-09, P-01, P-
 
 | # | Decision | Trace |
 | --- | --- | --- |
-| 1 | New route `#/catch-up`, opened from a new **More** (⋯) menu on Home. Form guard on, like `log` routes. (#68, ADR 0045: the nav bar is now shown here too, fixed at the bottom; "Save all" scrolls above it.) | F-22, N-01 |
+| 1 | New route `#/catch-up`, opened from a direct **Catch up** button on Home (PO 2026-12-21, #104; was a ⋯ menu). Form guard on, like `log` routes. (#68, ADR 0045: the nav bar is now shown here too, fixed at the bottom; "Save all" scrolls above it.) | F-22, N-01 |
 | 2 | One Day choice for the whole screen: **Today** / **Yesterday** (default Today). The day is a calendar day **in the phone's zone**, the same as ADR 0043's day chips. | F-22, F-06, D-10 |
 | 3 | Row kinds in round 1: diaper, bottle, sleep, breast side. No solids, medicine or temperature chip. The row model and the repository list of allowed kinds are the only places to extend. | F-22 (PO scope 258) |
 | 4 | Each row has a compact time box on the **number pad** (digits, ADR 0043 parsing) plus a per-row **AM/PM toggle**. Sleep and breast rows have Start "to" End, each with its own toggle. While an end toggle is untouched, the end is the **first matching wall time after the start**, so an overnight sleep needs no extra tap; once tapped, the toggle is explicit. | F-22, F-06, F-02, N-01 |
@@ -27,7 +27,7 @@ F-13, F-15, F-16, F-17, F-19, D-03, D-05, D-10, D-11, N-01, N-07, N-09, P-01, P-
 ## 2. Module boundaries
 
 ```
-src/ui/screens/home.ts            + More (⋯) button → menu with "Catch up" (round 1: the only item)
+src/ui/screens/home.ts            + direct "Catch up" button (#104)
 src/ui/router.ts                  + '#/catch-up' → { name: 'catch-up' }
 src/ui/app.ts                     + 'catch-up' treated like 'log': form guard asked on leave (#68: the nav bar is shown)
 src/ui/screens/catch-up.ts        NEW  the screen (DOM only; all rules in the view model)
@@ -78,8 +78,8 @@ matters (§4.2).
 - Empty list: "Add what you missed with the buttons below." `Save all (0)` disabled.
 - `+` chips and Save all are at least 60 px tall; time boxes, detail chips and × at
   least 44 px (this includes each AM/PM toggle); font ≥ 16 px in inputs (N-01, design 5.4).
-- Home gets a **More (⋯)** button (PO confirmed) opening a small menu whose only item
-  in round 1 is "Catch up" (≥ 44 px target).
+- Home gets a direct **Catch up** button (PO 2026-12-21, #104; replaces the ⋯ More
+  menu, one tap fewer; ≥ 44 px target, secondary style).
 
 ### 3.2 Rows
 
@@ -570,6 +570,7 @@ Unit tests (Vitest, `TZ=UTC` and `TZ=Asia/Kolkata` per data-model §3.1 rule 9) 
 | F-22.44 | Warn: an existing diaper at 6:12 PM and a row at `6:10p` → warning line and "Save anyway (N)"; second tap saves both |
 | F-22.45 | `×` removes a row and N drops; Cancel with rows → "Discard these entries?"; Keep editing keeps them; Discard → Home, nothing saved |
 | F-22.46 | A running sleep timer started before the catch-up stays running and unchanged after Save all and after Undo |
+| F-22.67 | Home shows a direct "Catch up" button (44-72 px tall); one tap opens `#/catch-up`; no ⋯ menu (#104) |
 | F-22.47 | Touch targets: `+` chips and Save all ≥ 60 px tall; time boxes, AM/PM toggles, chips, × and the More menu item ≥ 44 px (N-01) |
 | F-22.48 | Browser `timezoneId: 'America/Chicago'`, home Eastern: the zone note shows; a saved row shows its local time on the timeline (D-11) |
 | F-22.49 | Offline (network blocked): the screen opens and saves (P-01) |
