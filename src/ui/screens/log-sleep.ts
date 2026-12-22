@@ -164,7 +164,7 @@ export const logSleep: Screen = (root, ctx) => {
       if (!running) {
         for (const type of ['nap', 'night'] as const) add(TYPE_TEXT[type], 'btn btn-primary btn-action', () => void start(type));
       }
-      add('Past sleep…', 'btn', () => ctx.nav.finish({ name: 'log', kind: 'sleep', variant: 'past' }));
+      add('Past sleep…', 'btn', () => (fields.isDirty() ? ctx.nav.go : ctx.nav.finish)({ name: 'log', kind: 'sleep', variant: 'past' }));
       actions.replaceChildren(...buttons);
     };
 

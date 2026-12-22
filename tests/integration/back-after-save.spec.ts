@@ -182,3 +182,21 @@ test('F-07.32 a nav tap right after Save lands on the tapped screen', async ({ p
   await page.waitForTimeout(500);
   expect(hashOf(page)).toBe('#/settings');
 });
+
+test('F-07.33 a dirty Feed chooser + "Bottle…" asks "Discard this entry?"; Cancel keeps the typed comment; Discard opens the Bottle form', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await btn(page, 'Feed').click();
+  await expect.poll(() => hashOf(page)).toBe('#/log/feed');
+  await page.getByRole('button', { name: 'Add a comment' }).click();
+  await page.getByRole('textbox', { name: /comment/i }).fill('typed');
+  await btn(page, /^Bottle/).click();
+  await expect(page.getByText('Discard this entry?')).toBeVisible();
+  expect(hashOf(page)).toBe('#/log/feed');
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(page.getByRole('textbox', { name: /comment/i })).toHaveValue('typed');
+  expect(hashOf(page)).toBe('#/log/feed');
+  await btn(page, /^Bottle/).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect.poll(() => hashOf(page)).toBe('#/log/feed/bottle');
+});

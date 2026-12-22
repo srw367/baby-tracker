@@ -31,6 +31,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   let unmount: (() => void) | undefined;
   let shownHash = location.hash;
   let restoring = false;
+
   const full: AppContext = {
     ...ctx,
     toast,
