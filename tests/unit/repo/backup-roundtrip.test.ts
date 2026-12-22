@@ -357,6 +357,8 @@ describe('D-09.28 written fields', () => {
 
   test('D-09.28 deviceMeta (deviceId, units, persisted, ratingSkipped, lastExportAt) is unchanged by an import', async () => {
     const h = await openBackupHarness({ now: NOW });
+    // A row an older build left behind: opening the app no longer writes it (#75), an import still leaves it alone.
+    await h.db.deviceMeta.put({ key: 'persisted', value: true });
     await h.settings.setUnits('metric');
     await h.settings.markRatingSkipped(eid(9));
     await h.backup.setLastExportAt(NOW - DAY);

@@ -77,3 +77,5 @@ ascending, so no data or storage change).
   from forms by the engineer.
 - Tests that assert the nav is hidden on log routes change (design section 9).
 - Revisit if the keyboard rule misbehaves on the real iPhone (device check D5).
+  D5 includes (N-01): switch apps while typing, come back with the keyboard
+  closed: the bottom nav is visible, or returns after one tap.

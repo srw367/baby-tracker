@@ -10,6 +10,8 @@ import type { DeviceMeta, EntryRecord, PlaceRecord, SharedSettingRecord } from '
 
 import { SCHEMA_VERSION } from '../domain/schema-version';
 import { migrateRecord } from './migrations';
+import { createPendingWrites } from './pending-writes';
+import type { PendingWrites } from './pending-writes';
 
 export { SCHEMA_VERSION };
 
@@ -18,9 +20,21 @@ export class AppDb extends Dexie {
   places!: Table<PlaceRecord, string>;
   sharedSettings!: Table<SharedSettingRecord, string>;
   deviceMeta!: Table<DeviceMeta, string>;
+  /** The rw transactions still running (#75, design pwa-shell.md 9.5). */
+  readonly writes: PendingWrites;
 
   constructor(name: string, options?: DexieOptions) {
     super(name, options);
+
+    // Every rw transaction is counted until it settles. The caller gets Dexie's own promise back.
+    const writes = createPendingWrites();
+    this.writes = writes;
+    const run = this.transaction as unknown as (...args: unknown[]) => PromiseLike<unknown>;
+    this.transaction = function (this: Dexie, ...args: unknown[]) {
+      const result = run.apply(this, args);
+      if (/^(rw|readwrite)/.test(String(args[0]))) writes.track(result);
+      return result;
+    } as never; // Dexie's overloaded signature, unchanged
 
     this.version(1).stores({
       entries: 'id, start, [kind+start], running, dirty',
