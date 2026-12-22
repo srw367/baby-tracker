@@ -2616,3 +2616,7 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 
 N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/integration/layout.spec.ts`, inside the `N-01.19 N-01.6 fit at 390 x 844` and `N-01.19 N-01.7 fit at 375 x 667` describes); there is no separate N-01.19 test name.
 | N-01 | 1 | `tests/integration/no-app-header.spec.ts` | N-01.22 no app title line: "Baby Tracker" header is not shown on Home, Timeline, Settings or a log form | passing |
+
+| D-09, P-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.42 saveFile names the share error (NotAllowedError, InvalidStateError, DataError, TypeError); canShare false is cannot-share-file-type; odd or long names and non-objects become unknown; no message in the result | passing (#85) |
+| D-09, P-09 | 1 | `tests/unit/ui/share-failed-text.test.ts` | D-09.42 the share failure line names the whitelisted error, otherwise unknown | passing (#85) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.42 share rejecting with NotAllowedError: the panel names the error and stays ready | passing (#85) |

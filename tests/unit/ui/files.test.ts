@@ -75,9 +75,43 @@ describe('D-09.30 saveFile (Node side: the share sheet is stubbed on navigator)'
     expect(await saveFile(blob(), 'a.json')).toBe('cancelled');
   });
 
-  test('D-09.30 share rejecting with another error: "failed" (no rejection)', async () => {
+  test('D-09.42 share rejecting with NotAllowedError: failed with that error name', async () => {
     setNavigator({ canShare: () => true, share: async () => Promise.reject(new DOMException('x', 'NotAllowedError')) });
-    expect(await saveFile(blob(), 'a.json')).toBe('failed');
+    expect(await saveFile(blob(), 'a.json')).toEqual({ failed: 'NotAllowedError' });
+  });
+
+  test.each(['InvalidStateError', 'DataError'])('D-09.42 share rejecting with %s: failed with that name', async (name) => {
+    setNavigator({ canShare: () => true, share: async () => Promise.reject(new DOMException('x', name)) });
+    expect(await saveFile(blob(), 'a.json')).toEqual({ failed: name });
+  });
+
+  test('D-09.42 a TypeError from share is named TypeError', async () => {
+    setNavigator({ canShare: () => true, share: async () => Promise.reject(new TypeError('x')) });
+    expect(await saveFile(blob(), 'a.json')).toEqual({ failed: 'TypeError' });
+  });
+
+  test('D-09.42 canShare false: failed with cannot-share-file-type and share is never called', async () => {
+    const share = vi.fn();
+    setNavigator({ canShare: () => false, share });
+    expect(await saveFile(blob(), 'a.json')).toEqual({ failed: 'cannot-share-file-type' });
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['odd characters', 'Bad<img src=x>\n/C:/Users/me'],
+    ['too long', 'A'.repeat(41)],
+    ['empty', ''],
+  ])('D-09.42 P-09 an error name with %s becomes unknown and the message is never in the result', async (_l, name) => {
+    const err = Object.assign(new Error('ZZSENTINEL /private/path'), { name });
+    setNavigator({ canShare: () => true, share: async () => Promise.reject(err) });
+    const res = await saveFile(blob(), 'a.json');
+    expect(res).toEqual({ failed: 'unknown' });
+    expect(JSON.stringify(res)).not.toContain('ZZSENTINEL');
+  });
+
+  test('D-09.42 a rejection that is not an object is unknown', async () => {
+    setNavigator({ canShare: () => true, share: async () => Promise.reject('ZZSENTINEL') });
+    expect(await saveFile(blob(), 'a.json')).toEqual({ failed: 'unknown' });
   });
 
   test.each(['application/json', 'text/csv'])('D-09 P-09 canShare false for %s never attempts a browser download', async (type) => {
@@ -86,7 +120,7 @@ describe('D-09.30 saveFile (Node side: the share sheet is stubbed on navigator)'
     vi.stubGlobal('document', { createElement });
     setNavigator({ canShare: () => false, share });
     const result = await saveFile(new Blob(['synthetic file'], { type }), type === 'text/csv' ? 'a.csv' : 'a.json');
-    expect(result).not.toMatch(/^(shared|downloaded)$/);
+    expect(result).toEqual({ failed: 'cannot-share-file-type' });
     expect(share).not.toHaveBeenCalled();
     expect(createElement).not.toHaveBeenCalled();
   });

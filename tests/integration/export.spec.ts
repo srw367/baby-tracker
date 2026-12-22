@@ -88,6 +88,18 @@ test('D-09.30 Export backup (JSON) then Save file: the shared File has the right
   expect(await lastExportAt(page)).toBe(T);
 });
 
+test('D-09.42 share rejecting with NotAllowedError: the panel names the error and stays ready', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await installShareStub(page, 'fail');
+  await open(page, baseURL, '#/settings');
+  await seedTwo(page);
+  await exportJsonButton(page).click();
+  await saveFileButton(page).click();
+  await expect(main(page).getByText("Couldn't open the share sheet (NotAllowedError).")).toBeVisible();
+  await expect(saveFileButton(page)).toBeVisible();
+  await expect(main(page).getByText(/Last exported/)).toHaveCount(0);
+});
+
 test('D-09.30 / D-09.15 share rejecting with AbortError (the sheet was closed): "Not saved.", the panel stays ready, lastExportAt is not set', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await installShareStub(page, 'abort');
