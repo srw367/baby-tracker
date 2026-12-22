@@ -1,7 +1,7 @@
 # 0047. Ordinary boots take no write lock; a waiting write holds the screen
 
 - Date: 2026-12-22
-- Status: proposed (revised after the security design review of #75, pass with conditions)
+- Status: accepted (PM, 2026-12-22, after security design review)
 - Requirements: N-04, D-07, D-09, F-04
 - Issue: #75. Design: `docs/design/pwa-shell.md` §9.5. Refines ADR 0014 and
   ADR 0017; replaces the "record `persisted`" part of decisions 31 and 38.
@@ -77,8 +77,12 @@ Option 3 with C, and `persisted` is no longer written.
 - `AppDb` counts every rw transaction. After 5 s a modal "Not saved yet" notice
   opens and stays until no slow write is left. The write is never aborted or
   retried. If it fails, a toast says so, besides the form's own error.
-- While the notice is open, system Back and hash changes are undone.
+- While the notice is open, system Back and hash changes are undone. The flag
+  that lets the app's own `nav.go` through is set only when the hash changes.
 - An update reload is refused while any write is pending.
+- A reload already under way, and the `versionchange` close and reload, wait for
+  `whenIdle()`. It resolves only if no write is pending after a macrotask too,
+  because one save can be several transactions.
 - A form that has been left no longer navigates when its save lands.
 - Options 1, 2 alone, 4, 5, 6, A and B are rejected.
 

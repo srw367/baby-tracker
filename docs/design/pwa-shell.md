@@ -598,6 +598,11 @@ interface PendingWrites {
   onSlow(cb: (e: 'waiting' | 'failed' | 'clear') => void): () => void;
 }                                                // waiting: the first write passed SLOW_WRITE_MS (5,000)
                                                  // failed: a slow write rejected; clear: no slow write is left
+// whenIdle: resolves only when pending() is 0 and is still 0 after a macrotask; otherwise it keeps
+// waiting. One save can be several transactions (findOrAddPlace then create; queued running-screen
+// writes), so the count touches 0 between them.
+// src/db/open.ts, db.on('versionchange'): void db.writes.whenIdle().then(() => { db.close(); reload() });
+//                                         return false (unchanged, so Dexie does not close first)
 // AppDb overrides transaction(): for a mode starting 'rw' it counts the promise from
 // super.transaction() until it settles, and returns that same promise. Never aborts or retries.
 
@@ -657,7 +662,9 @@ forms' own guards stay as they are.
   still slow. Where Back changes the hash, `onHashChange` first checks the notice:
   if it is open, the old hash is put back (the existing `restoring` path) with no
   Discard question. A `nav.go` made by the app itself is let through (a flag set
-  in `nav.go`), so a save that has just landed can still open its next screen.
+  in `nav.go`), so a save that has just landed can still open its next screen. The
+  flag is set only when the hash really changes: otherwise no `hashchange` clears
+  it, and a later Back would get through.
   Leaving the app altogether can't be stopped; the text covers that.
 - **Success.** The dialog closes before the form's own code continues, then the
   usual "… logged" toast and screen change follow.
@@ -666,7 +673,18 @@ forms' own guards stay as they are.
   parent could have left it during the first 5 s.
 - **Update reload.** `apply()` does nothing while a write is pending
   (`writePending` → `offer`). If a write starts after `SKIP_WAITING` was sent, the
-  `controllerchange` reload waits for `whenIdle()`.
+  `controllerchange` reload waits for `whenIdle()`, so every transaction of a
+  multi-step save is stored first.
+- **A newer version in another tab.** The `versionchange` handler closes and
+  reloads only after `whenIdle()`. Until then the connection stays open, so a
+  later step of the same save can still run; the newer tab's upgrade waits and, if
+  that lasts past its watchdog, shows `db-blocked`.
+
+```
+save in progress ─ versionchange or controllerchange ─> whenIdle()
+  tx 1 settles (count 0) ─> tx 2 starts before the macrotask ─> keep waiting
+  tx 2 settles (count 0) ─> still 0 after a macrotask ─> close (versionchange only), one reload
+```
 
 **What can't be told apart:** a wait at `check` or `seed` is either another
 context's rw transaction or very slow storage; at `open` without `blocked`, slow
@@ -715,9 +733,6 @@ seen in practice.
   place, the place may already be stored without the entry; logging again reuses it.
 - Single-record writes to `deviceMeta` outside a transaction (units, last export
   time) are not counted.
-- If a third tab with a newer version opens during the wait, `versionchange` still
-  reloads this page at once and the waiting write is lost. It needs a deploy at that
-  moment, so it is not handled.
 - Reads after `openDb` (first render) stay outside the watchdog. The check covers
   every store set the app writes entries, places or settings with, so an rw
   holder is caught there.
@@ -832,6 +847,10 @@ Playwright's WebKit cannot produce.
 | 22 | F-04.U8 | P | With a worker waiting, save a diaper under the hold and go Back to Home at once: tapping Reload in the banner before the dialog appears does not reload; after release exactly one entry is stored, and Reload then works | as 9, with the F-04.U5 waiting worker |
 | 23 | N-07.13 | P | Case 11 with 5,000 synthetic v2 records: close A and reload B as soon as A is closed. B reaches ready, and every record is present once at the current schema version | as 11 |
 | 24 | F-16.27 | P | Log a diaper with a typed new place under a hold on `places`: the dialog appears although no entry write has started; after release one place and one diaper are stored. Reload during the wait and log again: still one place and one diaper | page A: the app, plus a raw `readonly` hold |
+| 25 | D-07.12 | V | A diaper with a new place (`findOrAddPlace`, then `create`) is saving under a hold and the `controllerchange` reload is already waiting: after release the place and the diaper are both stored, then exactly one reload | raw, holds `readonly`; fake container |
+| 26 | D-07.13 | V | Two queued running-screen writes under a hold, reload already waiting: after release both are stored, then exactly one reload | as 25 |
+| 27 | D-07.14 | V | `versionchange` (a higher-version open) during a held write: no close or reload while it waits; after release the entry is stored, then exactly one reload | raw, holds `readonly`, plus a raw higher-version open |
+| 28 | D-07.15 | P | With the dialog open, a `nav.go` to the current hash sets no flag: a following `history.back()` is still undone and the screen stays | as 9 |
 
 ### Updates (ADR 0014) — F-04, D-07, N-07, N-09
 
