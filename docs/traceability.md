@@ -2633,3 +2633,11 @@ N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/inte
 | D-09, P-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.42 saveFile names the share error (NotAllowedError, InvalidStateError, DataError, TypeError); canShare false is cannot-share-file-type; odd or long names and non-objects become unknown; no message in the result | passing (#85) |
 | D-09, P-09 | 1 | `tests/unit/ui/share-failed-text.test.ts` | D-09.42 the share failure line names the whitelisted error, otherwise unknown | passing (#85) |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.42 share rejecting with NotAllowedError: the panel names the error and stays ready | passing (#85) |
+
+## #101 Playwright flakes: saves in flight and taps under the returning nav
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 the "Solids logged" toast shows only after the entry is stored, and a reload right after it keeps the entry | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 leaving by a tap on Timeline in the nav while the save is still being written does not lose the entry | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 leaving by the browser Back gesture while the save is still being written does not lose the entry | passing (pins the rule) |
