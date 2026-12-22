@@ -470,7 +470,8 @@ boot(env):
     if decideUpdate({ phase:'boot', waiting: !!reg?.waiting, … }) === 'apply'
          → post SKIP_WAITING, await controllerchange (≤ 1 s), reload; stop   [ADR 0014]
  3. db = await race(openDb({ awaitPersistence: false }), watchdog 4 s)  (target ≤ 250 ms)
-       Dexie upgrade/migrations [N-07]; seeding; persistence continues in background [D-07]
+       Dexie upgrade/migrations [N-07]; seed check (read-only), seeding only if something is missing (§9.5);
+       persistence continues in background [D-07]
  4. settings = createSettingsRepository(db, defaultDeps(deviceId))
     deviceId = await settings.getDeviceId()
     entries  = createEntryRepository(db, defaultDeps(deviceId))
@@ -519,8 +520,8 @@ type BootErrorKind =
   | 'no-indexeddb'     // indexedDB missing, or Dexie MissingAPIError
   | 'no-crypto-uuid'   // iOS < 15.4 (ADR 0005)
   | 'db-too-new'       // Dexie VersionError: data from a newer app version
-  | 'db-timeout'       // watchdog: open did not settle in 4 s
-  | 'db-blocked'       // another window holds an old version open
+  | 'db-timeout'       // watchdog: openDb did not settle in 4 s, cause not known (§9.5)
+  | 'db-blocked'       // watchdog, and the browser said another tab holds an old version open (§9.5)
   | 'quota'            // QuotaExceededError
   | 'unknown';
 function classifyBootError(e: unknown): BootErrorKind;
@@ -533,6 +534,130 @@ Error screen (`#app[data-state="error"]`): title, one help line (e.g.
 again" button (≥ 60 px, reloads) [N-01], and the kind code. It never shows
 data or a stack trace and never offers to delete data [D-07]. For
 `db-too-new` it also calls `update.check()`.
+
+### 9.5 Another tab or window holds the database (#75) [N-04, D-07, D-09, ADR 0047]
+
+**Seen once, on Android:** a JSON import, then `db-timeout` on the next open of
+the installed app; closing a Chrome tab that also had the app open fixed it. On
+Android the installed app and Chrome tabs share one database. That a second
+context was holding something is therefore likely, not proven; *what* it held is
+inference too. Three mechanisms fit:
+
+| | The other context holds | What waits today | Fits the report |
+| --- | --- | --- | --- |
+| A | a **connection at an older schema version**, and is frozen, so it never runs its `versionchange` handler | `db.open()` (the upgrade is blocked) | if the tab still ran an older build; versions were not recorded |
+| B | an unfinished **read-only** transaction (a live query re-run by the import, frozen before it closed) | the seed's rw transaction only; reads would pass | yes, but the window is short |
+| C | an unfinished **rw** transaction (frozen during an import or a save) | everything on those stores, reads included | only if the import had not finished; the "done" screen shows after the commit |
+
+An open idle connection at the **same** version blocks nothing.
+
+**Can a transaction stay open in a frozen page?** Yes, by the IndexedDB model: a
+transaction ends only after the page has handled its last request event and
+issued no more. The import (§5.7 of `export-import.md`) and the seed are both
+chains of request → callback → request, so a page suspended between two links
+keeps its lock until it resumes or is closed. Merely *hidden* pages still run
+and finish. Chrome says it does not freeze a page whose IndexedDB connection
+blocks others (Energy Saver freezing); whether Android's own process freezing
+respects that is unknown.
+
+#### Changes
+
+```ts
+// src/db/open.ts
+type OpenStep = 'open' | 'blocked' | 'check' | 'seed';
+interface OpenDbOptions { /* … */ onStep?: (s: OpenStep) => void }
+
+openDb:
+  onStep('open')
+  db.on('blocked', () => onStep('blocked'))      // must not return false (Dexie stops the chain)
+  await db.open(); version guard (data-model §7.3.1, unchanged)
+  onStep('check')
+  seeded = one 'r' transaction over deviceMeta, places, sharedSettings:
+           deviceId has a value && place 'home' exists && setting 'homeZone' exists
+  if (!seeded) { onStep('seed'); await seed(db) }   // today's rw transaction, unchanged
+  requestPersistence: write deviceMeta.persisted only when it differs from the stored value
+
+// src/ui/boot-error.ts
+class BootTimeoutError { readonly step?: OpenStep }
+withWatchdog(p, ms, step?: () => OpenStep)
+classifyBootError: BootTimeoutError with step 'blocked' → 'db-blocked'; any other → 'db-timeout'
+
+// src/repo/entries.ts: the one wrapper all entry writes use
+createEntryRepository(db, deps, { onSlowWrite? })
+  tx(fn): start db.transaction('rw', …) as today; while it is unsettled call
+          onSlowWrite every SLOW_WRITE_MS (5,000); clear the timer when it settles.
+          Never aborts, retries or changes the result.
+// src/ui/app.ts returns notify(t: ToastInput); boot wires onSlowWrite to it, only while the page is visible
+```
+
+1. **An ordinary boot takes no write lock.** The seed check reads; the rw seed
+   runs only when something is missing. This removes case B at boot. The
+   `persisted` write is skipped when unchanged for the same reason: a *waiting*
+   rw transaction makes later reads of that store wait too, and Home reads
+   `deviceMeta` for the units.
+2. **`blocked` is recorded, not thrown.** A live older tab closes itself, and the
+   open then proceeds within the 4 s. Only if the watchdog fires is the last step
+   used to pick the screen. The code line shows it, e.g. `db-timeout (check)`, so
+   the next occurrence tells us which case it was. The step is a fixed word,
+   never data [P-09].
+3. **A save that waits says so.** With change 1 alone, case B would move from the
+   boot screen to a silent, endless first save, which is worse. The write stays
+   queued and lands once, when the other context lets go.
+
+#### What the parent sees
+
+| Kind | When | Title | Help |
+| --- | --- | --- | --- |
+| `db-blocked` | certain: the browser reported that another tab or window blocks the upgrade | The app is open in another tab | Close the app in all other browser tabs and windows, then tap Try again. Your entries are safe. |
+| `db-timeout` | cause not known | The app is taking too long to open | It may also be open in a browser tab. Close it there, then tap Try again. If that doesn't help, close the app fully and open it again. Your entries are safe. |
+| toast | an entry write unsettled for 5 s; repeats until it settles | | Still saving. If the app is also open in a browser tab, close it there. |
+
+**What can't be told apart:** a wait at `check` or `seed` is either another
+context's rw transaction or very slow storage; at `open` without `blocked`, slow
+storage, a WebKit open that never settles, or another context's upgrade still
+running. The browser gives no event for a transaction waiting on a lock. The text
+says "may" for that reason. Web Locks or BroadcastChannel would not help: a frozen
+page cannot answer, and knowing a tab exists does not show that it is the holder.
+
+**Try again is safe.** It reloads, as today. Leaving the page drops its waiting
+requests; an unfinished upgrade or seed rolls back whole; there is no form at
+boot to lose. If the holder is still there, the same screen returns.
+
+#### Two contexts opening at once [D-07]
+
+```
+tab 1: check (r) → missing ─┐
+tab 2: check (r) → missing ─┤ rw transactions on the same stores run one at a time
+                            ├ tab 1 seed (rw): get → missing → put
+                            └ tab 2 seed (rw): get → present → no write
+```
+
+The rw seed keeps its own `get` before each `put`, so the read-only check is only
+a shortcut and one `deviceId`, one Home and one home zone result. An import that
+lands between check and seed is not overwritten either.
+
+#### Not done: closing the connection when hidden
+
+`close()` lets running transactions finish first, so it would not release cases B
+or C, only A. Against that: the running screens flush typed input on
+`visibilitychange: hidden` and `pagehide` (ADR 0026) and need the connection at
+that moment, every phone lock would close and reopen the database, and all live
+queries would need restarting. Timers (stored) and the undo slot (in memory) would
+survive, but the lost-write risk outweighs the gain. Revisit if `db-blocked` is
+seen in practice.
+
+#### Accepted limits
+
+- Case C and case A still show an error screen; no page can take another page's
+  lock away. The fix there is the wording.
+- Settings writes and the import itself get no "Still saving" notice.
+- Reads after `openDb` (first render) stay outside the watchdog. The check covers
+  every store set the app writes entries, places or settings with, so an rw
+  holder is caught there.
+- iPhone: the installed app and Safari keep separate storage, so this should only
+  arise between Safari tabs (platform knowledge, not tested here).
+
+No schema change, no new dependency, no network use.
 
 ---
 
@@ -604,6 +729,32 @@ test, vv-plan).
 | N-04.12 | P | With IndexedDB unavailable (init script deletes `indexedDB`) the error screen shows kind `no-indexeddb` and a "Try again" button; no data, no stack trace |
 | N-04.13 | — | `check-bundle` fails when precached JS + CSS exceed 125 kB gzip (script unit test, like the existing check-bundle tests) |
 | N-04.14 | M | Cold open on the iPhone < 2 s, online and offline, 5 runs each (vv-plan N-04) |
+
+### Another tab holds the database (#75, §9.5) — N-04, D-07, D-09
+
+How two connections are made. **V:** one shared `IDBFactory`, the app's `openDb`
+and a second raw connection to the same name. **P:** two pages in one browser
+context (`context.newPage()`), which share storage. "Hold" means the second
+connection opens a transaction and keeps it alive by issuing another `get` from
+each `onsuccess` until told to stop; this stands in for a frozen page, which
+Playwright's WebKit cannot produce.
+
+| # | ID | Level | Behaviour | Second connection |
+| --- | --- | --- | --- | --- |
+| 1 | N-04.15 | V | On a seeded database `openDb` resolves while a **read-only** transaction on `entries`, `places`, `sharedSettings` and `deviceMeta` is held (fails on today's code) | raw, holds `readonly` |
+| 2 | N-04.16 | V | A second open of a seeded database with an unchanged persistence answer starts no `readwrite` transaction; a changed answer writes `persisted` once | none; the factory is wrapped to log each `transaction()` mode |
+| 3 | N-04.17 | V | With a held **rw** transaction on `places`, `openDb` under a short watchdog rejects with `BootTimeoutError`, step `check`, kind `db-timeout`; after release a new `openDb` resolves | raw, holds `readwrite` |
+| 4 | N-04.18 | V | An older-version connection that ignores `versionchange`: `onStep` reports `blocked`, the watchdog gives `db-blocked`; every raw record is unchanged. If that connection closes before the deadline, `openDb` resolves with no error | raw, at the frozen v2 schema, no `versionchange` handler |
+| 5 | N-04.19 | V | `classifyBootError`: `BootTimeoutError` with step `blocked` → `db-blocked`; `open`, `check`, `seed` or none → `db-timeout`. Both texts name the other tab and "Try again", and offer no deletion | none |
+| 6 | D-07.3 | V | Two `openDb` calls at once on an empty factory: both resolve, with one `deviceId` seen by both, one `home`, one `homeZone`, each `localSeq 1` | two `openDb` on one factory |
+| 7 | D-07.4 | V | Partly seeded database (only `homeZone` missing, Home renamed): `openDb` adds `homeZone` only; `deviceId` and the renamed Home stay byte-equal | none |
+| 8 | D-07.5 | V | `create` while a read-only transaction on `entries` is held: `onSlowWrite` fires at 5 s and repeats, the promise stays pending; after release it resolves, exactly one entry is stored, and no further call comes. A normal save never calls it | raw, holds `readonly`; fake timers for the interval only |
+| 9 | N-04.20 | P | Page A holds a read-only transaction on all stores; page B opens the app and reaches `data-state="ready"` | page A: the app, plus a raw hold |
+| 10 | N-04.21 | P | Page A holds an rw transaction on `entries`, `places`, `sharedSettings`; page B shows `db-timeout (check)` with the §9.5 text and a "Try again" ≥ 60 px. Close A, tap Try again → ready, same raw records as before | page A: the app, plus a raw hold |
+| 11 | N-04.22 | P | Page A holds the database at the v2 schema; page B shows `db-blocked`. Close A, tap Try again → ready, v2 records upgraded and all present | page A: an empty same-origin page (`context.route`) with a raw v2 connection |
+| 12 | D-07.6 | P | Case 9, then log a wet diaper on B: "Still saving…" appears within 7 s; close A → saved; exactly one diaper stored | as 9 |
+| 13 | D-09.43 | P | Page A imports a JSON file through the UI, stays open and then holds a read-only transaction; page B opens, reaches ready and shows the imported entry | page A: the app, plus a raw hold |
+| 14 | D-09.44 | M | Android: import in a Chrome tab, leave it in the background for 30 minutes, open the installed app. Record the result and any code line | the real tab and the installed app |
 
 ### Updates (ADR 0014) — F-04, D-07, N-07, N-09
 

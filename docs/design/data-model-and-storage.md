@@ -529,7 +529,9 @@ export function openDb(opts?: {
 On open: Dexie runs any pending upgrades; refuse a database newer than this
 code (native version guard, #38, §7.3: close and throw `VersionError` before
 anything is written); seed `deviceId`, place `home` and
-`homeZone` if missing (in one transaction, idempotent); call
+`homeZone` if missing (a read-only check first; one idempotent rw transaction
+only when something is missing, so an ordinary open takes no write lock: #75,
+ADR 0047, `pwa-shell.md` §9.5); call
 `navigator.storage.persist()` once when available and store the result in
 `deviceMeta.persisted` [D-07]. (Proposed in `pwa-shell.md` §9.3: an additive
 `awaitPersistence` option so the app shell does not wait for this answer.) On a `versionchange` event (a newer app version
