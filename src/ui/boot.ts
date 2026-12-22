@@ -1,5 +1,7 @@
 // Boot sequence (design 9, ADR 0017): skeleton -> checks -> update at cold start -> openDb -> render.
 import { openDb } from '../db/open';
+import type { OpenStep } from '../db/open';
+import type { AppDb } from '../db/schema';
 import { createBackupRepository } from '../repo/backup';
 import { createEntryRepository } from '../repo/entries';
 import { defaultDeps } from '../repo/deps';
@@ -7,7 +9,7 @@ import { createSettingsRepository } from '../repo/settings';
 import { createUpdateClient } from '../sw/client';
 import type { ServiceWorkerContainerLike, UpdateClient } from '../sw/client';
 import { createApp } from './app';
-import { classifyBootError, withWatchdog } from './boot-error';
+import { BootTimeoutError, classifyBootError, withWatchdog } from './boot-error';
 import type { BootErrorKind } from './boot-error';
 import { createFormGuard } from './form-guard';
 import { watch } from './live';
@@ -54,7 +56,7 @@ export async function boot(env: BootEnv): Promise<void> {
     if (done) return;
     done = true;
     const kind: BootErrorKind = classifyBootError(e);
-    renderError(root, kind, () => env.reload());
+    renderError(root, kind, () => env.reload(), e instanceof BootTimeoutError ? e.step : undefined);
     if (kind === 'db-too-new') void update?.check();
   };
   const onRejection = (ev: PromiseRejectionEvent) => fail(ev.reason);
@@ -67,17 +69,25 @@ export async function boot(env: BootEnv): Promise<void> {
     if (!env.hasRandomUuid()) throw named('NoCryptoUuidError', 'crypto.randomUUID is missing');
 
     const forms = createFormGuard();
+    // The update client is created before the database opens, so it reaches the pending-write counter through this.
+    let db: AppDb | undefined;
+    const writes = {
+      pending: () => db?.writes.pending() ?? 0,
+      whenIdle: () => db?.writes.whenIdle() ?? Promise.resolve(),
+    };
     update = createUpdateClient({
       container: env.container,
       session: env.session,
       reload: env.reload,
       now: env.now,
       forms,
+      writes,
       screen: () => (['log', 'catch-up'].includes(parseRoute(location.hash).name) ? 'form' : 'main'),
     });
     await update.applyAtBoot();
 
-    const db = await withWatchdog(openDb({ awaitPersistence: false }), 4000);
+    let step: OpenStep = 'open';
+    db = await withWatchdog(openDb({ awaitPersistence: false, onStep: (s) => (step = s) }), 4000, () => step);
     // The device id is stored by openDb's seeding; the dependency here is never used for writes.
     const deviceId = await createSettingsRepository(db, defaultDeps('00000000-0000-4000-8000-000000000000')).getDeviceId();
     const deps = defaultDeps(deviceId);
@@ -86,7 +96,7 @@ export async function boot(env: BootEnv): Promise<void> {
     // A committed import empties the undo slot: an Undo must never write over imported data (N-09, D-05).
     const backup = createBackupRepository(db, deps, { onImported: () => entries.forgetUndo() });
 
-    const app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone });
+    const app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone }, db.writes);
     await app.ready;
     if (done) return;
     root.dataset.state = 'ready';

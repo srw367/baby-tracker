@@ -15,7 +15,12 @@ export interface OpenDbOptions {
   persistTimeoutMs?: number;
   /** Default true. false: resolve after seeding; the persistence request finishes in the background (N-04). */
   awaitPersistence?: boolean;
+  /** Told the step under way, so a boot timeout can say where it stopped (#75, design pwa-shell.md 9.5). */
+  onStep?: (step: OpenStep) => void;
 }
+
+/** A fixed word, never data (P-09). */
+export type OpenStep = 'open' | 'blocked' | 'upgrade' | 'check' | 'seed';
 
 export type StorageLike = { persist(): Promise<boolean> };
 
@@ -27,14 +32,28 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
   if (opts.IDBKeyRange) dexieOpts.IDBKeyRange = opts.IDBKeyRange;
   const db = new AppDb(opts.name ?? 'baby-tracker', dexieOpts);
 
-  // A newer app version opened in another tab: let go of the database and reload.
+  // A newer app version opened in another tab: let go of the database and reload, once no write is waiting (#75).
+  // Returning false keeps Dexie from closing the connection first.
+  let leaving = false;
   db.on('versionchange', () => {
-    db.close();
-    const loc = (globalThis as { location?: { reload?: () => void } }).location;
-    loc?.reload?.();
+    if (!leaving) {
+      leaving = true;
+      void db.writes.whenIdle().then(() => {
+        db.close();
+        const loc = (globalThis as { location?: { reload?: () => void } }).location;
+        loc?.reload?.();
+      });
+    }
     return false;
   });
+  // Another connection at an older version holds up the upgrade. Recorded, not thrown: it may yet close itself.
+  // No return value: false would stop Dexie's event chain.
+  db.on('blocked', (ev: IDBVersionChangeEvent) => {
+    opts.onStep?.('blocked');
+    ev.target?.addEventListener('upgradeneeded', () => opts.onStep?.('upgrade')); // the blocker has gone
+  });
 
+  opts.onStep?.('open');
   await db.open();
   // Dexie reopens a newer database at its installed version when the stores are compatible, so
   // refuse it here, before any record is written (N-07, design 7.3.1, ADR 0014). Dexie's native
@@ -44,10 +63,25 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
     db.close();
     throw new Dexie.VersionError('Database is newer than this app');
   }
-  await seed(db);
-  const persist = requestPersistence(db, opts.storage, opts.persistTimeoutMs);
+  opts.onStep?.('check');
+  if (!(await isSeeded(db))) {
+    opts.onStep?.('seed');
+    await seed(db);
+  }
+  const persist = requestPersistence(opts.storage, opts.persistTimeoutMs);
   if (opts.awaitPersistence !== false) await persist;
   return db;
+}
+
+/** Read-only, so an ordinary boot never waits for another tab's reads (#75). */
+function isSeeded(db: AppDb): Promise<boolean> {
+  return db.transaction('r', db.deviceMeta, db.places, db.sharedSettings, async () =>
+    Boolean(
+      (await db.deviceMeta.get('deviceId'))?.value &&
+        (await db.places.get('home')) &&
+        (await db.sharedSettings.get('homeZone')),
+    ),
+  );
 }
 
 /** Idempotent: creates deviceId, place 'home' and homeZone only where missing. */
@@ -87,9 +121,8 @@ async function seed(db: AppDb): Promise<void> {
   });
 }
 
-/** Asks the browser not to evict our data (D-07); the answer is kept in deviceMeta. */
-async function requestPersistence(db: AppDb, storageOpt?: StorageLike, timeoutMs = 1000): Promise<void> {
-  let granted = false;
+/** Asks the browser not to evict our data (D-07). The answer is not stored: nothing reads it (#75, ADR 0047). */
+async function requestPersistence(storageOpt?: StorageLike, timeoutMs = 1000): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const storage =
@@ -98,16 +131,11 @@ async function requestPersistence(db: AppDb, storageOpt?: StorageLike, timeoutMs
       const timeout = new Promise<boolean>((resolve) => {
         timer = setTimeout(() => resolve(false), timeoutMs);
       });
-      granted = (await Promise.race([storage.persist(), timeout])) === true;
+      await Promise.race([storage.persist(), timeout]);
     }
   } catch {
-    granted = false; // Not available in this context; the app works without it.
+    // Not available in this context; the app works without it.
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-  }
-  try {
-    await db.deviceMeta.put({ key: 'persisted', value: granted });
-  } catch {
-    // Never fail opening because of persistence.
   }
 }

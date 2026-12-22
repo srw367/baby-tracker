@@ -1,8 +1,10 @@
 // Shell layout, router wiring and screen mounting (design 10).
+import type { PendingWrites } from '../db/pending-writes';
 import type { LocationRef } from '../domain/types';
 import type { AppContext, Route, Screen } from './context';
 import { createNavBar } from './components/nav-bar';
 import { createRatingAsk } from './components/rating-ask';
+import { createSaveWait } from './components/save-wait';
 import { createTempLocationBanner } from './components/temp-location-banner';
 import { createToast } from './components/toast';
 import { createUpdateBanner } from './components/update-banner';
@@ -18,9 +20,10 @@ import { clearTempDefault } from './temp-default';
 
 const SCREENS: Record<Route['name'], Screen> = { home, timeline, log, settings, import: importScreen, 'catch-up': catchUp };
 
-export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>): { ready: Promise<void>; destroy(): void } {
+export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating'>, writes: PendingWrites): { ready: Promise<void>; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
   const toast = createToast();
+  const saveWait = createSaveWait(writes, toast);
   const rateAsk = createRatingAsk({ entries: ctx.entries, toast });
   const nav = createNavBar();
   const main = h('main', { class: 'screen' });
@@ -31,6 +34,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   let unmount: (() => void) | undefined;
   let shownHash = location.hash;
   let restoring = false;
+  let ownGo = false; // the next hashchange is the app's own nav.go (#75)
 
   const full: AppContext = {
     ...ctx,
@@ -38,7 +42,9 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     askRating: (id, join) => rateAsk.ask(id, join),
     nav: {
       go: (r) => {
-        location.hash = formatRoute(r);
+        const hash = formatRoute(r);
+        if (hash !== location.hash) ownGo = true; // only then does a hashchange come to clear it
+        location.hash = hash;
       },
       finish: (r) => replaceWith(formatRoute(r)),
       back: () => history.back(),
@@ -49,7 +55,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
 
   const tempBanner = createTempLocationBanner((prev) => void clearTempDefault(full, prev));
   clear(root);
-  root.append(banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el);
+  root.append(banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el, saveWait.el);
 
   const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log' && current.name !== 'catch-up');
   const offUpdate = ctx.update.onChange(syncBanner);
@@ -77,7 +83,16 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
     window.scrollTo(0, 0);
     syncBanner();
     syncTemp();
-    unmount = SCREENS[current.name](main, full, current);
+    // A save that lands after its screen was left must not move the parent (#75).
+    let left = false;
+    const finish = (r: Route) => {
+      if (!left) full.nav.finish(r);
+    };
+    const off = SCREENS[current.name](main, { ...full, nav: { ...full.nav, finish } }, current);
+    unmount = () => {
+      left = true;
+      off();
+    };
   };
 
   let resolveReady!: () => void;
@@ -85,11 +100,19 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   main.addEventListener('bt:screen-ready', () => resolveReady(), { once: true });
   // Leaving a dirty form by the browser's back gesture: put the old hash back and ask first (design 4.7).
   const onHashChange = () => {
+    const own = ownGo;
+    ownGo = false;
     if (restoring) {
       restoring = false;
       return;
     }
     const target = location.hash;
+    // While a save is waiting, system Back and hash changes are undone, with no Discard question (#75).
+    if (!own && saveWait.isOpen() && target !== shownHash) {
+      restoring = true;
+      location.hash = shownHash;
+      return;
+    }
     if ((current.name === 'log' || current.name === 'catch-up') && target !== shownHash) {
       // Discard replaces the form's entry too, so Back never reopens it (#99).
       const proceed = () => replaceWith(target || '#/');
@@ -156,6 +179,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
       observer.disconnect();
       offUpdate();
       offTemp();
+      saveWait.destroy();
       unmount?.();
     },
   };
