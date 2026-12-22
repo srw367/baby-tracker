@@ -35,11 +35,21 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
   let token = 0; // a newer open() or a close() makes an older answer stale
   let destroyed = false;
 
+  // The panel is the last thing on the page, so it would open below the screen or behind the nav (#111). "nearest" leaves
+  // the view alone when it is already visible; the scroll is instant (no motion). The second call is for a panel taller
+  // than the space: its buttons must still be on screen.
+  const reveal = () => {
+    el.scrollIntoView({ block: 'nearest' });
+    el.lastElementChild?.scrollIntoView({ block: 'nearest' });
+  };
+
   const set = (next: PanelState) => {
     if (destroyed) return;
     state = next;
     paint();
-    onChange();
+    onChange(); // the import screen puts the panel on the page here
+    // Only for a state with something new to read: not while the file is being made or shared.
+    if (next.s === 'ready' || next.s === 'saved' || next.s === 'failed') reveal();
   };
 
   const button = (label: string, onClick: () => void, primary = false, disabled = false) => {

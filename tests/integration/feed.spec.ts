@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
-import { setTime, expectTime } from './support';
+import { expectTime, open, setTime } from './support';
 
 // #7 log a feed (F-01 no solids, F-04, F-06, F-08; design entry-logging-ui 5.1, 6.2, 6.3, 6.5, 10).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -34,10 +34,6 @@ const NY = 'America/New_York';
 const CHI = 'America/Chicago';
 const UUID_URL = /#\/log\/feed\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-async function open(page: Page, baseURL: string | undefined, hash = '') {
-  await page.goto((baseURL ?? '/') + hash);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-}
 /** Fixed clock for the whole context: Date.now() is `t` until setNow moves it. */
 async function fixClock(context: BrowserContext, t: number = T) {
   await context.clock.install({ time: new Date(t) });

@@ -22,8 +22,23 @@ export const ID_STOPPED_SLEEP = '66666666-6666-4666-8666-666666666666';
 export const ID_STOPPED_FEED = '33333333-3333-4333-8333-333333333333';
 
 export async function open(page: Page, baseURL: string | undefined, hash = '') {
-  await page.goto((baseURL ?? '/') + hash);
+  const url = new URL((baseURL ?? '/') + hash, baseURL);
+  const here = page.url();
+  if (here.split('#')[0] === url.href.split('#')[0]) {
+    // Already in the app: goto would only change the hash, so the old document, its toast and `data-state="ready"` would
+    // all stay and satisfy the next assertion before the new screen or save had happened (#101).
+    await page.evaluate((h) => history.replaceState(history.state, '', h), url.href);
+    await page.reload();
+  } else await page.goto(url.href);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  await settled(page);
+}
+/** Settings reports "ready" on its places alone; its other live queries paint later and make the page taller (#101). */
+async function settled(page: Page) {
+  if (new URL(page.url()).hash !== '#/settings') return;
+  await expect(page.locator('main .last-exported')).not.toBeEmpty();
+  await expect(page.locator('main .places > li')).not.toHaveCount(0);
+  await expect(page.locator('main .units-group')).toHaveAttribute('data-ready', 'true');
 }
 /** Fixed clock for the whole context: Date.now() is `t` until setNow moves it. Timers keep running in real time. */
 export async function fixClock(context: BrowserContext, t: number = T) {
@@ -174,10 +189,31 @@ export async function addPlaces(page: Page, baseURL: string | undefined, hash: s
 }
 
 export const goTo = (page: Page, hash: string) => page.evaluate((h) => (location.hash = h), hash);
+/** Like goTo, then waits until the new screen has mounted and painted. Use it before measuring; `hash` must differ from the current one. */
+export async function goToReady(page: Page, hash: string) {
+  await page.evaluate(
+    (h) =>
+      new Promise<void>((resolve) => {
+        document.querySelector('main')!.addEventListener('bt:screen-ready', () => resolve(), { once: true });
+        location.hash = h;
+      }),
+    hash,
+  );
+  await settled(page);
+}
 export const main = (page: Page) => page.locator('main');
 export const btn = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
 export const group = (page: Page, name: string | RegExp) => main(page).getByRole('group', { name, exact: typeof name === 'string' });
 export const toast = (page: Page) => page.getByRole('status');
+/**
+ * Runs `act` (a save) and checks the toast IT raises. A toast stays up for 6 to 8 s, so in a test that saves twice a plain
+ * toast(page) check passes at once on the first save's message, before the second write has committed (#101).
+ */
+export async function expectNewToast(page: Page, act: () => Promise<unknown>, text: string | RegExp) {
+  await page.evaluate(() => document.querySelectorAll('.toast > span').forEach((el) => el.setAttribute('data-seen', '')));
+  await act();
+  await expect(toast(page).locator('> span:not([data-seen])')).toContainText(text);
+}
 export const timers = (page: Page) => page.locator('section[aria-label="Running timers"]');
 export const saveBtn = (page: Page) => btn(page, 'Save');
 export const stopBtn = (page: Page) => main(page).getByRole('button', { name: /^Stop/ });

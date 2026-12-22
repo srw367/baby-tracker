@@ -1,5 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
+import { open } from './support';
 
 // #30 Sev 3 hardening from the #7 reviews, at the screen level (design entry-logging-ui 3.3, 4.5, 6.2, 9, 10).
 //  - item 1 (F-04.24): a tampered or invalid RUNNING entry must not block logging. Applied reading: it is treated as not
@@ -20,10 +21,6 @@ const NY = 'America/New_York';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const BAD_ID = '99999999-9999-4999-8999-999999999999';
 
-async function open(page: Page, baseURL: string | undefined, hash = '') {
-  await page.goto((baseURL ?? '/') + hash);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-}
 async function fixClock(context: BrowserContext, t: number = T) {
   await context.clock.install({ time: new Date(t) });
   await context.clock.setFixedTime(new Date(t));
