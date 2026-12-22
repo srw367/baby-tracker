@@ -34,6 +34,10 @@ export const TEXT = {
   notExported: 'Not exported yet',
 } as const;
 
+/** "Couldn't open the share sheet (NotAllowedError)." Only an error name or our own code is shown, never a message (D-09.42). */
+export const shareFailedText = (reason: string): string =>
+  `Couldn't open the share sheet (${/^[A-Za-z-]{1,40}$/.test(reason) ? reason : 'unknown'}).`;
+
 /** Every entry kind. A kind missing here makes the self-check refuse a good file (#51: solids was left out). */
 const sum = (c: ExportCounts) => Object.values(c.entries).reduce((total, count) => total + count, 0);
 

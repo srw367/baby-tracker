@@ -1,12 +1,18 @@
 // Saving and picking files on the iPhone (design export-import 7). DOM glue: touches navigator and document only
 // inside functions, so the module loads under Node. No fetch, no URL literal, no logging.
 
-export type SaveResult = 'shared' | 'unavailable' | 'cancelled' | 'failed';
+/** A failure carries only a whitelisted error name or our own code, never an error message (P-09, D-09.42). */
+export type SaveResult = 'shared' | 'unavailable' | 'cancelled' | { failed: string };
+
+const SAFE_REASON = /^[A-Za-z-]{1,40}$/;
+export const safeReason = (r: unknown): string => (typeof r === 'string' && SAFE_REASON.test(r) ? r : 'unknown');
 
 interface ShareNavigator {
   canShare?: (data: { files: File[] }) => boolean;
   share?: (data: { files: File[] }) => Promise<void>;
 }
+
+const errorName = (e: unknown): string => safeReason(typeof e === 'object' && e !== null ? (e as { name?: unknown }).name : undefined);
 
 const isAbort = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'AbortError';
 
@@ -19,12 +25,14 @@ export async function saveFile(blob: Blob, name: string): Promise<SaveResult> {
   try {
     file = new File([blob], name, { type: blob.type });
   } catch {
-    return 'failed';
+    return { failed: 'file-create-failed' };
   }
   const nav = (globalThis as { navigator?: ShareNavigator }).navigator;
   if (typeof nav?.share !== 'function') return 'unavailable';
   try {
-    if (nav.canShare?.({ files: [file] }) !== true) return 'unavailable';
+    const can = nav.canShare?.({ files: [file] });
+    if (can === false) return { failed: 'cannot-share-file-type' };
+    if (can !== true) return 'unavailable';
   } catch {
     return 'unavailable';
   }
@@ -32,7 +40,7 @@ export async function saveFile(blob: Blob, name: string): Promise<SaveResult> {
     await nav.share({ files: [file] });
     return 'shared';
   } catch (e) {
-    return isAbort(e) ? 'cancelled' : 'failed';
+    return isAbort(e) ? 'cancelled' : { failed: errorName(e) };
   }
 }
 

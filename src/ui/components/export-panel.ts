@@ -4,13 +4,13 @@
 import type { AppContext } from '../context';
 import { h } from '../dom';
 import { saveFile } from '../files';
-import { TEXT, detailLine, prepareExport, unreadableWarnings } from '../view/export-vm';
+import { TEXT, detailLine, shareFailedText, prepareExport, unreadableWarnings } from '../view/export-vm';
 import type { ExportKind, PreparedExport } from '../view/export-vm';
 
 type PanelState =
   | { s: 'idle' }
   | { s: 'preparing' }
-  | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'unavailable' | 'share-failed' }
+  | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'unavailable' | { shareFailed: string } | { unavailable: string } }
   | { s: 'saving'; p: PreparedExport }
   | { s: 'saved' }
   | { s: 'failed'; reason: string };
@@ -71,7 +71,9 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
     if (mine !== token || destroyed) return;
     if (result === 'cancelled') return set({ s: 'ready', p, note: 'not-saved' });
     if (result === 'unavailable') return set({ s: 'ready', p, note: 'unavailable' });
-    if (result === 'failed') return set({ s: 'ready', p, note: 'share-failed' });
+    // A file type the browser will not share reads as "unavailable" (as before) and now also names its code.
+    if (typeof result === 'object' && result.failed === 'cannot-share-file-type') return set({ s: 'ready', p, note: { unavailable: result.failed } });
+    if (typeof result === 'object') return set({ s: 'ready', p, note: { shareFailed: result.failed } });
     await record(p);
     if (mine !== token || destroyed) return;
     set({ s: 'saved' });
@@ -102,8 +104,9 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         add(line(TEXT.hint));
         add(line(p.kind === 'json' ? TEXT.jsonNote : TEXT.csvNote));
         if (ready?.note === 'not-saved') add(line(TEXT.notSaved));
-        if (ready?.note === 'share-failed') add(line(TEXT.shareFailed, 'field-error'));
+        if (typeof ready?.note === 'object' && 'shareFailed' in ready.note) add(line(shareFailedText(ready.note.shareFailed), 'field-error'));
         if (ready?.note === 'unavailable') add(line(TEXT.shareUnavailable, 'field-error'));
+        if (typeof ready?.note === 'object' && 'unavailable' in ready.note) add(line(`${TEXT.shareUnavailable} (${ready.note.unavailable})`, 'field-error'));
         const busy = state.s === 'saving';
         add(
           h(
