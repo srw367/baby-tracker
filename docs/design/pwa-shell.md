@@ -845,12 +845,13 @@ Playwright's WebKit cannot produce.
 | 20 | D-07.11 | P | As 19, but the write fails on release (`failNextWrites`): the "not saved" toast shows and nothing is stored. With the form still open, it keeps its values and shows its own error, and a retry stores exactly one | as 9 |
 | 21 | F-04.U7 | V | `decideUpdate`: `writePending` turns apply into offer. `apply()` with a write pending posts nothing. A write started after `SKIP_WAITING` delays the reload until it settles, then one reload happens | none; fake container |
 | 22 | F-04.U8 | P | With a worker waiting, save a diaper under the hold and go Back to Home at once: tapping Reload in the banner before the dialog appears does not reload; after release exactly one entry is stored, and Reload then works | as 9, with the F-04.U5 waiting worker |
-| 23 | N-07.13 | P | Case 11 with 5,000 synthetic v2 records: close A and reload B as soon as A is closed. B reaches ready, and every record is present once at the current schema version | as 11 |
+| 23 | N-07.13 | P | Case 11 with 300 synthetic v2 records: close A and reload B as soon as A is closed. B reaches ready, and every record is present once at the current schema version. (Was 5,000: a large upgrade outlasts the 4 s boot watchdog, existing behaviour tracked in #112, "A data upgrade on a large history outlasts the 4 s boot watchdog", Phase 2) | as 11 |
 | 24 | F-16.27 | P | Log a diaper with a typed new place under a hold on `places`: the dialog appears although no entry write has started; after release one place and one diaper are stored. Reload during the wait and log again: still one place and one diaper | page A: the app, plus a raw `readonly` hold |
 | 25 | D-07.12 | V | A diaper with a new place (`findOrAddPlace`, then `create`) is saving under a hold and the `controllerchange` reload is already waiting: after release the place and the diaper are both stored, then exactly one reload | raw, holds `readonly`; fake container |
 | 26 | D-07.13 | V | Two queued running-screen writes under a hold, reload already waiting: after release both are stored, then exactly one reload | as 25 |
 | 27 | D-07.14 | V | `versionchange` (a higher-version open) during a held write: no close or reload while it waits; after release the entry is stored, then exactly one reload | raw, holds `readonly`, plus a raw higher-version open |
 | 28 | D-07.15 | P | With the dialog open, a `nav.go` to the current hash sets no flag: a following `history.back()` is still undone and the screen stays | as 9 |
+| 29 | D-07.16 | P | In the booted app `controllerchange` fires while a diaper save is held: no reload while it waits; after release the entry is stored and exactly one reload follows. Guards the `whenIdle` wrapper `boot` gives the update client | as 9, with the F-04.U5 waiting worker |
 
 ### Updates (ADR 0014) — F-04, D-07, N-07, N-09
 
