@@ -2641,3 +2641,4 @@ N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/inte
 | F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 the "Solids logged" toast shows only after the entry is stored, and a reload right after it keeps the entry | passing (pins the rule) |
 | F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 leaving by a tap on Timeline in the nav while the save is still being written does not lose the entry | passing (pins the rule) |
 | F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 leaving by the browser Back gesture while the save is still being written does not lose the entry | passing (pins the rule) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.23 a press that starts on a form button still counts when the nav comes back during it | failing (app defect, #101) |

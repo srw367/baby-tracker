@@ -22,6 +22,7 @@ import {
   seedBreast,
   seedDiaper,
   seedSleep,
+  seedSolids,
   setNow,
   toast,
   undoBtn,
@@ -298,6 +299,30 @@ test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and th
     await goTo(page, '#/timeline'); // the field is removed with the screen, no blur
     await expect(main(page).getByRole('button', { name: /previous day/i })).toBeVisible();
     await expect(nav(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  // #101: the nav returns 150 ms after a text field loses focus. If a press is in progress where it lands, the release
+  // hits the nav, no click fires and the tap is silently dropped (the cause of the F-18.21 / F-18.24 CI flakes).
+  test('N-01.23 a press that starts on a form button still counts when the nav comes back during it', async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await fixClock(context);
+    await open(page, baseURL);
+    await seedSolids(page, { start: T - HOUR }); // a recent food: its chip row puts the amount buttons at the bottom edge
+    await open(page, baseURL, '#/log/solids');
+    const navTop = (await boxOf(nav(page), 'nav')).y;
+    await main(page).getByRole('textbox', { name: /food/i }).fill('Peas');
+    await expect(nav(page)).toBeHidden();
+    const five = main(page).getByRole('group', { name: /eat/i }).getByRole('button', { name: '5', exact: true }).first();
+    await five.scrollIntoViewIfNeeded();
+    const b = await boxOf(five, 'amount 5');
+    const y = b.y + b.height / 2;
+    expect(y, 'the press is where the nav will come back (else this case is vacuous)').toBeGreaterThan(navTop);
+    await page.mouse.move(b.x + b.width / 2, y);
+    await page.mouse.down(); // the field loses focus here
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await expect(five).toHaveAttribute('aria-pressed', 'true');
+    await expect(nav(page)).toBeVisible(); // and the nav does come back afterwards
   });
 
   test('N-01.17 a dirty Catch-up scrolled to the bottom: a nav tap shows "Discard these entries?" inside the viewport, not under the nav', async ({ page, context, baseURL }) => {
