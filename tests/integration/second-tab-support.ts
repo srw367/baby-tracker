@@ -249,7 +249,8 @@ export async function installAndSimulateUpdate(page: Page, baseURL: string) {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // No wait for a controller before the reload: the other tab's first worker can run clients.claim() while this page
+  // is still navigating, and then this page never gets one, nor any statechange. A new navigation is controlled.
   await page.reload(); // now the page starts controlled, as on any later launch
   await expect(ready(page)).toBeVisible();
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page must start controlled').toBe(true);
