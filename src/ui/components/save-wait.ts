@@ -9,7 +9,10 @@ export const SAVE_WAIT_TEXT =
   'Keep this app open. If it is also open in a browser tab, switch to that tab, let any saving finish, close it and come back here. If you have to close this app, check the timeline before you log this again.';
 export const NOT_SAVED_TEXT = 'The change that was waiting was not saved.';
 
-export function createSaveWait(writes: PendingWrites, toast: AppContext['toast']): { el: HTMLDialogElement; isOpen(): boolean; destroy(): void } {
+export function createSaveWait(
+  writes: PendingWrites,
+  toast: AppContext['toast'],
+): { el: HTMLDialogElement; isOpen(): boolean; failures(): number; destroy(): void } {
   const el = h(
     'dialog',
     { class: 'save-wait', role: 'alertdialog', tabindex: '-1', 'aria-labelledby': 'save-wait-title', 'aria-describedby': 'save-wait-text' },
@@ -17,6 +20,7 @@ export function createSaveWait(writes: PendingWrites, toast: AppContext['toast']
     h('p', { id: 'save-wait-text' }, SAVE_WAIT_TEXT),
   );
   let slow = false;
+  let failed = 0;
   const open = () => {
     if (!el.open) el.showModal();
     el.focus();
@@ -28,6 +32,7 @@ export function createSaveWait(writes: PendingWrites, toast: AppContext['toast']
   });
   const off = writes.onSlow((e) => {
     if (e === 'failed') {
+      failed += 1;
       toast.show({ parts: [NOT_SAVED_TEXT] }); // the form may be gone, so say it here too
       return;
     }
@@ -35,5 +40,5 @@ export function createSaveWait(writes: PendingWrites, toast: AppContext['toast']
     if (slow) open();
     else if (el.open) el.close();
   });
-  return { el, isOpen: () => slow, destroy: off };
+  return { el, isOpen: () => slow, failures: () => failed, destroy: off };
 }

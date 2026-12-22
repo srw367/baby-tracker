@@ -172,7 +172,7 @@ function endpointText(t: UtcMs, c: RowCtx): string {
 }
 
 /** "(10:00 PM CST)" for the endpoints logged in a zone with another offset than the home zone (D-11, D-10). */
-function localTimeText(e: Entry, c: RowCtx): string | null {
+export function localTimeText(e: Pick<Entry, 'start' | 'startZone' | 'end' | 'endZone' | 'running'>, c: Pick<RowCtx, 'homeZone'>): string | null {
   const parts: string[] = [];
   const at = (t: UtcMs, zone: IanaZone | null): void => {
     if (zone !== null && needsLocalTime(t, zone, c.homeZone)) parts.push(`${formatClock(t, zone)} ${zoneAbbrev(t, zone)}`);

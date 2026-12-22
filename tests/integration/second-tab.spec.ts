@@ -17,6 +17,7 @@ import {
   allEntries,
   asFile,
   btn,
+  patchRaw,
   backBtn,
   commentBox,
   dumpAll,
@@ -442,6 +443,163 @@ test.describe('a write that waits', () => {
       await expect(toastWith(page, f.logged)).toBeVisible();
       expect(await ofKind(page, f.kind)).toHaveLength(f.before + 1);
     });
+  }
+
+  // #116: a save that fails after the form was left says so, once.
+  /** Every message the toast is given from now on, including one that replaces another at once. */
+  const recordToasts = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as unknown as { __toasts: string[] };
+      w.__toasts = [];
+      new MutationObserver((records) => {
+        for (const r of records) for (const n of r.addedNodes) if (n.nodeName === 'SPAN') w.__toasts.push(n.textContent ?? '');
+      }).observe(document.querySelector('.toast')!, { childList: true });
+    });
+  const toasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
+
+  for (const f of CARE_FORMS) {
+    const lost = `${f.form === 'medicine' ? 'Medicine' : 'Temperature'} entry was not saved.`;
+
+    test(`D-07.19 ${f.form}: left, then the write fails inside 5 s: one message says the entry was not saved`, async ({ page, holder, baseURL }) => {
+      const other = await formUnderHold(page, holder, baseURL, f);
+      await abortNextWrites(page, 'entries');
+      await pauseClock(page);
+      await recordToasts(page);
+      await f.save(page).click();
+      await expect(f.save(page)).toBeDisabled();
+      await backBtn(page).click();
+      await navLink(page, 'Timeline').click();
+      await expect(page).toHaveURL(/#\/timeline$/);
+
+      await other.release();
+      await expect(toastWith(page, lost)).toBeVisible();
+      await expect(notice(page)).toBeHidden();
+      expect(await toasts(page)).toEqual([lost]);
+      await expect(page).toHaveURL(/#\/timeline$/);
+      expect(await ofKind(page, f.kind)).toHaveLength(f.before);
+    });
+
+    test(`D-07.20 ${f.form}: left, then the write fails after 5 s: exactly one message`, async ({ page, holder, baseURL }) => {
+      const other = await formUnderHold(page, holder, baseURL, f);
+      await abortNextWrites(page, 'entries');
+      await recordToasts(page);
+      await saveLeaveAndWait(page, f.save(page), 'back');
+
+      await other.release();
+      await page.clock.resume();
+      await expect(toastWith(page, NOT_SAVED_TOAST)).toBeVisible();
+      await expect(notice(page)).toBeHidden();
+      expect(await toasts(page)).toEqual([NOT_SAVED_TOAST]);
+      expect(await ofKind(page, f.kind)).toHaveLength(f.before);
+    });
+  }
+
+  test('D-07.21 medicine edit: left, then the write fails: the message says the changes were not saved', async ({ page, holder, baseURL }) => {
+    const f = CARE_FORMS[0]!;
+    const other = await formUnderHold(page, holder, baseURL, {
+      ...f,
+      open: async (p: Page) => {
+        await goTo(p, `#/log/medicine/${medicine(711).id as string}`);
+        await expect(btn(p, 'mL')).toHaveAttribute('aria-pressed', 'true');
+      },
+    });
+    await (await openComment(page)).fill(COMMENT);
+    await abortNextWrites(page, 'entries');
+    await pauseClock(page);
+    await btn(page, 'Save dose given').click();
+    await expect(btn(page, 'Save dose given')).toBeDisabled();
+    await backBtn(page).click();
+    await btn(page, 'Discard').click();
+
+    await other.release();
+    await expect(toastWith(page, 'Changes to the medicine entry were not saved.')).toBeVisible();
+    expect((await ofKind(page, 'medicine'))[0]).toMatchObject({ comment: '' });
+  });
+
+  // #116: the same for a delete, so a parent never thinks a dose or reading was removed when it was not.
+  for (const f of CARE_FORMS) {
+    const kept = `The ${f.form} entry was not deleted.`;
+    const id = (f.form === 'medicine' ? medicine(711) : temperature()).id as string;
+    const editForm = {
+      ...f,
+      open: async (page: Page) => {
+        await goTo(page, `#/log/${f.kind}/${id}`);
+        await expect(btn(page, 'Delete')).toBeVisible();
+      },
+    };
+    const stillThere = async (page: Page) =>
+      expect(await ofKind(page, f.kind)).toEqual([expect.objectContaining({ id, deleted: 0 })]);
+
+    test(`D-07.22 ${f.form}: left, then the delete fails inside 5 s: one message says the entry was not deleted`, async ({ page, holder, baseURL }) => {
+      const other = await formUnderHold(page, holder, baseURL, editForm);
+      await abortNextWrites(page, 'entries');
+      await pauseClock(page);
+      await recordToasts(page);
+      await btn(page, 'Delete').click();
+      await expect(btn(page, 'Delete')).toBeDisabled();
+      await backBtn(page).click();
+      await navLink(page, 'Timeline').click();
+      await expect(page).toHaveURL(/#\/timeline$/);
+
+      await other.release();
+      await expect(toastWith(page, kept)).toBeVisible();
+      await expect(notice(page)).toBeHidden();
+      expect(await toasts(page)).toEqual([kept]);
+      await stillThere(page);
+    });
+
+    test(`D-07.23 ${f.form}: left, then the delete fails after 5 s: exactly one message`, async ({ page, holder, baseURL }) => {
+      const other = await formUnderHold(page, holder, baseURL, editForm);
+      await abortNextWrites(page, 'entries');
+      await recordToasts(page);
+      await pauseClock(page);
+      await btn(page, 'Delete').click();
+      await expect(btn(page, 'Delete')).toBeDisabled();
+      await backBtn(page).click();
+      await navLink(page, 'Timeline').click();
+      await passSlowWrite(page);
+
+      await other.release();
+      await page.clock.resume();
+      await expect(toastWith(page, NOT_SAVED_TOAST)).toBeVisible();
+      await expect(notice(page)).toBeHidden();
+      expect(await toasts(page)).toEqual([NOT_SAVED_TOAST]);
+      await stillThere(page);
+    });
+  }
+
+  // #116: the delete fails because another tab had already deleted the entry, so "was not deleted" would be untrue.
+  for (const f of CARE_FORMS) {
+    const gone = `The ${f.form} entry was already deleted.`;
+    const id = (f.form === 'medicine' ? medicine(711) : temperature()).id as string;
+
+    for (const slow of [false, true]) {
+      const testId = slow ? 'D-07.25' : 'D-07.24';
+      test(`${testId} ${f.form}: another tab deleted it, then this delete is left and fails ${slow ? 'after' : 'inside'} 5 s: the message says it was already deleted`, async ({ page, holder, baseURL }) => {
+        await open(holder, baseURL);
+        await f.seed(holder);
+        await open(page, baseURL);
+        await goTo(page, `#/log/${f.kind}/${id}`);
+        await expect(btn(page, 'Delete')).toBeVisible();
+        await patchRaw(holder, id, { deleted: 1, localSeq: 2 });
+        const other = await hold(holder, ALL_STORES, 'readonly');
+        await recordToasts(page);
+        await pauseClock(page);
+        await btn(page, 'Delete').click();
+        await expect(btn(page, 'Delete')).toBeDisabled();
+        await backBtn(page).click();
+        await navLink(page, 'Timeline').click();
+        await expect(page).toHaveURL(/#\/timeline$/);
+        if (slow) await passSlowWrite(page);
+
+        await other.release();
+        if (slow) await page.clock.resume();
+        await expect(toastWith(page, gone)).toBeVisible();
+        await expect(notice(page)).toBeHidden();
+        expect((await toasts(page)).at(-1)).toBe(gone);
+        expect(await toasts(page)).not.toContain(`The ${f.form} entry was not deleted.`);
+      });
+    }
   }
 
   test('F-04.U8 with a worker waiting, a save held and Back to Home: Reload before the dialog does nothing; after release one entry is stored and Reload works', async ({ page, holder, baseURL }) => {

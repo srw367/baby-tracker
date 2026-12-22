@@ -24,3 +24,7 @@ Open a new form with the product and exact pair from the most recent valid medic
 - Backdating changes which records can prefill. Explicitly typed values survive a draft-time change.
 - The entry repository reruns the same ordered lookup and compares the winner and values in the write transaction. A new winner or changed source requires a refreshed form and another save. Draft generations prevent late lookups from overwriting manual edits.
 - Amounts from another medicine or a deleted entry never populate the draft.
+
+## Amendment, 2026-12-22 (#116, PM decision)
+
+A refused save clears the copied values and never refills them. This replaces "require a refreshed form and another save" above: refilling re-enabled Save, so a double tap could store a dose the parent had not reviewed. Only the parent's own action (choosing the medicine again, changing the time, reopening) copies a dose again. A copied temperature reading and method are cleared the same way. A time tick or another tab never changes a value on the form.

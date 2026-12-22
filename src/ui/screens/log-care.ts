@@ -1,13 +1,12 @@
 import { readingText, readingValue } from '../../domain/care-measurements';
 import { normalizeComment } from '../../domain/text';
 import { TEMPERATURE_METHODS } from '../../domain/types';
-import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading } from '../../domain/types';
+import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading, Uuid } from '../../domain/types';
 import { eligibleDose, PRESETS } from '../../repo/care-history';
 import type { CareRecord, CareSaveGuard, Product } from '../../repo/care-history';
 import type { EntryPatch, WriteResult } from '../../repo/entries';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { addDays, dayKeyOf } from '../../time/days';
-import { formatClock } from '../../time/format';
 import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
@@ -17,12 +16,13 @@ import { returnRoute } from '../return-route';
 import { offerUndo } from '../undo';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { FormState } from '../view/entry-form-vm';
-import { formatDateTime } from '../view/export-vm';
+import { careAgedTimeText, careDayTitle, careNewestText, careRefusedText, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
 import { resolveTime } from '../view/time-vm';
-import { dayTitle } from '../view/timeline-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+// Only changed text is written: the age is repainted by the ticker while the form is open (#116).
+const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
 const decimal = (text: string): number => /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(text) ? Number(text) : NaN;
 const action = (name: string, run: () => void, cls = 'btn') => {
   const b = h('button', { type: 'button', class: cls }, name);
@@ -65,6 +65,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let checkedLink: CareRecord<'temperature'> | undefined;
     let medSource: CareRecord<'medicine'> | undefined;
     let tempSource: CareRecord<'temperature'> | undefined;
+    let newest: CareRecord | undefined; // of the source's medicine, or of all readings, up to now (#116)
     let allMedicine = true;
     let numericIsManual = false;
     let methodIsManual = false;
@@ -72,6 +73,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let dirty = false;
     let busy = false;
     let requiresReopen = false;
+    let held = false; // after a refused save that left a saveable form: Save waits for a tap on a field (#116)
     let generation = 0;
 
     const title = kind === 'medicine' ? 'Medicine' : 'Temperature';
@@ -85,6 +87,8 @@ export const logCare: Screen = (root, ctx, route) => {
         if (!editing && at !== lastAt) {
           lastAt = at;
           allMedicine = false;
+          dropHistoryError();
+          release();
           void refresh(false);
         }
       },
@@ -93,6 +97,12 @@ export const logCare: Screen = (root, ctx, route) => {
     const numeric = h('input', { type: 'text', inputmode: 'decimal', class: 'input', 'aria-label': kind === 'medicine' ? 'Dose' : 'Reading' });
     numeric.value = med ? String(med.details.dose.value) : temp ? String(temp.details.reading.value) : '';
     const sourceText = h('p', { class: 'muted' });
+    const newestText = h('p', { class: 'muted' });
+    newestText.hidden = true;
+    // A refused stale copy is said right above Save: the frame's error line is below the fold there (#116).
+    const historyError = h('p', { class: 'field-error', role: 'alert' });
+    const dropHistoryError = () => { historyError.textContent = ''; historyError.hidden = true; };
+    dropHistoryError();
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
     const selectedLabel = h('p', { class: 'muted' });
     const doseUnits = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dose unit' });
@@ -102,10 +112,17 @@ export const logCare: Screen = (root, ctx, route) => {
     const unitLabel = h('span', {}, `°${unit.toUpperCase()}`);
     let unavailable = false;
     let adding = false;
+    // The parent has acted on a field since the refusal.
+    const release = () => {
+      if (!held) return;
+      held = false;
+      save.disabled = busy || requiresReopen;
+    };
     const methodChoices = kind === 'temperature' ? TEMPERATURE_METHODS.map((value) => {
       const button = action(value[0]!.toUpperCase() + value.slice(1), () => {
         method = method === value ? null : value;
         methodIsManual = true;
+        release();
         dirty = true;
         generation += 1;
         paint();
@@ -123,6 +140,8 @@ export const logCare: Screen = (root, ctx, route) => {
             product = p;
             allMedicine = false;
             numericIsManual = false;
+            dropHistoryError();
+            release();
             clearDose();
             paint();
             if (!editing) void refresh(false);
@@ -133,6 +152,7 @@ export const logCare: Screen = (root, ctx, route) => {
         doseUnits.replaceChildren(...(['ml', 'mg'] as const).map((curr) => {
           const b = action(curr === 'ml' ? 'mL' : 'mg', () => {
             dirty = true;
+            release();
             generation += 1;
             if (medSource && doseUnit !== curr) { medSource = undefined; numeric.value = ''; }
             if (!medSource) numericIsManual = true;
@@ -143,44 +163,69 @@ export const logCare: Screen = (root, ctx, route) => {
           return b;
         }));
         addButton.hidden = adding;
-        sourceText.textContent = medSource ? `Last recorded dose · ${formatDateTime(medSource.start, medSource.startZone)}` : unavailable ? 'Medicine history unavailable for this product.' : '';
       } else {
         unitLabel.textContent = `°${unit.toUpperCase()}`;
         for (const { value, button } of methodChoices) button.setAttribute('aria-pressed', String(method === value));
-        sourceText.textContent = tempSource && (!numericIsManual || !methodIsManual)
-          ? `Last recorded ${numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method'} · ${formatDateTime(tempSource.start, tempSource.startZone)}${numericIsManual ? '' : ` · ${readingText(tempSource.details.reading)}`}` : '';
       }
+      paintSource();
     };
+    const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now());
+    function paintSource() {
+      const when = { newest, at: eventTime(), homeZone, now: ctx.now() };
+      let lines = { source: kind === 'medicine' && unavailable ? 'Medicine history unavailable for this product.' : '', newest: '' };
+      if (kind === 'medicine' && medSource) {
+        lines = careSourceLines({ ...when, what: 'dose', noun: 'dose', source: medSource, name: medSource.details.medicineName });
+      } else if (kind === 'temperature' && tempSource && (!numericIsManual || !methodIsManual)) {
+        lines = careSourceLines({
+          ...when, what: numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method', noun: 'reading',
+          source: tempSource, ...(!numericIsManual && { detail: readingText(tempSource.details.reading) }),
+        });
+      }
+      // Nothing copied, or everything typed over: the newest recorded entry is still stated as a fact (#116).
+      if (!lines.newest && newest && (kind === 'medicine' ? !medSource : numericIsManual && methodIsManual || !tempSource)) {
+        lines.newest = careNewestText(kind === 'medicine' ? 'dose' : 'reading',
+          newest.kind === 'medicine' ? newest.details.medicineName : undefined, newest, homeZone, ctx.now());
+      }
+      setText(sourceText, lines.source);
+      setText(newestText, lines.newest);
+      newestText.hidden = !lines.newest;
+    }
     function clearDose() {
       medSource = undefined;
       unavailable = false;
+      newest = undefined;
       numeric.value = '';
       doseUnit = undefined;
     }
 
-    async function refresh(choose: boolean, force = false): Promise<void> {
+    async function refresh(choose: boolean): Promise<void> {
       const gen = ++generation;
       const at = eventTime();
       try {
         if (kind === 'medicine') {
-          if (numericIsManual && !force) return;
+          if (numericIsManual) return;
           const id = product?.id;
           const [latest, choices] = await Promise.all([
             allMedicine ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
             ctx.entries.listProducts(),
           ]);
           if (disposed || gen !== generation) return;
+          const usable = !!latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id);
+          const upToNow = usable ? await ctx.entries.latestCare('medicine', ctx.now(), { productId: latest!.details.medicineProductId! }) : undefined;
+          if (disposed || gen !== generation) return;
           products = choices;
           clearDose();
-          if (latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id)) {
+          newest = upToNow;
+          if (latest && usable) {
             product = { id: latest.details.medicineProductId, label: latest.details.medicineName };
             medSource = latest;
             doseUnit = latest.details.dose.unit;
             numeric.value = String(latest.details.dose.value);
           } else unavailable = !!latest;
         } else {
-          const latest = await ctx.entries.latestCare('temperature', at);
+          const [latest, upToNow] = await Promise.all([ctx.entries.latestCare('temperature', at), ctx.entries.latestCare('temperature', ctx.now())]);
           if (disposed || gen !== generation) return;
+          newest = upToNow;
           tempSource = latest;
           if (!numericIsManual) numeric.value = latest ? String(readingValue(latest.details.reading, unit)) : '';
           if (!methodIsManual) method = latest?.details.method ?? null;
@@ -190,6 +235,59 @@ export const logCare: Screen = (root, ctx, route) => {
         if (!disposed && gen === generation) frame.showError('Could not load the previous entry.');
       }
     }
+    // Time passes and other tabs write while the form is open (#116). This rereads for the text only: a value
+    // on screen changes by the parent's own action alone, and the save-time check refuses a stale copy.
+    let rechecking = false;
+    async function recheck(): Promise<void> {
+      if (editing || rechecking) return;
+      rechecking = true;
+      const gen = generation;
+      const productId = medSource?.details.medicineProductId ?? product?.id;
+      try {
+        const latest = await ctx.entries.latestCare(kind, ctx.now(), productId ? { productId } : {});
+        if (disposed || gen !== generation) return;
+        newest = latest;
+        paintSource();
+      } catch { /* The next tick tries again. */ } finally { rechecking = false; }
+    }
+    // A save refused because the history changed takes the copied values off the form and never refills them: a
+    // second tap finds nothing unseen to store (ADR 0033). Only the parent's own action fills them again.
+    async function clearRefused(source: CareRecord, checked: { productId?: Uuid }): Promise<void> {
+      generation += 1;
+      allMedicine = false;
+      const cleared: string[] = [];
+      if (kind === 'medicine') {
+        if (!numericIsManual) { clearDose(); cleared.push('dose'); }
+      } else {
+        tempSource = undefined;
+        if (!numericIsManual) { numeric.value = ''; cleared.push('reading'); }
+        if (!methodIsManual && method !== null) { method = null; cleared.push('method'); }
+      }
+      held = Number.isFinite(decimal(numeric.value)) && (kind === 'temperature' || !!doseUnit);
+      paint();
+      let newer = false;
+      let other: string | undefined;
+      let fill = false;
+      try {
+        const at = eventTime();
+        const of = source.kind === 'medicine' ? { productId: source.details.medicineProductId! } : {};
+        const [current, same, latest, choices] = await Promise.all([
+          ctx.entries.latestCare(source.kind, at, checked), ctx.entries.latestCare(source.kind, at, of),
+          ctx.entries.latestCare(source.kind, ctx.now(), of), source.kind === 'medicine' ? ctx.entries.listProducts() : [],
+        ]);
+        newer = !!current && isNewerCare(current, source);
+        if (newer && current!.kind === 'medicine' && source.kind === 'medicine' &&
+          current!.details.medicineProductId !== source.details.medicineProductId) other = current!.details.medicineName;
+        fill = same?.kind === 'medicine' && eligibleDose(same, choices);
+        newest = latest;
+        paintSource();
+      } catch { /* The message below is still true without the detail. */ }
+      historyError.textContent = careRefusedText({ kind, newer, ...(other && { other }), cleared, held, fill });
+      historyError.hidden = false;
+    }
+    numeric.addEventListener('focus', release);
+    numeric.addEventListener('click', release);
+    numeric.addEventListener('input', release);
     numeric.addEventListener('input', () => {
       generation += 1;
       numericIsManual = true;
@@ -233,7 +331,7 @@ export const logCare: Screen = (root, ctx, route) => {
 
     const linkedUnit = units === 'metric' ? 'c' : 'f';
     const readingMeta = (row: CareRecord<'temperature'>) =>
-      [formatClock(row.start, homeZone), row.details.method].filter(Boolean).join(' · ');
+      [careRowTimeText(row, homeZone), row.details.method].filter(Boolean).join(' · ');
     const linkTitle = h('h3', { id: 'temperature-picker-title' }, 'Choose a temperature');
     const linkPanel = h('section', {
       class: 'temperature-picker', id: 'temperature-picker', 'aria-labelledby': 'temperature-picker-title',
@@ -244,8 +342,8 @@ export const logCare: Screen = (root, ctx, route) => {
       linkId = null; checkedLink = linked = undefined; dirty = true; paintLink();
     });
     function paintLink() {
-      linkSummary.textContent = linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${formatDateTime(linked.start, homeZone)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
-        : linkId ? 'Linked reading unavailable' : '';
+      setText(linkSummary, linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${aged(linked)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
+        : linkId ? 'Linked reading unavailable' : '');
       linkSummary.hidden = !linkId;
       clearLink.hidden = !linkId;
     }
@@ -267,6 +365,12 @@ export const logCare: Screen = (root, ctx, route) => {
     linkPanel.append(h('div', { class: 'temperature-picker-header' }, linkTitle, cancel),
       h('div', { class: 'day-head' }, prev, linkDay, next), linkStatus, linkChoices);
     let pickerGeneration = 0;
+    // Repainted by the ticker too: left open past midnight, "Today" is yesterday (#116).
+    function paintPickerDay() {
+      const today = dayKeyOf(ctx.now(), homeZone);
+      setText(linkDay, careDayTitle(pickerDay, today));
+      next.disabled = pickerDay >= today;
+    }
     function closePicker() {
       pickerGeneration += 1;
       linkPanel.hidden = true;
@@ -276,12 +380,10 @@ export const logCare: Screen = (root, ctx, route) => {
     async function linkOnDay(day: string) {
       const gen = ++pickerGeneration;
       pickerDay = day;
-      const today = dayKeyOf(ctx.now(), homeZone);
       linkPanel.hidden = false;
       pick.setAttribute('aria-expanded', 'true');
       linkDay.dateTime = day;
-      linkDay.textContent = dayTitle(day, today);
-      next.disabled = day >= today;
+      paintPickerDay();
       linkChoices.replaceChildren();
       linkStatus.hidden = false;
       linkStatus.textContent = 'Loading readings…';
@@ -322,15 +424,25 @@ export const logCare: Screen = (root, ctx, route) => {
       frame.release();
       frame.showError('The entry changed. Your draft was not saved. Reopen the entry to review the current values.');
     };
+    // The form is gone: say it on whatever screen is open. A write that was slow has said it already (#75, #116).
+    const sayIfSilent = (slowBefore: number, text: string) => {
+      if (ctx.slowFailures() === slowBefore) ctx.toast.show({ parts: [text] });
+    };
     const remove = editing ? createDeleteControl({ running: false, onDelete: async () => {
       if (busy || requiresReopen) return false;
       busy = true;
       save.disabled = true;
+      const slowBefore = ctx.slowFailures();
       try {
         done(await ctx.entries.softDelete(editing.id, editing.localSeq), 'Deleted');
         return true;
       } catch (error) {
-        if (error instanceof ConflictError && error.reason === 'entry-changed') {
+        if (disposed) {
+          // Another tab may have deleted it first: then "not deleted" would be untrue (#116).
+          const gone = await ctx.entries.get(editing.id, { includeDeleted: true }).then((e) => e?.deleted === 1, () => false);
+          if (gone) ctx.toast.show({ parts: [`The ${title.toLowerCase()} entry was already deleted.`] });
+          else sayIfSilent(slowBefore, `The ${title.toLowerCase()} entry was not deleted.`);
+        } else if (error instanceof ConflictError && error.reason === 'entry-changed') {
           reportStale();
           remove?.setDisabled(true);
         } else frame.showError('Could not delete the entry.');
@@ -340,7 +452,7 @@ export const logCare: Screen = (root, ctx, route) => {
 
     const save = action(kind === 'medicine' ? 'Save dose given' : 'Save reading taken', () => void write(), 'btn btn-primary btn-action');
     async function write() {
-      if (busy || requiresReopen) return;
+      if (busy || held || requiresReopen) return;
       frame.showError('');
       if (fields.blockOnInvalid()) return;
       const state = fields.state();
@@ -366,9 +478,11 @@ export const logCare: Screen = (root, ctx, route) => {
         details = { reading, method };
         if (tempSource && (!numericIsManual || !methodIsManual)) guard.history = { source: tempSource };
       }
+      dropHistoryError();
       busy = true;
       save.disabled = true;
       remove?.setDisabled(true);
+      const slowBefore = ctx.slowFailures();
       try {
         const patch: EntryPatch = {};
         const at = resolveTime(state.time);
@@ -385,26 +499,33 @@ export const logCare: Screen = (root, ctx, route) => {
         }
         done(result, editing ? 'Updated' : `${title} logged`);
       } catch (error) {
-        if (disposed) return;
+        if (disposed) {
+          sayIfSilent(slowBefore, editing ? `Changes to the ${title.toLowerCase()} entry were not saved.` : `${title} entry was not saved.`);
+          return;
+        }
         if (error instanceof ConflictError) {
           if (error.reason === 'entry-changed') reportStale();
-          else frame.showError(error.message);
-          if (guard.history && /history changed/u.test(error.message)) {
-            await refresh(false, true);
-            allMedicine = false;
-          }
+          else if (guard.history && /history changed/u.test(error.message)) {
+            await clearRefused(guard.history.source, guard.history.productId ? { productId: guard.history.productId } : {});
+          } else frame.showError(error.message);
         } else frame.showError(SAVE_FAILED);
-      } finally { busy = false; save.disabled = requiresReopen; remove?.setDisabled(requiresReopen); }
+      } finally { busy = false; save.disabled = requiresReopen || held; remove?.setDisabled(requiresReopen); }
     }
     if (!editing) await refresh(true);
     if (disposed) { fields.dispose(); frame.release(); return; }
     paint();
+    const stopTick = ctx.ticker.onTick(() => {
+      paintSource();
+      paintLink();
+      if (!linkPanel.hidden) paintPickerDay();
+      void recheck();
+    });
     const numericField = h('label', {}, kind === 'medicine' ? 'Dose given' : 'Reading', numeric, ...(kind === 'temperature' ? [unitLabel] : []));
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
-      ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, linkSummary, pick, clearLink, linkPanel]
-      : [numericField, sourceText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
+      ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
+      : [numericField, sourceText, newestText, methodField]), historyError, save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
-    cleanup = () => { fields.dispose(); frame.release(); };
+    cleanup = () => { stopTick(); fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
     if (!disposed) root.append(h('p', { role: 'alert' }, 'Could not open this form.'));
