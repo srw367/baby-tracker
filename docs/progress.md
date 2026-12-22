@@ -108,6 +108,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-22 ~17:35 UTC | 20% | 22% | — | #109 merged; #99 waiting on CI |
 | 2026-12-22 ~18:00 UTC | 26% | 23% | — | #99 merged; CLI session ends |
 | 2026-12-22 ~20:57 UTC | 30% (resets 21:10) | 24% | 36% | Desktop session resumes; #101 and #75 design started |
+| 2026-12-22 ~21:24 UTC | 8% (reset 21:10) | 27% | 53% | #75 designed and tested; build started |
+| 2026-12-22 ~22:21 UTC | 30% | 31% | 69% | #114 merged; #113 and #111 built; medicine security review started |
 
 ## Status
 
@@ -116,20 +118,22 @@ As of 2026-12-22. GitHub Issues are the task list; this is the summary.
 | Item | State |
 | --- | --- |
 | Phase 1 features | Built, merged and deployed |
-| Phase 1b (medicine, temperature) | Built and merged; gate review still to do, including the deferred code security review of #78 |
-| #101 flaky browser tests | In progress |
-| #75 app won't open while another tab holds the database (Android) | Design in progress |
+| Phase 1b (medicine, temperature) | Built and merged; security review done, #116 in progress; gate review still to do |
+| #101 flaky browser tests, #113 dropped taps | Fixed; PR #115 |
+| #75 app won't open while another tab holds the database | Merged (PR #114); Android check D-09.44 on #77 |
 | #85 share sheet fails (Android) | Diagnostic shipped; waiting on the Android retry |
 | #98 solids chips follow-ups | Next |
+| #111 export details off screen | Fixed; PR #118 |
 | #108 bottom nav once not fixed | Watching; not reproduced |
 | #77 iPhone device checks | Waiting on the PO |
-| #21, #42, #44, #46, #52, #76 | Phase 2 |
+| #21, #42, #44, #46, #52, #76, #112 | Phase 2 (#112 before the next schema version) |
 | #50, #55, #57 | Phase 3 |
 
 ## Blocked / needs the product owner
 
 - #85: retry JSON and CSV export on the Android phone and report the code shown in brackets.
-- #77: the remaining iPhone device checks.
+- #77: the remaining iPhone and Android device checks.
+- F-21: should the plain Tylenol and Motrin presets stay unfilled, with the requirement updated to say so?
 
 ## Questions for the PO on return
 
