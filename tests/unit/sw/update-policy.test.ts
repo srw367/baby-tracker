@@ -8,6 +8,7 @@ const base: In = {
   hadController: true,
   screen: 'main',
   formDirty: false,
+  writePending: false,
   userAsked: false,
   recentAutoApply: false,
 };

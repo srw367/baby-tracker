@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { STORE_DB, btn, fixClock, group, main, ofKind, open, saveBtn, toast } from './support';
+import { STORE_DB, btn, fixClock, goToReady, group, main, ofKind, open, saveBtn, toast } from './support';
 
 // #101: what happens while a save is still being written. A raw read-write transaction holds the entries store, so the
 // app's own write queues behind it until release(). WebKit, `vite preview`, synthetic data only.
@@ -54,23 +54,64 @@ test('F-18.36 the "Solids logged" toast shows only after the entry is stored, an
   expect(await foods(page)).toEqual(['Peas']);
 });
 
-for (const [how, leave] of [
-  ['a tap on Timeline in the nav', (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click()],
-  ['the browser Back gesture', (page: Page) => page.evaluate(() => history.back())],
-] as const)
-  test(`F-18.36 leaving by ${how} while the save is still being written does not lose the entry`, async ({ page, context, baseURL }) => {
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+const question = (page: Page) => page.getByText('Discard this entry?');
+
+// Each way out of the form ends on Timeline, so a save that then moved the parent Home would be seen.
+const WAYS = [
+  {
+    how: 'a tap on Timeline in the nav',
+    start: async (page: Page, baseURL: string | undefined) => {
+      await open(page, baseURL);
+      await btn(page, 'Solids').click();
+    },
+    leave: (page: Page) => nav(page).getByRole('link', { name: 'Timeline' }).click(),
+  },
+  {
+    how: 'the browser Back gesture',
+    start: async (page: Page, baseURL: string | undefined) => {
+      await open(page, baseURL, '#/timeline');
+      await goToReady(page, '#/log/solids');
+    },
+    leave: (page: Page) => page.evaluate(() => history.back()),
+  },
+];
+
+/** Fills Solids, holds the write, taps Save and tries to leave: the form is still dirty, so the app asks first. */
+async function saveThenLeave(page: Page, baseURL: string | undefined, way: (typeof WAYS)[number]) {
+  await way.start(page, baseURL);
+  await fillSolids(page, 'Peas');
+  await expect(nav(page)).toBeVisible();
+  await holdWrites(page);
+  await saveBtn(page).click();
+  await way.leave(page);
+  // Asserted while the write is still held: the save itself later goes Home, which would hide a swallowed tap.
+  await expect(question(page)).toBeVisible();
+  await expect(page).toHaveURL(/#\/log\/solids$/);
+}
+
+for (const way of WAYS) {
+  test(`F-18.36 ${way.how} while the save is still being written asks first, and the save then finishes and goes Home`, async ({ page, context, baseURL }) => {
     await fixClock(context);
-    await open(page, baseURL);
-    await btn(page, 'Solids').click();
-    await fillSolids(page, 'Peas');
-    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-    await holdWrites(page);
-    await saveBtn(page).click();
-    await leave(page);
-    await page.waitForTimeout(300);
-    await release(page);
+    await saveThenLeave(page, baseURL, way);
+    await release(page); // well within the 5 s of the "Not saved yet" notice (#75)
     await expect(toast(page)).toContainText('Solids logged');
+    await expect(btn(page, 'Solids')).toBeVisible();
+    await expect(question(page)).toHaveCount(0);
     expect(await foods(page)).toEqual(['Peas']);
-    await expect(page.getByText('Discard this entry?')).toHaveCount(0);
-    await expect(btn(page, 'Solids').or(main(page).getByRole('button', { name: /previous day/i }))).toBeVisible();
   });
+
+  test(`F-18.36 Discard after ${way.how} while the save is still being written: the parent stays on Timeline and the entry is stored once`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await saveThenLeave(page, baseURL, way);
+    await btn(page, 'Discard').click();
+    await expect(page).toHaveURL(/#\/timeline$/);
+    await expect(main(page).getByRole('button', { name: /previous day/i })).toBeVisible();
+    await release(page);
+    await expect(toast(page)).toContainText('Solids logged'); // the save has finished, so any jump has happened
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/#\/timeline$/);
+    await expect(main(page).getByRole('button', { name: /previous day/i })).toBeVisible();
+    expect(await foods(page)).toEqual(['Peas']);
+  });
+}
