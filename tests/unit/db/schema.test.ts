@@ -134,15 +134,15 @@ describe('D-07 first open seeds the database (design 4.3)', () => {
   });
 });
 
-// D-07: ask the browser not to evict our data, and record the answer in
-// deviceMeta.persisted. openDb takes the storage manager as an injected option.
+// D-07: ask the browser not to evict our data. openDb takes the storage manager as an injected option. The answer is not
+// stored: nothing reads it, and writing it would take a write lock on every boot (#75, design 9.5, ADR 0047).
 describe('D-07 storage persistence is requested at open', () => {
   const openWith = async (storage: unknown) => {
     const opts = { name: freshName(), indexedDB: new IDBFactory(), IDBKeyRange, storage };
     return openDb(opts as Parameters<typeof openDb>[0]);
   };
 
-  test('D-07 opening the db calls persist() once and records persisted = true when it resolves true', async () => {
+  test('D-07 opening the db calls persist() once and writes no persisted row when it resolves true', async () => {
     let calls = 0;
     const db = await openWith({
       persist: async () => {
@@ -151,11 +151,11 @@ describe('D-07 storage persistence is requested at open', () => {
       },
     });
     expect(calls).toBe(1);
-    expect((await db.deviceMeta.get('persisted'))?.value).toBe(true);
+    expect(await db.deviceMeta.get('persisted')).toBeUndefined();
     db.close();
   });
 
-  test('D-07 persisted = false is recorded when persist() resolves false', async () => {
+  test('D-07 persist() is requested and no persisted row is written when it resolves false', async () => {
     let calls = 0;
     const db = await openWith({
       persist: async () => {
@@ -164,34 +164,48 @@ describe('D-07 storage persistence is requested at open', () => {
       },
     });
     expect(calls).toBe(1);
-    expect((await db.deviceMeta.get('persisted'))?.value).toBe(false);
+    expect(await db.deviceMeta.get('persisted')).toBeUndefined();
     db.close();
   });
 
-  test('D-07 persisted = false is recorded when storage persistence is not available', async () => {
+  test('D-07 openDb resolves and writes no persisted row when storage persistence is not available', async () => {
     const db = await openWith({});
-    expect((await db.deviceMeta.get('persisted'))?.value).toBe(false);
+    expect(await db.deviceMeta.get('persisted')).toBeUndefined();
     db.close();
   });
 
-  test('D-07 openDb resolves and records persisted = false when persist() rejects', async () => {
-    const db = await openWith({ persist: () => Promise.reject(new Error('denied')) });
-    expect((await db.deviceMeta.get('persisted'))?.value).toBe(false);
+  test('D-07 openDb requests persist(), resolves and writes no persisted row when it rejects', async () => {
+    let calls = 0;
+    const db = await openWith({
+      persist: () => {
+        calls += 1;
+        return Promise.reject(new Error('denied'));
+      },
+    });
+    expect(calls).toBe(1);
+    expect(await db.deviceMeta.get('persisted')).toBeUndefined();
     db.close();
   });
 
-  test('D-07 openDb still resolves within persistTimeoutMs and records persisted = false when persist() never resolves', async () => {
+  test('D-07 openDb requests persist(), still resolves within persistTimeoutMs and writes no persisted row when persist() never resolves', async () => {
+    let calls = 0;
     const opts = {
       name: freshName(),
       indexedDB: new IDBFactory(),
       IDBKeyRange,
-      storage: { persist: () => new Promise<boolean>(() => {}) },
+      storage: {
+        persist: () => {
+          calls += 1;
+          return new Promise<boolean>(() => {});
+        },
+      },
       persistTimeoutMs: 50,
     };
     const started = Date.now();
     const db = await openDb(opts as Parameters<typeof openDb>[0]);
     expect(Date.now() - started).toBeLessThan(900);
-    expect((await db.deviceMeta.get('persisted'))?.value).toBe(false);
+    expect(calls).toBe(1);
+    expect(await db.deviceMeta.get('persisted')).toBeUndefined();
     db.close();
   }, 3000);
 
@@ -211,17 +225,24 @@ describe('D-07 storage persistence is requested at open', () => {
   }, 5000);
 
   test('N-04.7 default awaitPersistence (true) waits up to persistTimeoutMs, then resolves', async () => {
+    let calls = 0;
     const opts = {
       name: freshName(),
       indexedDB: new IDBFactory(),
       IDBKeyRange,
-      storage: { persist: () => new Promise<boolean>(() => {}) },
+      storage: {
+        persist: () => {
+          calls += 1;
+          return new Promise<boolean>(() => {});
+        },
+      },
       persistTimeoutMs: 300,
     };
     const started = Date.now();
     const db = await openDb(opts as Parameters<typeof openDb>[0]);
     expect(Date.now() - started).toBeGreaterThanOrEqual(250);
-    expect((await db.deviceMeta.get('persisted'))?.value).toBe(false);
+    expect(calls).toBe(1);
+    expect(await db.deviceMeta.get('persisted')).toBeUndefined();
     db.close();
   }, 5000);
 });
