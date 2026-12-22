@@ -311,8 +311,8 @@ export const logCare: Screen = (root, ctx, route) => {
     }
     paintLink();
 
+    // A write can land after the form was left (#75): the toast still shows; nav.finish then does nothing (design 9.5).
     const done = (result: WriteResult, text: string) => {
-      if (disposed) return;
       frame.release();
       ctx.nav.finish(returnRoute(ctx));
       offerUndo(ctx, result, { parts: [text] });

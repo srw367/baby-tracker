@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { setTime, expectTime } from './support';
+import { expectTime, open, setTime } from './support';
 
 // #26 verifier findings on #6: the edit screen (design 4.8), dark mode (5.4) and touch targets (N-01).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -11,10 +11,6 @@ test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 const T = new Date('2027-01-16T03:00:00Z');
 const STORE_DB = 'baby-tracker';
 
-async function open(page: Page, baseURL: string | undefined, hash = '') {
-  await page.goto((baseURL ?? '/') + hash);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-}
 async function fixClock(page: Page) {
   await page.clock.install({ time: T });
   await page.clock.setFixedTime(T);

@@ -337,9 +337,9 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10 a middle segment with an invalid start zone is rejected | passing |
 | D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10 a middle segment with an invalid end zone is rejected | passing |
 | D-10 | 1 | `tests/unit/repo/breast-feed.test.ts` | D-10 a closed middle segment with endZone null is rejected | passing |
-| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 opening the db calls persist() once and records persisted = true when it resolves true | passing |
-| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when persist() resolves false | passing |
-| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persisted = false is recorded when storage persistence is not available | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 opening the db calls persist() once and writes no persisted row when it resolves true | passing (changed: `persisted` is no longer written) |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 persist() is requested and no persisted row is written when it resolves false | passing (changed: `persisted` is no longer written) |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 openDb resolves and writes no persisted row when storage persistence is not available | passing (changed: `persisted` is no longer written) |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the data layer has files to scan | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule flags a synthetic table.delete(id) in a src/repo-like fixture | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 the narrowed rule flags a synthetic bulkDelete and clear | passing |
@@ -349,7 +349,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 (decision 60) caches.delete( is allowed in src/sw/worker.ts (cache cleanup, not user data) | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 (decision 60) no bracket-notation ['delete'] anywhere in src/ (it would dodge the scan) | passing |
 | N-04 | 1 | `tests/unit/db/schema.test.ts` | N-04.7 awaitPersistence:false resolves without waiting for a persist() that never settles | passing |
-| N-04 | 1 | `tests/unit/db/schema.test.ts` | N-04.7 default awaitPersistence (true) waits up to persistTimeoutMs, then resolves | passing |
+| N-04 | 1 | `tests/unit/db/schema.test.ts` | N-04.7 default awaitPersistence (true) waits up to persistTimeoutMs, then resolves | passing (changed: `persisted` is no longer written) |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains %s (XMLHttpRequest, WebSocket, sendBeacon, EventSource) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 no file under src/ contains an http:// or https:// URL | passing |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 flags a CDN script src | passing |
@@ -530,8 +530,8 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | D-11 | 1 | `tests/unit/repo/list-by-day.test.ts` | D-11.2 the entries read back from the list have the same stored zones as before the change | passing |
 | D-05 | 1 | `tests/unit/inspection/source-scan.test.ts` | D-05.4 / P-09 the scan finds source files under src/ | passing |
 | N-07 | 1 | `tests/unit/inspection/source-scan.test.ts` | N-07 ADR 0010 no file under src/domain imports 'dexie' | passing |
-| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 openDb resolves and records persisted = false when persist() rejects | passing |
-| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 openDb still resolves within persistTimeoutMs and records persisted = false when persist() never resolves | passing |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 openDb requests persist(), resolves and writes no persisted row when it rejects | passing (changed: `persisted` is no longer written) |
+| D-07 | 1 | `tests/unit/db/schema.test.ts` | D-07 openDb requests persist(), still resolves within persistTimeoutMs and writes no persisted row when persist() never resolves | passing (changed: `persisted` is no longer written) |
 | D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | D-03 D-05 create rejects when uuid() repeats an existing entry id, and the original is unchanged | passing |
 | D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | D-03 D-05 startSleep rejects when uuid() repeats an existing entry id, and the original is unchanged | passing |
 | D-03 | 1 | `tests/unit/repo/id-and-shape.test.ts` | D-03 D-05 addPlace rejects when uuid() repeats an existing place id, and the original is unchanged | passing |
@@ -2345,6 +2345,7 @@ access after the sandbox rejected its launch.
 | D-09, P-09 | iPhone | With synthetic medicine, temperature and a link, verify the local-save guidance before sharing JSON and CSV. Save JSON through **Save to Files → On My iPhone** and confirm that the file exists there. Exercise chooser cancellation. |
 | D-09, D-05, D-01 | Android | Use **Settings → Import a backup** and select the saved JSON from the native file picker. Review the preview, confirm the new entries and link, repeat the import, verify that a conflicting local edit is kept, exercise single-deletion confirmation, and reopen offline. |
 | F-10, F-20, F-21, N-03, P-10, S-18 | iPhone | Verify both two-tap repeat flows using synthetic entries, visible history timestamps, explicit save, entered units, and independent tile expiry. The finished-feature review also checks the absence of advice and dose or next-dose calculations. |
+| N-01 (ADR 0045, device check D5) | iPhone Home Screen PWA | Switch apps while typing, come back with the keyboard closed: the bottom nav is visible, or returns after one tap. |
 
 Secure transfer and OS save-destination enforcement are tracked in #76.
 Phase 1 exit remains the separate #14 build gate.
@@ -2633,3 +2634,84 @@ N-01.19: the tests are the `N-01.6 …` and `N-01.7 …` rows above (`tests/inte
 | D-09, P-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.42 saveFile names the share error (NotAllowedError, InvalidStateError, DataError, TypeError); canShare false is cannot-share-file-type; odd or long names and non-objects become unknown; no message in the result | passing (#85) |
 | D-09, P-09 | 1 | `tests/unit/ui/share-failed-text.test.ts` | D-09.42 the share failure line names the whitelisted error, otherwise unknown | passing (#85) |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.42 share rejecting with NotAllowedError: the panel names the error and stays ready | passing (#85) |
+
+## #101 Playwright flakes: saves in flight and taps under the returning nav
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 the "Solids logged" toast shows only after the entry is stored, and a reload right after it keeps the entry | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 a tap on Timeline in the nav while the save is still being written asks first, and the save then finishes and goes Home | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 Discard after a tap on Timeline in the nav while the save is still being written: the parent stays on Timeline and the entry is stored once | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 the browser Back gesture while the save is still being written asks first, and the save then finishes and goes Home | passing (pins the rule) |
+| F-18 | 1 | `tests/integration/save-in-flight.spec.ts` | F-18.36 Discard after the browser Back gesture while the save is still being written: the parent stays on Timeline and the entry is stored once | passing (pins the rule) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.23 a press that starts on a form button still counts when the nav comes back during it | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.24 a cancelled pointer (a scroll) lets the nav come back | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.25 a release with no click lets the nav come back | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.26 with two fingers down the nav waits for the last one | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.27 the page going hidden mid-press lets the nav come back | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.28 a release that never arrives is forgotten at the next tap | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.29 a mouse released outside the page is noticed when it moves with no button down | passing |
+
+## #111 The export panel comes into view
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09, N-01, N-03 | 1 | `tests/integration/export.spec.ts` | D-09.49 {JSON, CSV}: the file name, details and Save file are above the nav without scrolling (390x844, 375x667) | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.50 the saved message is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.51 "Not saved." after the share sheet is closed is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.52 the share failure / the "Couldn't make the file" message is above the nav without scrolling | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/export.spec.ts` | D-09.53 the view does not move when the panel is already in view, and is not scrolled while the file is being made | passing (#111) |
+| D-09, N-01 | 1 | `tests/integration/import.spec.ts` | D-09.54 "Export this phone first" brings the export panel above the nav, and again for the saved message | passing (#111) |
+
+## #75 Another tab holds the database (ADR 0047)
+
+Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` tests of `schema.test.ts` above were changed to match the accepted design.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-04 | 1 | `tests/unit/db/second-context.test.ts` | N-04.15 openDb resolves on a seeded database while another connection holds a read-only transaction on all four tables | passing |
+| N-04, D-07 | 1 | `tests/unit/db/second-context.test.ts` | N-04.16 a second open of a seeded database starts no readwrite transaction, persist() answering %s: it is still asked once and the old persisted row is left as it was | passing |
+| N-04 | 1 | `tests/unit/db/second-context.test.ts` | N-04.17 with a read-write transaction held on places, the watchdog rejects with BootTimeoutError at step check (db-timeout); after release a new openDb resolves | passing |
+| N-04, D-07 | 1 | `tests/unit/db/second-context.test.ts` | N-04.18 an older-version connection that ignores versionchange: openDb reports blocked, the watchdog gives db-blocked and every record is unchanged | passing |
+| N-04, D-07 | 1 | `tests/unit/db/second-context.test.ts` | N-04.18 an older-version connection that closes before the deadline: the steps are blocked, upgrade, check and openDb resolves with no error | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 a timeout at step blocked is db-blocked | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 a timeout at step %s is db-timeout | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 a timeout with no step is db-timeout | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 the step is read when the watchdog fires, not when it starts | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 the db-blocked and db-timeout texts are the ones in design 9.5 | passing |
+| N-04, D-07 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 the %s text lets the other tab finish before closing it, promises only saved entries, names Try again and offers no deletion | passing |
+| D-07 | 1 | `tests/unit/db/second-context.test.ts` | D-07.3 two contexts that both see an empty database as missing the seeds still seed once: one deviceId, one Home, one homeZone, each localSeq 1 | passing |
+| D-07 | 1 | `tests/unit/db/second-context.test.ts` | D-07.4 partly seeded, only %s missing: openDb adds that one and leaves the other records byte-equal | passing |
+| D-07 | 1 | `tests/unit/db/second-context.test.ts` | D-07.5 a create held by a read transaction: waiting comes once at 5 s, the write stays pending; after release clear comes and exactly one entry is stored | passing |
+| D-07 | 1 | `tests/unit/db/second-context.test.ts` | D-07.5 two slow writes give one waiting, and clear only when neither is left | passing |
+| D-07 | 1 | `tests/unit/db/second-context.test.ts` | D-07.5 a write that is slow and then aborts gives failed, then clear, and stores nothing | passing |
+| D-07 | 1 | `tests/unit/db/second-context.test.ts` | D-07.5 a normal save, and a write that fails at once, give no event | passing |
+| D-07, D-09 | 1 | `tests/unit/db/second-context.test.ts` | D-07.7 an import that lands between the check and the seed is kept: the seed does not overwrite it | passing |
+| N-07 | 1 | `tests/unit/db/second-context.test.ts` | N-07.12 onStep never reports check or seed, and all four tables are unchanged with the seeds missing | passing |
+| F-04 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | F-04.U7 decideUpdate: a pending write turns the running apply into offer | passing |
+| F-04 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | F-04.U7 apply() with a write pending posts nothing, and posts once the write has settled | passing |
+| F-04 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | F-04.U7 a write started after SKIP_WAITING delays the controllerchange reload until it settles, then one reload happens | passing |
+| D-07 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | D-07.12 a diaper with a new place is saving and the controllerchange reload is waiting: after release the place and the diaper are both stored, then exactly one reload | passing |
+| D-07 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | D-07.13 two queued running-screen writes, reload already waiting: after release both are stored, then exactly one reload | passing |
+| D-07 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | D-07.14 versionchange during a held write: no close and no reload while it waits; after release the entry is stored, then exactly one reload | passing |
+| N-04 | 1 | `tests/integration/second-tab.spec.ts` | N-04.20 with a read transaction held on every table and persist() answering differently from the old row, the app reaches ready and writes nothing | passing (local WebKit) |
+| N-04 | 1 | `tests/integration/second-tab.spec.ts` | N-04.21 with a write transaction held, the boot screen is db-timeout (check) with the other-tab text; close the other tab, Try again, ready with the same records | passing (local WebKit) |
+| N-04, D-07 | 1 | `tests/integration/second-tab.spec.ts` | N-04.22 with an older build holding the v2 database, the boot screen is db-blocked; close it, Try again, ready with every v2 record upgraded | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.6 the "Not saved yet" dialog appears with focus inside and the page behind inert; after release it closes, the toast shows on Home and one diaper is stored | passing (local WebKit) |
+| D-09 | 1 | `tests/integration/second-tab.spec.ts` | D-09.43 after a JSON import in the other tab, which stays open and holds a read transaction, the app opens and shows the imported entry | passing (local WebKit) |
+| D-09 | 1 | `manual (system test)` | D-09.44 Android: import in a Chrome tab, leave it in the background 30 minutes, open the installed app; record the result and any code line; if "Not saved yet" appears, system Back leaves it open | manual – Android system test |
+| N-07 | 1 | `tests/integration/second-tab.spec.ts` | N-07.13 as N-04.22 with 300 v2 records, reloading as soon as the older tab closes: ready, every record present once at the current version | passing (local WebKit); large histories are #112 |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.8 the app is closed while its diaper save waits: nothing is stored, and logging it again stores exactly one | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.8 the app is reloaded while its diaper save waits: nothing is stored, and logging it again stores exactly one | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.9 while the dialog is open system Back keeps the same form and asks no Discard question, Escape does not close it, and one diaper is stored after release | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.10 %s: left %s within 5 s, the dialog appears on Timeline; after release the logged toast shows, the parent stays there and one entry is stored | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.11 %s: left within 5 s and the write fails on release: the "not saved" toast shows and nothing is stored | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.11 %s: the write fails on release with the form still open: it keeps its values and shows its own error, the toast shows, and a retry stores exactly one | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/second-tab.spec.ts` | F-04.U8 with a worker waiting, a save held and Back to Home: Reload before the dialog does nothing; after release one entry is stored and Reload works | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/second-tab.spec.ts` | F-16.27 a diaper with a typed new place held on places: the dialog appears before any entry write; after release one place and one diaper are stored | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/second-tab.spec.ts` | F-16.27 reload during the wait for a new place and log again: still one place and one diaper | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.15 a nav.go to the current hash while the dialog is open lets no later Back through | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.16 controllerchange while a save is held: the booted app does not reload until the entry is stored, then reloads exactly once | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.17 %s: left %s within 5 s, the dialog appears on Timeline; after release the logged toast shows, the parent stays there and one entry is stored | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.18 %s: left within 5 s and the write fails on release: the "not saved" toast shows and nothing is stored | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.18 %s: the write fails on release with the form still open: it keeps its values and shows its own error, the toast shows, and a retry stores exactly one | passing (local WebKit) |

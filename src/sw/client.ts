@@ -48,6 +48,8 @@ export interface UpdateClientEnv {
   now(): number;
   forms: FormGuard;
   screen(): 'main' | 'form';
+  /** The database's pending-write counter: no reload while a save is waiting (#75, design pwa-shell.md 9.5). */
+  writes?: { pending(): number; whenIdle(): Promise<void> };
 }
 
 const THROTTLE_MS = 30 * 60_000;
@@ -74,7 +76,10 @@ export function createUpdateClient(env: UpdateClientEnv): UpdateClient {
   };
 
   c?.addEventListener('controllerchange', () => {
-    if (hadController && applyRequested) env.reload();
+    if (!hadController || !applyRequested) return;
+    // A save may have started since SKIP_WAITING: reload only once every step of it is stored.
+    if (env.writes) void env.writes.whenIdle().then(() => env.reload());
+    else env.reload();
   });
 
   let listenedReg: unknown;
@@ -119,6 +124,7 @@ export function createUpdateClient(env: UpdateClientEnv): UpdateClient {
       hadController,
       screen: env.screen(),
       formDirty: env.forms.anyDirty(),
+      writePending: (env.writes?.pending() ?? 0) > 0,
       userAsked: true,
       recentAutoApply: recentAutoApply(),
     });
@@ -137,6 +143,7 @@ export function createUpdateClient(env: UpdateClientEnv): UpdateClient {
       hadController,
       screen: 'main',
       formDirty: false,
+      writePending: false,
       userAsked: false,
       recentAutoApply: recentAutoApply(),
     });

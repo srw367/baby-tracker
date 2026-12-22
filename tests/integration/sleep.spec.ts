@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { setTime, expectTime } from './support';
+import { expectNewToast, expectTime, open, setTime } from './support';
 
 // #8 log sleep (F-02, F-04, F-15, F-17, TZ-02 / D-10; design entry-logging-ui 5.1, 5.3, 6.4, 6.5, 10; decision 100).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -53,10 +53,6 @@ const SEEDED = '88888888-8888-4888-8888-888888888888';
 const SEEDED_FEED = '77777777-7777-4777-8777-777777777777';
 const EDIT_ID = '66666666-6666-4666-8666-666666666666';
 
-async function open(page: Page, baseURL: string | undefined, hash = '') {
-  await page.goto((baseURL ?? '/') + hash);
-  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
-}
 /** Fixed clock for the whole context: Date.now() is `t` until setNow moves it. */
 async function fixClock(context: BrowserContext, t: number = T) {
   await context.clock.install({ time: new Date(t) });
@@ -1129,8 +1125,7 @@ test('F-07.13 / D-10 a sleep logged in Chicago and ended in New York: the edit f
   // change the start: typed in the entry's own zone (7:00 PM CST = 01:00Z); the zones stay
   await goTo(page, `#/log/sleep/${EDIT_ID}`);
   await setTime(page, 'Start', '2027-01-15T19:00');
-  await saveBtn(page).click();
-  await expect(toast(page)).toContainText('Sleep updated');
+  await expectNewToast(page, () => saveBtn(page).click(), 'Sleep updated');
   all = await sleeps(page);
   expect(all[0]).toMatchObject({ id: EDIT_ID, start: Date.parse('2027-01-16T01:00:00Z'), end, startZone: CHI, endZone: NY });
 });
