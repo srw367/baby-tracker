@@ -329,15 +329,22 @@ export const logCare: Screen = (root, ctx, route) => {
       frame.release();
       frame.showError('The entry changed. Your draft was not saved. Reopen the entry to review the current values.');
     };
+    // The form is gone: say it on whatever screen is open. A write that was slow has said it already (#75, #116).
+    const sayIfSilent = (slowBefore: number, text: string) => {
+      if (ctx.slowFailures() === slowBefore) ctx.toast.show({ parts: [text] });
+    };
     const remove = editing ? createDeleteControl({ running: false, onDelete: async () => {
       if (busy || requiresReopen) return false;
       busy = true;
       save.disabled = true;
+      const slowBefore = ctx.slowFailures();
       try {
         done(await ctx.entries.softDelete(editing.id, editing.localSeq), 'Deleted');
         return true;
       } catch (error) {
-        if (error instanceof ConflictError && error.reason === 'entry-changed') {
+        if (disposed) {
+          sayIfSilent(slowBefore, `The ${title.toLowerCase()} entry was not deleted.`);
+        } else if (error instanceof ConflictError && error.reason === 'entry-changed') {
           reportStale();
           remove?.setDisabled(true);
         } else frame.showError('Could not delete the entry.');
@@ -394,10 +401,7 @@ export const logCare: Screen = (root, ctx, route) => {
         done(result, editing ? 'Updated' : `${title} logged`);
       } catch (error) {
         if (disposed) {
-          // The form is gone: say it on whatever screen is open. A write that was slow has said it already (#75, #116).
-          if (ctx.slowFailures() === slowBefore) {
-            ctx.toast.show({ parts: [editing ? `Changes to the ${title.toLowerCase()} entry were not saved.` : `${title} entry was not saved.`] });
-          }
+          sayIfSilent(slowBefore, editing ? `Changes to the ${title.toLowerCase()} entry were not saved.` : `${title} entry was not saved.`);
           return;
         }
         if (error instanceof ConflictError) {

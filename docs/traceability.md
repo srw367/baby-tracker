@@ -2702,3 +2702,8 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.19 %s: left, then the write fails inside 5 s: one message says the entry was not saved | passing |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.20 %s: left, then the write fails after 5 s: exactly one message | passing |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.21 medicine edit: left, then the write fails: the message says the changes were not saved | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.9 under 48 h the age is in hours and minutes | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.10 from 48 h the age is whole days, rounded down | passing |
+| D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.23 days are elapsed time, not calendar days, over a daylight saving change | passing |
+| D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.22 %s: left, then the delete fails inside 5 s: one message says the entry was not deleted | passing |
+| D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.23 %s: left, then the delete fails after 5 s: exactly one message | passing |

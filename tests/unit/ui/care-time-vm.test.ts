@@ -42,7 +42,7 @@ describe('F-21 / D-11 last recorded time on the care form', () => {
 
   test('F-21.2 a dose from last year shows its year', () => {
     const e = at('2026-01-05T20:00:00Z');
-    expect(careAgedTimeText(e, NY, Date.parse('2027-01-05T20:00:00Z'))).toBe('Jan 5, 2026, 3:00 PM · 8760 h 0 min ago');
+    expect(careAgedTimeText(e, NY, Date.parse('2027-01-05T20:00:00Z'))).toBe('Jan 5, 2026, 3:00 PM · 365 days ago');
   });
 
   test('F-21.3 the year is judged in the home zone, just after New Year', () => {
@@ -54,6 +54,27 @@ describe('F-21 / D-11 last recorded time on the care form', () => {
   test('F-21.4 just now', () => {
     const e = at('2027-01-16T03:00:00Z');
     expect(careAgedTimeText(e, NY, e.start + 30_000)).toBe('Jan 15, 10:00 PM · 0 min ago');
+  });
+
+  test('F-21.9 under 48 h the age is in hours and minutes', () => {
+    const e = at('2027-01-13T17:00:00Z');
+    expect(careAgedTimeText(e, NY, e.start + 47 * HOUR + 59 * MIN)).toBe('Jan 13, 12:00 PM · 47 h 59 min ago');
+  });
+
+  test('F-21.10 from 48 h the age is whole days, rounded down', () => {
+    const e = at('2027-01-13T17:00:00Z');
+    expect(careAgedTimeText(e, NY, e.start + 48 * HOUR)).toBe('Jan 13, 12:00 PM · 2 days ago');
+    expect(careAgedTimeText(e, NY, e.start + 72 * HOUR - MIN)).toBe('Jan 13, 12:00 PM · 2 days ago');
+    expect(careAgedTimeText(e, NY, e.start + 72 * HOUR)).toBe('Jan 13, 12:00 PM · 3 days ago');
+  });
+
+  test('D-11.23 days are elapsed time, not calendar days, over a daylight saving change', () => {
+    // 1 PM to 1 PM two days later is only 47 h in spring.
+    const spring = at('2027-03-13T18:00:00Z');
+    expect(careAgedTimeText(spring, NY, Date.parse('2027-03-15T17:00:00Z'))).toBe('Mar 13, 1:00 PM · 47 h 0 min ago');
+    // 1 PM to noon two days later is already 48 h in autumn.
+    const autumn = at('2027-11-06T17:00:00Z');
+    expect(careAgedTimeText(autumn, NY, Date.parse('2027-11-08T17:00:00Z'))).toBe('Nov 6, 1:00 PM · 2 days ago');
   });
 
   test('D-11.19 a picker row shows the home clock and the labelled local time', () => {

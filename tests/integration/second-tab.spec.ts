@@ -515,6 +515,58 @@ test.describe('a write that waits', () => {
     expect((await ofKind(page, 'medicine'))[0]).toMatchObject({ comment: '' });
   });
 
+  // #116: the same for a delete, so a parent never thinks a dose or reading was removed when it was not.
+  for (const f of CARE_FORMS) {
+    const kept = `The ${f.form} entry was not deleted.`;
+    const id = (f.form === 'medicine' ? medicine(711) : temperature()).id as string;
+    const editForm = {
+      ...f,
+      open: async (page: Page) => {
+        await goTo(page, `#/log/${f.kind}/${id}`);
+        await expect(btn(page, 'Delete')).toBeVisible();
+      },
+    };
+    const stillThere = async (page: Page) =>
+      expect(await ofKind(page, f.kind)).toEqual([expect.objectContaining({ id, deleted: 0 })]);
+
+    test(`D-07.22 ${f.form}: left, then the delete fails inside 5 s: one message says the entry was not deleted`, async ({ page, holder, baseURL }) => {
+      const other = await formUnderHold(page, holder, baseURL, editForm);
+      await abortNextWrites(page, 'entries');
+      await pauseClock(page);
+      await recordToasts(page);
+      await btn(page, 'Delete').click();
+      await expect(btn(page, 'Delete')).toBeDisabled();
+      await backBtn(page).click();
+      await navLink(page, 'Timeline').click();
+      await expect(page).toHaveURL(/#\/timeline$/);
+
+      await other.release();
+      await expect(toastWith(page, kept)).toBeVisible();
+      await expect(notice(page)).toBeHidden();
+      expect(await toasts(page)).toEqual([kept]);
+      await stillThere(page);
+    });
+
+    test(`D-07.23 ${f.form}: left, then the delete fails after 5 s: exactly one message`, async ({ page, holder, baseURL }) => {
+      const other = await formUnderHold(page, holder, baseURL, editForm);
+      await abortNextWrites(page, 'entries');
+      await recordToasts(page);
+      await pauseClock(page);
+      await btn(page, 'Delete').click();
+      await expect(btn(page, 'Delete')).toBeDisabled();
+      await backBtn(page).click();
+      await navLink(page, 'Timeline').click();
+      await passSlowWrite(page);
+
+      await other.release();
+      await page.clock.resume();
+      await expect(toastWith(page, NOT_SAVED_TOAST)).toBeVisible();
+      await expect(notice(page)).toBeHidden();
+      expect(await toasts(page)).toEqual([NOT_SAVED_TOAST]);
+      await stillThere(page);
+    });
+  }
+
   test('F-04.U8 with a worker waiting, a save held and Back to Home: Reload before the dialog does nothing; after release one entry is stored and Reload works', async ({ page, holder, baseURL }) => {
     await open(holder, baseURL); // before the new worker exists: the holder must not apply it
     await installAndSimulateUpdate(page, baseURL ?? '/');
