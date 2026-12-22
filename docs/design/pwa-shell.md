@@ -852,6 +852,8 @@ Playwright's WebKit cannot produce.
 | 27 | D-07.14 | V | `versionchange` (a higher-version open) during a held write: no close or reload while it waits; after release the entry is stored, then exactly one reload | raw, holds `readonly`, plus a raw higher-version open |
 | 28 | D-07.15 | P | With the dialog open, a `nav.go` to the current hash sets no flag: a following `history.back()` is still undone and the screen stays | as 9 |
 | 29 | D-07.16 | P | In the booted app `controllerchange` fires while a diaper save is held: no reload while it waits; after release the entry is stored and exactly one reload follows. Guards the `whenIdle` wrapper `boot` gives the update client | as 9, with the F-04.U5 waiting worker |
+| 30 | D-07.17 | P | As 19, for the medicine and temperature forms: the "logged" toast shows with its Undo. An earlier entry prefills each form | as 9 |
+| 31 | D-07.18 | P | As 20, for the medicine and temperature forms | as 9 |
 
 ### Updates (ADR 0014) — F-04, D-07, N-07, N-09
 

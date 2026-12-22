@@ -2552,7 +2552,7 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.42 same start and createdAt: the larger id is listed first (hand-ordered ids 1,2,3 give 3,2,1) | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.41 start descending beats createdAt: a later start with an earlier createdAt is still first | passing |
 | F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.41 the damaged group stays above the rows (separate from vm.rows) | passing |
-| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.43 overlap flags are the same for ascending and descending input (two overlapping naps flagged, a separate one not) (guard: passes before the change) | passing |
+| F-11 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-11.43 overlap flags are the same for ascending and descending input (two overlapping naps flagged, a separate one not) (guard: passes before the change) | passing (guard: holds before the change) |
 | N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.14 .nav is position: fixed at the bottom with env(safe-area-inset-bottom) in its height and padding | passing |
 | N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.14 #app padding-bottom holds var(--nav-h) and env(safe-area-inset-bottom) | passing |
 | N-01 | 1 | `tests/unit/ui/shell-css.test.ts` | N-01.14 .toast bottom holds var(--nav-h) and env(safe-area-inset-bottom) and it sits above the nav (z-index 20 over 10) | passing |
@@ -2576,10 +2576,10 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 running feed: at the end of the page the last element is at or above the nav top and is not covered by it | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 catch-up: scrolled to the end and back to the top, the nav bottom equals innerHeight and its top never moves | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.13 catch-up: at the end of the page the last element is at or above the nav top and is not covered by it | passing |
-| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 Home and the Timeline really do scroll at this height (the cases above are not vacuous) (guard) | passing |
-| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/: nav visible with Home, Timeline, Settings; current is Home; each item at least 48 px tall | passing |
-| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/timeline: nav visible with Home, Timeline, Settings; current is Timeline; each item at least 48 px tall | passing |
-| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/settings: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | passing |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.12 Home and the Timeline really do scroll at this height (the cases above are not vacuous) (guard) | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/: nav visible with Home, Timeline, Settings; current is Home; each item at least 48 px tall | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/timeline: nav visible with Home, Timeline, Settings; current is Timeline; each item at least 48 px tall | passing (guard: holds before the change) |
+| N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/settings: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | passing (guard: holds before the change) |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/settings/import: nav visible with Home, Timeline, Settings; current is Settings; each item at least 48 px tall | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/diaper: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.15 #/log/feed: nav visible with Home, Timeline, Settings; current is none; each item at least 48 px tall | passing |
@@ -2595,20 +2595,20 @@ Design: `docs/design/shell-layout-and-polish.md` 9 and 10, ADR 0045. Existing ro
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.20 Timeline: row top padding 8 px, list gap 6 px, row at least 60 px; the diaper form buttons stay at least 60 px | passing |
 | N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.3 two taps log a wet diaper at 390x844: Home Diaper, then Wet; the quick button is hit-testable after scrolling, not covered by the nav | passing |
 | N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.3 two taps log a wet diaper at 375x667: Home Diaper, then Wet; the quick button is hit-testable after scrolling, not covered by the nav | passing |
-| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/timeline one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing |
-| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/settings one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/timeline one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing (guard: holds before the change) |
+| N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/settings one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing (guard: holds before the change) |
 | N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/log/diaper one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing |
 | N-03 | 1 | `tests/integration/shell-layout.spec.ts` | N-03.4 from #/log/sleep one tap on Home reaches Home and one tap on Timeline reaches the Timeline | passing |
 | S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.14 Home has no .date element and no weekday or "Month d" text in the main area | passing |
 | S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.15 with no timer the strip (Awake, Last feed, Last diaper) is the first element in main, within 16 px under the header; the cards follow in order | passing |
 | S-13 | 1 | `tests/integration/shell-layout.spec.ts` | S-13.16 at home midnight the totals roll over to the new day, with no date element on Home | passing |
 | F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.45 a day with three entries lists the latest start first, on today and on a past day | passing |
-| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 from a scrolled Home, tapping Timeline in the nav shows the first row at scrollY 0 | passing |
-| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 from a scrolled Timeline, the previous-day and next-day arrows land at the top | passing |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 from a scrolled Home, tapping Timeline in the nav shows the first row at scrollY 0 | passing (guard: holds before the change) |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 from a scrolled Timeline, the previous-day and next-day arrows land at the top | passing (guard: holds before the change) |
 | F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 after an edit Save the Timeline opens at the top, not at the edited row | passing |
-| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 a repaint from the minute tick does not scroll a Timeline the parent has scrolled (guard) | passing |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.46 a repaint from the minute tick does not scroll a Timeline the parent has scrolled (guard) | passing (guard: holds before the change) |
 | F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.47 every row kind: time above the title, same left edge, the main column spans the row; a 6 h range is on one line | passing |
-| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.48 a sleep from Dec 10 7:44 PM to Dec 11 1:46 AM viewed on Dec 11 reads "Dec 10 7:44 PM – 1:46 AM" | passing |
+| F-11 | 1 | `tests/integration/timeline-polish.spec.ts` | F-11.48 a sleep from Dec 10 7:44 PM to Dec 11 1:46 AM viewed on Dec 11 reads "Dec 10 7:44 PM – 1:46 AM" | passing (guard: holds before the change) |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.16 Enter in New place brings the nav back (the focused input is removed; WebKit fires no focusout) | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.16 a route change with a focused text field shows the nav on the next screen | passing |
 | N-01 | 1 | `tests/integration/shell-layout.spec.ts` | N-01.17 a dirty Catch-up scrolled to the bottom: a nav tap shows "Discard these entries?" inside the viewport, not under the nav | passing |
@@ -2683,3 +2683,6 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-16 | 1 | `tests/integration/second-tab.spec.ts` | F-16.27 reload during the wait for a new place and log again: still one place and one diaper | passing (local WebKit) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.15 a nav.go to the current hash while the dialog is open lets no later Back through | passing (local WebKit) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.16 controllerchange while a save is held: the booted app does not reload until the entry is stored, then reloads exactly once | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.17 %s: left %s within 5 s, the dialog appears on Timeline; after release the logged toast shows, the parent stays there and one entry is stored | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.18 %s: left within 5 s and the write fails on release: the "not saved" toast shows and nothing is stored | passing (local WebKit) |
+| D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.18 %s: the write fails on release with the form still open: it keeps its values and shows its own error, the toast shows, and a retry stores exactly one | passing (local WebKit) |

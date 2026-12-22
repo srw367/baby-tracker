@@ -4,6 +4,8 @@
 // SELECTOR ASSUMPTIONS (design 9.5 gives wording and roles): the notice is role "alertdialog" named "Not saved yet"; the
 // failure toast is role "status"; the boot screen shows title, help, "db-timeout (check)" style code line and "Try again".
 import { expect, devices, type Page } from '@playwright/test';
+import { stored } from '../fixtures/export-builders';
+import { medicine, product, temperature } from '../fixtures/phase-1b';
 import {
   ALL_STORES,
   NOTICE_TEXT,
@@ -327,6 +329,39 @@ test.describe('a write that waits', () => {
     },
   ];
 
+  // The medicine and temperature forms (design 11, D-07.17 and D-07.18). An earlier entry prefills each one.
+  const CARE_FORMS: typeof FORMS = [
+    {
+      form: 'medicine',
+      kind: 'medicine',
+      logged: 'Medicine logged',
+      before: 1,
+      seed: async (holder: Page) => {
+        await putRaw(holder, 'sharedSettings', stored(product()));
+        await putRaw(holder, 'entries', stored(medicine(711, {}, { doseHistoryConfirmed: 1 })));
+      },
+      open: async (page: Page) => {
+        await goTo(page, '#/log/medicine');
+        await expect(btn(page, 'mL')).toHaveAttribute('aria-pressed', 'true');
+      },
+      save: (page: Page) => btn(page, 'Save dose given'),
+    },
+    {
+      form: 'temperature',
+      kind: 'temperature',
+      logged: 'Temperature logged',
+      before: 1,
+      seed: async (holder: Page) => {
+        await putRaw(holder, 'entries', stored(temperature()));
+      },
+      open: async (page: Page) => {
+        await goTo(page, '#/log/temperature');
+        await expect(main(page).getByRole('textbox', { name: 'Reading' })).not.toHaveValue('');
+      },
+      save: (page: Page) => btn(page, 'Save reading taken'),
+    },
+  ];
+
   /** B on the filled-in form with the hold taken. */
   async function formUnderHold(page: Page, holder: Page, baseURL: string | undefined, f: (typeof FORMS)[number]) {
     await open(holder, baseURL);
@@ -351,10 +386,15 @@ test.describe('a write that waits', () => {
     await passSlowWrite(page);
   }
 
-  for (const f of FORMS) {
+  const LEFT_FORMS = [
+    ...FORMS.map((f) => ({ ...f, savedId: 'D-07.10', failedId: 'D-07.11' })),
+    ...CARE_FORMS.map((f) => ({ ...f, savedId: 'D-07.17', failedId: 'D-07.18' })),
+  ];
+
+  for (const f of LEFT_FORMS) {
     for (const leave of ['back', 'discard'] as const) {
       const how = leave === 'back' ? 'by Back on an untouched form' : 'by Discard on a dirty form';
-      test(`D-07.10 ${f.form}: left ${how} within 5 s, the dialog appears on Timeline; after release the logged toast shows, the parent stays there and one entry is stored`, async ({ page, holder, baseURL }) => {
+      test(`${f.savedId} ${f.form}: left ${how} within 5 s, the dialog appears on Timeline; after release the logged toast shows, the parent stays there and one entry is stored`, async ({ page, holder, baseURL }) => {
         const other = await formUnderHold(page, holder, baseURL, f);
         if (leave === 'discard') await (await openComment(page)).fill(COMMENT);
         await saveLeaveAndWait(page, f.save(page), leave);
@@ -363,12 +403,13 @@ test.describe('a write that waits', () => {
         await page.clock.resume();
         await expect(notice(page)).toBeHidden();
         await expect(toastWith(page, f.logged)).toBeVisible();
+        await expect(toastWith(page, f.logged).getByRole('button', { name: 'Undo' })).toBeVisible();
         await expect(page).toHaveURL(/#\/timeline$/);
         expect(await ofKind(page, f.kind)).toHaveLength(f.before + 1);
       });
     }
 
-    test(`D-07.11 ${f.form}: left within 5 s and the write fails on release: the "not saved" toast shows and nothing is stored`, async ({ page, holder, baseURL }) => {
+    test(`${f.failedId} ${f.form}: left within 5 s and the write fails on release: the "not saved" toast shows and nothing is stored`, async ({ page, holder, baseURL }) => {
       const other = await formUnderHold(page, holder, baseURL, f);
       await abortNextWrites(page, 'entries');
       await saveLeaveAndWait(page, f.save(page), 'back');
@@ -381,7 +422,7 @@ test.describe('a write that waits', () => {
       expect(await ofKind(page, f.kind)).toHaveLength(f.before);
     });
 
-    test(`D-07.11 ${f.form}: the write fails on release with the form still open: it keeps its values and shows its own error, the toast shows, and a retry stores exactly one`, async ({ page, holder, baseURL }) => {
+    test(`${f.failedId} ${f.form}: the write fails on release with the form still open: it keeps its values and shows its own error, the toast shows, and a retry stores exactly one`, async ({ page, holder, baseURL }) => {
       const other = await formUnderHold(page, holder, baseURL, f);
       await (await openComment(page)).fill(COMMENT);
       await abortNextWrites(page, 'entries');
