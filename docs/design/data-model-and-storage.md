@@ -244,7 +244,7 @@ Two stores, split by whether the value is shared by both phones:
 type DeviceMeta =
   | { key: 'deviceId';  value: Uuid }               // made once on first open [D-03, F-09]
   | { key: 'units';     value: 'us' | 'metric' }    // default 'us' [F-13] (see Q7)
-  | { key: 'persisted'; value: boolean };           // result of navigator.storage.persist() [D-07]
+  | { key: 'persisted'; value: boolean };           // old rows only; no longer written (#75, ADR 0047)
 // Reserved for Phase 2 (not written in Phase 1): 'lastPulledRev', 'deviceToken', 'lastSyncAt'
 ```
 
@@ -532,8 +532,8 @@ anything is written); seed `deviceId`, place `home` and
 `homeZone` if missing (a read-only check first; one idempotent rw transaction
 only when something is missing, so an ordinary open takes no write lock: #75,
 ADR 0047, `pwa-shell.md` §9.5); call
-`navigator.storage.persist()` once when available and store the result in
-`deviceMeta.persisted` [D-07]. (Proposed in `pwa-shell.md` §9.3: an additive
+`navigator.storage.persist()` once when available [D-07]. The answer is no longer
+stored (#75): nothing reads `deviceMeta.persisted`, and old rows are ignored. (Proposed in `pwa-shell.md` §9.3: an additive
 `awaitPersistence` option so the app shell does not wait for this answer.) On a `versionchange` event (a newer app version
 opened in another tab) close the db and reload.
 

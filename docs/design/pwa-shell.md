@@ -307,6 +307,7 @@ interface UpdateInput {
   hadController: boolean;      // navigator.serviceWorker.controller at page load
   screen: 'main' | 'form';     // main = home, timeline, settings; form = any entry screen
   formDirty: boolean;          // FormGuard.anyDirty()
+  writePending: boolean;       // db.writes.pending() > 0; false at boot (§9.5)
   userAsked: boolean;          // parent tapped "Reload"
   recentAutoApply: boolean;    // sessionStorage guard: auto-applied < 10 s ago
 }
@@ -343,6 +344,8 @@ function createUpdateClient(env: {
 | running | yes | yes | main | – | no | – | offer (banner) |
 | running | yes | yes | form | – | – | – | none (no banner on forms; offered again on the next main screen) |
 | running | yes | yes | main | yes | yes | – | offer (cannot happen on main screens; guard) |
+
+A pending write (`writePending`) turns the running **apply** into offer (#75, §9.5).
 
 What survives an apply: running timers (stored as open entries, ADR 0007)
 [F-04], every saved entry and unsynced change [D-01, D-07]. What does not:
@@ -512,6 +515,9 @@ interface OpenDbOptions {
 
 Additive; existing tests keep the default. The shell passes `false`.
 
+Changed by #75 (§9.5): the answer is no longer written to `deviceMeta.persisted`.
+The option stays, to keep the change small.
+
 ### 9.4 Boot errors
 
 ```ts
@@ -564,53 +570,103 @@ respects that is unknown.
 
 ```ts
 // src/db/open.ts
-type OpenStep = 'open' | 'blocked' | 'check' | 'seed';
+type OpenStep = 'open' | 'blocked' | 'upgrade' | 'check' | 'seed';
 interface OpenDbOptions { /* … */ onStep?: (s: OpenStep) => void }
 
 openDb:
   onStep('open')
-  db.on('blocked', () => onStep('blocked'))      // must not return false (Dexie stops the chain)
-  await db.open(); version guard (data-model §7.3.1, unchanged)
+  db.on('blocked', (ev) => {                     // must not return false (Dexie stops the chain)
+    onStep('blocked')
+    ev.target.addEventListener('upgradeneeded', () => onStep('upgrade'))   // the blocker has gone
+  })
+  await db.open(); version guard (data-model §7.3.1, unchanged: a newer database is refused before the check)
   onStep('check')
   seeded = one 'r' transaction over deviceMeta, places, sharedSettings:
            deviceId has a value && place 'home' exists && setting 'homeZone' exists
   if (!seeded) { onStep('seed'); await seed(db) }   // today's rw transaction, unchanged
-  requestPersistence: write deviceMeta.persisted only when it differs from the stored value
+  requestPersistence: still calls storage.persist(), no longer writes deviceMeta.persisted
 
 // src/ui/boot-error.ts
 class BootTimeoutError { readonly step?: OpenStep }
 withWatchdog(p, ms, step?: () => OpenStep)
 classifyBootError: BootTimeoutError with step 'blocked' → 'db-blocked'; any other → 'db-timeout'
 
-// src/repo/entries.ts: the one wrapper all entry writes use
-createEntryRepository(db, deps, { onSlowWrite? })
-  tx(fn): start db.transaction('rw', …) as today; while it is unsettled call
-          onSlowWrite every SLOW_WRITE_MS (5,000); clear the timer when it settles.
-          Never aborts, retries or changes the result.
-// src/ui/app.ts returns notify(t: ToastInput); boot wires onSlowWrite to it, only while the page is visible
+// src/db/pending-writes.ts (no DOM, no Dexie): one per AppDb, as db.writes
+interface PendingWrites {
+  pending(): number;                             // rw transactions not yet settled
+  whenIdle(): Promise<void>;
+  onSlow(cb: (e: 'waiting' | 'failed' | 'clear') => void): () => void;
+}                                                // waiting: the first write passed SLOW_WRITE_MS (5,000)
+                                                 // failed: a slow write rejected; clear: no slow write is left
+// AppDb overrides transaction(): for a mode starting 'rw' it counts the promise from
+// super.transaction() until it settles, and returns that same promise. Never aborts or retries.
+
+// src/ui/components/save-wait.ts: one <dialog>, shown and closed from db.writes.onSlow
+// src/sw/update-policy.ts: UpdateInput gains writePending: boolean (§6.2)
 ```
 
 1. **An ordinary boot takes no write lock.** The seed check reads; the rw seed
    runs only when something is missing. This removes case B at boot. The
-   `persisted` write is skipped when unchanged for the same reason: a *waiting*
-   rw transaction makes later reads of that store wait too, and Home reads
-   `deviceMeta` for the units.
+   `persisted` row is no longer written: nothing in the app reads it, and a
+   *waiting* rw transaction makes later reads of that store wait too, so it could
+   stall Home's read of the units. Writing it later would only move that stall. Old
+   rows stay, ignored; no migration.
 2. **`blocked` is recorded, not thrown.** A live older tab closes itself, and the
    open then proceeds within the 4 s. Only if the watchdog fires is the last step
-   used to pick the screen. The code line shows it, e.g. `db-timeout (check)`, so
-   the next occurrence tells us which case it was. The step is a fixed word,
-   never data [P-09].
-3. **A save that waits says so.** With change 1 alone, case B would move from the
-   boot screen to a silent, endless first save, which is worse. The write stays
-   queued and lands once, when the other context lets go.
+   used to pick the screen. Once the upgrade starts, the step is `upgrade`, so
+   `db-blocked` is shown only while the blocker is still there. The code line shows
+   the step, e.g. `db-timeout (check)`, so the next occurrence tells us which case
+   it was. The step is a fixed word, never data [P-09].
+3. **A write that waits says so, and holds the screen.** With change 1 alone,
+   case B would move from the boot screen to a silent, endless first save, which is
+   worse. Counting in `AppDb` covers every rw transaction: entries, new places,
+   settings and the import.
+4. **A late save never moves the parent.** `mount()` in `app.ts` gives each screen
+   a `nav.finish` that does nothing once that screen is unmounted. That fixes every
+   form at once, not only diaper and bottle. The two "start a timer" forms use
+   `nav.go` for this step and check `disposed` before it. (`nav.go` itself can't be
+   guarded this way: the toast's Edit button uses it after the form is gone.)
 
 #### What the parent sees
 
-| Kind | When | Title | Help |
+| Where | When | Title | Text |
 | --- | --- | --- | --- |
-| `db-blocked` | certain: the browser reported that another tab or window blocks the upgrade | The app is open in another tab | Close the app in all other browser tabs and windows, then tap Try again. Your entries are safe. |
-| `db-timeout` | cause not known | The app is taking too long to open | It may also be open in a browser tab. Close it there, then tap Try again. If that doesn't help, close the app fully and open it again. Your entries are safe. |
-| toast | an entry write unsettled for 5 s; repeats until it settles | | Still saving. If the app is also open in a browser tab, close it there. |
+| `db-blocked` | certain: the browser reported that another tab or window blocks the upgrade | The app is open in another tab | Open the app in that tab or window and let any saving finish. Then close it, come back and tap Try again. Entries already saved are safe. |
+| `db-timeout` | cause not known | The app is taking too long to open | It may also be open in a browser tab. If so, open that tab, let any saving finish, close it, then tap Try again. If not, close the app fully and open it again. Entries already saved are safe. |
+| notice | any write unsettled for 5 s, until none is left | Not saved yet | Keep this app open. If it is also open in a browser tab, switch to that tab, let any saving finish, close it and come back here. If you have to close this app, check the timeline before you log this again. |
+| toast | a write that had shown the notice fails | | The change that was waiting was not saved. |
+
+The other tab is opened first because closing it in case C throws away its
+unfinished save or import (whole, never half: §5.7 of `export-import.md`). Opening
+it also lets a frozen page carry on, which may clear the wait by itself.
+
+#### The "Not saved yet" notice [D-07, N-01]
+
+One modal `<dialog>` (`showModal()`, iOS 15.4+, our minimum), a child of `#app`
+beside `main`, so a screen change does not remove it. It replaces per-form
+guards: everything behind it is inert, so nav, Back, Discard, a second save and
+the update banner can't be reached, and it covers settings and import too. The
+forms' own guards stay as they are.
+
+- **Accessible.** `role="alertdialog"`, `aria-labelledby` and `aria-describedby`,
+  focus on the dialog itself (`tabindex="-1"`; it has no button, since nothing can
+  be done inside it). A screen reader reads it on opening and can't reach the
+  page behind. On closing the browser returns focus. Colours from the tokens (N-02).
+- **System Back.** Android may send it to the dialog: `cancel` is prevented, and if
+  the browser closes it anyway, the `close` handler shows it again while a write is
+  still slow. Where Back changes the hash, `onHashChange` first checks the notice:
+  if it is open, the old hash is put back (the existing `restoring` path) with no
+  Discard question. A `nav.go` made by the app itself is let through (a flag set
+  in `nav.go`), so a save that has just landed can still open its next screen.
+  Leaving the app altogether can't be stopped; the text covers that.
+- **Success.** The dialog closes before the form's own code continues, then the
+  usual "… logged" toast and screen change follow.
+- **Failure.** The dialog closes. A form still on screen keeps its values and shows
+  its own error. The toast is shown as well, because the form may be gone: the
+  parent could have left it during the first 5 s.
+- **Update reload.** `apply()` does nothing while a write is pending
+  (`writePending` → `offer`). If a write starts after `SKIP_WAITING` was sent, the
+  `controllerchange` reload waits for `whenIdle()`.
 
 **What can't be told apart:** a wait at `check` or `seed` is either another
 context's rw transaction or very slow storage; at `open` without `blocked`, slow
@@ -650,7 +706,18 @@ seen in practice.
 
 - Case C and case A still show an error screen; no page can take another page's
   lock away. The fix there is the wording.
-- Settings writes and the import itself get no "Still saving" notice.
+- **The first 5 s of a wait.** Back or Discard still leaves the form, and the write
+  still lands. The parent then gets the notice on the new screen, and the
+  "… logged" or "not saved" toast when it settles. Holding every navigation while
+  any write is pending was rejected: running screens write as they are left, so a
+  normal Back would stall.
+- Closing the app during the notice drops the waiting write whole. With a new
+  place, the place may already be stored without the entry; logging again reuses it.
+- Single-record writes to `deviceMeta` outside a transaction (units, last export
+  time) are not counted.
+- If a third tab with a newer version opens during the wait, `versionchange` still
+  reloads this page at once and the waiting write is lost. It needs a deploy at that
+  moment, so it is not handled.
 - Reads after `openDb` (first render) stay outside the watchdog. The check covers
   every store set the app writes entries, places or settings with, so an rw
   holder is caught there.
@@ -721,7 +788,7 @@ test, vv-plan).
 | N-04.4 | V | `cacheName`/`isOwnCache`: own prefix recognised; a cache named by another app is not |
 | N-04.5 | V | `parseRoute`/`formatRoute` round-trip every route; malformed hash → home |
 | N-04.6 | V | `classifyBootError` maps MissingAPIError, VersionError, QuotaExceededError, the watchdog timeout, a blocked open and an unknown error to their kinds |
-| N-04.7 | V | `openDb({ awaitPersistence: false })` resolves before a `persist()` that never settles, and `deviceMeta.persisted` is written once it settles (fake storage, fake-indexeddb) |
+| N-04.7 | V | `openDb({ awaitPersistence: false })` resolves before a `persist()` that never settles (fake storage, fake-indexeddb). Revised by #75: `persisted` is no longer written |
 | N-04.8 | P | After one online visit the worker controls the page; set the context offline; reload → `#app[data-state="ready"]` and the three quick-log buttons are visible |
 | N-04.9 | P | Offline reload: every URL in the precache list is in the `baby-tracker-shell-<version>` cache, and no request fails |
 | N-04.10 | P | `performance.mark('bt:usable')` is ≤ 1,000 ms after navigation start, online and offline (CI regression guard, 3 runs each) |
@@ -742,19 +809,29 @@ Playwright's WebKit cannot produce.
 | # | ID | Level | Behaviour | Second connection |
 | --- | --- | --- | --- | --- |
 | 1 | N-04.15 | V | On a seeded database `openDb` resolves while a **read-only** transaction on `entries`, `places`, `sharedSettings` and `deviceMeta` is held (fails on today's code) | raw, holds `readonly` |
-| 2 | N-04.16 | V | A second open of a seeded database with an unchanged persistence answer starts no `readwrite` transaction; a changed answer writes `persisted` once | none; the factory is wrapped to log each `transaction()` mode |
+| 2 | N-04.16 | V | A second open of a seeded database starts no `readwrite` transaction, whatever `persist()` answers; `persist()` is still called once; an old `persisted` row is left as it was. (Replaces the existing D-07 tests that expect the row) | none; the factory is wrapped to log each `transaction()` mode |
 | 3 | N-04.17 | V | With a held **rw** transaction on `places`, `openDb` under a short watchdog rejects with `BootTimeoutError`, step `check`, kind `db-timeout`; after release a new `openDb` resolves | raw, holds `readwrite` |
-| 4 | N-04.18 | V | An older-version connection that ignores `versionchange`: `onStep` reports `blocked`, the watchdog gives `db-blocked`; every raw record is unchanged. If that connection closes before the deadline, `openDb` resolves with no error | raw, at the frozen v2 schema, no `versionchange` handler |
-| 5 | N-04.19 | V | `classifyBootError`: `BootTimeoutError` with step `blocked` → `db-blocked`; `open`, `check`, `seed` or none → `db-timeout`. Both texts name the other tab and "Try again", and offer no deletion | none |
-| 6 | D-07.3 | V | Two `openDb` calls at once on an empty factory: both resolve, with one `deviceId` seen by both, one `home`, one `homeZone`, each `localSeq 1` | two `openDb` on one factory |
-| 7 | D-07.4 | V | Partly seeded database (only `homeZone` missing, Home renamed): `openDb` adds `homeZone` only; `deviceId` and the renamed Home stay byte-equal | none |
-| 8 | D-07.5 | V | `create` while a read-only transaction on `entries` is held: `onSlowWrite` fires at 5 s and repeats, the promise stays pending; after release it resolves, exactly one entry is stored, and no further call comes. A normal save never calls it | raw, holds `readonly`; fake timers for the interval only |
-| 9 | N-04.20 | P | Page A holds a read-only transaction on all stores; page B opens the app and reaches `data-state="ready"` | page A: the app, plus a raw hold |
+| 4 | N-04.18 | V | An older-version connection that ignores `versionchange`: `onStep` reports `blocked`, the watchdog gives `db-blocked`; every raw record is unchanged. If that connection closes before the deadline, the steps are `blocked`, `upgrade`, `check` and `openDb` resolves with no error | raw, at the frozen v2 schema, no `versionchange` handler |
+| 5 | N-04.19 | V | `classifyBootError`: `BootTimeoutError` with step `blocked` → `db-blocked`; `open`, `upgrade`, `check`, `seed` or none → `db-timeout`. Both texts say to let the other tab finish before closing it, promise only entries already saved, name "Try again" and offer no deletion | none |
+| 6 | D-07.3 | V | Forced interleaving: on an empty database, both opens report `seed` (both checks saw it missing) before either seed can write; after release both resolve with one `deviceId`, one `home`, one `homeZone`, each `localSeq 1` | two `openDb`, plus a raw `readonly` hold until both report `seed` |
+| 7 | D-07.4 | V | Partly seeded, one case each: only `deviceId`, only `home`, only `homeZone` missing. `openDb` adds that one; the other two (Home renamed) stay byte-equal | none |
+| 8 | D-07.5 | V | `create` while a read-only transaction on `entries` is held: `waiting` comes once at 5 s, `pending()` is 1 and the promise stays pending; after release `clear` comes, `pending()` is 0 and exactly one entry is stored. A write that is slow and then aborts gives `failed` then `clear`. A normal save gives no event | raw, holds `readonly`; fake timers for the 5 s only |
+| 9 | N-04.20 | P | Page A holds a read-only transaction on all stores; page B, whose `persist()` answer is stubbed to differ from an old stored `persisted` row, reaches `data-state="ready"` | page A: the app, plus a raw hold |
 | 10 | N-04.21 | P | Page A holds an rw transaction on `entries`, `places`, `sharedSettings`; page B shows `db-timeout (check)` with the §9.5 text and a "Try again" ≥ 60 px. Close A, tap Try again → ready, same raw records as before | page A: the app, plus a raw hold |
 | 11 | N-04.22 | P | Page A holds the database at the v2 schema; page B shows `db-blocked`. Close A, tap Try again → ready, v2 records upgraded and all present | page A: an empty same-origin page (`context.route`) with a raw v2 connection |
-| 12 | D-07.6 | P | Case 9, then log a wet diaper on B: "Still saving…" appears within 7 s; close A → saved; exactly one diaper stored | as 9 |
+| 12 | D-07.6 | P | Case 9, then log a wet diaper on B: the "Not saved yet" dialog appears within 7 s with focus inside it and the page behind inert; close A → it closes, "Wet diaper logged" shows on Home; exactly one diaper stored | as 9 |
 | 13 | D-09.43 | P | Page A imports a JSON file through the UI, stays open and then holds a read-only transaction; page B opens, reaches ready and shows the imported entry | page A: the app, plus a raw hold |
-| 14 | D-09.44 | M | Android: import in a Chrome tab, leave it in the background for 30 minutes, open the installed app. Record the result and any code line | the real tab and the installed app |
+| 14 | D-09.44 | M | Android: import in a Chrome tab, leave it in the background for 30 minutes, open the installed app. Record the result and any code line. If the "Not saved yet" notice appears, press system Back: it stays | the real tab and the installed app |
+| 15 | D-07.7 | V | An import that lands between check and seed is kept: `homeZone` is missing, and the `onStep('seed')` callback starts a raw write of `homeZone` Chicago with `localSeq 5`; after `openDb` that record is byte-equal | raw, one `readwrite` |
+| 16 | N-07.12 | V | A newer database is refused before the check: `onStep` never reports `check` or `seed`, and all four stores are unchanged, with the seeds missing | raw, creates the newer database, then closes |
+| 17 | D-07.8 | P | Close B (then repeat with a reload of B) while its diaper save waits: after A is closed and B is opened again, no diaper is stored; logging it again stores exactly one | as 9 |
+| 18 | D-07.9 | P | While the dialog is open: `history.back()` keeps the same form and hash, asks no Discard question and leaves the dialog open; `Escape` does not close it. After release exactly one diaper is stored | as 9 |
+| 19 | D-07.10 | P | Leave within the first 5 s, once by Back on an untouched form and once by Discard on a dirty one, then open Timeline: the dialog appears there; after release the "logged" toast shows, the parent stays on Timeline, and exactly one entry is stored. Run for diaper and bottle | as 9 |
+| 20 | D-07.11 | P | As 19, but the write fails on release (`failNextWrites`): the "not saved" toast shows and nothing is stored. With the form still open, it keeps its values and shows its own error, and a retry stores exactly one | as 9 |
+| 21 | F-04.U7 | V | `decideUpdate`: `writePending` turns apply into offer. `apply()` with a write pending posts nothing. A write started after `SKIP_WAITING` delays the reload until it settles, then one reload happens | none; fake container |
+| 22 | F-04.U8 | P | With a worker waiting, save a diaper under the hold and go Back to Home at once: tapping Reload in the banner before the dialog appears does not reload; after release exactly one entry is stored, and Reload then works | as 9, with the F-04.U5 waiting worker |
+| 23 | N-07.13 | P | Case 11 with 5,000 synthetic v2 records: close A and reload B as soon as A is closed. B reaches ready, and every record is present once at the current schema version | as 11 |
+| 24 | F-16.27 | P | Log a diaper with a typed new place under a hold on `places`: the dialog appears although no entry write has started; after release one place and one diaper are stored. Reload during the wait and log again: still one place and one diaper | page A: the app, plus a raw `readonly` hold |
 
 ### Updates (ADR 0014) — F-04, D-07, N-07, N-09
 
