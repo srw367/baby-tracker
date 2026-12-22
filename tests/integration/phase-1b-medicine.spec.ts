@@ -344,3 +344,107 @@ test('D-11.21 F-21.7 the linked reading and the picker row show the labelled loc
   await setNow(context, T + HOUR);
   await expect(main(page).getByText(/^Linked:/)).toHaveText('Linked: 98.71 °F · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · ear');
 });
+
+// #116: the form never calls a dose "last" when a newer recorded one is already in the past.
+const newestDose = (page: Page) => main(page).getByText(/^Newest recorded dose/);
+const seedDose = (page: Page, n: number, value: number, start: number, unit: 'ml' | 'mg' = 'ml') =>
+  putRaw(page, 'entries', stored(medicine(n, { dose: { value, unit } }, { start, doseHistoryConfirmed: 1 })));
+/** The product and one confirmed dose from 5:00 PM; the clock is at 10:00 PM. */
+async function formWithOldDose(page: Page, baseURL: string | undefined) {
+  await open(page, baseURL);
+  await putRaw(page, 'sharedSettings', stored(product()));
+  await seedDose(page, 711, 1.375, T - 5 * HOUR);
+}
+
+test('F-21.16 a backdated form says the dose is the last one before its time and states the newest', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await formWithOldDose(page, baseURL);
+  await seedDose(page, 713, 2.5, T - 30 * MIN);
+  await openMedicine(page);
+  await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 9:30 PM · 30 min ago');
+  await expect(newestDose(page)).toBeHidden();
+
+  await setTime(page, 'Time', '2027-01-15T21:00');
+  await expect(dose(page)).toHaveValue('1.375');
+  await expect(copiedDose(page)).toHaveText('Last recorded dose before this time · Jan 15, 5:00 PM · 5 h 0 min ago');
+  await expect(newestDose(page)).toHaveText('Newest recorded dose · Jan 15, 9:30 PM · 30 min ago');
+  await expectNoAdvice(page);
+
+  await setTime(page, 'Time', '2027-01-15T21:45');
+  await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 9:30 PM · 30 min ago');
+  await expect(newestDose(page)).toBeHidden();
+});
+
+test('F-21.17 a dose timed ahead becomes the source once its time has passed, and saves in one tap', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await formWithOldDose(page, baseURL);
+  await seedDose(page, 713, 2.5, T + 5 * MIN);
+  await openMedicine(page);
+  await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 5:00 PM · 5 h 0 min ago');
+  await setNow(context, T + 10 * MIN);
+  await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 10:05 PM · 5 min ago');
+  await expect(dose(page)).toHaveValue('2.5');
+  await expectNoAdvice(page);
+  await saveDose(page).click();
+  await expect.poll(async () => (await ofKind(page, 'medicine')).find((row) => row.start === T + 10 * MIN)?.details)
+    .toMatchObject({ dose: { value: 2.5, unit: 'ml' } });
+});
+
+test('F-21.18 a dose logged in another tab while the form is open replaces the untouched copy', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await formWithOldDose(page, baseURL);
+  await openMedicine(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  const other = await context.newPage();
+  await open(other, baseURL);
+  await seedDose(other, 713, 6.125, T - MIN, 'mg');
+  await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 9:59 PM · 1 min ago');
+  await expect(dose(page)).toHaveValue('6.125');
+  await expect(btn(page, 'mg')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('F-21.19 a newer dose never overwrites a typed amount', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await formWithOldDose(page, baseURL);
+  await openMedicine(page);
+  await dose(page).fill('3.25');
+  await seedDose(page, 713, 6.125, T - MIN, 'mg');
+  await page.waitForTimeout(2_500); // two ticks of the form
+  await expect(dose(page)).toHaveValue('3.25');
+  await expect(btn(page, 'mL')).toHaveAttribute('aria-pressed', 'true');
+  await expect(copiedDose(page)).toBeHidden();
+});
+
+test('F-21.20 a newer dose never overwrites a picked unit, and the copy is then called an earlier one', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await formWithOldDose(page, baseURL);
+  await openMedicine(page);
+  await btn(page, 'mL').click();
+  await seedDose(page, 713, 6.125, T - MIN, 'mg');
+  await expect(newestDose(page)).toHaveText('Newest recorded dose · Jan 15, 9:59 PM · 1 min ago');
+  await expect(main(page).getByText(/^Earlier recorded dose/)).toHaveText('Earlier recorded dose · Jan 15, 5:00 PM · 5 h 0 min ago');
+  await expect(copiedDose(page)).toBeHidden();
+  await expect(dose(page)).toHaveValue('1.375');
+  await expect(btn(page, 'mL')).toHaveAttribute('aria-pressed', 'true');
+  // The save-time check is unchanged: the stale copy is refused and the form refreshes for another look.
+  await saveDose(page).click();
+  await expect(staleMessage(page).first()).toBeVisible();
+  await expect(dose(page)).toHaveValue('6.125');
+  expect(await ofKind(page, 'medicine')).toHaveLength(2);
+});
+
+test('F-21.21 the temperature picker left open past midnight stops saying Today', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await putRaw(page, 'entries', stored(temperature(712, {}, { start: T - HOUR })));
+  await openMedicine(page);
+  await btn(page, 'Link a temperature').click();
+  const label = main(page).locator('.temperature-picker .day-label');
+  const next = main(page).getByRole('button', { name: 'Next day' });
+  await expect(label).toHaveText('Today');
+  await expect(next).toBeDisabled();
+  await setNow(context, T + 3 * HOUR);
+  await expect(label).toHaveText('Yesterday');
+  await expect(next).toBeEnabled();
+  await expect(main(page).locator('.temperature-picker-reading')).toHaveCount(1);
+});

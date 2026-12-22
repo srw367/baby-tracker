@@ -17,6 +17,7 @@ import {
   allEntries,
   asFile,
   btn,
+  patchRaw,
   backBtn,
   commentBox,
   dumpAll,
@@ -565,6 +566,40 @@ test.describe('a write that waits', () => {
       expect(await toasts(page)).toEqual([NOT_SAVED_TOAST]);
       await stillThere(page);
     });
+  }
+
+  // #116: the delete fails because another tab had already deleted the entry, so "was not deleted" would be untrue.
+  for (const f of CARE_FORMS) {
+    const gone = `The ${f.form} entry was already deleted.`;
+    const id = (f.form === 'medicine' ? medicine(711) : temperature()).id as string;
+
+    for (const slow of [false, true]) {
+      const testId = slow ? 'D-07.25' : 'D-07.24';
+      test(`${testId} ${f.form}: another tab deleted it, then this delete is left and fails ${slow ? 'after' : 'inside'} 5 s: the message says it was already deleted`, async ({ page, holder, baseURL }) => {
+        await open(holder, baseURL);
+        await f.seed(holder);
+        await open(page, baseURL);
+        await goTo(page, `#/log/${f.kind}/${id}`);
+        await expect(btn(page, 'Delete')).toBeVisible();
+        await patchRaw(holder, id, { deleted: 1, localSeq: 2 });
+        const other = await hold(holder, ALL_STORES, 'readonly');
+        await recordToasts(page);
+        await pauseClock(page);
+        await btn(page, 'Delete').click();
+        await expect(btn(page, 'Delete')).toBeDisabled();
+        await backBtn(page).click();
+        await navLink(page, 'Timeline').click();
+        await expect(page).toHaveURL(/#\/timeline$/);
+        if (slow) await passSlowWrite(page);
+
+        await other.release();
+        if (slow) await page.clock.resume();
+        await expect(toastWith(page, gone)).toBeVisible();
+        await expect(notice(page)).toBeHidden();
+        expect((await toasts(page)).at(-1)).toBe(gone);
+        expect(await toasts(page)).not.toContain(`The ${f.form} entry was not deleted.`);
+      });
+    }
   }
 
   test('F-04.U8 with a worker waiting, a save held and Back to Home: Reload before the dialog does nothing; after release one entry is stored and Reload works', async ({ page, holder, baseURL }) => {

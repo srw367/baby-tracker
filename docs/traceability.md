@@ -2736,3 +2736,18 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.23 days are elapsed time, not calendar days, over a daylight saving change | passing |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.22 %s: left, then the delete fails inside 5 s: one message says the entry was not deleted | passing |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.23 %s: left, then the delete fails after 5 s: exactly one message | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.11 no newer entry: the source is the last one, and there is no second line | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.12 a newer entry after the form time: last before this time, and the newest as a fact | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.13 a newer entry at or before the form time: the shown one is only an earlier one | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.14 the detail follows the age on the source line only | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.15 newer follows the lookup order: event time, then creation time, then ID | passing |
+| F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.16 a backdated form says the dose is the last one before its time and states the newest | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.17 a dose timed ahead becomes the source once its time has passed, and saves in one tap | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.18 a dose logged in another tab while the form is open replaces the untouched copy | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.19 a newer dose never overwrites a typed amount | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.20 a newer dose never overwrites a picked unit, and the copy is then called an earlier one | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.21 the temperature picker left open past midnight stops saying Today | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.22 a backdated temperature form says before this time and states the newest reading time | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.23 a reading that becomes past while the form is open replaces the untouched copy only | passing (local WebKit) |
+| D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.24 %s: another tab deleted it, then this delete is left and fails inside 5 s: the message says it was already deleted | passing (local WebKit) |
+| D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.25 %s: another tab deleted it, then this delete is left and fails after 5 s: the message says it was already deleted | passing (local WebKit) |

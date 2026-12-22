@@ -16,7 +16,7 @@ import { returnRoute } from '../return-route';
 import { offerUndo } from '../undo';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { FormState } from '../view/entry-form-vm';
-import { careAgedTimeText, careDayTitle, careRowTimeText } from '../view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
@@ -65,8 +65,10 @@ export const logCare: Screen = (root, ctx, route) => {
     let checkedLink: CareRecord<'temperature'> | undefined;
     let medSource: CareRecord<'medicine'> | undefined;
     let tempSource: CareRecord<'temperature'> | undefined;
+    let newest: CareRecord | undefined; // of the source's medicine, or of all readings, up to now (#116)
     let allMedicine = true;
     let numericIsManual = false;
+    let unitPicked = false;
     let methodIsManual = false;
     let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
     let dirty = false;
@@ -93,6 +95,8 @@ export const logCare: Screen = (root, ctx, route) => {
     const numeric = h('input', { type: 'text', inputmode: 'decimal', class: 'input', 'aria-label': kind === 'medicine' ? 'Dose' : 'Reading' });
     numeric.value = med ? String(med.details.dose.value) : temp ? String(temp.details.reading.value) : '';
     const sourceText = h('p', { class: 'muted' });
+    const newestText = h('p', { class: 'muted' });
+    newestText.hidden = true;
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
     const selectedLabel = h('p', { class: 'muted' });
     const doseUnits = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dose unit' });
@@ -133,6 +137,7 @@ export const logCare: Screen = (root, ctx, route) => {
         doseUnits.replaceChildren(...(['ml', 'mg'] as const).map((curr) => {
           const b = action(curr === 'ml' ? 'mL' : 'mg', () => {
             dirty = true;
+            unitPicked = true;
             generation += 1;
             if (medSource && doseUnit !== curr) { medSource = undefined; numeric.value = ''; }
             if (!medSource) numericIsManual = true;
@@ -151,21 +156,30 @@ export const logCare: Screen = (root, ctx, route) => {
     };
     const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now());
     function paintSource() {
-      if (kind === 'medicine') {
-        setText(sourceText, medSource ? `Last recorded dose · ${aged(medSource)}` : unavailable ? 'Medicine history unavailable for this product.' : '');
-      } else {
-        setText(sourceText, tempSource && (!numericIsManual || !methodIsManual)
-          ? `Last recorded ${numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method'} · ${aged(tempSource)}${numericIsManual ? '' : ` · ${readingText(tempSource.details.reading)}`}` : '');
+      const when = { newest, at: eventTime(), homeZone, now: ctx.now() };
+      let lines = { source: kind === 'medicine' && unavailable ? 'Medicine history unavailable for this product.' : '', newest: '' };
+      if (kind === 'medicine' && medSource) {
+        lines = careSourceLines({ ...when, what: 'dose', noun: 'dose', source: medSource });
+      } else if (kind === 'temperature' && tempSource && (!numericIsManual || !methodIsManual)) {
+        lines = careSourceLines({
+          ...when, what: numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method', noun: 'reading',
+          source: tempSource, ...(!numericIsManual && { detail: readingText(tempSource.details.reading) }),
+        });
       }
+      setText(sourceText, lines.source);
+      setText(newestText, lines.newest);
+      newestText.hidden = !lines.newest;
     }
     function clearDose() {
       medSource = undefined;
       unavailable = false;
+      unitPicked = false;
       numeric.value = '';
       doseUnit = undefined;
     }
 
-    async function refresh(choose: boolean, force = false): Promise<void> {
+    // `byProduct` looks up the selected medicine only, and leaves the save check's lookup mode as it is.
+    async function refresh(choose: boolean, force = false, byProduct = false): Promise<void> {
       const gen = ++generation;
       const at = eventTime();
       try {
@@ -173,21 +187,26 @@ export const logCare: Screen = (root, ctx, route) => {
           if (numericIsManual && !force) return;
           const id = product?.id;
           const [latest, choices] = await Promise.all([
-            allMedicine ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
+            allMedicine && !byProduct ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
             ctx.entries.listProducts(),
           ]);
           if (disposed || gen !== generation) return;
+          const usable = !!latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id);
+          const upToNow = usable ? await ctx.entries.latestCare('medicine', ctx.now(), { productId: latest!.details.medicineProductId! }) : undefined;
+          if (disposed || gen !== generation) return;
           products = choices;
+          newest = upToNow;
           clearDose();
-          if (latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id)) {
+          if (latest && usable) {
             product = { id: latest.details.medicineProductId, label: latest.details.medicineName };
             medSource = latest;
             doseUnit = latest.details.dose.unit;
             numeric.value = String(latest.details.dose.value);
           } else unavailable = !!latest;
         } else {
-          const latest = await ctx.entries.latestCare('temperature', at);
+          const [latest, upToNow] = await Promise.all([ctx.entries.latestCare('temperature', at), ctx.entries.latestCare('temperature', ctx.now())]);
           if (disposed || gen !== generation) return;
+          newest = upToNow;
           tempSource = latest;
           if (!numericIsManual) numeric.value = latest ? String(readingValue(latest.details.reading, unit)) : '';
           if (!methodIsManual) method = latest?.details.method ?? null;
@@ -196,6 +215,25 @@ export const logCare: Screen = (root, ctx, route) => {
       } catch {
         if (!disposed && gen === generation) frame.showError('Could not load the previous entry.');
       }
+    }
+    // Time passes and other tabs write while the form is open (#116). Only a newer entry moves the source here;
+    // anything else that changed under it is left to the save-time check.
+    let rechecking = false;
+    async function recheck(): Promise<void> {
+      const source = kind === 'medicine' ? medSource : tempSource;
+      if (!source || busy || rechecking) return;
+      rechecking = true;
+      const gen = generation;
+      try {
+        const of = source.kind === 'medicine' ? { productId: source.details.medicineProductId! } : {};
+        const [atFormTime, upToNow] = await Promise.all([
+          ctx.entries.latestCare(source.kind, eventTime(), of), ctx.entries.latestCare(source.kind, ctx.now(), of),
+        ]);
+        if (disposed || busy || gen !== generation) return;
+        newest = upToNow;
+        if (atFormTime && isNewerCare(atFormTime, source) && !unitPicked) await refresh(false, false, true);
+        else paintSource();
+      } catch { /* The next tick tries again. */ } finally { rechecking = false; }
     }
     numeric.addEventListener('input', () => {
       generation += 1;
@@ -274,6 +312,12 @@ export const logCare: Screen = (root, ctx, route) => {
     linkPanel.append(h('div', { class: 'temperature-picker-header' }, linkTitle, cancel),
       h('div', { class: 'day-head' }, prev, linkDay, next), linkStatus, linkChoices);
     let pickerGeneration = 0;
+    // Repainted by the ticker too: left open past midnight, "Today" is yesterday (#116).
+    function paintPickerDay() {
+      const today = dayKeyOf(ctx.now(), homeZone);
+      setText(linkDay, careDayTitle(pickerDay, today));
+      next.disabled = pickerDay >= today;
+    }
     function closePicker() {
       pickerGeneration += 1;
       linkPanel.hidden = true;
@@ -283,12 +327,10 @@ export const logCare: Screen = (root, ctx, route) => {
     async function linkOnDay(day: string) {
       const gen = ++pickerGeneration;
       pickerDay = day;
-      const today = dayKeyOf(ctx.now(), homeZone);
       linkPanel.hidden = false;
       pick.setAttribute('aria-expanded', 'true');
       linkDay.dateTime = day;
-      linkDay.textContent = careDayTitle(day, today);
-      next.disabled = day >= today;
+      paintPickerDay();
       linkChoices.replaceChildren();
       linkStatus.hidden = false;
       linkStatus.textContent = 'Loading readings…';
@@ -343,7 +385,10 @@ export const logCare: Screen = (root, ctx, route) => {
         return true;
       } catch (error) {
         if (disposed) {
-          sayIfSilent(slowBefore, `The ${title.toLowerCase()} entry was not deleted.`);
+          // Another tab may have deleted it first: then "not deleted" would be untrue (#116).
+          const gone = await ctx.entries.get(editing.id, { includeDeleted: true }).then((e) => e?.deleted === 1, () => false);
+          if (gone) ctx.toast.show({ parts: [`The ${title.toLowerCase()} entry was already deleted.`] });
+          else sayIfSilent(slowBefore, `The ${title.toLowerCase()} entry was not deleted.`);
         } else if (error instanceof ConflictError && error.reason === 'entry-changed') {
           reportStale();
           remove?.setDisabled(true);
@@ -417,11 +462,16 @@ export const logCare: Screen = (root, ctx, route) => {
     if (!editing) await refresh(true);
     if (disposed) { fields.dispose(); frame.release(); return; }
     paint();
-    const stopTick = ctx.ticker.onTick(() => { paintSource(); paintLink(); });
+    const stopTick = ctx.ticker.onTick(() => {
+      paintSource();
+      paintLink();
+      if (!linkPanel.hidden) paintPickerDay();
+      void recheck();
+    });
     const numericField = h('label', {}, kind === 'medicine' ? 'Dose given' : 'Reading', numeric, ...(kind === 'temperature' ? [unitLabel] : []));
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
-      ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, linkSummary, pick, clearLink, linkPanel]
-      : [numericField, sourceText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
+      ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
+      : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
     cleanup = () => { stopTick(); fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));

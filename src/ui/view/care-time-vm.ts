@@ -26,6 +26,32 @@ export function careAgedTimeText(e: Timed, homeZone: IanaZone, now: UtcMs): stri
   return `${date}, ${careRowTimeText(e, homeZone)} · ${ageText(e.start, now)}`;
 }
 
+type Sourced = Timed & Pick<Entry, 'id' | 'createdAt'>;
+
+/** Whether `a` comes after `b` in the history lookup's order: event time, then creation time, then ID. */
+export function isNewerCare(a: Sourced, b: Sourced): boolean {
+  if (a.start !== b.start) return a.start > b.start;
+  return a.createdAt !== b.createdAt ? a.createdAt > b.createdAt : a.id > b.id;
+}
+
+/**
+ * The line about the entry the form copies from, and a second line when a newer one is recorded up to now.
+ * With a newer one the copied entry is never called the last: it is the last before the form's time `at`,
+ * or, when the newer one is not after `at` either, only an earlier one.
+ */
+export function careSourceLines(o: {
+  what: string; noun: 'dose' | 'reading'; source: Sourced; newest: Sourced | undefined;
+  at: UtcMs; homeZone: IanaZone; now: UtcMs; detail?: string;
+}): { source: string; newest: string } {
+  const newer = o.newest && isNewerCare(o.newest, o.source) ? o.newest : undefined;
+  const lead = !newer ? `Last recorded ${o.what}`
+    : newer.start > o.at ? `Last recorded ${o.what} before this time` : `Earlier recorded ${o.what}`;
+  return {
+    source: [lead, careAgedTimeText(o.source, o.homeZone, o.now), o.detail].filter(Boolean).join(' · '),
+    newest: newer ? `Newest recorded ${o.noun} · ${careAgedTimeText(newer, o.homeZone, o.now)}` : '',
+  };
+}
+
 /** The Timeline's day title, with the year on a date from another year. */
 export function careDayTitle(day: DayKey, today: DayKey): string {
   const title = dayTitle(day, today);

@@ -2,7 +2,7 @@
 // Synthetic entries only. The home zone is Eastern unless a test says otherwise.
 import { describe, expect, test } from 'vitest';
 import type { Entry } from '../../../src/domain/types';
-import { careAgedTimeText, careDayTitle, careRowTimeText } from '../../../src/ui/view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careRowTimeText, careSourceLines, isNewerCare } from '../../../src/ui/view/care-time-vm';
 
 const NY = 'America/New_York';
 const LA = 'America/Los_Angeles';
@@ -87,5 +87,51 @@ describe('F-21 / D-11 last recorded time on the care form', () => {
     expect(careDayTitle('2026-12-31', '2027-01-01')).toBe('Yesterday');
     expect(careDayTitle('2027-01-04', '2027-01-15')).toBe('Mon, Jan 4');
     expect(careDayTitle('2026-01-05', '2027-01-15')).toBe('Mon, Jan 5, 2026');
+  });
+});
+
+describe('F-21 the "last recorded" line never calls an older entry the last one (#116)', () => {
+  const row = (iso: string, id = 'a', createdAt = 0) => ({ ...at(iso), id, createdAt }) as Entry;
+  const source = row('2027-01-15T22:00:00Z'); // 5:00 PM Eastern
+  const later = row('2027-01-16T02:30:00Z', 'b'); // 9:30 PM
+  const now = Date.parse('2027-01-16T03:00:00Z'); // 10:00 PM
+  const lines = (newest: Entry | undefined, formAt: number, detail?: string) =>
+    careSourceLines({ what: 'dose', noun: 'dose', source, newest, at: formAt, homeZone: NY, now, ...(detail && { detail }) });
+
+  test('F-21.11 no newer entry: the source is the last one, and there is no second line', () => {
+    const expected = { source: 'Last recorded dose · Jan 15, 5:00 PM · 5 h 0 min ago', newest: '' };
+    expect(lines(source, now)).toEqual(expected);
+    expect(lines(undefined, now)).toEqual(expected);
+    expect(lines(row('2027-01-15T12:00:00Z'), now)).toEqual(expected); // the source was deleted: an older one is not newer
+  });
+
+  test('F-21.12 a newer entry after the form time: last before this time, and the newest as a fact', () => {
+    expect(lines(later, Date.parse('2027-01-16T02:00:00Z'))).toEqual({
+      source: 'Last recorded dose before this time · Jan 15, 5:00 PM · 5 h 0 min ago',
+      newest: 'Newest recorded dose · Jan 15, 9:30 PM · 30 min ago',
+    });
+  });
+
+  test('F-21.13 a newer entry at or before the form time: the shown one is only an earlier one', () => {
+    expect(lines(later, now)).toEqual({
+      source: 'Earlier recorded dose · Jan 15, 5:00 PM · 5 h 0 min ago',
+      newest: 'Newest recorded dose · Jan 15, 9:30 PM · 30 min ago',
+    });
+  });
+
+  test('F-21.14 the detail follows the age on the source line only', () => {
+    expect(lines(later, now - 2 * HOUR, '98.6 °F').source)
+      .toBe('Last recorded dose before this time · Jan 15, 5:00 PM · 5 h 0 min ago · 98.6 °F');
+  });
+
+  test('F-21.15 newer follows the lookup order: event time, then creation time, then ID', () => {
+    const base = row('2027-01-15T22:00:00Z', 'b', 5);
+    expect(isNewerCare(row('2027-01-15T22:00:01Z', 'a', 0), base)).toBe(true);
+    expect(isNewerCare(row('2027-01-15T21:59:00Z', 'z', 9), base)).toBe(false);
+    expect(isNewerCare(row('2027-01-15T22:00:00Z', 'a', 6), base)).toBe(true);
+    expect(isNewerCare(row('2027-01-15T22:00:00Z', 'z', 4), base)).toBe(false);
+    expect(isNewerCare(row('2027-01-15T22:00:00Z', 'c', 5), base)).toBe(true);
+    expect(isNewerCare(row('2027-01-15T22:00:00Z', 'a', 5), base)).toBe(false);
+    expect(isNewerCare(base, base)).toBe(false);
   });
 });

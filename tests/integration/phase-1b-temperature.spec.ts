@@ -454,3 +454,43 @@ test('D-11.22 F-21.8 a Pacific reading read in Eastern shows both times and an a
   await setNow(context, T + HOUR);
   await expect(source).toHaveText('Last recorded reading and method · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · 37.0625 °C');
 });
+
+// #116: the form never calls a reading "last" when a newer recorded one is already in the past.
+const sourceLine = (page: Page) => main(page).getByText(/^(Last|Earlier) recorded/);
+const newestReading = (page: Page) => main(page).getByText(/^Newest recorded reading/);
+const seedReading = (page: Page, n: number, value: number, start: number) =>
+  putRaw(page, 'entries', stored(temperature(n, { reading: { value, unit: 'f' } }, { start })));
+
+test('F-21.22 a backdated temperature form says before this time and states the newest reading time', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedReading(page, 712, 98.5, T - 5 * HOUR);
+  await seedReading(page, 713, 99.5, T - 30 * MIN);
+  await temperatureForm(page);
+  await expect(newestReading(page)).toBeHidden();
+  await setTime(page, 'Time', '2027-01-15T21:00');
+  await expect(reading(page)).toHaveValue('98.5');
+  await expect(sourceLine(page)).toHaveText('Last recorded reading and method before this time · Jan 15, 5:00 PM · 5 h 0 min ago · 98.5 °F');
+  await expect(newestReading(page)).toHaveText('Newest recorded reading · Jan 15, 9:30 PM · 30 min ago');
+});
+
+test('F-21.23 a reading that becomes past while the form is open replaces the untouched copy only', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedReading(page, 712, 98.5, T - 5 * HOUR);
+  await seedReading(page, 713, 99.5, T + 5 * MIN);
+  await temperatureForm(page);
+  await expect(reading(page)).toHaveValue('98.5');
+  await setNow(context, T + 10 * MIN);
+  await expect(sourceLine(page)).toHaveText('Last recorded reading and method · Jan 15, 10:05 PM · 5 min ago · 99.5 °F');
+  await expect(reading(page)).toHaveValue('99.5');
+
+  await reading(page).fill('97.25');
+  await btn(page, 'Armpit').click();
+  await seedReading(page, 714, 101.5, T + 9 * MIN);
+  await page.waitForTimeout(2_500); // two ticks of the form
+  await expect(reading(page)).toHaveValue('97.25');
+  await expect(btn(page, 'Armpit')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sourceLine(page)).toBeHidden();
+  await expect(newestReading(page)).toBeHidden();
+});
