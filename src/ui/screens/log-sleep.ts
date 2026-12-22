@@ -92,7 +92,7 @@ export const logSleep: Screen = (root, ctx) => {
             } catch {
               // the sleep is running; the default stays as it was
             }
-            ctx.nav.go({ name: 'log', kind: 'sleep', id: entry.id });
+            if (!disposed) ctx.nav.go({ name: 'log', kind: 'sleep', id: entry.id });
           } catch {
             replace.disabled = false;
             frame.showError(SAVE_FAILED);
@@ -137,7 +137,7 @@ export const logSleep: Screen = (root, ctx) => {
         } catch {
           // the sleep is running; the default stays as it was
         }
-        ctx.nav.go({ name: 'log', kind: 'sleep', id });
+        if (!disposed) ctx.nav.go({ name: 'log', kind: 'sleep', id });
       } catch (e) {
         if (e instanceof ValidationError) {
           const rest = fields.showIssues(e.issues);

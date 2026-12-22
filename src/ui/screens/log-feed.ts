@@ -93,7 +93,7 @@ export const logFeed: Screen = (root, ctx) => {
             } catch {
               // the feed is running; the default stays as it was
             }
-            ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id });
+            if (!disposed) ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id });
           } catch {
             replace.disabled = false;
             frame.showError(SAVE_FAILED);
@@ -138,7 +138,7 @@ export const logFeed: Screen = (root, ctx) => {
         } catch {
           // the feed is running; the default stays as it was
         }
-        ctx.nav.go({ name: 'log', kind: 'feed', id });
+        if (!disposed) ctx.nav.go({ name: 'log', kind: 'feed', id });
       } catch (e) {
         if (e instanceof ValidationError) {
           const rest = fields.showIssues(e.issues);
