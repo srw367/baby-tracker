@@ -12,6 +12,7 @@ import {
   ID_STOPPED_SLEEP,
   IMG,
   MIN,
+  SCREENS,
   SENTINEL,
   T,
   TXT,
@@ -23,6 +24,7 @@ import {
   deletionBlock,
   dumpAll,
   envelope,
+  expectPanelInView,
   expectTouchTarget,
   exportJsonButton,
   fileCopyOf,
@@ -455,6 +457,28 @@ test.describe('D-09.37 deletions, safeguards and setting changes', () => {
     await expect(main(page).getByRole('button', { name: 'Export this phone first' })).toHaveCount(0);
     await expect(deletionBlock(page)).toHaveCount(0);
   });
+
+  for (const screen of SCREENS) {
+    test(`D-09.48 "Export this phone first" brings the export panel above the nav at ${screen.width}x${screen.height}, and again for the saved message (#111)`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize(screen);
+      await fixClock(context);
+      await installShareStub(page, 'share');
+      await open(page, baseURL, '#/settings');
+      await phoneWithTwo(page);
+      await openImport(page, baseURL);
+      await pickFile(page, await deletingFile(page));
+      const first = main(page).getByRole('button', { name: 'Export this phone first' });
+      await expect(first).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await first.dispatchEvent('click');
+      await expect(saveFileButton(page)).toBeVisible();
+      await expectPanelInView(page, screen.height >= 844);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await saveFileButton(page).dispatchEvent('click');
+      await expect(main(page).getByText(TXT.checkHint)).toBeVisible();
+      await expectPanelInView(page, true);
+    });
+  }
 
   test('D-09.37 a file that only adds shows no deletion block and no second step: one tap imports', async ({ page, context, baseURL }) => {
     await fixClock(context);

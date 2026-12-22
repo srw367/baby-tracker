@@ -825,6 +825,14 @@ Check the file with Import a backup.") or back to `ready` ("Not saved.") /
 share sheet." + [Download] with the iCloud Drive warning). The wireframe's
 "sync status" line is Phase 2.
 
+Keeping the panel in view (#111, also on the import screen): the panel is at the
+end of the page, so on entering `ready` (with or without a note), `saved` or
+`failed` it calls `scrollIntoView({ block: 'nearest' })`, with a scroll margin
+for the fixed bottom nav (ADR 0045). Nothing moves if it is already visible, or
+during `preparing` and `saving`. The scroll is instant, so it needs no
+reduced-motion case. If the panel is taller than the space, its button row wins.
+No extra page spacing is needed: the page's bottom padding already clears the nav.
+
 ### 8.2 Wireframe: Import a backup (`#/settings/import`)
 
 ```
