@@ -178,7 +178,7 @@ for (const method of ['Rectal', 'Forehead', 'Ear', 'Armpit', null] as const) {
   });
 }
 
-test('F-06 F-13 F-20 late temperature history preserves manual reading and refreshes only the stale method on save', async ({ page, context, baseURL }) => {
+test('F-06 F-13 F-20 late temperature history preserves manual reading and clears only the stale method on save', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.625, unit: 'f' } })));
@@ -193,9 +193,12 @@ test('F-06 F-13 F-20 late temperature history preserves manual reading and refre
   await inOneTask(page, [{ act: 'click', el: saveReading(page) }], {
     id: READING_ID, set: { localSeq: 2 }, details: { method: 'armpit', reading: { value: 96.125, unit: 'f' } },
   });
-  await expect(changed(page).first()).toBeVisible();
+  await expect(main(page).getByRole('alert').filter({ hasText: 'The reading history changed, so the method was cleared. Your reading is kept.' })).toBeVisible();
   await expect(reading(page)).toHaveValue('97.75');
+  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
+  await expect(btn(page, 'Armpit')).toHaveAttribute('aria-pressed', 'false');
   expect(await ofKind(page, 'temperature')).toHaveLength(1);
+  await btn(page, 'Armpit').click();
   await saveReading(page).click();
   await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.id !== READING_ID)?.details).toMatchObject({
     reading: { value: 97.75, unit: 'f' }, method: 'armpit',
@@ -474,7 +477,7 @@ test('F-21.22 a backdated temperature form says before this time and states the 
   await expect(newestReading(page)).toHaveText('Newest recorded reading · Jan 15, 9:30 PM · 30 min ago');
 });
 
-const refused = (page: Page) => main(page).getByRole('alert').filter({ hasText: 'Temperature history changed. Review the reading again.' });
+const refused = (page: Page) => main(page).getByRole('alert').filter({ hasText: 'A newer reading was recorded, so the reading and method were cleared.' });
 const temperatureRows = async (page: Page) => (await ofKind(page, 'temperature')).length;
 
 /** The message and the reading are both on screen, clear of the fixed nav. */
@@ -494,18 +497,18 @@ async function tapAtBottom(page: Page, button: Locator) {
   }, navTop);
 }
 
-/** The first Save after a newer reading is refused and shows it; only a second Save stores it. */
+/** The first Save after a newer reading is refused and clears the copy; only an entered reading saves. */
 async function refusedThenSaved(page: Page, at: number) {
   await tapAtBottom(page, saveReading(page));
   await expect(refused(page)).toBeVisible();
-  await expect(reading(page)).toHaveValue('99.5');
-  await expect(btn(page, 'Rectal')).toHaveAttribute('aria-pressed', 'true');
+  await expect(reading(page)).toHaveValue('');
+  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
   await expectOnScreen(page, refused(page), reading(page));
-  await expect(saveReading(page)).toBeEnabled();
   expect(await temperatureRows(page)).toBe(2);
+  await reading(page).fill('100.25');
   await saveReading(page).click();
   await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.start === at)?.details)
-    .toEqual({ reading: { value: 99.5, unit: 'f' }, method: 'rectal' });
+    .toEqual({ reading: { value: 100.25, unit: 'f' }, method: null });
   expect(await temperatureRows(page)).toBe(3);
 }
 

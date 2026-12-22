@@ -1,7 +1,7 @@
 import { readingText, readingValue } from '../../domain/care-measurements';
 import { normalizeComment } from '../../domain/text';
 import { TEMPERATURE_METHODS } from '../../domain/types';
-import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading } from '../../domain/types';
+import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading, Uuid } from '../../domain/types';
 import { eligibleDose, PRESETS } from '../../repo/care-history';
 import type { CareRecord, CareSaveGuard, Product } from '../../repo/care-history';
 import type { EntryPatch, WriteResult } from '../../repo/entries';
@@ -16,7 +16,7 @@ import { returnRoute } from '../return-route';
 import { offerUndo } from '../undo';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { FormState } from '../view/entry-form-vm';
-import { careAgedTimeText, careDayTitle, careRowTimeText, careSourceLines } from '../view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careNewestText, careRefusedText, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
@@ -73,6 +73,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let dirty = false;
     let busy = false;
     let requiresReopen = false;
+    let held = false; // after a refused save that left a saveable form: Save waits for a tap on a field (#116)
     let generation = 0;
 
     const title = kind === 'medicine' ? 'Medicine' : 'Temperature';
@@ -86,6 +87,8 @@ export const logCare: Screen = (root, ctx, route) => {
         if (!editing && at !== lastAt) {
           lastAt = at;
           allMedicine = false;
+          dropHistoryError();
+          release();
           void refresh(false);
         }
       },
@@ -98,7 +101,8 @@ export const logCare: Screen = (root, ctx, route) => {
     newestText.hidden = true;
     // A refused stale copy is said right above Save: the frame's error line is below the fold there (#116).
     const historyError = h('p', { class: 'field-error', role: 'alert' });
-    historyError.hidden = true;
+    const dropHistoryError = () => { historyError.textContent = ''; historyError.hidden = true; };
+    dropHistoryError();
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
     const selectedLabel = h('p', { class: 'muted' });
     const doseUnits = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dose unit' });
@@ -108,10 +112,17 @@ export const logCare: Screen = (root, ctx, route) => {
     const unitLabel = h('span', {}, `°${unit.toUpperCase()}`);
     let unavailable = false;
     let adding = false;
+    // The parent has acted on a field since the refusal.
+    const release = () => {
+      if (!held) return;
+      held = false;
+      save.disabled = busy || requiresReopen;
+    };
     const methodChoices = kind === 'temperature' ? TEMPERATURE_METHODS.map((value) => {
       const button = action(value[0]!.toUpperCase() + value.slice(1), () => {
         method = method === value ? null : value;
         methodIsManual = true;
+        release();
         dirty = true;
         generation += 1;
         paint();
@@ -129,6 +140,8 @@ export const logCare: Screen = (root, ctx, route) => {
             product = p;
             allMedicine = false;
             numericIsManual = false;
+            dropHistoryError();
+            release();
             clearDose();
             paint();
             if (!editing) void refresh(false);
@@ -139,6 +152,7 @@ export const logCare: Screen = (root, ctx, route) => {
         doseUnits.replaceChildren(...(['ml', 'mg'] as const).map((curr) => {
           const b = action(curr === 'ml' ? 'mL' : 'mg', () => {
             dirty = true;
+            release();
             generation += 1;
             if (medSource && doseUnit !== curr) { medSource = undefined; numeric.value = ''; }
             if (!medSource) numericIsManual = true;
@@ -160,7 +174,7 @@ export const logCare: Screen = (root, ctx, route) => {
       const when = { newest, at: eventTime(), homeZone, now: ctx.now() };
       let lines = { source: kind === 'medicine' && unavailable ? 'Medicine history unavailable for this product.' : '', newest: '' };
       if (kind === 'medicine' && medSource) {
-        lines = careSourceLines({ ...when, what: 'dose', noun: 'dose', source: medSource });
+        lines = careSourceLines({ ...when, what: 'dose', noun: 'dose', source: medSource, name: medSource.details.medicineName });
       } else if (kind === 'temperature' && tempSource && (!numericIsManual || !methodIsManual)) {
         lines = careSourceLines({
           ...when, what: numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method', noun: 'reading',
@@ -169,9 +183,8 @@ export const logCare: Screen = (root, ctx, route) => {
       }
       // Nothing copied, or everything typed over: the newest recorded entry is still stated as a fact (#116).
       if (!lines.newest && newest && (kind === 'medicine' ? !medSource : numericIsManual && methodIsManual || !tempSource)) {
-        // Without one catalog product chosen, say which medicine it was.
-        const name = newest.kind === 'medicine' && !product?.id ? `${newest.details.medicineName} · ` : '';
-        lines.newest = `Newest recorded ${kind === 'medicine' ? 'dose' : 'reading'} · ${name}${aged(newest)}`;
+        lines.newest = careNewestText(kind === 'medicine' ? 'dose' : 'reading',
+          newest.kind === 'medicine' ? newest.details.medicineName : undefined, newest, homeZone, ctx.now());
       }
       setText(sourceText, lines.source);
       setText(newestText, lines.newest);
@@ -185,12 +198,12 @@ export const logCare: Screen = (root, ctx, route) => {
       doseUnit = undefined;
     }
 
-    async function refresh(choose: boolean, force = false): Promise<void> {
+    async function refresh(choose: boolean): Promise<void> {
       const gen = ++generation;
       const at = eventTime();
       try {
         if (kind === 'medicine') {
-          if (numericIsManual && !force) return;
+          if (numericIsManual) return;
           const id = product?.id;
           const [latest, choices] = await Promise.all([
             allMedicine ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
@@ -237,6 +250,44 @@ export const logCare: Screen = (root, ctx, route) => {
         paintSource();
       } catch { /* The next tick tries again. */ } finally { rechecking = false; }
     }
+    // A save refused because the history changed takes the copied values off the form and never refills them: a
+    // second tap finds nothing unseen to store (ADR 0033). Only the parent's own action fills them again.
+    async function clearRefused(source: CareRecord, checked: { productId?: Uuid }): Promise<void> {
+      generation += 1;
+      allMedicine = false;
+      const cleared: string[] = [];
+      if (kind === 'medicine') {
+        if (!numericIsManual) { clearDose(); cleared.push('dose'); }
+      } else {
+        tempSource = undefined;
+        if (!numericIsManual) { numeric.value = ''; cleared.push('reading'); }
+        if (!methodIsManual && method !== null) { method = null; cleared.push('method'); }
+      }
+      held = Number.isFinite(decimal(numeric.value)) && (kind === 'temperature' || !!doseUnit);
+      paint();
+      let newer = false;
+      let other: string | undefined;
+      let fill = false;
+      try {
+        const at = eventTime();
+        const of = source.kind === 'medicine' ? { productId: source.details.medicineProductId! } : {};
+        const [current, same, latest, choices] = await Promise.all([
+          ctx.entries.latestCare(source.kind, at, checked), ctx.entries.latestCare(source.kind, at, of),
+          ctx.entries.latestCare(source.kind, ctx.now(), of), source.kind === 'medicine' ? ctx.entries.listProducts() : [],
+        ]);
+        newer = !!current && isNewerCare(current, source);
+        if (newer && current!.kind === 'medicine' && source.kind === 'medicine' &&
+          current!.details.medicineProductId !== source.details.medicineProductId) other = current!.details.medicineName;
+        fill = same?.kind === 'medicine' && eligibleDose(same, choices);
+        newest = latest;
+        paintSource();
+      } catch { /* The message below is still true without the detail. */ }
+      historyError.textContent = careRefusedText({ kind, newer, ...(other && { other }), cleared, held, fill });
+      historyError.hidden = false;
+    }
+    numeric.addEventListener('focus', release);
+    numeric.addEventListener('click', release);
+    numeric.addEventListener('input', release);
     numeric.addEventListener('input', () => {
       generation += 1;
       numericIsManual = true;
@@ -401,9 +452,8 @@ export const logCare: Screen = (root, ctx, route) => {
 
     const save = action(kind === 'medicine' ? 'Save dose given' : 'Save reading taken', () => void write(), 'btn btn-primary btn-action');
     async function write() {
-      if (busy || requiresReopen) return;
+      if (busy || held || requiresReopen) return;
       frame.showError('');
-      historyError.hidden = true;
       if (fields.blockOnInvalid()) return;
       const state = fields.state();
       const issues = checkCommon(state, ctx.now());
@@ -428,6 +478,7 @@ export const logCare: Screen = (root, ctx, route) => {
         details = { reading, method };
         if (tempSource && (!numericIsManual || !methodIsManual)) guard.history = { source: tempSource };
       }
+      dropHistoryError();
       busy = true;
       save.disabled = true;
       remove?.setDisabled(true);
@@ -455,13 +506,10 @@ export const logCare: Screen = (root, ctx, route) => {
         if (error instanceof ConflictError) {
           if (error.reason === 'entry-changed') reportStale();
           else if (guard.history && /history changed/u.test(error.message)) {
-            historyError.textContent = error.message;
-            historyError.hidden = false;
-            await refresh(false, true);
-            allMedicine = false;
+            await clearRefused(guard.history.source, guard.history.productId ? { productId: guard.history.productId } : {});
           } else frame.showError(error.message);
         } else frame.showError(SAVE_FAILED);
-      } finally { busy = false; save.disabled = requiresReopen; remove?.setDisabled(requiresReopen); }
+      } finally { busy = false; save.disabled = requiresReopen || held; remove?.setDisabled(requiresReopen); }
     }
     if (!editing) await refresh(true);
     if (disposed) { fields.dispose(); frame.release(); return; }

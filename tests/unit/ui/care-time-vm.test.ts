@@ -2,7 +2,7 @@
 // Synthetic entries only. The home zone is Eastern unless a test says otherwise.
 import { describe, expect, test } from 'vitest';
 import type { Entry } from '../../../src/domain/types';
-import { careAgedTimeText, careDayTitle, careRowTimeText, careSourceLines, isNewerCare } from '../../../src/ui/view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careRowTimeText, careRefusedText, careSourceLines, isNewerCare } from '../../../src/ui/view/care-time-vm';
 
 const NY = 'America/New_York';
 const LA = 'America/Los_Angeles';
@@ -133,5 +133,38 @@ describe('F-21 the "last recorded" line never calls an older entry the last one 
     expect(isNewerCare(row('2027-01-15T22:00:00Z', 'c', 5), base)).toBe(true);
     expect(isNewerCare(row('2027-01-15T22:00:00Z', 'a', 5), base)).toBe(false);
     expect(isNewerCare(base, base)).toBe(false);
+  });
+});
+
+describe('F-21 names and the refused save (#116)', () => {
+  const row = (iso: string, id: string) => ({ ...at(iso), id, createdAt: 0 }) as Entry;
+  const source = row('2027-01-15T22:00:00Z', 'a');
+  const later = row('2027-01-16T02:30:00Z', 'b');
+  const now = Date.parse('2027-01-16T03:00:00Z');
+  const lines = (formAt: number) => careSourceLines({ what: 'dose', noun: 'dose', name: 'Motrin', source, newest: later, at: formAt, homeZone: NY, now });
+
+  test('F-21.34 the Earlier and Newest lines name the medicine', () => {
+    expect(lines(now)).toEqual({
+      source: 'Earlier recorded dose · Motrin · Jan 15, 5:00 PM · 5 h 0 min ago',
+      newest: 'Newest recorded dose · Motrin · Jan 15, 9:30 PM · 30 min ago',
+    });
+    expect(lines(now - 2 * HOUR).source).toBe('Last recorded dose before this time · Jan 15, 5:00 PM · 5 h 0 min ago');
+  });
+
+  const dose = { kind: 'medicine' as const, newer: true, cleared: ['dose'], held: false, fill: true };
+  const reading = { kind: 'temperature' as const, newer: true, cleared: ['reading', 'method'], held: false, fill: false };
+
+  test('F-21.35 a refused dose says what was cleared and how to go on', () => {
+    expect(careRefusedText(dose)).toBe('A newer dose was recorded, so the dose was cleared. Enter the dose and unit, or tap the medicine again to fill in its last recorded dose.');
+    expect(careRefusedText({ ...dose, other: 'Motrin' })).toBe('A newer dose of Motrin was recorded, so the dose was cleared. Enter the dose and unit, or tap the medicine again to fill in its last recorded dose.');
+    expect(careRefusedText({ ...dose, newer: false, fill: false })).toBe('The dose history changed, so the dose was cleared. Enter the dose and unit.');
+  });
+
+  test('F-21.36 a refused reading says what was cleared, or that the typed reading is kept', () => {
+    expect(careRefusedText(reading)).toBe('A newer reading was recorded, so the reading and method were cleared. Enter the reading.');
+    expect(careRefusedText({ ...reading, cleared: ['method'], held: true }))
+      .toBe('A newer reading was recorded, so the method was cleared. Your reading is kept. To save it, tap the reading or a method, then Save.');
+    expect(careRefusedText({ ...reading, newer: false, cleared: [], held: true }))
+      .toBe('The reading history changed. Your reading is kept. To save it, tap the reading or a method, then Save.');
   });
 });

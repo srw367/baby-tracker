@@ -41,15 +41,37 @@ export function isNewerCare(a: Sourced, b: Sourced): boolean {
  */
 export function careSourceLines(o: {
   what: string; noun: 'dose' | 'reading'; source: Sourced; newest: Sourced | undefined;
-  at: UtcMs; homeZone: IanaZone; now: UtcMs; detail?: string;
+  at: UtcMs; homeZone: IanaZone; now: UtcMs; detail?: string; name?: string;
 }): { source: string; newest: string } {
   const newer = o.newest && isNewerCare(o.newest, o.source) ? o.newest : undefined;
   const lead = !newer ? `Last recorded ${o.what}`
-    : newer.start > o.at ? `Last recorded ${o.what} before this time` : `Earlier recorded ${o.what}`;
+    : newer.start > o.at ? `Last recorded ${o.what} before this time`
+      : [`Earlier recorded ${o.what}`, o.name].filter(Boolean).join(' · ');
   return {
     source: [lead, careAgedTimeText(o.source, o.homeZone, o.now), o.detail].filter(Boolean).join(' · '),
-    newest: newer ? `Newest recorded ${o.noun} · ${careAgedTimeText(newer, o.homeZone, o.now)}` : '',
+    newest: newer ? careNewestText(o.noun, o.name, newer, o.homeZone, o.now) : '',
   };
+}
+
+/** The newest recorded entry as a fact; a dose names its medicine. */
+export function careNewestText(noun: 'dose' | 'reading', name: string | undefined, e: Timed, homeZone: IanaZone, now: UtcMs): string {
+  return [`Newest recorded ${noun}`, name, careAgedTimeText(e, homeZone, now)].filter(Boolean).join(' · ');
+}
+
+/**
+ * What a refused save says (ADR 0033). `newer`: a newer entry is why; `other`: it is of another medicine.
+ * `cleared`: the copied fields taken off the form. `held`: what is left could be saved, so Save waits for the parent.
+ * `fill`: tapping the medicine again copies a dose.
+ */
+export function careRefusedText(o: {
+  kind: 'medicine' | 'temperature'; newer: boolean; other?: string; cleared: string[]; held: boolean; fill: boolean;
+}): string {
+  const noun = o.kind === 'medicine' ? 'dose' : 'reading';
+  const why = o.newer ? `A newer ${noun}${o.other ? ` of ${o.other}` : ''} was recorded` : `The ${noun} history changed`;
+  const what = o.cleared.length ? `${why}, so the ${o.cleared.join(' and ')} ${o.cleared.length > 1 ? 'were' : 'was'} cleared.` : `${why}.`;
+  if (o.held) return `${what} Your ${noun} is kept. To save it, tap the ${noun}${o.kind === 'temperature' ? ' or a method' : ''}, then Save.`;
+  if (o.kind === 'temperature') return `${what} Enter the reading.`;
+  return `${what} Enter the dose and unit${o.fill ? ', or tap the medicine again to fill in its last recorded dose' : ''}.`;
 }
 
 /** The Timeline's day title, with the year on a date from another year. */

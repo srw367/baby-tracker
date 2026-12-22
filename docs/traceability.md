@@ -2318,10 +2318,10 @@ access after the sandbox rejected its launch.
 | F-06, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 P-10 a pending medicine history lookup cannot replace a manually typed pair | Red. Home has no Medicine quick-log control. |
 | F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks the {initial, selected} medicine lookup when a different product becomes most recent | Red. Home has no Medicine quick-log control. |
 | F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks an unchanged visible medicine pair after a concurrent catalog collision | Red. Home has no Medicine quick-log control. |
-| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 a stale copied dose refreshes to the earlier same-product pair and needs another save | Red. Home has no Medicine quick-log control. |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 a stale copied dose is cleared; tapping the medicine fills the earlier same-product pair, which needs another save | Red. Home has no Medicine quick-log control. |
 | F-10, F-13, F-20, N-03 | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair | Red. Home has no Temperature quick-log control. |
 | F-20, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 F-11 a first temperature with method {Rectal, Forehead, Ear, Armpit, unspecified} is saved and appears in Timeline | Red. Home has no Temperature quick-log control. |
-| F-06, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-13 F-20 late temperature history preserves manual reading and refreshes only the stale method on save | Red. Home has no Temperature quick-log control. |
+| F-06, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-13 F-20 late temperature history preserves manual reading and clears only the stale method on save | Red. Home has no Temperature quick-log control. |
 | S-18, D-11 | `tests/integration/phase-1b-temperature.spec.ts` | S-18 D-11 Home independently expires UTC event-time tiles across midnight and spring DST | Red. The recent-event tiles are absent. |
 | N-01, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries | Pass in WebKit at 320 px. |
 | F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves | Red. Home has no Medicine quick-log control. |
@@ -2753,5 +2753,15 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.25 a reading saved in another tab changes the text only, and the old one is not saved unseen | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.26 a typed reading and method stay, and the newest reading is still stated | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.27 a temperature form opened empty stays empty when a reading appears | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.28 %s: %s taps %s ms apart on a stale copy store nothing; an entered value then saves once | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.29 %s: a double tap %s ms apart on a normal save stores exactly one entry | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.30 medicine: tapping the medicine again after a refusal fills its last dose, which then saves | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.31 temperature: a typed reading is kept, the copied method is cleared, and no quick tap stores it | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.32 temperature: a picked method is kept and the copied reading is cleared | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.33 medicine: the Newest and Earlier lines name the medicine | passing (local WebKit) |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.34 the Earlier and Newest lines name the medicine | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.35 a refused dose says what was cleared and how to go on | passing |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.36 a refused reading says what was cleared, or that the typed reading is kept | passing |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.37 %s: five taps on one spot of the screen store no unseen value | passing (local WebKit) |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.24 %s: another tab deleted it, then this delete is left and fails inside 5 s: the message says it was already deleted | passing (local WebKit) |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.25 %s: another tab deleted it, then this delete is left and fails after 5 s: the message says it was already deleted | passing (local WebKit) |
