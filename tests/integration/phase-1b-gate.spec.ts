@@ -309,13 +309,14 @@ for (const [unit, refused, accepted] of [
   });
 }
 
-test('F-10 F-06 a copied reading that is out of range is refused like a typed one', async ({ page, context, baseURL }) => {
+test('F-10 an out-of-range last reading is shown as text only and is never filled in or saved', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
   await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 986, unit: 'f' } }, { start: T - HOUR })));
   await btn(page, 'Temp').click();
-  await expect(reading(page)).toHaveValue('986');
+  await expect(main(page).getByText(/^Previous reading/)).toContainText('986 °F');
+  await expect(reading(page)).toHaveValue('');
   await tapLow(page, saveReading(page));
-  await expectBy(page, saveReading(page), RANGE_F);
+  await expectBy(page, saveReading(page), 'Enter the temperature reading taken.');
   expect(await temps(page)).toHaveLength(1);
 });
 
@@ -358,11 +359,11 @@ test('F-10 P-10 a medicine dose has no such limit', async ({ page, context, base
 });
 
 // The refusal text is loaded after the values are cleared: a parent can act in between.
-/** What the parent does: type into a field, or tap a button or field. Data, as the page's CSP has no eval. */
-type Step = { type: string; text: string } | { tap: string } | { touch: string };
+/** What the parent does: type into a field, or tap a button. Data, as the page's CSP has no eval. */
+type Step = { type: string; text: string } | { tap: string };
 
-/** Runs `steps` in the page straight after `el` next gets `value` written to `what`, before any read resolves. */
-const afterClear = (el: Locator, what: 'value' | 'aria-pressed', steps: Step[]) => el.evaluate((node, [what, steps]) => {
+/** Runs `steps` in the page straight after `el` next has its value cleared, before any read resolves. */
+const afterClear = (el: Locator, steps: Step[]) => el.evaluate((node, steps) => {
   const field = (label: string) => document.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
   const run = () => queueMicrotask(() => {
     for (const step of steps) {
@@ -371,34 +372,22 @@ const afterClear = (el: Locator, what: 'value' | 'aria-pressed', steps: Step[]) 
         input.focus();
         input.value = step.text;
         input.dispatchEvent(new Event('input', { bubbles: true }));
-      } else if ('tap' in step) {
-        [...document.querySelectorAll<HTMLButtonElement>('main button')].find((b) => b.textContent === step.tap)!.click();
-      } else field(step.touch).click();
+      } else [...document.querySelectorAll<HTMLButtonElement>('main button')].find((b) => b.textContent === step.tap)!.click();
     }
     document.body.dataset.acted = 'yes';
   });
-  if (what === 'value') {
-    const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
-    Object.defineProperty(node, 'value', {
-      configurable: true,
-      get() { return proto.get!.call(node); },
-      set(v: string) {
-        proto.set!.call(node, v);
-        if (v !== '') return;
-        delete (node as { value?: string }).value;
-        run();
-      },
-    });
-    return;
-  }
-  const set = node.setAttribute.bind(node);
-  node.setAttribute = (name: string, v: string) => {
-    set(name, v);
-    if (name !== what || v !== 'false') return;
-    node.setAttribute = set;
-    run();
-  };
-}, [what, steps] as const);
+  const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+  Object.defineProperty(node, 'value', {
+    configurable: true,
+    get() { return proto.get!.call(node); },
+    set(v: string) {
+      proto.set!.call(node, v);
+      if (v !== '') return;
+      delete (node as { value?: string }).value;
+      run();
+    },
+  });
+}, steps);
 
 async function actedWhileRefusing(page: Page, save: Locator) {
   await save.click();
@@ -421,7 +410,7 @@ for (const [what, act, expected] of [
     await expect(dose(page)).toHaveValue('1.375');
     await putRaw(page, 'entries', newerDose());
     const save = btn(page, 'Save dose given');
-    await afterClear(dose(page), 'value', [...act]);
+    await afterClear(dose(page), [...act]);
     await actedWhileRefusing(page, save);
     await expect(dose(page)).toHaveValue(String(expected.value));
     await save.click();
@@ -429,32 +418,3 @@ for (const [what, act, expected] of [
     expect((await ofKind(page, 'medicine')).map((r) => (r.details as { dose: unknown }).dose)).toContainEqual(expected);
   });
 }
-
-async function openReading(page: Page) {
-  await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.5, unit: 'f' } }, { start: T - 5 * HOUR })));
-  await btn(page, 'Temp').click();
-  await expect(reading(page)).toHaveValue('98.5');
-}
-const newerReading = () => stored(temperature(713, { reading: { value: 99.5, unit: 'f' }, method: 'rectal' }, { start: T - MIN }));
-
-test('F-10 a parent who types a reading while the refusal loads can save at once', async ({ page, context, baseURL }) => {
-  await start(page, context, baseURL);
-  await openReading(page);
-  await putRaw(page, 'entries', newerReading());
-  await afterClear(reading(page), 'value', [{ type: 'Reading', text: '100.25' }]);
-  await actedWhileRefusing(page, saveReading(page));
-  await saveReading(page).click();
-  await expect.poll(async () => (await temps(page)).length).toBe(3);
-  expect((await temps(page)).map((r) => (r.details as { reading: { value: number } }).reading.value)).toContain(100.25);
-});
-
-test('F-10 a parent who taps a kept reading while the refusal loads can save at once', async ({ page, context, baseURL }) => {
-  await start(page, context, baseURL);
-  await openReading(page); // its method, "ear", stays copied after the reading is typed over
-  await reading(page).fill('100.25');
-  await putRaw(page, 'entries', newerReading());
-  await afterClear(btn(page, 'Ear'), 'aria-pressed', [{ touch: 'Reading' }]);
-  await actedWhileRefusing(page, saveReading(page));
-  await saveReading(page).click();
-  await expect.poll(async () => (await temps(page)).length).toBe(3);
-});

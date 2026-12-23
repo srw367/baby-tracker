@@ -2,7 +2,7 @@
 // Synthetic entries only. The home zone is Eastern unless a test says otherwise.
 import { describe, expect, test } from 'vitest';
 import type { Entry } from '../../../src/domain/types';
-import { careAgedTimeText, careDayTitle, careRowTimeText, careRefusedText, careSourceLines, isNewerCare } from '../../../src/ui/view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careLastReadingText, careRowTimeText, careRefusedText, careSourceLines, isNewerCare } from '../../../src/ui/view/care-time-vm';
 
 const NY = 'America/New_York';
 const LA = 'America/Los_Angeles';
@@ -95,8 +95,7 @@ describe('F-21 the "last recorded" line never calls an older entry the last one 
   const source = row('2027-01-15T22:00:00Z'); // 5:00 PM Eastern
   const later = row('2027-01-16T02:30:00Z', 'b'); // 9:30 PM
   const now = Date.parse('2027-01-16T03:00:00Z'); // 10:00 PM
-  const lines = (newest: Entry | undefined, formAt: number, detail?: string) =>
-    careSourceLines({ what: 'dose', noun: 'dose', source, newest, at: formAt, homeZone: NY, now, ...(detail && { detail }) });
+  const lines = (newest: Entry | undefined, formAt: number) => careSourceLines({ source, newest, at: formAt, homeZone: NY, now });
 
   test('F-21.11 no newer entry: the source is the last one, and there is no second line', () => {
     const expected = { source: 'Last recorded dose · Jan 15, 5:00 PM · 5 h 0 min ago', newest: '' };
@@ -119,11 +118,6 @@ describe('F-21 the "last recorded" line never calls an older entry the last one 
     });
   });
 
-  test('F-21.14 the detail follows the age on the source line only', () => {
-    expect(lines(later, now - 2 * HOUR, '98.6 °F').source)
-      .toBe('Last recorded dose before this time · Jan 15, 5:00 PM · 5 h 0 min ago · 98.6 °F');
-  });
-
   test('F-21.15 newer follows the lookup order: event time, then creation time, then ID', () => {
     const base = row('2027-01-15T22:00:00Z', 'b', 5);
     expect(isNewerCare(row('2027-01-15T22:00:01Z', 'a', 0), base)).toBe(true);
@@ -141,7 +135,7 @@ describe('F-21 names and the refused save (#116)', () => {
   const source = row('2027-01-15T22:00:00Z', 'a');
   const later = row('2027-01-16T02:30:00Z', 'b');
   const now = Date.parse('2027-01-16T03:00:00Z');
-  const lines = (formAt: number) => careSourceLines({ what: 'dose', noun: 'dose', name: 'Motrin', source, newest: later, at: formAt, homeZone: NY, now });
+  const lines = (formAt: number) => careSourceLines({ name: 'Motrin', source, newest: later, at: formAt, homeZone: NY, now });
 
   test('F-21.34 the Earlier and Newest lines name the medicine', () => {
     expect(lines(now)).toEqual({
@@ -151,8 +145,7 @@ describe('F-21 names and the refused save (#116)', () => {
     expect(lines(now - 2 * HOUR).source).toBe('Last recorded dose before this time · Jan 15, 5:00 PM · 5 h 0 min ago');
   });
 
-  const dose = { kind: 'medicine' as const, newer: true, cleared: ['dose'], held: false, fill: true };
-  const reading = { kind: 'temperature' as const, newer: true, cleared: ['reading', 'method'], held: false, fill: false };
+  const dose = { newer: true, cleared: true, held: false, fill: true };
 
   test('F-21.35 a refused dose says what was cleared and how to go on', () => {
     expect(careRefusedText(dose)).toBe('A newer dose was recorded, so the dose was cleared. Enter the dose and unit, or tap the medicine again to fill in its last recorded dose.');
@@ -160,12 +153,30 @@ describe('F-21 names and the refused save (#116)', () => {
     expect(careRefusedText({ ...dose, newer: false, fill: false })).toBe('The dose history changed, so the dose was cleared. Enter the dose and unit.');
   });
 
-  test('F-21.36 a refused reading says what was cleared, or that the typed reading is kept', () => {
-    expect(careRefusedText(reading)).toBe('A newer reading was recorded, so the reading and method were cleared. Enter the reading.');
-    expect(careRefusedText({ ...reading, cleared: ['method'], held: true }))
-      .toBe('A newer reading was recorded, so the method was cleared. Your reading is kept. To save it, tap the reading or a method, then Save.');
-    expect(careRefusedText({ ...reading, newer: false, cleared: [], held: true }))
-      .toBe('The reading history changed. Your reading is kept. To save it, tap the reading or a method, then Save.');
+});
+
+// PO decision 315: the temperature form states the last reading and copies nothing.
+describe('F-10 F-20 the last reading as text on the temperature form (#149)', () => {
+  const e = at('2027-01-15T22:00:00Z'); // 5:00 PM Eastern
+  const now = Date.parse('2027-01-16T03:00:00Z');
+  const row = (reading: { value: number; unit: 'f' | 'c' }, method: 'ear' | null) => ({ ...e, details: { reading, method } });
+
+  test('F-10.1 F-20 time, age, value, unit and method, worded as for reference', () => {
+    expect(careLastReadingText(row({ value: 98.625, unit: 'f' }, 'ear'), 'f', NY, now))
+      .toBe('Previous reading, for reference · Jan 15, 5:00 PM · 5 h 0 min ago · 98.625 °F · ear');
+  });
+
+  test('F-10.2 in the same unit the value is as recorded, and no method is named when none was recorded', () => {
+    expect(careLastReadingText(row({ value: 37.5, unit: 'c' }, null), 'c', NY, now, 'America/Los_Angeles'))
+      .toBe('Previous reading, for reference · Jan 15, 5:00 PM ET · 5 h 0 min ago · 37.5 °C');
+  });
+
+  test('F-10.3 F-13 after a unit switch the form unit comes first and the recorded value after it', () => {
+    const text = (value: number, recorded: 'f' | 'c', form: 'f' | 'c') => careLastReadingText(row({ value, unit: recorded }, 'ear'), form, NY, now);
+    const lead = 'Previous reading, for reference · Jan 15, 5:00 PM · 5 h 0 min ago · ';
+    expect(text(98.5, 'f', 'c')).toBe(`${lead}36.94 °C (recorded as 98.5 °F) · ear`);
+    expect(text(37.5, 'c', 'f')).toBe(`${lead}99.5 °F (recorded as 37.5 °C) · ear`);
+    expect(text(98.5, 'f', 'f')).toBe(`${lead}98.5 °F · ear`);
   });
 });
 

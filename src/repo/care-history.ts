@@ -85,7 +85,7 @@ export async function latestCare<K extends CareKind>(
 }
 
 export interface CareSaveGuard {
-  history?: { source: CareRecord; productId?: Uuid };
+  history?: { source: CareRecord<'medicine'>; productId?: Uuid };
   link?: CareRecord<'temperature'>;
   confirmDose?: boolean;
 }
@@ -101,7 +101,7 @@ export async function checkCareSave(db: AppDb, next: MedicineEntry | Temperature
     const productChanged = !m || m.details.medicineProductId !== next.details.medicineProductId || m.details.medicineName !== next.details.medicineName;
     if (productChanged && !matchesProduct(next, products)) changed('The medicine choice changed. Review it again.');
     const history = guard?.history;
-    if (history?.source.kind === 'medicine') {
+    if (history) {
       const current = await latestCare(db, 'medicine', next.start, history.productId ? { productId: history.productId } : {});
       if (!current || !eligibleDose(current, products) || next.details.medicineProductId !== current.details.medicineProductId ||
         next.details.dose.value !== current.details.dose.value || next.details.dose.unit !== current.details.dose.unit ||
@@ -118,11 +118,6 @@ export async function checkCareSave(db: AppDb, next: MedicineEntry | Temperature
       }
     }
     return (!before || guard?.confirmDose === true) && unambiguousProduct(next, products);
-  } else if (guard?.history?.source.kind === 'temperature') {
-    const current = await latestCare(db, 'temperature', next.start);
-    if (!current || JSON.stringify(readingSource(current)) !== JSON.stringify(readingSource(guard.history.source))) {
-      changed('Temperature history changed. Review the reading again.');
-    }
   }
   return false;
 }
