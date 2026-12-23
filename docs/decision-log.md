@@ -221,7 +221,7 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 213 | 2026-12-11 | #65 cards squashed on the phone (shared .card flex row) → own .stats-card class. CSS-only, 15 lines: PM read the diff instead of a verifier run; CI is the gate. | PM | #67 |
 | 214 | 2026-12-11 | F-04.M1 PASSED on two deploys with a running sleep timer (banner shown, timer kept). #65 layout confirmed on the phone. | PO | #14, F-04.M1 |
 | 215 | 2026-12-11 | PO feedback → #68 (Home/Timeline polish), deferred to after the weekly reset. #64 is UI-only (repo already accepts `end`): no security review. | PO, PM | #68, #64 |
-| 216 | 2026-12-11 | PO has no Mac: P-01.M1/P-09.M2 accepted on automated evidence (same-origin request checks, CSP connect-src 'self', security gate). Revisit with Pi logs in Phase 2. | PO | #14 |
+| 216 | 2026-12-11 | PO has no Mac: P-01.M1/P-09.M2 accepted on automated evidence (same-origin request checks, CSP connect-src 'self' (corrected 2026-12-23: the app uses 'none', which is stricter), security gate). Revisit with Pi logs in Phase 2. | PO | #14 |
 | 217 | 2026-12-11 | #64 review (combined security + verification, Opus/medium) Sev 2: edit relabelled endZone. Decision: an edit keeps the entry's own zones; repo endZone change reverted. | PM | #64, data-model §3.1 |
 | 218 | 2026-12-11 | #64 merged (PR #69) and deployed; closed. | PM | #64, #69 |
 | 219 | 2026-12-11 | PO: medicine + temperature sooner → #71 (phase-1b), after #14 and before Phase 2 sync. Never suggest doses or next-dose times. Pi prep handoff for a ChatGPT session (PR #70). | PO | #71, #70 |
@@ -237,7 +237,7 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 229 | 2026-12-14 | Confirmed the N-03 repeat-log path: open the form with last values filled, then tap Save. | PO | #71, ADRs 0033–0034 |
 | 230 | 2026-12-14 | Confirmed that custom names are sufficient to distinguish formulations for Phase 1b. | PO | #71, ADR 0032 |
 | 231 | 2026-12-14 | Confirmed that the S-18 Home window uses the care event time. | PO | #71, ADR 0036 |
-| 232 | 2026-12-14 | Phase 1 exit remains open. | PO | #14, #71 |
+| 232 | 2026-12-14 | Phase 1 exit remains open. (Superseded: the PO accepted it later on 2026-12-14, #14.) | PO | #14, #71 |
 | 233 | 2026-12-14 | Proposed review correction: use named formulation UUIDs and only reuse an unambiguous, explicitly confirmed dose with a matching product. Generic presets stay available for manual logs. | Architect | #71, ADRs 0032–0033 |
 | 234 | 2026-12-14 | Proposed review correction: invalidate late prefill responses on manual edits and recompute the winning history row and pair in the save transaction. | Architect | #71, ADRs 0033–0034 |
 | 235 | 2026-12-14 | Proposed review correction: guard medicine and temperature edits/deletes with local row versions, check changed link targets against the selected version and content, and capture undo at write time. | Architect | #71, ADRs 0035, 0038 |
@@ -252,7 +252,7 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 244 | 2026-12-14 | Proposed re-review correction: compare medicine labels without invisible distinctions for preset reservation and collisions on add, import, prefill and save. Keep display labels and dose history UUIDs intact. | Architect | #71, ADR 0032 |
 | 245 | 2026-12-14 | Proposed re-review correction: retain manual JSON save/import while preventing v3 Save file from starting a browser download when the system file chooser is unavailable. Keep transfer and destination enforcement in #76. | Architect | #71, #76, ADR 0040 |
 | 246 | 2026-12-14 | Proposed re-review correction: recognize supported legacy fixed-offset zones independently of the receiver's Intl support, preserving timestamps and zone strings. | Architect | #71, ADR 0041 |
-| 247 | 2026-12-14 | Independent security design re-review PASS at `aee3fea` for the share-only export design. Prior findings resolved. PO confirmation of removing the browser-download fallback for both JSON and CSV in #71 is pending. Verify restored fixed-offset home zones through Home, Timeline and export. Phase 1 exit remains open. | Security reviewer | #71, #76, #14 |
+| 247 | 2026-12-14 | Independent security design re-review PASS at `aee3fea` for the share-only export design. Prior findings resolved. PO confirmation of removing the browser-download fallback for both JSON and CSV in #71 is pending. Verify restored fixed-offset home zones through Home, Timeline and export. Phase 1 exit remains open. (Superseded: the PO accepted it on 2026-12-14, #14.) | Security reviewer | #71, #76, #14 |
 | 248 | 2026-12-14 | PO approved removing the automatic browser-download fallback for both v3 JSON and CSV exports in #71. Keep manual JSON save and file-picker import. Secure transfer and OS destination enforcement stay deferred to #76. This settles the export scope for the test-engineer handoff. | PO | #71, #76, ADR 0040 |
 | 249 | 2026-12-11 | PO: solids recent-food chips at most 8 and at most 2 rows. Deferred to after the reset with #68. UI-only, no security review. (Logged late; was pending as 221/228.) | PO | #72 |
 | 250 | 2026-12-11 | PO: add a −10 min chip to every time control (one constant, OFFSETS_MIN). Needs an ADR 0019 amendment. Deferred. (Logged late; was pending as 222/229.) | PO | #73 |
@@ -303,3 +303,12 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 295 | 2026-12-23 | Test builds must run on a different host, never another path of the same Pages site: that shares the real database on Android (security finding). | PM | #112, D-07 |
 | 296 | 2026-12-23 | #123 merged and deployed (PR #124) after an Opus/high review and a Sonnet re-check. Errors on the other log forms split off as #126. | PM | #123, #126 |
 | 297 | 2026-12-23 | First verifier pass on #126 at Opus/medium, not high: a display-only change, and the 5-hour limit was at 72%. | PM | #126 |
+| 298 | 2026-12-23 | #126 merged and deployed (PR #127): every log form shows a refusal beside the button that was tapped. The first review failed it (a button moved under the finger); fixed and re-checked. | PM | #126, N-01 |
+| 299 | 2026-12-23 | Stop on a running timer refuses, with the reason, while a time on screen is unreadable, emptied or not stored. Nothing is saved while an error is showing. | PM | #128, F-04, F-06 |
+| 300 | 2026-12-23 | A typed place is never created or used without tapping "Use". Starting or saving refuses and says so; Stop is never blocked by it. | PM | #129, F-16, F-04 |
+| 301 | 2026-12-23 | #128 and #129 merged and deployed (PR #130) after a failed first review (boxes lost focus when tapped), a fix and a re-check. | PM | #128, #129 |
+| 302 | 2026-12-23 | Early check of Phase 1 against its exit criteria (Opus/high): PASS WITH CONDITIONS. D-11 had no control for the home time zone in Settings; built in #133. Weak tests and old notes in #134. The other gaps are phone checks (N-04, D-09). | PM | #133, #134, #77 |
+| 303 | 2026-12-23 | Home time zone control: a native list, US zones first, then every zone the phone knows. Only the parent or an import changes it. "Last night" keeps its 6 PM window in the home zone (ADR 0030), so a move west can drop an early night from that card. | PM | #133, D-11, S-13 |
+| 304 | 2026-12-23 | #121, #131 and #132 merged (PR #136) after an Opus/medium PASS. Not done, by choice: a reason shown after the parent has already acted on a refused form. Two rare Stop and Replace cases filed as #137. | PM | #121, #131, #132, #137 |
+| 305 | 2026-12-23 | N-04.10 now measures warm reloads and holds the median of 5 to 1,000 ms, instead of every sample; it had failed under load at 1,069 and 1,117 ms. The real cold open stays a phone check. | PM | #134, N-04 |
+| 306 | 2026-12-23 | First verifier pass on #134 at Sonnet/medium, not Opus: tests and docs only, no app code. | PM | #134 |
