@@ -86,3 +86,72 @@ describe('#144 pages deploy order', () => {
     expect(steps.filter((s) => s.some((l) => l.includes('actions/deploy-pages@')))).toHaveLength(1);
   });
 });
+
+describe('#175 browser tests in parallel jobs', () => {
+  const job = (name: string) => block(new RegExp(`^  ${name}:\\s*$`), 2).filter((l) => !l.startsWith('#'));
+  const unit = job('test');
+  const e2e = job('e2e');
+  const deploy = job('deploy');
+  const runs = (j: string[]) => j.flatMap((l) => /^(?:- )?run: (.*)$/.exec(l)?.[1] ?? []);
+  // The lines of the one step that uses the action, from its uses: line to the next step.
+  const step = (j: string[], action: string) => {
+    const i = j.findIndex((l) => l.includes(`uses: ${action}@`));
+    if (i < 0) return [];
+    const end = j.findIndex((l, k) => k > i && l.startsWith('- '));
+    return j.slice(i, end < 0 ? j.length : end);
+  };
+  const shardRun = 'npm run test:e2e -- --shard=${{ matrix.shard }}/';
+  const distCheck =
+    "test -s dist/index.html && test -s dist/sw.js || { echo '::error::dist from the test job is missing or empty'; exit 1; }";
+
+  test('#175 the shard numbers cover 1 to the total with no gap', () => {
+    const list = e2e.flatMap((l) => /^shard: \[([\d, ]+)\]$/.exec(l)?.[1] ?? []);
+    expect(list).toHaveLength(1);
+    const shards = (list[0] ?? '').split(',').map(Number);
+    const commands = runs(e2e).filter((r) => r.startsWith(shardRun));
+    expect(commands).toHaveLength(1);
+    const total = Number((commands[0] ?? '').slice(shardRun.length));
+    expect(total).toBe(4);
+    expect(shards).toEqual(Array.from({ length: total }, (_, i) => i + 1));
+    // Nothing else may add or drop matrix jobs.
+    const matrix = e2e.slice(e2e.indexOf('matrix:') + 1, e2e.indexOf('steps:'));
+    expect(matrix).toEqual([`shard: [${list[0]}]`]);
+  });
+
+  test('#175 the browser tests run only in the shards, once, and one failed shard does not cancel the rest', () => {
+    expect(lines.filter((l) => /test:e2e|playwright test/.test(l))).toHaveLength(1);
+    expect(e2e).toContain('needs: test');
+    expect(e2e).toContain('fail-fast: false');
+    expect(e2e.filter((l) => /^(- )?if:/.test(l))).toEqual([]);
+  });
+
+  test('#175 a shard never builds: it checks the downloaded dist and tests that', () => {
+    expect(runs(e2e)).toEqual(['npm ci', distCheck, 'npx playwright install --with-deps webkit', `${shardRun}4`]);
+  });
+
+  test('#175 the shards download the dist that check:bundle scanned and Pages publishes', () => {
+    const upload = step(unit, 'actions/upload-artifact');
+    expect(upload.slice(1)).toEqual(['with:', 'name: dist', 'path: dist', 'if-no-files-found: error', 'retention-days: 1']);
+    expect(step(e2e, 'actions/download-artifact').slice(1)).toEqual([
+      'with:',
+      'name: dist',
+      'path: dist',
+      'digest-mismatch: error',
+    ]);
+    const at = (part: string) => unit.findIndex((l) => l.includes(part));
+    expect(at('run: npm run check:bundle')).toBeGreaterThan(at('run: npm run build'));
+    expect(at('actions/upload-artifact@')).toBeGreaterThan(at('run: npm run check:bundle'));
+    expect(at('actions/upload-pages-artifact@')).toBeGreaterThan(at('run: npm run check:bundle'));
+    expect(step(unit, 'actions/upload-pages-artifact')).toContain('path: dist');
+    expect(lines.filter((l) => l.includes('npm run build'))).toHaveLength(1);
+  });
+
+  test('#175 deploy needs the unit job and every shard, and no condition lets it run without them', () => {
+    expect(deploy).toContain('needs: [test, e2e]');
+    // Without a status function GitHub adds success(), so a failed, cancelled or skipped need skips the job.
+    expect(deploy.slice(0, deploy.indexOf('steps:')).filter((l) => l.startsWith('if:'))).toEqual([
+      "if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
+    ]);
+    expect(text).not.toMatch(/\b(always|failure|cancelled)\s*\(|continue-on-error/);
+  });
+});
