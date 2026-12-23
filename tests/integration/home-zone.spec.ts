@@ -6,7 +6,7 @@ import { temperature } from '../fixtures/phase-1b';
 import {
   allEntries, btn, fixClock, getAll, goTo, HOUR, main, MIN, open, putRaw, seedDiaper, seedSleep, setNow, T,
 } from './support';
-import { installShareStub, sharedFiles } from './transfer-support';
+import { asFile, envelope, installShareStub, openImport, pickFile, sharedFiles, zoneSetting } from './transfer-support';
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
@@ -198,4 +198,62 @@ test('D-11.19 offline: the whole list is there and a choice is saved (P-01)', as
   expect(await picker(page).locator('option').count()).toBeGreaterThan(300);
   await page.reload();
   await expect(picker(page)).toHaveValue('Europe/London');
+});
+
+// #134: the change reaches screens that are already open in another tab, with no reload there.
+for (const screen of ['Home', 'Timeline'] as const) {
+  test(`D-11.20 an open ${screen} follows a home zone change made in a second tab, and back`, async ({ page, context, baseURL }) => {
+    await fixClock(context, at('2027-01-16T06:30:00Z')); // 1:30 AM on the 16th Eastern, 12:30 AM Central
+    await open(page, baseURL);
+    await seedDiaper(page, { start: at('2027-01-16T05:30:00Z') }); // 12:30 AM on the 16th Eastern, 11:30 PM on the 15th Central
+    await open(page, baseURL, screen === 'Home' ? '' : '#/timeline/2027-01-16');
+    const shows = async (zone: 'eastern' | 'central') => {
+      if (screen === 'Home') {
+        await expect(card(page, 'Diapers')).toContainText(zone === 'eastern' ? 'Diapers · 1' : 'Diapers · 0');
+        return;
+      }
+      await expect(main(page).locator('.timeline-row')).toHaveCount(zone === 'eastern' ? 1 : 0);
+      if (zone === 'eastern') await expect(main(page).locator('.timeline-row')).toContainText('12:30 AM');
+    };
+    await shows('eastern');
+    await page.evaluate(() => ((window as unknown as { __same?: number }).__same = 1));
+
+    const second = await context.newPage();
+    await open(second, baseURL, '#/settings');
+    await choose(second, CHI);
+    await shows('central');
+    await choose(second, 'America/New_York');
+    await shows('eastern');
+    expect(await page.evaluate(() => (window as unknown as { __same?: number }).__same), 'the first tab never reloaded').toBe(1);
+  });
+}
+
+async function importZone(page: Page, baseURL: string | undefined, zone: string) {
+  await openImport(page, baseURL);
+  await pickFile(page, asFile(envelope({ sharedSettings: [zoneSetting(zone)] })));
+}
+
+test('D-11.21 a chosen zone survives importing a file with another zone', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/settings');
+  await choose(page, CHI);
+  const before = await setting(page);
+  await importZone(page, baseURL, 'America/Los_Angeles');
+  await expect(main(page).getByText('Everything in this file is already on this phone.')).toBeVisible();
+  await expect(main(page).getByRole('button', { name: /^Import (\d|settings)/ })).toHaveCount(0); // nothing to write
+  expect(await setting(page)).toEqual(before);
+  await goTo(page, '#/settings');
+  await expect(picker(page)).toHaveValue(CHI);
+});
+
+test('D-11.22 an untouched default zone is replaced by the zone of an imported file', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/settings');
+  expect(await setting(page)).toMatchObject({ value: 'America/New_York', localSeq: 1 });
+  await importZone(page, baseURL, CHI);
+  await main(page).getByRole('button', { name: 'Import settings', exact: true }).click();
+  await expect.poll(async () => (await setting(page)).value).toBe(CHI);
+  await goTo(page, '#/settings');
+  await expect(picker(page)).toHaveValue(CHI);
+  await expect(nowLine(page)).toHaveText('Central · 9:00 PM');
 });

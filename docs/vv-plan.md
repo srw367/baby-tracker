@@ -70,6 +70,7 @@ System tests are a manual checklist rerun before each release.
 | F-19 | T | Integration | Set a temporary location on Phone A: new entries on both phones default to it, including after midnight; once cleared, they default to Home |
 | F-20 | T | Integration | Save a reading with each method and one with none; method stored and shown in the timeline |
 | F-21 | T | Integration | Fresh install lists Tylenol and Motrin; add a third medicine; second dose pre-fills the first's amount; dose links to a temperature reading |
+| F-22 | T | Integration | Enter several rows for one day (diaper, bottle, night sleep across midnight, both sides of a breast feed close together); all are checked before anything is saved and saved together, the side rows as one feed; one Undo removes them all; a bad row saves nothing |
 | S-01 | T | Unit | Fixture week: daily sleep totals and longest stretch match a hand calculation, including sleep across midnight |
 | S-02 | T | Unit | Fixture week: feed counts, bottle volume, mean interval match a hand calculation |
 | S-03 | T | Unit | Fixture week: wet and dirty counts per day correct |

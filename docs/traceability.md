@@ -372,8 +372,8 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows the exact XLink namespace | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows localhost and 127.0.0.1 | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 1 for a wss:// WebSocket | passing |
-| P-02 | 3 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title | passing |
-| P-02 | 3 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | manual – pending first deploy |
+| P-02 | 1 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title | passing |
+| P-02 | 1 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | manual – installed over HTTPS and opens offline (P-02.5, #77); refusal of plain HTTP not recorded |
 | P-09 | 3 | `tests/integration/smoke.spec.ts` | P-09 every network request goes to the local preview origin only | passing (CI and local WebKit) |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes: %s | passing |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2027 spring-forward instant (New York 07:00Z) | passing |
@@ -653,8 +653,9 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-02 | 1 | `tests/unit/ui/tokens.test.ts` | N-02.2 dark: button labels are at least 3:1 | passing |
 | P-09 | 1 | `tests/unit/ui/tokens.test.ts` | P-09.S4 no @font-face and no url( except a relative path in src/ui/styles/*.css | passing |
 | N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.8 offline reload works after the first load | passing (CI and local WebKit) |
-| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.9 offline reload: every precached URL is cached and no request fails | passing (CI and local WebKit) |
-| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.10 first usable screen appears within 1,000 ms of navigation start, online and offline | passing (CI and local WebKit) |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.9 offline reload: every URL in the built precache list is cached and no request fails | passing (CI and local WebKit) |
+| N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.10 warm reload: the median of 5 reaches the first usable screen within 1,000 ms of navigation start, online and offline | passing (local WebKit); cold open is N-04.14 |
+| D-01 | 1 | `tests/integration/pwa-shell.spec.ts` | D-01 an entry logged offline is there after an offline reload, and still exactly once when online again | passing (local WebKit) |
 | N-04 | 1 | `tests/integration/pwa-shell.spec.ts` | N-04.11 first activation does not reload the page | passing (CI and local WebKit) |
 | N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.3 dark mode follows prefers-color-scheme: black page, no bright text or fills | passing (CI and local WebKit) |
 | N-02 | 1 | `tests/integration/pwa-shell.spec.ts` | N-02.4 light mode uses the light background | passing (CI and local WebKit) |
@@ -695,10 +696,10 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S8 no CSP violation and only same-origin requests across a session (routes, offline, reload) | passing (CI and local WebKit) |
 | P-01 | 1 | `tests/integration/pwa-shell.spec.ts` | P-09.S7 the built index.html carries a CSP as the first head child | passing (CI and local WebKit) |
 | N-04 | 1 | `manual (system test)` | N-04.14 cold open on the iPhone < 2 s, online and offline, 5 runs each | manual – iPhone system test |
-| N-02 | 1 | `manual (system test)` | N-02.7 phone setting followed; status bar and launch screen not bright in dark mode | manual – iPhone system test |
-| P-02 | 1 | `manual (system test)` | P-02.5 Add to Home Screen over HTTPS: standalone, offline in airplane mode | manual – iPhone system test |
+| N-02 | 1 | `manual (system test)` | N-02.7 phone setting followed; status bar and launch screen not bright in dark mode | manual – passed on the iPhone (PO, 2026-12-22, #77) |
+| P-02 | 1 | `manual (system test)` | P-02.5 Add to Home Screen over HTTPS: standalone, offline in airplane mode | manual – passed on the iPhone (PO, 2026-12-22, #77) |
 | P-01 | 1 | `manual (system test)` | P-01.M1 phone network log shows only the Pages origin | manual – iPhone system test |
-| F-04 | 1 | `manual (system test)` | F-04.M1 two real deploys to Pages with a sleep timer running: the banner appears on Home, Reload applies it, the timer keeps its start, and no further update is offered | manual – iPhone system test |
+| F-04 | 1 | `manual (system test)` | F-04.M1 two real deploys to Pages with a sleep timer running: the banner appears on Home, Reload applies it, the timer keeps its start, and no further update is offered | manual – passed on the iPhone (PO, 2026-12-11, #14) |
 | P-09 | 1 | `manual (system test)` | P-09.M2 on the iPhone, with `connect-src 'none'`: app installs, logs, works offline in airplane mode, and Safari Web Inspector shows no CSP violations | manual – iPhone system test |
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 top level permissions is contents: read only | passing |
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 every actions/checkout step sets persist-credentials: false | passing |
@@ -789,7 +790,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-19 | 1 | `tests/unit/ui/places-vm.test.ts` | F-19.7 null: hidden | passing |
 | F-16 | 1 | `tests/integration/locations.spec.ts` | F-16.13 Settings > Location: Home first without Remove; add, duplicate message, rename, soft remove | passing |
 | F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.8 "Use as default" shows the banner on Home; not the shell banner on Settings, nor on a log route | passing |
-| F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.9 the banner and default stay after a reload, a closed and reopened page, and home midnight | passing |
+| F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.9 the banner and default stay after a reload, a closed and reopened page, and home midnight; an entry logged after it gets the place | passing |
 | F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.10 banner Clear is one tap, shows the Undo toast; Undo restores; without Undo the default is Home | passing |
 | F-19 | 1 | `tests/integration/locations.spec.ts` | F-19.11 Remove on the temporary-default place is replaced by "Clear the default first" | passing |
 | P-09 | 1 | `tests/integration/locations.spec.ts` | P-09.S11 place names are <bdi>: a right-to-left name does not reorder the surrounding words | passing |
@@ -2353,7 +2354,7 @@ access after the sandbox rejected its launch.
 | N-01 (ADR 0045, device check D5) | iPhone Home Screen PWA | Switch apps while typing, come back with the keyboard closed: the bottom nav is visible, or returns after one tap. |
 
 Secure transfer and OS save-destination enforcement are tracked in #76.
-Phase 1 exit remains the separate #14 build gate.
+The Phase 1 exit (#14) was accepted by the PO on 2026-12-14; deferred device checks are in #77.
 
 ## #79 Meds and Temp selection highlight
 
@@ -2883,3 +2884,7 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.17 a failed write says so and shows the stored zone | passing (local WebKit) |
 | D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.18 a CSV prepared before a change is dropped; the next one uses the new zone for day_home | passing (local WebKit) |
 | D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.19 offline: the whole list is there and a choice is saved (P-01) | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.20 an open Home follows a home zone change made in a second tab, and back | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.20 an open Timeline follows a home zone change made in a second tab, and back | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.21 a chosen zone survives importing a file with another zone | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.22 an untouched default zone is replaced by the zone of an imported file | passing (local WebKit) |

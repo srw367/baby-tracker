@@ -337,22 +337,27 @@ test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and th
     const box = await openComment(page);
     await box.focus();
     await expect(nav(page)).toBeHidden();
+    // #134: the app's 150 ms and 400 ms waits run on the page clock. Left running, a loaded machine could fire them late, past
+    // the 1 s an expect allows; paused, they run exactly when the test says so.
+    await page.clock.pauseAt(T + MIN);
     await fire(page, 'pointerdown', 1, init);
     await box.blur();
-    await page.waitForTimeout(300);
+    await page.clock.runFor(300);
     await expect(nav(page), 'the nav waits for the press to end').toBeHidden();
   }
 
   test('N-01.24 a cancelled pointer (a scroll) lets the nav come back', async ({ page, context, baseURL }) => {
     await blurDuringPress(page, context, baseURL);
     await fire(page, 'pointercancel');
-    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+    await page.clock.runFor(500);
+    await expect(nav(page)).toBeVisible();
   });
 
   test('N-01.25 a release with no click lets the nav come back', async ({ page, context, baseURL }) => {
     await blurDuringPress(page, context, baseURL);
     await fire(page, 'pointerup');
-    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+    await page.clock.runFor(500);
+    await expect(nav(page)).toBeVisible();
   });
 
   test('N-01.26 with two fingers down the nav waits for the last one', async ({ page, context, baseURL }) => {
@@ -360,10 +365,11 @@ test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and th
     await fire(page, 'pointerdown', 2, { isPrimary: false });
     await fire(page, 'pointerup');
     await fire(page, 'click');
-    await page.waitForTimeout(500);
+    await page.clock.runFor(500);
     await expect(nav(page)).toBeHidden();
     await fire(page, 'pointerup', 2, { isPrimary: false });
-    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+    await page.clock.runFor(500);
+    await expect(nav(page)).toBeVisible();
   });
 
   test('N-01.27 the page going hidden mid-press lets the nav come back', async ({ page, context, baseURL }) => {
@@ -372,7 +378,8 @@ test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and th
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+    await page.clock.runFor(500);
+    await expect(nav(page)).toBeVisible();
   });
 
   test('N-01.28 a release that never arrives is forgotten at the next tap', async ({ page, context, baseURL }) => {
@@ -380,13 +387,15 @@ test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and th
     await fire(page, 'pointerdown', 2);
     await fire(page, 'pointerup', 2);
     await fire(page, 'click', 2);
-    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+    await page.clock.runFor(500);
+    await expect(nav(page)).toBeVisible();
   });
 
   test('N-01.29 a mouse released outside the page is noticed when it moves with no button down', async ({ page, context, baseURL }) => {
     await blurDuringPress(page, context, baseURL, { pointerType: 'mouse' });
     await fire(page, 'pointermove', 1, { pointerType: 'mouse', buttons: 0 });
-    await expect(nav(page)).toBeVisible({ timeout: 1000 });
+    await page.clock.runFor(500);
+    await expect(nav(page)).toBeVisible();
   });
 
   test('N-01.17 a dirty Catch-up scrolled to the bottom: a nav tap shows "Discard these entries?" inside the viewport, not under the nav', async ({ page, context, baseURL }) => {
