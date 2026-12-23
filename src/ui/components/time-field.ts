@@ -17,11 +17,6 @@ export interface TimeField {
    */
   focusInvalid(keepPlace?: boolean): boolean;
   showError(message: string): void;
-  /**
-   * For Stop on a running screen (#128): a box the parent emptied holds nothing to refuse. Its error goes, `to` (when given)
-   * becomes the choice, and true is returned. False, and nothing changes, unless an empty box is why it is unreadable.
-   */
-  takeEmptied(to?: TimeChoice): boolean;
   /** The last chosen time was not stored (#128): the same time typed again is a change. */
   notSaved(): void;
   dispose(): void;
@@ -248,16 +243,6 @@ export function createTimeField(
     showError(message) {
       plainError = message;
       showErr();
-    },
-    takeEmptied(to) {
-      if (!invalid || typed.value.trim() !== '') return false;
-      if (to) set(to);
-      else {
-        invalid = false;
-        plainError = '';
-        showErr();
-      }
-      return true;
     },
     notSaved() {
       unsaved = true;

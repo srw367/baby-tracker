@@ -219,7 +219,6 @@ export function createStartedChange(
       paint();
     },
     blockStop() {
-      if (field?.takeEmptied()) failed = undefined;
       if (field?.focusInvalid(true)) return true;
       if (failed === undefined) return false;
       if (field) field.showError(failed);

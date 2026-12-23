@@ -2846,14 +2846,14 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | N-01, F-04 | 1 | `tests/integration/typing.spec.ts` | N-01 F-04 running {sleep, breast feed}: every box keeps the focus after a {mouse, touch} tap, and what is typed is stored | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: a {mouse, touch} press at the {bottom, top} of Switch, as a Started message {goes, appears}, switches once | passing (local WebKit) |
 | F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: an unreadable Started time refuses Stop, again and again; corrected, Stop saves it | passing (local WebKit) |
-| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: an emptied Started box is cleared: Stop keeps the stored start | passing (local WebKit) |
+| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: an emptied Started box refuses Stop; closing Change, Stop keeps the stored start | passing (local WebKit) |
 | F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: closing Change drops an unreadable Started time: Stop keeps the stored start | passing (local WebKit) |
 | F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: a future Started time refuses Stop; corrected, Stop saves | passing (local WebKit) |
 | F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: a Started time that failed to store refuses Stop until the same time is typed again and stored | passing (local WebKit) |
 | F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: Stop tapped while a Started write that fails is still running is refused | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: Stop tapped straight from a typed Started time waits for it and saves both | passing (local WebKit) |
 | F-04, F-07 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-07 {sleep, breast feed}: an Undo of the start that failed to store refuses Stop | passing (local WebKit) |
-| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: an emptied Ended box is cleared: Stop ends now | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: an emptied Ended box refuses Stop; after Now, Stop ends now | passing (local WebKit) |
 | F-04, F-17 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-17 sleep: an invalid time to put down refuses Stop, again and again; corrected, Stop saves it | passing (local WebKit) |
 | F-04, F-17 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-17 sleep: a cleared time to put down no longer refuses Stop | passing (local WebKit) |
 | F-04, F-17 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-17 sleep: Stop tapped straight from a typed time to put down saves it | passing (local WebKit) |

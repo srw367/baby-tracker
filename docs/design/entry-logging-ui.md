@@ -513,11 +513,11 @@ editor must check that the wording still fits when it reuses the key.
   parent typed. In screen order: an unreadable Started time; a Started change or
   Undo that did not store (refused by the client or the repository, or a failed
   write); an unreadable Ended time; an invalid time to put down. The reason shows
-  under its field and by Stop, every time, until corrected or cleared. Cleared
-  means: a time box emptied (Ended goes back to Now; Started keeps the stored
-  start), the Started picker closed with Change, or the time to put down emptied.
-  An emptied time box still shows its error on leaving it (ADR 0043); only Stop
-  lets it go. After a failed write the same Started time typed again is written
+  under its field and by Stop, every time: nothing saves while an error is
+  showing. An emptied Ended or Started box is unreadable like any other (ADR
+  0043) and refuses Stop. The ways out are on screen: the Now chip or a typed
+  time for Ended; Change (closing the picker) or a typed time for Started. The
+  time to put down is optional: emptied, it never refuses. After a failed write the same Started time typed again is written
   again. A value that is only still being saved does not refuse: Stop waits for
   it, and refuses if that write then fails. A typed place never blocks Stop.
   Timer cards hold no typed text and are not affected. A timer card on

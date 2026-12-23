@@ -234,11 +234,13 @@ test.describe('Stop refused over the Started time or the time to put down', () =
       expect(await stopped(page, t.id)).toMatchObject({ start: T - 3 * HOUR, end: T });
     });
 
-    test(`F-04 F-02 ${t.name}: an emptied Started box is cleared: Stop keeps the stored start`, async ({ page, context, baseURL }) => {
+    test(`F-04 F-02 ${t.name}: an emptied Started box refuses Stop; closing Change, Stop keeps the stored start`, async ({ page, context, baseURL }) => {
       await change(page, context, baseURL);
-      await typeOver(page, startedBox(page), 'abc');
-      await refused(page, UNREADABLE);
+      await typeOver(page, startedBox(page), '9:00');
       await typeOver(page, startedBox(page), '');
+      await refused(page, UNREADABLE);
+      await refused(page, UNREADABLE);
+      await btn(page, 'Change').click();
       await btn(page, t.stop).tap();
       expect(await stopped(page, t.id)).toMatchObject({ start: T - 2 * HOUR, end: T });
     });
@@ -309,12 +311,16 @@ test.describe('Stop refused over the Started time or the time to put down', () =
       expect(await stopped(page, t.id)).toMatchObject({ start: T - 2 * HOUR, end: T });
     });
 
-    test(`F-04 ${t.name}: an emptied Ended box is cleared: Stop ends now`, async ({ page, context, baseURL }) => {
+    test(`F-04 ${t.name}: an emptied Ended box refuses Stop; after Now, Stop ends now`, async ({ page, context, baseURL }) => {
       await running(page, context, baseURL, t);
-      await typeOver(page, endedBox(page), 'abc');
-      await tapLow(page, t.stop);
-      await expectBy(page, t.stop, UNREADABLE);
+      await typeOver(page, endedBox(page), '9:00');
       await typeOver(page, endedBox(page), '');
+      for (let i = 0; i < 2; i++) {
+        await tapLow(page, t.stop);
+        await expectBy(page, t.stop, UNREADABLE);
+        await untouched(page, t.id);
+      }
+      await group(page, 'Ended').getByRole('button', { name: /^Now/ }).click();
       await btn(page, t.stop).tap();
       expect(await stopped(page, t.id)).toMatchObject({ end: T });
     });

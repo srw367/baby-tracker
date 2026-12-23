@@ -380,7 +380,6 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       if (busy) return;
       frame.showError('');
       ended.showError('');
-      ended.takeEmptied({ mode: 'now' });
       // Top to bottom. Nothing is stopped over a time or number the parent typed that would not be stored (#128).
       if (started.blockStop() || ended.focusInvalid(true) || blockOnSettle()) {
         frame.repeatFieldError();
