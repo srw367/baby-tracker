@@ -56,14 +56,16 @@ export const logBottle: Screen = (root, ctx) => {
       });
     }
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
+    const actions = h('div', { class: 'actions' }, save);
     frame.body.append(
       ...(fields.timeEl ? [fields.timeEl] : []),
       h('div', { class: 'field', role: 'group', 'aria-label': 'Amount' }, h('div', { class: 'field-label' }, 'Amount'), amount.el),
       h('div', { class: 'field', role: 'group', 'aria-label': 'Milk' }, h('div', { class: 'field-label' }, 'Milk'), h('div', { class: 'chips' }, ...toggles.map((t) => t.b)), milkError),
-      h('div', { class: 'actions' }, save),
+      actions,
       fields.optionalEl,
     );
     root.append(frame.el);
+    frame.errorAbove(actions);
 
     const showBottleIssues = (issues: { field: string; code: string }[]) => {
       const a = issues.find((i) => i.field.startsWith('details.amount'));

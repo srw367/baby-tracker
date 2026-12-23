@@ -1,7 +1,7 @@
 # 0037. Append dedicated event fields to the CSV export
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-10, F-13, F-20, F-21, D-05, D-09, D-10, P-09
 
 ## Context

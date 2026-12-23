@@ -1,7 +1,7 @@
 # 0032. Store named medicine products under stable UUIDs
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-10, F-21, D-07, D-09, N-07, P-09, P-10 (project rule in #71)
 
 ## Context

@@ -1,7 +1,7 @@
 # 0035. Link medicine to temperature by a nullable entry ID
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-07, F-21, D-03, D-05, D-09, N-09
 
 ## Context

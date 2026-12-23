@@ -1,7 +1,7 @@
 # 0036. Use rolling event time for the Home tiles
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-06, F-07, S-18, D-05, D-10, D-11
 
 ## Context

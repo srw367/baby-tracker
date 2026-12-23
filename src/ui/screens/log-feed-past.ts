@@ -91,8 +91,10 @@ export const logFeedPast: Screen = (root, ctx) => {
     });
     render();
 
-    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), h('div', { class: 'field' }, rowsBox, add, rowsError), h('div', { class: 'actions' }, save), fields.optionalEl);
+    const actions = h('div', { class: 'actions' }, save);
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), h('div', { class: 'field' }, rowsBox, add, rowsError), actions, fields.optionalEl);
     root.append(frame.el);
+    frame.errorAbove(actions);
 
     const showRowIssues = (issues: { field: string; code: string }[]) => {
       const r = issues.find((i) => i.field.startsWith('details.segments'));

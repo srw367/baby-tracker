@@ -1,7 +1,7 @@
 # 0033. Copy a historical dose as a value-and-unit pair
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-06, F-07, F-10, F-21, D-05, D-10, N-03, P-10 (project rule in #71)
 
 ## Context
@@ -28,3 +28,7 @@ Open a new form with the product and exact pair from the most recent valid medic
 ## Amendment, 2026-12-22 (#116, PM decision)
 
 A refused save clears the copied values and never refills them. This replaces "require a refreshed form and another save" above: refilling re-enabled Save, so a double tap could store a dose the parent had not reviewed. Only the parent's own action (choosing the medicine again, changing the time, reopening) copies a dose again. A copied temperature reading and method are cleared the same way. A time tick or another tab never changes a value on the form.
+
+## Amendment, 2026-12-22 (#123)
+
+Choosing a product no longer always clears the pair. Tapping the medicine already chosen keeps a dose or unit the parent typed or picked, and the saved pair on the edit form; an empty or copied amount is still filled. A first choice on a form with no medicine keeps what was typed. Choosing a different medicine clears the pair as before, then copies that medicine's last eligible dose on a new form.
