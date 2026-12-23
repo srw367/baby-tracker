@@ -21,6 +21,16 @@ Phases 3 and 4 is checked again after sync is in. If Phase 3 needs a new storage
 version, #112 part 1 must be live at least one deploy earlier (ADR 0049), and both
 parents test the update first (decision 318).
 
+## Phase 3 scope (PO decision 322, 2026-12-23)
+
+Phase 3 now delivers weight and height (F-10), outings and walks (F-14) and time
+outside on Home (S-13), plus the open issue #57. Pumping (the rest of F-10),
+custom event types (F-12) and the PIN lock (P-08) come later, with no date yet.
+They remain requirements. S-10 (pumping statistics) waits with pumping.
+
+Order: design (#155), then weight and height (#156), outings (#157), time outside
+(#158). They share one new storage version, so the conditions above apply.
+
 ## Phase 1b: medicine and temperature (PO decision 220, 2026-12-11)
 
 Built right after the Phase 1 exit (#14) and before Phase 2 sync, issue #71:
