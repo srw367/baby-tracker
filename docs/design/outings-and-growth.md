@@ -94,9 +94,9 @@ Conditions 1, 4, 5 and 6 are data-model-and-storage.md §7.4.5 rule 7 in full.
    waits, and is applied only at a later cold start (`applyAtBoot`, `sw/client.ts`)
    or when the parent taps Reload (`apply`). An Android browser tab may go on running
    an old build on the same database as the installed app. The app shows no build
-   number, but every JSON export carries `appVersion` (`package.json`, 0.1.0 today)
-   and the import preview shows it. So the release with conditions 1 and 2 raises
-   that version to 0.2.0, and the export of condition 4 proves the build.
+   number, but every JSON export carries `appVersion` (`package.json`) and the import
+   preview shows it. So the release with conditions 1 and 2 raises that version from
+   0.1.0 to 0.2.0, and the export of condition 4 proves the build.
 4. A JSON export from **each** phone passes the import check (decision 120), and one
    from each other browser that holds its own entries.
 5. N-07.25, N-07.26 and N-07.34 pass for the version 4 upgrade.

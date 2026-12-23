@@ -33,7 +33,7 @@ Read the requirements and design doc for your task before changing code.
 npm ci                         # setup (Node LTS)
 npm test                       # unit tests (Vitest)
 npm run test:tz -- <Zone>      # unit tests under a time zone, e.g. Asia/Kolkata
-npm run test:e2e               # Playwright, iPhone 13 WebKit (first: npx playwright install webkit)
+npm run test:e2e               # Playwright, iPhone 13 WebKit (first: npx playwright install webkit chromium)
 npm run typecheck              # TypeScript, app and service worker
 npm run build                  # app + service worker
 npm run check:bundle           # fails if the build references any external URL
