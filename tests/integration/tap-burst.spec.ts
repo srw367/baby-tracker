@@ -298,7 +298,15 @@ test.describe('the wait to read: 800 ms since it came up or moved, and 400 ms si
   test('F-04 a card that the update banner moves waits to be read', async ({ page, context, baseURL }) => {
     await boot(page, context, baseURL, env);
     await seedBreast(page, { start: T - HOUR });
+    // Only a page that boots under a controller offers an update (ADR 0014), so the first worker must have claimed this
+    // one before the reload; a reload while it is still installing gives no banner, ever.
+    await page.evaluate(() => new Promise<void>((claimed) => {
+      const sw = navigator.serviceWorker;
+      if (sw.controller) claimed();
+      else sw.addEventListener('controllerchange', () => claimed(), { once: true });
+    }));
     await page.reload(); // controlled, as on any later launch (pwa-shell.spec.ts)
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page must start controlled').toBe(true);
     const stop = stopOf(card(page, 'feed'));
     await expect(stop).toBeVisible();
     await pause(page);
