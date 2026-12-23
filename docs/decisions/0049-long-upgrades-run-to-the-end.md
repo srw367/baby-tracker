@@ -67,8 +67,8 @@ a measurement.
 - The stored version is read first; a newer database is refused before Dexie opens it.
   A read that fails for another reason leaves the decision to Dexie. The check is
   repeated on every open, including the reopen Dexie does when the browser closes the
-  connection. After a refused reopen the screen stays, with a notice and a Reload
-  button (amended 2026-12-23, see the end).
+  connection. After a failed reopen the screen stays, with a notice and a Reload
+  button (amended twice on 2026-12-23, see the end).
 - While an upgrade runs there is no timeout and no "Try again". The screen shows
   progress and asks the parent to keep the app open and the phone unlocked; advice to
   close the app appears only after 2 minutes without progress. The app asks the phone
@@ -125,3 +125,16 @@ Writing the tests for part 1 showed two gaps (§7.4.2):
   lost Stop looked like nothing at stake. Counting more kinds of failure would be a
   list to keep complete. The app now always keeps the screen and lets the parent
   reload, at the cost of one tap when nothing was lost.
+
+## Second amendment, 2026-12-23 (security review)
+
+- **The same rule for every failed reopen**, not only a refusal for newer data. Dexie
+  keeps the database closed after any failed open, for example when the connection
+  closes again while it opens. The alternative was to reset Dexie so the next access
+  retries: a passing fault would then need no tap, but no lost save would be certain
+  to be seen unless every screen reported it.
+- **Reloads already waiting are cancelled** (a newer version in another tab, an app
+  update). "No automatic reload" now holds until the parent taps.
+- The keep line is on every boot error screen that can appear over stored data, in
+  part 1; `db-timeout`, `db-blocked` and `unknown` no longer say entries are safe.
+  This changes the texts decided in ADR 0047.
