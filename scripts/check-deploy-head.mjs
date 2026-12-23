@@ -47,11 +47,14 @@ export function checkDeployHead(env, lsRemote = lsRemoteOrigin) {
 
   const current = head === own;
   appendFileSync(output, `current=${current}\n`);
-  report(
-    current
-      ? `Publishing ${own}: it is the head of main.`
-      : `Nothing published: ${own} is no longer the head of main (${head}).`,
-  );
+  if (current) {
+    report(`Publishing ${own}: it is the head of main.`);
+  } else {
+    // Both ids passed SHA above, so the workflow command holds nothing else.
+    const message = `Nothing published: ${own} is no longer the head of main (${head}).`;
+    report(message);
+    console.log(`::warning::${message}`);
+  }
   return 0;
 }
 

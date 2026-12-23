@@ -51,3 +51,38 @@ describe('P-09 CI workflow hardening (#20)', () => {
     expect(perms.sort()).toEqual(['contents: read', 'id-token: write', 'pages: write']);
   });
 });
+
+describe('#144 pages deploy order', () => {
+  const deploy = block(/^  deploy:\s*$/, 2).filter((l) => !l.startsWith('#'));
+  const steps: string[][] = [];
+  for (const l of deploy.slice(deploy.indexOf('steps:') + 1)) {
+    if (l.startsWith('- ')) steps.push([l]);
+    else steps.at(-1)?.push(l);
+  }
+  const head = steps.findIndex((s) => s[0] === '- id: head');
+  const publish = steps.findIndex((s) => s.some((l) => l.includes('actions/deploy-pages@')));
+
+  test('#144 deploys queue one behind another and none is cancelled', () => {
+    const i = deploy.indexOf('concurrency:');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(deploy.slice(i + 1, deploy.indexOf('environment:'))).toEqual([
+      'group: pages',
+      'cancel-in-progress: false',
+      'queue: max',
+    ]);
+  });
+
+  test('#144 the head step runs the check and fails unless it answered true or false', () => {
+    expect(steps[head]).toEqual([
+      '- id: head',
+      `run: node scripts/check-deploy-head.mjs && grep -qxE 'current=(true|false)' "$GITHUB_OUTPUT"`,
+    ]);
+  });
+
+  test('#144 the publish step comes after the head step and runs only when it said true', () => {
+    expect(head).toBeGreaterThanOrEqual(0);
+    expect(publish).toBeGreaterThan(head);
+    expect(steps[publish]).toContain("if: steps.head.outputs.current == 'true'");
+    expect(steps.filter((s) => s.some((l) => l.includes('actions/deploy-pages@')))).toHaveLength(1);
+  });
+});

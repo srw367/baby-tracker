@@ -56,7 +56,8 @@ jobs:
           persist-credentials: false
       # Publish only if this commit is still the head of main (#144).
       - id: head
-        run: node scripts/check-deploy-head.mjs
+        # A check that answers neither way fails the job instead of skipping in green.
+        run: node scripts/check-deploy-head.mjs && grep -qxE 'current=(true|false)' "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.head.outputs.current == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
