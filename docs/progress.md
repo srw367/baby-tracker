@@ -111,20 +111,31 @@ task list; this file is the running status and the usage budget.
 | 2026-12-22 ~21:24 UTC | 8% (reset 21:10) | 27% | 53% | #75 designed and tested; build started |
 | 2026-12-22 ~22:21 UTC | 30% | 31% | 69% | #114 merged; #113 and #111 built; medicine security review started |
 | 2026-12-22 ~23:12 UTC | 40% | 33% | 81% | #115, #118 merged; #116 review fixes |
+| 2026-12-22 ~23:51 UTC | 47% | 34% | 86% | #120 merged; gate review and #98 started |
+| 2026-12-23 ~00:14 UTC | 56% | 35% | 34% | #122 merged; #123 fixes and #112 design running overnight |
+| 2026-12-23 ~01:14 UTC | 72% | 38% | 59% | #124, #125 merged; #126 in review |
+| 2026-12-23 ~02:12 UTC | 0% | 39% | - | 5-hour window reset; #126 fixes |
+| 2026-12-23 ~03:27 UTC | 12% | 41% | - | #127 merged; #128 and #129 in re-check |
+| 2026-12-23 ~03:50 UTC | 16% | 41% | - | #130 merged; leftovers and the early Phase 1 check started |
+| 2026-12-23 ~04:49 UTC | 32% | 44% | 32% | #136 merged; #135 waiting for CI; #134 built |
 
 ## Status
 
-As of 2026-12-22. GitHub Issues are the task list; this is the summary.
+As of 2026-12-23. GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
-| Phase 1 features | Built, merged and deployed |
-| Phase 1b (medicine, temperature) | Built and merged; security review done, #116 in progress; gate review still to do |
+| Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) reviewed, in PR #135 |
+| Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |
 | #101 flaky browser tests, #113 dropped taps | Merged (PR #115, #119) and deployed |
 | #75 app won't open while another tab holds the database | Merged (PR #114) and deployed; Android check D-09.44 on #77 |
 | #85 share sheet fails (Android) | Diagnostic shipped; waiting on the Android retry |
-| #98 solids chips follow-ups | Next |
+| #98 solids chips follow-ups | Merged (PR #122), tests and docs only |
 | #111 export details off screen | Merged (PR #118) and deployed |
+| #126, #128, #129 errors by the button, timer screens, typed places | Merged (PR #127, #130) and deployed |
+| #121, #131, #132 small leftovers | Merged (PR #136) |
+| #134 stronger tests, old notes | Built, in review |
+| #137 two rare Stop and Replace cases | Open, Sev 3 |
 | #108 bottom nav once not fixed | Watching; not reproduced |
 | #77 iPhone device checks | Waiting on the PO |
 | #21, #42, #44, #46, #52, #76, #112 | Phase 2 (#112 before the next schema version) |
@@ -134,6 +145,8 @@ As of 2026-12-22. GitHub Issues are the task list; this is the summary.
 
 - #85: retry JSON and CSV export on the Android phone and report the code shown in brackets.
 - #77: the remaining iPhone and Android device checks.
+- F-10: wording for the accepted temperature range.
+- N-04: is a longer first open after rare storage updates acceptable (ADR 0049)?
 - F-21: should the plain Tylenol and Motrin presets stay unfilled, with the requirement updated to say so?
 
 ## Questions for the PO on return
