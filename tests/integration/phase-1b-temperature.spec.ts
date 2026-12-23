@@ -22,7 +22,7 @@ const pickReading = (page: Page) => btn(page, /link (a |to a )?(temperature|read
 const lastMedicine = (page: Page) => main(page).getByText('Last medicine', { exact: true });
 const lastTemperature = (page: Page) => main(page).getByText('Last temperature', { exact: true });
 const temperaturePicker = (page: Page) => main(page).getByRole('region', { name: 'Choose a temperature' });
-const lastReading = (page: Page) => main(page).getByText(/^Last reading/);
+const lastReading = (page: Page) => main(page).getByText(/^Previous reading/);
 const pickedMethods = (page: Page) => main(page).getByRole('group', { name: 'Method (optional)' }).getByRole('button', { pressed: true });
 const MISSING = 'Enter the temperature reading taken.';
 const missing = (page: Page) => main(page).getByRole('alert').filter({ hasText: MISSING });
@@ -151,7 +151,7 @@ test('F-10 F-13 F-20 a repeat temperature starts empty, states the last reading 
 
   await setNow(context, T + 20 * MIN);
   await btn(page, 'Temp').click();
-  await expect(lastReading(page)).toHaveText('Last reading, not filled in · Jan 15, 10:00 PM · 20 min ago · 98.625 °F · ear');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 10:00 PM · 20 min ago · 37.01 °C (recorded as 98.625 °F) · ear');
   await expect(reading(page)).toHaveValue('');
   await expect(pickedMethods(page)).toHaveCount(0);
   await saveReading(page).click();
@@ -456,9 +456,9 @@ test('D-11.22 F-21.8 a Pacific reading read in Eastern shows both times and an a
   await open(page, baseURL);
   await putRaw(page, 'entries', stored(temperature(712, {}, { start: T - 4 * HOUR, startZone: 'America/Los_Angeles' })));
   await temperatureForm(page);
-  await expect(lastReading(page)).toHaveText('Last reading, not filled in · Jan 15, 6:00 PM (3:00 PM PST) · 4 h 0 min ago · 37.0625 °C · ear');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 6:00 PM (3:00 PM PST) · 4 h 0 min ago · 98.71 °F (recorded as 37.0625 °C) · ear');
   await setNow(context, T + HOUR);
-  await expect(lastReading(page)).toHaveText('Last reading, not filled in · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · 37.0625 °C · ear');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · 98.71 °F (recorded as 37.0625 °C) · ear');
 });
 
 // PO decision 315: a new temperature form is empty; the newest recorded reading is stated as text only.
@@ -477,7 +477,7 @@ test('F-10 F-20 a new temperature form has no reading and no method, and Save as
   await seedReading(page, 712, 98.5, T - 5 * HOUR);
   await temperatureForm(page);
   await expectEmpty(page);
-  await expect(lastReading(page)).toHaveText('Last reading, not filled in · Jan 15, 5:00 PM · 5 h 0 min ago · 98.5 °F · ear');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 5:00 PM · 5 h 0 min ago · 98.5 °F · ear');
   await btn(page, 'Rectal').click();
   await saveReading(page).click();
   await expect(missing(page)).toHaveText(MISSING);
@@ -493,7 +493,7 @@ test('F-10 a backdated temperature form states the newest reading and stays empt
   await seedReading(page, 712, 98.5, T - 5 * HOUR);
   await seedReading(page, 713, 99.5, T - 30 * MIN, null);
   await temperatureForm(page);
-  const newest = 'Last reading, not filled in · Jan 15, 9:30 PM · 30 min ago · 99.5 °F';
+  const newest = 'Previous reading, for reference · Jan 15, 9:30 PM · 30 min ago · 99.5 °F';
   await expect(lastReading(page)).toHaveText(newest);
   await setTime(page, 'Time', '2027-01-15T21:00');
   await expect(lastReading(page)).toHaveText(newest);
@@ -508,7 +508,7 @@ test('F-10 a reading whose time passes, or saved in another tab, changes the tex
   await temperatureForm(page);
   await expect(lastReading(page)).toContainText('98.5 °F · ear');
   await setNow(context, T + 10 * MIN);
-  await expect(lastReading(page)).toHaveText('Last reading, not filled in · Jan 15, 10:05 PM · 5 min ago · 99.5 °F · rectal');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 10:05 PM · 5 min ago · 99.5 °F · rectal');
   await expectEmpty(page);
   const other = await context.newPage();
   await open(other, baseURL);
@@ -543,6 +543,6 @@ test('F-10 with no reading recorded the form says nothing about one until one ap
   await expectEmpty(page);
   await expect(lastReading(page)).toHaveCount(0);
   await seedReading(page, 713, 99.5, T - MIN);
-  await expect(lastReading(page)).toHaveText('Last reading, not filled in · Jan 15, 9:59 PM · 1 min ago · 99.5 °F · ear');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 9:59 PM · 1 min ago · 99.5 °F · ear');
   await expectEmpty(page);
 });

@@ -1,7 +1,7 @@
 // Time text of the medicine and temperature form (issue #116, design medicine-and-temperature.md 5.1). Pure.
 // Factual only: when it happened and how long ago. It never says anything about what comes next.
 import { readingText } from '../../domain/care-measurements';
-import type { DayKey, Entry, IanaZone, TemperatureDetails, UtcMs } from '../../domain/types';
+import type { DayKey, Entry, IanaZone, TemperatureDetails, TemperatureReading, UtcMs } from '../../domain/types';
 import { dayKeyOf } from '../../time/days';
 import { formatClock, formatInZone, needsLocalTime } from '../../time/format';
 import { sinceText } from './home-vm';
@@ -64,11 +64,13 @@ export function careNewestText(name: string | undefined, e: Timed, homeZone: Ian
 }
 
 /**
- * The newest recorded reading on the temperature form (PO decision 315): when, how long ago, the value in its recorded
- * unit and the method. Worded so that it is not taken for the value being saved.
+ * The newest recorded reading on the temperature form (PO decision 315): when, how long ago, the value and the method. Worded so that it is not
+ * taken for the value being saved. A reading recorded in another unit than the form's is converted, with the recorded one after.
  */
-export function careLastReadingText(e: Timed & { details: TemperatureDetails }, homeZone: IanaZone, now: UtcMs, phoneZone?: IanaZone): string {
-  return ['Last reading, not filled in', careAgedTimeText(e, homeZone, now, phoneZone), readingText(e.details.reading), e.details.method]
+export function careLastReadingText(e: Timed & { details: TemperatureDetails }, unit: TemperatureReading['unit'], homeZone: IanaZone, now: UtcMs, phoneZone?: IanaZone): string {
+  const { reading } = e.details;
+  const value = reading.unit === unit ? readingText(reading) : `${readingText(reading, unit)} (recorded as ${readingText(reading)})`;
+  return ['Previous reading, for reference', careAgedTimeText(e, homeZone, now, phoneZone), value, e.details.method]
     .filter(Boolean).join(' · ');
 }
 

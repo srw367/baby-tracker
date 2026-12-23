@@ -2759,8 +2759,9 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-10 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-10 with no reading recorded the form says nothing about one until one appears | passing (local WebKit) |
 | F-10 | 1b | `tests/integration/refused-save.spec.ts` | F-10 temperature: five taps {60, 200} ms apart on a new form store nothing; an entered reading then saves once on a double tap | passing (local WebKit) |
 | F-10 | 1b | `tests/integration/phase-1b-gate.spec.ts` | F-10 an out-of-range last reading is shown as text only and is never filled in or saved | passing (local WebKit) |
-| F-10, F-20 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.1 F-20 time, age, value, unit and method, worded as not filled in | passing |
-| F-10, F-20 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.2 the recorded unit is shown, and no method is named when none was recorded | passing |
+| F-10, F-20 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.1 F-20 time, age, value, unit and method, worded as for reference | passing |
+| F-10, F-20 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.2 in the same unit the value is as recorded, and no method is named when none was recorded | passing |
+| F-10, F-13 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.3 F-13 after a unit switch the form unit comes first and the recorded value after it | passing |
 | F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.24 a form opened with no dose to copy stays empty when one appears, and only says so | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.28 medicine: %s taps %s ms apart on a stale copy store nothing; an entered value then saves once | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.29 medicine: a double tap %s ms apart on a normal save stores exactly one entry | passing (local WebKit) |

@@ -189,7 +189,7 @@ export const logCare: Screen = (root, ctx, route) => {
     function paintSource() {
       // A temperature copies nothing (PO decision 315): the newest recorded reading is stated, never filled in.
       if (kind === 'temperature') {
-        setText(sourceText, newest?.kind === 'temperature' ? careLastReadingText(newest, homeZone, ctx.now(), ctx.zone()) : '');
+        setText(sourceText, newest?.kind === 'temperature' ? careLastReadingText(newest, unit, homeZone, ctx.now(), ctx.zone()) : '');
         return;
       }
       let lines = { source: unavailable, newest: '' };

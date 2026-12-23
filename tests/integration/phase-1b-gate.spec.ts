@@ -313,7 +313,7 @@ test('F-10 an out-of-range last reading is shown as text only and is never fille
   await start(page, context, baseURL);
   await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 986, unit: 'f' } }, { start: T - HOUR })));
   await btn(page, 'Temp').click();
-  await expect(main(page).getByText(/^Last reading/)).toContainText('986 °F');
+  await expect(main(page).getByText(/^Previous reading/)).toContainText('986 °F');
   await expect(reading(page)).toHaveValue('');
   await tapLow(page, saveReading(page));
   await expectBy(page, saveReading(page), 'Enter the temperature reading taken.');

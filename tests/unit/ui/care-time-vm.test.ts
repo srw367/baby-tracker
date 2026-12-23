@@ -161,14 +161,22 @@ describe('F-10 F-20 the last reading as text on the temperature form (#149)', ()
   const now = Date.parse('2027-01-16T03:00:00Z');
   const row = (reading: { value: number; unit: 'f' | 'c' }, method: 'ear' | null) => ({ ...e, details: { reading, method } });
 
-  test('F-10.1 F-20 time, age, value, unit and method, worded as not filled in', () => {
-    expect(careLastReadingText(row({ value: 98.625, unit: 'f' }, 'ear'), NY, now))
-      .toBe('Last reading, not filled in · Jan 15, 5:00 PM · 5 h 0 min ago · 98.625 °F · ear');
+  test('F-10.1 F-20 time, age, value, unit and method, worded as for reference', () => {
+    expect(careLastReadingText(row({ value: 98.625, unit: 'f' }, 'ear'), 'f', NY, now))
+      .toBe('Previous reading, for reference · Jan 15, 5:00 PM · 5 h 0 min ago · 98.625 °F · ear');
   });
 
-  test('F-10.2 the recorded unit is shown, and no method is named when none was recorded', () => {
-    expect(careLastReadingText(row({ value: 37.5, unit: 'c' }, null), NY, now, 'America/Los_Angeles'))
-      .toBe('Last reading, not filled in · Jan 15, 5:00 PM ET · 5 h 0 min ago · 37.5 °C');
+  test('F-10.2 in the same unit the value is as recorded, and no method is named when none was recorded', () => {
+    expect(careLastReadingText(row({ value: 37.5, unit: 'c' }, null), 'c', NY, now, 'America/Los_Angeles'))
+      .toBe('Previous reading, for reference · Jan 15, 5:00 PM ET · 5 h 0 min ago · 37.5 °C');
+  });
+
+  test('F-10.3 F-13 after a unit switch the form unit comes first and the recorded value after it', () => {
+    const text = (value: number, recorded: 'f' | 'c', form: 'f' | 'c') => careLastReadingText(row({ value, unit: recorded }, 'ear'), form, NY, now);
+    const lead = 'Previous reading, for reference · Jan 15, 5:00 PM · 5 h 0 min ago · ';
+    expect(text(98.5, 'f', 'c')).toBe(`${lead}36.94 °C (recorded as 98.5 °F) · ear`);
+    expect(text(37.5, 'c', 'f')).toBe(`${lead}99.5 °F (recorded as 37.5 °C) · ear`);
+    expect(text(98.5, 'f', 'f')).toBe(`${lead}98.5 °F · ear`);
   });
 });
 
