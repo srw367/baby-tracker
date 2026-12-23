@@ -325,9 +325,9 @@ Tap "Save file"  (a fresh user gesture, so iOS allows the share sheet)
 `exportFileName(now, homeZone, ext)` → `baby-tracker-YYYY-MM-DD-HHmm.json`,
 `.txt` (the JSON backup except on Apple devices, §7.1) or `.csv`, the local time
 in the home zone (e.g. `baby-tracker-2026-12-10-0930.json`). No names, no device
-id, nothing personal. All three patterns are in `.gitignore`
-(`baby-tracker-*.json`, `baby-tracker-*.txt`, `*.csv`; see §14 for the fixture
-exception).
+id, nothing personal. All three patterns are in `.gitignore`,
+and `*baby-tracker-[0-9]*` catches renamed copies ("Copy of …", no ending,
+`.txt.zip`); see §14 for the fixture exception.
 
 ---
 
@@ -830,9 +830,9 @@ Wording. `apple` texts are unchanged:
 
 | Text | `other` |
 | --- | --- |
-| Hint | "In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages and any other app that uploads or sends the file." |
+| Hint | "In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages, notes and AI apps, and any other app that uploads or sends the file." |
 | JSON note | "This private backup contains the full care records. On this phone the file name ends in .txt." |
-| After sharing, JSON | "Shared. The app can't tell whether the file was saved. Check it now with Import a backup." |
+| After sharing, JSON | "Shared. The app can't tell whether the file was saved. Look for it on this phone, then check it with Import a backup." |
 | After sharing, CSV | "Shared. The app can't tell whether the file was saved. Look for it on your phone." |
 
 Import, the same on every phone:
@@ -1089,8 +1089,8 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
 - **Where files go.** The app cannot control the share sheet's targets; the
   screen steers to On My iPhone, or on Android to saving on the phone and away
   from apps that upload or send (§7.1). It starts no download (decision 248, §7).
-  A `.txt` backup is no more and no less protected than a `.json` one: both are
-  plain text. Exports are personal data and are never committed (§14: narrowed `.gitignore` exception and a fixture check);
+  A `.txt` backup holds the same plain text as a `.json` one, but more apps
+  offer to take, open or preview it, notes and AI apps included; the hint names them. Exports are personal data and are never committed (§14: narrowed `.gitignore` exception and a fixture check);
   test fixtures are synthetic only (ADR 0001).
 - **What the file holds.** All entries, place names, the home zone,
   temporary default and parent display names, the exporting phone's
@@ -1294,7 +1294,7 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.37 | Deletions and safeguards: a file that deletes 1 feed and 1 sleep shows the deletion block ("Feeds 1 · Sleep 1", "This can't be undone.") and the button "Import N new, delete 2"; tapping it shows the second step; Back returns to the summary with nothing written; "Delete and import" writes; "Export this phone first" is shown when the plan has any update or deletion and hidden when it only adds, and tapping it opens the export panel without writing data; a file that only adds shows no deletion block and no second step; a seed change shows "Home time zone → America/Chicago" and "Home is renamed → Casa"; a valid file renaming Home to `<img src=x onerror=alert(1)>` shows that literal text inside a `<bdi>`, with no `img` element |
 | P-09.S21 | File text never reaches the page: a file whose invalid records hold `<img src=x onerror=alert(1)>` and the sentinel `ZZSENTINEL` in a comment, a name, an unknown record key, an unknown setting key, a duplicate setting key, `kind`, `appVersion` and a 200,000-deep value; a second file that is invalid JSON containing the sentinel; both picked with the sentinel and the `img` text in the **file name**: the problem list and summary are app text and numbers only, each variable part in a `<bdi>`; every `RecordProblem.field` is from the fixed list and contains neither the sentinel nor `<`; no `img` element, no dialog, no `securitypolicyviolation`; no `console` message, page error or `Error` message contains the sentinel |
 | P-09.S22 | No network: during an export (the share path) and an import, every request is same-origin and none is made by the page; no `securitypolicyviolation`. (I) `src/io/` and `src/ui/files.ts` contain no `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, URL literal or `console.`; `src/io/` imports no Dexie and no DOM |
-| P-09.S23 | (V, CI) Fixture guard: `.gitignore` has no `!tests/fixtures/**` line, only named exceptions for synthetic fixtures (§14); every committed `*.json` under `tests/fixtures/exports/` uses only synthetic ids (each UUID in it is either one repeated hex character apart from the version and variant digits, e.g. `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, or the counter form `^[0-9]{8}-0000-4000-8000-[0-9]{12}$`); no file under `tests/` is named like an export (`baby-tracker-*.json`, `baby-tracker-*.txt`, `*.csv`) unless listed as an exception; `.gitignore` has `baby-tracker-*.txt` (#85) |
+| P-09.S23 | (V, CI) Fixture guard: `.gitignore` has no `!tests/fixtures/**` line, only named exceptions for synthetic fixtures (§14); every committed `*.json` under `tests/fixtures/exports/` uses only synthetic ids (each UUID in it is either one repeated hex character apart from the version and variant digits, e.g. `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, or the counter form `^[0-9]{8}-0000-4000-8000-[0-9]{12}$`); no file under `tests/` is named like an export (`baby-tracker-*.json`, `baby-tracker-*.txt`, `*.csv`) unless listed as an exception; `.gitignore` has `baby-tracker-*.txt` and `*baby-tracker-[0-9]*` (#85). The name check covers **all tracked files**, not only `tests/`, and flags `baby-tracker-2026-12-10-0930` with `.txt`, ` (1).txt`, `.json.txt`, `.txt.zip` or no ending, and the same after "Copy of "; the synthetic-id check covers every file in `tests/fixtures/exports/`, whatever its ending |
 
 ### Android backup file (#85, §7.1)
 
@@ -1307,6 +1307,10 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.59 | P | Import accepts by content: the `accept` attribute is exactly the §7 value and the intro is exactly the §7.1 text; the same backup picked as `x.txt` (`text/plain`), `x (1).txt`, `x.json.txt`, `x` with an empty type, and `x.json` each reach the same summary. Covers both directions: an `other` file in an iPhone context and an `apple` file in an Android context. A `.csv` and a plain-text `.txt` show "This isn't a backup file from this app." and "Nothing was changed.", with none of the file's text or name on the page and IndexedDB unchanged |
 | D-09.42 | P | (added case) `canShare` false: the panel shows exactly "Local file sharing is unavailable on this device. Nothing was saved. (cannot-share-file-type)" and stays ready; `share` is not called |
 
+| P-09.S21 | P | (added case) The sentinel files picked as `.txt` with `text/plain`: same result, and no console message or page error holds the sentinel |
+| D-09.60 | P | An empty `.txt` shows "The file is empty."; a `.txt` over the size limit is refused before it is read; nothing is changed |
+| P-09.S24 | V | In `src/`, `userAgent` is read from `navigator` only in `src/ui/components/export-panel.ts` |
+
 ### Manual on the phones (M)
 
 D-09.M1 to D-09.M3 are on the iPhone, D-09.M4 on both phones.
@@ -1316,7 +1320,7 @@ D-09.M1 to D-09.M3 are on the iPhone, D-09.M4 on both phones.
 | D-09.M1 | Backup gate procedure (`solids.md` §10.1): in the installed app, Export backup (JSON) → Save file → share sheet → Save to Files → On My iPhone (a folder such as "Baby tracker"); the file shows in the Files app with the `baby-tracker-…json` name; then Import a backup → Choose file → pick it from On My iPhone → summary "Backup from this phone… Everything in this file is already on this phone"; Done. Nothing changes. PO confirms in the issue |
 | D-09.M2 | Phase 1 exit round trip without risking real data: export from the installed app (D-09.M1), open the same site in a **Safari Private Browsing** tab (separate, empty storage that is thrown away when the tab closes; confirm it shows no entries first), Import a backup there → the summary shows all entries as New → Import → the private tab's timeline for two sample days matches the installed app. Close the private tab |
 | D-09.M3 | The CSV opens in Numbers: columns as §3.2, times readable, a comment starting with `=` shows as text (no formula), no deleted entries |
-| D-09.M4 | (#85) In the installed app on the Android phone: Export backup (JSON) → Save file → the share sheet opens → save on the phone itself. The hint fits what the sheet offers. The file is on the phone and its name ends in `.txt`. Import a backup → Choose file → the file can be picked, not greyed out → "Backup from this phone", "Everything in this file is already on this phone" → Done. Then on the iPhone: a backup still saves as `.json` under On My iPhone and imports as in D-09.M1. Each phone's picker lets a `.json` and a `.txt` be picked, checked with made-up data, not a real backup moved through cloud or mail. Nothing is imported |
+| D-09.M4 | (#85) In the installed app on the Android phone: Export backup (JSON) → Save file → the share sheet opens → save on the phone itself. The hint fits what the sheet offers. The file is on the phone and its name ends in `.txt`. Import a backup → Choose file → the file can be picked, not greyed out → "Backup from this phone", "Everything in this file is already on this phone" → Done. Then on the iPhone: a backup still saves as `.json` under On My iPhone and imports as in D-09.M1. Each phone's picker lets a `.json` and a `.txt` be picked, checked with made-up data, not a real backup moved through cloud or mail. Look whether the phone backs up the folder it was saved in to a cloud by itself; if so, note it in the issue. Nothing is imported |
 
 ---
 
@@ -1354,10 +1358,9 @@ D-09.M1 to D-09.M3 are on the iPhone, D-09.M4 on both phones.
    pass it on; the `saved` state carries the `kind`.
 5. `src/ui/screens/import.ts`: the `accept` value (§7);
    `src/ui/view/import-vm.ts`: the intro.
-6. `.gitignore`: add `baby-tracker-*.txt`, in the same commit or before the
-   code. Extend the P-09.S23 guard (test-engineer).
+6. `.gitignore`: done with the design. Extend the P-09.S23 guard (test-engineer).
 7. Test helpers (test-engineer): `tests/integration/transfer-support.ts` gets a
    share-stub mode with `canShare` false; remove its stale "Download" comments
-   and the unused `iCloudWarning`.
+   and the unused `iCloudWarning`. `asFile` takes a type.
 8. `docs/traceability.md`: rows for the new cases; check the table formatting
    around the D-09.42 rows (PR #109 review).

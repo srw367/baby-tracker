@@ -234,3 +234,4 @@ playwright-report/
 *.csv
 baby-tracker-*.json
 baby-tracker-*.txt
+*baby-tracker-[0-9]*
