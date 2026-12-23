@@ -12,9 +12,11 @@
 // tap and never touch the old DOM (ADR 0026 J). Text is app text only.
 import type { IanaZone, UtcMs, Uuid } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
+import { ConflictError, ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
 import type { AppContext } from '../context';
 import { h } from '../dom';
+import { SAVE_FAILED } from '../screens/log-diaper';
 import { issueText, UNDO_REFUSED_TEXT } from '../view/issue-text';
 import { checkTime, resolveTime } from '../view/time-vm';
 import { createTimeField } from './time-field';
@@ -25,6 +27,12 @@ export interface StartedChange {
   el: HTMLElement;
   /** Shows the stored start (call on every live update and tick). */
   paint(start: UtcMs, zone: IanaZone): void;
+  /**
+   * True, with the reason shown here, while the typed time is unreadable or the last change of the start (Change or Undo) did
+   * not store: Stop must not go on, or it would keep a start the parent meant to replace (#128). A change still being
+   * written does not block. Ask again inside Stop's queued write.
+   */
+  blockStop(): boolean;
   dispose(): void;
 }
 
@@ -48,6 +56,10 @@ export function createStartedChange(
   let lastWritten: UtcMs | undefined;
   let disposed = false;
   let undoBusy = false;
+  /** Why the last change of the start did not store. Gone once a change is tried again, or Change is tapped. */
+  let failed: string | undefined;
+  let tries = 0; // a result counts only for the latest change: a later one may already be chosen, or refused
+  const whyNot = (e: unknown) => (e instanceof ValidationError ? issueText(e.issues[0] ?? { field: 'start', code: 'invalid' }) : SAVE_FAILED);
   /** The screen was left: a late result must not touch the old DOM (ADR 0026 J). */
   const gone = () => disposed || !o.writes.mounted();
 
@@ -66,11 +78,13 @@ export function createStartedChange(
   };
   paint();
 
-  const showRefused = (message: string) => {
+  const showRefused = (message: string, blocking = false) => {
     refused.textContent = message;
     refused.hidden = message === '';
+    refused.className = blocking ? 'field-error blocking' : 'field-error';
   };
   const close = () => {
+    failed = undefined;
     field?.dispose();
     field = undefined;
     slot.replaceChildren();
@@ -78,6 +92,7 @@ export function createStartedChange(
   };
   const open = () => {
     if (baseline === undefined) baseline = start;
+    failed = undefined;
     showRefused('');
     paint();
     field = createTimeField(ctx, {
@@ -88,22 +103,41 @@ export function createStartedChange(
       onChange: (c) => {
         const at = resolveTime(c) ?? ctx.now();
         const f = field;
+        // Under the picker, which can end below the nav: bring it into view (#128).
+        const mine = ++tries;
+        const refuse = (message: string) => {
+          if (mine !== tries) return;
+          failed = message;
+          f?.showError(message);
+          const line = f?.el.querySelector('.field-error');
+          line?.classList.add('timer-error');
+          line?.scrollIntoView({ block: 'nearest' });
+        };
         const issues = [...checkTime('start', at, ctx.now()), ...(o.check?.(at) ?? [])];
         if (issues.length > 0) {
-          f?.showError(issueText(issues[0]!));
+          refuse(issueText(issues[0]!));
           return;
         }
+        failed = undefined;
         f?.showError('');
         showRefused('');
         // A Change is an absolute time the parent chose: no ifStart. It is queued here, in the handler itself.
         void o.writes.run(
           async () => {
-            const { entry } = await ctx.entries.update(o.id, { start: at });
-            start = entry.start;
-            lastWritten = entry.start; // the stored value, never the requested time
+            try {
+              const { entry } = await ctx.entries.update(o.id, { start: at });
+              start = entry.start;
+              lastWritten = entry.start; // the stored value, never the requested time
+            } catch (e) {
+              if (mine === tries) {
+                failed = whyNot(e); // set inside the queued write, so a Stop queued behind it sees it (decision 141)
+                f?.notSaved();
+              }
+              throw e;
+            }
             if (!gone()) paint();
           },
-          { onValidation: (e) => f?.showError(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })) },
+          { onValidation: (e) => refuse(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })) },
         );
       },
     });
@@ -119,6 +153,9 @@ export function createStartedChange(
     if (undoBusy) return; // one write per tap: disabled until it settles
     undoBusy = true;
     undo.disabled = true;
+    failed = undefined;
+    const mine = ++tries;
+    field?.showError('');
     showRefused('');
     // Captured in the handler (#40): Back can run dispose() before this write starts, and that clears the live values. The
     // tap itself is the parent's decision, so it must still be applied or reported.
@@ -132,7 +169,11 @@ export function createStartedChange(
         const from = left ? tappedBaseline : baseline;
         const expected = left ? tappedWritten : lastWritten;
         if (from === undefined || expected === undefined) return;
-        const { entry } = await ctx.entries.update(o.id, { start: from }, { ifStart: expected });
+        const { entry } = await ctx.entries.update(o.id, { start: from }, { ifStart: expected }).catch((e: unknown) => {
+          // A refusal because the start moved elsewhere has its own message, and leaves nothing to hold Stop for.
+          if (!(e instanceof ConflictError) && mine === tries) failed = whyNot(e);
+          throw e;
+        });
         if (gone()) return;
         start = entry.start;
         baseline = undefined;
@@ -176,6 +217,13 @@ export function createStartedChange(
       start = s;
       zone = z;
       paint();
+    },
+    blockStop() {
+      if (field?.focusInvalid(true)) return true;
+      if (failed === undefined) return false;
+      if (field) field.showError(failed);
+      else showRefused(failed, true);
+      return true;
     },
     dispose() {
       disposed = true;

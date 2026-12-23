@@ -87,7 +87,7 @@
 .field-error { color: var(--danger); margin: 8px 0 0; }
 .field-error[hidden] { display: none; }
 /* #123: a refusal and its button scroll to above the fixed nav, not behind it. */
-.error-anchor { scroll-margin: calc(env(safe-area-inset-top) + 8px) 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
+.error-anchor, .timer-error, .timer-card .row-actions { scroll-margin: calc(env(safe-area-inset-top) + 8px) 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
 p.error-anchor { margin-bottom: 8px; }
 .toast {
   position: fixed;
@@ -113,6 +113,7 @@ p.error-anchor { margin-bottom: 8px; }
 .form-body { overflow-wrap: anywhere; } /* #123: a long unbroken medicine name */
 .field { margin: 0 0 12px; } /* 16 px before #34: the bottle form must fit a 375 x 667 screen (design 5.5) */
 .field-label { font-weight: 600; margin-bottom: 8px; }
+.dose-field, .dose-field > .field-label { display: block; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .chip {
   min-height: var(--tap-min);

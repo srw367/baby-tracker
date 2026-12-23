@@ -157,7 +157,7 @@ test('F-06.12 a picker time 10 min in the future shows "That time is in the futu
   await fixClock(page);
   await setTime(page, 'Time', '2027-01-15T22:10');
   await type(page, 'Wet').click();
-  await expect(page.getByText('That time is in the future.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'That time is in the future.' })).toBeVisible();
   expect(await entries(page)).toHaveLength(0);
   expect(new URL(page.url()).hash).toBe('#/log/diaper');
   // the buttons work again after the message (one write per tap, never stuck disabled)
@@ -493,7 +493,7 @@ test('P-09.S12 a sentinel place and comment never appear in a console message or
   await page.getByRole('textbox', { name: /comment/i }).fill('ZZSENTINEL comment');
   await setTime(page, 'Time', '2027-01-15T22:30'); // future: validation message
   await type(page, 'Wet').click();
-  await expect(page.getByText('That time is in the future.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'That time is in the future.' })).toBeVisible();
   await setTime(page, 'Time', '2027-01-15T21:30');
   await type(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);

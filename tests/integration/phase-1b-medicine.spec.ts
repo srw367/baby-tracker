@@ -507,3 +507,22 @@ test('F-21.24 a form opened with no dose to copy stays empty when one appears, a
   expect(await medicineRows(page)).toBe(1);
   await expectNoAdvice(page);
 });
+
+test.describe('#121 the phone in another zone than home', () => {
+  test.use({ timezoneId: LA });
+
+  test('D-11.27 the source line, the picker row and the linked reading name the home zone', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await putRaw(page, 'sharedSettings', stored(product()));
+    await putRaw(page, 'entries', stored(medicine(711, {}, { start: T - 4 * HOUR, doseHistoryConfirmed: 1 })));
+    await putRaw(page, 'entries', stored(temperature(712, {}, { start: T - 4 * HOUR })));
+    await openMedicine(page);
+    await expect(copiedDose(page)).toHaveText('Last recorded dose · Jan 15, 6:00 PM ET · 4 h 0 min ago');
+    await btn(page, 'Link a temperature').click();
+    const row = main(page).locator('.temperature-picker-reading');
+    await expect(row.locator('span')).toHaveText('6:00 PM ET · ear');
+    await row.click();
+    await expect(main(page).getByText(/^Linked:/)).toHaveText('Linked: 98.71 °F · Jan 15, 6:00 PM ET · 4 h 0 min ago · ear');
+  });
+});

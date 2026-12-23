@@ -173,7 +173,7 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
     ? {
         endEl: endField.el,
         endChanged,
-        blocked: () => endField.focusInvalid(),
+        blocked: () => endField.focusInvalid(true),
         checkEnd(start: UtcMs): Issue[] {
           const at = endChanged();
           const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
@@ -333,10 +333,13 @@ export const logEdit: Screen = (root, ctx, route) => {
     let busy = false;
     saveBtn.addEventListener('click', () => {
       if (busy) return;
-      if (fields.blockOnInvalid() || part.blocked?.()) return;
+      frame.showError('');
+      if (fields.blockOnInvalid() || part.blocked?.()) {
+        frame.repeatFieldError();
+        return;
+      }
       busy = true;
       saveBtn.disabled = true;
-      frame.showError('');
       let saved = false;
       void (async () => {
         try {
@@ -383,6 +386,7 @@ export const logEdit: Screen = (root, ctx, route) => {
           else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {
+            frame.repeatFieldError();
             busy = false;
             saveBtn.disabled = false;
           }

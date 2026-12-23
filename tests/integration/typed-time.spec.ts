@@ -45,7 +45,7 @@ test('F-06.30 typed text that is not a time shows "Type a time like 7:45" and Sa
   await open(page, baseURL, '#/log/diaper');
   await typedBox(page, 'Time').fill('7:60');
   await btn(page, 'Wet').click();
-  await expect(page.getByText('Type a time like 7:45')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Type a time like 7:45' })).toBeVisible();
   expect(await ofKind(page, 'diaper')).toHaveLength(0);
   expect(new URL(page.url()).hash).toBe('#/log/diaper');
   // fixing the text lets the next tap save: 9:30 PM today (PM is the later not-future choice) = 21:30 EST = 02:30Z 16 Jan

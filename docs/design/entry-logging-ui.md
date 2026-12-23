@@ -226,6 +226,15 @@ asserts `not-trimmed`).
   name matches a saved place (`placeKey`, tie-break as in §3.3), that place's
   chip is selected instead and no "(new)" chip appears. The place is created only when the entry
   is saved (§3.7), so a cancelled form leaves no place behind.
+- **A name typed without "Use" (#129).** Every Save (and timer start) is
+  refused by the button: "Tap Use to add this place, or clear the name."
+  Nothing is stored and the text stays. Blank or spaces count as empty. A
+  place is never created without "Use". "Stop it and start new" is a timer
+  start too: it reads the place, time and comment at its own tap, not at the tap
+  that found the other timer, and stops nothing when it refuses. On a running timer the typed name
+  never blocks Stop: the timer stops with its stored place and the stop message
+  adds "New place not added (Use was not tapped)." The Settings "Add place" box
+  has its own Add button and is not part of this rule.
 - In edit mode, an entry whose stored location is not in the list (removed
   place, renamed place, or `placeId: null`) shows its snapshot name as the
   selected chip; it is saved back unchanged unless the parent picks another.
@@ -476,6 +485,49 @@ editor must check that the wording still fits when it reuses the key.
 - A message shows under its field (`aria-describedby`), the field gets
   `aria-invalid="true"`, and focus moves to the first invalid field.
 - Issues with a field not on the screen (e.g. `id`) go to the form-level line.
+- **Refused Save (#126).** On every log and edit form the form-level line sits
+  directly above the buttons. After a refusal it repeats the first field message
+  on screen (top to bottom), is scrolled into view above the bottom nav, and
+  follows the field messages: the next one, or nothing once none is left. The
+  repeat has no `role="alert"`, so the text is announced once, by the field.
+  Moving focus to a field does not scroll away from the line (`preventScroll`).
+  The line looks only at the form's own fields (not a running timer's card) and
+  never replaces a message of the whole form.
+  A press on a save button does not blur the focused box (`mousedown` is
+  cancelled); the click blurs it first and then saves. So no message can appear
+  or collapse between press and click and move the button. One function does this: `repeatFieldError()` in
+  `components/form-frame.ts`; each save handler calls it when it did not save.
+  The medicine and temperature forms word their own line
+  (medicine-and-temperature §4) and repeat only an unreadable time.
+- **Running timers (#128).** The same press handling is one helper,
+  `holdPress` (`components/hold-press.ts`). It holds presses on buttons and
+  check rows only: a click on a text or date box, its label or plain text is left
+  to the browser, so a tapped box keeps the focus. The running screens use
+  `frame.errorByTap()`: every button press in the form is held, and the line goes
+  directly above the control last tapped (Stop, Switch, the types, the rating,
+  Delete) or the field last left. After a refused Stop the line repeats the
+  field message (not the standing "over 24 h" warning, nor the Started line's
+  "Undo was not applied"). A refused Stop never stops or changes the timer
+  (F-04).
+- **What refuses Stop (#128).** Stop never stores something other than what the
+  parent typed. In screen order: an unreadable Started time; a Started change or
+  Undo that did not store (refused by the client or the repository, or a failed
+  write); an unreadable Ended time; an invalid time to put down. The reason shows
+  under its field and by Stop, every time: nothing saves while an error is
+  showing. An emptied Ended or Started box is unreadable like any other (ADR
+  0043) and refuses Stop. The ways out are on screen: the Now chip or a typed
+  time for Ended; Change (closing the picker) or a typed time for Started. The
+  time to put down is optional: emptied, it never refuses. After a failed write the same Started time typed again is written
+  again. A value that is only still being saved does not refuse: Stop waits for
+  it, and refuses if that write then fails. A typed place never blocks Stop.
+  Stop takes the end at the tap (with Now, the time of the tap) and the Ended
+  controls are locked until the stop is done or refused. The end is checked
+  against the stored start, so a start changed just before the tap counts.
+  "Stop it and start new" stops the old timer only if it still runs, so it can
+  be tapped again after a failed start (#132).
+  Timer cards hold no typed text and are not affected. A timer card on
+  Home, Feed or Sleep holds its presses too and says "Couldn't stop" or
+  "Couldn't switch sides" above its buttons, not in a toast.
 - Messages are app text, never user text, so no escaping question arises.
 - **Rule: error messages and logs carry only the field, the code and record
   ids, never user text** (no place name, comment, parent name or amount).

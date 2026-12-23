@@ -250,7 +250,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     flushAll = (mode = 'leave') => [flushSettle(mode), running.flush(mode)].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
 
     const elapsedEl = h('p', { class: 'timer-big' });
-    const overEl = h('p', { class: 'field-error' }, 'Running over 24 h. Set the end time.');
+    const overEl = h('p', { class: 'field-error', 'data-warning': '' }, 'Running over 24 h. Set the end time.');
     overEl.hidden = true;
     const stopBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Stop and save');
 
@@ -331,6 +331,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       fields.optionalEl, // Delete sits above the Optional group: Comment stays the last field on the screen (N-01.5)
     );
     root.append(frame.el);
+    frame.errorByTap();
 
     // ---- display, from the stored UTC time only
     const paint = (now: number) => {
@@ -365,15 +366,32 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     };
 
     // ---- stop: queued last, and only when its own flush succeeded
+    /** True (reason under the box, box focused) while the time to put down is not a value that would be stored. */
+    const blockOnSettle = (): boolean => {
+      const r = parseSettle(settleBox.value());
+      if (!('issue' in r)) return false;
+      settleBox.showError(issueText(r.issue));
+      settleBox.focus();
+      return true;
+    };
     let busy = false;
     const REFUSED = Symbol('refused');
     stopBtn.addEventListener('click', () => {
       if (busy) return;
-      if (ended.focusInvalid()) return; // unreadable Ended text: nothing is stopped
-      busy = true;
-      stopBtn.disabled = true;
       frame.showError('');
       ended.showError('');
+      // Top to bottom. Nothing is stopped over a time or number the parent typed that would not be stored (#128).
+      if (started.blockStop() || ended.focusInvalid(true) || blockOnSettle()) {
+        frame.repeatFieldError();
+        return;
+      }
+      // A place typed without Use never blocks Stop and is never created: the stop's message says so (#129).
+      const unused = fields.pendingPlace() ? '. New place not added (Use was not tapped).' : '';
+      busy = true;
+      stopBtn.disabled = true;
+      // The end is the one on screen at this tap, and the box is locked until the stop is done or refused (#132).
+      const at = resolveTime(endChoice) ?? ctx.now();
+      ended.setDisabled(true);
       const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
@@ -382,8 +400,10 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
           // A refusal is shown again where it failed.
           const lost = writes.takeInputFailure();
           if (lost || results.some((r) => !r.ok)) return REFUSED;
-          const at = resolveTime(endChoice);
-          const issues = checkSleepEnd(at, entry.start, ctx.now());
+          if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
+          // Read again: a start changed just before this tap may not have reached the screen yet (#132).
+          const { start } = (await ctx.entries.get(id)) ?? entry;
+          const issues = checkSleepEnd(at, start, ctx.now());
           if (issues.length > 0) {
             ended.showError(issueText(issues[0]!));
             return REFUSED;
@@ -402,6 +422,8 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         if (!o.ok || o.value === REFUSED) {
           busy = false;
           stopBtn.disabled = false;
+          ended.setDisabled(false);
+          frame.repeatFieldError();
           return;
         }
         const stopped = o.value as WriteResult;
@@ -411,7 +433,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         frame.release();
         const length = (done.end ?? done.start) - done.start;
         offerUndo(ctx, stopped, {
-          parts: [`${done.kind === 'sleep' && done.details.type === 'night' ? 'Night sleep' : 'Nap'} stopped · ${formatElapsed(length)}`],
+          parts: [`${done.kind === 'sleep' && done.details.type === 'night' ? 'Night sleep' : 'Nap'} stopped · ${formatElapsed(length)}${unused}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id }) },
         });
         // Decision 100: the stop is saved; a night with no rating is asked once more.

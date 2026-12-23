@@ -99,7 +99,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       // The start cannot move to or past the first side switch (F-04.26); the entry is read at the moment of the check.
       check: (at) => checkRunningFeedStart(at, entry.details.method === 'breast' && Array.isArray(entry.details.segments) ? entry.details.segments : []),
     });
-    const overEl = h('p', { class: 'field-error' }, 'Running over 24 h. Set the end time.');
+    const overEl = h('p', { class: 'field-error', 'data-warning': '' }, 'Running over 24 h. Set the end time.');
     overEl.hidden = true;
     const switchBtn = h('button', { type: 'button', class: 'btn btn-action' });
     const stopBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Stop');
@@ -115,6 +115,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
 
     frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, createRunningDelete(ctx, { id, deleted: 'Breast feed deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el, fields.optionalEl); // Delete above the Optional group (N-01.5)
     root.append(frame.el);
+    frame.errorByTap();
 
     // ---- display, from the stored UTC times only
     const paint = (now: number) => {
@@ -152,12 +153,21 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const REFUSED = Symbol('refused');
     stopBtn.addEventListener('click', () => {
       if (busy) return;
-      if (ended.focusInvalid()) return; // unreadable Ended text: nothing is stopped
+      frame.showError('');
+      ended.showError('');
+      // Top to bottom. Nothing is stopped over a time or number the parent typed that would not be stored (#128).
+      if (started.blockStop() || ended.focusInvalid(true)) {
+        frame.repeatFieldError();
+        return;
+      }
+      // A place typed without Use never blocks Stop and is never created: the stop's message says so (#129).
+      const unused = fields.pendingPlace() ? '. New place not added (Use was not tapped).' : '';
       busy = true;
       stopBtn.disabled = true;
       switchBtn.disabled = true; // a Switch queued behind the Stop would hit a stopped entry (#40 item 4)
-      frame.showError('');
-      ended.showError('');
+      // The end is the one on screen at this tap, and the box is locked until the stop is done or refused (#132).
+      const at = resolveTime(endChoice) ?? ctx.now();
+      ended.setDisabled(true);
       const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
@@ -165,9 +175,11 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
           // Never stop over lost input: this flush, and any input write since the last check (a blur's settle, a chip tap).
           const lost = writes.takeInputFailure();
           if (lost || results.some((r) => !r.ok)) return REFUSED;
-          const at = resolveTime(endChoice);
+          if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
+          // Read again: a start changed just before this tap may not have reached the screen yet (#132).
+          const { start } = (await ctx.entries.get(id)) ?? entry;
           const issues = checkTime('end', at, ctx.now());
-          if (at !== undefined && at < entry.start) issues.push({ field: 'end', code: 'before-start' });
+          if (at < start) issues.push({ field: 'end', code: 'before-start' });
           if (issues.length > 0) {
             ended.showError(issueText(issues[0]!));
             return REFUSED;
@@ -186,6 +198,8 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
         if (!o.ok || o.value === REFUSED) {
           busy = false;
           stopBtn.disabled = false;
+          ended.setDisabled(false);
+          frame.repeatFieldError();
           switchBtn.disabled = switchBusy;
           return;
         }
@@ -196,7 +210,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
         frame.release();
         const length = (done.end ?? done.start) - done.start;
         offerUndo(ctx, stopped, {
-          parts: [`Breast feed stopped · ${formatElapsed(length)}`],
+          parts: [`Breast feed stopped · ${formatElapsed(length)}${unused}`],
           action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id }) },
         });
         ctx.nav.finish({ name: 'home' });

@@ -125,6 +125,7 @@ export const logCare: Screen = (root, ctx, route) => {
     const release = () => {
       actions += 1;
       refusal = '';
+      save.style.marginTop = '';
       if (!held) return;
       held = false;
       save.disabled = busy || requiresReopen;
@@ -188,9 +189,9 @@ export const logCare: Screen = (root, ctx, route) => {
       }
       paintSource();
     };
-    const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now());
+    const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
     function paintSource() {
-      const when = { newest, at: eventTime(), homeZone, now: ctx.now() };
+      const when = { newest, at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone() };
       let lines = { source: kind === 'medicine' ? unavailable : '', newest: '' };
       if (kind === 'medicine' && medSource) {
         lines = careSourceLines({ ...when, what: 'dose', noun: 'dose', source: medSource, name: medSource.details.medicineName });
@@ -203,7 +204,7 @@ export const logCare: Screen = (root, ctx, route) => {
       // Nothing copied, or everything typed over: the newest recorded entry is still stated as a fact (#116).
       if (!lines.newest && newest && (kind === 'medicine' ? !medSource : numericIsManual && methodIsManual || !tempSource)) {
         lines.newest = careNewestText(kind === 'medicine' ? 'dose' : 'reading',
-          newest.kind === 'medicine' ? newest.details.medicineName : undefined, newest, homeZone, ctx.now());
+          newest.kind === 'medicine' ? newest.details.medicineName : undefined, newest, homeZone, ctx.now(), ctx.zone());
       }
       setText(sourceText, lines.source);
       setText(newestText, lines.newest);
@@ -278,7 +279,7 @@ export const logCare: Screen = (root, ctx, route) => {
     }
     // A save refused because the history changed takes the copied values off the form and never refills them: a
     // second tap finds nothing unseen to store (ADR 0033). Only the parent's own action fills them again.
-    async function clearRefused(source: CareRecord, checked: { productId?: Uuid }): Promise<void> {
+    async function clearRefused(source: CareRecord, checked: { productId?: Uuid }, tapped: number): Promise<void> {
       generation += 1;
       allMedicine = false;
       const cleared: string[] = [];
@@ -291,6 +292,7 @@ export const logCare: Screen = (root, ctx, route) => {
       }
       held = Number.isFinite(decimal(numeric.value)) && (kind === 'temperature' || !!doseUnit);
       paint();
+      keepSave(tapped);
       const acted = actions;
       let newer = false;
       let other: string | undefined;
@@ -307,11 +309,21 @@ export const logCare: Screen = (root, ctx, route) => {
           current!.details.medicineProductId !== source.details.medicineProductId) other = current!.details.medicineName;
         fill = same?.kind === 'medicine' && eligibleDose(same, choices);
         newest = latest;
-        paintSource();
       } catch { /* The message below is still true without the detail. */ }
-      if (actions !== acted) return; // the parent has moved on: nothing to say, nothing to hold Save for
+      if (actions !== acted) { paintSource(); return; } // the parent has moved on: nothing to say, nothing to hold Save for
+      paintSource();
       refusal = careRefusedText({ kind, newer, ...(other && { other }), cleared, held, fill });
       frame.showError(refusal);
+      keepSave(tapped);
+      save.previousElementSibling?.scrollIntoView({ block: 'nearest' }); // the message, just above
+    }
+    // #121: a refusal changes the height above Save. It is put back at `top`, where the finger still is, so further taps
+    // reach nothing else. At the top of the page, where scrolling cannot do it, space above Save does.
+    function keepSave(top: number) {
+      save.style.marginTop = '';
+      window.scrollBy(0, save.getBoundingClientRect().top - top);
+      const short = top - save.getBoundingClientRect().top;
+      if (short > 0.5) save.style.marginTop = `${parseFloat(getComputedStyle(save).marginTop) + short}px`;
     }
     numeric.addEventListener('focus', release);
     numeric.addEventListener('click', release);
@@ -361,7 +373,7 @@ export const logCare: Screen = (root, ctx, route) => {
 
     const linkedUnit = units === 'metric' ? 'c' : 'f';
     const readingMeta = (row: CareRecord<'temperature'>) =>
-      [careRowTimeText(row, homeZone), row.details.method].filter(Boolean).join(' · ');
+      [careRowTimeText(row, homeZone, ctx.zone()), row.details.method].filter(Boolean).join(' · ');
     const linkTitle = h('h3', { id: 'temperature-picker-title' }, 'Choose a temperature');
     const linkPanel = h('section', {
       class: 'temperature-picker', id: 'temperature-picker', 'aria-labelledby': 'temperature-picker-title',
@@ -483,10 +495,14 @@ export const logCare: Screen = (root, ctx, route) => {
     const save = action(kind === 'medicine' ? 'Save dose given' : 'Save reading taken', () => void write(), 'btn btn-primary btn-action');
     async function write() {
       if (busy || held || requiresReopen) return;
+      const tapped = save.getBoundingClientRect().top;
       // A second tap on the cleared form keeps the reason on screen; there is nothing it could store.
       if (refusal) { frame.showError(refusal); return; }
       frame.showError('');
-      if (fields.blockOnInvalid()) return;
+      if (fields.blockOnInvalid()) {
+        frame.repeatFieldError();
+        return;
+      }
       const state = fields.state();
       const issues = checkCommon(state, ctx.now());
       const rest = fields.showIssues(issues);
@@ -550,7 +566,7 @@ export const logCare: Screen = (root, ctx, route) => {
         if (error instanceof ConflictError) {
           if (error.reason === 'entry-changed') reportStale();
           else if (guard.history && /history changed/u.test(error.message)) {
-            await clearRefused(guard.history.source, guard.history.productId ? { productId: guard.history.productId } : {});
+            await clearRefused(guard.history.source, guard.history.productId ? { productId: guard.history.productId } : {}, tapped);
           } else frame.showError(error.message);
         } else frame.showError(SAVE_FAILED);
       } finally { busy = false; save.disabled = requiresReopen || held; remove?.setDisabled(requiresReopen); }
@@ -564,7 +580,10 @@ export const logCare: Screen = (root, ctx, route) => {
       if (!linkPanel.hidden) paintPickerDay();
       void recheck();
     });
-    const numericField = h('label', {}, kind === 'medicine' ? 'Dose given' : 'Reading', numeric, ...(kind === 'temperature' ? [unitLabel] : []));
+    // "Dose given" has its own line: "Add medicine" is beside it otherwise (#121).
+    const numericField = kind === 'medicine'
+      ? h('label', { class: 'dose-field' }, h('span', { class: 'field-label' }, 'Dose given'), numeric)
+      : h('label', {}, 'Reading', numeric, unitLabel);
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
       ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
       : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));

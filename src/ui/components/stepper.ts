@@ -8,6 +8,8 @@ export interface Stepper {
   hasFocus(): boolean;
   setValue(v: string): void;
   showError(message: string): void;
+  /** Focuses the text box without scrolling to it. */
+  focus(): void;
 }
 
 export function createStepper(o: {
@@ -42,6 +44,7 @@ export function createStepper(o: {
     el: h('div', { class: 'field' }, h('div', { class: 'stepper' }, less, input, more, h('span', { class: 'stepper-unit' }, o.unit)), error),
     value: () => input.value,
     hasFocus: () => document.activeElement === input,
+    focus: () => input.focus({ preventScroll: true }),
     setValue(v) {
       input.value = v;
     },

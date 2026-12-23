@@ -312,7 +312,7 @@ test('F-04.16 an end before the start is refused with "The end is before the sta
   await setNow(context, T + 3 * MIN);
   await group(page, 'Ended').getByRole('button', { name: /^[-−]15 min/ }).click(); // 12 min before the start
   await stopBtn(page).click();
-  await expect(page.getByText('The end is before the start.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'The end is before the start.' })).toBeVisible();
   expect((await sleeps(page))[0]!.running).toBe(1);
 });
 
@@ -576,7 +576,7 @@ test('F-02.9 a start 25 h ago says "Use Past sleep for older sleeps." and saves 
   await open(page, baseURL, '#/log/sleep');
   await setTime(page, 'Time', '2027-01-14T21:00');
   await btn(page, 'Night').click();
-  await expect(page.getByText('Use Past sleep for older sleeps.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Use Past sleep for older sleeps.' })).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
   await expect(btn(page, 'Night')).toBeEnabled();
 });
@@ -586,7 +586,7 @@ test('F-02.9 a start 10 min in the future shows "That time is in the future." an
   await open(page, baseURL, '#/log/sleep');
   await setTime(page, 'Time', '2027-01-15T22:10');
   await btn(page, 'Nap').click();
-  await expect(page.getByText('That time is in the future.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'That time is in the future.' })).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
 });
 
@@ -918,7 +918,7 @@ test('F-02.3 Past sleep: Save with no type and no start shows "Choose nap or nig
   await expect(typeBtn(page, 'Night')).toHaveAttribute('aria-pressed', 'false');
   await saveBtn(page).click();
   await expect(page.getByText('Choose nap or night.')).toBeVisible();
-  await expect(page.getByText('Set when the sleep started.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Set when the sleep started.' })).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
   await expect(saveBtn(page)).toBeEnabled();
 });
@@ -969,7 +969,7 @@ test('F-02.3 Past sleep with the end before the start is refused: "The end is be
   await setTime(page, 'Start', '2027-01-15T21:00');
   await setTime(page, 'End', '2027-01-15T20:00');
   await saveBtn(page).click();
-  await expect(page.getByText('The end is before the start.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'The end is before the start.' })).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
 });
 
@@ -979,7 +979,7 @@ test('F-02.3 Past sleep longer than 24 h is refused: "That\'s over 24 hours. Che
   await typeBtn(page, 'Night').click();
   await setTime(page, 'Start', '2027-01-14T20:00'); // 26 h before now (10:00 PM 15 Jan)
   await saveBtn(page).click();
-  await expect(page.getByText("That's over 24 hours. Check the start and end.")).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: "That's over 24 hours. Check the start and end." })).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
 });
 
@@ -990,7 +990,7 @@ test('F-02.3 Past sleep that ends in the future is refused: "That time is in the
   await timeChip(page, /^[-−]1 h/, 'Start').click();
   await setTime(page, 'End', '2027-01-15T22:10');
   await saveBtn(page).click();
-  await expect(page.getByText('That time is in the future.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'That time is in the future.' })).toBeVisible();
   expect(await sleeps(page)).toHaveLength(0);
 });
 

@@ -17,8 +17,13 @@ export interface EntryFields {
   optionalEl: HTMLElement;
   initial: FormState;
   state(): FormState;
-  /** True (error shown, box focused) while the time box holds unreadable text: the form must not save. */
+  /**
+   * True (error shown, box focused) while the time box holds unreadable text, or a new place is typed and not taken with
+   * "Use" (#129): the form must not save.
+   */
   blockOnInvalid(): boolean;
+  /** A new place typed and not taken with "Use". A running timer's Stop goes on without it and says so. */
+  pendingPlace(): boolean;
   isDirty(): boolean;
   /** Shows `next` as the location choice without calling onChange (a running screen after a failed write). */
   setLocation(next: FormState['location']): void;
@@ -70,7 +75,8 @@ export function createEntryFields(
     optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el),
     initial,
     state: () => state,
-    blockOnInvalid: () => time?.focusInvalid() ?? false,
+    blockOnInvalid: () => (time?.focusInvalid(true) ?? false) || location.blockOnPending(),
+    pendingPlace: () => location.pending(),
     isDirty: () => isDirty(state, initial),
     setLocation(next) {
       state = { ...state, location: next };

@@ -1,7 +1,6 @@
 // Log a feed (#7, design 6.2, 6.3): the chooser. Left and Right start a timer, "Repeat last bottle" saves at once,
 // "Bottle..." and "Past feed..." open their forms. A running breast feed is shown on top instead of Left and Right.
-import type { Entry, FeedEntry, LocationRef, Side } from '../../domain/types';
-import type { TimerInput } from '../../repo/entries';
+import type { Entry, FeedEntry, Side } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
 import { createEntryFields } from '../components/entry-fields';
@@ -73,7 +72,16 @@ export const logFeed: Screen = (root, ctx) => {
     };
 
     // ---- the action buttons
-    const showConflict = async (side: Side, input: TimerInput, state: FormState, loc: LocationRef) => {
+    /** The form as it is at the tap, or nothing (the reason shown) when it cannot start a timer. */
+    const readForm = (): FormState | undefined => {
+      if (fields.blockOnInvalid()) return undefined;
+      const state = fields.state();
+      const issues = [...checkCommon(state, ctx.now()), ...checkTimerStart(resolveTime(state.time), ctx.now())];
+      fields.showIssues(issues);
+      return issues.length > 0 ? undefined : state;
+    };
+
+    const showConflict = async (side: Side) => {
       const old = runningFeed(await ctx.entries.listRunning());
       const since = old ? ` since ${formatClock(old.start, ctx.zone())}` : '';
       const open = h('button', { type: 'button', class: 'btn' }, 'Open it');
@@ -83,10 +91,20 @@ export const logFeed: Screen = (root, ctx) => {
         else bar.hidden = true;
       });
       replace.addEventListener('click', () => {
+        frame.showError('');
+        // Read again: the place, time and comment may have changed since the tap that found the other one (#129).
+        const state = readForm();
+        if (!state) {
+          frame.repeatFieldError();
+          return;
+        }
         replace.disabled = true;
         void (async () => {
           try {
-            if (old) await ctx.entries.stopTimer(old.id);
+            const loc = await resolveLocation(state.location.choice, ctx.settings);
+            const input = buildTimerInput(state, loc);
+            // Only while it still runs: a second tap after a failed start finds it stopped already (#132).
+            if (old && (await ctx.entries.listRunning()).some((e) => e.id === old.id)) await ctx.entries.stopTimer(old.id);
             const { entry } = await ctx.entries.startBreastFeed(side, input);
             frame.release();
             try {
@@ -112,14 +130,8 @@ export const logFeed: Screen = (root, ctx) => {
       bar.hidden = true;
       let done = false;
       try {
-        if (fields.blockOnInvalid()) return;
-        const state = fields.state();
-        const issues = [...checkCommon(state, ctx.now()), ...checkTimerStart(resolveTime(state.time), ctx.now())];
-        if (issues.length > 0) {
-          fields.showIssues(issues);
-          return;
-        }
-        fields.showIssues([]);
+        const state = readForm();
+        if (!state) return;
         const loc = await resolveLocation(state.location.choice, ctx.settings);
         const input = buildTimerInput(state, loc);
         let id: string;
@@ -127,7 +139,7 @@ export const logFeed: Screen = (root, ctx) => {
           id = (await ctx.entries.startBreastFeed(side, input)).entry.id;
         } catch (e) {
           if (e instanceof ConflictError) {
-            await showConflict(side, input, state, loc);
+            await showConflict(side);
             return;
           }
           throw e;
@@ -146,7 +158,10 @@ export const logFeed: Screen = (root, ctx) => {
           if (rest[0]) frame.showError(issueText(rest[0]));
         } else frame.showError(SAVE_FAILED);
       } finally {
-        if (!done) setBusy(false);
+        if (!done) {
+          frame.repeatFieldError();
+          setBusy(false);
+        }
       }
     };
 
@@ -185,7 +200,10 @@ export const logFeed: Screen = (root, ctx) => {
           if (rest[0]) frame.showError(issueText(rest[0]));
         } else frame.showError(SAVE_FAILED);
       } finally {
-        if (!done) setBusy(false);
+        if (!done) {
+          frame.repeatFieldError();
+          setBusy(false);
+        }
       }
     };
 

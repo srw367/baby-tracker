@@ -296,7 +296,7 @@ test('F-04.15 an end before the start is refused with "The end is before the sta
   await setNow(context, T + 3 * MIN);
   await main(page).getByRole('group', { name: 'Ended' }).getByRole('button', { name: /^[-−]15 min/ }).click(); // 12 min before the start
   await btn(page, 'Stop').click();
-  await expect(page.getByText('The end is before the start.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'The end is before the start.' })).toBeVisible();
   expect((await feeds(page))[0]!.running).toBe(1);
 });
 
@@ -432,7 +432,7 @@ test('F-06.18 a start 25 h ago says "Use Past feed for older feeds." and saves n
   await open(page, baseURL, '#/log/feed');
   await setTime(page, 'Time', '2027-01-14T21:00'); // 25 h before 10:00 PM 15 Jan
   await btn(page, 'Left').click();
-  await expect(page.getByText('Use Past feed for older feeds.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Use Past feed for older feeds.' })).toBeVisible();
   expect(await feeds(page)).toHaveLength(0);
   await expect(btn(page, 'Left')).toBeEnabled(); // the buttons work again
 });
@@ -442,7 +442,7 @@ test('F-06.12 a start 10 min in the future shows "That time is in the future." a
   await open(page, baseURL, '#/log/feed');
   await setTime(page, 'Time', '2027-01-15T22:10');
   await btn(page, 'Left').click();
-  await expect(page.getByText('That time is in the future.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'That time is in the future.' })).toBeVisible();
   expect(await feeds(page)).toHaveLength(0);
 });
 
@@ -556,7 +556,7 @@ test('F-01.13 Bottle...: Save without an amount shows "Enter the amount." and sa
   await expect(page).toHaveURL(/#\/log\/feed\/bottle$/);
   await btn(page, 'Formula').click();
   await saveBtn(page).click();
-  await expect(page.getByText('Enter the amount.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Enter the amount.' })).toBeVisible();
   await expect(amountBox(page)).toHaveAttribute('aria-invalid', 'true');
   expect(await feeds(page)).toHaveLength(0);
   await expect(saveBtn(page)).toBeEnabled();
@@ -569,7 +569,7 @@ test('F-01.13 a first bottle with no milk chosen says "Choose breast milk or for
   await expect(btn(page, 'Breast milk')).toHaveAttribute('aria-pressed', 'false');
   await amountBox(page).fill('4');
   await saveBtn(page).click();
-  await expect(page.getByText('Choose breast milk or formula.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Choose breast milk or formula.' })).toBeVisible();
   expect(await feeds(page)).toHaveLength(0);
 });
 
@@ -609,7 +609,7 @@ test('F-01.13 the amount must be positive and at most 32 oz: 0, 0.4 and 40 are r
   for (const bad of ['0', '0.4', '40', '-3']) {
     await amountBox(page).fill(bad);
     await saveBtn(page).click();
-    await expect(page.getByText('Between 0.5 and 32 oz.')).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Between 0.5 and 32 oz.' })).toBeVisible();
     expect(await feeds(page)).toHaveLength(0);
   }
   await amountBox(page).fill('32'); // the maximum itself is fine
@@ -672,7 +672,7 @@ test('F-01.14 with units set to metric the bottle form is in ml, saves unit ml, 
   await btn(page, 'Breast milk').click();
   await amountBox(page).fill('1500');
   await saveBtn(page).click();
-  await expect(page.getByText('Between 5 and 1,000 ml.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Between 5 and 1,000 ml.' })).toBeVisible();
   expect(await feeds(page)).toHaveLength(0);
   await amountBox(page).fill('120');
   await saveBtn(page).click();
