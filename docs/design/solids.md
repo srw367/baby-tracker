@@ -398,8 +398,12 @@ moves Location and Comment to the bottom. The solids form follows it:
   newest first, and at most 2 rows, whichever is fewer (PO 2026-12-11, #72). After
   layout, any chip whose top is below the 2nd row is set `hidden` (display:none, so
   screen readers skip it too); the oldest chips therefore drop off first. The rows
-  are re-measured on window resize and orientation change (all chips are reset to
-  visible, then re-trimmed). UI only: nothing in storage changes. One tap puts that exact
+  are re-measured (all chips are reset to visible, then re-trimmed) when the chips
+  are rendered again, on window resize and orientation change, and when a
+  `ResizeObserver` on the chip group sees its width change. The observer acts on
+  width only, so hiding chips (a height change) cannot re-trigger it.
+  `document.fonts.ready` is not handled: the app uses system fonts only, so no font
+  swap can reflow the chips; revisit if a bundled font is ever added. UI only: nothing in storage changes. One tap puts that exact
   name in the input. A chip shows pressed while `foodKey(input) ===
   foodKey(chip)`. Each chip's text is a `<bdi>`.
 - The stored name is the normalised text as typed. "banana" and "Banana" are
