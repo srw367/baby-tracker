@@ -3080,7 +3080,7 @@ Tests written first. N-04.14 (cold open on the phones with the extra read) stays
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.43 %s: the save says it failed, the notice shows, and after the tap the app is ready with the same records | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.42 a newer version asked during a save of two steps, then the second step refused: no reload, the notice shows | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.42 an app update's reload waiting on a save of two steps, then the second step refused: no reload, the notice shows | passing |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the notice is wholly in view on every route, at the top and at the bottom, and covers nothing at the top | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the notice is wholly in view on every route, at the top and at the bottom, and covers nothing at the top | failing, expectation changed by #153 |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the notice follows the visible part of the screen when a keyboard moves it | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 after a failed Stop, "Couldn't stop. Try again." and the notice are both readable, neither over the other | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the "New version ready" banner is gone once the notice shows, also after a route change | passing |
@@ -3090,9 +3090,9 @@ Tests written first. N-04.14 (cold open on the phones with the extra read) stays
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 a failed reopen checks for an app update, so that Reload can open the newer app | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 a scroll of the visible part alone moves the notice | passing |
 | N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 db.close() during a refused reopen: a read and a save are refused and the newer database is unchanged | passing |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 through versionchange, whenIdle and close: the reopen lands after the close and keeps no connection | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 through versionchange, whenIdle and close: the close waits for the reopen and keeps no connection | failing, expectation changed by #153 |
 | N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 control: a compatible patch of this version, opened and reopened without a version, reads and saves | passing |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.54 a log form or catch-up opened after a failed reopen says it could not be loaded, not that a save failed | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.54 %s: the form whose own read meets the failed reopen says it could not be loaded, not that a save failed; one opened after the notice asks for a reload | failing, expectation changed by #153 |
 | N-07 | 1 | `manual (system test)` | N-07.45 iPhone and Android, keyboard open, on a form and on a running timer: the notice is readable and Reload can be tapped (test build on a separate origin) | manual, not run |
 
 ## #57 Edit the sides of a stopped breast feed
@@ -3281,3 +3281,122 @@ Design `docs/design/export-import.md` 7.1 and 13.
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S24 in src/ only ui/components/export-panel.ts reads userAgent | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S24 the scan itself catches each way of reading it, and not a parameter of that name | passing (#85, pins existing behaviour) |
 | D-09 | 1 | `manual (system test)` | D-09.M4 (#85) Android: the backup saves on the phone as .txt and imports; iPhone still .json | not run |
+
+## #153 When another tab upgrades the database: Vitest rows (design data-model 7.4.8, ADR 0056)
+
+N-07.55, .59 (V half), .60, .62, .63, .64, .71, .78, .79 and .80. The Playwright rows are listed separately. N-07.53 through `versionchange` (above) has a new expectation.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.55 control: the connection is closed once, reload is asked for once, and the newer version opens | passing before the change (guard) |
+| N-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.55 one close and one reload, and the app is not put into its stopped state | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.59 F-04 %s: the entry is stopped at the tapped time, then the close, then one reload | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.60 hold(): whenIdle() waits until each hold is released, releasing one twice counts once, and pending() stays 0 | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.60 a read held open: whenIdle() waits, pending() is 0 and onSlow stays silent past 5 s; released when the read completes | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.60 a read transaction that $ending: whenIdle() waits while it is open and resolves once it has ended | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.60 a live query's read counts too | failing, not built (#153) |
+| N-07, F-04, D-05 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.62 F-04 D-05 the other tab's upgrade fails, so the reopen succeeds: the Stop is stored, then one close and one reload, and nothing is left open | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.62 F-04 the reopen is refused: onReopenFailed once, before any reload is asked for, and the timer is left running | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.62 F-04 the rule drops the reload: onReopenFailed once, no reload | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.63 control: one close and one reload call | passing before the change (guard) |
+| N-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.63 two upgrades asked for and a second event during the wait: one close, one reload, no showStopped | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.63 closedForUpgrade() twice reloads once | failing, not built (#153) |
+| N-07, D-05 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.64 D-05 the other tab's upgrade $upgrade, then the browser's late close event arrives: reads and saves are refused, no open reaches IndexedDB, and a further upgrade is not blocked | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/ui/upgrade-form-guard.test.ts` | N-07.71 with no form it is false | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/ui/upgrade-form-guard.test.ts` | N-07.71 a registration that is unsaved but not dirty counts for anyUnsaved() only, until it is released | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/ui/upgrade-form-guard.test.ts` | N-07.71 without `unsaved` it asks isDirty; with one, a dirty registration can have nothing unsaved | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.71 D-07 a registration that is unsaved but not dirty: no reload; once it is gone, one | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.71 a dirty registration with nothing unsaved (a file being shared) does not hold back the update | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.71 once stopped by $stoppedBy, autoReload() never reloads | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.71 a failed reopen first: a later closedForUpgrade() does nothing at all | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.78 creating a transaction throws: the read fails and whenIdle() still resolves | failing, not built (#153) |
+| N-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.78 a reopen is refused and onReopenFailed throws: whenIdle() still resolves | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/unit/db/upgrade-tab.test.ts` | N-07.79 D-07 the read's hold is released and whenIdle() resolves | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/unit/ui/upgrade-form-guard.test.ts` | N-07.80 D-07 an isDirty() that throws: anyDirty() is true and guardLeave asks instead of letting the screen go | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/unit/ui/upgrade-form-guard.test.ts` | N-07.80 D-07 an unsaved() that throws, or an isDirty() that throws with no unsaved(): anyUnsaved() is true | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.80 D-07 closedForUpgrade() keeps the screen: the notice once, no reload | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/unit/ui/reload-rule.test.ts` | N-07.80 D-07 with no app on screen it reloads | failing, not built (#153) |
+
+## #153 When another tab upgrades the database: Playwright rows (design data-model 7.4.8, ADR 0056)
+
+N-07.56 to .59 (P half), .61, .65 to .70, .72, .74 to .77 and .81 to .85. Every test runs in both projects,
+`webkit-iphone-13` and `chromium-android` (74 each). N-07.73 is manual. The new notice sentence is in
+`tests/integration/version-support.ts`, so the other `reopen.spec.ts` tests that read the notice also fail until it
+exists, under their unchanged names.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 a diaper comment: kept when another tab upgrades; Save then fails twice and stores nothing | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 a diaper comment: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 a bottle amount: kept when another tab upgrades; Save then fails twice and stores nothing | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 a bottle amount: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 a catch-up row: kept when another tab upgrades; Save then fails twice and stores nothing | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 a catch-up row: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing, not built (#153) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 F-09 F-16 a place rename in Settings: kept when another tab upgrades; Save then fails twice and stores nothing | failing, not built (#153) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 F-09 F-16 a place rename in Settings: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing, not built (#153) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 F-09 F-16 Add place in Settings: kept when another tab upgrades; Save then fails twice and stores nothing | failing, not built (#153) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 F-09 F-16 Add place in Settings: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing, not built (#153) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 F-09 F-16 the phone's name in Settings: kept when another tab upgrades; Save then fails twice and stores nothing | failing, not built (#153) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 F-09 F-16 the phone's name in Settings: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.59 F-04 running sleep: Stop between its read and its write is finished, then one reload | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.61 F-04 sleep: "Stop it and start new" with its first read held stops the old timer and starts the new one, then exactly one reload | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.59 F-04 running feed: Stop between its read and its write is finished, then one reload | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.61 F-04 feed: "Stop it and start new" with its first read held stops the old timer and starts the new one, then exactly one reload | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.65 control: a form with a comment being saved: stored once, one reload, no notice | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.65 a form with a comment whose save is refused by a check inside it: the form, its message and the notice stay | failing, not built (#153) |
+| N-07, D-09 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.66 D-09 an import still waiting for the storage estimate: nothing is imported, it says so, and the notice stays with no reload | failing, not built (#153) |
+| N-07, D-09 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.66 D-09 control: an import whose write is running: everything is stored, then one reload | passing before the change (guard) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a time typed in the Started box, which has the focus when Reload is tapped: notice and no reload; Reload and Back ask "Discard what you typed?" | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running feed with a comment whose write failed: notice and no reload; Reload and Back ask "Discard what you typed?" | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a chosen end time: notice and no reload; Reload and Back ask "Discard what you typed?" | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with an unreadable time to put down: notice and no reload; Reload and Back ask "Discard what you typed?" | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a refused start time in the future: notice and no reload; Reload and Back ask "Discard what you typed?" | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running feed with a refused start time past the first switch: notice and no reload; Reload and Back ask "Discard what you typed?" | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 control: running sleep with the database open, Back never asks | passing before the change (guard) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 control: running feed with the database open, Back never asks | passing before the change (guard) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.68 F-09 F-16 Settings with all three fields typed: Reload asks, Keep editing keeps all three, Discard reloads once | failing, not built (#153) |
+| N-07, F-09, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.68 F-09 F-16 control: each Settings field typed and saved, then another tab upgrades: one reload, no notice, no question | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.68 control: untouched Settings showing the notice after a refused reopen: Reload reloads at once, without a question | passing before the change (guard) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.69 D-07 update banner with a place rename in Settings typed: Reload asks; Keep editing posts nothing; Discard reloads once | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.69 D-07 update banner with Add place in Settings typed: Reload asks; Keep editing posts nothing; Discard reloads once | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.69 D-07 update banner with the phone's name in Settings typed: Reload asks; Keep editing posts nothing; Discard reloads once | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.70 Back asks on the kept form; after Discard every screen says "Reload to see your entries." and nothing reloads until the tap | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 a place typed without Use: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 a typed medicine name: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 an unreadable time on a log form: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 an unreadable time in Past sleep's Start: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 an unreadable time in Past sleep's End: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 an unreadable time in an edit form's End: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 digits typed into a catch-up time box that still has the focus: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 digits typed into an edit form's side time box that still has the focus: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 another medicine chosen on a new dose form, nothing else touched: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 a medicine added on a new dose form, nothing else touched: counts as typed, so no reload, and Back asks | failing, not built (#153) |
+| N-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-21 a medicine added on a dose edit form, nothing else touched: counts as changed once another tab has upgraded, so no reload, and Reload asks | failing, not built (#153) |
+| N-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-21 control: another medicine chosen on a new dose form, nothing else touched: with the database open, Back doesn't ask | passing before the change (guard) |
+| N-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-21 control: a medicine added on a new dose form, nothing else touched: with the database open, Back doesn't ask | passing before the change (guard) |
+| N-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-21 control: a medicine added on a dose edit form, nothing else touched: with the database open, Back doesn't ask | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.74 control: Home with nothing typed: one reload, no notice | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.74 control: an untouched diaper form with nothing typed: one reload, no notice | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.74 control: Settings with nothing typed: one reload, no notice | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.74 control: a running sleep with nothing typed: one reload, no notice | passing before the change (guard) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.75 F-04 (a) Stop while a reopen is pending, and the reopen succeeds: stopped at the tapped time, then one reload | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.75 F-04 (b) Stop while a reopen is pending, and the reopen is refused: the notice, the failure message, no reload | failing, not built (#153) |
+| N-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.76 control: a newer version asked while the app is still starting: one reload, no notice | passing before the change (guard) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.77 D-07 (a) a comment typed on a log form before the new app takes over: no reload, and it can be saved | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.77 D-07 (b) a comment typed on a running screen, not yet saved, before the new app takes over: no reload, and it can be saved | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.77 D-07 control: nothing typed before the new app takes over: one reload | passing before the change (guard) |
+| N-07, F-10, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-10 F-21 (a) a medicine form kept by a comment: within 2 s of the notice its last-recorded dose and "Linked: … ago" lines are gone, "Clear linked reading" stays | failing, not built (#153) |
+| N-07, F-10 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-10 (a) a temperature form kept by a comment: within 2 s of the notice its last-recorded line is gone | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-04 running sleep card on a kept sleep screen: within 2 s of the notice no elapsed time or side totals; title, Open and Stop stay | failing, not built (#153) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-04 running feed card on a kept feed screen: within 2 s of the notice no elapsed time or side totals; title, Open and Stop stay | failing, not built (#153) |
+| N-07, F-10, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-10 F-21 (b) Home with both care tiles, then a refused reopen: the tiles are gone within 2 s of the notice, a running timer's card is unchanged | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.82 D-07 Past sleep saved empty, then another tab upgrades: the screen and message stay; one tap reloads | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.82 D-07 control: a diaper Save refused after a failed reopen: the screen and message stay; one tap reloads | passing before the change (guard) |
+| N-07, F-21, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.83 F-21 D-07 a medicine edit refused with "The entry changed": kept with the notice; Reload asks; Discard reloads once | failing, not built (#153) |
+| N-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.83 F-21 control: a refused medicine edit with the database open: Back doesn't ask | passing before the change (guard) |
+| N-07, F-04, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.85 F-04 D-07 running sleep, Stop's write fails, then another tab upgrades. (a) nothing typed: one tap reloads without a question | failing, not built (#153) |
+| N-07, F-04, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.85 F-04 D-07 running sleep, Stop's write fails, then another tab upgrades. (b) a comment typed afterwards: Reload asks | failing, not built (#153) |
+| N-07, F-04, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.85 F-04 D-07 running feed, Stop's write fails, then another tab upgrades. (a) nothing typed: one tap reloads without a question | failing, not built (#153) |
+| N-07, F-04, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.85 F-04 D-07 running feed, Stop's write fails, then another tab upgrades. (b) a comment typed afterwards: Reload asks | failing, not built (#153) |
+| N-07, D-09 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.84 D-09 (a) another tab upgrades while a share is open: no reload, and the panel stays also after the share ends | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.84 D-07 control: (b) with the database open and a share open, the update banner's Reload applies the update: one reload | passing before the change (guard) |

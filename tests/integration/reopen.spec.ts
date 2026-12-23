@@ -458,19 +458,21 @@ test('N-07.46 the temperature picker opened after a failed reopen says it could 
 /** A form that could not read the database has saved nothing, and the parent has entered nothing on it. */
 const LOAD_FAILED = "This form couldn't be loaded. Nothing was entered or saved.";
 
-test('N-07.54 a log form or catch-up opened after a failed reopen says it could not be loaded, not that a save failed', async ({ page, context, baseURL }) => {
-  await running(page, context, baseURL, '#/settings');
-  await closedByBrowser(page, { newer: true });
-  await navLink(page, 'Timeline').click();
-  await expectNotice(page);
+for (const hash of ['#/log/diaper', '#/log/feed', '#/log/feed/bottle', '#/log/feed/past', '#/log/sleep', '#/log/sleep/past', '#/catch-up']) {
+  test(`N-07.54 ${hash}: the form whose own read meets the failed reopen says it could not be loaded, not that a save failed; one opened after the notice asks for a reload`, async ({ page, context, baseURL }) => {
+    await running(page, context, baseURL, '#/settings');
+    await closedByBrowser(page, { newer: true });
 
-  const forms = ['#/log/diaper', '#/log/feed', '#/log/feed/bottle', '#/log/feed/past', '#/log/sleep', '#/log/sleep/past', '#/catch-up'];
-  for (const hash of forms) {
     await goTo(page, hash);
-    await expect(main(page).getByRole('alert'), hash).toHaveText(LOAD_FAILED);
-    await expect(main(page), hash).not.toContainText("Couldn't save");
-  }
-});
+    await expect(main(page).getByRole('alert')).toHaveText(LOAD_FAILED);
+    await expect(main(page)).not.toContainText("Couldn't save");
+    await expectNotice(page);
+
+    await goTo(page, hash === '#/log/diaper' ? '#/log/feed' : '#/log/diaper');
+    await expect(main(page)).toHaveText('Reload to see your entries.');
+    await expectNotice(page);
+  });
+}
 
 // ---------------------------------------------------------------- N-07.44: the notice can always be seen and used
 
@@ -488,10 +490,19 @@ async function expectInView(page: Page) {
 }
 
 test('N-07.44 the notice is wholly in view on every route, at the top and at the bottom, and covers nothing at the top', async ({ page, context, baseURL }) => {
-  await running(page, context, baseURL);
+  await running(page, context, baseURL, '#/settings');
+  const metric = page.getByRole('radio', { name: 'Metric (ml, kg, °C)', exact: true });
+  await expect(metric).toBeEnabled();
   await closedByBrowser(page, { newer: true });
-  await navLink(page, 'Timeline').click();
+  await metric.click(); // the write meets the failed reopen, and Settings stays
   await expectNotice(page);
+
+  // What is scrolled into view stops below the notice: on a screen opened before it, since a later one shows one line only.
+  const heading = page.getByRole('heading', { name: 'Units' });
+  await expect(heading).toBeVisible();
+  await heading.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const notice = await expectInView(page);
+  expect((await box(page, heading)).y).toBeGreaterThanOrEqual(notice.y + notice.height - 1);
 
   for (const hash of ['#/', '#/timeline', '#/settings', '#/settings/import', '#/log/diaper', '#/log/medicine', '#/catch-up', '#/log/sleep']) {
     await goTo(page, hash);
@@ -503,14 +514,6 @@ test('N-07.44 the notice is wholly in view on every route, at the top and at the
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expectInView(page);
   }
-
-  // What is scrolled into view stops below the notice.
-  await goTo(page, '#/settings');
-  const heading = page.getByRole('heading', { name: 'Units' });
-  await expect(heading).toBeVisible();
-  await heading.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  const notice = await expectInView(page);
-  expect((await box(page, heading)).y).toBeGreaterThanOrEqual(notice.y + notice.height - 1);
 });
 
 test('N-07.44 the notice follows the visible part of the screen when a keyboard moves it', async ({ page, context, baseURL }) => {
