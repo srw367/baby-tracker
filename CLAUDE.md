@@ -152,8 +152,9 @@ holidays. Still one phase at a time. See `docs/build-plan.md`.
   data stays in its own SQLite file and never goes into any of their databases
   or dashboards. Host details (ports, services) are kept out of this public
   repo; the PM keeps them in its private notes.
-- Phase 3: pumping, the rest of F-10 (weight, height), outings, growth,
-  custom types, settings, PIN lock (medicine and temperature moved to Phase 1b).
+- Phase 3: weight and height (rest of F-10), outings and walks, time outside on
+  Home (medicine and temperature moved to Phase 1b). Pumping, custom types and
+  the PIN lock are left for later (PO decision 322).
 - Phase 4: stats and charts.
 - Phase 5: 7-day acceptance trial.
 
