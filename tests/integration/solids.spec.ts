@@ -1,7 +1,7 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Page } from '@playwright/test';
 import {
-  CHIP_15, COULDNT_LOAD, HOUR, MIN, NY, T, allEntries, backBtn, boxOf, btn, darkScan, entryOf, fixClock, getAll, goTo, group, main, ofKind,
+  CHIP_15, COULDNT_LOAD, HOUR, MIN, NY, T, allEntries, backBtn, boxOf, btn, darkScan, entryOf, expectNewToast, fixClock, getAll, goTo, group, main, ofKind,
   open, openComment, putRaw, saveBtn, seedDiaper, toast, type Stored,
 } from './support';
 
@@ -273,6 +273,61 @@ test('F-18.35 the chip rows are re-measured on resize: a narrower viewport shows
   expect(wide.rows).toBeLessThanOrEqual(2);
   expect(wide.texts.length).toBeLessThanOrEqual(8);
   expect(wide.texts).toEqual(MEDIUM_FOODS.slice(0, wide.texts.length));
+});
+
+// #98: the trim after a re-render or a rotation; pressed state and tap-to-fill around hidden chips.
+/** Widens every chip to a full row without changing the container width (a reflow the ResizeObserver cannot see). */
+const widenChips = (page: Page) =>
+  group(page, /recent foods/i).evaluate((g) => g.querySelectorAll('button').forEach((b) => ((b as HTMLElement).style.minWidth = '100%')));
+test('F-18.35 a food logged elsewhere while the form is open appears as the first chip, still within 2 rows', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seedLongFoods(page, baseURL);
+  const before = await chipRows(page);
+  const other = await context.newPage();
+  await open(other, baseURL, '#/log/solids');
+  await fillRequired(other, 'Kiwi');
+  await expectNewToast(other, () => saveBtn(other).click(), 'Solids logged');
+  await expect.poll(async () => (await chipRows(page)).texts[0]).toBe('Kiwi');
+  const after = await chipRows(page);
+  expect(after.rows).toBeLessThanOrEqual(2);
+  expect(after.texts.length).toBeLessThan(8);
+  expect(after.texts).toEqual(['Kiwi', ...LONG_FOODS].slice(0, after.texts.length));
+  expect(after.texts.length).toBeLessThanOrEqual(before.texts.length + 1);
+});
+
+test('F-18.35 after a trim a tap fills the food and presses only that chip; a typed hidden food is pressed once its chip shows', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seedLongFoods(page, baseURL);
+  const { texts } = await chipRows(page);
+  const pressed = group(page, /recent foods/i).locator('button[aria-pressed="true"]');
+  const last = texts.length - 1;
+  await chips(page).nth(last).click();
+  await expect(foodBox(page)).toHaveValue(LONG_FOODS[last]!);
+  await expect(pressed).toHaveText([LONG_FOODS[last]!]);
+  await expect(chips(page).nth(last)).toHaveAttribute('aria-pressed', 'true');
+  const hidden = LONG_FOODS[7]!;
+  await foodBox(page).fill(hidden.toUpperCase());
+  await expect(chips(page).and(pressed)).toHaveCount(0); // role queries skip the hidden chip
+  await page.setViewportSize({ width: 2400, height: 700 });
+  await expect(chips(page)).toHaveCount(8);
+  await expect(chips(page).and(pressed)).toHaveText([hidden]);
+  await expect(foodBox(page)).toHaveValue(hidden.toUpperCase());
+});
+
+test('F-18.35 the chips are trimmed again on an orientation change', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seedLongFoods(page, baseURL, MEDIUM_FOODS);
+  const portrait = await chipRows(page);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.height, height: size.width });
+  await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(portrait.texts.length);
+  expect((await chipRows(page)).rows).toBeLessThanOrEqual(2);
+  await page.setViewportSize(size);
+  await expect.poll(async () => (await chipRows(page)).texts).toEqual(portrait.texts);
+  // The event alone, with the container width unchanged, re-trims too.
+  await widenChips(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('orientationchange')));
+  expect(await chipRows(page)).toEqual({ texts: MEDIUM_FOODS.slice(0, 2), rows: 2 });
 });
 
 test('F-18.27 "-15 min" stores start = now - 15 min; "Now" stores the current time', async ({ page, context, baseURL }) => {
