@@ -136,7 +136,10 @@ export const logSleepPast: Screen = (root, ctx) => {
     let busy = false;
     save.addEventListener('click', () => {
       if (busy) return;
-      if (start.focusInvalid() || end.focusInvalid() || fields.blockOnInvalid()) return;
+      if (start.focusInvalid(true) || end.focusInvalid(true) || fields.blockOnInvalid()) {
+        frame.repeatFieldError();
+        return;
+      }
       busy = true;
       save.disabled = true;
       frame.showError('');
@@ -178,6 +181,7 @@ export const logSleepPast: Screen = (root, ctx) => {
           else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {
+            frame.repeatFieldError();
             busy = false;
             save.disabled = false;
           }

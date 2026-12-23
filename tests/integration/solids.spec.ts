@@ -193,7 +193,7 @@ test('F-18.25 Save with no food, liking or amount shows the three messages, focu
   await fixClock(context);
   await open(page, baseURL, '#/log/solids');
   await saveBtn(page).click();
-  for (const m of ['Enter the food.', 'Choose how much baby liked it.', 'Enter the amount.']) await expect(main(page).getByText(m)).toBeVisible();
+  for (const m of ['Enter the food.', 'Choose how much baby liked it.', 'Enter the amount.']) await expect(main(page).getByRole('alert').filter({ hasText: m })).toBeVisible();
   await expect(foodBox(page)).toBeFocused();
   expect(await solidsOf(page)).toHaveLength(0);
 });

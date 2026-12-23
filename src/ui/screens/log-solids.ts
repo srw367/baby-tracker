@@ -293,7 +293,7 @@ export const logSolids: Screen = (root, ctx, route) => {
         volume.showError('');
       }
       const first = food ? foodInput : like ? liking.first : amount ? (s.amountType === 'scale' ? scale.first : null) : null;
-      first?.focus();
+      first?.focus({ preventScroll: true }); // the line by Save does the scrolling (#126)
       return issues.filter((i) => !i.field.startsWith('details.'));
     };
 
@@ -351,6 +351,7 @@ export const logSolids: Screen = (root, ctx, route) => {
           } else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {
+            frame.repeatFieldError();
             busy = false;
             save.disabled = false;
           }

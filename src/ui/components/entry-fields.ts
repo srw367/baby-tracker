@@ -70,7 +70,7 @@ export function createEntryFields(
     optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el),
     initial,
     state: () => state,
-    blockOnInvalid: () => time?.focusInvalid() ?? false,
+    blockOnInvalid: () => time?.focusInvalid(true) ?? false,
     isDirty: () => isDirty(state, initial),
     setLocation(next) {
       state = { ...state, location: next };

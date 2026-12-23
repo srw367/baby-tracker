@@ -486,7 +486,10 @@ export const logCare: Screen = (root, ctx, route) => {
       // A second tap on the cleared form keeps the reason on screen; there is nothing it could store.
       if (refusal) { frame.showError(refusal); return; }
       frame.showError('');
-      if (fields.blockOnInvalid()) return;
+      if (fields.blockOnInvalid()) {
+        frame.repeatFieldError();
+        return;
+      }
       const state = fields.state();
       const issues = checkCommon(state, ctx.now());
       const rest = fields.showIssues(issues);
