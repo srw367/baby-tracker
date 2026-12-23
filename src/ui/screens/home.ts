@@ -53,7 +53,7 @@ export const home: Screen = (root, ctx) => {
   const temperatureAge = h('span');
   const medicineTile = h('div', { class: 'tile' }, h('span', { class: 'stat-label' }, 'Last medicine'), name, medicineAge);
   const temperatureTile = h('div', { class: 'tile' }, h('span', { class: 'stat-label' }, 'Last temperature'), temperatureValue, temperatureAge);
-  const careTiles = h('section', { class: 'now-strip', 'aria-label': 'Recent care' }, medicineTile, temperatureTile);
+  const careTiles = h('section', { class: 'now-strip care-tiles', 'aria-label': 'Recent care' }, medicineTile, temperatureTile);
   careTiles.hidden = true;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const clearExpiry = () => { if (expiry !== undefined) clearTimeout(expiry); expiry = undefined; };

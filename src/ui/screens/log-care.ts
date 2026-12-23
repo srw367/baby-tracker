@@ -85,6 +85,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let held = false; // after a refused save that left a saveable form: Save waits for a tap on a field (#116)
     let generation = 0;
     let refusal = ''; // why the history check refused, until the parent acts on a field
+    let actions = 0; // counts those acts, so that a refusal loaded after one is dropped (#123)
 
     const title = kind === 'medicine' ? 'Medicine' : 'Temperature';
     const frame = createFormFrame(ctx, { title: editing ? `Edit ${title.toLowerCase()}` : title, isDirty: () => fields.isDirty() || dirty });
@@ -122,6 +123,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let adding = false;
     // The parent has acted on a field since the refusal.
     const release = () => {
+      actions += 1;
       refusal = '';
       if (!held) return;
       held = false;
@@ -289,6 +291,7 @@ export const logCare: Screen = (root, ctx, route) => {
       }
       held = Number.isFinite(decimal(numeric.value)) && (kind === 'temperature' || !!doseUnit);
       paint();
+      const acted = actions;
       let newer = false;
       let other: string | undefined;
       let fill = false;
@@ -306,6 +309,7 @@ export const logCare: Screen = (root, ctx, route) => {
         newest = latest;
         paintSource();
       } catch { /* The message below is still true without the detail. */ }
+      if (actions !== acted) return; // the parent has moved on: nothing to say, nothing to hold Save for
       refusal = careRefusedText({ kind, newer, ...(other && { other }), cleared, held, fill });
       frame.showError(refusal);
     }

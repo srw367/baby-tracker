@@ -2780,7 +2780,11 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-21 | `tests/integration/phase-1b-gate.spec.ts` | F-21 a different medicine takes no typed dose over; a first choice keeps it | passing (local WebKit) |
 | F-21, F-07 | `tests/integration/phase-1b-gate.spec.ts` | F-21 F-07 tapping the saved medicine on the edit form keeps the saved dose | passing (local WebKit) |
 | F-21, D-09 | `tests/integration/phase-1b-gate.spec.ts` | F-21 D-09 a restored dose says that it must be entered and saved once | passing (local WebKit) |
-| S-18, F-11 | `tests/integration/phase-1b-gate.spec.ts` | S-18 F-11 a long unbroken medicine name does not scroll Home, the Timeline or the form sideways | passing (local WebKit) |
+| S-18, F-11 | `tests/integration/phase-1b-gate.spec.ts` | S-18 F-11 a long unbroken medicine name does not scroll Home, the Timeline or the form sideways ({390, 375, 320} px) | passing (local WebKit) |
+| S-18, N-02 | `tests/integration/phase-1b-gate.spec.ts` | S-18 N-02 ordinary medicine names stay whole on Home, the Timeline and the form ({390, 375, 320} px, {light, dark}) | passing (local WebKit) |
+| F-21 | `tests/integration/phase-1b-gate.spec.ts` | F-21 a parent who {types a dose, taps the medicine again} while the refusal loads can save at once | passing (local WebKit) |
+| F-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 a parent who types a reading while the refusal loads can save at once | passing (local WebKit) |
+| F-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 a parent who taps a kept reading while the refusal loads can save at once | passing (local WebKit) |
 | S-18, N-02 | `tests/integration/phase-1b-gate.spec.ts` | S-18 N-02 all text on the medicine and temperature tiles is at least 4.5:1 in {light, dark} mode | passing (local WebKit) |
 | N-10 | `tests/integration/storage-budget.spec.ts`, `tests/unit/io/storage-budget.test.ts` | N-10.3, N-10.4: the two years of data include medicine and temperature entries | passing (local WebKit) |
 | F-10, F-20 | `tests/unit/ui/reading-check.test.ts` | F-10 accepts %s %s (limits included) | passing |
