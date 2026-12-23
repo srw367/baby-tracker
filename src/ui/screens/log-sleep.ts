@@ -17,7 +17,7 @@ import { checkSleepStart } from '../view/sleep-vm';
 import type { SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
 import { isUsableTimer } from '../view/timer-vm';
-import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+import { applyMakeDefault, LOAD_FAILED, SAVE_FAILED } from './log-diaper';
 
 export const runningSleep = (list: Entry[]): SleepEntry | undefined =>
   list.find((e): e is SleepEntry => isUsableTimer(e) && e.kind === 'sleep');
@@ -233,7 +233,7 @@ export const logSleep: Screen = (root, ctx) => {
     };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
-    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, LOAD_FAILED));
   });
   return () => {
     disposed = true;

@@ -409,13 +409,15 @@ sidesPatch(stored: Sides, sides: Sides):                  // §8.5
 | --- | --- | --- |
 | `moveSwitch(i)`, touching | `sides[i-1].start < at < sides[i].end` | `sides[i-1].end` and `sides[i].start` become `at` |
 | `moveSwitch(i)`, after a break | `sides[i-1].end < at < sides[i].end` | Only `sides[i].start` becomes `at`. A refusal is `outside` with these two limits |
+| `moveSwitch(i)` | `at` equals `sides[i].start` | Nothing changes, also where the limits exclude it (beside a stored 0-second side) |
 | `addSwitch` | `at` strictly inside a side, and fewer than 20 sides | That side ends at `at`; a new side of the other value runs from `at` to the old end |
 | `removeSwitch(i)`, touching | always | `sides[i-1]` takes the end and end zone of `sides[i]`, which is dropped |
 | `removeSwitch(i)`, after a break | always | `sides[i]` is dropped. **No other side changes.** If it was the last one, the feed now ends where the side before ended |
 
 `addSwitch` refusals: `too-many` at 20 sides; `on-switch` when `at` equals a boundary
 between two sides; `outside` (with the feed's start and end) when `at` is at or before
-the start, or at or after the end; `in-break` otherwise.
+the start, or at or after the end; `in-break` otherwise. Both edges of a break are
+boundaries, so they give `on-switch`.
 
 Zones: a moved time keeps its zone. In an added switch, the split side's `startZone`
 is used for both the new end and the new start; the new side keeps the old `endZone`.
@@ -443,6 +445,9 @@ read with `parseRowTime`. A feed can be long (9 PM to 9:30 AM), and one autumn h
 happens twice, so a typed time can fit **more than once**. Nothing is then chosen for
 the parent.
 
+A tap on a box's own AM/PM does not leave the box (`holdPress`): the typed text is not
+applied first with the other half, but read with the tapped one.
+
 ```ts
 // src/ui/view/feed-sides-vm.ts (pure)
 /** Every instant strictly between the limits whose clock in `zone` reads the typed time, earliest first.
@@ -464,6 +469,12 @@ instantsAt(wall: LocalWall, zone: IanaZone): UtcMs[];
   its own start and end and in its own `startZone`.
 - `half` is `null` until the parent taps AM or PM; after a tap only that half is tried
   (ADR 0043).
+- **Over 24 hours.** When the working list spans more than `MAX_INTERVAL_MS` (Start
+  and End more than 24 h apart, or both moved that far from the switches, as with a
+  wrong year), no times are tried or listed: the box is refused with the over-24-hours
+  text until Start and End are corrected, and is then read again.
+- **The switch's own time is always a fit** for a move (in the tapped half, if any),
+  also where the limits exclude it, so it can be typed back.
 - **One fit:** applied at once. **No fit:** nothing changes and the message below
   shows. **Two or more:** nothing changes; under the box, "Which time?" and one button
   per instant, none pressed, labelled like a Timeline time (`clockLabel`): `9:15 PM`
@@ -471,7 +482,22 @@ instantsAt(wall: LocalWall, zone: IanaZone): UtcMs[];
 - A side that already starts in a repeated hour shows the two buttons with its own
   pressed, when both fit, because typing the same digits again changes nothing.
 - When Start, End or another side changes, a refused or unanswered box is read again.
+- Newer text in a box wins over a "Which time?" button offered for the text before:
+  tapping that button does nothing.
 - An empty "New switch time" box is ignored and closes.
+- **Add in the minute of an existing switch.** Real switches have seconds. A typed time
+  whose minute, in that zone, is the minute of a switch or a break edge is refused as
+  `on-switch`, so typing the time shown can't make a side of a few seconds. This check
+  is in the view model; `addSwitch` itself stays exact.
+- **One reading on a switch, others fit** (AM or PM, or the repeated autumn hour):
+  nothing is added. The `on-switch` text shows with "Which time?" and a button for each
+  reading that fits, **also when there is only one**. After AM or PM is tapped, only
+  that half's readings count.
+- **Add with no fit.** `fittingTimes` then gives nothing, so the screen takes the reason
+  (`outside`, `on-switch`, `in-break`) from `addSwitch` with the typed instant.
+- **A time skipped in spring** doesn't exist on that day: no fit, nothing moves.
+- The screen refuses any End after now, as it does today. The 5 minutes in `checkSides`
+  are only the repository's tolerance.
 
 ### 8.4 Messages
 
@@ -479,9 +505,12 @@ instantsAt(wall: LocalWall, zone: IanaZone): UtcMs[];
 | --- | --- |
 | Unreadable text, or a "from" box emptied | `Type a time like 7:45` |
 | Move outside its limits; add at or beyond the feed's ends | `Must be between 9:00 PM and 9:20 PM.` (the limits) |
-| Add on a switch | `There is already a switch at that time.` |
+| Add on a switch (also with "Which time?" for the readings that fit) | `There is already a switch at that time.` |
 | Add inside a break | `That time is in a break between sides.` |
+| A time skipped when the clocks went forward | `The clocks skipped that time.` |
 | 21st side | `A feed can have up to 20 sides.` |
+| A time typed with more than 24 h between Start and End; such a Save | `That's over 24 hours. Check the start and end.` |
+| A side that does not end after it starts, not the first or last | `Each side must end after it starts.` |
 | Start not before the first switch | `The start must be before the first side switch.` |
 | End not after the last switch | `The end must be after the last side switch.` |
 | End not after Start (checked first, as today) | `The end is before the start.` |
@@ -493,7 +522,8 @@ unsaved input for the discard question.
 ### 8.5 Save
 
 The screen opens with `getForEdit('feed', id)` (§4.4) and keeps `localSeq`. It returns
-`undefined` for a missing, deleted, other-kind or invalid record; the screen then
+`undefined` for a missing, deleted, other-kind or invalid record, or one whose
+`localSeq` is not a safe integer; the screen then
 picks today's message with `get` and `editBlock`.
 
 `sidesPatch(stored, working)` decides what is sent:
@@ -508,7 +538,8 @@ Location and comment go in the same patch. **Every save of a breast feed** is
 `update(id, patch, { ifLocalSeq })`, including one that changes only Start, End, place
 or comment. Today `log-edit.ts` sends none. If the entry changed meanwhile, the
 repository throws `ConflictError` `entry-changed`: nothing is saved and the screen
-shows the message of §8.4. One save, one Undo.
+shows the message of §8.4. One save, one Undo. **Delete** on this screen sends
+the same `localSeq` (`softDelete(id, ifLocalSeq)`) and is refused with the same message.
 
 For a `details` patch on a stopped breast feed, the repository also calls `checkSides`
 against the stored sides and throws `ValidationError`, so that a screen mistake can't

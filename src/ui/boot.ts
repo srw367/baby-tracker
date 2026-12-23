@@ -51,6 +51,13 @@ export async function boot(env: BootEnv): Promise<void> {
   const { root } = env;
   let update: UpdateClient | undefined;
   let done = false;
+  let app: ReturnType<typeof createApp> | undefined;
+  let running = false; // the app is on screen and ready
+  // Design data-model-and-storage.md 7.4.2: once a reopen has failed nothing can be saved, and only a tap reloads.
+  let reopenFailed = false;
+  const autoReload = () => {
+    if (!reopenFailed) env.reload();
+  };
 
   const fail = (e: unknown) => {
     if (done) return;
@@ -58,6 +65,12 @@ export async function boot(env: BootEnv): Promise<void> {
     const kind: BootErrorKind = classifyBootError(e);
     renderError(root, kind, () => env.reload(), e instanceof BootTimeoutError ? e.step : undefined);
     if (kind === 'db-too-new') void update?.check();
+  };
+  const onReopenFailed = (error: unknown) => {
+    reopenFailed = true;
+    if (!running) return fail(error); // still starting: the error screen for this kind
+    app?.showStopped();
+    void update?.check();
   };
   const onRejection = (ev: PromiseRejectionEvent) => fail(ev.reason);
   const onError = (ev: ErrorEvent) => fail(ev.error);
@@ -78,7 +91,7 @@ export async function boot(env: BootEnv): Promise<void> {
     update = createUpdateClient({
       container: env.container,
       session: env.session,
-      reload: env.reload,
+      reload: autoReload,
       now: env.now,
       forms,
       writes,
@@ -87,7 +100,8 @@ export async function boot(env: BootEnv): Promise<void> {
     await update.applyAtBoot();
 
     let step: OpenStep = 'open';
-    db = await withWatchdog(openDb({ awaitPersistence: false, onStep: (s) => (step = s) }), 4000, () => step);
+    const opening = openDb({ awaitPersistence: false, onStep: (s) => (step = s), onReopenFailed, reload: autoReload });
+    db = await withWatchdog(opening, 4000, () => step);
     // The device id is stored by openDb's seeding; the dependency here is never used for writes.
     const deviceId = await createSettingsRepository(db, defaultDeps('00000000-0000-4000-8000-000000000000')).getDeviceId();
     const deps = defaultDeps(deviceId);
@@ -96,12 +110,13 @@ export async function boot(env: BootEnv): Promise<void> {
     // A committed import empties the undo slot: an Undo must never write over imported data (N-09, D-05).
     const backup = createBackupRepository(db, deps, { onImported: () => entries.forgetUndo() });
 
-    const app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone }, db.writes);
+    app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone }, db.writes, env.reload);
     await app.ready;
     if (done) return;
     root.dataset.state = 'ready';
     performance.mark('bt:usable');
     done = true;
+    running = true;
     window.removeEventListener('unhandledrejection', onRejection);
     window.removeEventListener('error', onError);
 

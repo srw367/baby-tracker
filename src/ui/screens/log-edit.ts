@@ -1,8 +1,8 @@
 // Edit a stopped entry (design 4.8): the same fields with the entry's values; Save sends only what changed.
 // Diaper, bottle, breast feed and sleep (#6, #7, #8); #11 adds Delete, Undo and segment editing.
-// Times are read and written in the entry's own zone (Q6). A stopped breast feed shows its segments read only.
+// Times are read and written in the entry's own zone (Q6). A stopped breast feed's sides are edited too (#57, ADR 0054).
+import { checkSides, sidesPatch } from '../../domain/feed-sides';
 import type { DiaperEntry, Entry, FeedEntry, SleepEntry } from '../../domain/types';
-import { sideMs } from '../../domain/time-rules';
 import type { IanaZone, UtcMs } from '../../domain/types';
 import { createTimeField } from '../components/time-field';
 import type { TimeChoice } from '../view/time-vm';
@@ -11,14 +11,16 @@ import { checkSleepEnd } from '../view/sleep-vm';
 import { normalizeComment } from '../../domain/text';
 import type { Issue } from '../../domain/validate';
 import type { EntryPatch, WriteResult } from '../../repo/entries';
-import { ValidationError } from '../../repo/errors';
+import { ConflictError, ValidationError } from '../../repo/errors';
 import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
+import { createFeedSidesEditor } from '../components/feed-sides-editor';
+import { holdPress } from '../components/hold-press';
 import { createFormFrame } from '../components/form-frame';
 import { createRatingField } from '../components/rating';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
-import { formatElapsed, h } from '../dom';
+import { h } from '../dom';
 import { returnRoute } from '../return-route';
 import { offerUndo } from '../undo';
 import { checkBottle, parseAmount, stepAmount, volumeInput } from '../view/bottle-vm';
@@ -29,7 +31,6 @@ import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
 import { parseSettle, stepSettle, toRating } from '../view/sleep-vm';
 import type { Rating, SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
-import { sideText } from '../view/timer-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
 
 const DELETE_FAILED = "Couldn't delete this entry. Try again.";
@@ -58,8 +59,17 @@ interface Part {
   endEl?: HTMLElement;
   endChanged?(): UtcMs | undefined;
   checkEnd?(start: UtcMs): Issue[];
-  /** True (error shown, box focused) while the End box holds unreadable text. */
+  /** True (error shown, box focused) while the End box holds unreadable text, or a side box was not applied. */
   blocked?(): boolean;
+  /** A breast feed (#57): the Start or another field changed. */
+  timeChanged?(start: TimeChoice): void;
+  /**
+   * A breast feed: the start, end or details patch, instead of the fields above. Its save and delete are refused when
+   * the entry changed since the screen opened.
+   */
+  times?(): EntryPatch;
+  /** Presses on any button leave a focused box inside the click, so a message coming or going loses no tap (#126). */
+  holdPresses?: boolean;
   dispose?(): void;
 }
 
@@ -141,30 +151,58 @@ function bottlePart(e: FeedEntry & { details: { method: 'bottle' } }): Part {
 }
 
 function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppContext, homeZone: IanaZone): Part {
-  // A stopped feed's Start and End trim its outer segments (ADR 0042); the sides stay read only.
-  const segs = e.details.segments;
-  const { endChanged, parts: endParts } = endControl(e, ctx, homeZone, { firstEnd: segs[0]?.end ?? null, lastStart: segs[segs.length - 1]?.start ?? e.start });
-  const used = (['left', 'right'] as const).filter((s) => e.details.segments.some((x) => x.side === s));
-  const text = used.map((s) => `${sideText(s)} ${formatElapsed(sideMs(e, s, e.end ?? e.start))}`).join(' · ');
+  // Start and End trim the outer sides (ADR 0042); "Edit sides" moves, adds and removes the switches (ADR 0054).
+  const stored = e.details.segments;
+  const end = endControl(e, ctx, homeZone, (c) => editor.setEnd(c));
+  const editor = createFeedSidesEditor({ stored, homeZone, ctx, endMoved: end.show });
+  let working = stored; // the list checked at the Save tap, which is the one saved
   return {
-    ...endParts,
+    ...end.parts,
     title: 'Edit feed',
     updated: 'Feed updated',
     deleted: 'Breast feed deleted',
     showTime: e.end !== null,
     timeLabel: 'Start',
-    els: [h('section', { class: 'card segments' }, h('div', {}, h('p', {}, text)))],
-    isDirty: () => endChanged() !== undefined,
+    els: [editor.el],
+    holdPresses: true,
+    endChanged: undefined, // sent by times()
+    timeChanged: (c) => editor.setStart(c),
+    isDirty: () => editor.pending() || sidesPatch(stored, editor.sides()) !== null,
     check: () => [],
+    checkEnd() {
+      working = editor.sides();
+      const start = working[0]!.start;
+      const last = working[working.length - 1]!.end!;
+      let issues: Issue[] = [];
+      if (sidesPatch(stored, working) !== null) {
+        // "End before Start" first; the screen refuses any end after now (the repository allows 5 minutes).
+        if ((start !== e.start || last !== e.end) && last <= start) issues = [{ field: 'end', code: 'before-start' }];
+        else if (last !== e.end && last > ctx.now()) issues = [{ field: 'end', code: 'future' }];
+        else issues = checkSides(working, stored, ctx.now());
+      }
+      const bad = issues.find((i) => i.field === 'end');
+      end.showError(bad ? issueText(bad) : '');
+      return issues;
+    },
+    times: () => sidesPatch(stored, working) ?? {},
+    blocked: () => (end.parts.blocked?.() ?? false) || editor.focusPending(),
     details: () => undefined,
     show: () => {},
+    dispose() {
+      end.parts.dispose?.();
+      editor.dispose();
+    },
   };
 }
 
 /** The End control of a stopped entry (sleep F-07.19, breast feed ADR 0042): its parts for the Part, in the entry's own zone. */
-function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZone, sides?: { firstEnd: UtcMs | null; lastStart: UtcMs }) {
+function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZone, onChange?: (c: TimeChoice) => void) {
   let endChoice: TimeChoice | undefined = e.end === null ? undefined : { mode: 'at', at: e.end, via: 'picker' };
-  const endField = e.end === null ? undefined : createTimeField(ctx, { label: 'End', zone: e.endZone ?? e.startZone, homeZone, initial: endChoice as TimeChoice, onChange: (c) => (endChoice = c) });
+  const changedTo = (c: TimeChoice) => {
+    endChoice = c;
+    onChange?.(c);
+  };
+  const endField = e.end === null ? undefined : createTimeField(ctx, { label: 'End', zone: e.endZone ?? e.startZone, homeZone, initial: endChoice as TimeChoice, onChange: changedTo });
   const endChanged = (): UtcMs | undefined => {
     const at = endChoice ? (resolveTime(endChoice) ?? ctx.now()) : undefined; // the Now chip is the save moment
     return at !== undefined && at !== e.end ? at : undefined;
@@ -177,16 +215,22 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
         checkEnd(start: UtcMs): Issue[] {
           const at = endChanged();
           const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];
-          // A breast feed's outer times must stay inside its first and last sides (ADR 0042).
-          if (sides && issues.length === 0 && at !== undefined && at <= sides.lastStart) issues.push({ field: 'end', code: 'after-last-switch' });
           endField.showError(issues[0] ? issueText(issues[0]) : '');
-          if (sides && sides.firstEnd !== null && start !== e.start && start >= sides.firstEnd) issues.push({ field: 'start', code: 'after-first-switch' });
           return issues;
         },
         dispose: endField.dispose,
       }
     : {};
-  return { endChanged, parts };
+  return {
+    endChanged,
+    parts,
+    showError: (message: string) => endField?.showError(message),
+    /** Shows an end the sides gave, without reporting it as typed. */
+    show(at: UtcMs, zone: IanaZone) {
+      endChoice = { mode: 'at', at, via: 'picker' };
+      endField?.show(endChoice, zone);
+    },
+  };
 }
 
 function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
@@ -284,7 +328,9 @@ export const logEdit: Screen = (root, ctx, route) => {
   };
 
   void (async () => {
-    const e: Entry | undefined = id ? await ctx.entries.get(id) : undefined;
+    // A feed is read with its localSeq: a save of a breast feed is refused if it changed since (ADR 0038, 0054).
+    const read = id && route.name === 'log' && route.kind === 'feed' ? await ctx.entries.getForEdit('feed', id) : undefined;
+    const e: Entry | undefined = read?.entry ?? (id ? await ctx.entries.get(id) : undefined);
     if (disposed) return;
     if (!e) return missing('deleted');
     // One guard before any field is built (design 6.5, #35): another kind, or a record the form cannot render.
@@ -293,6 +339,7 @@ export const logEdit: Screen = (root, ctx, route) => {
     if (block === 'unreadable') return missing('load-error');
     const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
+    if (e.kind === 'feed' && e.details.method === 'breast' && !read) return missing('load-error'); // no localSeq to check
     const part = partFor(e, ctx, homeZone);
 
     const initial: FormState = {
@@ -300,7 +347,7 @@ export const logEdit: Screen = (root, ctx, route) => {
       location: { choice: choiceFromRef(e.location), makeDefault: false },
       comment: e.comment,
     };
-    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial, showTime: part.showTime, ...(part.timeLabel ? { timeLabel: part.timeLabel } : {}), ...(part.optional ? { optionalBefore: part.optional } : {}) });
+    const fields = createEntryFields(ctx, { defaultLocation: fallback, zone: e.startZone, homeZone, initial, onChange: () => part.timeChanged?.(fields.state().time), showTime: part.showTime, ...(part.timeLabel ? { timeLabel: part.timeLabel } : {}), ...(part.optional ? { optionalBefore: part.optional } : {}) });
     const frame = createFormFrame(ctx, { title: part.title, isDirty: () => fields.isDirty() || part.isDirty() });
 
     const saveBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
@@ -308,13 +355,13 @@ export const logEdit: Screen = (root, ctx, route) => {
       running: false,
       onDelete: async () => {
         try {
-          const r = await ctx.entries.softDelete(e.id);
+          const r = await ctx.entries.softDelete(e.id, part.times ? read!.localSeq : undefined);
           frame.release(); // gone: nothing left to discard
           offerUndo(ctx, r, { parts: [part.deleted] });
           ctx.nav.finish(returnRoute(ctx));
           return true;
-        } catch {
-          frame.showError(DELETE_FAILED);
+        } catch (err) {
+          frame.showError(err instanceof ConflictError && err.reason === 'entry-changed' ? err.message : DELETE_FAILED);
           return false;
         }
       },
@@ -322,6 +369,7 @@ export const logEdit: Screen = (root, ctx, route) => {
     const actions = h('div', { class: 'actions' }, saveBtn);
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(part.endEl ? [part.endEl] : []), ...part.els, actions, remove.el, fields.optionalEl);
     root.append(frame.el);
+    if (part.holdPresses) holdPress(frame.body);
     frame.errorAbove(actions);
 
     const showRest = (issues: Issue[]) => {
@@ -350,10 +398,10 @@ export const logEdit: Screen = (root, ctx, route) => {
             return;
           }
           fields.showIssues([]);
-          const patch: EntryPatch = {};
+          const patch: EntryPatch = { ...part.times?.() };
           const details = part.details();
           if (details) patch.details = details;
-          if (part.showTime && JSON.stringify(state.time) !== JSON.stringify(initial.time)) patch.start = resolveTime(state.time) ?? ctx.now();
+          if (!part.times && part.showTime && JSON.stringify(state.time) !== JSON.stringify(initial.time)) patch.start = resolveTime(state.time) ?? ctx.now();
           const newEnd = part.endChanged?.();
           if (newEnd !== undefined) {
             patch.end = newEnd;
@@ -368,7 +416,8 @@ export const logEdit: Screen = (root, ctx, route) => {
           const sleepPatch = part.sleepPatch?.();
           let result: WriteResult | undefined;
           if (sleepPatch) result = await ctx.entries.updateSleepDetails(e.id, sleepPatch);
-          if (Object.keys(patch).length > 0) result = await ctx.entries.update(e.id, patch, result ? { joinUndo: result.undo } : undefined);
+          const guard = part.times ? { ifLocalSeq: read!.localSeq } : result ? { joinUndo: result.undo } : undefined;
+          if (Object.keys(patch).length > 0) result = await ctx.entries.update(e.id, patch, guard);
           saved = true;
           frame.release();
           try {
@@ -383,6 +432,7 @@ export const logEdit: Screen = (root, ctx, route) => {
           ctx.nav.finish(returnRoute(ctx));
         } catch (err) {
           if (err instanceof ValidationError) showRest(err.issues);
+          else if (err instanceof ConflictError && err.reason === 'entry-changed') frame.showError(err.message);
           else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {

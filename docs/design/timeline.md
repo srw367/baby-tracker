@@ -26,7 +26,7 @@
 | 7 | F-09: every row shows the parent; no name set → "This phone" (own deviceId) or "Other phone"; Settings gets one field "This phone's name" | F-09 |
 | 8 | Day label uses the home zone's generic name ("ET"); a clock face that occurs twice on a fall-back day gets its abbreviation (EDT/EST) | D-11, D-10 |
 | 9 | Filter chips: All, Feeds (feeds **and solids**, solids.md §7.2), Sleep, Diapers, Other. Other is hidden while no Phase 1 kind maps to it (Q1) | F-11, F-18 |
-| 10 | Breast-segment editing is not in #11 (Q2); a stopped breast feed stays segments-read-only, with Delete | F-07 |
+| 10 | Breast-segment editing is not in #11 (Q2); it came with #57 (ADR 0054, `outings-and-growth.md` §8) | F-07 |
 
 ## 2. Module and file plan
 
@@ -520,7 +520,8 @@ budget needs 12).
 - **Q2.** Editing breast-feed segments (entry-logging-ui §11 lists it for #11)
   is left out to keep #11 small; a stopped breast feed can be deleted and
   re-logged as a Past feed. Separate issue? This is a scope reading of F-07, not
-  a requirement change.
+  a requirement change. Done in #57: the sides of a stopped feed are edited on
+  its edit screen (`outings-and-growth.md` §8).
 - **Q3.** Delete: finished entries at once with Undo, running timers with a
   confirm. Does the PO want a confirm on all deletes? It is one switch
   (`CONFIRM_DELETE`), so the PM can change it without redesign.

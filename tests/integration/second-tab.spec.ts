@@ -111,7 +111,7 @@ test.describe('booting while the other tab holds the database', () => {
     await expect(screen).toBeVisible({ timeout: 10_000 });
     await expect(screen).toContainText('The app is taking too long to open');
     await expect(screen).toContainText(
-      'It may also be open in a browser tab. If so, open that tab, let any saving finish, close it, then tap Try again. If not, close the app fully and open it again. Entries already saved are safe.',
+      'It may also be open in a browser tab. If so, open that tab, let any saving finish, close it, then tap Try again. If not, close the app fully and open it again. Your entries are stored inside this app, so don\'t delete it or clear website data.',
     );
     await expect(screen).toContainText('db-timeout (check)');
     expect((await retryButton(page).boundingBox())!.height).toBeGreaterThanOrEqual(60);
@@ -130,7 +130,7 @@ test.describe('booting while the other tab holds the database', () => {
     const screen = errorScreen(page);
     await expect(screen).toBeVisible({ timeout: 10_000 });
     await expect(screen).toContainText('The app is open in another tab');
-    await expect(screen).toContainText('Open the app in that tab or window and let any saving finish. Then close it, come back and tap Try again. Entries already saved are safe.');
+    await expect(screen).toContainText('Open the app in that tab or window and let any saving finish. Then close it, come back and tap Try again. Your entries are stored inside this app, so don\'t delete it or clear website data.');
     await expect(screen).toContainText('db-blocked (blocked)');
 
     await holder.close();

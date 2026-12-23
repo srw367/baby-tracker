@@ -17,6 +17,8 @@ export interface TimeField {
    */
   focusInvalid(keepPlace?: boolean): boolean;
   showError(message: string): void;
+  /** Sets the shown time and the zone it is read in, without calling onChange. */
+  show(c: TimeChoice, zone: IanaZone): void;
   /** The last chosen time was not stored (#128): the same time typed again is a change. */
   notSaved(): void;
   dispose(): void;
@@ -34,6 +36,7 @@ export function createTimeField(
   o: { label: string; zone: IanaZone; homeZone: IanaZone; initial: TimeChoice; onChange(c: TimeChoice): void },
 ): TimeField {
   let choice = o.initial;
+  let zone = o.zone;
   let ampm: 'AM' | 'PM' | null = null;
   let invalid = false;
   let otherOpen = false;
@@ -61,8 +64,8 @@ export function createTimeField(
   error.hidden = true;
 
   const instant = (now: UtcMs): UtcMs => (choice.mode === 'now' ? now : choice.at);
-  const dayOfChoice = (): LocalDay => localDay(instant(ctx.now()), o.zone);
-  const todayNow = (): LocalDay => localDay(ctx.now(), o.zone);
+  const dayOfChoice = (): LocalDay => localDay(instant(ctx.now()), zone);
+  const todayNow = (): LocalDay => localDay(ctx.now(), zone);
   const syncDate = () => {
     date.max = isoDay(todayNow());
     date.value = isoDay(dayOfChoice());
@@ -83,17 +86,17 @@ export function createTimeField(
   };
   const paint = (now: UtcMs) => {
     const selNow = choice.mode === 'now';
-    setText(nowChip, selNow ? timeLabel(choice, now, o.zone, o.homeZone) : 'Now');
+    setText(nowChip, selNow ? timeLabel(choice, now, zone, o.homeZone) : 'Now');
     nowChip.setAttribute('aria-pressed', String(selNow));
     for (const { m, b } of offsetChips) {
       const sel = choice.mode === 'at' && choice.via === 'offset' && choice.offsetMin === m;
-      setText(b, sel ? timeLabel(choice, now, o.zone, o.homeZone) : `−${offsetText(m)}`);
+      setText(b, sel ? timeLabel(choice, now, zone, o.homeZone) : `−${offsetText(m)}`);
       b.setAttribute('aria-pressed', String(sel));
     }
     const dayed = choice.mode === 'at' && (choice.via === 'typed' || choice.via === 'picker');
     const d = dayOfChoice();
-    const isToday = dayed && sameDay(d, localDay(now, o.zone));
-    const isYesterday = dayed && sameDay(d, previousDay(localDay(now, o.zone)));
+    const isToday = dayed && sameDay(d, localDay(now, zone));
+    const isYesterday = dayed && sameDay(d, previousDay(localDay(now, zone)));
     const isOther = otherOpen || (dayed && !isToday && !isYesterday);
     todayChip.setAttribute('aria-pressed', String(isToday && !otherOpen));
     yesterdayChip.setAttribute('aria-pressed', String(isYesterday && !otherOpen));
@@ -104,7 +107,7 @@ export function createTimeField(
     const showResolved = choice.mode === 'at' && (choice.via === 'typed' || choice.via === 'picker') && !invalid;
     resolved.hidden = !(showResolved || previewLabel !== '');
     if (previewLabel !== '') setText(resolved, previewLabel);
-    else if (showResolved && choice.mode === 'at') setText(resolved, timeLabel({ ...choice, via: 'typed' }, now, o.zone, o.homeZone));
+    else if (showResolved && choice.mode === 'at') setText(resolved, timeLabel({ ...choice, via: 'typed' }, now, zone, o.homeZone));
   };
   // The field's current day (ADR 0043 amendment 1): set by the day chips, the date and by Now / offset chips (the day of that instant).
   let dayState: LocalDay = dayOfChoice();
@@ -126,13 +129,16 @@ export function createTimeField(
     previewLabel = '';
     showErr();
   };
-  const set = (c: TimeChoice) => {
+  const place = (c: TimeChoice) => {
     clearTyped();
     unsaved = false;
     choice = c;
     dayState = dayOfChoice();
     syncDate();
     paint(ctx.now());
+  };
+  const set = (c: TimeChoice) => {
+    place(c);
     o.onChange(c);
   };
   nowChip.addEventListener('click', () => set({ mode: 'now' }));
@@ -144,10 +150,10 @@ export function createTimeField(
     let parsed = parseTyped(typed.value);
     if (!parsed) {
       if (typed.value.trim() !== '') return null;
-      const p = toLocalParts(instant(now), o.zone);
+      const p = toLocalParts(instant(now), zone);
       parsed = ampm === null ? { hour: p.hour, minute: p.minute, h24: true } : { hour: p.hour % 12 || 12, minute: p.minute, h24: false };
     }
-    return resolveTyped(dayState, parsed, ampm, now, o.zone);
+    return resolveTyped(dayState, parsed, ampm, now, zone);
   };
   // Commits the typed state as the choice (change / Enter / a chip tap). An unreadable or empty box keeps the previous choice.
   const commit = (needText = false) => {
@@ -207,7 +213,7 @@ export function createTimeField(
     invalid = false;
     showErr();
     const at = typed.value.trim() === '' ? null : resolveState();
-    previewLabel = at === null ? '' : timeLabel({ mode: 'at', at, via: 'typed' }, ctx.now(), o.zone, o.homeZone);
+    previewLabel = at === null ? '' : timeLabel({ mode: 'at', at, via: 'typed' }, ctx.now(), zone, o.homeZone);
     paint(ctx.now());
   });
   typed.addEventListener('change', () => commit(true));
@@ -245,6 +251,11 @@ export function createTimeField(
     showError(message) {
       plainError = message;
       showErr();
+    },
+    show(c, z) {
+      zone = z;
+      plainError = '';
+      place(c);
     },
     notSaved() {
       unsaved = true;

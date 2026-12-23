@@ -134,7 +134,8 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
 
     async setUnits(units) {
       if (units !== 'us' && units !== 'metric') fail('units', 'bad-value');
-      await db.deviceMeta.put({ key: 'units', value: units });
+      // A transaction, so db.writes counts it and a reload waits for it (design 7.4.2).
+      await db.transaction('rw', db.deviceMeta, () => db.deviceMeta.put({ key: 'units', value: units }));
     },
 
     async getTempLocation() {

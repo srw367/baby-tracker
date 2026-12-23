@@ -18,7 +18,7 @@ import { checkTimerStart } from '../view/feed-vm';
 import { issueText } from '../view/issue-text';
 import { resolveTime } from '../view/time-vm';
 import { isUsableTimer, sideText } from '../view/timer-vm';
-import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+import { applyMakeDefault, LOAD_FAILED, SAVE_FAILED } from './log-diaper';
 
 export const runningFeed = (list: Entry[]): FeedEntry | undefined =>
   list.find((e): e is FeedEntry => isUsableTimer(e) && e.kind === 'feed' && e.details.method === 'breast');
@@ -296,7 +296,7 @@ export const logFeed: Screen = (root, ctx) => {
     };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
-    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, LOAD_FAILED));
   });
   return () => {
     disposed = true;

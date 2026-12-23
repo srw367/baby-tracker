@@ -14,6 +14,8 @@ import { issueText } from '../view/issue-text';
 export const DIAPER_LABEL: Record<DiaperType, string> = { wet: 'Wet', dirty: 'Dirty', both: 'Both' };
 export const DIAPER_TOAST: Record<DiaperType, string> = { wet: 'Wet', dirty: 'Dirty', both: 'Wet and dirty' };
 export const SAVE_FAILED = "Couldn't save. Your entry is still here; try again.";
+/** A form whose first read failed: there is nothing on it to keep or to try again. */
+export const LOAD_FAILED = "This form couldn't be loaded. Nothing was entered or saved.";
 
 /** Step 4 of design 3.7: the temporary default is set after the entry is written. Home is stored as null. */
 export async function applyMakeDefault(ctx: Pick<AppContext, 'settings'>, state: FormState, loc: LocationRef): Promise<void> {
@@ -89,7 +91,7 @@ export const logDiaper: Screen = (root, ctx) => {
     };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
-    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, LOAD_FAILED));
   });
   return () => {
     disposed = true;
