@@ -38,7 +38,7 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-07 | Edit and delete any entry | Must |
 | F-08 | Comment field (optional free text) on every entry | Must |
 | F-09 | Show which parent logged each entry | Should |
-| F-10 | Also log pumping (amount, side), medicine (name, dose), temperature (°F), weight (lb) and height (in) | Must |
+| F-10 | Also log pumping (amount, side), medicine (name, dose), temperature (°F), weight (lb) and height (in). New or changed temperatures must be 86.0–113.0 °F or 30.0–45.0 °C; stored and imported readings are not limited (changed by PO 2026-12-23) | Must |
 | F-11 | Timeline view of today and any past day | Must |
 | F-12 | User-defined custom event types | Could |
 | F-13 | US units by default (oz, lb, °F), with a metric setting | Should |
@@ -49,7 +49,7 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-18 | Solid food entries record: food name; how much he liked it (1–5); reaction (None, S, M, L; default None); amount eaten as volume (oz) or a 1–5 scale, whichever is entered; optional augmentation it was mixed with (Nothing, Formula, Breast milk, Other) | Must |
 | F-19 | Set a temporary default location (e.g. Grandma's house) that applies to all new entries until it is cleared, then reverts to Home; shows as a banner on the home screen and syncs to both phones | Must |
 | F-20 | Temperature entries record an optional method: rectal, forehead, ear or armpit | Should |
-| F-21 | Medicine entries pick from a medicine list preset with Tylenol and Motrin, with others addable; each entry records the dose given (mL or mg), pre-filled with the last dose of that medicine, and can link to a temperature reading. The app never suggests a dose | Must |
+| F-21 | Medicine entries pick from a medicine list preset with Tylenol and Motrin, with others addable; each entry records the dose given (mL or mg), pre-filled with the last dose of that medicine (the plain Tylenol and Motrin presets name no strength, so their dose stays empty until typed), and can link to a temperature reading. The app never suggests a dose (changed by PO 2026-12-23) | Must |
 | F-22 | A catch-up screen logs several past entries for one day in one go. Each row is one entry, or one side of a breast feed; side rows close together are saved as one feed. A row holds its kind, its details, and a time (or a start and end for sleep and breast feeds). All rows are checked before anything is saved, are saved together, and one Undo removes them all | Should |
 
 ## Statistics
@@ -119,7 +119,7 @@ Data never leaves our devices and home server, and only our two phones can reach
 | N-01 | Quick-log buttons at least 60 px tall, reachable one-handed | Must |
 | N-02 | Dark mode with low brightness; follows phone setting | Must |
 | N-03 | Logging an event takes no more than 2 taps from app open | Must |
-| N-04 | App opens to a usable screen in under 2 s, offline included | Must |
+| N-04 | App opens to a usable screen in under 2 s, offline included. Exception: the first open after a rare storage update may take a few minutes and shows an "Updating your data" screen (changed by PO 2026-12-23) | Must |
 | N-05 | Server runs comfortably on the Raspberry Pi 4 (target < 100 MB RAM) | Must |
 | N-06 | Server restarts automatically after power loss (systemd service) | Must |
 | N-07 | Data model versioned with migrations so updates never lose data | Must |
