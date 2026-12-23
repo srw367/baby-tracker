@@ -13,6 +13,7 @@ import { BootTimeoutError, classifyBootError, withWatchdog } from './boot-error'
 import type { BootErrorKind } from './boot-error';
 import { createFormGuard } from './form-guard';
 import { watch } from './live';
+import { createReloadRule } from './reload-rule';
 import { parseRoute } from './router';
 import { renderError } from './screens/error';
 import { createTicker } from './ticker';
@@ -53,11 +54,15 @@ export async function boot(env: BootEnv): Promise<void> {
   let done = false;
   let app: ReturnType<typeof createApp> | undefined;
   let running = false; // the app is on screen and ready
-  // Design data-model-and-storage.md 7.4.2: once a reopen has failed nothing can be saved, and only a tap reloads.
-  let reopenFailed = false;
-  const autoReload = () => {
-    if (!reopenFailed) env.reload();
-  };
+  const forms = createFormGuard();
+  // Design data-model-and-storage.md 7.4.2 and 7.4.8: once nothing can be saved, a screen with something to keep reloads
+  // only on a tap.
+  const rule = createReloadRule({
+    reload: () => env.reload(),
+    app: () => (running ? app : undefined),
+    forms,
+    onKept: () => void update?.check(),
+  });
 
   const fail = (e: unknown) => {
     if (done) return;
@@ -67,7 +72,7 @@ export async function boot(env: BootEnv): Promise<void> {
     if (kind === 'db-too-new') void update?.check();
   };
   const onReopenFailed = (error: unknown) => {
-    reopenFailed = true;
+    rule.reopenFailed();
     if (!running) return fail(error); // still starting: the error screen for this kind
     app?.showStopped();
     void update?.check();
@@ -81,7 +86,6 @@ export async function boot(env: BootEnv): Promise<void> {
     if (!env.hasIndexedDb()) throw named('MissingAPIError', 'indexedDB is missing');
     if (!env.hasRandomUuid()) throw named('NoCryptoUuidError', 'crypto.randomUUID is missing');
 
-    const forms = createFormGuard();
     // The update client is created before the database opens, so it reaches the pending-write counter through this.
     let db: AppDb | undefined;
     const writes = {
@@ -91,7 +95,7 @@ export async function boot(env: BootEnv): Promise<void> {
     update = createUpdateClient({
       container: env.container,
       session: env.session,
-      reload: autoReload,
+      reload: rule.autoReload,
       now: env.now,
       forms,
       writes,
@@ -100,7 +104,7 @@ export async function boot(env: BootEnv): Promise<void> {
     await update.applyAtBoot();
 
     let step: OpenStep = 'open';
-    const opening = openDb({ awaitPersistence: false, onStep: (s) => (step = s), onReopenFailed, reload: autoReload });
+    const opening = openDb({ awaitPersistence: false, onStep: (s) => (step = s), onReopenFailed, reload: rule.closedForUpgrade });
     db = await withWatchdog(opening, 4000, () => step);
     // The device id is stored by openDb's seeding; the dependency here is never used for writes.
     const deviceId = await createSettingsRepository(db, defaultDeps('00000000-0000-4000-8000-000000000000')).getDeviceId();
@@ -110,7 +114,7 @@ export async function boot(env: BootEnv): Promise<void> {
     // A committed import empties the undo slot: an Undo must never write over imported data (N-09, D-05).
     const backup = createBackupRepository(db, deps, { onImported: () => entries.forgetUndo() });
 
-    app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, update, now: deps.now, zone: deps.zone }, db.writes, env.reload);
+    app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, stopped: rule.stopped, update, now: deps.now, zone: deps.zone }, db.writes, env.reload);
     await app.ready;
     if (done) return;
     root.dataset.state = 'ready';

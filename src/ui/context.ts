@@ -39,6 +39,8 @@ export interface AppContext {
   /** Decision 100: asks the put-down rating once more for a night sleep that was just stopped without one. */
   askRating(id: Uuid, joinUndo?: UndoToken): void;
   forms: FormGuard;
+  /** Nothing can be saved any more: the database is closed for good (design data-model-and-storage.md 7.4.8). */
+  stopped(): boolean;
   update: UpdateClient;
   now(): UtcMs;
   zone(): IanaZone;

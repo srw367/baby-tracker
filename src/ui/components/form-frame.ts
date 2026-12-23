@@ -1,7 +1,8 @@
 // Frame of every entry form: Back, title, discard confirm bar, a form-level error line, and the form guard
-// registration (design 4.4, 4.7). The nav bar is shown on log routes; Back and Cancel are also exits.
+// registrations (design 4.4, 4.7). The nav bar is shown on log routes; Back and Cancel are also exits.
 import type { AppContext } from '../context';
 import { h } from '../dom';
+import { createConfirmBar } from './confirm-bar';
 import { holdPress } from './hold-press';
 
 export interface FormFrame {
@@ -30,9 +31,11 @@ export interface FormFrame {
   release(): void;
 }
 
-export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { title: string; isDirty(): boolean; backLabel?: string; discardText?: string }): FormFrame {
-  const bar = h('div', { class: 'confirm-bar' });
-  bar.hidden = true;
+export function createFormFrame(
+  ctx: Pick<AppContext, 'forms' | 'nav' | 'stopped'>,
+  o: { title: string; isDirty(): boolean; unsaved?(): boolean; backLabel?: string; discardText?: string },
+): FormFrame {
+  const bar = createConfirmBar(o.discardText ?? 'Discard this entry?');
   const error = h('p', { class: 'field-error', role: 'alert' });
   error.hidden = true;
   const body = h('div', { class: 'form-body' });
@@ -70,26 +73,21 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
     anchor.scrollIntoView({ block: 'nearest' });
     error.scrollIntoView({ block: 'nearest' });
   };
-  let release: () => void = () => {};
-  const confirmLeave = (proceed: () => void) => {
-    bar.replaceChildren();
-    const discard = h('button', { type: 'button', class: 'btn' }, 'Discard');
-    const keep = h('button', { type: 'button', class: 'btn' }, 'Keep editing');
-    discard.addEventListener('click', () => {
-      release();
-      bar.replaceChildren();
-      bar.hidden = true;
-      proceed();
-    });
-    keep.addEventListener('click', () => {
-      bar.replaceChildren();
-      bar.hidden = true;
-    });
-    bar.append(h('p', {}, o.discardText ?? 'Discard this entry?'), h('div', { class: 'row-actions' }, discard, keep));
-    bar.hidden = false;
-    bar.scrollIntoView({ block: 'nearest' }); // a nav tap from far down the form: show the question
+  const offAsking = ctx.forms.register(
+    o.isDirty,
+    (proceed) =>
+      bar.ask(() => {
+        release();
+        proceed();
+      }),
+    o.unsaved,
+  );
+  // Once nothing can be saved, a refusal on screen keeps the screen too; nothing was typed, so nothing is asked (#153).
+  const offRefusal = ctx.forms.register(() => ctx.stopped() && !error.hidden);
+  const release = () => {
+    offAsking();
+    offRefusal();
   };
-  release = ctx.forms.register(o.isDirty, confirmLeave);
 
   const heading = h('h2', {}, o.title);
   const back = h('button', { type: 'button', class: 'btn btn-back' }, o.backLabel ?? '‹ Back');
@@ -100,7 +98,7 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
   });
 
   return {
-    el: h('div', { class: 'form-frame' }, h('div', { class: 'form-head' }, back, heading), bar, body, error),
+    el: h('div', { class: 'form-frame' }, h('div', { class: 'form-head' }, back, heading), bar.el, body, error),
     body,
     showError(message) {
       unfollow();
@@ -148,6 +146,6 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
     setTitle(title) {
       heading.textContent = title;
     },
-    release: () => release(),
+    release,
   };
 }

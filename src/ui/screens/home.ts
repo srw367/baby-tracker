@@ -121,7 +121,8 @@ export const home: Screen = (root, ctx) => {
     nowCells.sleep.set(sl?.state === 'running' ? sleepText(Math.max(0, now - sl.since)) : sinceText(sl));
     nowCells.feed.set(sinceText(vm.since.feed));
     nowCells.diaper.set(sinceText(vm.since.diaper));
-    const visible = (e: Entry | undefined): boolean => !!e && e.start <= now && e.start > now - CARE_WINDOW;
+    // Once nothing can be saved nothing is refreshed either, so no care tile keeps counting an age (design 7.4.8).
+    const visible = (e: Entry | undefined): boolean => !ctx.stopped() && !!e && e.start <= now && e.start > now - CARE_WINDOW;
     const medicine = visible(data.medicine) ? data.medicine : undefined;
     const temperature = visible(data.temperature) ? data.temperature : undefined;
     medicineTile.hidden = !medicine;

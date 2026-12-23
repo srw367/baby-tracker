@@ -1,11 +1,11 @@
-// The notice after a failed reopen (design data-model-and-storage.md 7.4.3): nothing more can be saved until the parent
-// taps Reload. Unlike a toast it stays, on every screen, at the top of what is visible.
+// The notice after a failed reopen, or an upgrade elsewhere that found something to keep (design
+// data-model-and-storage.md 7.4.3, 7.4.8): nothing more can be saved until the parent taps Reload. Unlike a toast it stays, on every screen, at the top of what is visible.
 import { KEEP_LINE } from '../boot-error';
 import { h } from '../dom';
 import { keepingPlaces } from './wait-to-read';
 
 export const STOPPED_TEXT =
-  "Nothing more can be saved until you reload, so trying again won't work. If you just entered or changed something, write it down, then tap Reload.";
+  "Nothing more can be saved until you reload, so trying again won't work. If you just entered or changed something, write it down, then tap Reload. What you see here may be out of date.";
 
 export function createStoppedNotice(onReload: () => void): { el: HTMLElement; shown(): boolean; show(): void; destroy(): void } {
   const btn = h('button', { type: 'button', class: 'btn btn-primary' }, 'Reload');

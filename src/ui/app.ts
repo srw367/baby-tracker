@@ -28,7 +28,10 @@ export function createApp(
   writes: PendingWrites,
   reload: () => void,
 ): { ready: Promise<void>; showStopped(): void; destroy(): void } {
-  const banner = createUpdateBanner(() => void ctx.update.apply());
+  const apply = () => void ctx.update.apply();
+  const banner = createUpdateBanner(() => {
+    if (ctx.forms.guardLeave(apply)) apply(); // typed input is asked about first (#153)
+  });
   const toast = createToast();
   const saveWait = createSaveWait(writes, toast);
   const stopped = createStoppedNotice(() => {
@@ -94,6 +97,12 @@ export function createApp(
     window.scrollTo(0, 0);
     syncBanner();
     syncTemp();
+    // Nothing can be read any more, so a screen would stay blank or say it couldn't be loaded (design 7.4.8).
+    if (ctx.stopped()) {
+      main.append(h('p', {}, 'Reload to see your entries.'));
+      unmount = () => {};
+      return;
+    }
     // A save that lands after its screen was left must not move the parent (#75).
     let left = false;
     const finish = (r: Route) => {
