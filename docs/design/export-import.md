@@ -9,7 +9,7 @@
   throws (§5.2), storage budget (§5.3), transaction error rules (§5.7), CSV
   without tombstones, `rev` or `schema_version` and with more neutralised
   characters (§3), fixture guard (§14), iOS wording (§7, §8).
-  Amended 2026-12-23 for #85 (ADR 0055 proposed): the JSON backup is shared
+  Amended 2026-12-23 for #85 (ADR 0055): the JSON backup is shared
   as `.txt` except on Apple devices; Android wording; Import accepts `.txt`
   (§4, §7, §7.1, §8, §13, §14.1).
 - Issue: #12. Requirements: D-09 (main), N-07, N-10. Also touches D-04,

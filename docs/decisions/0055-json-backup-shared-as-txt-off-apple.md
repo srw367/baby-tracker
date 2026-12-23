@@ -1,7 +1,7 @@
 # 0055. The JSON backup is shared as .txt except on Apple devices
 
 - Date: 2026-12-23
-- Status: proposed
+- Status: accepted
 - Requirements: D-09, D-07, P-01, P-09
 
 ## Context
