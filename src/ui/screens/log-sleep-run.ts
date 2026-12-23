@@ -389,6 +389,9 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       const unused = fields.pendingPlace() ? '. New place not added (Use was not tapped).' : '';
       busy = true;
       stopBtn.disabled = true;
+      // The end is the one on screen at this tap, and the box is locked until the stop is done or refused (#132).
+      const at = resolveTime(endChoice) ?? ctx.now();
+      ended.setDisabled(true);
       const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
@@ -398,8 +401,9 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
           const lost = writes.takeInputFailure();
           if (lost || results.some((r) => !r.ok)) return REFUSED;
           if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
-          const at = resolveTime(endChoice);
-          const issues = checkSleepEnd(at, entry.start, ctx.now());
+          // Read again: a start changed just before this tap may not have reached the screen yet (#132).
+          const { start } = (await ctx.entries.get(id)) ?? entry;
+          const issues = checkSleepEnd(at, start, ctx.now());
           if (issues.length > 0) {
             ended.showError(issueText(issues[0]!));
             return REFUSED;
@@ -418,6 +422,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         if (!o.ok || o.value === REFUSED) {
           busy = false;
           stopBtn.disabled = false;
+          ended.setDisabled(false);
           frame.repeatFieldError();
           return;
         }

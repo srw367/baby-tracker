@@ -20,6 +20,8 @@ export interface TimeField {
   /** The last chosen time was not stored (#128): the same time typed again is a change. */
   notSaved(): void;
   dispose(): void;
+  /** Locks every control of the field while the screen saves what it showed (#132). */
+  setDisabled(disabled: boolean): void;
 }
 
 const TYPED_ERROR = 'Type a time like 7:45';
@@ -246,6 +248,9 @@ export function createTimeField(
     },
     notSaved() {
       unsaved = true;
+    },
+    setDisabled(disabled) {
+      for (const c of el.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) c.disabled = disabled;
     },
     dispose: off,
   };

@@ -187,6 +187,26 @@ test.describe('Stop it and start new', () => {
       expect(await added(page)).toMatchObject({ running: 1, start: T - 15 * MIN, comment: 'after the conflict' });
     });
 
+    test(`F-04 ${c.name}: the old one is stopped but the new start fails: a second tap starts the new one`, async ({ page, context, baseURL }) => {
+      await conflict(page, context, baseURL);
+      // A new entry is added, not put: the stop goes through and only the new start fails.
+      await page.evaluate(() => {
+        const add = IDBObjectStore.prototype.add;
+        IDBObjectStore.prototype.add = function (this: IDBObjectStore, ...a: Parameters<IDBObjectStore['add']>) {
+          if (this.name !== 'entries') return add.apply(this, a);
+          IDBObjectStore.prototype.add = add;
+          throw new DOMException('injected write failure', 'DataError');
+        };
+      });
+      await btn(page, 'Stop it and start new').click();
+      await expect(line(page)).toHaveText(SAVE_FAILED);
+      expect(await entryOf(page, c.old)).toMatchObject({ running: 0, end: T });
+      await btn(page, 'Stop it and start new').click();
+      await expect.poll(async () => (await allEntries(page)).length).toBe(2);
+      expect(await added(page)).toMatchObject({ running: 1 });
+      expect(await entryOf(page, c.old)).toMatchObject({ running: 0, end: T, localSeq: 2 });
+    });
+
     test(`F-04 F-06 ${c.name}: a time made refusable after the conflict stops nothing and starts nothing`, async ({ page, context, baseURL }) => {
       await conflict(page, context, baseURL);
       await setTime(page, 'Time', '2027-01-15T23:30');

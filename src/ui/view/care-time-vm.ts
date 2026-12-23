@@ -2,9 +2,9 @@
 // Factual only: when it happened and how long ago. It never says anything about what comes next.
 import type { DayKey, Entry, IanaZone, UtcMs } from '../../domain/types';
 import { dayKeyOf } from '../../time/days';
-import { formatInZone } from '../../time/format';
+import { formatClock, formatInZone, needsLocalTime } from '../../time/format';
 import { sinceText } from './home-vm';
-import { clockLabel, dayTitle, localTimeText } from './timeline-vm';
+import { clockLabel, dayTitle, homeZoneLabel, localTimeText } from './timeline-vm';
 
 type Timed = Pick<Entry, 'start' | 'startZone' | 'end' | 'endZone' | 'running'>;
 
@@ -13,17 +13,22 @@ const DAY_MS = 86_400_000;
 const ageText = (since: UtcMs, now: UtcMs): string =>
   now - since >= 2 * DAY_MS ? `${Math.floor((now - since) / DAY_MS)} days ago` : sinceText({ state: 'ago', since, ms: now - since });
 
-/** The home-zone clock, then the local time where it was logged when that differs, as on the Timeline (D-11). */
-export function careRowTimeText(e: Timed, homeZone: IanaZone): string {
+/**
+ * The home-zone clock, then the local time where it was logged when that differs, as on the Timeline (D-11). With the
+ * phone in a zone at another offset, the home clock names its zone too, unless it does already (a fall-back time, #121).
+ */
+export function careRowTimeText(e: Timed, homeZone: IanaZone, phoneZone: IanaZone = homeZone): string {
   const local = localTimeText(e, { homeZone });
-  return local === null ? clockLabel(e.start, homeZone) : `${clockLabel(e.start, homeZone)} ${local}`;
+  let clock = clockLabel(e.start, homeZone);
+  if (needsLocalTime(e.start, phoneZone, homeZone) && clock === formatClock(e.start, homeZone)) clock += ` ${homeZoneLabel(homeZone, e.start)}`;
+  return local === null ? clock : `${clock} ${local}`;
 }
 
 /** The same with the home-zone date (the year when it is not the current one) and the age. */
-export function careAgedTimeText(e: Timed, homeZone: IanaZone, now: UtcMs): string {
+export function careAgedTimeText(e: Timed, homeZone: IanaZone, now: UtcMs, phoneZone: IanaZone = homeZone): string {
   const thisYear = dayKeyOf(e.start, homeZone).slice(0, 4) === dayKeyOf(now, homeZone).slice(0, 4);
   const date = formatInZone(e.start, homeZone, { month: 'short', day: 'numeric', ...(!thisYear && { year: 'numeric' as const }) }, 'en-US');
-  return `${date}, ${careRowTimeText(e, homeZone)} · ${ageText(e.start, now)}`;
+  return `${date}, ${careRowTimeText(e, homeZone, phoneZone)} · ${ageText(e.start, now)}`;
 }
 
 type Sourced = Timed & Pick<Entry, 'id' | 'createdAt'>;
@@ -41,21 +46,21 @@ export function isNewerCare(a: Sourced, b: Sourced): boolean {
  */
 export function careSourceLines(o: {
   what: string; noun: 'dose' | 'reading'; source: Sourced; newest: Sourced | undefined;
-  at: UtcMs; homeZone: IanaZone; now: UtcMs; detail?: string; name?: string;
+  at: UtcMs; homeZone: IanaZone; now: UtcMs; phoneZone?: IanaZone; detail?: string; name?: string;
 }): { source: string; newest: string } {
   const newer = o.newest && isNewerCare(o.newest, o.source) ? o.newest : undefined;
   const lead = !newer ? `Last recorded ${o.what}`
     : newer.start > o.at ? `Last recorded ${o.what} before this time`
       : [`Earlier recorded ${o.what}`, o.name].filter(Boolean).join(' · ');
   return {
-    source: [lead, careAgedTimeText(o.source, o.homeZone, o.now), o.detail].filter(Boolean).join(' · '),
-    newest: newer ? careNewestText(o.noun, o.name, newer, o.homeZone, o.now) : '',
+    source: [lead, careAgedTimeText(o.source, o.homeZone, o.now, o.phoneZone), o.detail].filter(Boolean).join(' · '),
+    newest: newer ? careNewestText(o.noun, o.name, newer, o.homeZone, o.now, o.phoneZone) : '',
   };
 }
 
 /** The newest recorded entry as a fact; a dose names its medicine. */
-export function careNewestText(noun: 'dose' | 'reading', name: string | undefined, e: Timed, homeZone: IanaZone, now: UtcMs): string {
-  return [`Newest recorded ${noun}`, name, careAgedTimeText(e, homeZone, now)].filter(Boolean).join(' · ');
+export function careNewestText(noun: 'dose' | 'reading', name: string | undefined, e: Timed, homeZone: IanaZone, now: UtcMs, phoneZone?: IanaZone): string {
+  return [`Newest recorded ${noun}`, name, careAgedTimeText(e, homeZone, now, phoneZone)].filter(Boolean).join(' · ');
 }
 
 /**

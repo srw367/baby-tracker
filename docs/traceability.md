@@ -2883,3 +2883,16 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.17 a failed write says so and shows the stored zone | passing (local WebKit) |
 | D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.18 a CSV prepared before a change is dropped; the next one uses the new zone for day_home | passing (local WebKit) |
 | D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.19 offline: the whole list is there and a choice is saved (P-01) | passing (local WebKit) |
+
+## #121 and #132 leftovers
+
+| Requirement | Phase | Test file | Test name | Status |
+|---|---|---|---|---|
+| F-21, N-01 | 1b | `tests/integration/refused-save.spec.ts` | F-21.38 {medicine, temperature}: after a refused save the Save button has not moved (viewport {664, 520} px high) | passing (local WebKit) |
+| N-01 | 1b | `tests/integration/refused-save.spec.ts` | N-01 medicine: the Dose given label is on its own line above its box | passing (local WebKit) |
+| D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.24, D-11.25, D-11.26 (home times labelled only when the phone is in another zone) | passing |
+| D-11 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | D-11.27 the source line, the picker row and the linked reading name the home zone | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: Started moved before the Ended time, then Stop at once, stops the first time | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: while Stop waits for a slow write the Ended box is locked, and the end is the time of the tap | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: after a refused Stop the Ended box can be typed in again | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: the old one is stopped but the new start fails: a second tap starts the new one | passing (local WebKit) |
