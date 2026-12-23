@@ -1,0 +1,87 @@
+# 0048. A data upgrade runs to the end behind its own screen; schemas only grow
+
+- Date: 2026-12-22
+- Status: proposed
+- Requirements: N-07, N-04, D-05, D-07, D-09, N-10, P-01
+- Issues: #112, #42. Design: `docs/design/data-model-and-storage.md` §7.4. Would
+  refine ADRs 0010, 0014, 0017 and 0047.
+
+## Context
+
+A new schema version rewrites every stored record in one transaction when the app
+first opens. In local WebKit, 5,000 records took 16.8 s. Boot gives up after 4 s,
+shows a timeout screen and offers "Try again", which reloads. The browser then rolls
+the upgrade back and it starts from zero. No entry is lost, but with a large history
+the app might never open. The speed on the phones is not known.
+
+The app can't tell that an upgrade is running unless another tab blocked it first.
+
+Separately (#42), the app checks for a newer database only after Dexie has opened it.
+If a newer version ever dropped a store or index, Dexie in an older build would first
+add it back to the newer database. Builds already on a phone can't be fixed
+afterwards.
+
+## Options
+
+Long upgrades:
+
+1. **A longer watchdog for everything.** One line. A database that never opens would
+   then leave a blank screen for a minute, and any fixed limit can still be too short.
+2. **Let a running upgrade finish.** The app reports when an upgrade starts, shows
+   "Updating your data" without a button, and stops timing it. Small, works for any
+   schema change, and keeps all-or-nothing. The parent waits, and an interrupted
+   upgrade starts again from the beginning.
+3. **Upgrade in batches, each saved separately.** Survives interruptions. The database
+   can then hold two versions at once, so every reader must cope or the app must stay
+   closed anyway, and progress has to be stored. All-or-nothing is lost.
+4. **Don't rewrite; convert old records as they are read.** Almost no wait. Versions 2
+   and 3 changed only the version stamp, so it would have suited both. But
+   validation, every write, export and the import merge assume that all records carry
+   the current version. A change that needs a new index value would still rewrite.
+5. **Copy into a new database, then switch.** The old copy stays as a backup, but this
+   doubles the storage for a while and adds a switch that can itself fail.
+
+Reading the version before opening:
+
+- **A. Keep only the check after opening.** Relies on nobody ever breaking the
+  "only add" rule.
+- **B. `indexedDB.databases()`.** No extra connection, but what it reports during
+  another tab's upgrade is less clear than for an open.
+- **C. A plain `indexedDB.open(name)` without a version.** Never upgrades or blocks.
+  Costs one short open on every boot.
+
+## Decision
+
+Proposed: option 2 with C, plus the rule that schemas only grow.
+
+- The stored version is read first; a newer database is refused before Dexie opens it.
+  The check after opening stays, for a tab that upgrades in between.
+- While an upgrade runs there is no timeout and no "Try again". The screen asks the
+  parent to keep the app open and the phone unlocked. The app asks the phone to keep
+  the screen on, where that is supported.
+- A timeout screen is no longer final: if the open finishes later, the app starts.
+- Full storage during an upgrade is named as such.
+- Stores, indexes and fields are only added, never removed or changed. A test compares
+  the frozen schemas.
+
+Option 1 only moves the limit. Options 3 and 5 give up simplicity or space to solve
+interruptions that a restart already handles safely. Option 4 is the best way to
+shorten the wait, but it touches many more places that handle data. It is put off, not
+ruled out: reconsider it if 15,700 records (two years) take more than 30 s on a phone,
+or if locking the phone keeps an upgrade from finishing.
+
+## Consequences
+
+- No schema change, dependency or network use now.
+- The version read must reach every phone at least one deploy before the next schema
+  version.
+- The first open after a schema change can take longer than N-04's 2 s. That needs the
+  PO's agreement.
+- Every boot does one more short open.
+- If an upgrade hangs for good, the only way out is closing the app, which the screen
+  says after 10 minutes. That is safe: it rolls back.
+- An unused index can't be dropped, so it keeps costing a little space (N-10).
+- Some #75 tests change, because the app now opens without a tap once the other tab
+  has gone.
+- How iOS treats an upgrade when the phone locks is not proven. It needs a real phone
+  before the next schema version ships (N-07.26).
