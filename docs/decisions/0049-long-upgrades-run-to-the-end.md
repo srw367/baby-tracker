@@ -67,8 +67,8 @@ a measurement.
 - The stored version is read first; a newer database is refused before Dexie opens it.
   A read that fails for another reason leaves the decision to Dexie. The check is
   repeated on every open, including the reopen Dexie does when the browser closes the
-  connection. A refused reopen reloads the app only when no form has typed input and no
-  save has just failed; otherwise the screen stays and says the entry was not saved.
+  connection. After a refused reopen the screen stays, with a notice and a Reload
+  button (amended 2026-12-23, see the end).
 - While an upgrade runs there is no timeout and no "Try again". The screen shows
   progress and asks the parent to keep the app open and the phone unlocked; advice to
   close the app appears only after 2 minutes without progress. The app asks the phone
@@ -110,3 +110,18 @@ or if locking the phone keeps an upgrade from finishing.
   has gone.
 - How iOS treats an upgrade when the phone locks is not proven. It needs a real phone
   before the next schema version ships (N-07.26).
+
+## Amendment, 2026-12-23
+
+Writing the tests for part 1 showed two gaps (§7.4.2):
+
+- **The check on every open was too late.** On a reopen, Dexie adds a missing store or
+  index to a newer database before the check runs. Dexie now gets a wrapped IndexedDB
+  factory that refuses any open at a newer schema version. Turning off Dexie's
+  automatic reopen and doing it ourselves was the alternative: more code on every read
+  and write.
+- **No automatic reload after a refused reopen.** The first version reloaded when no
+  form had typed input and no save had just failed. Stop reads before it writes, so a
+  lost Stop looked like nothing at stake. Counting more kinds of failure would be a
+  list to keep complete. The app now always keeps the screen and lets the parent
+  reload, at the cost of one tap when nothing was lost.

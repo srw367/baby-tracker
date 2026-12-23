@@ -1136,7 +1136,9 @@ exercise this step for real.
 
 ### 7.4 Safe upgrades on a large history (#112, #42) [N-07, N-04, D-05, D-07, N-10, P-01, ADR 0049 proposed]
 
-Status: proposed, not built. No schema change is part of this design.
+Status: proposed, not built. No schema change is part of this design. Revised
+2026-12-23 for part 1, after its tests were written: guarded factory, no automatic
+reload after a refused reopen, every write counted, newer-data text.
 
 #### 7.4.1 The problem, checked against the code
 
@@ -1160,7 +1162,7 @@ nothing else (rule 5).
 
 | State | Signal | Step reported |
 | --- | --- | --- |
-| Newer than the app | the stored version, read before Dexie opens and checked again on every Dexie open: `floor(v / 10) > SCHEMA_VERSION` | `open`, then `VersionError` |
+| Newer than the app | the stored version, read before Dexie opens and checked again on every Dexie open: `newer(v)` = `floor(v / 10) > SCHEMA_VERSION` | `open`, then `VersionError` |
 | Not needed | the stored version is current, or there is no database yet | `open`, `check` |
 | Needed, blocked by another tab | the browser's `blocked` event (as in #75) | `blocked` |
 | Running | `upgrade` has been reported, **and** neither has `check` nor has `openDb` settled | `upgrade`, then progress |
@@ -1179,6 +1181,7 @@ openDb:                                   // new options: onProgress(recordsDone
   v = await readNativeVersion(...).catch(() => 0)   // only a successful read can refuse;
   if newer(v): throw VersionError                   // any other failure falls through to Dexie,
                                                     // which retries UnknownError itself
+  db = new AppDb(name, { indexedDB: guardedFactory(real), ... })   // every open Dexie makes goes through it
   db.on('ready', checkVersion, true)                // true = runs on EVERY open, including
                                                     // Dexie's own reopen; replaces the check
                                                     // after db.open()
@@ -1187,6 +1190,12 @@ openDb:                                   // new options: onProgress(recordsDone
   await db.open()
   // a rejection after 'upgrade' that is not a VersionError: storage full anywhere in the error
   // chain → QuotaExceededError; anything else → UpgradeError (no longer 'unknown')
+
+guardedFactory(real):                     // real = opts.indexedDB ?? Dexie.dependencies.indexedDB;
+                                          // none → pass nothing, Dexie raises MissingAPIError as today
+  open(name, version?): if version is given and newer(version): throw VersionError
+                        else real.open(...)         // without a version, pass only the name
+  cmp, databases, deleteDatabase: bound to real; databases only if real has it
 
 // src/db/schema.ts: every version from 2 on declares .upgrade(tx => upgradeStep(tx, N))
 upgradeStep(tx, N):
@@ -1216,19 +1225,61 @@ Try again             → reloads, except while an upgrade is running (7.4.2)
 'db-upgrade-failed'   → also calls update.check(), as 'db-too-new' does, to fetch a fixed build;
                         the next start applies it
 
-// src/db/pending-writes.ts
-failed(): number                                      // rw transactions that have rejected
+// src/ui/boot.ts, onNewerData()                      // part 1
+app is ready  → app.showNewerData(); void update.check()   // see "Refused reopen" below
+still booting → fail(VersionError): the newer-data screen
 
-// src/ui/app.ts, on onNewerData()
-before = db.writes.failed(); await db.writes.whenIdle()   // the save that caused the reopen settles
-if !ctx.forms.anyDirty() and db.writes.failed() == before → reload
-else keep the screen and what is typed; show the toast that "was not saved" uses (7.4.3)
+// src/ui/app.ts: createApp also returns showNewerData()
+showNewerData()  → shows the newer-data notice (7.4.3). Never reloads by itself
+Reload button    → if forms.guardLeave(reload): reload()
 ```
 
-**Refused reopen.** The database stays closed, so nothing on that screen can be
-saved. Reloading would wipe typed input, so the app reloads only when there is none
-and no save has just failed. Closing and reopening the app then shows the
-newer-data screen.
+**No change to newer data, on any open** [N-07, D-05, D-07]. The `ready` check alone
+is too late. When the stored version is higher, the browser refuses Dexie's open;
+Dexie then opens without a version, and if a store or index it declares is missing, it
+opens again at the installed version + 1 (40 → 41) to add it. That is the only way
+Dexie can alter a newer database, and `guardedFactory` refuses exactly that open.
+Dexie then opens without a version once more, no longer patches, and the `ready`
+check refuses the database and closes it. A patch of the app's own version (30 → 31)
+still works.
+
+No window is left in which newer data can change, also when the version rises between
+the read and the open: the browser compares versions as part of each open, so an open
+at 30 or 31 fails on a database at 40, and an open at 41 never leaves the app. What
+remains is harmless: Dexie may hold a connection and a read-only look at the store
+definitions for a moment. No record is read, and a newer app's upgrade waits at most
+until that connection closes. The first read stays, because it refuses a newer
+database at boot with one short open and no transaction. Builds without the guard
+can't be fixed, so rule 1 of §7.4.5 stays.
+
+Passing our own factory switches off Dexie's Safari 14 start-up workaround. The app
+needs iOS 15.4, which doesn't have that bug.
+
+**Refused reopen** [N-07, F-04, D-07]. The database stays closed, so nothing can be
+saved from then on. **The app never reloads by itself here**; it keeps the screen and
+shows a notice that stays until the parent taps Reload. The app can't tell what the
+refused access was for: Stop reads the timer before it writes, so what fails is a
+read, just as when a screen is opened. Counting failed writes misses that, and a list
+of the actions that save would have to be right for ever. With this rule no save of any
+kind can be lost silently, and neither `failed()` nor a check for typed input is
+needed. The cost is one tap when nothing was at stake. Reload then shows the
+newer-data screen. Not covered: iOS ends the app in the background before the parent
+sees the notice.
+
+**Every write is a counted transaction** [D-07, F-13]. Other reloads (an app update, a
+newer version in another tab) wait for `db.writes`, which counts only
+`db.transaction('rw', …)`. Two writes bypass it: `setUnits` and `setLastExportAt`.
+Both move into `db.transaction('rw', db.deviceMeta, …)`. Rule: no repository writes
+to a table outside a `db.transaction('rw', …)`.
+
+**A version read that never answers** [N-04, N-07]. The 4 s boot watchdog is enough;
+the read gets no timer of its own. Going on to Dexie would not help, because its open
+waits for the same browser storage. The parent sees `db-timeout (open)`, whose text
+fits: another tab, or close the app fully. Try again only reloads, which drops the
+waiting request. The read has no version, so it can't start an upgrade, and it closes
+its connection even if it answers late. If it does answer behind the timeout screen,
+Dexie may start an upgrade there, and Try again rolls it back whole; PR 2 removes that
+case. A reopen makes no such read.
 
 **Where a record starts.** An old build may have written an older record into a
 newer database (before the check on every open). Such a record starts at its own
@@ -1257,8 +1308,8 @@ boot ─ read version ─┬ newer ───────────────
                                          │ "Updating your data", progress, no watchdog
                                          ├ commit ─ check (4 s again) ──> app
                                          └ abort ──> "could not update" / "out of storage"
-later: browser closes the connection ─ Dexie reopens ─ version check ─ newer ─┬ nothing to lose ─> reload
-                                                                             └ else ─> "not saved", form kept
+later: browser closes the connection ─ Dexie reopens ─ version check ─ newer ─> screen kept, notice ─ Reload tapped
+                                                                               ─> "older than your data"
 ```
 
 #### 7.4.3 What the parent sees
@@ -1273,8 +1324,19 @@ clear website data.*
 | Blocked | The app is open in another tab | as in `pwa-shell.md` §9.5 | Try again |
 | Failed | The app could not update your data | as today + keep line | Try again |
 | Storage full | The phone is out of storage | as today + keep line | Try again |
-| Newer data | This copy of the app is older than your data | as today + keep line | Try again |
-| Newer data found while the app is open, with typed input or a failed save | (toast) | Not saved: this copy of the app is older than your data. Note the entry, then close the app and open it again. | none |
+| Newer data | This copy of the app is older than your data | Reload to update. Your entries are safe. Nothing already saved is lost. To get the newer app, connect to the internet and tap Try again. If this screen comes back, wait a minute and tap Try again once more. + keep line | Try again |
+| Newer data found while the app is open | (notice) | This copy of the app is older than your data, so nothing new can be saved. If you just entered or changed something, write it down, then tap Reload. Entries saved before are safe. | Reload |
+
+The notice is a bar with `role="status"`, sticky at the top of the app and outside
+`main`, so a screen change doesn't remove it and it covers no control. It is not a
+toast: a toast hides after 6 s and the next one replaces it. Showing it twice changes
+nothing. Its button is at least 60 px high [N-01, N-02].
+
+**The newer-data screen offers no export** [D-09]. An older build doesn't know the
+newer fields and rules, so its file could leave data out or change its meaning, and
+importing that file later could spread the damage. The data itself is untouched, and
+the newer app exports it in full. The first Try again fetches the newer app when the
+phone is online; a later one starts it, hence the two steps in the text.
 
 A small history shows the updating screen only briefly. It has no button because a
 tap could only restart the work. The 2 minutes restart at every progress report
@@ -1368,10 +1430,12 @@ exists, the upgrade under test is version 2 to 3.
 | N-07.33 | V | A version read that fails with an error other than "newer" goes on to Dexie, and the database opens |
 | N-07.34 | P | **WebKit, for each new schema:** after the upgrade, every raw record carries `SCHEMA_VERSION` [D-07] |
 | N-07.35 | P | The count rises during a large upgrade. The advice is absent while it rises, past 10 minutes of page clock, and appears after 2 minutes without progress |
-| N-07.36 | V | The connection is closed by the browser's `close` event and the database is now newer: the reopen is refused, nothing is written, and `onNewerData` is called once [D-05, D-07] |
+| N-07.36 | V | The connection is closed by the browser's `close` event and the database is now newer: the reopen is refused, nothing is written, and `onNewerData` is called once. Also without the `places` store or the `dirty` index: version, stores and indexes stay as they were [D-05, D-07] |
 | N-07.37 | V | In a one-pass upgrade, a record older than the database gets every step from its own version; records with a missing, unusable or higher `schemaVersion` get the database's steps, don't abort it, and end at `SCHEMA_VERSION` [D-07] |
-| N-07.38 | P | As N-07.36 in the running app: a clean screen reloads once; a form with typed input, and a save that fails on the reopen, keep the screen and show "Not saved" [D-07] |
-| N-07.39 | V | The newer-data text carries the keep line and offers no deletion [D-07] |
+| N-07.38 | P | As N-07.36 in the running app: opening a screen, typed input, a save, Stop and a change of units each keep the screen and show the notice, which is still there after 10 s; no reload until Reload is tapped, then exactly one, to the newer-data screen [D-07, F-04, F-13] |
+| N-07.39 | V | The newer-data text carries the keep line, says how to get the newer app and offers no deletion [D-07] |
+| N-07.40 | V | `setUnits` and `setLastExportAt` count in `db.writes.pending()` until they settle, and `whenIdle()` waits for them [D-07, F-13] |
+| N-07.41 | V | The database becomes newer, without the `places` store, between the version read and Dexie's open: `VersionError`, and nothing in it has changed. A current database that lacks an index is still patched (30 → 31) and opens [D-05, D-07] |
 | N-04.14 | **M** | Existing: a cold open is still under 2 s with the extra version read |
 
 - Existing tests that change: the `upgrade` case of N-04.19; N-04.21 and N-04.22 (the
@@ -1387,7 +1451,7 @@ exists, the upgrade under test is version 2 to 3.
 
 | PR | When | Contents | Tests |
 | --- | --- | --- | --- |
-| 1 | Before Phase 2 | The version read; the check on every open, with the refused-reopen handling; the keep line on the newer-data screen (only older builds show it, so they must already have it) | N-07.14, .15, .33, .36, .38, .39; N-04.14 |
+| 1 | Before Phase 2 | The version read; the guarded factory and the check on every open; the newer-data notice; the two uncounted writes; the newer-data screen's text (only older builds show it, so they must already have it) | N-07.14, .15, .33, .36, .38 to .41; N-04.14 |
 | 2 | With or before the next schema version | Everything else in §7.4: updating screen, progress, watchdog, screens not final, failures, one pass | N-07.16 to .32 (manual .25, .26), .34, .35, .37; the changed existing tests |
 
 PR 1 reaches every phone at least one deploy before the next schema version (rule 7).
