@@ -2989,3 +2989,22 @@ Deploy order (#144) has no requirement ID; these tests are named by the issue. N
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 reads SHA-1 ids too | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 fails and publishes nothing when %s | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the current commit, skips an older one, fails with no origin | passing |
+
+## #156a Preparation for weight and height (F-10, N-07, D-09)
+
+No behaviour change. `decimal()` and `numberHint()` moved to `src/ui/view/number-text.ts`, and version 3 is frozen
+(`tests/fixtures/schema/v3.ts`, `tests/fixtures/exports/v3-sample.json`; outings-and-growth.md 2.1 condition 9).
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 accepts {plain digits, decimals, a leading point, a minus sign} | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 refuses {blank, signs, comma, stray point, spaces, text, exponent and other forms, non-ASCII digits} | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 very long input has no length limit and is read as Number() reads it | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 {typed text}: the comma, trailing point or general hint | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 version, tables, keys and indexes are those of the snapshot | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 every raw record and local-only field is as it was, the dose history flag included | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 the repository reads it: every entry, the running sleep, the confirmed dose, and an export equal to the sample | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 every entry kind, a linked medicine, a tombstone, a running timer, places and settings | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 every record passes validation with the current version stamp | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 the check accepts every record unchanged | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 on a new phone every record is stored as in the file | passing |
