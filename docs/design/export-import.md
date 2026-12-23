@@ -1308,7 +1308,7 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.42 | P | (added case) `canShare` false: the panel shows exactly "Local file sharing is unavailable on this device. Nothing was saved. (cannot-share-file-type)" and stays ready; `share` is not called |
 
 | P-09.S21 | P | (added case) The sentinel files picked as `.txt` with `text/plain`: same result, and no console message or page error holds the sentinel |
-| D-09.60 | P | An empty `.txt` shows "The file is empty."; a `.txt` over the size limit is refused before it is read; nothing is changed |
+| D-09.63 | P | An empty `.txt` shows "The file is empty."; a `.txt` over the size limit is refused before it is read; nothing is changed |
 | P-09.S24 | V | In `src/`, `userAgent` is read from `navigator` only in `src/ui/components/export-panel.ts` |
 
 ### Manual on the phones (M)
