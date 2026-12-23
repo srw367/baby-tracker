@@ -2999,58 +2999,60 @@ Tests written first. N-04.14 (cold open on the phones with the extra read) stays
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 with no database readNativeVersion returns 0 and leaves none behind | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 readNativeVersion reports %s as %s and changes nothing | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 no database yet: openDb reads first, then creates it at the current version and seeds it | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 the check itself creates nothing: with Dexie's own open failing, no database is left behind | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 the same version: the database opens, no upgrade or block, and every record is unchanged | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 an older (%s) database is read, then upgraded: every record kept, only schemaVersion changed | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 a newer database with %s: VersionError, and its version, stores, indexes and records are unchanged | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 another tab holds a write transaction on the newer database: refused at once, not after the hold, nothing changed | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 another tab's upgrade to a newer version is still waiting: openDb waits for it, then refuses, without opening at its own version | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 another tab holds an older database open: the read does not get in the way, blocked is still reported and nothing changes until it closes | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that %s goes on to Dexie: the database opens with every record as it was | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that %s on a newer database: the check on open still refuses it and nothing is written | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that never answers is caught by the boot watchdog as db-timeout (open), and nothing changes | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.41 a newer database %s: VersionError, and nothing in it has changed | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 with no database readNativeVersion returns 0 and leaves none behind | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 readNativeVersion reports %s as %s and changes nothing | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 no database yet: openDb reads first, then creates it at the current version and seeds it | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 the check itself creates nothing: with Dexie's own open failing, no database is left behind | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 the same version: the database opens, no upgrade or block, and every record is unchanged | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 an older (%s) database is read, then upgraded: every record kept, only schemaVersion changed | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 a newer database with %s: VersionError, and its version, stores, indexes and records are unchanged | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 another tab holds a write transaction on the newer database: refused at once, not after the hold, nothing changed | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 another tab's upgrade to a newer version is still waiting: openDb waits for it, then refuses, without opening at its own version | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 another tab holds an older database open: the read does not get in the way, blocked is still reported and nothing changes until it closes | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that %s goes on to Dexie: the database opens with every record as it was | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that %s on a newer database: the check on open still refuses it and nothing is written | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that never answers is caught by the boot watchdog as db-timeout (open), and nothing changes | passing |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.41 a newer database %s: VersionError, and nothing in it has changed | passing |
 | N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.41 control: a current database that lacks an index is still patched (30 to 31) and opens with its records | passing before the change (guard) |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.36 a read after the database became newer is refused: onReopenFailed once with a VersionError, nothing written, the newer app is not blocked | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.36 a save that causes the reopen: onReopenFailed is called before db.writes.whenIdle() resolves, and nothing is stored | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.36 reopening a newer database with %s leaves its version, stores, indexes and records unchanged | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.36 a read after the database became newer is refused: onReopenFailed once with a VersionError, nothing written, the newer app is not blocked | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.36 a save that causes the reopen: onReopenFailed is called before db.writes.whenIdle() resolves, and nothing is stored | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.36 reopening a newer database with %s leaves its version, stores, indexes and records unchanged | passing |
 | N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.36 control: closed by the browser and still the same version (back from the background): the app reads and saves as before | passing before the change (guard) |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.43 %s: one onReopenFailed, the save reports failure, nothing is written, no retry, and a fresh start has the same records | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.42 a newer version asked during a save of two steps: the connection closes between them and the second is refused; no reload | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.42 an app update's reload waiting on the same save is cancelled too | failing: written before the code |
-| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.42 with no failed reopen, a newer version reloads exactly once through the given reload, not location.reload | failing: written before the code |
-| N-07 | 1 | `tests/unit/repo/counted-writes.test.ts` | N-07.40 %s counts in db.writes.pending() until it settles, and whenIdle() waits for it | failing: written before the code |
-| N-07 | 1 | `tests/unit/ui/boot-error-keep-line.test.ts` | N-07.39 %s says its advice and then the keep line | failing: written before the code |
-| N-07 | 1 | `tests/unit/ui/boot-error-keep-line.test.ts` | N-07.39 %s claims nothing about the safety of the data | failing: written before the code |
-| N-07 | 1 | `tests/unit/ui/boot-error-keep-line.test.ts` | N-07.39 the newer-data screen says how to get the newer app | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.43 %s: one onReopenFailed, the save reports failure, nothing is written, no retry, and a fresh start has the same records | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.42 a newer version asked during a save of two steps: the connection closes between them and the second is refused; no reload | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.42 an app update's reload waiting on the same save is cancelled too | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.42 with no failed reopen, a newer version reloads exactly once through the given reload, not location.reload | passing |
+| N-07 | 1 | `tests/unit/repo/counted-writes.test.ts` | N-07.40 %s counts in db.writes.pending() until it settles, and whenIdle() waits for it | passing |
+| N-07 | 1 | `tests/unit/ui/boot-error-keep-line.test.ts` | N-07.39 %s says its advice and then the keep line | passing |
+| N-07 | 1 | `tests/unit/ui/boot-error-keep-line.test.ts` | N-07.39 %s claims nothing about the safety of the data | passing |
+| N-07 | 1 | `tests/unit/ui/boot-error-keep-line.test.ts` | N-07.39 the newer-data screen says how to get the newer app | passing |
 | N-07 | 1 | `tests/unit/ui/boot-error-keep-line.test.ts` | N-07.39 no boot error text offers deletion, clearing or reinstalling beyond the warning against it | passing before the change (guard) |
-| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.15 the same version: the app first reads the version without one, then opens; the records are unchanged | failing: written before the code |
-| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 N-07.39 a newer database %s: the newer-data screen with the keep line, one read-only look, nothing changed | failing: written before the code |
-| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 a newer database that another tab holds in a write transaction: the newer-data screen at once, nothing changed | failing: written before the code |
-| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.33 a version read that fails: the app opens as before | failing: written before the code |
-| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.33 a version read that never answers: the timeout screen db-timeout (open) with Try again, nothing changed | failing: written before the code |
-| N-07, N-04 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 N-04 offline: a newer database gives the same screen from the cache, and nothing changes | failing: written before the code |
-| N-07, N-04 | 1 | `tests/integration/version-check.spec.ts` | N-07.15 N-04 offline: an older (v2) database is read, upgraded and shown with every record | failing: written before the code |
-| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.41 the database becomes newer, without the places store, between the version read and the open: nothing in it changes | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.15 the same version: the app first reads the version without one, then opens; the records are unchanged | passing |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 N-07.39 a newer database %s: the newer-data screen with the keep line, one read-only look, nothing changed | passing |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 a newer database that another tab holds in a write transaction: the newer-data screen at once, nothing changed | passing |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.33 a version read that fails: the app opens as before | passing |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.33 a version read that never answers: the timeout screen db-timeout (open) with Try again, nothing changed | passing |
+| N-07, N-04 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 N-04 offline: a newer database gives the same screen from the cache, and nothing changes | passing |
+| N-07, N-04 | 1 | `tests/integration/version-check.spec.ts` | N-07.15 N-04 offline: an older (v2) database is read, upgraded and shown with every record | passing |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.41 the database becomes newer, without the places store, between the version read and the open: nothing in it changes | passing |
 | N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.41 control: a current database that lacks an index is still patched (30 to 31) and the app opens with its records | passing before the change (guard) |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 opening a screen: it stays with the notice, no reload until Reload is tapped, then one, to the newer-data screen | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 back from the background and offline: the notice, then the newer-data screen from the cache after the tap | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 typed input, then Save: the form and its comment stay, and Reload asks before it drops them | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 typed input and the reopen comes from a read: the form keeps what was typed, and Reload asks first | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 a save with nothing typed: the screen, its failure message and the notice stay; nothing is stored | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 Stop on the running screen, which reads before it writes: the screen stays with the notice and the timer is still running | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 a change of units: Settings stays with the notice and the setting is not stored | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 reopening a newer database without %s: refused, and its version, stores, indexes and records stay as they were | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 a reopen refused while the app is still starting: the newer-data screen, not the notice, and nothing changed | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.43 %s: the save says it failed, the notice shows, and after the tap the app is ready with the same records | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.42 a newer version asked during a save of two steps, then the second step refused: no reload, the notice shows | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.42 an app update's reload waiting on a save of two steps, then the second step refused: no reload, the notice shows | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the notice is wholly in view on every route, at the top and at the bottom, and covers nothing at the top | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the notice follows the visible part of the screen when a keyboard moves it | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 after a failed Stop, "Couldn't stop. Try again." and the notice are both readable, neither over the other | failing: written before the code |
-| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the "New version ready" banner is gone once the notice shows, also after a route change | failing: written before the code |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 opening a screen: it stays with the notice, no reload until Reload is tapped, then one, to the newer-data screen | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 back from the background and offline: the notice, then the newer-data screen from the cache after the tap | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 typed input, then Save: the form and its comment stay, and Reload asks before it drops them | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 typed input and the reopen comes from a read: the form keeps what was typed, and Reload asks first | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 a save with nothing typed: the screen, its failure message and the notice stay; nothing is stored | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 Stop on the running screen, which reads before it writes: the screen stays with the notice and the timer is still running | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.38 a change of units: Settings stays with the notice and the setting is not stored | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 reopening a newer database without %s: refused, and its version, stores, indexes and records stay as they were | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 a reopen refused while the app is still starting: the newer-data screen, not the notice, and nothing changed | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.43 %s: the save says it failed, the notice shows, and after the tap the app is ready with the same records | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.42 a newer version asked during a save of two steps, then the second step refused: no reload, the notice shows | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.42 an app update's reload waiting on a save of two steps, then the second step refused: no reload, the notice shows | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the notice is wholly in view on every route, at the top and at the bottom, and covers nothing at the top | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the notice follows the visible part of the screen when a keyboard moves it | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 after a failed Stop, "Couldn't stop. Try again." and the notice are both readable, neither over the other | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 the "New version ready" banner is gone once the notice shows, also after a route change | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 control: closed by the browser and still the same version: the next screen and the next save work, with no notice | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.46 a screen opened after a failed reopen never says that there are no entries | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.46 the temperature picker opened after a failed reopen says it could not load, not that there are no readings | passing |
 | N-07 | 1 | `manual (system test)` | N-07.45 iPhone and Android, keyboard open, on a form and on a running timer: the notice is readable and Reload can be tapped (test build on a separate origin) | manual, not run |

@@ -5,6 +5,7 @@ import { devices, expect, type Page } from '@playwright/test';
 import {
   ALL_STORES,
   HOUR,
+  ID_DIAPER,
   ID_SLEEP,
   STORE_DB,
   T,
@@ -426,6 +427,37 @@ test("N-07.42 an app update's reload waiting on a save of two steps, then the se
   expect(await loads(page), 'no reload').toBe(loadsBefore);
   expect(page.url()).toBe(url);
   await expectFirstStepOnly(page);
+});
+
+// ---------------------------------------------------------------- N-07.46: no data is not "no entries"
+
+/** What a screen says when it has read the database and found nothing, or not the entry asked for. */
+const SAYS_NONE = /No night sleep logged|None yet|Nothing logged|No [a-z ]+ on this day|was deleted|no longer available/i;
+
+test('N-07.46 a screen opened after a failed reopen never says that there are no entries', async ({ page, context, baseURL }) => {
+  await running(page, context, baseURL, '#/settings');
+  await closedByBrowser(page, { newer: true });
+  await navLink(page, 'Timeline').click();
+  await expectNotice(page);
+
+  for (const hash of ['#/', '#/timeline', `#/log/diaper/${ID_DIAPER}`, '#/log/feed', '#/log/sleep', '#/log/medicine', '#/log/solids', '#/catch-up']) {
+    await goTo(page, hash);
+    await page.waitForTimeout(500); // the screen's reads have failed by now
+    await expectNotice(page);
+    await expect(main(page), hash).not.toContainText(SAYS_NONE, { useInnerText: true });
+  }
+});
+
+test('N-07.46 the temperature picker opened after a failed reopen says it could not load, not that there are no readings', async ({ page, context, baseURL }) => {
+  await running(page, context, baseURL, '#/log/medicine');
+  await expect(btn(page, 'Link a temperature')).toBeVisible();
+  await closedByBrowser(page, { newer: true });
+
+  await btn(page, 'Link a temperature').click();
+
+  await expectNotice(page);
+  await expect(main(page)).toContainText('Could not load readings.');
+  await expect(main(page)).not.toContainText(SAYS_NONE, { useInnerText: true });
 });
 
 // ---------------------------------------------------------------- N-07.44: the notice can always be seen and used

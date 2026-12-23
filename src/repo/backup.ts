@@ -155,7 +155,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
     },
 
     async setLastExportAt(at: UtcMs): Promise<void> {
-      await db.deviceMeta.put({ key: 'lastExportAt', value: at });
+      await db.transaction('rw', db.deviceMeta, () => db.deviceMeta.put({ key: 'lastExportAt', value: at }));
     },
   };
 }

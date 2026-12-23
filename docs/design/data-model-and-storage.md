@@ -1377,6 +1377,11 @@ text covers every cause; after Reload, the error screen says which it was.
 stay as they are, because they say truly that this action failed; the notice beside
 them says that trying again won't work. No screen changes its own text.
 
+**No data is not "no entries"** [D-07]. A screen opened after a failed reopen may stay
+without data under the notice, but never says that there are none, or that an entry was
+deleted: that would look like data loss. Screens say such things only after a read that
+worked, so Home shows no night text before its first one.
+
 **Where the notice is visible** [N-01, D-07]. Wholly inside the visible part of the
 screen, from the failed reopen until Reload:
 
@@ -1500,6 +1505,7 @@ exists, the upgrade under test is version 2 to 3.
 | N-07.43 | V, P | **A reopen that fails for another cause:** the connection closes again before the check runs (no `TypeError`), or the open request fails. Each gives one `onReopenFailed`, nothing written, the save reports failure and the notice shows; no reload until the tap, after which the app is ready with the same records [D-07, F-04] |
 | N-07.44 | P | The notice is wholly in view on every route, scrolled to the bottom, after a route change and with a stubbed `visualViewport` moved as by a keyboard. After a failed Stop, "Couldn't stop. Try again." and the notice are both readable, neither over the other. The update banner is gone; Reload is at least 60 px high [N-01, D-07, F-04] |
 | N-07.45 | **M** | iPhone and Android, keyboard open, on a form and on a running timer: the notice is readable and Reload can be tapped. Uses a test build that shows the notice on request, on a separate origin as for N-07.25 [N-01] |
+| N-07.46 | P | Home, Timeline, an edit form, each log form, catch-up and the temperature picker, opened after a failed reopen, show no "no entries", "None yet" or "deleted" text [D-07] |
 | N-04.14 | **M** | Existing: a cold open is still under 2 s with the extra version read |
 
 - Existing tests that change in part 1: the `db-blocked` and `db-timeout` texts in
@@ -1525,7 +1531,7 @@ exists, the upgrade under test is version 2 to 3.
 
 | PR | When | Contents | Tests |
 | --- | --- | --- | --- |
-| 1 | Before Phase 2 | The version read; the guarded factory and the check on every open; the failed-reopen notice and the cancelled reloads; the two uncounted writes; the keep line on the boot error screens; the newer-data screen's text (only older builds show it, so they must already have it) | N-07.14, .15, .33, .36, .38 to .45; N-04.14, .19, .21, .22 |
+| 1 | Before Phase 2 | The version read; the guarded factory and the check on every open; the failed-reopen notice and the cancelled reloads; the two uncounted writes; the keep line on the boot error screens; the newer-data screen's text (only older builds show it, so they must already have it) | N-07.14, .15, .33, .36, .38 to .46; N-04.14, .19, .21, .22 |
 | 2 | With or before the next schema version | Everything else in §7.4: updating screen, progress, watchdog, screens not final, failures, one pass | N-07.16 to .32 (manual .25, .26), .34, .35, .37; the changed existing tests |
 
 PR 1 reaches every phone at least one deploy before the next schema version (rule 7).
