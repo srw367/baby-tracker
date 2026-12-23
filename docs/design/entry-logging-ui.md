@@ -543,6 +543,11 @@ editor must check that the wording still fits when it reuses the key.
     stays focusable, so the keyboard works the same way.
   - "Open it" stops nothing, so it only waits out the burst: 400 ms with no
     press. It does not look disabled.
+  - A bar that does not fit on screen (320 x 568 with wider fonts or large
+    text, where "Stop it and start new" lies under the nav) is scrolled into
+    view once the burst is over, 400 ms with no press, so nothing moves under a
+    finger still tapping. Both buttons' waits count from that scroll. "Fits"
+    means inside the bar's scroll margins, clear of the nav; it scrolls once.
   - A timer card waits the same way (Stop and Switch 800 ms; the card link and
     "Open" 400 ms) when it comes up, or takes another timer's place, on a screen
     already in use. A card that was there when the screen opened, or that is

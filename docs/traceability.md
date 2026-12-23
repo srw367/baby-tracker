@@ -2932,4 +2932,8 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switchSideTo the side that is already open stores nothing and keeps the Undo of the last write | passing |
 | F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switchSideTo never ends a side before it started | passing |
 
-The `stop-unseen.spec.ts` bar tests run at 390x664, 375x667 and 320x568 on a paused page clock.
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Nap, Left}, {mouse, touch}: the bar is brought into view only after the burst, and its waits count from then | passing (local WebKit) |
+
+The `stop-unseen.spec.ts` bar tests run at 390x664, 375x667 and 320x568 on a paused page clock. The last row runs at
+320x568 with 20 px body text; where a bar does not fit (that screen, or wider fonts as in CI) the other bar tests
+first let it scroll into view.

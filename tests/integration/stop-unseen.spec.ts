@@ -54,6 +54,28 @@ function overlap(from: Box, to: Box): Point {
   return x1 - x0 > 2 && y1 - y0 > 2 ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2 } : centre(from);
 }
 
+/** Where a button lies with the page not scrolled: a bar that does not fit is scrolled into view a moment later. */
+async function unscrolledBox(el: Locator, label: string): Promise<Box> {
+  await expect(el, `${label} must be visible`).toBeVisible();
+  return el.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height };
+  });
+}
+
+/** The whole bar is on screen, clear of the fixed nav by the 8 px its scroll margin leaves. */
+const barFits = (page: Page) =>
+  page.evaluate(() => {
+    const r = document.querySelector('.conflict-bar')!.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= document.querySelector('.nav')!.getBoundingClientRect().top - 8;
+  });
+/** A bar that does not fit is brought into view once the burst is over (400 ms with no press); its waits count from then. */
+async function bringIn(page: Page) {
+  if (await barFits(page)) return;
+  await run(page, 400);
+  await expect.poll(() => barFits(page)).toBe(true);
+}
+
 /** The stale chooser (the running timer was written behind its back), and where its button and then the bar's lie. */
 async function stale(page: Page, context: BrowserContext, baseURL: string | undefined, kind: Kind, button: string) {
   await boot(page, context, baseURL, `#/log/${kind}`);
@@ -61,7 +83,7 @@ async function stale(page: Page, context: BrowserContext, baseURL: string | unde
   await seed(page, kind);
   const first = await boxOf(btn(page, button), button);
   await btn(page, button).click();
-  const bar = { replace: await boxOf(replaceBtn(page), 'replace'), open: await boxOf(openIt(page), 'open it') };
+  const bar = { replace: await unscrolledBox(replaceBtn(page), 'replace'), open: await unscrolledBox(openIt(page), 'open it') };
   // Again from a fresh screen, so the burst starts where a parent's would.
   await deleteRaw(page, oldId(kind));
   await open(page, baseURL, `#/log/${kind}`);
@@ -96,6 +118,7 @@ for (const viewport of VIEWPORTS) {
           const at = await stale(page, context, baseURL, c.kind, c.button);
           await burst(page, how, overlap(at.first, at.replace), GAPS[how]);
           await stillRunning(page, oldId(c.kind));
+          await bringIn(page);
           await waits(replaceBtn(page));
           await run(page, 799);
           await waits(replaceBtn(page));
@@ -133,6 +156,7 @@ for (const viewport of VIEWPORTS) {
             await tap(page, how, p);
           }
           await stillRunning(page, NEW_ID, 2);
+          await bringIn(page);
           await run(page, 800);
           await ready(replaceBtn(page));
           await tap(page, how, centre(await boxOf(replaceBtn(page), 'replace')));
@@ -148,6 +172,7 @@ for (const viewport of VIEWPORTS) {
           await page.waitForTimeout(250);
           await expect(page).toHaveURL(new RegExp(`#/log/${c.kind}$`));
           await stillRunning(page, oldId(c.kind));
+          await bringIn(page);
           await run(page, 400);
           await ready(openIt(page));
           await waits(replaceBtn(page)); // Open it does not wait as long as Stop it and start new
@@ -159,6 +184,39 @@ for (const viewport of VIEWPORTS) {
     }
   });
 }
+
+// Large text on a small phone (or wider fonts, as on the CI machine): the bar comes up partly under the nav.
+test.describe('320x568 with large text', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  for (const how of ['mouse', 'touch'] as const) {
+    for (const c of [CHOICES[0], CHOICES[2]]) {
+      test(`F-04 ${c.button}, ${how}: the bar is brought into view only after the burst, and its waits count from then`, async ({ page, context, baseURL }) => {
+        await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.body.style.fontSize = '20px')));
+        const at = await stale(page, context, baseURL, c.kind, c.button);
+        await burst(page, how, centre(at.first), GAPS[how]);
+        const scrolled = () => page.evaluate(() => window.scrollY);
+        expect(await barFits(page)).toBe(false); // otherwise this screen tests nothing
+        await run(page, 399);
+        expect(await scrolled()).toBe(0); // nothing moves under the finger while the taps may go on
+        await run(page, 1);
+        await expect.poll(() => barFits(page)).toBe(true);
+        await run(page, 399);
+        await waits(openIt(page));
+        await run(page, 1);
+        await ready(openIt(page));
+        await run(page, 399);
+        await waits(replaceBtn(page));
+        await run(page, 1);
+        await ready(replaceBtn(page));
+        await stillRunning(page, oldId(c.kind));
+        await tap(page, how, centre(await boxOf(replaceBtn(page), 'replace')));
+        await expect.poll(async () => (await allEntries(page)).length).toBe(2);
+        expect(await entryOf(page, oldId(c.kind))).toMatchObject({ running: 0 });
+      });
+    }
+  }
+});
 
 test.describe('the wait itself', () => {
   test.use({ viewport: { width: 390, height: 664 } });

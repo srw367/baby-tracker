@@ -15,13 +15,23 @@ export interface Wait {
 
 const isPressKey = (e: KeyboardEvent): boolean => e.key === 'Enter' || e.key === ' ';
 
+/** On screen inside its own scroll margins, which keep it clear of the fixed nav. */
+const fits = (box: HTMLElement): boolean => {
+  const r = box.getBoundingClientRect();
+  const margin = getComputedStyle(box);
+  return r.top >= parseFloat(margin.scrollMarginTop) && r.bottom <= window.innerHeight - parseFloat(margin.scrollMarginBottom);
+};
+
 /**
- * Call it before the control's own click listeners are added. Every press anywhere (pointer, Enter or Space) starts the
+ * `box`, already on the page, is what must be seen to be read. When it does not fit on screen it is scrolled into view, but
+ * only once the burst is over (BURST_WAIT_MS with no press), so nothing moves under a finger still tapping; `ms` counts
+ * from then. Call it before the control's own click listeners are added. Every press anywhere (pointer, Enter or Space) starts the
  * wait again, as does the page coming back into view. A press that began before the wait was over, or a repeated key, does
  * not count when it ends after it. Once over, it stays over.
  */
-export function waitToBeRead(el: HTMLElement, ms: number): Wait {
+export function waitToBeRead(el: HTMLElement, ms: number, box?: HTMLElement): Wait {
   let ready = false;
+  let unseen = box !== undefined && !fits(box);
   let early = false; // the press now on `el` began too soon
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -35,10 +45,16 @@ export function waitToBeRead(el: HTMLElement, ms: number): Wait {
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (document.visibilityState !== 'visible') return; // not on screen: coming back starts the wait again
+      if (unseen) {
+        unseen = false; // once: a box taller than the screen never fits
+        box!.scrollIntoView({ block: 'nearest' });
+        restart();
+        return;
+      }
       ready = true;
       el.removeAttribute('aria-disabled');
       dispose();
-    }, ms);
+    }, unseen ? BURST_WAIT_MS : ms);
   };
   const onKey = (e: KeyboardEvent) => {
     if (isPressKey(e)) restart();
