@@ -154,8 +154,11 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     stopBtn.addEventListener('click', () => {
       if (busy) return;
       frame.showError('');
-      if (ended.focusInvalid(true)) {
-        frame.repeatFieldError(); // unreadable Ended text: nothing is stopped
+      ended.showError('');
+      ended.takeEmptied({ mode: 'now' });
+      // Top to bottom. Nothing is stopped over a time or number the parent typed that would not be stored (#128).
+      if (started.blockStop() || ended.focusInvalid(true)) {
+        frame.repeatFieldError();
         return;
       }
       // A place typed without Use never blocks Stop and is never created: the stop's message says so (#129).
@@ -163,7 +166,6 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       busy = true;
       stopBtn.disabled = true;
       switchBtn.disabled = true; // a Switch queued behind the Stop would hit a stopped entry (#40 item 4)
-      ended.showError('');
       const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
@@ -171,6 +173,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
           // Never stop over lost input: this flush, and any input write since the last check (a blur's settle, a chip tap).
           const lost = writes.takeInputFailure();
           if (lost || results.some((r) => !r.ok)) return REFUSED;
+          if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
           const at = resolveTime(endChoice);
           const issues = checkTime('end', at, ctx.now());
           if (at !== undefined && at < entry.start) issues.push({ field: 'end', code: 'before-start' });

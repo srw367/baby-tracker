@@ -2,8 +2,8 @@
 // button that was tapped. #129: a typed place never blocks Stop. Synthetic data only.
 import { expect, test, type Page } from '@playwright/test';
 import {
-  HOUR, ID_FEED, ID_SLEEP, MIN, SAVE_FAILED, T,
-  allEntries, btn, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBreast, seedSleep, setTime,
+  CHIP_15, HOUR, ID_FEED, ID_SLEEP, MIN, SAVE_FAILED, T,
+  allEntries, btn, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBreast, seedSleep, segsOf, setTime,
   settleBox, sleepDetails, toast,
 } from './support';
 import { expectBy, expectDirectlyAbove, line, press, tapLow } from './by-button';
@@ -38,6 +38,16 @@ async function running(page: Page, context: import('@playwright/test').BrowserCo
 const untouched = async (page: Page, id: string) => expect(await entryOf(page, id)).toMatchObject({ running: 1, end: null, localSeq: 1 });
 
 const endedBox = (page: Page) => group(page, 'Ended').locator('input[inputmode="numeric"]');
+const startedBox = (page: Page) => group(page, 'Started').locator('input[inputmode="numeric"]');
+
+/** Taps the box and types over what it holds, with the keyboard; the box keeps the focus. */
+async function typeOver(page: Page, box: import('@playwright/test').Locator, text: string) {
+  await box.tap();
+  await page.keyboard.press('Control+a');
+  if (text === '') await page.keyboard.press('Backspace');
+  else await page.keyboard.type(text);
+  await expect(box).toBeFocused();
+}
 
 test.describe('type, then tap Stop at once', () => {
   test.use({ viewport: { width: 390, height: 664 } });
@@ -56,29 +66,26 @@ test.describe('type, then tap Stop at once', () => {
       });
     }
   }
-  for (const [where, how] of PRESSES) {
-    test(`F-04 F-17 sleep: a corrected time to put down, then a ${how} press at the ${where} of Stop, saves it and stops`, async ({ page, context, baseURL }) => {
-      await running(page, context, baseURL, TIMERS[0]);
-      await settleBox(page).fill('999');
-      await settleBox(page).fill('12');
-      await expect(settleBox(page)).toBeFocused();
-      await press(page, 'Stop and save', where, how);
-      await expect.poll(async () => (await entryOf(page, ID_SLEEP)).running).toBe(0);
-      const e = await entryOf(page, ID_SLEEP);
-      expect(e.end).toBe(T);
-      expect(sleepDetails(e).settleMinutes).toBe(12);
-    });
-  }
+  // Switch sits under the Started line and above Ended: only the Started line can move it on blur. (The time to put down is
+  // below Stop, so its blur cannot move a button: no press test for it.)
   for (const how of ['mouse', 'touch'] as const) {
-    test(`F-04 breast feed: a ${how} press on Switch straight from a corrected Ended time switches once`, async ({ page, context, baseURL }) => {
+    test(`F-04 breast feed: a ${how} press at the bottom of Switch, as a Started message goes, switches once`, async ({ page, context, baseURL }) => {
       await running(page, context, baseURL, TIMERS[1]);
-      await setTime(page, 'Ended', '2027-01-15T19:00');
-      await tapLow(page, 'Stop');
-      await expect(group(page, 'Ended').getByRole('alert')).toHaveText(BEFORE_START);
-      await endedBox(page).fill('9:00');
+      await btn(page, 'Change').click();
+      await setTime(page, 'Started', FUTURE_AT);
+      await expect(group(page, 'Started').getByRole('alert')).toHaveText(FUTURE);
+      await typeOver(page, startedBox(page), '8:30');
       await press(page, 'Switch to Right', 'bottom', how);
-      await expect.poll(async () => (await entryOf(page, ID_FEED)).localSeq).toBe(2);
-      expect(await entryOf(page, ID_FEED)).toMatchObject({ running: 1, details: { segments: [{ side: 'left' }, { side: 'right' }] } });
+      await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(2);
+      expect(await entryOf(page, ID_FEED)).toMatchObject({ running: 1, start: T - 90 * MIN, details: { segments: [{ side: 'left' }, { side: 'right' }] } });
+    });
+    test(`F-04 breast feed: a ${how} press at the top of Switch, as a Started message appears, switches once`, async ({ page, context, baseURL }) => {
+      await running(page, context, baseURL, TIMERS[1]);
+      await btn(page, 'Change').click();
+      await typeOver(page, startedBox(page), 'abc');
+      await press(page, 'Switch to Right', 'top', how);
+      await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(2);
+      await expect(group(page, 'Started').getByRole('alert')).toHaveText(UNREADABLE);
     });
   }
 });
@@ -191,3 +198,160 @@ for (const t of TIMERS) {
     expect(await allEntries(page)).toHaveLength(1);
   });
 }
+
+// Stop never stores something other than what the parent typed: an unreadable or unstored Started time, or an invalid
+// time to put down, refuses it until corrected or cleared (the rule an unreadable Ended time already has).
+const SETTLE_BAD = 'Enter whole minutes, 0 to 240.';
+const stopped = async (page: Page, id: string) => {
+  await expect.poll(async () => (await entryOf(page, id)).running).toBe(0);
+  return entryOf(page, id);
+};
+
+test.describe('Stop refused over the Started time or the time to put down', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+
+  for (const t of TIMERS) {
+    const change = async (page: Page, context: import('@playwright/test').BrowserContext, baseURL: string | undefined) => {
+      await running(page, context, baseURL, t);
+      await btn(page, 'Change').click();
+    };
+    /** Stop is refused by the button and the entry is as it was. */
+    const refused = async (page: Page, text: string, start = T - 2 * HOUR, localSeq = 1) => {
+      await tapLow(page, t.stop);
+      await expectBy(page, t.stop, text);
+      await expect(group(page, 'Started').getByRole('alert')).toHaveText(text);
+      expect(await entryOf(page, t.id)).toMatchObject({ running: 1, end: null, start, localSeq });
+    };
+
+    test(`F-04 F-02 ${t.name}: an unreadable Started time refuses Stop, again and again; corrected, Stop saves it`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await typeOver(page, startedBox(page), 'abc');
+      await refused(page, UNREADABLE);
+      await expect(startedBox(page)).toBeFocused();
+      await refused(page, UNREADABLE);
+      await typeOver(page, startedBox(page), '7:00');
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 3 * HOUR, end: T });
+    });
+
+    test(`F-04 F-02 ${t.name}: an emptied Started box is cleared: Stop keeps the stored start`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await typeOver(page, startedBox(page), 'abc');
+      await refused(page, UNREADABLE);
+      await typeOver(page, startedBox(page), '');
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 2 * HOUR, end: T });
+    });
+
+    test(`F-04 F-02 ${t.name}: closing Change drops an unreadable Started time: Stop keeps the stored start`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await typeOver(page, startedBox(page), 'abc');
+      await refused(page, UNREADABLE);
+      await btn(page, 'Change').click();
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 2 * HOUR, end: T });
+    });
+
+    test(`F-04 F-02 ${t.name}: a future Started time refuses Stop; corrected, Stop saves`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await setTime(page, 'Started', FUTURE_AT);
+      // The day is stored, then "11:30" as 11:30 AM (tapping PM leaves the box first); the PM choice is then refused.
+      await refused(page, FUTURE, T - 10.5 * HOUR, 3);
+      await group(page, 'Started').getByRole('button', { name: CHIP_15 }).click();
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 15 * MIN, end: T });
+    });
+
+    test(`F-04 F-02 ${t.name}: a Started time that failed to store refuses Stop until the same time is typed again and stored`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await failNextEntryWrites(page);
+      await typeOver(page, startedBox(page), '7:00');
+      await page.keyboard.press('Enter');
+      await expect(line(page)).toHaveText(SAVE_FAILED);
+      await refused(page, SAVE_FAILED);
+      await refused(page, SAVE_FAILED);
+      await typeOver(page, startedBox(page), '7:00');
+      await page.keyboard.press('Enter');
+      await expect.poll(async () => (await entryOf(page, t.id)).start).toBe(T - 3 * HOUR);
+      await expect(line(page)).toBeHidden();
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 3 * HOUR, end: T });
+    });
+
+    test(`F-04 F-02 ${t.name}: Stop tapped while a Started write that fails is still running is refused`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await failNextEntryWrites(page);
+      await typeOver(page, startedBox(page), '7:00');
+      await refused(page, SAVE_FAILED);
+      await btn(page, 'Change').click(); // dropped: the stored start stands
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 2 * HOUR, end: T });
+    });
+
+    test(`F-04 ${t.name}: Stop tapped straight from a typed Started time waits for it and saves both`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await typeOver(page, startedBox(page), '7:00');
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 3 * HOUR, end: T, localSeq: 3 });
+    });
+
+    test(`F-04 F-07 ${t.name}: an Undo of the start that failed to store refuses Stop`, async ({ page, context, baseURL }) => {
+      await change(page, context, baseURL);
+      await group(page, 'Started').getByRole('button', { name: CHIP_15 }).click();
+      await expect.poll(async () => (await entryOf(page, t.id)).start).toBe(T - 15 * MIN);
+      await failNextEntryWrites(page);
+      await btn(page, 'Undo').click();
+      await expect(line(page)).toHaveText(SAVE_FAILED);
+      await refused(page, SAVE_FAILED, T - 15 * MIN, 2);
+      await btn(page, 'Undo').click();
+      await expect.poll(async () => (await entryOf(page, t.id)).start).toBe(T - 2 * HOUR);
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ start: T - 2 * HOUR, end: T });
+    });
+
+    test(`F-04 ${t.name}: an emptied Ended box is cleared: Stop ends now`, async ({ page, context, baseURL }) => {
+      await running(page, context, baseURL, t);
+      await typeOver(page, endedBox(page), 'abc');
+      await tapLow(page, t.stop);
+      await expectBy(page, t.stop, UNREADABLE);
+      await typeOver(page, endedBox(page), '');
+      await btn(page, t.stop).tap();
+      expect(await stopped(page, t.id)).toMatchObject({ end: T });
+    });
+  }
+
+  const settle = async (page: Page, context: import('@playwright/test').BrowserContext, baseURL: string | undefined, text: string) => {
+    await running(page, context, baseURL, TIMERS[0]);
+    await typeOver(page, settleBox(page), text);
+  };
+
+  test('F-04 F-17 sleep: an invalid time to put down refuses Stop, again and again; corrected, Stop saves it', async ({ page, context, baseURL }) => {
+    await settle(page, context, baseURL, '999');
+    for (let i = 0; i < 2; i++) {
+      await tapLow(page, 'Stop and save');
+      await expectBy(page, 'Stop and save', SETTLE_BAD);
+      await expect(settleBox(page)).toBeFocused();
+      await untouched(page, ID_SLEEP);
+    }
+    await typeOver(page, settleBox(page), '12');
+    await btn(page, 'Stop and save').tap();
+    const e = await stopped(page, ID_SLEEP);
+    expect(e.end).toBe(T);
+    expect(sleepDetails(e).settleMinutes).toBe(12);
+  });
+
+  test('F-04 F-17 sleep: a cleared time to put down no longer refuses Stop', async ({ page, context, baseURL }) => {
+    await settle(page, context, baseURL, '999');
+    await tapLow(page, 'Stop and save');
+    await expectBy(page, 'Stop and save', SETTLE_BAD);
+    await typeOver(page, settleBox(page), '');
+    await btn(page, 'Stop and save').tap();
+    expect(sleepDetails(await stopped(page, ID_SLEEP)).settleMinutes).toBeNull();
+  });
+
+  test('F-04 F-17 sleep: Stop tapped straight from a typed time to put down saves it', async ({ page, context, baseURL }) => {
+    await settle(page, context, baseURL, '12');
+    await btn(page, 'Stop and save').tap();
+    expect(sleepDetails(await stopped(page, ID_SLEEP)).settleMinutes).toBe(12);
+  });
+});

@@ -40,11 +40,11 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
   let anchor: HTMLElement | undefined;
   let follow: MutationObserver | undefined;
   let spot: Element | undefined;
-  // The messages of the form's own fields, top to bottom, a blocking one first (#129). A running timer's card, its
-  // Started line and its standing warning have messages of their own.
+  // The messages of the form's own fields, top to bottom, a blocking one first (#129). A running timer's card and standing
+  // warning have messages of their own, as does the Started line unless it is what refused Stop.
   const fieldErrors = () =>
     Array.from(body.querySelectorAll<HTMLElement>('.field-error'))
-      .filter((p) => p !== error && !p.closest('[hidden], .timer-card, .started-change, [data-warning]') && p.textContent)
+      .filter((p) => p !== error && !p.closest('[hidden], .timer-card, .started-change > .field-error:not(.blocking), [data-warning]') && p.textContent)
       .sort((a, b) => Number(b.hasAttribute('data-blocking')) - Number(a.hasAttribute('data-blocking')))
       .map((p) => p.textContent as string);
   const lineAt = (el: Element) => {

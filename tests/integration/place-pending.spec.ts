@@ -2,9 +2,9 @@
 // by the button. Synthetic data only.
 import { expect, test, type Page } from '@playwright/test';
 import {
-  HOUR, ID_BOTTLE, ID_DIAPER, T,
-  allEntries, btn, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBottle, seedDiaper, seedSolids, setTime, putRaw,
-  SAVE_FAILED,
+  CHIP_15, CHIP_30, HOUR, ID_BOTTLE, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
+  allEntries, btn, commentBox, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBottle, seedBreast, seedDiaper, seedSleep,
+  seedSolids, setTime, putRaw, SAVE_FAILED,
 } from './support';
 import { stored } from '../fixtures/export-builders';
 import { temperature } from '../fixtures/phase-1b';
@@ -138,6 +138,66 @@ test.describe('the typed place', () => {
       await group(page, name === 'edit' ? 'Time' : 'Start').locator('input[inputmode="numeric"]').fill('abc');
       await tapLow(page, 'Save');
       await expectBy(page, 'Save', 'Type a time like 7:45');
+    });
+  }
+});
+
+// "Stop it and start new" reads the form at its own tap, not at the tap that found the other timer. The seeds are raw
+// writes, so the chooser does not know of the running timer.
+const CHOOSERS = [
+  { name: 'breast feed', hash: '#/log/feed', button: 'Left', old: ID_FEED, seed: (p: Page) => seedBreast(p, { start: T - HOUR }) },
+  { name: 'sleep', hash: '#/log/sleep', button: 'Nap', old: ID_SLEEP, seed: (p: Page) => seedSleep(p, { start: T - HOUR }) },
+] as const;
+
+test.describe('Stop it and start new', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+  for (const c of CHOOSERS) {
+    const conflict = async (page: Page, context: import('@playwright/test').BrowserContext, baseURL: string | undefined) => {
+      await start(page, context, baseURL);
+      await goTo(page, c.hash);
+      await expect(btn(page, c.button)).toBeVisible();
+      await c.seed(page);
+      await btn(page, c.button).click();
+      await expect(btn(page, 'Stop it and start new')).toBeVisible();
+    };
+    const added = async (page: Page) => (await allEntries(page)).find((e) => e.id !== c.old)!;
+
+    test(`F-04 F-16 ${c.name}: refused for a typed place, then Use starts the new timer at that place`, async ({ page, context, baseURL }) => {
+      await conflict(page, context, baseURL);
+      await typePlace(page, 'Park');
+      await btn(page, 'Stop it and start new').click();
+      await expect(line(page)).toHaveText(PENDING);
+      expect(await allEntries(page)).toHaveLength(1);
+      expect(await entryOf(page, c.old)).toMatchObject({ running: 1 });
+      await btn(page, 'Use').click();
+      await btn(page, 'Stop it and start new').click();
+      await expect.poll(async () => (await allEntries(page)).length).toBe(2);
+      expect(await added(page)).toMatchObject({ running: 1, location: { name: 'Park' } });
+      expect(await entryOf(page, c.old)).toMatchObject({ running: 0, end: T });
+      expect(await places(page)).toEqual(['Park']);
+    });
+
+    test(`F-04 F-06 F-08 ${c.name}: the time and comment as changed after the conflict are used`, async ({ page, context, baseURL }) => {
+      await conflict(page, context, baseURL);
+      await group(page, 'Time').getByRole('button', { name: CHIP_15 }).click();
+      await openComment(page);
+      await commentBox(page).fill('after the conflict');
+      await btn(page, 'Stop it and start new').click();
+      await expect.poll(async () => (await allEntries(page)).length).toBe(2);
+      expect(await added(page)).toMatchObject({ running: 1, start: T - 15 * MIN, comment: 'after the conflict' });
+    });
+
+    test(`F-04 F-06 ${c.name}: a time made refusable after the conflict stops nothing and starts nothing`, async ({ page, context, baseURL }) => {
+      await conflict(page, context, baseURL);
+      await setTime(page, 'Time', '2027-01-15T23:30');
+      await tapLow(page, 'Stop it and start new');
+      await expect(line(page)).toHaveText('That time is in the future.');
+      expect(await allEntries(page)).toHaveLength(1);
+      expect(await entryOf(page, c.old)).toMatchObject({ running: 1, localSeq: 1 });
+      await group(page, 'Time').getByRole('button', { name: CHIP_30 }).click();
+      await btn(page, 'Stop it and start new').click();
+      await expect.poll(async () => (await allEntries(page)).length).toBe(2);
+      expect(await added(page)).toMatchObject({ start: T - 30 * MIN });
     });
   }
 });

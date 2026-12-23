@@ -81,11 +81,9 @@ for (const [width, height] of [[390, 664], [375, 667], [320, 568]] as const) {
       await goTo(page, '#/log/feed');
       await openOptional(page);
       await setTime(page, 'Time', FUTURE_AT);
-      await tapLow(page, 'Left');
-      await expectByButtons(page, FUTURE);
+      await refused(page, 'Left', FUTURE);
       await setTime(page, 'Time', '2027-01-13T09:00');
-      await tapLow(page, 'Right');
-      await expectByButtons(page, 'Use Past feed for older feeds.');
+      await refused(page, 'Right', 'Use Past feed for older feeds.');
     });
 
     test('F-02 N-01 sleep: a refused start is said above Nap and Night', async ({ page, context, baseURL }) => {
@@ -93,11 +91,9 @@ for (const [width, height] of [[390, 664], [375, 667], [320, 568]] as const) {
       await goTo(page, '#/log/sleep');
       await openOptional(page);
       await setTime(page, 'Time', FUTURE_AT);
-      await tapLow(page, 'Nap');
-      await expectByButtons(page, FUTURE);
+      await refused(page, 'Nap', FUTURE);
       await setTime(page, 'Time', '2027-01-13T09:00');
-      await tapLow(page, 'Night');
-      await expectByButtons(page, 'Use Past sleep for older sleeps.');
+      await refused(page, 'Night', 'Use Past sleep for older sleeps.');
     });
 
     test('F-01 N-01 past feed: bad minutes and a future start are said by Save', async ({ page, context, baseURL }) => {

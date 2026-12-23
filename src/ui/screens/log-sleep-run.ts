@@ -366,20 +366,30 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     };
 
     // ---- stop: queued last, and only when its own flush succeeded
+    /** True (reason under the box, box focused) while the time to put down is not a value that would be stored. */
+    const blockOnSettle = (): boolean => {
+      const r = parseSettle(settleBox.value());
+      if (!('issue' in r)) return false;
+      settleBox.showError(issueText(r.issue));
+      settleBox.focus();
+      return true;
+    };
     let busy = false;
     const REFUSED = Symbol('refused');
     stopBtn.addEventListener('click', () => {
       if (busy) return;
       frame.showError('');
-      if (ended.focusInvalid(true)) {
-        frame.repeatFieldError(); // unreadable Ended text: nothing is stopped
+      ended.showError('');
+      ended.takeEmptied({ mode: 'now' });
+      // Top to bottom. Nothing is stopped over a time or number the parent typed that would not be stored (#128).
+      if (started.blockStop() || ended.focusInvalid(true) || blockOnSettle()) {
+        frame.repeatFieldError();
         return;
       }
       // A place typed without Use never blocks Stop and is never created: the stop's message says so (#129).
       const unused = fields.pendingPlace() ? '. New place not added (Use was not tapped).' : '';
       busy = true;
       stopBtn.disabled = true;
-      ended.showError('');
       const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
@@ -388,6 +398,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
           // A refusal is shown again where it failed.
           const lost = writes.takeInputFailure();
           if (lost || results.some((r) => !r.ok)) return REFUSED;
+          if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
           const at = resolveTime(endChoice);
           const issues = checkSleepEnd(at, entry.start, ctx.now());
           if (issues.length > 0) {
