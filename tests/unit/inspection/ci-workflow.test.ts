@@ -154,4 +154,52 @@ describe('#175 browser tests in parallel jobs', () => {
     ]);
     expect(text).not.toMatch(/\b(always|failure|cancelled)\s*\(|continue-on-error/);
   });
+
+  test('#175 the test job runs every check, in order', () => {
+    expect(runs(unit)).toEqual([
+      'npm ci',
+      'npm run typecheck',
+      'npm test',
+      'npm run test:tz -- UTC',
+      'npm run test:tz -- Asia/Kolkata',
+      'npm run test:tz -- Pacific/Kiritimati',
+      'npm run build',
+      'npm run check:bundle',
+    ]);
+    // Only the Pages upload is conditional.
+    expect(unit.filter((l) => /^(- )?if:/.test(l))).toHaveLength(1);
+  });
+
+  test('#175 both uploads directly follow check:bundle, so nothing can change dist in between', () => {
+    const tail = unit.slice(unit.indexOf('- run: npm run check:bundle')).map((l) => l.replace(/@[0-9a-f]{40}.*/, '@SHA'));
+    expect(tail).toEqual([
+      '- run: npm run check:bundle',
+      '- uses: actions/upload-artifact@SHA',
+      'with:',
+      'name: dist',
+      'path: dist',
+      'if-no-files-found: error',
+      'retention-days: 1',
+      "- if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
+      'uses: actions/upload-pages-artifact@SHA',
+      'with:',
+      'path: dist',
+    ]);
+  });
+
+  test('#175 the workflow sets no env, so CI stays set and a shard never rebuilds', () => {
+    // playwright.config.ts builds unless CI is set.
+    expect(text).not.toMatch(/\benv["']?\s*:/);
+  });
+
+  test('#175 only deploy has its own permissions, and nothing runs on pull_request_target', () => {
+    // The two are the top level one and deploy's, both pinned by the P-09 tests.
+    expect(lines.filter((l) => /\bpermissions["']?\s*:/.test(l))).toHaveLength(2);
+    expect(deploy).toContain('permissions:');
+    expect(text).not.toContain('pull_request_target');
+  });
+
+  test('#175 Pages publishes the default artifact, with no other name given', () => {
+    expect(text).not.toContain('artifact_name');
+  });
 });
