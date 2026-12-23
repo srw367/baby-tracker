@@ -42,8 +42,8 @@ export const timeline: Screen = (root, ctx, route) => {
   let stopWatch: () => void = () => {};
   let watchedDay = '';
 
-  const prevBtn = h('button', { type: 'button', class: 'btn day-arrow', 'aria-label': 'Previous day' }, '‹');
-  const nextBtn = h('button', { type: 'button', class: 'btn day-arrow', 'aria-label': 'Next day' }, '›');
+  const prevBtn = h('button', { type: 'button', class: 'btn day-arrow', 'aria-label': 'Previous day', 'data-nav': '' }, '‹');
+  const nextBtn = h('button', { type: 'button', class: 'btn day-arrow', 'aria-label': 'Next day', 'data-nav': '' }, '›');
   const title = h('h2', { class: 'day-title' });
   const zone = h('span', { class: 'muted day-zone' });
   const chipBox = h('div', { class: 'chips filter-chips', role: 'group', 'aria-label': 'Filter' });
@@ -144,7 +144,7 @@ export const timeline: Screen = (root, ctx, route) => {
       r.overlapsSleep ? h('span', { class: 'row-details row-overlap' }, 'Overlaps another sleep') : null,
       r.comment !== null ? h('span', { class: 'row-comment' }, h('bdi', {}, r.comment)) : null,
     );
-    const btn = h('button', { type: 'button', class: 'row-btn' }, h('span', { class: 'row-time' }, r.time), main);
+    const btn = h('button', { type: 'button', class: 'row-btn', 'data-nav': '' }, h('span', { class: 'row-time' }, r.time), main);
     btn.addEventListener('click', () => ctx.nav.go(r.route));
     return h('li', { class: r.running ? 'timeline-row row-running' : 'timeline-row' }, btn);
   };

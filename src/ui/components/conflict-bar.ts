@@ -28,7 +28,7 @@ export function createConflictBar(): ConflictBar {
     hide,
     show(text, onOpen, onReplace) {
       hide();
-      const open = h('button', { type: 'button', class: 'btn' }, 'Open it');
+      const open = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Open it');
       const replace = h('button', { type: 'button', class: 'btn btn-wait' }, 'Stop it and start new');
       el.replaceChildren(h('p', {}, text), h('div', { class: 'row-actions' }, open, replace));
       el.hidden = false; // drawn before the waits, which look at where it is

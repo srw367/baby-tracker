@@ -275,6 +275,7 @@ test('F-19.10 (#24 item 6) Clear, Remove that place, then Undo keeps Home', asyn
   const undo = page.getByRole('status').filter({ hasText: 'New entries go to Home again' }).getByRole('button', { name: 'Undo' });
   await expect(undo).toBeVisible();
   await settingsRow(page, 'Grandma').getByRole('button', { name: 'Remove' }).click();
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await settingsRow(page, 'Grandma').getByRole('button', { name: 'Remove' }).click(); // inline confirm
   await expect(settingsRow(page, 'Grandma')).toHaveCount(0);
   await expect(undo).toBeVisible(); // still inside the 6 s window; Undo is required, not optional

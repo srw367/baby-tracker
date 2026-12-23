@@ -219,6 +219,7 @@ test('F-01.12 switching sides several times keeps one entry with a segment per s
   await btn(page, 'Switch to Right').click();
   await expect(btn(page, 'Switch to Left')).toBeVisible();
   await setNow(context, T + 9 * MIN);
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await btn(page, 'Switch to Left').click();
   await expect(btn(page, 'Switch to Right')).toBeVisible();
   await setNow(context, T + 12 * MIN);

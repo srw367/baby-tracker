@@ -70,6 +70,7 @@ test('S-13.7 logging a diaper, a bottle and a nap updates the cards at once, wit
   await expect(page.getByText('4 oz')).toBeVisible();
 
   await btn(page, 'Sleep').click();
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await btn(page, 'Nap').click();
   await setNow(context, T + 30 * MIN);
   await stopBtn(page).click();

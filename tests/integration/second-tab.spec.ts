@@ -276,7 +276,7 @@ test.describe('a write that waits', () => {
     const editHash = `#/log/diaper/${entry!.id}`;
     await goTo(page, editHash);
     await expect(saveBtn(page)).toBeVisible();
-    await page.clock.runFor(1);
+    await page.clock.runFor(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
     // Dirty the form with a type chip: the first toast, still alive on the stopped clock, covers "Add a comment".
     await btn(page, 'Both').click();
     await expect(btn(page, 'Both')).toHaveAttribute('aria-pressed', 'true');

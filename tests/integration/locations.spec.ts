@@ -67,7 +67,9 @@ test('F-16.13 Settings > Location: Home first without Remove; add, duplicate mes
   await expect(row(page, "Grandma's")).toBeVisible();
   await expect(row(page, 'Park')).toHaveCount(0);
 
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await row(page, "Grandma's").getByRole('button', { name: 'Remove' }).click();
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await row(page, "Grandma's").getByRole('button', { name: 'Remove' }).click(); // inline confirm
   await expect(row(page, "Grandma's")).toHaveCount(0);
   const places = (await page.evaluate(

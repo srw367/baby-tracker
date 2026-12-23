@@ -335,6 +335,7 @@ test.describe('Stop refused over the Started time or the time to put down', () =
   test('F-04 F-17 sleep: an invalid time to put down refuses Stop, again and again; corrected, Stop saves it', async ({ page, context, baseURL }) => {
     await settle(page, context, baseURL, '999');
     for (let i = 0; i < 2; i++) {
+      await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
       await tapLow(page, 'Stop and save');
       await expectBy(page, 'Stop and save', SETTLE_BAD);
       await expect(settleBox(page)).toBeFocused();
@@ -468,6 +469,7 @@ test.describe('Switch during a slow write', () => {
     await slow.release();
     await expect(btn(page, 'Switch to Left')).toBeEnabled();
     expect(await sides(page)).toEqual([['left', START, T], ['right', T, null]]);
+    await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
     await btn(page, 'Switch to Left').click();
     await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(3);
     expect(await sides(page)).toEqual([['left', START, T], ['right', T, T + MIN], ['left', T + MIN, null]]);

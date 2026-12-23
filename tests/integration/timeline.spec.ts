@@ -335,6 +335,7 @@ test('F-09.9 Settings: set "This phone\'s name" and this phone rows show it; sav
   await expect(rowOf(page, 'Wet diaper')).toContainText('Parent A');
   await goTo(page, '#/settings');
   await field.fill('');
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await btn(page, 'Save').click();
   await goTo(page, '#/timeline');
   await expect(rowOf(page, 'Wet diaper')).toContainText('This phone');
