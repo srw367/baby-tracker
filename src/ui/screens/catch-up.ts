@@ -94,7 +94,8 @@ export const catchUp: Screen = (root, ctx) => {
 
     // Digits still in a focused time box count too (#153).
     const isDirty = () => draft.rows.some((r) => touched.has(r.key)) || [...views.values()].some((v) => v.start.holdsText() || (v.end?.holdsText() ?? false));
-    const frame = createFormFrame(ctx, { title: 'Catch up', isDirty, backLabel: 'Cancel', discardText: 'Discard these entries?' });
+    const refusalShown = () => list.querySelector('.catch-msg.field-error') !== null; // a refused Save says why in the row
+    const frame = createFormFrame(ctx, { title: 'Catch up', isDirty, refusalShown, backLabel: 'Cancel', discardText: 'Discard these entries?' });
     const cctx = (): CatchUpCtx => ({ day: draft.day, zone: draft.zone, now: ctx.now(), unit: units, existing: [] });
     const dayIsToday = () => draft.day.year === today0.year && draft.day.month === today0.month && draft.day.day === today0.day;
 

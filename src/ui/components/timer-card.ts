@@ -24,6 +24,8 @@ export interface TimerCard {
   update(e: Entry, now: number): boolean;
   /** Its buttons still refuse presses: a rebuild of this card must wait too. */
   waiting(): boolean;
+  /** A refusal of one of its buttons is on the card. */
+  refused(): boolean;
   /** Call once its screen is first drawn: the card waits if the tap that opened the screen was on it. */
   opened(): void;
   /** The card has left the screen. */
@@ -173,6 +175,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
       return true;
     },
     waiting: () => waits.some((w) => w.waiting()),
+    refused: () => !failed.hidden,
     opened() {
       if (underFinger(guarded)) again();
     },

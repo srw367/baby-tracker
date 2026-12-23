@@ -33,7 +33,7 @@ export interface FormFrame {
 
 export function createFormFrame(
   ctx: Pick<AppContext, 'forms' | 'nav' | 'stopped'>,
-  o: { title: string; isDirty(): boolean; unsaved?(): boolean; backLabel?: string; discardText?: string },
+  o: { title: string; isDirty(): boolean; unsaved?(): boolean; refusalShown?(): boolean; backLabel?: string; discardText?: string },
 ): FormFrame {
   const bar = createConfirmBar(o.discardText ?? 'Discard this entry?');
   const error = h('p', { class: 'field-error', role: 'alert' });
@@ -83,7 +83,8 @@ export function createFormFrame(
     o.unsaved,
   );
   // Once nothing can be saved, a refusal on screen keeps the screen too; nothing was typed, so nothing is asked (#153).
-  const offRefusal = ctx.forms.register(() => ctx.stopped() && !error.hidden);
+  // `refusalShown` answers for one that the screen shows outside this line.
+  const offRefusal = ctx.forms.register(() => ctx.stopped() && (!error.hidden || (o.refusalShown?.() ?? false)));
   const release = () => {
     offAsking();
     offRefusal();
