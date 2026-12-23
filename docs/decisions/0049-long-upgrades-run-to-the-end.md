@@ -67,7 +67,8 @@ a measurement.
 - The stored version is read first; a newer database is refused before Dexie opens it.
   A read that fails for another reason leaves the decision to Dexie. The check is
   repeated on every open, including the reopen Dexie does when the browser closes the
-  connection.
+  connection. A refused reopen reloads the app only when no form has typed input and no
+  save has just failed; otherwise the screen stays and says the entry was not saved.
 - While an upgrade runs there is no timeout and no "Try again". The screen shows
   progress and asks the parent to keep the app open and the phone unlocked; advice to
   close the app appears only after 2 minutes without progress. The app asks the phone
@@ -78,7 +79,10 @@ a measurement.
 - Full storage during an upgrade is named as such.
 - The error and updating screens say not to delete the app or clear website data.
 - Only the newest version's upgrade touches records. It learns where the database
-  started from the first upgrade Dexie calls.
+  started from the first upgrade Dexie calls. A record older than that starts at its
+  own version, so it skips no step.
+- It ships in two PRs (§7.4.7): the version read, the check on every open and the
+  newer-data warning before Phase 2; the rest with or before the next schema version.
 - Stores, indexes and fields are only added, never removed or changed. Released
   schemas and results are frozen; a step that throws may be corrected if its output
   for inputs it already handled stays the same. Tests check the frozen fixtures.

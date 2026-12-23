@@ -1138,7 +1138,7 @@ nothing else (rule 5).
 | Newer than the app | the stored version, read before Dexie opens and checked again on every Dexie open: `floor(v / 10) > SCHEMA_VERSION` | `open`, then `VersionError` |
 | Not needed | the stored version is current, or there is no database yet | `open`, `check` |
 | Needed, blocked by another tab | the browser's `blocked` event (as in #75) | `blocked` |
-| Running | `upgrade` has been reported **and** `openDb` has not settled | `upgrade`, then progress |
+| Running | `upgrade` has been reported, **and** neither has `check` nor has `openDb` settled | `upgrade`, then progress |
 | Finished | `openDb` resolves; the upgrade has committed | `check` |
 | Failed | `openDb` rejects; nothing was changed. No longer "running" | none; the error kind says why |
 
@@ -1149,7 +1149,7 @@ readNativeVersion(factory, name): Promise<number>   // 0 = no database
   // No database: upgradeneeded with oldVersion 0 → abort, so none is created.
   // Closes its connection in onsuccess, before Dexie opens.
 
-openDb:                                   // new option: onProgress(recordsDone)
+openDb:                                   // new options: onProgress(recordsDone), onNewerData()
   onStep('open')
   v = await readNativeVersion(...).catch(() => 0)   // only a successful read can refuse;
   if newer(v): throw VersionError                   // any other failure falls through to Dexie,
@@ -1158,7 +1158,7 @@ openDb:                                   // new option: onProgress(recordsDone)
                                                     // Dexie's own reopen; replaces the check
                                                     // after db.open()
       // newer → throw VersionError: Dexie closes, nothing is written. On a reopen (the app is
-      // already running) also reload once no write is waiting, as for 'versionchange'
+      // already running) also call onNewerData()
   await db.open()
   // a rejection after 'upgrade' that is not a VersionError: storage full anywhere in the error
   // chain → QuotaExceededError; anything else → UpgradeError (no longer 'unknown')
@@ -1170,7 +1170,8 @@ upgradeStep(tx, N):
                                                       // where the database started
   if N < SCHEMA_VERSION: return                       // schema changes only, no records touched
   for entries, places, sharedSettings:                // the one pass
-    modify: ctx.value = migrateRecord(record, table, from, SCHEMA_VERSION); count; report
+    modify: start = own schemaVersion is a whole number >= 1 ? min(it, from) : from
+            ctx.value = migrateRecord(record, table, start, SCHEMA_VERSION); count; report
   // reports are plain calls inside try/catch: a failing screen can't abort the upgrade
 
 // src/ui/boot-error.ts
@@ -1186,18 +1187,38 @@ until openDb settles  → no screen is final, and stray window errors and reject
 watchdog fires        → today's timeout screen, and boot keeps waiting for the same openDb
 openDb resolves       → wake lock released; the app starts, exactly once, over whatever is shown
 openDb rejects        → the error screen for that kind, with its button
-Try again             → reloads, except while an upgrade is running
+Try again             → reloads, except while an upgrade is running (7.4.2)
 'db-upgrade-failed'   → also calls update.check(), as 'db-too-new' does, to fetch a fixed build;
                         the next start applies it
+
+// src/db/pending-writes.ts
+failed(): number                                      // rw transactions that have rejected
+
+// src/ui/app.ts, on onNewerData()
+before = db.writes.failed(); await db.writes.whenIdle()   // the save that caused the reopen settles
+if !ctx.forms.anyDirty() and db.writes.failed() == before → reload
+else keep the screen and what is typed; show the toast that "was not saved" uses (7.4.3)
 ```
+
+**Refused reopen.** The database stays closed, so nothing on that screen can be
+saved. Reloading would wipe typed input, so the app reloads only when there is none
+and no save has just failed. Closing and reopening the app then shows the
+newer-data screen.
+
+**Where a record starts.** An old build may have written an older record into a
+newer database (before the check on every open). Such a record starts at its own
+version, so it skips no step. A missing or unusable `schemaVersion`, or one higher
+than the database's, counts as the database's version: the upgrade never aborts
+over it, and every record ends at `SCHEMA_VERSION`. A step may therefore meet a
+field it would add, and leaves it as it is (rule 4).
 
 `openDb` reports `open` for the version read too, so the steps #75's tests expect
 stay the same. The read adds one short open to every boot; N-04.10 guards its cost.
 
 **Faster upgrades.** The one pass writes each record once however many versions
-are pending, inside the same single transaction. A phone at version `k` gets
-steps `k+1` to `SCHEMA_VERSION` for each record, the same chain the importer runs,
-so one, two or more versions behind give the same records. It relies on rules 4
+are pending, inside the same single transaction. A record at version `k` gets
+steps `k+1` to `SCHEMA_VERSION`, the same chain the importer runs, so phones one,
+two or more versions behind end with the same records. It relies on rules 4
 and 6. It saves nothing for a phone only one version behind. Writing in batches
 needs no change: Dexie 4.4.7 `modify` already reads and writes 200 records at a
 time. A hand-written `toArray` + `bulkPut` loop, or a larger `modifyChunkSize`,
@@ -1211,7 +1232,8 @@ boot ─ read version ─┬ newer ───────────────
                                          │ "Updating your data", progress, no watchdog
                                          ├ commit ─ check (4 s again) ──> app
                                          └ abort ──> "could not update" / "out of storage"
-later: browser closes the connection ─ Dexie reopens ─ version check ─ newer ─> reload
+later: browser closes the connection ─ Dexie reopens ─ version check ─ newer ─┬ nothing to lose ─> reload
+                                                                             └ else ─> "not saved", form kept
 ```
 
 #### 7.4.3 What the parent sees
@@ -1227,6 +1249,7 @@ clear website data.*
 | Failed | The app could not update your data | as today + keep line | Try again |
 | Storage full | The phone is out of storage | as today + keep line | Try again |
 | Newer data | This copy of the app is older than your data | as today + keep line | Try again |
+| Newer data found while the app is open, with typed input or a failed save | (toast) | Not saved: this copy of the app is older than your data. Note the entry, then close the app and open it again. | none |
 
 A small history shows the updating screen only briefly. It has no button because a
 tap could only restart the work. The 2 minutes restart at every progress report
@@ -1267,7 +1290,7 @@ ships (D-09, rule 7).
    store, and every data change is a pure per-record step in `migrations/vNNN.ts`.
    The app uses these to tell that an upgrade is running and where it started. A
    change that must read other records or create records can't use the one pass and
-   needs its own design.
+   needs its own design. A step keeps a new field that is already there.
 5. **Inside an upgrade, wait only for its own transaction.** Waiting for anything else
    (a timer, `fetch`, a file) lets the browser commit it half done, and the database
    then opens normally. A WebKit test checks every record's version (N-07.34).
@@ -1309,18 +1332,21 @@ exists, the upgrade under test is version 2 to 3.
 | N-07.22 | P | **Interrupted:** reload during that upgrade, then repeat by closing the page. The next open finishes it, with every record once |
 | N-07.23 | P | `db-blocked` is on screen and the other tab closes: the upgrade runs and the app opens without a tap. A Try again tap that lands as it starts does not reload |
 | N-07.24 | P | During an upgrade, a second tab that opens and reloads does not interrupt it, and a stray page error shows no error screen; both tabs end up ready |
-| N-07.25 | **M** | iPhone and Android: time the upgrade of 5,000 and 15,700 records. Over 30 s for 15,700 → reconsider option 4 of ADR 0049 |
+| N-07.25 | **M** | iPhone and Android: time the upgrade of 5,000 and 15,700 records; over 30 s for 15,700 → reconsider option 4 of ADR 0049. Also record the longest gap between progress reports, from the start to `check`, so index building (the test build adds one) and commit are included. It must stay well under the 2 minutes |
 | N-07.26 | **M** | iPhone and Android, during an upgrade: lock the phone, switch apps, force-close. Each time the next open ends with every record present. Note whether the wake lock held |
 | N-07.27 | V | **One pass:** from the frozen v1 and v2 databases each record is written once, the result equals applying the steps one version at a time (also from a database at a patched native version 11), and `upgrade` is reported once |
 | N-07.28 | V | **Frozen results and correction:** each released step turns the previous frozen sample into the next one, byte-equal. With a step that throws on one record, the data stays at its old version; with that step corrected, phones one and two versions behind both upgrade, and other records come out as before [D-07] |
-| N-07.29 | P | After an upgrade that fails, and one that fails for full storage (a write made to throw), Try again reloads and runs it again |
+| N-07.29 | P | Try again reloads: after an upgrade that fails, after one that fails for full storage (a write made to throw), and on the timeout screen when `check` hangs after an upgrade |
 | N-07.30 | P | A stray error and a stray rejection while `openDb` is unsettled (blocked, then upgrading) end nothing: the app starts exactly once. If `openDb` then rejects, its error screen has a button |
 | N-07.31 | P | The upgrade completes and no error screen appears with no `wakeLock` API, with a wake lock refused after the app has opened, and with a progress display that throws |
-| N-07.32 | V | The updating, failed, storage-full and newer-data texts carry the keep line; none offers deletion [D-07] |
+| N-07.32 | V | The updating, failed and storage-full texts carry the keep line; none offers deletion [D-07] |
 | N-07.33 | V | A version read that fails with an error other than "newer" goes on to Dexie, and the database opens |
 | N-07.34 | P | **WebKit, for each new schema:** after the upgrade, every raw record carries `SCHEMA_VERSION` [D-07] |
 | N-07.35 | P | The count rises during a large upgrade. The advice is absent while it rises, past 10 minutes of page clock, and appears after 2 minutes without progress |
-| N-07.36 | V | The connection is closed by the browser's `close` event and the database is now newer: the reopen is refused, nothing is written, and the app reloads once [D-05, D-07] |
+| N-07.36 | V | The connection is closed by the browser's `close` event and the database is now newer: the reopen is refused, nothing is written, and `onNewerData` is called once [D-05, D-07] |
+| N-07.37 | V | In a one-pass upgrade, a record older than the database gets every step from its own version; records with a missing, unusable or higher `schemaVersion` get the database's steps, don't abort it, and end at `SCHEMA_VERSION` [D-07] |
+| N-07.38 | P | As N-07.36 in the running app: a clean screen reloads once; a form with typed input, and a save that fails on the reopen, keep the screen and show "Not saved" [D-07] |
+| N-07.39 | V | The newer-data text carries the keep line and offers no deletion [D-07] |
 | N-04.14 | **M** | Existing: a cold open is still under 2 s with the extra version read |
 
 - Existing tests that change: the `upgrade` case of N-04.19; N-04.21 and N-04.22 (the
@@ -1331,6 +1357,15 @@ exists, the upgrade under test is version 2 to 3.
   database) **and** use a different database name. It seeds its own synthetic data.
 - Full storage is hard to produce on a real phone; N-07.18 and N-07.29 are the
   evidence for it.
+
+#### 7.4.7 Delivery in two PRs
+
+| PR | When | Contents | Tests |
+| --- | --- | --- | --- |
+| 1 | Before Phase 2 | The version read; the check on every open, with the refused-reopen handling; the keep line on the newer-data screen (only older builds show it, so they must already have it) | N-07.14, .15, .33, .36, .38, .39; N-04.14 |
+| 2 | With or before the next schema version | Everything else in §7.4: updating screen, progress, watchdog, screens not final, failures, one pass | N-07.16 to .32 (manual .25, .26), .34, .35, .37; the changed existing tests |
+
+PR 1 reaches every phone at least one deploy before the next schema version (rule 7).
 
 ---
 
