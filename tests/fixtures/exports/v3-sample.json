@@ -1,0 +1,978 @@
+{
+  "format": "baby-tracker-export",
+  "schemaVersion": 3,
+  "exportedAt": 1799686800000,
+  "exportedBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "appVersion": "0.0.0-fixture",
+  "entries": [
+    {
+      "id": "00000004-0000-4000-8000-000000000001",
+      "kind": "diaper",
+      "schemaVersion": 3,
+      "createdBy": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "createdAt": 1799575200000,
+      "updatedAt": 1799575200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799575200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "from the other phone",
+      "details": {
+        "type": "wet"
+      }
+    },
+    {
+      "id": "00000004-0000-4000-8000-000000000003",
+      "kind": "medicine",
+      "schemaVersion": 3,
+      "createdBy": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "createdAt": 1799577000000,
+      "updatedAt": 1799577000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799577000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "medicineName": "Sample syrup 50 mg/mL",
+        "medicineProductId": "00000004-0000-4000-8000-000000000002",
+        "dose": {
+          "value": 2.5,
+          "unit": "ml"
+        },
+        "temperatureEntryId": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000003",
+      "kind": "diaper",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799582400000,
+      "updatedAt": 1799582400000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799582400000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "wet"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000004",
+      "kind": "diaper",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799586000000,
+      "updatedAt": 1799586000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799586000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "00000003-0000-4000-8000-000000000001",
+        "name": "Sample park"
+      },
+      "comment": "synthetic fixture",
+      "details": {
+        "type": "dirty"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000005",
+      "kind": "diaper",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799589600000,
+      "updatedAt": 1799589600000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799589600000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": null,
+        "name": "Typed sample place"
+      },
+      "comment": "Müde, café\nzweite Zeile · 午睡",
+      "details": {
+        "type": "both"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000006",
+      "kind": "diaper",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799591400000,
+      "updatedAt": 1799591400000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799591400000,
+      "startZone": "+05:45",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "wet"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000007",
+      "kind": "feed",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799593200000,
+      "updatedAt": 1799593200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799593200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "method": "bottle",
+        "milk": "formula",
+        "amount": {
+          "value": 3.5,
+          "unit": "oz"
+        }
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000008",
+      "kind": "feed",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799596800000,
+      "updatedAt": 1799596800000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799596800000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "method": "bottle",
+        "milk": "breast_milk",
+        "amount": {
+          "value": 90,
+          "unit": "ml"
+        }
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000009",
+      "kind": "feed",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799600400000,
+      "updatedAt": 1799601900000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799600400000,
+      "startZone": "America/New_York",
+      "end": 1799601900000,
+      "endZone": "America/New_York",
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "method": "breast",
+        "segments": [
+          {
+            "side": "left",
+            "start": 1799600400000,
+            "startZone": "America/New_York",
+            "end": 1799601120000,
+            "endZone": "America/New_York"
+          },
+          {
+            "side": "right",
+            "start": 1799601120000,
+            "startZone": "America/New_York",
+            "end": 1799601900000,
+            "endZone": "America/New_York"
+          }
+        ]
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000010",
+      "kind": "feed",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799602800000,
+      "updatedAt": 1799603880000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799602800000,
+      "startZone": "America/New_York",
+      "end": 1799603880000,
+      "endZone": "America/Chicago",
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "method": "breast",
+        "segments": [
+          {
+            "side": "right",
+            "start": 1799602800000,
+            "startZone": "America/New_York",
+            "end": 1799603400000,
+            "endZone": "America/Chicago"
+          },
+          {
+            "side": "left",
+            "start": 1799603400000,
+            "startZone": "America/Chicago",
+            "end": 1799603880000,
+            "endZone": "America/Chicago"
+          }
+        ]
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000011",
+      "kind": "solids",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799604000000,
+      "updatedAt": 1799604000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799604000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Banana",
+        "liking": 4,
+        "reaction": "none",
+        "amount": {
+          "value": 3,
+          "unit": "scale"
+        },
+        "mixedWith": "formula"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000012",
+      "kind": "solids",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799607600000,
+      "updatedAt": 1799607600000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799607600000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Pear",
+        "liking": 5,
+        "reaction": "s",
+        "amount": {
+          "value": 1.5,
+          "unit": "oz"
+        },
+        "mixedWith": "nothing"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000013",
+      "kind": "solids",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799609400000,
+      "updatedAt": 1799609400000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799609400000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Peas",
+        "liking": null,
+        "reaction": "m",
+        "amount": {
+          "value": 30,
+          "unit": "ml"
+        },
+        "mixedWith": "breast_milk"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000014",
+      "kind": "solids",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799610000000,
+      "updatedAt": 1799610000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799610000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Carrot",
+        "liking": 1,
+        "reaction": "l",
+        "amount": {
+          "value": 2,
+          "unit": "scale"
+        },
+        "mixedWith": "other"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000015",
+      "kind": "solids",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799610300000,
+      "updatedAt": 1799610300000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799610300000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "food": "Oatmeal",
+        "liking": null,
+        "reaction": "none",
+        "amount": null,
+        "mixedWith": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000016",
+      "kind": "sleep",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799611200000,
+      "updatedAt": 1799613900000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799611200000,
+      "startZone": "America/New_York",
+      "end": 1799613900000,
+      "endZone": "America/Chicago",
+      "running": 0,
+      "location": {
+        "placeId": "00000003-0000-4000-8000-000000000001",
+        "name": "Sample park"
+      },
+      "comment": "",
+      "details": {
+        "type": "nap",
+        "rating": null,
+        "settleMinutes": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000017",
+      "kind": "sleep",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799616600000,
+      "updatedAt": 1799616600000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799614800000,
+      "startZone": "America/Chicago",
+      "end": 1799616000000,
+      "endZone": "America/Chicago",
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "nap",
+        "rating": 2,
+        "settleMinutes": 0
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000018",
+      "kind": "sleep",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799665200000,
+      "updatedAt": 1799665200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799629200000,
+      "startZone": "America/New_York",
+      "end": 1799663400000,
+      "endZone": "America/New_York",
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "night",
+        "rating": 4,
+        "settleMinutes": 15
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000019",
+      "kind": "temperature",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799672400000,
+      "updatedAt": 1799672400000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799672400000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "reading": {
+          "value": 100.4,
+          "unit": "f"
+        },
+        "method": "rectal"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000020",
+      "kind": "temperature",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799672460000,
+      "updatedAt": 1799672460000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799672460000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "reading": {
+          "value": 37.0625,
+          "unit": "c"
+        },
+        "method": "forehead"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000021",
+      "kind": "temperature",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799672520000,
+      "updatedAt": 1799672520000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799672520000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "reading": {
+          "value": 98.6,
+          "unit": "f"
+        },
+        "method": "ear"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000022",
+      "kind": "temperature",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799672580000,
+      "updatedAt": 1799672580000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799672580000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "reading": {
+          "value": 36.8,
+          "unit": "c"
+        },
+        "method": "armpit"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000023",
+      "kind": "temperature",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799672640000,
+      "updatedAt": 1799672640000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799672640000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "reading": {
+          "value": 99,
+          "unit": "f"
+        },
+        "method": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000024",
+      "kind": "temperature",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799672700000,
+      "updatedAt": 1799673900000,
+      "rev": null,
+      "deleted": 1,
+      "start": 1799672700000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "reading": {
+          "value": 104.9,
+          "unit": "f"
+        },
+        "method": "ear"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000026",
+      "kind": "medicine",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799673000000,
+      "updatedAt": 1799673000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799673000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "medicineName": "Sample drops 100 mg/5 mL",
+        "medicineProductId": "00000003-0000-4000-8000-000000000025",
+        "dose": {
+          "value": 1.375,
+          "unit": "ml"
+        },
+        "temperatureEntryId": "00000003-0000-4000-8000-000000000019"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000027",
+      "kind": "medicine",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799673600000,
+      "updatedAt": 1799673600000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799673600000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "medicineName": "Motrin",
+        "medicineProductId": null,
+        "dose": {
+          "value": 1.25,
+          "unit": "ml"
+        },
+        "temperatureEntryId": "00000003-0000-4000-8000-000000000024"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000028",
+      "kind": "medicine",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799676000000,
+      "updatedAt": 1799676000000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799676000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "medicineName": "Tylenol",
+        "medicineProductId": null,
+        "dose": {
+          "value": 40,
+          "unit": "mg"
+        },
+        "temperatureEntryId": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000029",
+      "kind": "medicine",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799677800000,
+      "updatedAt": 1799677800000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799677800000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "medicineName": "Sample drops 100 mg/5 mL",
+        "medicineProductId": "00000003-0000-4000-8000-000000000025",
+        "dose": {
+          "value": 1.5,
+          "unit": "ml"
+        },
+        "temperatureEntryId": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000030",
+      "kind": "diaper",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799679600000,
+      "updatedAt": 1799679660000,
+      "rev": null,
+      "deleted": 1,
+      "start": 1799679600000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 0,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "logged by mistake",
+      "details": {
+        "type": "wet"
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000031",
+      "kind": "sleep",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799681400000,
+      "updatedAt": 1799681460000,
+      "rev": null,
+      "deleted": 1,
+      "start": 1799681400000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 1,
+      "location": {
+        "placeId": "home",
+        "name": "Home"
+      },
+      "comment": "",
+      "details": {
+        "type": "night",
+        "rating": null,
+        "settleMinutes": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000032",
+      "kind": "sleep",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799683200000,
+      "updatedAt": 1799683200000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799683200000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 1,
+      "location": {
+        "placeId": "00000003-0000-4000-8000-000000000001",
+        "name": "Sample park"
+      },
+      "comment": "",
+      "details": {
+        "type": "nap",
+        "rating": null,
+        "settleMinutes": null
+      }
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000033",
+      "kind": "feed",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799685000000,
+      "updatedAt": 1799685600000,
+      "rev": null,
+      "deleted": 0,
+      "start": 1799685000000,
+      "startZone": "America/New_York",
+      "end": null,
+      "endZone": null,
+      "running": 1,
+      "location": {
+        "placeId": "00000003-0000-4000-8000-000000000001",
+        "name": "Sample park"
+      },
+      "comment": "",
+      "details": {
+        "method": "breast",
+        "segments": [
+          {
+            "side": "left",
+            "start": 1799685000000,
+            "startZone": "America/New_York",
+            "end": 1799685600000,
+            "endZone": "America/New_York"
+          },
+          {
+            "side": "right",
+            "start": 1799685600000,
+            "startZone": "America/New_York",
+            "end": null,
+            "endZone": null
+          }
+        ]
+      }
+    }
+  ],
+  "places": [
+    {
+      "id": "home",
+      "name": "Home",
+      "schemaVersion": 3,
+      "createdBy": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "createdAt": 1799575200000,
+      "updatedAt": 1799575200000,
+      "rev": null,
+      "deleted": 0
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000001",
+      "name": "Sample park",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799582400000,
+      "updatedAt": 1799582400000,
+      "rev": null,
+      "deleted": 0
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000002",
+      "name": "Old sample place",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799582400000,
+      "updatedAt": 1799582400000,
+      "rev": null,
+      "deleted": 1
+    }
+  ],
+  "sharedSettings": [
+    {
+      "key": "homeZone",
+      "value": "America/New_York",
+      "schemaVersion": 3,
+      "updatedAt": 1799575200000,
+      "rev": null
+    },
+    {
+      "key": "medicineProduct:00000003-0000-4000-8000-000000000025",
+      "value": "Sample drops 100 mg/5 mL",
+      "schemaVersion": 3,
+      "updatedAt": 1799672700000,
+      "rev": null
+    },
+    {
+      "key": "medicineProduct:00000004-0000-4000-8000-000000000002",
+      "value": "Sample syrup 50 mg/mL",
+      "schemaVersion": 3,
+      "updatedAt": 1799575200000,
+      "rev": null
+    },
+    {
+      "key": "parentName:cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "value": "Parent A",
+      "schemaVersion": 3,
+      "updatedAt": 1799582400000,
+      "rev": null
+    },
+    {
+      "key": "parentName:dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "value": null,
+      "schemaVersion": 3,
+      "updatedAt": 1799582400000,
+      "rev": null
+    },
+    {
+      "key": "tempLocation",
+      "value": {
+        "placeId": "00000003-0000-4000-8000-000000000001",
+        "name": "Sample park"
+      },
+      "schemaVersion": 3,
+      "updatedAt": 1799683200000,
+      "rev": null
+    }
+  ]
+}

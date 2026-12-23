@@ -1553,14 +1553,16 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/inspection/export-import-scan.test.ts` | D-09.27 backup.ts never hard-deletes (D-05.4: no delete, bulkDelete or clear on a table) | passing |
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 there is no "!tests/fixtures/**" line (it would re-allow any file under tests/fixtures) | passing |
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 every exception ("!" line) names one fixture file: no wildcard and no directory | passing |
-| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the ignore patterns for real exports are still there: *export*.json, *.csv, baby-tracker-*.json | passing |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the ignore patterns for real exports are still there: *export*.json, *.csv, baby-tracker-*.json and .txt, *baby-tracker-[0-9]* | passing (#85) |
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 there is at least the frozen v1-sample.json | passing |
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 %s: every UUID is synthetic | passing |
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the id check accepts the design's two patterns and rejects an ordinary random v4 | passing |
 | P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the guard finds a made-up real-looking export | passing |
-| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the scan finds the test files | passing |
-| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 no baby-tracker-*.json and no *.csv under tests/ (except the listed exceptions, none today) | passing |
-| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the name check flags the app's export names and any csv | passing |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the scan finds the tracked files, inside tests/ and outside it | passing (#85) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 no tracked file is named like an export (except the listed exceptions, none today) | passing (#85) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the name check flags the backup as .txt and every renamed copy of it | passing (#85) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 git itself ignores each of those names, at the root and under tests/fixtures | passing (#85) |
+| P-09 | 1 | `tests/unit/inspection/fixture-guard.test.ts` | P-09.S23 the name check flags the app's export names and any csv, and not ordinary files | passing (#85) |
 | D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 the file starts with a byte-order mark (U+FEFF) | passing |
 | D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 the current header columns are in order (no deleted, rev or schema_version) | passing |
 | D-09 | 1 | `tests/unit/io/export-csv.test.ts` | D-09.16 an empty database still gives the BOM and the header, and no rows | passing |
@@ -1625,6 +1627,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/export-json.test.ts` | D-09.35 a breast-segment time 2 days after now makes the feed unreadable | passing |
 | D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 2026-12-10T14:30Z with home zone New York is baby-tracker-2026-12-10-0930.json | passing |
 | D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 the csv extension gives baby-tracker-2026-12-10-0930.csv | passing |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 the txt extension gives baby-tracker-2026-12-10-0930.txt | passing |
 | D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 it uses the home zone, not the host zone: %s | passing |
 | D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 the day changes with the home zone: 2027-01-16T03:00Z is 10:00 PM on 15 Jan in New York | passing |
 | D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.14 midnight is 0000 (not 2400): 2027-01-16T05:00Z is 00:00 EST on 16 Jan | passing |
@@ -2990,6 +2993,28 @@ Deploy order (#144) has no requirement ID; these tests are named by the issue. N
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 fails and publishes nothing when %s | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the current commit, skips an older one, fails with no origin | passing |
 
+## #156a Preparation for weight and height (F-10, N-07, D-09)
+
+No behaviour change. `decimal()` and `numberHint()` moved to `src/ui/view/number-text.ts`, and version 3 is frozen
+(`tests/fixtures/schema/v3.ts`, `tests/fixtures/exports/v3-*.json`; outings-and-growth.md 2.1 condition 9).
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 accepts {plain digits, decimals, a leading point, a minus sign} | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 refuses {blank, signs, comma, stray point, spaces, text, exponent and other forms, non-ASCII digits} | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 very long input has no length limit and is read as Number() reads it | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 {typed text}: the comma, trailing point or general hint | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 version, tables, keys and indexes are those of the snapshot | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 every raw record and local-only field is as it was, the dose history flag included | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 the repository reads it: every entry, the running timers, the confirmed doses, and an export equal to the sample | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 every entry kind, linked medicines, tombstones, running timers, places and settings | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 the sample holds the values written out in this test | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 every record passes validation with the current version stamp | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 the check accepts every record unchanged | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 on a new phone every record is stored as in the file | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 a stored v3 database with a {cleared, typed} temporary location opens unchanged | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 a {cleared, typed} temporary location imports onto a new phone | passing |
+
 ## #112 part 1: the stored version is checked before and on every open (ADR 0049, design data-model 7.4.6, 7.4.7)
 
 Tests written first. N-04.14 (cold open on the phones with the extra read) stays the manual row above; N-04.10 guards the warm cost. Changed existing tests: N-04.19 (`tests/unit/ui/boot-error-second-tab.test.ts`), N-04.21 and N-04.22 (`tests/integration/second-tab.spec.ts`) now expect the keep line in place of "Entries already saved are safe."; `tests/unit/ui/boot-error.test.ts` "N-04.6 no help text offers to delete data (D-07)" sets aside the keep line, the one sentence that names deleting. N-07.16 to N-07.32, .34, .35 and .37 belong to part 2.
@@ -3214,3 +3239,35 @@ The rules are in `src/domain/feed-sides.ts` and `src/ui/view/feed-sides-vm.ts`, 
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 Back asks before discarding applied side changes | passing (guard) |
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.48 an End on "Now" is cleared when the last side, after a break, is removed | passing (guard) |
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 a tap while a box still holds unread text is not lost when its message appears | passing (guard) |
+
+## #85 Android backup file (ADR 0055)
+
+Design `docs/design/export-import.md` 7.1 and 13.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.55 %s is apple | passing |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.55 %s is other | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.56 apple: .json, application/json | passing (#85, pins existing behaviour) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.56 other: .txt, type exactly text/plain, kind still json | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.56 the two JSON files are byte for byte equal and the .txt text passes checkImportText with the same counts | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.56 the CSV has the same name, type and bytes on both platforms | passing (#85, pins existing behaviour) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 apple hint, JSON note and after-sharing text are unchanged | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 other hint | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 other JSON note | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 other after sharing, JSON and CSV | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 no other text says "iPhone", "iCloud" or "Saved" | passing |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 the CSV note about deleted entries is unchanged | passing (#85, pins existing behaviour) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 JSON: the .txt name, the Android hint and note before Save, a text/plain File of that name, the "Shared." text, lastExportAt set | passing |
+| D-09, P-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 JSON with share rejecting NotAllowedError: the failure line, share called once, no download, lastExportAt unchanged | passing |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 CSV: the Android hint before Save, a .csv text/csv File, and after sharing the CSV text | passing |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.42 canShare false: the panel shows exactly the unavailable line with its code, stays ready, and share is not called | passing (#85, pins existing behaviour) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.59 {iPhone, Android}: the accept attribute and the intro are exactly the design's | passing |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.59 {iPhone, Android}: the same backup as x.txt, x (1).txt, x.json.txt, x with no type and x.json reaches the same summary | passing (#85, pins existing behaviour) |
+| D-09, P-09 | 1 | `tests/integration/import.spec.ts` | D-09.59 P-09 {iPhone, Android}: {a .csv, a plain-text .txt} is not a backup: the two app lines, no text or name from the file, nothing changed | passing (#85, pins existing behaviour) |
+| P-09 | 1 | `tests/integration/import.spec.ts` | P-09.S21 %s, picked as .txt (text/plain): only app text and numbers on the page, no img, dialog, CSP violation or console text with the sentinel | passing (#85, pins existing behaviour) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.63 {an empty .txt, a .txt over the size limit (25 MiB + 1 byte)}: its reason, the file is not read, nothing changed | passing (#85, pins existing behaviour) |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.63 the read counter does count a .txt that is read (control) | passing (#85, pins existing behaviour) |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S24 in src/ only ui/components/export-panel.ts reads userAgent | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S24 the scan itself catches each way of reading it, and not a parameter of that name | passing (#85, pins existing behaviour) |
+| D-09 | 1 | `manual (system test)` | D-09.M4 (#85) Android: the backup saves on the phone as .txt and imports; iPhone still .json | not run |

@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import { exportFileName } from '../../../src/io/file-names';
 
-const NAME = /^baby-tracker-\d{4}-\d{2}-\d{2}-\d{4}\.(json|csv)$/;
+const NAME = /^baby-tracker-\d{4}-\d{2}-\d{2}-\d{4}\.(json|txt|csv)$/;
 const NY = 'America/New_York';
 
 describe('D-09.14 exportFileName', () => {
@@ -14,6 +14,10 @@ describe('D-09.14 exportFileName', () => {
 
   test('D-09.14 the csv extension gives baby-tracker-2026-12-10-0930.csv', () => {
     expect(exportFileName(Date.UTC(2026, 11, 10, 14, 30), NY, 'csv')).toBe('baby-tracker-2026-12-10-0930.csv');
+  });
+
+  test('D-09.14 the txt extension gives baby-tracker-2026-12-10-0930.txt', () => {
+    expect(exportFileName(Date.UTC(2026, 11, 10, 14, 30), NY, 'txt')).toBe('baby-tracker-2026-12-10-0930.txt');
   });
 
   test.each([
@@ -46,6 +50,7 @@ describe('D-09.14 exportFileName', () => {
     [Date.UTC(2026, 11, 10, 14, 30), NY, 'json'],
     [Date.UTC(2027, 0, 16, 5, 0), 'Asia/Kolkata', 'csv'],
     [Date.UTC(2099, 11, 31, 23, 59), 'Pacific/Auckland', 'json'],
+    [Date.UTC(2027, 2, 14, 7, 30), NY, 'txt'],
   ] as const)('D-09.14 %s %s .%s matches the name pattern and nothing else', (now, zone, ext) => {
     const name = exportFileName(now, zone, ext);
     expect(name).toMatch(NAME);

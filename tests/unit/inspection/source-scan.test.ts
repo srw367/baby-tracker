@@ -133,3 +133,20 @@ describe('P-09 no network access in src/', () => {
     expect(offenders(/https?:\/\//)).toEqual([]);
   });
 });
+
+// #85 (design export-import 7.1, ADR 0055): the user agent is read in one place, the export panel, and passed on from there.
+describe('P-09.S24 navigator.userAgent is read only by the export panel', () => {
+  // navigator.userAgent, navigator?.userAgent, navigator['userAgent'], any other `.userAgent`, or destructuring from navigator.
+  const READS = /\.\s*userAgent\b|\[\s*['"`]userAgent['"`]\s*\]|\{[^{}]*\buserAgent\b[^{}]*\}\s*=\s*(?:globalThis\.|window\.)?navigator\b/;
+
+  test('P-09.S24 in src/ only ui/components/export-panel.ts reads userAgent', () => {
+    expect(offenders(READS)).toEqual(['ui/components/export-panel.ts']);
+  });
+
+  test('P-09.S24 the scan itself catches each way of reading it, and not a parameter of that name', () => {
+    for (const s of ['navigator.userAgent', 'navigator?.userAgent', "navigator['userAgent']", 'const { userAgent } = navigator;', 'globalThis.navigator.userAgent']) {
+      expect(READS.test(s), s).toBe(true);
+    }
+    expect(READS.test('const sharePlatform = (userAgent: string) => /iPhone/.test(userAgent);')).toBe(false);
+  });
+});

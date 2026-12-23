@@ -1,10 +1,10 @@
 // The export panel (design export-import 8.1), shared by Settings and the import screen. Two taps by design: the first
-// prepares the file, the second shares it, because iOS only opens the share sheet straight from a tap.
+// prepares the file, the second shares it, because the share sheet only opens straight from a tap.
 // The panel reads the database; it writes only deviceMeta.lastExportAt, and only after a JSON save.
 import type { AppContext } from '../context';
 import { h } from '../dom';
-import { saveFile } from '../files';
-import { TEXT, detailLine, shareFailedText, prepareExport, unreadableWarnings } from '../view/export-vm';
+import { saveFile, sharePlatform } from '../files';
+import { TEXT, detailLine, hintText, jsonNoteText, savedText, shareFailedText, prepareExport, unreadableWarnings } from '../view/export-vm';
 import type { ExportKind, PreparedExport } from '../view/export-vm';
 
 type PanelState =
@@ -12,7 +12,7 @@ type PanelState =
   | { s: 'preparing' }
   | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'unavailable' | { shareFailed: string } | { unavailable: string } }
   | { s: 'saving'; p: PreparedExport }
-  | { s: 'saved' }
+  | { s: 'saved'; kind: ExportKind }
   | { s: 'failed'; reason: string };
 
 export interface ExportPanel {
@@ -34,6 +34,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
   let state: PanelState = { s: 'idle' };
   let token = 0; // a newer open() or a close() makes an older answer stale
   let destroyed = false;
+  const platform = sharePlatform(navigator.userAgent); // used only to pick the file ending and the texts (ADR 0055)
 
   // The panel is the last thing on the page, so it would open below the screen or behind the nav (#111). "nearest" leaves
   // the view alone when it is already visible; the scroll is instant (no motion). The second call is for a panel taller
@@ -86,7 +87,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
     if (typeof result === 'object') return set({ s: 'ready', p, note: { shareFailed: result.failed } });
     await record(p);
     if (mine !== token || destroyed) return;
-    set({ s: 'saved' });
+    set({ s: 'saved', kind: p.kind });
   };
 
   function paint() {
@@ -103,7 +104,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         add(line(TEXT.makeFailed, 'field-error'), h('p', { class: 'muted reason-code' }, `Code: ${state.reason}`), h('div', { class: 'row-actions' }, button('Close', close)));
         break;
       case 'saved':
-        add(line(TEXT.saved), h('div', { class: 'row-actions' }, button('Close', close)));
+        add(line(savedText(platform, state.kind)), h('div', { class: 'row-actions' }, button('Close', close)));
         break;
       case 'saving':
       case 'ready': {
@@ -111,8 +112,8 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         const ready = state.s === 'ready' ? state : null;
         add(h('p', { class: 'file-name' }, p.name), line(detailLine(p)));
         for (const w of unreadableWarnings(p.counts)) add(line(w, 'warn'));
-        add(line(TEXT.hint));
-        add(line(p.kind === 'json' ? TEXT.jsonNote : TEXT.csvNote));
+        add(line(hintText(platform)));
+        add(line(p.kind === 'json' ? jsonNoteText(platform) : TEXT.csvNote));
         if (ready?.note === 'not-saved') add(line(TEXT.notSaved));
         if (typeof ready?.note === 'object' && 'shareFailed' in ready.note) add(line(shareFailedText(ready.note.shareFailed), 'field-error'));
         if (ready?.note === 'unavailable') add(line(TEXT.shareUnavailable, 'field-error'));
@@ -141,7 +142,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         try {
           const [snapshot, homeZone, deviceId] = await Promise.all([ctx.backup.readSnapshot(), ctx.settings.getHomeZone(), ctx.settings.getDeviceId()]);
           if (mine !== token) return;
-          const res = prepareExport(kind, snapshot, { now: ctx.now(), deviceId, homeZone, appVersion: appVersion() });
+          const res = prepareExport(kind, snapshot, { now: ctx.now(), deviceId, homeZone, appVersion: appVersion(), platform });
           set(res.ok ? { s: 'ready', p: res.prepared, note: 'none' } : { s: 'failed', reason: res.reason });
         } catch {
           if (mine === token) set({ s: 'failed', reason: 'read-failed' });

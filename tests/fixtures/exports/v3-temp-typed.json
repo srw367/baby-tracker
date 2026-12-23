@@ -1,0 +1,39 @@
+{
+  "format": "baby-tracker-export",
+  "schemaVersion": 3,
+  "exportedAt": 1799755200000,
+  "exportedBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "appVersion": "0.0.0-fixture",
+  "entries": [],
+  "places": [
+    {
+      "id": "home",
+      "name": "Home",
+      "schemaVersion": 3,
+      "createdBy": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "createdAt": 1799755200000,
+      "updatedAt": 1799755200000,
+      "rev": null,
+      "deleted": 0
+    }
+  ],
+  "sharedSettings": [
+    {
+      "key": "homeZone",
+      "value": "America/New_York",
+      "schemaVersion": 3,
+      "updatedAt": 1799755200000,
+      "rev": null
+    },
+    {
+      "key": "tempLocation",
+      "value": {
+        "placeId": null,
+        "name": "Typed sample spot"
+      },
+      "schemaVersion": 3,
+      "updatedAt": 1799755200000,
+      "rev": null
+    }
+  ]
+}

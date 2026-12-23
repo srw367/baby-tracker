@@ -17,6 +17,7 @@ import { offerUndo } from '../undo';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { FormState } from '../view/entry-form-vm';
 import { issueText } from '../view/issue-text';
+import { decimal, numberHint } from '../view/number-text';
 import { readingRefusal } from '../view/reading-check';
 import { careAgedTimeText, careDayTitle, careLastReadingText, careNewestText, careRefusedText, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
 import { resolveTime } from '../view/time-vm';
@@ -25,12 +26,6 @@ import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 // Only changed text is written: the age is repainted by the ticker while the form is open (#116).
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
-const decimal = (text: string): number => /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(text) ? Number(text) : NaN;
-// Why a typed number is refused. A comma is never guessed to be a decimal point (#123).
-const numberHint = (text: string): string =>
-  text.includes(',') ? 'Use a point for decimals, not a comma.'
-    : /\d\.$/u.test(text) ? 'Add a digit after the point, or remove the point.'
-      : 'Enter a number using digits, with a point for decimals.';
 const UNAVAILABLE = 'Medicine history unavailable for this product.';
 const action = (name: string, run: () => void, cls = 'btn') => {
   const b = h('button', { type: 'button', class: cls }, name);
