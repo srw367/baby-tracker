@@ -103,7 +103,8 @@ export const logFeed: Screen = (root, ctx) => {
           try {
             const loc = await resolveLocation(state.location.choice, ctx.settings);
             const input = buildTimerInput(state, loc);
-            if (old) await ctx.entries.stopTimer(old.id);
+            // Only while it still runs: a second tap after a failed start finds it stopped already (#132).
+            if (old && (await ctx.entries.listRunning()).some((e) => e.id === old.id)) await ctx.entries.stopTimer(old.id);
             const { entry } = await ctx.entries.startBreastFeed(side, input);
             frame.release();
             try {

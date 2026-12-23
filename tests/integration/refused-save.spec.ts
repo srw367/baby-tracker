@@ -119,6 +119,28 @@ for (const f of FORMS) {
     });
   }
 
+  // #121: the refusal changes the form's height; Save stays where the finger is, so nothing else comes under it.
+  for (const height of [664, 520]) {
+    test(`F-21.38 ${f.form}: after a refused save the Save button has not moved (viewport ${height} px high)`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width: 390, height });
+      await fixClock(context);
+      await openStale(page, baseURL, await context.newPage());
+      const save = btn(page, f.save);
+      await save.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const before = (await save.boundingBox())!;
+      const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+      await page.touchscreen.tap(x, y);
+      await expect(alertText(page)).toHaveText(f.refused);
+      // Within 2 px: scrolling lands on whole pixels.
+      expect(Math.abs((await save.boundingBox())!.y - before.y)).toBeLessThanOrEqual(2);
+      await expect(alertText(page)).toBeInViewport();
+      for (let i = 0; i < 4; i += 1) await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(600);
+      expect(await count(page)).toBe(2);
+      if (f.form === 'medicine') await expect(btn(page, 'Link a temperature')).toHaveAttribute('aria-expanded', 'false');
+    });
+  }
+
   for (const gap of [60, 200]) {
     test(`F-21.29 ${f.form}: a double tap ${gap} ms apart on a normal save stores exactly one entry`, async ({ page, context, baseURL }) => {
       await fixClock(context);
@@ -211,4 +233,15 @@ test('F-21.33 medicine: the Newest and Earlier lines name the medicine', async (
   await f.newer(page);
   await expect(main(page).getByText(/^Newest recorded dose/)).toHaveText(f.newest);
   await expect(main(page).getByText(/^Earlier recorded dose/)).toHaveText(`Earlier recorded dose · ${PRODUCT_LABEL} · Jan 15, 5:00 PM · 5 h 0 min ago`);
+});
+
+test('N-01 medicine: the Dose given label is on its own line above its box', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await btn(page, 'Meds').click();
+  const label = (await main(page).getByText('Dose given', { exact: true }).boundingBox())!;
+  const box = (await main(page).getByRole('textbox', { name: 'Dose' }).boundingBox())!;
+  const add = (await btn(page, 'Add medicine').boundingBox())!;
+  expect(label.y, 'below the Add medicine button').toBeGreaterThanOrEqual(add.y + add.height);
+  expect(label.y + label.height, 'above the dose box').toBeLessThanOrEqual(box.y);
 });
