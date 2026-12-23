@@ -319,3 +319,9 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 311 | 2026-12-23 | Two merges 10 seconds apart were deployed in the wrong order, so the live app was one version behind from 07:40 to 08:33 UTC. The PM ran the newest deploy again. No data affected. | PM | #144 |
 | 312 | 2026-12-23 | The deploy job publishes only the head of main; waiting deploys queue. Security review (Opus/medium, small change) and verifier passed; the first real run published correctly (PR #145). If the head of main fails its tests, nothing is published. | PM | #144 |
 | 313 | 2026-12-23 | Small findings on quick taps (no sign when a tap is ignored, the toast over Stop after a Switch) left for later as #147. | PM | #147 |
+| 314 | 2026-12-23 | F-21 reworded: the plain Tylenol and Motrin presets keep an empty dose box, because they name no strength. The app already works this way. | PO | F-21, #71 |
+| 315 | 2026-12-23 | The temperature form starts empty. The last reading is shown as text only. Replaces the reading prefill in ADRs 0033 and 0034; the method starts unset too (PM). | PO, PM | #149, F-10, F-20 |
+| 316 | 2026-12-23 | F-10 states the accepted temperature range for new and changed readings. | PO | F-10 |
+| 317 | 2026-12-23 | N-04 allows a longer first open after a rare storage update, with an "Updating your data" screen. ADR 0049 accepted; its first part can be built now. | PO | #112, N-04, N-07 |
+| 318 | 2026-12-23 | Before the next storage update ships, both parents test it on their phones, at a separate host with made-up data. | PO | #112, N-07 |
+| 319 | 2026-12-23 | Manual checks D-09.M2, F-18.34 and the P-02 certificate check in Phase 1 dropped: covered by other tests. P-02 is checked again on the Pi in Phase 2. | PO | #77 |

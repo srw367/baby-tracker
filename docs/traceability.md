@@ -373,7 +373,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows localhost and 127.0.0.1 | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 1 for a wss:// WebSocket | passing |
 | P-02 | 1 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title | passing |
-| P-02 | 1 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | manual – installed over HTTPS and opens offline (P-02.5, #77); refusal of plain HTTP not recorded |
+| P-02 | 1 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | dropped by PO 2026-12-23: covered by other tests |
 | P-09 | 3 | `tests/integration/smoke.spec.ts` | P-09 every network request goes to the local preview origin only | passing (CI and local WebKit) |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes: %s | passing |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2027 spring-forward instant (New York 07:00Z) | passing |
@@ -1872,7 +1872,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 formatRoute({ name: "import" }) is "#/settings/import" and the two round-trip | passing |
 | D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 #/settings is still the settings route, and other paths under settings are home | passing |
 | D-09 | 1 | manual (iPhone) | D-09.M1 backup gate procedure: Export backup (JSON), Save to Files, On My iPhone, then Import a backup shows "Everything in this file is already on this phone" | manual |
-| D-09 | 1 | manual (iPhone) | D-09.M2 Phase 1 exit round trip: export from the installed app, import into a Safari Private Browsing tab, two sample days match | manual |
+| D-09 | 1 | manual (iPhone) | D-09.M2 Phase 1 exit round trip: export from the installed app, import into a Safari Private Browsing tab, two sample days match | dropped by PO 2026-12-23: covered by other tests |
 | D-09 | 1 | manual (iPhone) | D-09.M3 the CSV opens in Numbers: columns as section 3.2, times readable, a comment starting with = shows as text, no deleted entries | manual |
 
 ## #33 Solids (F-01 solids part, F-18)
@@ -2003,7 +2003,7 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 %s: isUsableSolids is false and solidsSummary returns [] without throwing | passing |
 | P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 a valid record is usable; a deleted one and a non-solids one are not | passing |
 | P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 a valid but HTML-looking food is usable (shown as text only) | passing |
-| F-18 | 1 | manual (iPhone) | F-18.34 log solids with a recent food in 5 taps (Solids, chip, liking, amount, Save); log one with a new food and an oz amount | manual |
+| F-18 | 1 | manual (iPhone) | F-18.34 log solids with a recent food in 5 taps (Solids, chip, liking, amount, Save); log one with a new food and an oz amount | dropped by PO 2026-12-23: covered by other tests |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 the sample is a v2 export with solids of every amount type, a solids tombstone and a running sleep | passing |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 every record of the sample passes validation with the current version stamp | passing |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 opening the v2 database preserves every raw field and local state except the version stamp | passing |
