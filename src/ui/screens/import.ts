@@ -19,7 +19,7 @@ export const importScreen: Screen = (root, ctx) => {
   let homeZone = 'America/New_York';
   let gone = false;
 
-  const input = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Backup file' });
+  const input = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', 'aria-label': 'Backup file' });
   input.hidden = true;
   const body = h('div', { class: 'import-body' });
   const exportHost = h('div', { class: 'export-host' });

@@ -5,7 +5,7 @@
 //  - Settings (#/settings) has a "Data" section (<h2>Data</h2>) with three buttons named "Export backup (JSON)",
 //    "Export spreadsheet (CSV)" and "Import a backup..." (a button or a link), a "Last exported: ..." line or "Not exported yet".
 //  - The export panel shows the file name, size, counts, then buttons "Save file" and "Cancel"; states "Preparing the file...",
-//    "Saved. ...", "Not saved.", "Couldn't make the file. Nothing was saved.", "Couldn't open the share sheet." + "Download".
+//    "Saved. ...", "Not saved.", "Couldn't make the file. Nothing was saved.", "Couldn't open the share sheet (<code>).".
 //  - #/settings/import has an <input type="file"> (shown through a "Choose file" control), then the states of 8.2: a summary
 //    <table>, buttons "Import ..." / "Cancel" / "Export this phone first" / "Done" / "Delete and import" / "Back" /
 //    "Choose another file" / "Check again", a deletion block with role "alert", and the app texts of 8.2.
@@ -39,7 +39,6 @@ export const TXT = {
   makeFailed: "Couldn't make the file. Nothing was saved.",
   shareFailed: "Couldn't open the share sheet.",
   checkHint: 'Check the file with Import a backup.',
-  iCloudWarning: 'may save to iCloud Drive',
   futureEntries: "Some entries have times in the future. Check the phone's date and time.",
   deletedOnlyInJson: 'Deleted entries are only in the JSON backup.',
 } as const;
@@ -72,11 +71,12 @@ export async function lastExportAt(page: Page): Promise<number | undefined> {
 
 // ---------------------------------------------------------------- the share sheet and downloads
 
-export type ShareMode = 'share' | 'abort' | 'fail' | 'none';
+export type ShareMode = 'share' | 'abort' | 'fail' | 'cannot' | 'none';
 /**
  * Before any page script runs: stub navigator.share / canShare. 'share' captures the File and resolves; 'abort' captures it
- * and rejects with AbortError (the parent closed the sheet); 'fail' captures it and rejects with NotAllowedError; 'none'
- * removes both so the app falls back to a download link. Captured files are in window.__shared as { name, type, text }.
+ * and rejects with AbortError (the parent closed the sheet); 'fail' captures it and rejects with NotAllowedError; 'cannot'
+ * has canShare answer false (share would still capture, so "not called" can be checked); 'none' removes both, so sharing
+ * is unavailable. Captured files are in window.__shared as { name, type, text }.
  */
 export async function installShareStub(page: Page, mode: ShareMode) {
   await page.addInitScript((m) => {
@@ -87,7 +87,7 @@ export async function installShareStub(page: Page, mode: ShareMode) {
       Object.defineProperty(Navigator.prototype, 'canShare', { value: undefined, configurable: true });
       return;
     }
-    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => m !== 'cannot', configurable: true });
     Object.defineProperty(navigator, 'share', {
       configurable: true,
       value: async (data: { files?: File[] }) => {
@@ -138,9 +138,9 @@ export function watchPage(page: Page) {
 
 // ---------------------------------------------------------------- files to pick
 
-export const asFile = (content: string | object, name = 'backup.json') => ({
+export const asFile = (content: string | object, name = 'backup.json', mimeType = 'application/json') => ({
   name,
-  mimeType: 'application/json',
+  mimeType,
   buffer: Buffer.from(typeof content === 'string' ? content : JSON.stringify(content)),
 });
 /** An export envelope (compact JSON object). Records are passed in canonical field order by the caller. */

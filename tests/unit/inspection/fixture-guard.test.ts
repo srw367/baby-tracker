@@ -1,11 +1,12 @@
 // #12 (docs/design/export-import.md 14 task 6, 13 P-09.S23): the public repo must never hold a real export.
-// CI fails if .gitignore re-allows everything under tests/fixtures, if an export-shaped file is committed under tests/,
-// or if a fixture export holds an id that is not obviously synthetic. Real exports hold real device ids and entries.
+// CI fails if .gitignore re-allows everything under tests/fixtures, if an export-shaped file is tracked anywhere in the
+// repository (git ls-files, #85), or if a fixture export holds an id that is not obviously synthetic. Real exports hold real device ids and entries.
 //
 // Synthetic ids (the design's patterns): one repeated hex character apart from the version and variant digits
 // (aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa), or the counter form 0000000N-0000-4000-8000-00000000000N.
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..', '..');
@@ -19,9 +20,12 @@ const COUNTER = /^[0-9]{8}-0000-4000-8000-[0-9]{12}$/;
 const isSyntheticId = (id: string): boolean => REPEATED.test(id) || COUNTER.test(id);
 const nonSyntheticIds = (text: string): string[] => (text.match(UUID_ANY) ?? []).filter((id) => !isSyntheticId(id));
 
-/** Names an export or a spreadsheet copy would have (the app's export file names, and any CSV). */
-const EXPORT_NAME = /^baby-tracker-.*\.json$|\.csv$/i;
-/** Files allowed to look like an export. None today; add a path (relative to tests/) here only for a synthetic fixture. */
+/**
+ * Names an export or a spreadsheet copy would have: the app's export file names, renamed copies of them ("Copy of ...",
+ * " (1)", ".json.txt", ".txt.zip", no ending), and any CSV.
+ */
+const EXPORT_NAME = /baby-tracker-[0-9]|^baby-tracker-.*\.(json|txt)$|\.csv$/i;
+/** Files allowed to look like an export. None today; add a path (from the repository root) here only for a synthetic fixture. */
 const NAME_EXCEPTIONS: string[] = [];
 
 describe('P-09.S23 .gitignore keeps real exports out of the repository', () => {
@@ -39,14 +43,14 @@ describe('P-09.S23 .gitignore keeps real exports out of the repository', () => {
     }
   });
 
-  test('P-09.S23 the ignore patterns for real exports are still there: *export*.json, *.csv, baby-tracker-*.json', () => {
-    for (const p of ['*export*.json', '*.csv', 'baby-tracker-*.json']) expect(lines, p).toContain(p);
+  test('P-09.S23 the ignore patterns for real exports are still there: *export*.json, *.csv, baby-tracker-*.json and .txt, *baby-tracker-[0-9]*', () => {
+    for (const p of ['*export*.json', '*.csv', 'baby-tracker-*.json', 'baby-tracker-*.txt', '*baby-tracker-[0-9]*']) expect(lines, p).toContain(p);
   });
 });
 
 describe('P-09.S23 committed export fixtures use only synthetic ids', () => {
   const exportsDir = join(TESTS, 'fixtures', 'exports');
-  const fixtures = listFiles(exportsDir).filter((f) => f.endsWith('.json'));
+  const fixtures = listFiles(exportsDir); // every file, whatever its ending (#85)
 
   test('P-09.S23 there is at least the frozen v1-sample.json', () => {
     expect(fixtures.map((f) => f.slice(exportsDir.length + 1))).toContain('v1-sample.json');
@@ -73,20 +77,41 @@ describe('P-09.S23 committed export fixtures use only synthetic ids', () => {
   });
 });
 
-describe('P-09.S23 no file under tests/ is named like an export', () => {
-  const files = listFiles(TESTS).map((f) => f.slice(TESTS.length + 1).split(sep).join('/'));
+/** The names design 14.1 / P-09.S23 lists: the .txt backup and the ways it gets renamed, plain and after "Copy of ". */
+const STEM = 'baby-tracker-2026-12-10-0930';
+const BACKUP_NAMES = ['.txt', ' (1).txt', '.json.txt', '.txt.zip', ''].flatMap((end) => [`${STEM}${end}`, `Copy of ${STEM}${end}`]);
 
-  test('P-09.S23 the scan finds the test files', () => {
-    expect(files.length).toBeGreaterThan(40);
+describe('P-09.S23 no tracked file is named like an export', () => {
+  // All tracked files, not only tests/. Works in CI: actions/checkout gives a git work tree.
+  const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+
+  test('P-09.S23 the scan finds the tracked files, inside tests/ and outside it', () => {
+    expect(files.length).toBeGreaterThan(100);
+    expect(files).toContain('package.json');
+    expect(files).toContain('tests/fixtures/exports/v1-sample.json');
   });
 
-  test('P-09.S23 no baby-tracker-*.json and no *.csv under tests/ (except the listed exceptions, none today)', () => {
+  test('P-09.S23 no tracked file is named like an export (except the listed exceptions, none today)', () => {
     const bad = files.filter((f) => EXPORT_NAME.test(f.split('/').pop()!) && !NAME_EXCEPTIONS.includes(f));
     expect(bad).toEqual([]);
   });
 
-  test('P-09.S23 the name check flags the app\'s export names and any csv', () => {
-    for (const n of ['baby-tracker-2026-12-10-0930.json', 'baby-tracker-x.json', 'data.csv', 'EXPORT.CSV']) expect(EXPORT_NAME.test(n), n).toBe(true);
-    for (const n of ['v1-sample.json', 'export-builders.ts', 'csv-parse.ts', 'baby-tracker.test.ts']) expect(EXPORT_NAME.test(n), n).toBe(false);
+  test('P-09.S23 the name check flags the backup as .txt and every renamed copy of it', () => {
+    expect(BACKUP_NAMES).toHaveLength(10);
+    for (const n of BACKUP_NAMES) expect(EXPORT_NAME.test(n), n).toBe(true);
+  });
+
+  test('P-09.S23 the name check flags the app\'s export names and any csv, and not ordinary files', () => {
+    for (const n of [`${STEM}.json`, 'baby-tracker-x.json', 'baby-tracker-x.txt', 'data.csv', 'EXPORT.CSV']) expect(EXPORT_NAME.test(n), n).toBe(true);
+    for (const n of ['v1-sample.json', 'export-builders.ts', 'csv-parse.ts', 'baby-tracker.test.ts', 'notes.txt']) expect(EXPORT_NAME.test(n), n).toBe(false);
+  });
+
+  test('P-09.S23 git itself ignores each of those names, at the root and under tests/fixtures', () => {
+    const paths = BACKUP_NAMES.flatMap((n) => [n, `tests/fixtures/exports/${n}`]);
+    // --no-index: answer from the ignore rules alone. Exit status 1 (nothing ignored) is an answer, not an error.
+    const run = spawnSync('git', ['check-ignore', '--no-index', '-z', '--stdin'], { cwd: ROOT, encoding: 'utf8', input: paths.join('\0') });
+    expect([0, 1]).toContain(run.status);
+    const ignored = run.stdout.split('\0').filter(Boolean);
+    expect(paths.filter((p) => !ignored.includes(p))).toEqual([]);
   });
 });

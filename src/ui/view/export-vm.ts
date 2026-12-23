@@ -7,6 +7,8 @@ import { buildExport } from '../../io/export-json';
 import { exportFileName } from '../../io/file-names';
 import { checkImportText } from '../../io/import-check';
 import { formatClock, formatInZone } from '../../time/format';
+import { safeReason } from '../files';
+import type { SharePlatform } from '../files';
 
 export type ExportKind = 'json' | 'csv';
 
@@ -22,21 +24,34 @@ export interface PreparedExport {
 
 export const TEXT = {
   preparing: 'Preparing the file…',
-  hint: "In the share sheet choose Save to Files, then On My iPhone. Avoid iCloud Drive, Mail and Messages.",
-  jsonNote: 'This private backup contains the full care records.',
   csvNote: 'Deleted entries are only in the JSON backup.',
-  saved: 'Saved. Verify the file under On My iPhone. Check the file with Import a backup.',
   notSaved: 'Not saved.',
   makeFailed: "Couldn't make the file. Nothing was saved.",
-  shareFailed: "Couldn't open the share sheet.",
   shareUnavailable: 'Local file sharing is unavailable on this device. Nothing was saved.',
   futureEntries: "Some entries have times in the future. Check the phone's date and time.",
   notExported: 'Not exported yet',
 } as const;
 
 /** "Couldn't open the share sheet (NotAllowedError)." Only an error name or our own code is shown, never a message (D-09.42). */
-export const shareFailedText = (reason: string): string =>
-  `Couldn't open the share sheet (${/^[A-Za-z-]{1,40}$/.test(reason) ? reason : 'unknown'}).`;
+export const shareFailedText = (reason: string): string => `Couldn't open the share sheet (${safeReason(reason)}).`;
+
+// The share sheet differs off Apple devices, and a resolved share there only means an app took the file (design 7.1).
+export const hintText = (platform: SharePlatform): string =>
+  platform === 'apple'
+    ? 'In the share sheet choose Save to Files, then On My iPhone. Avoid iCloud Drive, Mail and Messages.'
+    : 'In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages, notes and AI apps, and any other app that uploads or sends the file.';
+
+export const jsonNoteText = (platform: SharePlatform): string =>
+  platform === 'apple'
+    ? 'This private backup contains the full care records.'
+    : 'This private backup contains the full care records. On this phone the file name ends in .txt.';
+
+export function savedText(platform: SharePlatform, kind: ExportKind): string {
+  if (platform === 'apple') return 'Saved. Verify the file under On My iPhone. Check the file with Import a backup.';
+  return kind === 'json'
+    ? "Shared. The app can't tell whether the file was saved. Look for it on this phone, then check it with Import a backup."
+    : "Shared. The app can't tell whether the file was saved. Look for it on your phone.";
+}
 
 /** Every entry kind. A kind missing here makes the self-check refuse a good file (#51: solids was left out). */
 const sum = (c: ExportCounts) => Object.values(c.entries).reduce((total, count) => total + count, 0);
@@ -87,10 +102,12 @@ export function unreadableWarnings(c: ExportCounts): string[] {
 export function prepareExport(
   kind: ExportKind,
   snapshot: Snapshot,
-  env: { now: UtcMs; deviceId: Uuid; homeZone: IanaZone; appVersion: string },
+  env: { now: UtcMs; deviceId: Uuid; homeZone: IanaZone; appVersion: string; platform: SharePlatform },
 ): { ok: true; prepared: PreparedExport } | { ok: false; reason: string } {
   try {
-    const name = exportFileName(env.now, env.homeZone, kind);
+    // The JSON backup is the same text everywhere; only its ending and type differ by platform (design 7.1).
+    const asText = kind === 'json' && env.platform === 'other';
+    const name = exportFileName(env.now, env.homeZone, asText ? 'txt' : kind);
     if (kind === 'csv') {
       const { text, counts } = buildCsv(snapshot, { homeZone: env.homeZone, now: env.now });
       const blob = new Blob([text], { type: 'text/csv' });
@@ -106,7 +123,7 @@ export function prepareExport(
     if (c.places.length !== counts.places) return { ok: false, reason: 'self-check:count-mismatch:places' };
     if (c.sharedSettings.length !== counts.settings) return { ok: false, reason: 'self-check:count-mismatch:settings' };
     if (c.unreadableInFile !== counts.unreadable) return { ok: false, reason: 'self-check:count-mismatch:unreadable' };
-    const blob = new Blob([text], { type: 'application/json' });
+    const blob = new Blob([text], { type: asText ? 'text/plain' : 'application/json' });
     return { ok: true, prepared: { kind, name, blob, size: blob.size, counts, madeAt: env.now } };
   } catch {
     return { ok: false, reason: 'build-threw' };

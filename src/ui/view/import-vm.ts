@@ -14,7 +14,7 @@ export type ImportState =
   | { kind: 'done'; summary: ImportSummary; updated: number };
 
 export const TEXT = {
-  intro: 'Pick a backup file (.json) made by this app. Nothing changes until you confirm.',
+  intro: 'Pick a backup file made by this app. Its name ends in .json or .txt. Nothing changes until you confirm.',
   checking: 'Checking the file… Nothing is changed yet.',
   importing: 'Importing…',
   cantImport: "This file can't be imported.",
