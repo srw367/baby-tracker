@@ -1,7 +1,7 @@
 # 0049. A data upgrade runs to the end behind its own screen; schemas only grow
 
 - Date: 2026-12-22
-- Status: proposed
+- Status: accepted (PO agreed to the longer first open and to a test on both phones, 2026-12-23)
 - Requirements: N-07, N-04, D-05, D-07, D-09, N-10, P-01
 - Issues: #112, #42. Design: `docs/design/data-model-and-storage.md` §7.4. Would
   refine ADRs 0010, 0014, 0017 and 0047.

@@ -139,7 +139,12 @@ medicine and temperature parts of F-10, F-20, F-21 and S-18. See
 `docs/build-plan.md`. This work may be done in Codex sessions under
 `AGENTS.md`; review their branches like any other.
 
-## Later phases (do not build yet)
+## Phase order (PO decision 320, 2026-12-23)
+
+Phase 3, then Phase 4, are built before Phase 2: the PO sets up the Pi over the
+holidays. Still one phase at a time. See `docs/build-plan.md`.
+
+## Later phases (Phase 3 is next; do not build the others yet)
 
 - Phase 2: Raspberry Pi server (Python, FastAPI, SQLite) on its own port, HTTPS
   via `tailscale serve`; two-phone sync; app hosting moves to the Pi; nightly
@@ -147,8 +152,9 @@ medicine and temperature parts of F-10, F-20, F-21 and S-18. See
   data stays in its own SQLite file and never goes into any of their databases
   or dashboards. Host details (ports, services) are kept out of this public
   repo; the PM keeps them in its private notes.
-- Phase 3: pumping, the rest of F-10 (weight, height), outings, growth,
-  custom types, settings, PIN lock (medicine and temperature moved to Phase 1b).
+- Phase 3: weight and height (rest of F-10), outings and walks, time outside on
+  Home (medicine and temperature moved to Phase 1b). Pumping, custom types and
+  the PIN lock are left for later (PO decision 322).
 - Phase 4: stats and charts.
 - Phase 5: 7-day acceptance trial.
 

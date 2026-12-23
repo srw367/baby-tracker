@@ -22,6 +22,10 @@ const pickReading = (page: Page) => btn(page, /link (a |to a )?(temperature|read
 const lastMedicine = (page: Page) => main(page).getByText('Last medicine', { exact: true });
 const lastTemperature = (page: Page) => main(page).getByText('Last temperature', { exact: true });
 const temperaturePicker = (page: Page) => main(page).getByRole('region', { name: 'Choose a temperature' });
+const lastReading = (page: Page) => main(page).getByText(/^Previous reading/);
+const pickedMethods = (page: Page) => main(page).getByRole('group', { name: 'Method (optional)' }).getByRole('button', { pressed: true });
+const MISSING = 'Enter the temperature reading taken.';
+const missing = (page: Page) => main(page).getByRole('alert').filter({ hasText: MISSING });
 
 async function bounds(locator: Locator) {
   const box = await locator.boundingBox();
@@ -68,13 +72,16 @@ test('F-21 N-02 Meds highlights the filled medicine and unit and follows a new s
   }
 });
 
-test('F-20 N-02 Temp highlights the filled method and follows a new selection in dark mode', async ({ page, context, baseURL }) => {
+test('F-20 N-02 Temp highlights the picked method and follows a new selection in dark mode', async ({ page, context, baseURL }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await fixClock(context);
   await open(page, baseURL);
   await putRaw(page, 'entries', stored(temperature()));
   await temperatureForm(page);
   const selectedColor = await saveReading(page).evaluate((button) => getComputedStyle(button).backgroundColor);
+  await expect(pickedMethods(page)).toHaveCount(0);
+  await reading(page).fill('98.5');
+  await btn(page, 'Ear').click();
   await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'true');
   await expect(btn(page, 'Ear')).toHaveCSS('background-color', selectedColor);
 
@@ -120,7 +127,7 @@ test('N-01 F-11 Meds and Temp share a Home row and label the Timeline filters an
   await expect(main(page).getByRole('button', { name: /Meds ·/ })).toHaveCount(0);
 });
 
-test('F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair', async ({ page, context, baseURL }) => {
+test('F-10 F-13 F-20 a repeat temperature starts empty, states the last reading as recorded and saves only what is entered', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await temperatureForm(page);
@@ -144,19 +151,25 @@ test('F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves t
 
   await setNow(context, T + 20 * MIN);
   await btn(page, 'Temp').click();
-  await expect(main(page).getByText(/last recorded reading.*10:00\s*PM/i)).toBeVisible();
-  await expect(main(page).getByText(/98\.625\s*°F/).first()).toBeVisible();
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 10:00 PM · 20 min ago · 37.01 °C (recorded as 98.625 °F) · ear');
+  await expect(reading(page)).toHaveValue('');
+  await expect(pickedMethods(page)).toHaveCount(0);
+  await saveReading(page).click();
+  await expect(missing(page)).toHaveText(MISSING);
   expect(await ofKind(page, 'temperature')).toHaveLength(1);
+  await reading(page).fill('37.25');
   await saveReading(page).click();
   await expect.poll(() => ofKind(page, 'temperature')).toHaveLength(2);
   const repeat = (await ofKind(page, 'temperature')).find((row) => row.id !== first!.id);
-  expect(repeat).toMatchObject({ start: T + 20 * MIN, details: first!.details });
+  expect(repeat).toMatchObject({ start: T + 20 * MIN, details: { reading: { value: 37.25, unit: 'c' }, method: null } });
 
   await goTo(page, '#/timeline');
   await btn(page, 'Temp').click(); // Timeline filter
   await expect(main(page).getByText(/37(?:\.0\d*)?\s*°C/).first()).toBeVisible();
   await edit(page, 'temperature', first!.id);
   await expect(reading(page)).toHaveValue('98.625');
+  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lastReading(page)).toHaveCount(0);
   await expect(main(page).getByText(/°F/).first()).toBeVisible();
 });
 
@@ -178,30 +191,21 @@ for (const method of ['Rectal', 'Forehead', 'Ear', 'Armpit', null] as const) {
   });
 }
 
-test('F-06 F-13 F-20 late temperature history preserves manual reading and clears only the stale method on save', async ({ page, context, baseURL }) => {
+test('F-06 F-10 F-20 a changed time or last reading leaves the entry alone, which saves as entered', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await putRaw(page, 'entries', stored(temperature(712, { reading: { value: 98.625, unit: 'f' } })));
   await temperatureForm(page);
-  await expect(reading(page)).toHaveValue('98.625');
-  await inOneTask(page, [
-    { act: 'type', el: main(page).getByRole('group', { name: 'Time', exact: true }).locator('input[inputmode="numeric"]'), value: '9:55' },
-    { act: 'change', el: main(page).getByRole('group', { name: 'Time', exact: true }).locator('input[inputmode="numeric"]') },
-    { act: 'type', el: reading(page), value: '97.75' },
-  ]);
+  await reading(page).fill('97.75');
+  await setTime(page, 'Time', '2027-01-15T21:55');
   await expect(reading(page)).toHaveValue('97.75');
+  await expect(pickedMethods(page)).toHaveCount(0);
+  // The last reading is edited in the same task as the tap: nothing was copied from it, so nothing is refused.
   await inOneTask(page, [{ act: 'click', el: saveReading(page) }], {
     id: READING_ID, set: { localSeq: 2 }, details: { method: 'armpit', reading: { value: 96.125, unit: 'f' } },
   });
-  await expect(main(page).getByRole('alert').filter({ hasText: 'The reading history changed, so the method was cleared. Your reading is kept.' })).toBeVisible();
-  await expect(reading(page)).toHaveValue('97.75');
-  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
-  await expect(btn(page, 'Armpit')).toHaveAttribute('aria-pressed', 'false');
-  expect(await ofKind(page, 'temperature')).toHaveLength(1);
-  await btn(page, 'Armpit').click();
-  await saveReading(page).click();
-  await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.id !== READING_ID)?.details).toMatchObject({
-    reading: { value: 97.75, unit: 'f' }, method: 'armpit',
+  await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.id !== READING_ID)?.details).toEqual({
+    reading: { value: 97.75, unit: 'f' }, method: null,
   });
 });
 
@@ -452,106 +456,71 @@ test('D-11.22 F-21.8 a Pacific reading read in Eastern shows both times and an a
   await open(page, baseURL);
   await putRaw(page, 'entries', stored(temperature(712, {}, { start: T - 4 * HOUR, startZone: 'America/Los_Angeles' })));
   await temperatureForm(page);
-  const source = main(page).getByText(/^Last recorded/);
-  await expect(source).toHaveText('Last recorded reading and method · Jan 15, 6:00 PM (3:00 PM PST) · 4 h 0 min ago · 37.0625 °C');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 6:00 PM (3:00 PM PST) · 4 h 0 min ago · 98.71 °F (recorded as 37.0625 °C) · ear');
   await setNow(context, T + HOUR);
-  await expect(source).toHaveText('Last recorded reading and method · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · 37.0625 °C');
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 6:00 PM (3:00 PM PST) · 5 h 0 min ago · 98.71 °F (recorded as 37.0625 °C) · ear');
 });
 
-// #116: the form never calls a reading "last" when a newer recorded one is already in the past.
-const sourceLine = (page: Page) => main(page).getByText(/^(Last|Earlier) recorded/);
-const newestReading = (page: Page) => main(page).getByText(/^Newest recorded reading/);
-const seedReading = (page: Page, n: number, value: number, start: number) =>
-  putRaw(page, 'entries', stored(temperature(n, { reading: { value, unit: 'f' } }, { start })));
-
-test('F-21.22 a backdated temperature form says before this time and states the newest reading time', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await open(page, baseURL);
-  await seedReading(page, 712, 98.5, T - 5 * HOUR);
-  await seedReading(page, 713, 99.5, T - 30 * MIN);
-  await temperatureForm(page);
-  await expect(newestReading(page)).toBeHidden();
-  await setTime(page, 'Time', '2027-01-15T21:00');
-  await expect(reading(page)).toHaveValue('98.5');
-  await expect(sourceLine(page)).toHaveText('Last recorded reading and method before this time · Jan 15, 5:00 PM · 5 h 0 min ago · 98.5 °F');
-  await expect(newestReading(page)).toHaveText('Newest recorded reading · Jan 15, 9:30 PM · 30 min ago');
-});
-
-const refused = (page: Page) => main(page).getByRole('alert').filter({ hasText: 'A newer reading was recorded, so the reading and method were cleared.' });
+// PO decision 315: a new temperature form is empty; the newest recorded reading is stated as text only.
+const seedReading = (page: Page, n: number, value: number, start: number, method: string | null = 'ear') =>
+  putRaw(page, 'entries', stored(temperature(n, { reading: { value, unit: 'f' }, method }, { start })));
 const temperatureRows = async (page: Page) => (await ofKind(page, 'temperature')).length;
 
-/** The message and the reading are both on screen, clear of the fixed nav. */
-async function expectOnScreen(page: Page, ...shown: Locator[]) {
-  const navTop = (await page.locator('.nav').boundingBox())!.y;
-  for (const el of shown) {
-    await expect.poll(async () => { const b = (await el.boundingBox())!; return b.y >= 0 && b.y + b.height <= navTop; }).toBe(true);
-  }
-}
-
-/** Taps the button where it is hardest to see what follows: just above the fixed nav, with no scrolling by the test. */
-async function tapAtBottom(page: Page, button: Locator) {
-  const navTop = (await page.locator('.nav').boundingBox())!.y;
-  await button.evaluate((el, edge) => {
-    window.scrollBy(0, el.getBoundingClientRect().bottom - edge);
-    (el as HTMLButtonElement).click();
-  }, navTop);
-}
-
-/** The first Save after a newer reading is refused and clears the copy; only an entered reading saves. */
-async function refusedThenSaved(page: Page, at: number) {
-  await tapAtBottom(page, saveReading(page));
-  await expect(refused(page)).toBeVisible();
+async function expectEmpty(page: Page) {
   await expect(reading(page)).toHaveValue('');
-  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'false');
-  await expectOnScreen(page, refused(page), reading(page));
-  expect(await temperatureRows(page)).toBe(2);
-  await reading(page).fill('100.25');
-  await saveReading(page).click();
-  await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.start === at)?.details)
-    .toEqual({ reading: { value: 100.25, unit: 'f' }, method: null });
-  expect(await temperatureRows(page)).toBe(3);
+  await expect(pickedMethods(page)).toHaveCount(0);
 }
 
-/** The copy from 5:00 PM is still what the form shows. */
-async function expectOldCopy(page: Page) {
-  await expect(reading(page)).toHaveValue('98.5');
-  await expect(btn(page, 'Ear')).toHaveAttribute('aria-pressed', 'true');
-  await expect(btn(page, 'Rectal')).toHaveAttribute('aria-pressed', 'false');
-}
-
-const seedNewer = (page: Page, start: number) =>
-  putRaw(page, 'entries', stored(temperature(713, { reading: { value: 99.5, unit: 'f' }, method: 'rectal' }, { start })));
-
-test('F-21.23 a reading whose time passes changes the text only, and the old one is not saved unseen', async ({ page, context, baseURL }) => {
+test('F-10 F-20 a new temperature form has no reading and no method, and Save asks for the reading by the button', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await seedReading(page, 712, 98.5, T - 5 * HOUR);
-  await seedNewer(page, T + 5 * MIN);
   await temperatureForm(page);
-  await expectOldCopy(page);
-  await setNow(context, T + 10 * MIN);
-  await expect(newestReading(page)).toHaveText('Newest recorded reading · Jan 15, 10:05 PM · 5 min ago');
-  await expect(sourceLine(page)).toHaveText('Earlier recorded reading and method · Jan 15, 5:00 PM · 5 h 10 min ago · 98.5 °F');
-  await expectOldCopy(page);
-  await refusedThenSaved(page, T + 10 * MIN);
+  await expectEmpty(page);
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 5:00 PM · 5 h 0 min ago · 98.5 °F · ear');
+  await btn(page, 'Rectal').click();
+  await saveReading(page).click();
+  await expect(missing(page)).toHaveText(MISSING);
+  const [alert, save] = [await bounds(missing(page)), await bounds(saveReading(page))];
+  expect(save.y - (alert.y + alert.height), 'directly above Save').toBeGreaterThanOrEqual(0);
+  expect(save.y - (alert.y + alert.height), 'directly above Save').toBeLessThan(40);
+  expect(await temperatureRows(page)).toBe(1);
 });
 
-test('F-21.25 a reading saved in another tab changes the text only, and the old one is not saved unseen', async ({ page, context, baseURL }) => {
+test('F-10 a backdated temperature form states the newest reading and stays empty', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await seedReading(page, 712, 98.5, T - 5 * HOUR);
+  await seedReading(page, 713, 99.5, T - 30 * MIN, null);
   await temperatureForm(page);
-  await expectOldCopy(page);
+  const newest = 'Previous reading, for reference · Jan 15, 9:30 PM · 30 min ago · 99.5 °F';
+  await expect(lastReading(page)).toHaveText(newest);
+  await setTime(page, 'Time', '2027-01-15T21:00');
+  await expect(lastReading(page)).toHaveText(newest);
+  await expectEmpty(page);
+});
+
+test('F-10 a reading whose time passes, or saved in another tab, changes the text only', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedReading(page, 712, 98.5, T - 5 * HOUR);
+  await seedReading(page, 713, 99.5, T + 5 * MIN, 'rectal');
+  await temperatureForm(page);
+  await expect(lastReading(page)).toContainText('98.5 °F · ear');
+  await setNow(context, T + 10 * MIN);
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 10:05 PM · 5 min ago · 99.5 °F · rectal');
+  await expectEmpty(page);
   const other = await context.newPage();
   await open(other, baseURL);
-  await seedNewer(other, T - MIN);
-  await expect(newestReading(page)).toHaveText('Newest recorded reading · Jan 15, 9:59 PM · 1 min ago');
-  await expect(sourceLine(page)).toHaveText(/^Earlier recorded reading and method/);
-  await expectOldCopy(page);
-  await refusedThenSaved(page, T);
+  await seedReading(other, 714, 101.5, T + 9 * MIN, 'armpit');
+  await expect(lastReading(page)).toContainText('101.5 °F · armpit');
+  await expectEmpty(page);
+  await saveReading(page).click();
+  await expect(missing(page)).toHaveText(MISSING);
+  expect(await temperatureRows(page)).toBe(3);
 });
 
-test('F-21.26 a typed reading and method stay, and the newest reading is still stated', async ({ page, context, baseURL }) => {
+test('F-10 F-20 an entered reading and method stay while the last reading changes, and save as entered', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await seedReading(page, 712, 98.5, T - 5 * HOUR);
@@ -559,22 +528,21 @@ test('F-21.26 a typed reading and method stay, and the newest reading is still s
   await reading(page).fill('97.25');
   await btn(page, 'Armpit').click();
   await seedReading(page, 714, 101.5, T - MIN);
-  await expect(newestReading(page)).toHaveText('Newest recorded reading · Jan 15, 9:59 PM · 1 min ago');
-  await expect(sourceLine(page)).toBeHidden();
+  await expect(lastReading(page)).toContainText('101.5 °F · ear');
   await expect(reading(page)).toHaveValue('97.25');
   await expect(btn(page, 'Armpit')).toHaveAttribute('aria-pressed', 'true');
+  await saveReading(page).click();
+  await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.start === T)?.details)
+    .toEqual({ reading: { value: 97.25, unit: 'f' }, method: 'armpit' });
 });
 
-test('F-21.27 a temperature form opened empty stays empty when a reading appears', async ({ page, context, baseURL }) => {
+test('F-10 with no reading recorded the form says nothing about one until one appears', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   await temperatureForm(page);
-  await expect(reading(page)).toHaveValue('');
-  await seedNewer(page, T - MIN);
-  await expect(newestReading(page)).toHaveText('Newest recorded reading · Jan 15, 9:59 PM · 1 min ago');
-  await expect(reading(page)).toHaveValue('');
-  await expect(btn(page, 'Rectal')).toHaveAttribute('aria-pressed', 'false');
-  await expect(sourceLine(page)).toBeHidden();
-  await saveReading(page).click();
-  expect(await temperatureRows(page)).toBe(1);
+  await expectEmpty(page);
+  await expect(lastReading(page)).toHaveCount(0);
+  await seedReading(page, 713, 99.5, T - MIN);
+  await expect(lastReading(page)).toHaveText('Previous reading, for reference · Jan 15, 9:59 PM · 1 min ago · 99.5 °F · ear');
+  await expectEmpty(page);
 });

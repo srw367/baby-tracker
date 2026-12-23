@@ -373,7 +373,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 still allows localhost and 127.0.0.1 | passing (regression guard) |
 | P-09 | 3 | `tests/unit/inspection/check-bundle.test.ts` | P-09 CLI exits 1 for a wss:// WebSocket | passing |
 | P-02 | 1 | `tests/integration/smoke.spec.ts` | P-02 page loads with a 200 and a title | passing |
-| P-02 | 1 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | manual – installed over HTTPS and opens offline (P-02.5, #77); refusal of plain HTTP not recorded |
+| P-02 | 1 | manual (system test) | P-02 plain HTTP refused and a valid certificate on the iPhone, against https://srw367.github.io/baby-tracker/ (vv-plan P-02) | dropped by PO 2026-12-23: covered by other tests |
 | P-09 | 3 | `tests/integration/smoke.spec.ts` | P-09 every network request goes to the local preview origin only | passing (CI and local WebKit) |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes: %s | passing |
 | D-10 | 1 | `tests/unit/time/zones.test.ts` | D-10 offsetMinutes switches exactly at the 2027 spring-forward instant (New York 07:00Z) | passing |
@@ -1872,7 +1872,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 formatRoute({ name: "import" }) is "#/settings/import" and the two round-trip | passing |
 | D-09 | 1 | `tests/unit/ui/router-import.test.ts` | D-09.34 #/settings is still the settings route, and other paths under settings are home | passing |
 | D-09 | 1 | manual (iPhone) | D-09.M1 backup gate procedure: Export backup (JSON), Save to Files, On My iPhone, then Import a backup shows "Everything in this file is already on this phone" | manual |
-| D-09 | 1 | manual (iPhone) | D-09.M2 Phase 1 exit round trip: export from the installed app, import into a Safari Private Browsing tab, two sample days match | manual |
+| D-09 | 1 | manual (iPhone) | D-09.M2 Phase 1 exit round trip: export from the installed app, import into a Safari Private Browsing tab, two sample days match | dropped by PO 2026-12-23: covered by other tests |
 | D-09 | 1 | manual (iPhone) | D-09.M3 the CSV opens in Numbers: columns as section 3.2, times readable, a comment starting with = shows as text, no deleted entries | manual |
 
 ## #33 Solids (F-01 solids part, F-18)
@@ -2003,7 +2003,7 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 %s: isUsableSolids is false and solidsSummary returns [] without throwing | passing |
 | P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 a valid record is usable; a deleted one and a non-solids one are not | passing |
 | P-09 | 1 | `tests/unit/ui/solids-vm.test.ts` | P-09.S17 a valid but HTML-looking food is usable (shown as text only) | passing |
-| F-18 | 1 | manual (iPhone) | F-18.34 log solids with a recent food in 5 taps (Solids, chip, liking, amount, Save); log one with a new food and an oz amount | manual |
+| F-18 | 1 | manual (iPhone) | F-18.34 log solids with a recent food in 5 taps (Solids, chip, liking, amount, Save); log one with a new food and an oz amount | dropped by PO 2026-12-23: covered by other tests |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 the sample is a v2 export with solids of every amount type, a solids tombstone and a running sleep | passing |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 every record of the sample passes validation with the current version stamp | passing |
 | N-07 | 1 | `tests/unit/db/fixtures-v2.test.ts` | N-07.7 opening the v2 database preserves every raw field and local state except the version stamp | passing |
@@ -2325,9 +2325,9 @@ access after the sandbox rejected its launch.
 | F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks the {initial, selected} medicine lookup when a different product becomes most recent | passing (red at the handoff) |
 | F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks an unchanged visible medicine pair after a concurrent catalog collision | passing (red at the handoff) |
 | F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 a stale copied dose is cleared; tapping the medicine fills the earlier same-product pair, which needs another save | passing (red at the handoff) |
-| F-10, F-13, F-20, N-03 | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair | passing (red at the handoff) |
+| F-10, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-13 F-20 a repeat temperature starts empty, states the last reading as recorded and saves only what is entered | passing (local WebKit) |
 | F-20, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 F-11 a first temperature with method {Rectal, Forehead, Ear, Armpit, unspecified} is saved and appears in Timeline | passing (red at the handoff) |
-| F-06, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-13 F-20 late temperature history preserves manual reading and clears only the stale method on save | passing (red at the handoff) |
+| F-06, F-10, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-10 F-20 a changed time or last reading leaves the entry alone, which saves as entered | passing (local WebKit) |
 | S-18, D-11 | `tests/integration/phase-1b-temperature.spec.ts` | S-18 D-11 Home independently expires UTC event-time tiles across midnight and spring DST | passing (red at the handoff) |
 | N-01, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries | passing |
 | F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves | passing (red at the handoff) |
@@ -2364,13 +2364,13 @@ Both WebKit checks failed on the original styling after confirming the expected
 | Requirements | Test file | Test name |
 | --- | --- | --- |
 | F-21, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 N-02 Meds highlights the filled medicine and unit and follows a new selection |
-| F-20, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 N-02 Temp highlights the filled method and follows a new selection in dark mode |
+| F-20, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 N-02 Temp highlights the picked method and follows a new selection in dark mode |
 
 ### Phase 1b form follow-up
 
 | Requirements | Test file | Test name and additional coverage |
 | --- | --- | --- |
-| F-20, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 N-02 Temp highlights the filled method and follows a new selection in dark mode. A second tap clears the method and saves `null`. |
+| F-20, N-02 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 N-02 Temp highlights the picked method and follows a new selection in dark mode. A second tap clears the method and saves `null`. |
 | F-21, N-01, P-10 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 N-01 P-10 the temperature picker stacks readings beneath date controls on a narrow phone. A prior-day selection survives Cancel and save, with the medicine and dose preserved. |
 | F-21 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 the temperature picker opens on the backdated dose day and excludes a reading moved to another day. |
 | F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 an existing link can be cleared after a changed target prevents replacement. |
@@ -2745,7 +2745,6 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.11 no newer entry: the source is the last one, and there is no second line | passing |
 | F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.12 a newer entry after the form time: last before this time, and the newest as a fact | passing |
 | F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.13 a newer entry at or before the form time: the shown one is only an earlier one | passing |
-| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.14 the detail follows the age on the source line only | passing |
 | F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.15 newer follows the lookup order: event time, then creation time, then ID | passing |
 | F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.16 a backdated form says the dose is the last one before its time and states the newest | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.17 a dose whose time passes changes the text only, and the old amount is not saved unseen | passing (local WebKit) |
@@ -2753,22 +2752,24 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.19 a newer dose never overwrites a typed amount | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.20 a newer dose never overwrites a picked unit, and the copy is then called an earlier one | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.21 the temperature picker left open past midnight stops saying Today | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.22 a backdated temperature form says before this time and states the newest reading time | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.23 a reading whose time passes changes the text only, and the old one is not saved unseen | passing (local WebKit) |
+| F-10, F-20 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-20 a new temperature form has no reading and no method, and Save asks for the reading by the button | passing (local WebKit) |
+| F-10 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-10 a backdated temperature form states the newest reading and stays empty | passing (local WebKit) |
+| F-10 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-10 a reading whose time passes, or saved in another tab, changes the text only | passing (local WebKit) |
+| F-10, F-20 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-20 an entered reading and method stay while the last reading changes, and save as entered | passing (local WebKit) |
+| F-10 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-10 with no reading recorded the form says nothing about one until one appears | passing (local WebKit) |
+| F-10 | 1b | `tests/integration/refused-save.spec.ts` | F-10 temperature: five taps {60, 200} ms apart on a new form store nothing; an entered reading then saves once on a double tap | passing (local WebKit) |
+| F-10 | 1b | `tests/integration/phase-1b-gate.spec.ts` | F-10 an out-of-range last reading is shown as text only and is never filled in or saved | passing (local WebKit) |
+| F-10, F-20 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.1 F-20 time, age, value, unit and method, worded as for reference | passing |
+| F-10, F-20 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.2 in the same unit the value is as recorded, and no method is named when none was recorded | passing |
+| F-10, F-13 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-10.3 F-13 after a unit switch the form unit comes first and the recorded value after it | passing |
 | F-21 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | F-21.24 a form opened with no dose to copy stays empty when one appears, and only says so | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.25 a reading saved in another tab changes the text only, and the old one is not saved unseen | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.26 a typed reading and method stay, and the newest reading is still stated | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/phase-1b-temperature.spec.ts` | F-21.27 a temperature form opened empty stays empty when a reading appears | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.28 %s: %s taps %s ms apart on a stale copy store nothing; an entered value then saves once | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.29 %s: a double tap %s ms apart on a normal save stores exactly one entry | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.28 medicine: %s taps %s ms apart on a stale copy store nothing; an entered value then saves once | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.29 medicine: a double tap %s ms apart on a normal save stores exactly one entry | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.30 medicine: tapping the medicine again after a refusal fills its last dose, which then saves | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.31 temperature: a typed reading is kept, the copied method is cleared, and no quick tap stores it | passing (local WebKit) |
-| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.32 temperature: a picked method is kept and the copied reading is cleared | passing (local WebKit) |
 | F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.33 medicine: the Newest and Earlier lines name the medicine | passing (local WebKit) |
 | F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.34 the Earlier and Newest lines name the medicine | passing |
 | F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.35 a refused dose says what was cleared and how to go on | passing |
-| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.36 a refused reading says what was cleared, or that the typed reading is kept | passing |
-| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.37 %s: five taps on one spot of the screen store no unseen value | passing (local WebKit) |
+| F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.37 medicine: five taps on one spot of the screen store no unseen value | passing (local WebKit) |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.24 %s: another tab deleted it, then this delete is left and fails inside 5 s: the message says it was already deleted | passing (local WebKit) |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.25 %s: another tab deleted it, then this delete is left and fails after 5 s: the message says it was already deleted | passing (local WebKit) |
 
@@ -2787,16 +2788,12 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | S-18, F-11 | `tests/integration/phase-1b-gate.spec.ts` | S-18 F-11 a long unbroken medicine name does not scroll Home, the Timeline or the form sideways ({390, 375, 320} px) | passing (local WebKit) |
 | S-18, N-02 | `tests/integration/phase-1b-gate.spec.ts` | S-18 N-02 ordinary medicine names stay whole on Home, the Timeline and the form ({390, 375, 320} px, {light, dark}) | passing (local WebKit) |
 | F-21 | `tests/integration/phase-1b-gate.spec.ts` | F-21 a parent who {types a dose, taps the medicine again} while the refusal loads can save at once | passing (local WebKit) |
-| F-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 a parent who types a reading while the refusal loads can save at once | passing (local WebKit) |
-| F-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 a parent who taps a kept reading while the refusal loads can save at once | passing (local WebKit) |
 | S-18, N-02 | `tests/integration/phase-1b-gate.spec.ts` | S-18 N-02 all text on the medicine and temperature tiles is at least 4.5:1 in {light, dark} mode | passing (local WebKit) |
 | N-10 | `tests/integration/storage-budget.spec.ts`, `tests/unit/io/storage-budget.test.ts` | N-10.3, N-10.4: the two years of data include medicine and temperature entries | passing (local WebKit) |
 | F-10, F-20 | `tests/unit/ui/reading-check.test.ts` | F-10 accepts %s %s (limits included) | passing |
 | F-10, F-20 | `tests/unit/ui/reading-check.test.ts` | F-10 refuses %s %s, without rounding it into range | passing |
-| F-13, F-10 | `tests/unit/ui/reading-check.test.ts` | F-13 F-10 a copied pair is judged in its own unit and worded in the form unit | passing |
 | D-09 | `tests/unit/ui/reading-check.test.ts` | D-09 an out-of-range reading stays valid for shared validation, import and export | passing |
 | F-10, F-13 | `tests/integration/phase-1b-gate.spec.ts` | F-10 F-13 an unreasonable typed temperature is refused by Save and both limits save ({us, metric}) | passing (local WebKit) |
-| F-10, F-06 | `tests/integration/phase-1b-gate.spec.ts` | F-10 F-06 a copied reading that is out of range is refused like a typed one | passing (local WebKit) |
 | F-07, D-09 | `tests/integration/phase-1b-gate.spec.ts` | F-07 D-09 an old out-of-range reading loads, takes a comment or method edit, and refuses a reading edit | passing (local WebKit) |
 | D-09, F-11 | `tests/integration/phase-1b-gate.spec.ts` | D-09 F-11 an out-of-range reading imports and shows in the Timeline | passing (local WebKit) |
 | F-10, P-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 P-10 a medicine dose has no such limit | passing (local WebKit) |
@@ -2893,7 +2890,7 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 
 | Requirement | Phase | Test file | Test name | Status |
 |---|---|---|---|---|
-| F-21, N-01 | 1b | `tests/integration/refused-save.spec.ts` | F-21.38 {medicine, temperature}: after a refused save the Save button has not moved (viewport {664, 520} px high) | passing (local WebKit) |
+| F-21, N-01 | 1b | `tests/integration/refused-save.spec.ts` | F-21.38 medicine: after a refused save the Save button has not moved (viewport {664, 520} px high) | passing (local WebKit) |
 | N-01 | 1b | `tests/integration/refused-save.spec.ts` | N-01 medicine: the Dose given label is on its own line above its box | passing (local WebKit) |
 | D-11 | 1b | `tests/unit/ui/care-time-vm.test.ts` | D-11.24, D-11.25, D-11.26 (home times labelled only when the phone is in another zone) | passing |
 | D-11 | 1b | `tests/integration/phase-1b-medicine.spec.ts` | D-11.27 the source line, the picker row and the linked reading name the home zone | passing (local WebKit) |

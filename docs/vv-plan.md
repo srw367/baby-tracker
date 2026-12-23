@@ -62,7 +62,7 @@ System tests are a manual checklist rerun before each release.
 | F-11 | D | System | Browse today and a past day on both phones |
 | F-12 | D | System | Create a custom type and log it |
 | F-13 | T | Unit | oz↔ml, lb↔kg, °F↔°C conversions correct to 2 decimals |
-| F-14 | T | Integration | Log an outing and a walk, one with a saved location and one typed; type, times, location and GPS point stored and shown in the timeline |
+| F-14 | T | Integration | Log an outing and a walk, one with a saved location and one typed; type, times and location stored and shown in the timeline |
 | F-15 | T | Integration | Start a night sleep: rating prompt appears and saves in one tap; nap: rating optional; rating editable later |
 | F-16 | T | Integration | New entry of each type saves with location Home; changing to a saved place takes one tap; a typed place is stored |
 | F-17 | T | Integration | Save a sleep with and without time to put down; both save, value stored in minutes |

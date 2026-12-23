@@ -151,9 +151,6 @@ As of 2026-12-23. GitHub Issues are the task list; this is the summary.
 
 - #85: retry JSON and CSV export on the Android phone and report the code shown in brackets.
 - #77: the remaining iPhone and Android device checks.
-- F-10: wording for the accepted temperature range.
-- N-04: is a longer first open after rare storage updates acceptable (ADR 0049)?
-- F-21: should the plain Tylenol and Motrin presets stay unfilled, with the requirement updated to say so?
 
 ## Questions for the PO on return
 

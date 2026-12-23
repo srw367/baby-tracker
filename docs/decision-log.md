@@ -319,3 +319,17 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 311 | 2026-12-23 | Two merges 10 seconds apart were deployed in the wrong order, so the live app was one version behind from 07:40 to 08:33 UTC. The PM ran the newest deploy again. No data affected. | PM | #144 |
 | 312 | 2026-12-23 | The deploy job publishes only the head of main; waiting deploys queue. Security review (Opus/medium, small change) and verifier passed; the first real run published correctly (PR #145). If the head of main fails its tests, nothing is published. | PM | #144 |
 | 313 | 2026-12-23 | Small findings on quick taps (no sign when a tap is ignored, the toast over Stop after a Switch) left for later as #147. | PM | #147 |
+| 314 | 2026-12-23 | F-21 reworded: the plain Tylenol and Motrin presets keep an empty dose box, because they name no strength. The app already works this way. | PO | F-21, #71 |
+| 315 | 2026-12-23 | The temperature form starts empty. The last reading is shown as text only. Replaces the reading prefill in ADRs 0033 and 0034; the method starts unset too (PM). | PO, PM | #149, F-10, F-20 |
+| 316 | 2026-12-23 | F-10 states the accepted temperature range for new and changed readings. | PO | F-10 |
+| 317 | 2026-12-23 | N-04 allows a longer first open after a rare storage update, with an "Updating your data" screen. ADR 0049 accepted; its first part can be built now. | PO | #112, N-04, N-07 |
+| 318 | 2026-12-23 | Before the next storage update ships, both parents test it on their phones, at a separate host with made-up data. | PO | #112, N-07 |
+| 319 | 2026-12-23 | Manual checks D-09.M2, F-18.34 and the P-02 certificate check in Phase 1 dropped: covered by other tests. P-02 is checked again on the Pi in Phase 2. | PO | #77 |
+| 320 | 2026-12-23 | Phases 3 and 4 are built before Phase 2, because the PO sets up the Pi over the holidays. Phase 3 goes first (PM), since several Phase 4 charts need its entries. #112 part 1 still comes before any new storage version. | PO, PM | #112, build plan |
+| 321 | 2026-12-23 | N-03: typing an amount or a reading does not count as a tap. A temperature stays two taps (Temp, Save) plus the typed reading. | PO | N-03, #149 |
+| 322 | 2026-12-23 | Phase 3 is weight, height, outings and walks, and time outside on Home. Pumping, custom event types and the PIN lock are left for later; the requirements stay, with no date yet. Until pumping is built, S-10 in Phase 4 has nothing to show. | PO | #155, F-10, F-12, P-08, S-10 |
+| 323 | 2026-12-23 | The GPS point is dropped from F-14. An outing keeps a saved or typed place name. The point would mostly have recorded our own address (ADR 0053, rejected). | PO | F-14, #157 |
+| 324 | 2026-12-23 | Storage version 4 makes room for the baby's birth date and sex, which the growth curves (S-07) need. The values are asked for in Phase 4, shown in the import preview, and can be cleared. | PO | S-07, #155 |
+| 325 | 2026-12-23 | No storage space is reserved for pumping now; adding it later needs its own storage update. | PO | F-10, #155 |
+| 326 | 2026-12-23 | F-10 states limits for new or changed weights (2–60 lb, 1–27 kg) and heights (10–48 in, 25–122 cm), to catch typing mistakes. | PO | F-10, #156 |
+| 327 | 2026-12-23 | An outing's place starts as Home or the temporary default, like every entry, and then means that no place was named. | PO | F-14, F-16, F-19 |
