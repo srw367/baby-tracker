@@ -4,7 +4,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   HOUR, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
-  addPlaces, allEntries, boxOf, btn, deleteRaw, entryOf, getAll, goTo, main, ofKind, open, patchRaw, ratingBtn, seedBottle, seedBreast, seedSleep, segsOf, skipBtn, sleepDetails, timers, toast, undoBtn, type Box,
+  addPlaces, allEntries, boxOf, btn, deleteRaw, entryOf, getAll, goTo, goToReady, main, ofKind, open, patchRaw, ratingBtn, seedBottle, seedBreast, seedSleep, segsOf, skipBtn, sleepDetails, timers, toast, undoBtn, type Box,
 } from './support';
 import { installShareStub, sharedFiles } from './transfer-support';
 
@@ -39,7 +39,8 @@ async function aboveNav(page: Page, b: Box): Promise<Box> {
   const nav = await boxOf(page.locator('.nav'), 'nav');
   return { ...b, height: Math.min(b.height, nav.y - b.y) };
 }
-/** Scrolls so that `from` lies where `to` lay, as far as the page goes: fonts differ, so buttons need not meet unscrolled. */
+/** Scrolls so that `from` lies where `to` lay, as far as the page goes: fonts differ, so buttons need not meet unscrolled.
+ * Only on a mounted screen (goToReady): before the mount `from` can match the old screen's button (#172). */
 async function under(page: Page, from: Locator, to: Box): Promise<Box> {
   await from.evaluate((e, y) => window.scrollBy(0, e.getBoundingClientRect().y + e.getBoundingClientRect().height / 2 - y), centre(to).y);
   return boxOf(from, 'first button');
@@ -96,10 +97,10 @@ test.describe('the findings', () => {
     test(`F-04 ${named(env)}: quick taps on ${side} start the feed on that side and do not switch it`, async ({ page, context, baseURL }) => {
       await boot(page, context, baseURL, env, '#/log/feed');
       await seedBreast(page, { start: T - HOUR });
-      await goTo(page, `#/log/feed/${ID_FEED}`);
+      await goToReady(page, `#/log/feed/${ID_FEED}`);
       const target = await boxOf(btn(page, 'Switch to Right'), 'Switch');
       await deleteRaw(page, ID_FEED);
-      await goTo(page, '#/log/feed');
+      await goToReady(page, '#/log/feed');
       const p = overlap(await under(page, btn(page, side), target), target);
       await pause(page);
       const other = side === 'Left' ? 'Right' : 'Left';
@@ -119,7 +120,7 @@ test.describe('the findings', () => {
     test(`F-15 ${named(env)}: quick taps on ${type} start the sleep and leave the rating alone`, async ({ page, context, baseURL }) => {
       await boot(page, context, baseURL, env, '#/log/sleep');
       await seedSleep(page, { start: T - HOUR, type: type === 'Nap' ? 'nap' : 'night' });
-      await goTo(page, `#/log/sleep/${ID_SLEEP}`);
+      await goToReady(page, `#/log/sleep/${ID_SLEEP}`);
       const openRow = btn(page, 'Rate put-down (optional)');
       const target = await boxOf(type === 'Nap' ? openRow : skipBtn(page), type);
       let column: number | undefined;
@@ -128,7 +129,7 @@ test.describe('the findings', () => {
         column = (await at(ratingBtn(page, 4))).x;
       }
       await deleteRaw(page, ID_SLEEP);
-      await goTo(page, '#/log/sleep');
+      await goToReady(page, '#/log/sleep');
       const spot = overlap(await under(page, btn(page, type), target), target);
       const p = { x: column ?? spot.x, y: spot.y };
       await pause(page);
@@ -371,9 +372,9 @@ test.describe('the sweep', () => {
     test(`${c.req} ${named(c.env)}: quick taps on Home's ${c.quick} do not save through ${String(c.target)} on the screen that opens`, async ({ page, context, baseURL }) => {
       await boot(page, context, baseURL, c.env);
       if (c.adds === 'bottle') await seedBottle(page, { start: T - 3 * HOUR });
-      await goTo(page, c.hash);
+      await goToReady(page, c.hash);
       const target = await boxOf(btn(page, c.target), 'target');
-      await goTo(page, '#/');
+      await goToReady(page, '#/');
       const quick = main(page).locator(`[data-log-kind="${c.quick.toLowerCase()}"]`);
       await expect(quick).toBeVisible();
       await pause(page);
@@ -393,7 +394,7 @@ test.describe('the sweep', () => {
       await goTo(page, c.hash);
       await btn(page, c.button).click();
       const target = await boxOf(undoBtn(page), 'Undo');
-      await goTo(page, c.hash);
+      await goToReady(page, c.hash);
       const before = (await allEntries(page)).length;
       const save = btn(page, c.button);
       await expect(save).toBeVisible();
