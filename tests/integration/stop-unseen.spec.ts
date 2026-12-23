@@ -144,6 +144,7 @@ for (const viewport of VIEWPORTS) {
           const button = kind === 'sleep' ? 'Nap' : 'Left';
           await boot(page, context, baseURL, `#/log/${kind}`);
           await expect(btn(page, button)).toBeVisible();
+          await page.clock.pauseAt(T + MIN / 2); // as in stale(): the second read does not see the seed (#163)
           await seed(page, kind);
           await btn(page, button).click();
           await expect(replaceBtn(page)).toBeVisible();
@@ -230,8 +231,8 @@ test.describe('the wait itself', () => {
   const bar = async (page: Page, context: BrowserContext, baseURL: string | undefined) => {
     await boot(page, context, baseURL, '#/log/sleep');
     await expect(btn(page, 'Nap')).toBeVisible();
+    await pause(page); // before the seed, so the screen's second read does not see it (#163)
     await seed(page, 'sleep');
-    await pause(page);
     await btn(page, 'Nap').click();
     await expect(replaceBtn(page)).toBeVisible();
     await waits(replaceBtn(page));

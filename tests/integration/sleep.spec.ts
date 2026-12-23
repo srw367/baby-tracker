@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { expectNewToast, expectTime, open, setTime } from './support';
+import { expectNewToast, expectTime, open, setTime, writeUnseen } from './support';
 
 // #8 log sleep (F-02, F-04, F-15, F-17, TZ-02 / D-10; design entry-logging-ui 5.1, 5.3, 6.4, 6.5, 10; decision 100).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -445,7 +445,7 @@ test('F-02.8 a forced conflict (a sleep already running that this screen did not
   await fixClock(context);
   await open(page, baseURL, '#/log/sleep'); // chooser open: Nap and Night shown
   await expect(btn(page, 'Night')).toBeVisible();
-  await seedSleep(page, { id: SEEDED, start: T - 5 * MIN, type: 'nap' }); // raw write: this screen is not told, so it is stale
+  await writeUnseen(page, () => seedSleep(page, { id: SEEDED, start: T - 5 * MIN, type: 'nap' })); // raw write: this screen is not told, so it is stale
   await btn(page, 'Night').click();
   await expect(page.getByText(/already running/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open it' })).toBeVisible();
@@ -458,7 +458,7 @@ test('F-02.8 a forced conflict (a sleep already running that this screen did not
 test('F-02.8 "Stop it and start new" stops the old sleep and starts the new one with the chosen type; only one sleep is running', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/sleep');
-  await seedSleep(page, { id: SEEDED, start: T - 5 * MIN, type: 'nap' });
+  await writeUnseen(page, () => seedSleep(page, { id: SEEDED, start: T - 5 * MIN, type: 'nap' }));
   await setNow(context, T + 4 * MIN);
   await btn(page, 'Night').click();
   await page.getByRole('button', { name: 'Stop it and start new' }).click();
@@ -475,7 +475,7 @@ test('F-02.8 "Stop it and start new" stops the old sleep and starts the new one 
 test('F-02.8 "Open it" opens the sleep that is running', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/sleep');
-  await seedSleep(page, { id: SEEDED, start: T - 5 * MIN, type: 'nap' });
+  await writeUnseen(page, () => seedSleep(page, { id: SEEDED, start: T - 5 * MIN, type: 'nap' }));
   await btn(page, 'Night').click();
   await page.getByRole('button', { name: 'Open it' }).click();
   await expect(page).toHaveURL(new RegExp(`#/log/sleep/${SEEDED}$`));

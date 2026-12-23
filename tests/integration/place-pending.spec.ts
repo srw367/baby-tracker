@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   CHIP_15, CHIP_30, HOUR, ID_BOTTLE, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
   allEntries, btn, commentBox, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBottle, seedBreast, seedDiaper, seedSleep,
-  seedSolids, setTime, putRaw, SAVE_FAILED, NY, STORE_DB,
+  seedSolids, setTime, putRaw, writeUnseen, SAVE_FAILED, NY, STORE_DB,
 } from './support';
 import { otherTab, type Change } from './other-tab-support';
 import { stored } from '../fixtures/export-builders';
@@ -157,7 +157,7 @@ test.describe('Stop it and start new', () => {
       await start(page, context, baseURL);
       await goTo(page, c.hash);
       await expect(btn(page, c.button)).toBeVisible();
-      await c.seed(page);
+      await writeUnseen(page, () => c.seed(page));
       await btn(page, c.button).click();
       // It takes a press once it has been on screen long enough to read (#137); the taps below may be raw ones.
       await expect(btn(page, 'Stop it and start new')).toBeEnabled();
@@ -249,7 +249,7 @@ test.describe('Stop it and start new, after another tab replaced the timer', () 
       await start(page, context, baseURL);
       await goTo(page, c.hash);
       await expect(btn(page, c.button)).toBeVisible();
-      await c.seed(page);
+      await writeUnseen(page, () => c.seed(page));
       await btn(page, c.button).click();
       await expect(page.getByText(`A ${kind} is already running since 9:00 PM.`)).toBeVisible();
       await group(page, 'Time').getByRole('button', { name: CHIP_15 }).click();

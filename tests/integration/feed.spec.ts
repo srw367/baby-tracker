@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
-import { expectTime, open, setTime } from './support';
+import { expectTime, open, setTime, writeUnseen } from './support';
 
 // #7 log a feed (F-01 no solids, F-04, F-06, F-08; design entry-logging-ui 5.1, 6.2, 6.3, 6.5, 10).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -341,7 +341,7 @@ test('F-04.14 a forced conflict (a feed already running that this screen did not
   await fixClock(context);
   await open(page, baseURL, '#/log/feed'); // chooser open: Left/Right shown
   await expect(btn(page, 'Left')).toBeVisible();
-  await seedRunningFeed(page, SEEDED, T - 5 * MIN); // raw write: this screen is not notified, so it is stale
+  await writeUnseen(page, () => seedRunningFeed(page, SEEDED, T - 5 * MIN)); // raw write: this screen is not notified, so it is stale
   await btn(page, 'Left').click();
   await expect(page.getByText(/already running/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open it' })).toBeVisible();
@@ -354,7 +354,7 @@ test('F-04.14 a forced conflict (a feed already running that this screen did not
 test('F-04.14 "Stop it and start new" stops the old feed and starts the new one on the chosen side; only one feed is running', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/feed');
-  await seedRunningFeed(page, SEEDED, T - 5 * MIN);
+  await writeUnseen(page, () => seedRunningFeed(page, SEEDED, T - 5 * MIN));
   await setNow(context, T + 4 * MIN);
   await btn(page, 'Left').click();
   await page.getByRole('button', { name: 'Stop it and start new' }).click();
@@ -371,7 +371,7 @@ test('F-04.14 "Stop it and start new" stops the old feed and starts the new one 
 test('F-04.14 "Open it" opens the running feed', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/feed');
-  await seedRunningFeed(page, SEEDED, T - 5 * MIN);
+  await writeUnseen(page, () => seedRunningFeed(page, SEEDED, T - 5 * MIN));
   await btn(page, 'Left').click();
   await page.getByRole('button', { name: 'Open it' }).click();
   await expect(page).toHaveURL(new RegExp(`#/log/feed/${SEEDED}$`));
