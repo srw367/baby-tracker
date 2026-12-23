@@ -39,6 +39,7 @@ async function settled(page: Page) {
   await expect(page.locator('main .last-exported')).not.toBeEmpty();
   await expect(page.locator('main .places > li')).not.toHaveCount(0);
   await expect(page.locator('main .units-group')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('main .zone-now')).not.toBeEmpty();
 }
 /** Fixed clock for the whole context: Date.now() is `t` until setNow moves it. Timers keep running in real time. */
 export async function fixClock(context: BrowserContext, t: number = T) {

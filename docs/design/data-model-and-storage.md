@@ -820,6 +820,30 @@ interface SettingsRepository {
 Writes to `sharedSettings` and `places` follow the same write rules: bump
 `updatedAt`, `dirty = 1`, `localSeq + 1`, never hard-delete.
 
+**Home time zone control (#133) [D-11].** Settings, below Units: the stored
+zone in plain words with its time now ("Eastern · 11:05 PM"), a native
+`<select>`, and "Days and totals use this time zone. Your entries don't
+change." The list holds Eastern, Central, Mountain, Arizona, Pacific, Alaska
+and Hawaii, then every other zone of `Intl.supportedValuesOf('timeZone')`
+(built in, offline; if it is missing or fails, a short fixed list and the
+phone's zone). A stored zone outside the list (an import) is added and kept.
+Saved on change; only that change writes the setting, never the phone's zone.
+A failed write says so and shows the stored zone. A prepared export on the
+same screen is dropped, because its `day_home` and file name use the old zone.
+No schema or export format change.
+
+Readers of the home zone, and when each follows a change:
+
+| Reader | Follows |
+| --- | --- |
+| Home totals, night card and clock times; Timeline day, rows and zone label; "Last exported" in Settings | live query |
+| Export and CSV `day_home`, `start_home`, `home_zone`, file name | each time a file is prepared |
+| Entry and running-timer forms (time field zone suffix); medicine and temperature dates, "Newest recorded" lines and reading picker days; Catch up zone note, overlap days and day shown after saving; Import "Exported" date | when the screen next opens |
+
+A form cannot be open while the parent changes the zone here (leaving a form
+with typed input asks first). Typed and chosen times are in the phone's zone
+(new entry) or the entry's own zone (edit), so the home zone never moves them.
+
 ### 6.4 Reserved for Phase 2 (names only; not built in Phase 1) [D-02, D-04, D-05]
 
 ```ts
@@ -1591,6 +1615,13 @@ Unit unless marked (I) for integration. Test names should start with the ID.
 - D-11.2 Changing `homeZone` re-buckets without rewriting data: an entry at 2027-01-15T04:30Z is on `2027-01-14` in both New York and Los Angeles; one at 2027-01-15T06:30Z is on `2027-01-15` in New York and on `2027-01-14` in Los Angeles; no stored record changes when `setHomeZone` is called (other than the setting itself).
 - D-11.3 `needsLocalTime` is true for Chicago vs New York, false for Detroit vs New York.
 - D-11.4 Home zone defaults to `America/New_York`.
+- D-11.8 The list: seven US zones in plain names, then every other zone; a fallback when the runtime cannot list them.
+- D-11.9 A stored zone outside the list (import) is shown and kept.
+- D-11.10 The current-zone line shows the name and the time now.
+- D-11.11 The choice applies at once and persists after a reload.
+- D-11.12 A running sleep keeps its start and duration across a change.
+- D-11.13 A daylight saving night after a change keeps its real duration.
+- D-11.14 to D-11.19 (I) Settings control; forms opened after a change; phone zone different from home zone; failed write; prepared export dropped; offline.
 
 **N-07 migrations**
 - N-07.1 Dexie version equals `SCHEMA_VERSION`; each record written carries `schemaVersion`.
