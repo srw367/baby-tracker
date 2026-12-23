@@ -12,6 +12,15 @@ one phase.
 | 4. Stats | Charts, 24-hour pattern, week vs last week, home vs away, foods list, growth percentiles | S-01 to S-12, S-14 to S-17 | Stats fixtures match hand calculations; S-08 performance on both phones |
 | 5. Acceptance | 7-day home trial | UN-1 to UN-5 | All acceptance criteria met |
 
+## Order of the phases (PO decision 320, 2026-12-23)
+
+Phases 3 and 4 are built before Phase 2, because the PO sets up the Pi over the
+holidays. Phase 3 comes first, then Phase 4. Scope and phase numbers stay the same.
+Until Phase 2, everything stays on one phone: "both phones" in the exit criteria of
+Phases 3 and 4 is checked again after sync is in. If Phase 3 needs a new storage
+version, #112 part 1 must be live at least one deploy earlier (ADR 0049), and both
+parents test the update first (decision 318).
+
 ## Phase 1b: medicine and temperature (PO decision 220, 2026-12-11)
 
 Built right after the Phase 1 exit (#14) and before Phase 2 sync, issue #71:

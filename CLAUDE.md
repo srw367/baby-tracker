@@ -139,7 +139,12 @@ medicine and temperature parts of F-10, F-20, F-21 and S-18. See
 `docs/build-plan.md`. This work may be done in Codex sessions under
 `AGENTS.md`; review their branches like any other.
 
-## Later phases (do not build yet)
+## Phase order (PO decision 320, 2026-12-23)
+
+Phase 3, then Phase 4, are built before Phase 2: the PO sets up the Pi over the
+holidays. Still one phase at a time. See `docs/build-plan.md`.
+
+## Later phases (Phase 3 is next; do not build the others yet)
 
 - Phase 2: Raspberry Pi server (Python, FastAPI, SQLite) on its own port, HTTPS
   via `tailscale serve`; two-phone sync; app hosting moves to the Pi; nightly
