@@ -2993,6 +2993,28 @@ Deploy order (#144) has no requirement ID; these tests are named by the issue. N
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 fails and publishes nothing when %s | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the current commit, skips an older one, fails with no origin | passing |
 
+## #156a Preparation for weight and height (F-10, N-07, D-09)
+
+No behaviour change. `decimal()` and `numberHint()` moved to `src/ui/view/number-text.ts`, and version 3 is frozen
+(`tests/fixtures/schema/v3.ts`, `tests/fixtures/exports/v3-*.json`; outings-and-growth.md 2.1 condition 9).
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 accepts {plain digits, decimals, a leading point, a minus sign} | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 refuses {blank, signs, comma, stray point, spaces, text, exponent and other forms, non-ASCII digits} | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 very long input has no length limit and is read as Number() reads it | passing |
+| F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 {typed text}: the comma, trailing point or general hint | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 version, tables, keys and indexes are those of the snapshot | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 every raw record and local-only field is as it was, the dose history flag included | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 the repository reads it: every entry, the running timers, the confirmed doses, and an export equal to the sample | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 every entry kind, linked medicines, tombstones, running timers, places and settings | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 the sample holds the values written out in this test | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.63 every record passes validation with the current version stamp | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 the check accepts every record unchanged | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 on a new phone every record is stored as in the file | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 a stored v3 database with a {cleared, typed} temporary location opens unchanged | passing |
+| D-09 | 3 | `tests/unit/db/fixtures-v3.test.ts` | D-09.64 a {cleared, typed} temporary location imports onto a new phone | passing |
+
 ## #112 part 1: the stored version is checked before and on every open (ADR 0049, design data-model 7.4.6, 7.4.7)
 
 Tests written first. N-04.14 (cold open on the phones with the extra read) stays the manual row above; N-04.10 guards the warm cost. Changed existing tests: N-04.19 (`tests/unit/ui/boot-error-second-tab.test.ts`), N-04.21 and N-04.22 (`tests/integration/second-tab.spec.ts`) now expect the keep line in place of "Entries already saved are safe."; `tests/unit/ui/boot-error.test.ts` "N-04.6 no help text offers to delete data (D-07)" sets aside the keep line, the one sentence that names deleting. N-07.16 to N-07.32, .34, .35 and .37 belong to part 2.
