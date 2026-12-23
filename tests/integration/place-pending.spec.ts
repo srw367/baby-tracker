@@ -4,8 +4,9 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   CHIP_15, CHIP_30, HOUR, ID_BOTTLE, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
   allEntries, btn, commentBox, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBottle, seedBreast, seedDiaper, seedSleep,
-  seedSolids, setTime, putRaw, SAVE_FAILED,
+  seedSolids, setTime, putRaw, SAVE_FAILED, NY, STORE_DB,
 } from './support';
+import { otherTab, type Change } from './other-tab-support';
 import { stored } from '../fixtures/export-builders';
 import { temperature } from '../fixtures/phase-1b';
 import { expectBy, line, tapLow } from './by-button';
@@ -218,6 +219,112 @@ test.describe('Stop it and start new', () => {
       await btn(page, 'Stop it and start new').click();
       await expect.poll(async () => (await allEntries(page)).length).toBe(2);
       expect(await added(page)).toMatchObject({ start: T - 30 * MIN });
+    });
+  }
+});
+
+// #137: another tab stopped the timer this screen showed and started a new one. The new one is shown, and nothing is
+// stopped until the parent taps again.
+test.describe('Stop it and start new, after another tab replaced the timer', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+  const NEW_ID = '99999999-9999-4999-8999-999999999999';
+  const NEW_START = T - 10 * MIN;
+  for (const c of CHOOSERS) {
+    const kind = c.name === 'sleep' ? 'sleep' : 'feed';
+    const replaced = (): Change[] => [
+      {
+        from: c.old,
+        set: { running: 0, end: T - 20 * MIN, endZone: NY },
+        details: kind === 'feed' ? { segments: [{ side: 'left', start: T - HOUR, startZone: NY, end: T - 20 * MIN, endZone: NY }] } : {},
+      },
+      {
+        from: c.old,
+        set: { id: NEW_ID, start: NEW_START },
+        details: kind === 'feed' ? { segments: [{ side: 'left', start: NEW_START, startZone: NY, end: null, endZone: null }] } : {},
+      },
+    ];
+    /** Page A shows the conflict with the old timer, and holds a time and a comment. */
+    const conflict = async (page: Page, context: import('@playwright/test').BrowserContext, baseURL: string | undefined) => {
+      await start(page, context, baseURL);
+      await goTo(page, c.hash);
+      await expect(btn(page, c.button)).toBeVisible();
+      await c.seed(page);
+      await btn(page, c.button).click();
+      await expect(page.getByText(`A ${kind} is already running since 9:00 PM.`)).toBeVisible();
+      await group(page, 'Time').getByRole('button', { name: CHIP_15 }).click();
+      await openComment(page);
+      await commentBox(page).fill('kept');
+    };
+    const shown = async (page: Page) => {
+      await expect(page.getByText(`A different ${kind} is already running since 9:50 PM.`)).toBeVisible();
+      expect(await allEntries(page)).toHaveLength(2);
+      expect(await entryOf(page, NEW_ID)).toMatchObject({ running: 1, start: NEW_START, localSeq: 1 });
+      await expect(line(page)).toBeHidden();
+      await expect(commentBox(page)).toHaveValue('kept');
+    };
+    const onlyNewRuns = async (page: Page) => {
+      await expect.poll(async () => (await allEntries(page)).length).toBe(3);
+      const run = (await allEntries(page)).filter((e) => e.running === 1);
+      expect(run).toHaveLength(1);
+      expect(run[0]).toMatchObject({ start: T - 15 * MIN, comment: 'kept' });
+      expect(await entryOf(page, NEW_ID)).toMatchObject({ running: 0, end: T });
+      expect(await entryOf(page, c.old)).toMatchObject({ end: T - 20 * MIN });
+    };
+
+    test(`F-04 ${c.name}: the other tab's slow write lands after the tap: the new timer is shown, not stopped; a second tap replaces it`, async ({ page, context, baseURL }) => {
+      await conflict(page, context, baseURL);
+      const other = await context.newPage();
+      await open(other, baseURL);
+      const slow = await otherTab(other, replaced());
+      await btn(page, 'Stop it and start new').click();
+      await slow.release();
+      await shown(page);
+      await btn(page, 'Stop it and start new').click();
+      await onlyNewRuns(page);
+    });
+
+    test(`F-04 ${c.name}: Open it opens the timer that was shown last`, async ({ page, context, baseURL }) => {
+      await conflict(page, context, baseURL);
+      const other = await context.newPage();
+      await open(other, baseURL);
+      await (await otherTab(other, replaced())).release();
+      await btn(page, 'Stop it and start new').click();
+      await shown(page);
+      await btn(page, 'Open it').click();
+      // The form holds a comment, so leaving asks first.
+      await btn(page, 'Discard').click();
+      await expect(page).toHaveURL(new RegExp(`#/log/${kind}/${NEW_ID}$`));
+    });
+
+    test(`F-04 ${c.name}: the new timer appears between the stop and the start: it is shown, not stopped`, async ({ page, context, baseURL }) => {
+      await conflict(page, context, baseURL);
+      // As the stop is written, a transaction is queued behind it and ahead of the start: the other tab's new timer.
+      await page.evaluate(
+        async ([db, old, id, begin, breast]) => {
+          const dbh = await new Promise<IDBDatabase>((resolve) => {
+            const r = indexedDB.open(db);
+            r.onsuccess = () => resolve(r.result);
+          });
+          const put = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...a: Parameters<IDBObjectStore['put']>) {
+            const stopped = a[0] as Record<string, unknown>;
+            if (this.name !== 'entries' || stopped.id !== old) return put.apply(this, a);
+            IDBObjectStore.prototype.put = put;
+            const next: Record<string, unknown> = { ...stopped, id, start: begin, end: null, endZone: null, running: 1, localSeq: 1 };
+            if (breast) next.details = { method: 'breast', segments: [{ side: 'left', start: begin, startZone: 'America/New_York', end: null, endZone: null }] };
+            dbh.transaction('entries', 'readwrite').objectStore('entries').add(next);
+            return put.apply(this, a);
+          };
+        },
+        [STORE_DB, c.old, NEW_ID, NEW_START, kind === 'feed'] as const,
+      );
+      await btn(page, 'Stop it and start new').click();
+      await expect(page.getByText(`A different ${kind} is already running since 9:50 PM.`)).toBeVisible();
+      expect(await allEntries(page)).toHaveLength(2);
+      expect(await entryOf(page, NEW_ID)).toMatchObject({ running: 1, localSeq: 1 });
+      await btn(page, 'Stop it and start new').click();
+      await expect.poll(async () => (await allEntries(page)).length).toBe(3);
+      expect((await allEntries(page)).filter((e) => e.running === 1)).toHaveLength(1);
     });
   }
 });

@@ -139,7 +139,14 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       switchBtn.disabled = true;
       frame.showError('');
       // The Switch offers its own Undo, as the Home card does (timeline.md 4.1, N-09).
-      void writes.run(() => ctx.entries.switchSide(id)).then((o) => {
+      // Stamped at this tap, as Stop is, so a Stop tapped while the switch still waits is not before it (#137).
+      const at = ctx.now();
+      void writes.run(async () => {
+        // A switch stored since the tap (another tab) began the open side later than it: no side ends before it starts.
+        const now = await ctx.entries.get(id);
+        const segs = now?.kind === 'feed' && now.details.method === 'breast' && Array.isArray(now.details.segments) ? now.details.segments : [];
+        return ctx.entries.switchSide(id, segs.length > 1 ? Math.max(at, segs[segs.length - 1]!.start) : at);
+      }).then((o) => {
         switchBusy = false;
         switchBtn.disabled = busy; // not while a Stop is in flight
         if (!o.ok) return;

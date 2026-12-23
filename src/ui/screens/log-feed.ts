@@ -81,7 +81,8 @@ export const logFeed: Screen = (root, ctx) => {
       return issues.length > 0 ? undefined : state;
     };
 
-    const showConflict = async (side: Side) => {
+    /** `changed`: the timer the parent was shown is no longer the one running, so the one that runs now is shown (#137). */
+    const showConflict = async (side: Side, changed = false) => {
       const old = runningFeed(await ctx.entries.listRunning());
       const since = old ? ` since ${formatClock(old.start, ctx.zone())}` : '';
       const open = h('button', { type: 'button', class: 'btn' }, 'Open it');
@@ -100,7 +101,16 @@ export const logFeed: Screen = (root, ctx) => {
         }
         replace.disabled = true;
         void (async () => {
+          // The timer running now, when it is not the one in this bar: it is never stopped before the parent has seen it.
+          const unseen = async () => {
+            const now = runningFeed(await ctx.entries.listRunning());
+            return now !== undefined && now.id !== old?.id;
+          };
           try {
+            if (await unseen()) {
+              await showConflict(side, true);
+              return;
+            }
             const loc = await resolveLocation(state.location.choice, ctx.settings);
             const input = buildTimerInput(state, loc);
             // Only while it still runs: a second tap after a failed start finds it stopped already (#132).
@@ -113,13 +123,18 @@ export const logFeed: Screen = (root, ctx) => {
               // the feed is running; the default stays as it was
             }
             if (!disposed) ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id });
-          } catch {
+          } catch (e) {
+            // Another tab changed the timers between the check and the write.
+            if (e instanceof ConflictError && (await unseen().catch(() => false))) {
+              await showConflict(side, true).catch(() => frame.showError(SAVE_FAILED));
+              return;
+            }
             replace.disabled = false;
             frame.showError(SAVE_FAILED);
           }
         })();
       });
-      bar.replaceChildren(h('p', {}, `A feed is already running${since}.`), h('div', { class: 'row-actions' }, open, replace));
+      bar.replaceChildren(h('p', {}, `${changed ? 'A different' : 'A'} feed is already running${since}.`), h('div', { class: 'row-actions' }, open, replace));
       bar.hidden = false;
     };
 

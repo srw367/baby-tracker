@@ -3,10 +3,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   CHIP_15, HOUR, ID_FEED, ID_SLEEP, MIN, SAVE_FAILED, T,
-  allEntries, btn, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBreast, seedSleep, segsOf, setNow, setTime,
+  allEntries, btn, commentBox, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBreast, seedSleep, segsOf, setNow, setTime,
   settleBox, sleepDetails, toast,
 } from './support';
 import { expectBy, expectDirectlyAbove, line, press, tapLow } from './by-button';
+import { otherTab } from './other-tab-support';
 
 test.use({ timezoneId: 'America/New_York' });
 
@@ -419,3 +420,112 @@ for (const t of TIMERS) {
     await expect(group(page, 'Ended').getByRole('button', { name: CHIP_15, exact: true })).toBeEnabled();
   });
 }
+
+// #137: a Switch is stamped at its tap, as Stop is. The typed comment is saved first and is slow
+// (otherTab([]) holds it), so the Switch waits in the queue behind it.
+test.describe('Switch during a slow write', () => {
+  const START = T - HOUR;
+  const feed = async (page: Page, context: import('@playwright/test').BrowserContext, baseURL: string | undefined) => {
+    await running(page, context, baseURL, TIMERS[1], START);
+  };
+  /** A comment write that does not finish until release(): the tap on the next button queues it. */
+  const slowWrite = async (page: Page) => {
+    await openComment(page);
+    const slow = await otherTab(page, []);
+    await commentBox(page).fill('slow');
+    return slow;
+  };
+  /** The sides in order: each ends no earlier than it starts, and the next starts where it ended (none left after a stop). */
+  const sides = async (page: Page) => {
+    const e = await entryOf(page, ID_FEED);
+    const segs = segsOf(e);
+    for (const [i, s] of segs.entries()) {
+      if (s.end !== null) expect(s.end).toBeGreaterThanOrEqual(s.start);
+      if (i > 0) expect(s.start).toBe(segs[i - 1]!.end);
+    }
+    return segs.map((s) => [s.side, s.start, s.end]);
+  };
+
+  test('F-04 breast feed: Switch then Stop at once stops the first time, with the side times of the two taps', async ({ page, context, baseURL }) => {
+    await feed(page, context, baseURL);
+    const slow = await slowWrite(page);
+    await btn(page, 'Switch to Right').click();
+    await setNow(context, T + MIN);
+    await btn(page, 'Stop').click();
+    await setNow(context, T + 2 * MIN);
+    await slow.release();
+    await expect.poll(async () => (await entryOf(page, ID_FEED)).running).toBe(0);
+    expect(await sides(page)).toEqual([['left', START, T], ['right', T, T + MIN]]);
+    expect(await entryOf(page, ID_FEED)).toMatchObject({ end: T + MIN });
+  });
+
+  test('F-04 breast feed: a second quick tap on Switch switches once, and the next one is stamped at its own tap', async ({ page, context, baseURL }) => {
+    await feed(page, context, baseURL);
+    const slow = await slowWrite(page);
+    await btn(page, 'Switch to Right').click();
+    await setNow(context, T + MIN);
+    await btn(page, 'Switch to Right').click({ force: true }); // disabled while the first is being written
+    await slow.release();
+    await expect(btn(page, 'Switch to Left')).toBeEnabled();
+    expect(await sides(page)).toEqual([['left', START, T], ['right', T, null]]);
+    await btn(page, 'Switch to Left').click();
+    await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(3);
+    expect(await sides(page)).toEqual([['left', START, T], ['right', T, T + MIN], ['left', T + MIN, null]]);
+  });
+
+  test('F-04 breast feed: Switch then Started moved past that tap is refused; an earlier Started keeps the switch time', async ({ page, context, baseURL }) => {
+    await feed(page, context, baseURL);
+    await btn(page, 'Change').click();
+    const slow = await slowWrite(page);
+    await btn(page, 'Switch to Right').click();
+    await setNow(context, T + 2 * MIN);
+    await setTime(page, 'Started', '2027-01-15T22:01');
+    await slow.release();
+    await expect(group(page, 'Started').getByRole('alert')).toHaveText('The start must be before the first side switch.');
+    expect(await sides(page)).toEqual([['left', START, T], ['right', T, null]]);
+    await setTime(page, 'Started', '2027-01-15T20:45');
+    await expect.poll(async () => (await entryOf(page, ID_FEED)).start).toBe(T - 75 * MIN);
+    expect(await sides(page)).toEqual([['left', T - 75 * MIN, T], ['right', T, null]]);
+  });
+
+  test('F-04 breast feed: Switch then an Ended time before that tap is refused at Stop; Now then stops', async ({ page, context, baseURL }) => {
+    await feed(page, context, baseURL);
+    const slow = await slowWrite(page);
+    await btn(page, 'Switch to Right').click();
+    await setNow(context, T + MIN);
+    await setTime(page, 'Ended', '2027-01-15T21:30');
+    await btn(page, 'Stop').click();
+    await slow.release();
+    await expect(group(page, 'Ended').getByRole('alert')).toHaveText(BEFORE_START);
+    expect(await sides(page)).toEqual([['left', START, T], ['right', T, null]]);
+    await group(page, 'Ended').getByRole('button', { name: 'Now' }).click();
+    await btn(page, 'Stop').click();
+    await expect.poll(async () => (await entryOf(page, ID_FEED)).running).toBe(0);
+    expect(await sides(page)).toEqual([['left', START, T], ['right', T, T + MIN]]);
+  });
+
+  test('F-04 breast feed: another tab switched after this tap: the Switch still stores, with no side ending before it starts', async ({ page, context, baseURL }) => {
+    await feed(page, context, baseURL);
+    const other = await context.newPage();
+    await open(other, baseURL);
+    const later = T + 2 * MIN;
+    await openComment(page);
+    const slow = await otherTab(other, [
+      {
+        from: ID_FEED,
+        details: {
+          segments: [
+            { side: 'left', start: START, startZone: 'America/New_York', end: later, endZone: 'America/New_York' },
+            { side: 'right', start: later, startZone: 'America/New_York', end: null, endZone: null },
+          ],
+        },
+      },
+    ]);
+    await commentBox(page).fill('slow');
+    await btn(page, 'Switch to Right').click();
+    await slow.release();
+    await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(3);
+    expect(await sides(page)).toEqual([['left', START, later], ['right', later, later], ['left', later, null]]);
+    await expect(main(page).getByRole('alert')).toHaveCount(0);
+  });
+});

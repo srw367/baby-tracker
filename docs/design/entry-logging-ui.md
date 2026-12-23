@@ -525,6 +525,14 @@ editor must check that the wording still fits when it reuses the key.
   against the stored start, so a start changed just before the tap counts.
   "Stop it and start new" stops the old timer only if it still runs, so it can
   be tapped again after a failed start (#132).
+  It stops only the timer the bar showed. When another one of that kind runs by
+  then (another tab), nothing is stopped or started: the bar is redrawn as "A
+  different feed (sleep) is already running since ..." and the parent taps again;
+  time, place and comment stay (#137).
+- **Switch is stamped at its tap (#137),** as Stop is, so a Stop tapped while the
+  switch waits in the queue is not before it, and each side gets its time up to
+  the tap. If another tab's switch began the open side after that tap, the
+  Switch takes that side's start instead, so no side ends before it starts.
   Timer cards hold no typed text and are not affected. A timer card on
   Home, Feed or Sleep holds its presses too and says "Couldn't stop" or
   "Couldn't switch sides" above its buttons, not in a toast.

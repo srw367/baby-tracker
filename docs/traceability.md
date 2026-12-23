@@ -2873,3 +2873,16 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: while Stop waits for a slow write the Ended box is locked, and the end is the time of the tap | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: after a refused Stop the Ended box can be typed in again | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: the old one is stopped but the new start fails: a second tap starts the new one | passing (local WebKit) |
+
+## #137 Stop and Replace: two rare cases
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: Switch then Stop at once stops the first time, with the side times of the two taps | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: a second quick tap on Switch switches once, and the next one is stamped at its own tap | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: Switch then Started moved past that tap is refused; an earlier Started keeps the switch time | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: Switch then an Ended time before that tap is refused at Stop; Now then stops | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: another tab switched after this tap: the Switch still stores, with no side ending before it starts | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: the other tab's slow write lands after the tap: the new timer is shown, not stopped; a second tap replaces it | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: Open it opens the timer that was shown last | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: the new timer appears between the stop and the start: it is shown, not stopped | passing (local WebKit) |
