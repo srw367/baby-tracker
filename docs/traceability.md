@@ -2919,7 +2919,8 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {sleep, feed} bar redrawn for another timer, quick {mouse, touch} taps: the new {sleep, feed} is not stopped; a tap after the wait replaces it | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Nap, Night, Left, Right}, quick {mouse, touch} taps over Open it: the screen is not left; Open it works once the taps stop | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Stop it and start new looks disabled until the wait is over | passing (local WebKit) |
-| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 a press anywhere starts the wait again | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 a press late in the wait holds it for 400 ms after that press | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 a press early in the wait does not add to it, and Open it waits only 400 ms | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 a press begun before the wait is over does not count when released after it | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 keyboard {Enter, Space}: refused during the wait and when held across it, taken after | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Sleep, Home}: a timer that was on screen all along stops at once | passing (local WebKit) |
@@ -2946,6 +2947,38 @@ The `stop-unseen.spec.ts` bar tests run at 390x664, 375x667 and 320x568 on a pau
 320x568 with 20 px body text; where a bar does not fit (that screen, or wider fonts as in CI) the other bar tests
 first let it scroll into view.
 
+## #143 Double taps: nothing is saved, changed or stopped unseen
+
+"Wide font" is a constructed style sheet (Verdana or DejaVu Sans, plus 0.05em letter spacing), asserted in use. Before
+PR #146's follow-up the app's CSP refused the injected `<style>`, so those cases had run in the normal font. ADR 0050.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 {390x664, 375x667, 320x568} {mouse, touch} {normal, wide font}: quick taps on {Left, Right} start the feed on that side and do not switch it | passing (local WebKit) |
+| F-15 | 1 | `tests/integration/tap-burst.spec.ts` | F-15 {every size, input and font}: quick taps on {Nap, Night} start the sleep and leave the rating alone | passing (local WebKit) |
+| F-15 | 1 | `tests/integration/tap-burst.spec.ts` | F-15 {every size, input and font}: quick taps on a night's Stop at Home leave the put-down question unanswered | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 {every size, input and font}: quick taps on Switch {on the running screen, on the card} switch once; {Switch works after a pause, Stop does not wait} | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 {mouse, touch}: a quick burst does not get through Stop it and start new, steady taps 0.7 s apart do | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 {mouse, touch}: steady taps 0.7 s apart on a waiting card's Stop stop the timer at the second | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a card that a refusal above it moves waits to be read | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a card that the place banner moves as it goes waits to be read | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a card that the update banner moves waits to be read | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a card that the conflict bar's scroll moves waits again from that scroll | passing (local WebKit) |
+| F-02 | 1 | `tests/integration/tap-burst.spec.ts` | F-02 390x664 mouse: quick taps on Home's Sleep do not save through Night on the screen that opens | passing (local WebKit) |
+| F-01 | 1 | `tests/integration/tap-burst.spec.ts` | F-01 {375x667, 390x664}: quick taps on Home's Feed do not save through {Left, Repeat last bottle} on the screen that opens | passing (local WebKit) |
+| F-03 | 1 | `tests/integration/tap-burst.spec.ts` | F-03 375x667 touch wide font: quick taps on Home's Diaper do not save through Both on the screen that opens | passing (local WebKit) |
+| N-09 | 1 | `tests/integration/tap-burst.spec.ts` | N-09 {320x568, 390x664}: quick taps on {Both, Save} do not reach the toast's Undo | passing (local WebKit) |
+| N-09 | 1 | `tests/integration/tap-burst.spec.ts` | N-09 a double tap on Undo does not reach the Stop that the toast covered | passing (local WebKit) |
+| F-07 | 1 | `tests/integration/tap-burst.spec.ts` | F-07 quick taps on a running timer's Delete do not reach its confirmation | passing (local WebKit) |
+| F-19 | 1 | `tests/integration/tap-burst.spec.ts` | F-19 a burst does not reach the Undo of Clear that came up during it | passing (local WebKit) |
+| F-22 | 1 | `tests/integration/tap-burst.spec.ts` | F-22 quick taps on a catch-up row's remove button remove one row | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/tap-burst.spec.ts` | F-16 quick taps on a place's Remove do not confirm it | passing (local WebKit) |
+| D-09 | 1 | `tests/integration/tap-burst.spec.ts` | D-09 quick taps on Export do not reach "Save file" | passing (local WebKit) |
+| N-01 | 1 | `tests/integration/tap-burst.spec.ts` | N-01 {every size, mouse and touch}: a diaper is 2 taps, {Wet, Dirty} 250 ms after Diaper (400 ms where that button lies under the first tap) | passing (local WebKit) |
+| F-13 | 1 | `tests/integration/tap-burst.spec.ts` | F-13 five quick taps on a stepper count five | passing (local WebKit) |
+| S-13 | 1 | `tests/integration/tap-burst.spec.ts` | S-13 quick taps on the timeline's Previous day go back a day each | passing (local WebKit) |
+| F-15 | 1 | `tests/integration/tap-burst.spec.ts` | F-15 a rating tapped 150 ms after another is taken | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a click with no press of its own, as an assistive technology sends, is never ignored | passing (local WebKit) |
 Deploy order (#144) has no requirement ID; these tests are named by the issue. N-07 (data migrations) does not cover it.
 
 | Requirement | Phase | Test file | Test name | Status |

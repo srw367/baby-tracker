@@ -203,6 +203,7 @@ test('F-19.14 an edit of an entry whose place was removed does not offer "until 
   expect(e.location.name).toBe('Park');
   await goTo(page, '#/settings');
   await settingsRow(page, 'Park').getByRole('button', { name: 'Remove' }).click();
+  await page.waitForTimeout(450); // the confirmation can come up on the same spot: a parent reads it, a double tap does not count (ADR 0050)
   await settingsRow(page, 'Park').getByRole('button', { name: 'Remove' }).click(); // inline confirm
   await expect(settingsRow(page, 'Park')).toHaveCount(0);
   await goTo(page, `#/log/diaper/${e.id}`);

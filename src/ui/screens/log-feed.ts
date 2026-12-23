@@ -75,7 +75,7 @@ export const logFeed: Screen = (root, ctx) => {
       const arrived = painted && (running.id !== shownId || card?.waiting() === true);
       dropCard();
       shownId = running.id;
-      const open = h('button', { type: 'button', class: 'btn' }, 'Open');
+      const open = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Open');
       card = createTimerCard(ctx, running, now, arrived, open);
       const id = running.id;
       open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'feed', id }));
@@ -215,7 +215,7 @@ export const logFeed: Screen = (root, ctx) => {
         }
         offerUndo(ctx, { entry, undo }, {
           parts: [`Bottle logged · ${formatClock(entry.start, ctx.zone())}${note}`],
-          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }) },
+          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }), opensScreen: true },
         });
         ctx.nav.finish({ name: 'home' });
       } catch (e) {
@@ -253,10 +253,12 @@ export const logFeed: Screen = (root, ctx) => {
       sidePair.hidden = sides.length === 0;
       const last = lastBottle;
       const repeatBtn = last ? add(repeatBottleLabel(last), 'btn btn-primary btn-action', () => void repeat(last)) : undefined;
-      formPair.replaceChildren(
+      const forms = [
         add('Bottle…', 'btn', () => (fields.isDirty() ? ctx.nav.go : ctx.nav.finish)({ name: 'log', kind: 'feed', variant: 'bottle' })),
         add('Past feed…', 'btn', () => (fields.isDirty() ? ctx.nav.go : ctx.nav.finish)({ name: 'log', kind: 'feed', variant: 'past' })),
-      );
+      ];
+      for (const b of forms) b.dataset.nav = '';
+      formPair.replaceChildren(...forms);
       actions.replaceChildren(sidePair, ...(repeatBtn ? [repeatBtn] : []), formPair);
     };
 

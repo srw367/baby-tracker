@@ -74,7 +74,7 @@ export const logSleep: Screen = (root, ctx) => {
       const arrived = painted && (running.id !== shownId || card?.waiting() === true);
       dropCard();
       shownId = running.id;
-      const open = h('button', { type: 'button', class: 'btn' }, 'Open');
+      const open = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Open');
       card = createTimerCard(ctx, running, now, arrived, open);
       const id = running.id;
       open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'sleep', id }));
@@ -204,7 +204,7 @@ export const logSleep: Screen = (root, ctx) => {
       if (!running) {
         for (const type of ['nap', 'night'] as const) add(TYPE_TEXT[type], 'btn btn-primary btn-action', () => void start(type));
       }
-      add('Past sleep…', 'btn', () => (fields.isDirty() ? ctx.nav.go : ctx.nav.finish)({ name: 'log', kind: 'sleep', variant: 'past' }));
+      add('Past sleep…', 'btn', () => (fields.isDirty() ? ctx.nav.go : ctx.nav.finish)({ name: 'log', kind: 'sleep', variant: 'past' })).dataset.nav = '';
       actions.replaceChildren(...buttons);
     };
 

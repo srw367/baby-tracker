@@ -227,6 +227,7 @@ test('F-04.41 (f) running sleep: a rating 3 tap that failed, then 3 again and st
   await pressed(ratingBtn(page, 3), false); // shows the stored (no) rating, so the next tap of 3 is a choice, not an un-select
   await ratingBtn(page, 3).click();
   await expect.poll(async () => sleepDetails(await entryOf(page, ID_SLEEP)).rating).toBe(3);
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await stopBtn(page).click();
   await expect(homeBtn(page, 'Sleep'), 'the first Stop stops').toBeVisible();
   await expect.poll(async () => (await entryOf(page, ID_SLEEP)).running).toBe(0);
@@ -691,6 +692,7 @@ for (const kind of ['sleep', 'feed'] as const) {
     expect(await tempLocation(page), 'no temporary default was stored').toBeNull();
 
     // The choice again, with "until I clear it" (the chip tap itself would clear the box; the failed write already un-ticked it, so the parent ticks it again).
+    await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
     await box.check();
     await expect.poll(async () => (await tempLocation(page))?.name, { message: 'the retry applied the temporary default' }).toBe('Daycare');
     await placeChip(page, 'Daycare').click(); // one more tap
@@ -768,6 +770,8 @@ for (const kind of ['sleep', 'feed'] as const) {
     await expect(undoBtn(page), 'enabled again after the failure').toBeEnabled();
     expect(await startOf(page, kind)).toBe(T - 15 * MIN);
 
+    // With some fonts Undo lies where the -15 chip was tapped a moment ago; a parent reads the error first (ADR 0050).
+    await page.waitForTimeout(450);
     await undoBtn(page).click(); // storage recovered
     await expect.poll(() => startOf(page, kind)).toBe(T - 3 * HOUR);
     await expect(undoBtn(page)).toBeHidden();

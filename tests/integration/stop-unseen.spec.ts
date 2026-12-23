@@ -70,10 +70,11 @@ const barFits = (page: Page) =>
     return r.top >= 0 && r.bottom <= document.querySelector('.nav')!.getBoundingClientRect().top - 8;
   });
 /** A bar that does not fit is brought into view once the burst is over (400 ms with no press); its waits count from then. */
-async function bringIn(page: Page) {
-  if (await barFits(page)) return;
+async function bringIn(page: Page): Promise<boolean> {
+  if (await barFits(page)) return false;
   await run(page, 400);
   await expect.poll(() => barFits(page)).toBe(true);
+  return true;
 }
 
 /** The stale chooser (the running timer was written behind its back), and where its button and then the bar's lie. */
@@ -118,9 +119,10 @@ for (const viewport of VIEWPORTS) {
           const at = await stale(page, context, baseURL, c.kind, c.button);
           await burst(page, how, overlap(at.first, at.replace), GAPS[how]);
           await stillRunning(page, oldId(c.kind));
-          await bringIn(page);
+          // Left to wait (#143): 800 ms from a scroll into view; else 400 ms from the last tap, the bar being 500 ms old.
+          const left = (await bringIn(page)) ? 800 : 400;
           await waits(replaceBtn(page));
-          await run(page, 799);
+          await run(page, left - 1);
           await waits(replaceBtn(page));
           await run(page, 1);
           await ready(replaceBtn(page));
@@ -172,10 +174,11 @@ for (const viewport of VIEWPORTS) {
           await page.waitForTimeout(250);
           await expect(page).toHaveURL(new RegExp(`#/log/${c.kind}$`));
           await stillRunning(page, oldId(c.kind));
-          await bringIn(page);
+          const scrolled = await bringIn(page);
           await run(page, 400);
           await ready(openIt(page));
-          await waits(replaceBtn(page)); // Open it does not wait as long as Stop it and start new
+          // Stop it and start new also needs to be 800 ms up (#143), which it is by now unless the scroll started it again.
+          await (scrolled ? waits : ready)(replaceBtn(page));
           await tap(page, how, centre(await boxOf(openIt(page), 'open it')));
           await expect(page).toHaveURL(c.kind === 'sleep' ? SLEEP_URL : FEED_URL);
           await stillRunning(page, oldId(c.kind));
@@ -245,11 +248,25 @@ test.describe('the wait itself', () => {
     await expect(replaceBtn(page)).toHaveCSS('opacity', '1');
   });
 
-  test('F-04 a press anywhere starts the wait again', async ({ page, context, baseURL }) => {
+  test('F-04 a press late in the wait holds it for 400 ms after that press', async ({ page, context, baseURL }) => {
     await bar(page, context, baseURL);
     await run(page, 700);
     await main(page).getByRole('heading', { name: 'Sleep' }).click();
-    await run(page, 799);
+    await run(page, 399);
+    await waits(replaceBtn(page));
+    await run(page, 1);
+    await ready(replaceBtn(page));
+  });
+
+  test('F-04 a press early in the wait does not add to it, and Open it waits only 400 ms', async ({ page, context, baseURL }) => {
+    await bar(page, context, baseURL);
+    await run(page, 100);
+    await main(page).getByRole('heading', { name: 'Sleep' }).click();
+    await run(page, 399);
+    await waits(openIt(page));
+    await run(page, 1);
+    await ready(openIt(page));
+    await run(page, 299);
     await waits(replaceBtn(page));
     await run(page, 1);
     await ready(replaceBtn(page));
@@ -478,7 +495,7 @@ test.describe('timer card under the finger', () => {
         await untouchedFeed(page);
         await waits(inCard(feed, 'Switch to Right'));
         await waits(inCard(feed, 'Stop'));
-        await run(page, 799);
+        await run(page, 399); // the card moved 500 ms or more ago: 400 ms from the last tap is left (#143)
         await waits(inCard(feed, 'Switch to Right'));
         await run(page, 1);
         await ready(inCard(feed, 'Switch to Right'));

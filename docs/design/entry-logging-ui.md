@@ -529,20 +529,51 @@ editor must check that the wording still fits when it reuses the key.
   then (another tab), nothing is stopped or started: the bar is redrawn as "A
   different feed (sleep) is already running since ..." and the parent taps again;
   time, place and comment stay (#137).
+- **The later taps of a quick burst never save, change, delete or stop through
+  what the parent has not seen (#143).** One rule for every screen, in
+  `components/wait-to-read.ts` ([ADR 0050](../decisions/0050-burst-taps.md)):
+  - A burst is a run of presses, each less than 400 ms after the last and within
+    24 px of it (per axis). A later press of a burst is ignored when its control
+    was not at that spot, saying the same words, when the burst began: a new
+    screen (Left or Right opening the running feed, Nap opening the rating), a
+    question or confirmation that came up (the put-down question, Delete's),
+    a label that changed ("Switch to Right" to "Switch to Left"), a control that
+    moved, or one the toast covered until Undo was tapped. 400 ms with no press,
+    or a tap elsewhere, ends the burst.
+  - Controls are buttons, labels, checkboxes and radios. Nothing changes its
+    look. Links, and buttons that only open a screen (`data-nav`: Home's quick
+    buttons, timeline rows and day arrows, Back, Open, a toast's Edit), are not
+    looked at. Back that says Cancel drops typed input, so it is.
+  - A control rebuilt with the same meaning in the same place says so with
+    `data-same` and keeps working at once: a card's Stop after Switch, and a
+    rating button tapped again.
+  - Typing ends a burst: a tap on Save right after a correction counts.
+  - The click is judged by its own target, not the press's: WebKit can give a
+    touch tap's click to a button beside what the finger landed on. A click with
+    no press of its own (keyboard, assistive technology) is never ignored, nor
+    is one after a press that became a scroll.
+  - What was there before the finger came down, or is not where it taps, works
+    at the first tap, so two different buttons 250 ms apart both count. Where
+    two screens put their buttons on the same spot, a second tap there within
+    400 ms cannot be told from a double tap and is ignored.
+  - After a Switch, Switch waits out the burst (its words changed). Stop does
+    not.
 - **A running timer is never stopped by a tap begun before the parent could read
   which timer it is (#137, #141).** The "already running" bar and a timer card
-  that comes up, changes or moves may do so under a finger that is still
-  tapping. `components/wait-to-read.ts` is the one rule for all of them:
-  - "Stop it and start new" takes no press until the bar has been on screen,
-    unchanged, for 800 ms with no press anywhere (pointer, Enter or Space). Each
-    press starts the wait again, as does coming back to the app. A redrawn bar
+  that comes up, changes or moves also take no press until they could have been
+  read:
+  - "Stop it and start new" takes no press until 800 ms after the bar came up
+    or moved, and 400 ms after the last press anywhere (pointer, Enter or
+    Space). Steady tapping (0.7 s apart) gets through; a quick burst does not
+    (#143; before, each press started the 800 ms again, so steady tapping never
+    got through). Coming back to the app counts as coming up. A redrawn bar
     waits afresh. Once over, the wait does not return.
   - A press begun before the wait is over does not count when released after
     it, nor does a repeating key.
   - The button looks disabled and has `aria-disabled="true"` until then. It
     stays focusable, so the keyboard works the same way.
-  - "Open it" stops nothing, so it only waits out the burst: 400 ms with no
-    press. It does not look disabled.
+  - "Open it" stops nothing, so it only waits out the burst: 400 ms after the
+    bar came up and after the last press. It does not look disabled.
   - A bar that does not fit on screen (320 x 568 with wider fonts or large
     text, where "Stop it and start new" lies under the nav) is scrolled into
     view once the burst is over, 400 ms with no press, so nothing moves under a

@@ -19,7 +19,8 @@ export type Route =
 export interface ToastInput {
   /** string = app text; { user } = user text, shown in its own bdi element. */
   parts: Array<string | { user: string }>;
-  action?: { label: string; run(): void };
+  /** `opensScreen`: the button only opens a screen, so a burst of taps is not held back from it (ADR 0050). */
+  action?: { label: string; run(): void; opensScreen?: boolean };
   /** Adds an Undo button (8 s lifetime). Set by offerUndo only; it is bound to the token of the write (ADR 0028). */
   undo?: () => void;
 }

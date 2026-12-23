@@ -16,6 +16,7 @@ export interface RatingField {
 }
 
 export const RATING_QUESTION = 'How hard was it to put baby down?';
+let fields = 0;
 
 export function createRatingField(o: {
   type: SleepType | null; // null (past form, nothing chosen yet) behaves like a nap
@@ -31,12 +32,14 @@ export function createRatingField(o: {
   let skipped = o.skipped;
   let expanded = false;
   let disabled = false;
+  const nth = ++fields;
   const el = h('div', { class: 'field rating-field' });
 
   const group = (): HTMLElement => {
     const buttons = RATINGS.map((n) => {
       const b = h('button', { type: 'button', class: 'rating-btn', 'aria-pressed': String(rating === n) }, String(n));
       b.disabled = disabled;
+      b.setAttribute('data-same', `rating-${nth}-${n}`); // redrawn after each tap, still the same button (#143)
       b.addEventListener('click', () => {
         rating = o.choose ? n : tapRating(rating, n);
         o.onRate(rating);

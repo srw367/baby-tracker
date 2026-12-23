@@ -434,7 +434,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         const length = (done.end ?? done.start) - done.start;
         offerUndo(ctx, stopped, {
           parts: [`${done.kind === 'sleep' && done.details.type === 'night' ? 'Night sleep' : 'Nap'} stopped · ${formatElapsed(length)}${unused}`],
-          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id }) },
+          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id }), opensScreen: true },
         });
         // Decision 100: the stop is saved; a night with no rating is asked once more.
         if (done.kind === 'sleep' && askRatingAtStop({ type: done.details.type, rating: toRating(done.details.rating) })) ctx.askRating(id, stopped.undo);

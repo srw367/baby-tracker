@@ -109,6 +109,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
     buttons.push(sw);
   }
   const stop = h('button', { type: 'button', class: 'btn btn-primary btn-wait' }, vm0.overLimit ? 'Set the end time' : 'Stop');
+  stop.dataset.same = `stop:${e.id}`; // the card is rebuilt after a Switch: the same timer's Stop does not wait (#143)
   guard(stop, READ_WAIT_MS);
   stop.addEventListener('click', () =>
     run(async () => {
@@ -122,7 +123,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
         const noun = entry.kind === 'sleep' ? 'Sleep' : 'Breast feed';
         offerUndo(ctx, stopped, {
           parts: [`${noun} stopped · ${formatElapsed(durationMs(entry, entry.end ?? 0))}`],
-          action: { label: 'Edit', run: () => ctx.nav.go(route) },
+          action: { label: 'Edit', run: () => ctx.nav.go(route), opensScreen: true },
         });
         if (entry.kind === 'sleep' && askRatingAtStop({ type: entry.details.type, rating: toRating(entry.details.rating) })) ctx.askRating(entry.id, stopped.undo);
       } catch (err) {

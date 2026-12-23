@@ -93,6 +93,7 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
 
   const heading = h('h2', {}, o.title);
   const back = h('button', { type: 'button', class: 'btn btn-back' }, o.backLabel ?? '‹ Back');
+  if (o.backLabel === undefined) back.dataset.nav = ''; // Cancel drops what was typed: it is not only a way out
   back.addEventListener('click', () => {
     const go = () => ctx.nav.finish({ name: 'home' });
     if (ctx.forms.guardLeave(go)) go();

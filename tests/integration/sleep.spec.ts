@@ -507,6 +507,7 @@ test('F-04.25 a breast feed can start while a sleep is running: the sleep keeps 
   await startSleep(page, 'Nap');
   await goTo(page, '#/');
   await page.getByRole('button', { name: 'Feed', exact: true }).click();
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await main(page).getByRole('button', { name: 'Left', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`#/log/feed/${UUID}$`));
   expect(await runningCount(page)).toHaveLength(2);
@@ -1084,6 +1085,7 @@ test('F-07.12 the toast Edit after a stop opens the edit form; Nap to Night, rat
   await expect(typeBtn(page, 'Nap')).toHaveAttribute('aria-pressed', 'true');
   await typeBtn(page, 'Night').click();
   if ((await rateRow(page).count()) > 0) await rateRow(page).click(); // the row is only there when the rating is not already open
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await ratingBtn(page, 3).click();
   await settleBox(page).fill('10');
   await page.getByRole('button', { name: 'Add a comment' }).click();
