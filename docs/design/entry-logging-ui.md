@@ -654,8 +654,11 @@ entry; Save calls `ctx.entries.update(id, patch)` with only the changed
 fields. For a sleep, changed detail fields go one by one through
 `updateSleepDetails` instead of a whole `details` object (§6.6, #35). #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
 of a stopped entry: diaper type, bottle fields, sleep type/rating/settle, and
-the common fields. A stopped breast feed shows its segments read only; editing
-segments, Delete and Undo come with #11.
+the common fields. A stopped breast feed shows its side totals; Start and End
+trim the outer sides (ADR 0042), and "Edit sides" moves, adds and removes the
+switches and changes a side (#57, ADR 0054, `outings-and-growth.md` §8). Its
+save is refused if the feed changed since the screen opened. Delete and Undo
+came with #11.
 
 ---
 
@@ -753,7 +756,7 @@ writes go through one queue per screen, in tap order, with Stop last (§6.6,
 | Running feed `#/log/feed/<id>` | Started (Change), Ended | side, timer, per-side times; Switch to … | Stop | Location, Comment |
 | Running sleep `#/log/sleep/<id>` | Started (Change), Ended | Nap / Night; timer; rating (prompt or row) | Stop and save | Time to put down, Location, Comment |
 | Edit diaper / bottle / sleep | Time or Start | kind fields as toggles | Save | (sleep: Time to put down), Location, Comment |
-| Edit stopped breast feed | (none; times from segments) | segments, read only | Save | Location, Comment |
+| Edit stopped breast feed | Start, End | side totals; Edit sides (#57) | Save | Location, Comment |
 | Solids (#33, later) | follows the same rule; its design owns the field list | | Save | Location, Comment |
 
 On running screens the Started line sits right under the timer, and Ended sits
@@ -1628,7 +1631,7 @@ Playwright reads stored entries with the raw IndexedDB API in
 | F-06.17 | P | Feed chooser time defaults to Now (pressed) with chips 5, 15, 30, 60 min and a picker; chip "-N min" then Left starts the feed and its first segment at tap time minus N |
 | F-06.18 | P | A picker time 3 h ago starts the feed then, `startZone` = device zone; a start 25 h ago says "Use Past feed for older feeds." and saves nothing |
 | F-07.10 | P | Toast Edit on a bottle opens the edit form; 4 oz to 5 oz and Save updates the one entry |
-| F-07.11 | P | A stopped breast feed opens the edit form with its segments read only; the comment can be changed and saved |
+| F-07.11 | P | A stopped breast feed opens the edit form with no side boxes until "Edit sides" is tapped (#57); the comment can be changed and saved |
 | F-08.7 | P | A comment typed on the chooser is stored trimmed; on the running screen it saves on blur with no Save button; on the bottle form it is stored, whitespace only as empty |
 | F-16.25 | V | U+FFA0 and U+1160 are not visible characters: `hasVisibleChar` false, `validatePlace` and the place repository calls refuse such names with `no-visible` and write nothing |
 
@@ -1711,8 +1714,8 @@ Gaps the tests left open; each is the simplest option that fits this design.
   - The Home timer card (`timer-card.ts`) is built once per timer and only its texts change on each tick, so a
     tap is never lost to a repaint. It serves sleep too (link and Stop); #8 adds the sleep screens.
   - The location field creates its "New place" input only while "+ New" is open, so an edit screen for a
-    stopped breast feed has no text input (F-07.11). That edit screen has no time field (its times come from
-    its segments); location and comment can change.
+    stopped breast feed has no text input besides its time boxes (F-07.11). That edit screen has Start and End
+    (ADR 0042) and, once "Edit sides" is tapped, a time box for each side switch (#57, ADR 0054).
   - The running screen saves location and comment as you go (comment on blur and on leaving the screen).
   - Not built: the bottle form's optional "Add finish time (withdrawn, ADR 0023)" (§6.3); a bottle is a point in time, as the issue
     says.

@@ -6,6 +6,7 @@
 // listByDay and listTimelineDay are reads (design 4.2, timeline.md 3.2): they take the home zone from the
 // caller and write nothing. undoLast(token) (#11, ADR 0028) undoes only the write the token names: the slot
 // lives in memory, is set inside the write transaction, and is checked against the stored localSeq.
+import { checkSides } from '../domain/feed-sides';
 import { pickRecentFoods } from '../domain/foods';
 import { cleanDetails, own } from '../domain/rebuild';
 import { normalizeComment as normalizeCommentText, normalizeFoodName, normalizePlaceName } from '../domain/text';
@@ -133,6 +134,8 @@ export interface EntryRepository {
   stopTimer(id: Uuid, at?: UtcMs): Promise<WriteResult>;
 
   get(id: Uuid, opts?: { includeDeleted?: boolean }): Promise<Entry | undefined>;
+  /** The valid, live row of this kind and its localSeq, for edits that check for a newer change (ADR 0038). */
+  getForEdit(kind: EntryKind, id: Uuid): Promise<{ entry: Entry; localSeq: number } | undefined>;
   listByDay(day: DayKey, homeZone: IanaZone): Promise<Entry[]>;
   /** The timeline's day: readable entries (as listByDay) and damaged records (F-11, D-05). */
   listTimelineDay(day: DayKey, homeZone: IanaZone): Promise<TimelineDayData>;
@@ -556,10 +559,30 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         next.updatedAt = t;
         const candidate = next as unknown as Entry;
         checkValid(candidate, t);
+        // No edit of a stopped feed's sides may make a new side of zero length (ADR 0054).
+        if (has('details') && wasBreast && nowBreast && rec.running !== 1) {
+          const stored: unknown = (rec.details as { segments?: unknown }).segments;
+          const sides = (candidate.details as { segments: BreastSegment[] }).segments;
+          const issues = checkSides(sides, Array.isArray(stored) ? (stored as BreastSegment[]) : [], t);
+          if (issues.length > 0) throw new ValidationError(issues);
+        }
         const confirmed = (candidate.kind === 'medicine' || candidate.kind === 'temperature') && (rec.kind === 'medicine' || rec.kind === 'temperature')
           ? await checkCareSave(db, candidate, rec, opts?.care) : false;
         return commit(rec, candidate, isRec(opts) ? opts.joinUndo : undefined, confirmed);
       });
+    },
+
+    async getForEdit(kind, id) {
+      const rec = await db.entries.get(id);
+      if (!rec || rec.deleted !== 0 || rec.kind !== kind) return undefined;
+      if (!Number.isSafeInteger(rec.localSeq)) return undefined; // nothing a later write could be checked against
+      const entry = toEntry(rec);
+      try {
+        if (validateEntry(entry, { now: deps.now(), mode: 'import' }).length > 0) return undefined;
+      } catch {
+        return undefined; // a record that cannot even be read is not editable
+      }
+      return { entry, localSeq: rec.localSeq };
     },
 
     async updateSleepDetails(id, part, opts) {
