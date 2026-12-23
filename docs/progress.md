@@ -111,6 +111,8 @@ task list; this file is the running status and the usage budget.
 | 2026-12-22 ~21:24 UTC | 8% (reset 21:10) | 27% | 53% | #75 designed and tested; build started |
 | 2026-12-22 ~22:21 UTC | 30% | 31% | 69% | #114 merged; #113 and #111 built; medicine security review started |
 | 2026-12-22 ~23:12 UTC | 40% | 33% | 81% | #115, #118 merged; #116 review fixes |
+| 2026-12-22 ~23:51 UTC | 47% | 34% | 86% | #120 merged; gate review and #98 started |
+| 2026-12-23 ~00:14 UTC | 56% | 35% | 34% | #122 merged; #123 fixes and #112 design running overnight |
 
 ## Status
 
@@ -119,11 +121,11 @@ As of 2026-12-22. GitHub Issues are the task list; this is the summary.
 | Item | State |
 | --- | --- |
 | Phase 1 features | Built, merged and deployed |
-| Phase 1b (medicine, temperature) | Built and merged; security review done, #116 in progress; gate review still to do |
+| Phase 1b (medicine, temperature) | Built, merged and deployed; security and gate reviews PASS WITH CONDITIONS; fixes in #123; then PO wording for F-21 and phone checks |
 | #101 flaky browser tests, #113 dropped taps | Merged (PR #115, #119) and deployed |
 | #75 app won't open while another tab holds the database | Merged (PR #114) and deployed; Android check D-09.44 on #77 |
 | #85 share sheet fails (Android) | Diagnostic shipped; waiting on the Android retry |
-| #98 solids chips follow-ups | Next |
+| #98 solids chips follow-ups | Merged (PR #122), tests and docs only |
 | #111 export details off screen | Merged (PR #118) and deployed |
 | #108 bottom nav once not fixed | Watching; not reproduced |
 | #77 iPhone device checks | Waiting on the PO |
