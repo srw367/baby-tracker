@@ -5,6 +5,7 @@ import type { AppContext, Route, Screen } from './context';
 import { createNavBar } from './components/nav-bar';
 import { createRatingAsk } from './components/rating-ask';
 import { createSaveWait } from './components/save-wait';
+import { createStoppedNotice } from './components/stopped-notice';
 import { createTempLocationBanner } from './components/temp-location-banner';
 import { createToast } from './components/toast';
 import { createUpdateBanner } from './components/update-banner';
@@ -20,10 +21,19 @@ import { clearTempDefault } from './temp-default';
 
 const SCREENS: Record<Route['name'], Screen> = { home, timeline, log, settings, import: importScreen, 'catch-up': catchUp };
 
-export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating' | 'slowFailures'>, writes: PendingWrites): { ready: Promise<void>; destroy(): void } {
+/** `reload` is for the parent's own tap; `showStopped` says that nothing can be saved until then (design 7.4.3). */
+export function createApp(
+  root: HTMLElement,
+  ctx: Omit<AppContext, 'nav' | 'toast' | 'askRating' | 'slowFailures'>,
+  writes: PendingWrites,
+  reload: () => void,
+): { ready: Promise<void>; showStopped(): void; destroy(): void } {
   const banner = createUpdateBanner(() => void ctx.update.apply());
   const toast = createToast();
   const saveWait = createSaveWait(writes, toast);
+  const stopped = createStoppedNotice(() => {
+    if (ctx.forms.guardLeave(reload)) reload(); // typed input is asked about first
+  });
   const rateAsk = createRatingAsk({ entries: ctx.entries, toast });
   const nav = createNavBar();
   const main = h('main', { class: 'screen' });
@@ -56,9 +66,9 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
 
   const tempBanner = createTempLocationBanner((prev) => void clearTempDefault(full, prev));
   clear(root);
-  root.append(banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el, saveWait.el);
+  root.append(banner.el, tempBanner.el, rateAsk.el, main, nav.el, toast.el, stopped.el, saveWait.el);
 
-  const syncBanner = () => banner.show(ctx.update.state() === 'ready' && current.name !== 'log' && current.name !== 'catch-up');
+  const syncBanner = () => banner.show(!stopped.shown() && ctx.update.state() === 'ready' && current.name !== 'log' && current.name !== 'catch-up');
   const offUpdate = ctx.update.onChange(syncBanner);
 
   // The temporary default shows on Home only: Settings has its own status line, log routes stay clear (F-19).
@@ -221,6 +231,10 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
 
   return {
     ready,
+    showStopped() {
+      stopped.show();
+      syncBanner();
+    },
     destroy() {
       window.removeEventListener('hashchange', onHashChange);
       root.removeEventListener('focusin', onFocusIn);
@@ -233,6 +247,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
       offUpdate();
       offTemp();
       saveWait.destroy();
+      stopped.destroy();
       unmount?.();
     },
   };

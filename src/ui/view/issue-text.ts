@@ -20,6 +20,7 @@ const TEXT: Record<string, string> = {
   'start/not-set': 'Set when the feed started.',
   'details.segments/required': 'Add at least one side.',
   'details.segments/count': 'A feed can have up to 20 sides.',
+  'details.segments/zero-length': 'Each side must end after it starts.',
   'details.segments.minutes/out-of-range': 'Minutes are 1 to 120 for each side.',
   'details.amount/bad-value': 'Enter the amount as a number.',
   'details.amount.value/too-many-decimals': 'Use up to 2 decimal places.',

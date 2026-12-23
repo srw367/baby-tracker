@@ -14,7 +14,7 @@ import { addSide, buildPastFeedInput, checkPastFeed, PAST_MINUTES } from '../vie
 import type { PastRow } from '../view/feed-vm';
 import { issueText } from '../view/issue-text';
 import { sideText } from '../view/timer-vm';
-import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+import { applyMakeDefault, LOAD_FAILED, SAVE_FAILED } from './log-diaper';
 
 interface RowState {
   side: Side;
@@ -158,7 +158,7 @@ export const logFeedPast: Screen = (root, ctx) => {
     };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
-    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, LOAD_FAILED));
   });
   return () => {
     disposed = true;

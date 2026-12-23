@@ -45,20 +45,21 @@ describe('N-04.19 boot kind and texts for another tab', () => {
   test('N-04.19 the db-blocked and db-timeout texts are the ones in design 9.5', () => {
     expect(BOOT_ERROR_TEXT['db-blocked']).toEqual({
       title: 'The app is open in another tab',
-      help: 'Open the app in that tab or window and let any saving finish. Then close it, come back and tap Try again. Entries already saved are safe.',
+      help: 'Open the app in that tab or window and let any saving finish. Then close it, come back and tap Try again. Your entries are stored inside this app, so don\'t delete it or clear website data.',
     });
     expect(BOOT_ERROR_TEXT['db-timeout']).toEqual({
       title: 'The app is taking too long to open',
-      help: 'It may also be open in a browser tab. If so, open that tab, let any saving finish, close it, then tap Try again. If not, close the app fully and open it again. Entries already saved are safe.',
+      help: 'It may also be open in a browser tab. If so, open that tab, let any saving finish, close it, then tap Try again. If not, close the app fully and open it again. Your entries are stored inside this app, so don\'t delete it or clear website data.',
     });
   });
 
-  test.each(['db-blocked', 'db-timeout'] as const)('N-04.19 the %s text lets the other tab finish before closing it, promises only saved entries, names Try again and offers no deletion', (kind) => {
+  test.each(['db-blocked', 'db-timeout'] as const)('N-04.19 the %s text lets the other tab finish before closing it, carries the keep line, claims nothing about safety, names Try again and offers no deletion', (kind) => {
     const { help } = BOOT_ERROR_TEXT[kind];
     expect(help).toMatch(/let any saving finish.*close it/i);
-    expect(help).toContain('Entries already saved are safe.');
-    expect(help).not.toMatch(/your entries are safe/i);
+    const keepLine = "Your entries are stored inside this app, so don't delete it or clear website data.";
+    expect(help).toContain(keepLine);
+    expect(help).not.toMatch(/\bsafe|\bsaved\b/i);
     expect(help).toContain('Try again');
-    expect(help).not.toMatch(/delete|erase|clear data|reset|reinstall/i);
+    expect(help.replace(keepLine, '')).not.toMatch(/delete|erase|clear data|reset|reinstall/i);
   });
 });

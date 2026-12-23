@@ -22,6 +22,8 @@ export class AppDb extends Dexie {
   deviceMeta!: Table<DeviceMeta, string>;
   /** The rw transactions still running (#75, design pwa-shell.md 9.5). */
   readonly writes: PendingWrites;
+  /** Set by openDb once the database is open. Called once, at the first open after that which fails. */
+  onReopenFailed?: (error: unknown) => void;
 
   constructor(name: string, options?: DexieOptions) {
     super(name, options);
@@ -35,6 +37,22 @@ export class AppDb extends Dexie {
       if (/^(rw|readwrite)/.test(String(args[0]))) writes.track(result);
       return result;
     } as never; // Dexie's overloaded signature, unchanged
+
+    // Dexie calls open() again after the browser closed the connection, and stays closed if that fails (design 7.4.2).
+    // A waiting reload runs a macrotask after the last write (writes.whenIdle), so a failure is told before it.
+    const failed = (error: unknown) => {
+      const tell = this.onReopenFailed;
+      this.onReopenFailed = undefined;
+      tell?.(error);
+    };
+    const open = this.open;
+    this.open = function (this: Dexie) {
+      const result = open.apply(this);
+      result.then((db) => {
+        if (!db.backendDB()) failed(new Dexie.DatabaseClosedError('The database closed while it was opening'));
+      }, failed);
+      return result;
+    };
 
     this.version(1).stores({
       entries: 'id, start, [kind+start], running, dirty',

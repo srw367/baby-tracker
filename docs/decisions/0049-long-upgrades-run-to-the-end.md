@@ -67,8 +67,8 @@ a measurement.
 - The stored version is read first; a newer database is refused before Dexie opens it.
   A read that fails for another reason leaves the decision to Dexie. The check is
   repeated on every open, including the reopen Dexie does when the browser closes the
-  connection. A refused reopen reloads the app only when no form has typed input and no
-  save has just failed; otherwise the screen stays and says the entry was not saved.
+  connection. After a failed reopen the screen stays, with a notice and a Reload
+  button (amended twice on 2026-12-23, see the end).
 - While an upgrade runs there is no timeout and no "Try again". The screen shows
   progress and asks the parent to keep the app open and the phone unlocked; advice to
   close the app appears only after 2 minutes without progress. The app asks the phone
@@ -110,3 +110,31 @@ or if locking the phone keeps an upgrade from finishing.
   has gone.
 - How iOS treats an upgrade when the phone locks is not proven. It needs a real phone
   before the next schema version ships (N-07.26).
+
+## Amendment, 2026-12-23
+
+Writing the tests for part 1 showed two gaps (§7.4.2):
+
+- **The check on every open was too late.** On a reopen, Dexie adds a missing store or
+  index to a newer database before the check runs. Dexie now gets a wrapped IndexedDB
+  factory that refuses any open at a newer schema version. Turning off Dexie's
+  automatic reopen and doing it ourselves was the alternative: more code on every read
+  and write.
+- **No automatic reload after a refused reopen.** The first version reloaded when no
+  form had typed input and no save had just failed. Stop reads before it writes, so a
+  lost Stop looked like nothing at stake. Counting more kinds of failure would be a
+  list to keep complete. The app now always keeps the screen and lets the parent
+  reload, at the cost of one tap when nothing was lost.
+
+## Second amendment, 2026-12-23 (security review)
+
+- **The same rule for every failed reopen**, not only a refusal for newer data. Dexie
+  keeps the database closed after any failed open, for example when the connection
+  closes again while it opens. The alternative was to reset Dexie so the next access
+  retries: a passing fault would then need no tap, but no lost save would be certain
+  to be seen unless every screen reported it.
+- **Reloads already waiting are cancelled** (a newer version in another tab, an app
+  update). "No automatic reload" now holds until the parent taps.
+- The keep line is on every boot error screen that can appear over stored data, in
+  part 1; `db-timeout`, `db-blocked` and `unknown` no longer say entries are safe.
+  This changes the texts decided in ADR 0047.

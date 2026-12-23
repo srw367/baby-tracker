@@ -17,6 +17,13 @@ export interface OpenDbOptions {
   awaitPersistence?: boolean;
   /** Told the step under way, so a boot timeout can say where it stopped (#75, design pwa-shell.md 9.5). */
   onStep?: (step: OpenStep) => void;
+  /**
+   * Told once if, after openDb has resolved, Dexie fails to open the database again (the browser had closed the connection).
+   * Nothing can be saved from then on (design data-model-and-storage.md 7.4.2).
+   */
+  onReopenFailed?: (error: unknown) => void;
+  /** Reloads after a newer version elsewhere made the app close the database; default location.reload. */
+  reload?: () => void;
 }
 
 /** A fixed word, never data (P-09). */
@@ -24,13 +31,82 @@ export type OpenStep = 'open' | 'blocked' | 'upgrade' | 'check' | 'seed';
 
 export type StorageLike = { persist(): Promise<boolean> };
 
+// Dexie's native version is 10 x its version number; a schema patch of the same major can make it 11-19, which must still
+// open, so compare the floor (design 7.3.1).
+const isNewer = (nativeVersion: number) => Math.floor(nativeVersion / 10) > SCHEMA_VERSION;
+const newerDatabase = () => new Dexie.VersionError('Database is newer than this app'); // no data in the message
+
+/**
+ * The stored native version; 0 = no database. The open asks for no version, so it can't upgrade or block; it waits behind
+ * another tab's upgrade.
+ */
+export function readNativeVersion(factory: IDBFactory, name: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const req = factory.open(name);
+    let none = false;
+    req.onupgradeneeded = () => {
+      // Only reached when there is no database: abort, so none is created.
+      none = true;
+      req.transaction!.abort();
+    };
+    req.onsuccess = () => {
+      const { version } = req.result;
+      req.result.close();
+      resolve(version);
+    };
+    req.onerror = (event) => {
+      event.preventDefault();
+      if (none) resolve(0);
+      else reject(req.error);
+    };
+  });
+}
+
+/**
+ * The factory Dexie gets: it refuses to ask for a version newer than this app. When a newer database lacks a store or index
+ * this build declares, such an open (installed version + 1) is how Dexie would add it, before any check of ours runs
+ * (design 7.4.2, #42).
+ *
+ * An open without a version also closes the connection it gets when that is newer. A db.close() during the open cancels it,
+ * but the request still succeeds later: Dexie keeps that connection and the check on 'ready' never runs.
+ */
+function guardedFactory(real: IDBFactory): IDBFactory {
+  return {
+    open(name: string, version?: number) {
+      if (version === undefined) {
+        const req = real.open(name);
+        // Added before Dexie's handler, so it runs first.
+        req.addEventListener('success', () => {
+          if (isNewer(req.result.version)) req.result.close();
+        });
+        return req;
+      }
+      if (isNewer(version)) throw newerDatabase();
+      return real.open(name, version);
+    },
+    cmp: (a: unknown, b: unknown) => real.cmp(a, b),
+    deleteDatabase: (name: string) => real.deleteDatabase(name),
+    // Dexie looks for it, and keeps its own list of databases where it is missing.
+    ...(typeof real.databases === 'function' ? { databases: () => real.databases() } : {}),
+  } as IDBFactory;
+}
+
+/** Runs on every open, Dexie's own reopens too: a throw makes Dexie close the database, and nothing is written. */
+function checkVersion(db: AppDb): void {
+  const connection = db.backendDB() as IDBDatabase | null;
+  if (!connection) throw new Dexie.DatabaseClosedError('The database closed while it was opening');
+  if (isNewer(connection.version)) throw newerDatabase();
+}
+
 export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
   // No query-result cache: every live query reads the store. The cache would serve a stale answer to a read of the same range
   // when a record was written outside Dexie (a second tab's raw write, the Playwright seeds), and saves nothing at this size.
   const dexieOpts: DexieOptions = { cache: 'disabled' };
-  if (opts.indexedDB) dexieOpts.indexedDB = opts.indexedDB;
+  const factory = (opts.indexedDB ?? Dexie.dependencies.indexedDB) as IDBFactory | undefined;
+  if (factory) dexieOpts.indexedDB = guardedFactory(factory); // none: Dexie raises MissingAPIError
   if (opts.IDBKeyRange) dexieOpts.IDBKeyRange = opts.IDBKeyRange;
-  const db = new AppDb(opts.name ?? 'baby-tracker', dexieOpts);
+  const name = opts.name ?? 'baby-tracker';
+  const db = new AppDb(name, dexieOpts);
 
   // A newer app version opened in another tab: let go of the database and reload, once no write is waiting (#75).
   // Returning false keeps Dexie from closing the connection first.
@@ -40,8 +116,8 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
       leaving = true;
       void db.writes.whenIdle().then(() => {
         db.close();
-        const loc = (globalThis as { location?: { reload?: () => void } }).location;
-        loc?.reload?.();
+        if (opts.reload) opts.reload();
+        else (globalThis as { location?: { reload?: () => void } }).location?.reload?.();
       });
     }
     return false;
@@ -53,21 +129,22 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
     ev.target?.addEventListener('upgradeneeded', () => opts.onStep?.('upgrade')); // the blocker has gone
   });
 
+  // Dexie reopens a newer database at its installed version when the stores are compatible, so refuse it on every open,
+  // before any record is written (N-07, design 7.4.2, ADR 0014).
+  db.on('ready', () => checkVersion(db), true); // true: on every open, not only this one
+
   opts.onStep?.('open');
+  // A newer database is refused before Dexie touches it. Only a successful read can refuse: any other failure is left to
+  // Dexie, which retries some of them itself.
+  const stored = factory ? await readNativeVersion(factory, name).catch(() => 0) : 0;
+  if (isNewer(stored)) throw newerDatabase();
   await db.open();
-  // Dexie reopens a newer database at its installed version when the stores are compatible, so
-  // refuse it here, before any record is written (N-07, design 7.3.1, ADR 0014). Dexie's native
-  // IndexedDB version is 10 x its version number; a schema patch of the same major can make it
-  // 11-19, which must still open, so compare the floor.
-  if (Math.floor(db.backendDB().version / 10) > SCHEMA_VERSION) {
-    db.close();
-    throw new Dexie.VersionError('Database is newer than this app');
-  }
   opts.onStep?.('check');
   if (!(await isSeeded(db))) {
     opts.onStep?.('seed');
     await seed(db);
   }
+  db.onReopenFailed = opts.onReopenFailed; // from here on, an open is a reopen
   const persist = requestPersistence(opts.storage, opts.persistTimeoutMs);
   if (opts.awaitPersistence !== false) await persist;
   return db;

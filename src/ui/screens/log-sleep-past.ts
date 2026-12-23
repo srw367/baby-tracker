@@ -16,7 +16,7 @@ import { buildPastSleepInput, checkPastSleep, parseSettle, stepSettle } from '..
 import type { Rating, SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
 import type { TimeChoice } from '../view/time-vm';
-import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+import { applyMakeDefault, LOAD_FAILED, SAVE_FAILED } from './log-diaper';
 import { sleepTypeText } from './log-sleep';
 
 export const logSleepPast: Screen = (root, ctx) => {
@@ -197,7 +197,7 @@ export const logSleepPast: Screen = (root, ctx) => {
     };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
-    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, LOAD_FAILED));
   });
   return () => {
     disposed = true;

@@ -11,7 +11,7 @@ import { buildBottleInput, checkBottle, parseAmount, prefillBottle, stepAmount, 
 import type { Milk } from '../view/bottle-vm';
 import { checkCommon, resolveLocation } from '../view/entry-form-vm';
 import { issueText } from '../view/issue-text';
-import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
+import { applyMakeDefault, LOAD_FAILED, SAVE_FAILED } from './log-diaper';
 
 const MILKS: readonly Milk[] = ['breast_milk', 'formula'];
 export const MILK_LABEL: Record<Milk, string> = { breast_milk: 'Breast milk', formula: 'Formula' };
@@ -133,7 +133,7 @@ export const logBottle: Screen = (root, ctx) => {
     };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
-    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, SAVE_FAILED));
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, LOAD_FAILED));
   });
   return () => {
     disposed = true;
