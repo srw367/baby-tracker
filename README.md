@@ -45,4 +45,6 @@ chat, and out of shared folders. Never commit a backup or an export.
 
 Pushing to `main` runs CI and, if it passes, deploys `dist/` to GitHub Pages. One-time repo setting: Settings -> Pages -> Source: GitHub Actions.
 
+The browser tests run in four parallel jobs, so before merging, `test` and all four `e2e` checks must be green. If a run on `main` fails on a flaky test, use "Re-run failed jobs" within a day; after that the built files have expired and "Re-run all jobs" is needed.
+
 The deploy job publishes only if its commit is still the head of `main`; otherwise it ends green, says so in the job summary and leaves the site as it is (GitHub may still list it as a deployment). So if the newest commit on `main` fails CI or skips it, older commits are not published either: fix `main` to deploy. Do not re-run runs of commits from before this check existed: a re-run uses that commit's workflow and would publish its old build.

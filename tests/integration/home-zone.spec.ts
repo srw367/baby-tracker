@@ -4,7 +4,7 @@ import { test, expect, devices, type Page } from '@playwright/test';
 import { stored } from '../fixtures/export-builders';
 import { temperature } from '../fixtures/phase-1b';
 import {
-  allEntries, btn, fixClock, getAll, goTo, HOUR, main, MIN, open, putRaw, seedDiaper, seedSleep, setNow, T,
+  allEntries, btn, controlled, fixClock, getAll, goTo, HOUR, main, MIN, open, putRaw, seedDiaper, seedSleep, setNow, T,
 } from './support';
 import { asFile, envelope, installShareStub, openImport, pickFile, sharedFiles, zoneSetting } from './transfer-support';
 
@@ -186,10 +186,7 @@ test('D-11.18 a CSV prepared before a change is dropped; the next one uses the n
 test('D-11.19 offline: the whole list is there and a choice is saved (P-01)', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await page.goto(baseURL ?? '/');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await controlled(page);
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();

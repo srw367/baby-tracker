@@ -2,7 +2,7 @@
 // app opens the database, and a newer database is never altered. WebKit, iPhone profile, synthetic data only.
 // The database changing while the app is open is in reopen.spec.ts.
 import { devices, expect, type Page } from '@playwright/test';
-import { ALL_STORES, STORE_DB, dumpAll, errorScreen, fixClock, hold, open, ready, test, upgraded, v2Records, type Records } from './second-tab-support';
+import { ALL_STORES, STORE_DB, controlled, dumpAll, errorScreen, fixClock, hold, open, ready, test, upgraded, v2Records, type Records } from './second-tab-support';
 import {
   CURRENT,
   NEWER,
@@ -116,13 +116,6 @@ test('N-07.33 a version read that never answers: the timeout screen db-timeout (
 });
 
 // ---------------------------------------------------------------- offline
-
-async function controlled(page: Page) {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-}
 
 test('N-07.14 N-04 offline: a newer database gives the same screen from the cache, and nothing changes', async ({ page, context, baseURL }) => {
   await withData(page, context, baseURL);

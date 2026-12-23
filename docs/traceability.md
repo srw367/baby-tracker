@@ -2979,13 +2979,23 @@ PR #146's follow-up the app's CSP refused the injected `<style>`, so those cases
 | S-13 | 1 | `tests/integration/tap-burst.spec.ts` | S-13 quick taps on the timeline's Previous day go back a day each | passing (local WebKit) |
 | F-15 | 1 | `tests/integration/tap-burst.spec.ts` | F-15 a rating tapped 150 ms after another is taken | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a click with no press of its own, as an assistive technology sends, is never ignored | passing (local WebKit) |
-Deploy order (#144) has no requirement ID; these tests are named by the issue. N-07 (data migrations) does not cover it.
+Deploy order (#144) and the parallel browser test jobs (#175) have no requirement ID; these tests are named by the issue. N-07 (data migrations) does not cover it.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
 | none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 deploys queue one behind another and none is cancelled | passing |
 | none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 the head step runs the check and fails unless it answered true or false | passing |
 | none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 the publish step comes after the head step and runs only when it said true | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the shard numbers cover 1 to the total with no gap | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the browser tests run only in the shards, once, and one failed shard does not cancel the rest | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 a shard never builds: it checks the downloaded dist and tests that | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the shards download the dist that check:bundle scanned and Pages publishes | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 deploy needs the unit job and every shard, and no condition lets it run without them | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the test job runs every check, in order | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 both uploads directly follow check:bundle, so nothing can change dist in between | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the workflow sets no env, so CI stays set and a shard never rebuilds | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 only deploy has its own permissions, and nothing runs on pull_request_target | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 Pages publishes the default artifact, with no other name given | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the commit that is the head of main | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 skips an older commit and says so, ending green | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 takes only refs/heads/main, not a longer name ending the same | passing |

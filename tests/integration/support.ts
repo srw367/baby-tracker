@@ -41,6 +41,36 @@ async function settled(page: Page) {
   await expect(page.locator('main .units-group')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('main .zone-now')).not.toBeEmpty();
 }
+// ---------------------------------------------------------------- the service worker (#178)
+
+const hasController = (page: Page) => page.evaluate(() => !!navigator.serviceWorker.controller);
+const workerActive = (page: Page) =>
+  page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+
+/**
+ * Leaves the app's page under the service worker, by reloading it once a worker is active. Never wait for `controller`
+ * alone: the first worker can run clients.claim() while a page is still navigating, and that page then never gets one.
+ * A navigation that starts with an active worker is always controlled. The reload drops what is in the page (typed input,
+ * patched prototypes) and is one more document load, so call this before those and before a load counter is installed.
+ */
+export async function controlled(page: Page) {
+  await workerActive(page);
+  await page.reload();
+  await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
+  expect(await hasController(page), 'page must be controlled').toBe(true);
+}
+
+/**
+ * The first claim itself, without a reload that would hide a worker that never claims. Only for a page that loaded the
+ * app before any worker was registered: it exists when clients.claim() runs, so it cannot be missed.
+ */
+export async function claimed(page: Page) {
+  await workerActive(page);
+  await expect.poll(() => hasController(page), { message: 'the first worker claims the page' }).toBe(true);
+}
+
 /** Fixed clock for the whole context: Date.now() is `t` until setNow moves it. Timers keep running in real time. */
 export async function fixClock(context: BrowserContext, t: number = T) {
   await context.clock.install({ time: new Date(t) });

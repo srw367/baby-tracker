@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Page } from '@playwright/test';
-import { allEntries } from './support';
+import { allEntries, claimed, controlled } from './support';
 
 // CI-only (decision 41: browsers are not installed on the dev machine). iPhone 13 profile (decision 56).
 // Runs against `vite preview` of the production build, see playwright.config.ts.
@@ -16,17 +16,9 @@ const lum = (rgb: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-async function controlled(page: Page) {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  // First activation claims the page; wait for a controller.
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-}
-
 test('N-04.8 offline reload works after the first load', async ({ page, context, baseURL }) => {
   await page.goto(baseURL ?? '/');
-  await controlled(page);
+  await claimed(page);
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
@@ -52,7 +44,7 @@ test('N-04.9 offline reload: every URL in the built precache list is cached and 
   expect([...urls].sort()).toEqual(built.sort());
 
   await page.goto(baseURL ?? '/');
-  await controlled(page);
+  await claimed(page);
   await context.setOffline(true);
   const failed: string[] = [];
   // The browser's own offline update check of sw.js is expected to fail; it is not an app request.
@@ -97,7 +89,7 @@ test('N-04.10 warm reload: the median of 5 reaches the first usable screen withi
     return { m: [...times].sort((a, b) => a - b)[2]!, all: times.map(Math.round).join(', ') };
   };
   await page.goto(baseURL ?? '/');
-  await controlled(page);
+  await claimed(page);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
   const online = await median();
   expect(online.m, `online: ${online.all}`).toBeLessThanOrEqual(1000);
@@ -109,7 +101,7 @@ test('N-04.10 warm reload: the median of 5 reaches the first usable screen withi
 // #134, D-01 as the V&V plan words it. "Offline" is the browser context's: every request must come from the worker.
 test('D-01 an entry logged offline is there after an offline reload, and still exactly once when online again', async ({ page, context, baseURL }) => {
   await page.goto(baseURL ?? '/');
-  await controlled(page);
+  await claimed(page);
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
@@ -139,7 +131,7 @@ test('N-04.11 first activation does not reload the page', async ({ page, baseURL
     sessionStorage.setItem('loads', String(Number(sessionStorage.getItem('loads') ?? '0') + 1));
   });
   await page.goto(baseURL ?? '/');
-  await controlled(page);
+  await claimed(page);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => sessionStorage.getItem('loads'))).toBe('1');
 });
@@ -240,7 +232,7 @@ test('P-09.S8 no CSP violation and only same-origin requests across a session (r
     document.addEventListener('securitypolicyviolation', (e) => (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective));
   });
   await page.goto(baseURL ?? '/');
-  await controlled(page);
+  await claimed(page);
   for (const h of ['#/timeline', '#/settings', '#/log/diaper', '#/']) {
     await page.evaluate((x) => (location.hash = x), h);
     await page.waitForTimeout(100);
@@ -283,8 +275,7 @@ test('N-04.12 with IndexedDB unavailable the error screen shows no-indexeddb and
 // page must be reloaded once so it boots controlled, like an installed PWA the parent opens again.
 async function installAndSimulateUpdate(page: Page, baseURL: string) {
   await page.goto(baseURL);
-  await controlled(page); // first activation claims the page
-  await page.reload(); // now the page starts controlled, as on any later launch
+  await controlled(page); // reloads: now the page starts controlled, as on any later launch
   await simulateUpdate(page);
 }
 
@@ -344,7 +335,7 @@ test('F-04.U6 the update banner stays hidden and the nav bar stays shown on the 
 
 test('F-04.U4 a running sleep timer survives an applied update with the same start', async ({ page, baseURL }) => {
   await page.goto(baseURL ?? '/');
-  await controlled(page);
+  await claimed(page);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
   const start = Date.now() - 5 * 60_000;
   const id = await page.evaluate(async ({ startMs, schemaVersion }) => {
@@ -415,7 +406,7 @@ test("P-09.S9 under connect-src 'none' the service worker installs, precaches an
   await page.goto(baseURL ?? '/');
   const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   expect(csp).toMatch(/(^|;\s*)connect-src 'none'(;|$)/);
-  await controlled(page);
+  await claimed(page);
   const cached = await page.evaluate(async () => {
     const name = (await caches.keys()).find((k) => k.startsWith('baby-tracker-shell-'));
     return name ? (await (await caches.open(name)).keys()).length : 0;
