@@ -126,7 +126,7 @@ describe('#175 browser tests in parallel jobs', () => {
   });
 
   test('#175 a shard never builds: it checks the downloaded dist and tests that', () => {
-    expect(runs(e2e)).toEqual(['npm ci', distCheck, 'npx playwright install --with-deps webkit', `${shardRun}4`]);
+    expect(runs(e2e)).toEqual(['npm ci', distCheck, 'npx playwright install --with-deps webkit chromium', `${shardRun}4`]);
   });
 
   test('#175 the shards download the dist that check:bundle scanned and Pages publishes', () => {
