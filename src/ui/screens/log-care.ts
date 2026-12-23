@@ -23,6 +23,7 @@ import { careAgedTimeText, careDayTitle, careLastReadingText, careNewestText, ca
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
+const COPIED_DOSE = 'Dose filled in from an earlier entry';
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 // Only changed text is written: the age is repainted by the ticker while the form is open (#116).
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
@@ -85,10 +86,10 @@ export const logCare: Screen = (root, ctx, route) => {
     const changed = () => fields.isDirty() || dirty || (adding && productLabel.value.trim() !== '');
     const frame = createFormFrame(ctx, {
       title: editing ? `Edit ${title.toLowerCase()}` : title,
-      // After "The entry changed…" the draft can't be saved, so Back leaves it without asking; Reload asks. A picked
-      // medicine counts only once stopped: a reload would not bring it back (design 7.4.8).
+      // After "The entry changed…" the draft can't be saved, so Back leaves it without asking; Reload asks. A reload would
+      // not bring a picked medicine back: it holds back an update's reload, and Back asks about it once stopped (design 7.4.8).
       isDirty: () => (ctx.stopped() ? changed() || picked : !requiresReopen && changed()),
-      unsaved: () => requiresReopen || changed(),
+      unsaved: () => requiresReopen || changed() || picked,
     });
     let lastAt: number | undefined;
     const fields = createEntryFields(ctx, {
@@ -192,9 +193,9 @@ export const logCare: Screen = (root, ctx, route) => {
     const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
     function paintSource() {
       // Nothing refreshes these lines once stopped, and their age would keep counting from data the other tab may have
-      // replaced (design 7.4.8).
+      // replaced (design 7.4.8). A copied dose still on the form says it was not typed here.
       if (ctx.stopped()) {
-        setText(sourceText, '');
+        setText(sourceText, medSource ? COPIED_DOSE : '');
         setText(newestText, '');
         newestText.hidden = true;
         return;
