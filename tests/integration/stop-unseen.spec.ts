@@ -81,16 +81,19 @@ async function bringIn(page: Page): Promise<boolean> {
 async function stale(page: Page, context: BrowserContext, baseURL: string | undefined, kind: Kind, button: string) {
   await boot(page, context, baseURL, `#/log/${kind}`);
   await expect(btn(page, button)).toBeVisible();
+  // Before each seed the clock is paused, so the screen's second read is already started and does not see it (#159).
+  await page.clock.pauseAt(T + MIN / 2);
   await seed(page, kind);
   const first = await boxOf(btn(page, button), button);
   await btn(page, button).click();
   const bar = { replace: await unscrolledBox(replaceBtn(page), 'replace'), open: await unscrolledBox(openIt(page), 'open it') };
   // Again from a fresh screen, so the burst starts where a parent's would.
   await deleteRaw(page, oldId(kind));
+  await page.clock.resume(); // no page can start on a paused clock
   await open(page, baseURL, `#/log/${kind}`);
   await expect(btn(page, button)).toBeVisible();
-  await seed(page, kind);
   await pause(page);
+  await seed(page, kind);
   return { first, ...bar };
 }
 
@@ -319,6 +322,15 @@ test.describe('timer card', () => {
   const card = (page: Page) => main(page).locator('.timer-card');
   const cardBtn = (page: Page, name: string) => card(page).getByRole('button', { name, exact: true });
 
+  /**
+   * Before a write behind a card's back. The Feed and Sleep screens draw the card from a first read, then their live query
+   * reads again a moment later; if that read saw the write, the card would rightly change before the tap (#159). Pausing
+   * the clock runs what is due, so that read starts before the write, and nothing reads again. Home has one read only.
+   */
+  const holdCard = async (page: Page, hash: string) => {
+    if (hash !== '') await pause(page);
+  };
+
   for (const where of [{ name: 'Sleep', hash: '#/log/sleep' }, { name: 'Home', hash: '' }] as const) {
     test(`F-04 ${where.name}: a timer that was on screen all along stops at once`, async ({ page, context, baseURL }) => {
       await boot(page, context, baseURL);
@@ -338,6 +350,7 @@ test.describe('timer card', () => {
       await goTo(page, where.hash);
       await page.reload();
       await expect(cardBtn(page, 'Stop')).toBeVisible();
+      await holdCard(page, where.hash);
       await patchRaw(page, ID_SLEEP, { running: 0, end: T - 20 * MIN, endZone: 'America/New_York' });
       await cardBtn(page, 'Stop').tap();
       await expect(card(page).getByRole('alert')).toHaveText('This timer is no longer running.');
@@ -350,6 +363,7 @@ test.describe('timer card', () => {
       await goTo(page, where.name === 'Home' ? '' : '#/log/feed');
       await page.reload();
       await expect(cardBtn(page, 'Switch to Right')).toBeVisible();
+      await holdCard(page, where.name === 'Home' ? '' : '#/log/feed');
       const zone = 'America/New_York';
       await patchRaw(page, ID_FEED, {}, { segments: [
         { side: 'left', start: T - HOUR, startZone: zone, end: T - MIN, endZone: zone },
