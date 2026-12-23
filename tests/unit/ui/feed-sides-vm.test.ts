@@ -1,9 +1,10 @@
 // #57, design outings-and-growth.md 8.3 and 9.6: which instants a typed switch time can mean. Nothing is chosen for the
 // parent when two fit. Expected instants are written by hand (tests/fixtures/feed-sides.ts).
 import { describe, expect, test } from 'vitest';
-import { fittingTimes } from '../../../src/ui/view/feed-sides-vm';
+import { addSwitch } from '../../../src/domain/feed-sides';
+import { fittingTimes, readAdd, readMove } from '../../../src/ui/view/feed-sides-vm';
 import { clockLabel } from '../../../src/ui/view/timeline-vm';
-import { CHI, NY, d, z } from '../../fixtures/feed-sides';
+import { CHI, NY, d, feedA, sd, z } from '../../fixtures/feed-sides';
 
 /** A 12-hour typed form ("915") and a 24-hour one ("2115"). */
 const h12 = (hour: number, minute: number) => ({ hour, minute, h24: false });
@@ -116,5 +117,48 @@ describe('F-07.51 the limits given are the edited ones', () => {
   test('F-07.51 9:02 fits before the Start moves to 9:05 and not after', () => {
     expect(fittingTimes(h12(9, 2), null, z('02:00'), z('02:31'), NY)).toEqual([z('02:02')]);
     expect(fittingTimes(h12(9, 2), null, z('02:05'), z('02:31'), NY)).toEqual([]);
+  });
+});
+
+describe('F-07.41 a switch added in the minute of an existing one', () => {
+  // Real switches have seconds: 9:10:42 PM is 02:10:42Z
+  const touching = () => [sd('left', z('02:00'), z('02:10:42')), sd('right', z('02:10:42'), z('02:20'))];
+  /** A break from 9:10:42 to 9:30:20 PM. */
+  const broken = () => [sd('left', z('02:00'), z('02:10:42')), sd('right', z('02:30:20'), z('02:40'))];
+
+  test('F-07.41 the minute of a switch is on-switch, with or without PM; the minute after it fits', () => {
+    for (const half of [null, 'PM'] as const) expect(readAdd(touching(), h12(9, 10), half)).toEqual({ reason: 'on-switch' });
+    expect(readAdd(touching(), h12(9, 11), null)).toEqual({ times: [z('02:11')] });
+  });
+
+  test.each([
+    ['the minute a break begins in', 10],
+    ['the minute a break ends in', 30],
+  ])('F-07.41 %s is on-switch', (_name, minute) => {
+    expect(readAdd(broken(), h12(9, minute), null)).toEqual({ reason: 'on-switch' });
+  });
+
+  test('F-07.41 between those minutes it is in-break, and addSwitch itself stays exact', () => {
+    expect(readAdd(broken(), h12(9, 20), null)).toEqual({ reason: 'in-break' });
+    expect(addSwitch(touching(), z('02:10')).ok).toBe(true);
+  });
+
+  test('F-07.41 a time beyond the end of the feed is outside, with its start and end', () => {
+    expect(readAdd(feedA(), h12(9, 45), null)).toEqual({ reason: 'outside', after: z('02:00'), before: z('02:31') });
+  });
+});
+
+describe('F-07.50 a time the clocks skipped', () => {
+  // 2027-03-14: 1:00 AM EST = 06:00Z, 1:30 = 06:30Z, 2:00 is skipped, 5:00 AM EDT = 09:00Z
+  const s = (hms: string) => Date.parse(`2027-03-14T${hms}Z`);
+  const night = () => [sd('left', s('06:00'), s('06:30')), sd('right', s('06:30'), s('09:00'))];
+
+  test('F-07.50 2:30 is refused as skipped, moved or added', () => {
+    expect(readMove(night(), 1, h12(2, 30), null)).toEqual({ reason: 'skipped' });
+    expect(readAdd(night(), h12(2, 30), null)).toEqual({ reason: 'skipped' });
+  });
+
+  test('F-07.50 with PM tapped nothing was skipped: 2:30 PM is outside', () => {
+    expect(readAdd(night(), h12(2, 30), 'PM')).toEqual({ reason: 'outside', after: s('06:00'), before: s('09:00') });
   });
 });

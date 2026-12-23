@@ -31,7 +31,8 @@ import {
 // SELECTOR ASSUMPTIONS (design 8.1 gives the names): the button "Edit sides" opens the list; each side has a group
 // "Side N" with buttons "Left"/"Right" (aria-pressed); "Side N from" is a textbox whose AM/PM button is its sibling (the
 // catch-up time box); "Remove side N"; "Add switch" and its textbox "New switch time". The "Which time?" buttons are
-// named like a Timeline time. A box applies on Enter.
+// named like a Timeline time. A box applies on Enter. Opening the list waits out the burst window: a test taps faster
+// than a person, and a new control on the spot just tapped is ignored for 400 ms (ADR 0050).
 test.use({ ...devices['iPhone 13'], timezoneId: NY });
 
 // 2027-01-15T15:00Z = 10:00 AM EST on 15 Jan, the morning after feeds A, B and C
@@ -62,6 +63,7 @@ async function start(page: Page, context: BrowserContext, baseURL: string | unde
 async function sidesOpen(page: Page, context: BrowserContext, baseURL: string | undefined, sides: BreastSegment[]) {
   await start(page, context, baseURL, sides);
   await btn(page, 'Edit sides').click();
+  await page.waitForTimeout(400);
 }
 
 const chip = (page: Page, n: number, side: 'Left' | 'Right') => group(page, `Side ${n}`).getByRole('button', { name: side, exact: true });
@@ -87,10 +89,15 @@ async function newPlace(page: Page, name: string) {
 const record = (page: Page) => entryOf(page, ID);
 const sidesOf = async (page: Page) => segsOf(await record(page));
 
+/** Scrolled into view, Save can land on the spot just tapped: without the pause the tap is ignored (ADR 0050). */
+async function tapSave(page: Page) {
+  await page.waitForTimeout(400);
+  await saveBtn(page).click();
+}
 /** Save stores nothing and the edit screen stays. */
 async function saveBlocked(page: Page) {
   const before = await record(page);
-  await saveBtn(page).click();
+  await tapSave(page);
   await page.waitForTimeout(300);
   expect(await record(page)).toEqual(before);
   await expect(page).toHaveURL(EDIT_URL);
@@ -98,7 +105,7 @@ async function saveBlocked(page: Page) {
 /** Save, and the one write it made: these sides, with the entry times mirroring them. */
 async function saveGives(page: Page, sides: BreastSegment[]) {
   const seq = (await record(page)).localSeq;
-  await saveBtn(page).click();
+  await tapSave(page);
   await expect(toast(page)).toContainText('Feed updated');
   const e = await record(page);
   expect(segsOf(e)).toEqual(sides);
@@ -527,4 +534,53 @@ test('F-07.53 the totals line follows End while the side list is closed', async 
   await setTime(page, 'End', '2027-01-14T21:35');
   await expect(main(page)).toContainText('Left 25:00 · Right 10:00');
   expect(await record(page)).toEqual(before);
+});
+
+// ---------------------------------------------------------------- the minute of a switch, and a skipped time
+
+const IN_MINUTE: Array<[string, () => BreastSegment[], string]> = [
+  ['of a switch', () => [sd('left', z('02:00'), z('02:10:42')), sd('right', z('02:10:42'), z('02:20'))], '9:10'],
+  ['a break begins in', () => [sd('left', z('02:00'), z('02:10:42')), sd('right', z('02:30'), z('02:40'))], '9:10'],
+  ['a break ends in', () => [sd('left', z('02:00'), z('02:10')), sd('right', z('02:30:20'), z('02:40'))], '9:30'],
+];
+for (const [name, feed, typed] of IN_MINUTE) {
+  test(`F-07.41 a switch added in the minute ${name} is refused as already there`, async ({ page, context, baseURL }) => {
+    await sidesOpen(page, context, baseURL, feed());
+    await addAt(page, typed);
+    await expect(shown(page, 'There is already a switch at that time.')).toBeVisible();
+    await expect(group(page, 'Side 3')).toHaveCount(0);
+    await saveBlocked(page);
+    expect(await sidesOf(page)).toEqual(feed());
+  });
+}
+
+test('F-07.50 a time the spring change skipped shows its message, moved or added, and nothing changes', async ({ page, context, baseURL }) => {
+  // 2027-03-14: 1:00 AM EST = 06:00Z, 2:00-3:00 AM is skipped, 5:00 AM EDT = 09:00Z
+  const s = (hms: string) => Date.parse(`2027-03-14T${hms}Z`);
+  const night = () => [sd('left', s('06:00'), s('06:30')), sd('right', s('06:30'), s('09:00'))];
+  await fixClock(context, s('15:00'));
+  await open(page, baseURL);
+  await seed(page, night());
+  await goTo(page, `#/log/feed/${ID}`);
+  await btn(page, 'Edit sides').click();
+  await page.waitForTimeout(400);
+
+  await typeTime(fromBox(page, 2), '2:30');
+  await expect(shown(page, 'The clocks skipped that time.')).toBeVisible();
+  await expect(main(page)).toContainText('Left 30:00 · Right 2:30:00');
+  await saveBlocked(page);
+  await typeTime(fromBox(page, 2), '1:30'); // the time it had
+  await addAt(page, '2:30');
+  await expect(shown(page, 'The clocks skipped that time.')).toBeVisible();
+  await expect(group(page, 'Side 3')).toHaveCount(0);
+  await saveBlocked(page);
+  expect(await sidesOf(page)).toEqual(night());
+});
+
+test('F-07.51 an End after now is refused also when the sides change too', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, feedA());
+  await chip(page, 1, 'Right').click();
+  await setTime(page, 'End', '2027-01-15T10:03'); // NOW is 10:00 AM; the repository alone would allow 5 minutes
+  await saveBlocked(page);
+  await expect(shown(page, 'That time is in the future.')).toBeVisible();
 });
