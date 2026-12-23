@@ -2989,3 +2989,129 @@ Deploy order (#144) has no requirement ID; these tests are named by the issue. N
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 reads SHA-1 ids too | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 fails and publishes nothing when %s | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the current commit, skips an older one, fails with no origin | passing |
+
+## #57 Edit the sides of a stopped breast feed
+
+Design `docs/design/outings-and-growth.md` 8 and 9.6, ADR 0054. Feeds A to D are in `tests/fixtures/feed-sides.ts`.
+The two new-module unit files fail on import until `src/domain/feed-sides.ts` and `src/ui/view/feed-sides-vm.ts` exist.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 moving the first switch of A to 9:12 gives 9:00-9:12, 9:12-9:20, 9:20-9:31; the input is unchanged | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 setSide changes the side of that entry only; every time and zone stays to the millisecond | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 moveSwitch changes only the two times at that switch; the others keep their milliseconds | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 addSwitch in the first side of A splits it and gives the new part the other side | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 addSwitch in the last side of A | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 removeSwitch of a touching side: the side before runs on to its end | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 a feed of one side: setSide, addSwitch and removeSwitch of the added switch | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 a feed of two sides: move the switch and remove it | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.40 a feed of four sides: move a middle switch, remove a middle and the last one | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 moveSwitch %s is outside, with the limits 9:00 and 9:20 | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 moveSwitch one millisecond inside each limit is accepted | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 addSwitch %s is outside, with the start and end of the feed | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 addSwitch at the switch %sZ is on-switch | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 addSwitch inside the break of B is in-break | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 addSwitch on the edge of the break of B (%sZ) is refused and adds nothing | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 addSwitch is refused as too-many at 20 sides | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.41 addSwitch at 19 sides makes the 20th | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.42 on B, moving side 2 changes only its start | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.42 on B, side 2 at %sZ is outside the limits 9:10 and 9:40 | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.42 on B, one millisecond inside each limit is accepted and the first side still ends at 9:10 | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.42 a break before a side stays when a later switch moves | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.42 a 0-second side that is already stored gives no issue when another side or switch changes | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 A itself, and 20 sides, have no issue | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 a new 0-second first side (Start on the first switch) is start/after-first-switch | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 a new 0-second last side (End on the last switch) is end/after-last-switch | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 a new 0-second inner side (a switch on its neighbour) is details.segments/zero-length | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 a stored 0-second side does not excuse a new one somewhere else | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 0 sides and 21 sides are details.segments/count | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 an end up to 5 minutes ahead passes; 1 ms more is end/future | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 a start more than 5 minutes ahead is start/future | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.43 24 h from start to end passes; 1 ms more is end/too-long | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.44 setSide, setStart and setEnd keep the start zone and the end zone | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.44 a moved switch keeps the zone on each side of it, also when the two differ | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.44 an added switch takes the start zone of the side it splits; the new part keeps the old end zone | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.44 removing a touching switch takes the end and the end zone of the removed side | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.44 a switch in the repeated hour that nobody touched keeps its instant through every operation | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.48 on B, removing side 2 leaves Left 9:00-9:10: 10 minutes of Left, none of Right, never 40 | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.48 a later side that touches the removed one does not move back: only the removed side goes | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.48 a feed with several breaks: each removal | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.48 setSide and removeSwitch never enlarge the time covered by the sides of %s | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.51 setStart and setEnd never move a switch | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.51 with End moved to 9:50, a switch at 9:40 is accepted; before, it was outside | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.51 with Start moved to 9:05, a switch at 9:02 is refused, naming the new Start | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.51 a Start at %sZ, on or after the first switch, is start/after-first-switch | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.51 an End at %sZ, on or before the last switch, is end/after-last-switch | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.51 a Start past the stored first switch is allowed after that switch has moved | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.55 an unchanged list, or a change that was undone, gives null | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.55 only the first start gives start alone; only the last end gives end alone; both give both | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.55 a one-side feed with a new start gives start alone | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.55 %s gives details alone with the whole list and its zones, no start or end | failing |
+| F-07 | 3 | `tests/unit/domain/feed-sides.test.ts` | F-07.55 removing the side after a break, which moves the end, gives details alone | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 9:15 on C gives 9:15 PM and 9:15 AM, earliest first | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 with AM or PM tapped there is one | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 21:15 gives one, whatever the toggle says | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 the limits are excluded: 9:00 is only the morning, 9:30 only the evening | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 midnight: 12:00 and 12:15 are just after midnight, not noon | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 a short feed over midnight (11:50 PM to 12:10 AM) | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 the time is read in the given zone: 8:15 in Chicago is 9:15 in New York | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 a candidate in the same UTC minute as the current time comes back as it, to the millisecond | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 a current time in another minute replaces nothing and is not added | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 the current time replaces the candidate before the limits are applied | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.50 1:30 on D gives 05:30Z (EDT) and 06:30Z (EST) | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.50 AM still gives both; PM gives none | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.50 times outside the repeated hour fit once | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.50 the current instant of a repeated time stays to the millisecond | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.50 a time the spring change skipped fits nothing, so it is never moved on silently | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.51 9:40 fits nothing before the End change and one instant after it | failing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.51 9:02 fits before the Start moves to 9:05 and not after | failing |
+| F-07 | 3 | `tests/unit/time/instants-at.test.ts` | F-07.50 a repeated wall time gives both instants, earliest first | failing |
+| F-07 | 3 | `tests/unit/time/instants-at.test.ts` | F-07.50 the minute before and the hour after the repeated hour give one | failing |
+| F-07 | 3 | `tests/unit/time/instants-at.test.ts` | F-07.50 an ordinary evening time gives one | failing |
+| F-07 | 3 | `tests/unit/time/instants-at.test.ts` | F-07.50 a skipped spring time gives one instant, moved forward (2:30 reads 3:30 EDT) | failing |
+| F-07 | 3 | `tests/unit/time/instants-at.test.ts` | F-07.50 the zone given is used: Chicago repeats 1:30 an hour later in UTC | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 Start on the first switch (a new 0-second side) throws start/after-first-switch and saves nothing | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 End on the last switch throws end/after-last-switch and saves nothing | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 a switch on its neighbour throws details.segments/zero-length and saves nothing | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 a second 0-second side beside a stored one is refused | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 a stored 0-second side passes: another side can still be changed | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 an end 6 minutes in the future is refused | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 overlapping sides are refused | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 21 sides are refused | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 more than 24 hours from start to end is refused | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.43 a running feed refuses a details patch | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.44 a feed that started in Chicago and ended in New York keeps both after a switch is moved | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.44 instants in the repeated autumn hour are stored unchanged | passing (guard; holds before #57) |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.54 gives the entry and its localSeq, which follows each write | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.54 a missing id is undefined | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.54 a deleted entry is undefined | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.54 an entry of another kind is undefined | failing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.54 an invalid record (%s) is undefined | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.45 from the Timeline: swap a wrong side, move a switch, add a forgotten one, remove a mistaken one; the row shows the new minutes; one Undo restores the feed | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 Start, End, sides, place and comment changed together are one save, and one Undo restores all | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 an {emptied, unreadable} "from" box blocks Save with its text and takes the focus | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 an unreadable "New switch time" box blocks Save with its text | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 an empty "New switch time" box closes and does not block Save | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 an unreadable box counts as unsaved input: Back asks before leaving | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.41 {an added switch beyond the end of the feed, on a switch, inside a break, a 21st side, a switch moved past the next one} is refused with its text, and Save is blocked | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.44 a side that started in Chicago shows and reads its switch time in Chicago, and keeps that zone | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.47 the sides are changed while the feed is changed in another tab: Save stores nothing and says so | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.52 with the entry changed elsewhere, a save that changes only {Start, End, the place, the comment} stores nothing | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.48 on B, removing side 2 leaves 10 minutes of Left and none of Right, and End moves back to 9:10 | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.48 with a later touching side, only the removed side goes and End stays | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 on C, adding a switch at 9:15 offers 9:15 PM and 9:15 AM; nothing changes and Save is blocked until one is tapped | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 moving a switch of a long feed to 9:15 asks which, also though the box shows PM; the tapped one is applied | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 once AM is tapped only the morning is tried: no question | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 an added time that fits two different sides asks which | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 retyping the minute a switch already has keeps its exact instant | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.50 on D, 1:30 offers EDT and EST; the new side shows both with its own pressed, and the other moves it one hour | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.50 a stored side that starts in the repeated hour shows both times with its own pressed, without typing | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 a refused box is read again when End moves later, and the switch after the old end is added | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 with Start moved later, a switch before it is refused, naming the new Start | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 a refused box is read again when another switch changes | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 Start on or after the first switch, and End on or before the last, show their texts and block Save | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 a Start past the stored first switch is accepted once that switch has moved | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 an End before a switch that has moved later is refused | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 with End on Now, the limit is the current time | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.53 the totals line follows each side, switch, removal, Start and End change before Save, and nothing is stored | failing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.53 the totals line follows End while the side list is closed | failing |

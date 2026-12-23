@@ -415,7 +415,8 @@ sidesPatch(stored: Sides, sides: Sides):                  // §8.5
 
 `addSwitch` refusals: `too-many` at 20 sides; `on-switch` when `at` equals a boundary
 between two sides; `outside` (with the feed's start and end) when `at` is at or before
-the start, or at or after the end; `in-break` otherwise.
+the start, or at or after the end; `in-break` otherwise. Both edges of a break are
+boundaries, so they give `on-switch`.
 
 Zones: a moved time keeps its zone. In an added switch, the split side's `startZone`
 is used for both the new end and the new start; the new side keeps the old `endZone`.
@@ -472,6 +473,15 @@ instantsAt(wall: LocalWall, zone: IanaZone): UtcMs[];
   pressed, when both fit, because typing the same digits again changes nothing.
 - When Start, End or another side changes, a refused or unanswered box is read again.
 - An empty "New switch time" box is ignored and closes.
+- **Add in the minute of an existing switch.** Real switches have seconds. A typed time
+  whose minute, in that zone, is the minute of a switch or a break edge is refused as
+  `on-switch`, so typing the time shown can't make a side of a few seconds. This check
+  is in the view model; `addSwitch` itself stays exact.
+- **Add with no fit.** `fittingTimes` then gives nothing, so the screen takes the reason
+  (`outside`, `on-switch`, `in-break`) from `addSwitch` with the typed instant.
+- **A time skipped in spring** doesn't exist on that day: no fit, nothing moves.
+- The screen refuses any End after now, as it does today. The 5 minutes in `checkSides`
+  are only the repository's tolerance.
 
 ### 8.4 Messages
 
@@ -481,6 +491,7 @@ instantsAt(wall: LocalWall, zone: IanaZone): UtcMs[];
 | Move outside its limits; add at or beyond the feed's ends | `Must be between 9:00 PM and 9:20 PM.` (the limits) |
 | Add on a switch | `There is already a switch at that time.` |
 | Add inside a break | `That time is in a break between sides.` |
+| A time skipped when the clocks went forward | `The clocks skipped that time.` |
 | 21st side | `A feed can have up to 20 sides.` |
 | Start not before the first switch | `The start must be before the first side switch.` |
 | End not after the last switch | `The end must be after the last side switch.` |
