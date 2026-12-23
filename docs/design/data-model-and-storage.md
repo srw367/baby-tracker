@@ -535,7 +535,8 @@ ADR 0047, `pwa-shell.md` §9.5); call
 `navigator.storage.persist()` once when available [D-07]. The answer is no longer
 stored (#75): nothing reads `deviceMeta.persisted`, and old rows are ignored. (Proposed in `pwa-shell.md` §9.3: an additive
 `awaitPersistence` option so the app shell does not wait for this answer.) On a `versionchange` event (a newer app version
-opened in another tab) close the db and reload.
+opened in another tab) let what is in progress finish, close the db, then reload, or keep the screen when it holds typed
+input (§7.4.8).
 
 ### 4.4 Size estimate [N-10]
 
@@ -1120,7 +1121,7 @@ under On My iPhone; the file passes #12's dry run; PO confirms).
   starts again. Measured since: 16.8 s for 5,000 records (decision 279). §7.4
   replaces this rule.
 - Another open tab with the version 1 app gets `versionchange`, closes the
-  database and reloads (§4.3). An app older than the stored data is refused by
+  database and reloads (§4.3; from app 0.2.0 on, §7.4.8). An app older than the stored data is refused by
   the #38 guard (§7.3.1) and shows `db-too-new`.
 - Import: a version 1 export runs the same step from each record's own
   version (§7.1); a version 2 export into a version 1 app is refused at the
@@ -1140,7 +1141,8 @@ Status: accepted; part 1 built, part 2 not. No schema change is part of this
 design. Revised 2026-12-23 for part 1, after its tests were written: guarded factory, no automatic
 reload after a refused reopen, every write counted, newer-data text. Revised again
 2026-12-23 after the security review: keep line on the boot error screens, one rule
-for every failed reopen, waiting reloads cancelled, where the notice shows.
+for every failed reopen, waiting reloads cancelled, where the notice shows. §7.4.8 (#153,
+ADR 0056, proposed) adds what the old tab does when another tab upgrades.
 
 #### 7.4.1 The problem, checked against the code
 
@@ -1199,7 +1201,8 @@ AppDb.open()     // overridden, as transaction() is. Dexie calls db.open() for e
                  // connection → onReopenFailed(error), once, before db.writes.whenIdle()
                  // can resolve; a rejection is passed on
 
-on 'versionchange' → whenIdle() → db.close(), then (opts.reload ?? location.reload)()
+on 'versionchange' → once: whenIdle() → db.close() → one macrotask
+                     → (opts.reload ?? location.reload)()       // boot decides there, §7.4.8
 
 guardedFactory(real):                     // real = opts.indexedDB ?? Dexie.dependencies.indexedDB;
                                           // none → pass nothing, Dexie raises MissingAPIError as today
@@ -1237,11 +1240,12 @@ Try again             → reloads, except while an upgrade is running (7.4.2)
 'db-upgrade-failed'   → also calls update.check(), as 'db-too-new' does, to fetch a fixed build;
                         the next start applies it
 
-// src/ui/boot.ts                                     // part 1
-autoReload()  → env.reload(), unless a reopen has failed. Given to openDb and to the
-                update client: every reload that isn't a tap goes through it
+// src/ui/boot.ts                                     // part 1; #153 splits the reloads, §7.4.8
+autoReload()  → env.reload(), unless nothing can be saved any more or something is typed.
+                Given to the update client
+closedForUpgrade()                                    // given to openDb as `reload`, §7.4.8
 onReopenFailed(error)                                 // see "A reopen that fails" below
-  from now on autoReload() does nothing
+  from now on neither of the two reloads
   app is ready  → app.showStopped(); void update.check()
   still booting → fail(error): the error screen for that kind
 
@@ -1301,15 +1305,16 @@ so in a notice, and only a tap reloads.**
   A reopen that never answers is not a failure: a waiting save shows #75's "Not saved
   yet" dialog after 5 s.
 
-**What stays in issue #153** (a reload over typed input when another tab upgrades).
-This rule settles one case: a reopen has failed before the reload, so the reload is
-cancelled and the input stays. Left to #153, unchanged by part 1: the reload while the
-connection is good; the reload after the connection has closed but before anything has
-tried to reopen it; and an app-update reload over input typed after it was asked for.
+**Reloads over typed input (#153).** This rule settles one case: a reopen has failed
+before the reload, so the reload is cancelled and the input stays. Part 1 left three:
+the reload while the connection is good; the reload after the connection has closed but
+before anything has tried to reopen it; and an app-update reload over input typed after
+it was asked for. §7.4.8 settles all three.
 
 **Every write is a counted transaction** [D-07, F-13]. Other reloads (an app update, a
-newer version in another tab) wait for `db.writes`, which counts only
-`db.transaction('rw', …)`. Two writes bypass it: `setUnits` and `setLastExportAt`.
+newer version in another tab) wait for `db.writes`. Part 1 counts only
+`db.transaction('rw', …)`; §7.4.8 makes `whenIdle()` wait for reads too. Two writes
+bypassed it: `setUnits` and `setLastExportAt`.
 Both move into `db.transaction('rw', db.deviceMeta, …)`. Rule: no repository writes
 to a table outside a `db.transaction('rw', …)`.
 
@@ -1370,7 +1375,7 @@ clear website data.*
 | Failed | The app could not update your data | as today + keep line | Try again |
 | Storage full | The phone is out of storage | as today + keep line | Try again |
 | Newer data | This copy of the app is older than your data | Reload to update. Your entries are safe. Nothing already saved is lost. To get the newer app, connect to the internet and tap Try again. If this screen comes back, wait a minute and tap Try again once more. + keep line | Try again |
-| A reopen failed while the app is open | (notice) | Nothing more can be saved until you reload, so trying again won't work. If you just entered or changed something, write it down, then tap Reload. + keep line | Reload |
+| A reopen failed while the app is open, or another tab upgraded while something was typed here (§7.4.8) | (notice) | Nothing more can be saved until you reload, so trying again won't work. If you just entered or changed something, write it down, then tap Reload. + keep line | Reload |
 
 **Keep line and safety** [D-07]. Every boot error screen that can appear over a
 database on the phone ends with the keep line: all kinds except `no-indexeddb` and
@@ -1479,6 +1484,9 @@ ships (D-09, rule 7).
    know to open the app when they have a few minutes, because updates apply by
    themselves at a cold start.
 8. A step that does more than add fields also needs the raw data dump of §7.3.3.
+9. **The tab that lets go runs the old build** (§7.4.8). So every build keeps the
+   `versionchange` handler, and a screen that takes input registers it with the form
+   guard in the release that adds the screen, not when the next version needs it.
 
 Rule 7 sets the order. Builds already on the phones can't be changed later, so the
 version read and the check on every open must ship at least one deploy before the
@@ -1520,7 +1528,7 @@ exists, the upgrade under test is version 2 to 3.
 | N-07.39 | V | Each boot error text except `no-indexeddb` and `no-crypto-uuid` carries the keep line; `db-timeout`, `db-blocked` and `unknown` claim nothing about safety; the newer-data text says how to get the newer app; none offers deletion [D-07] |
 | N-07.40 | V | `setUnits` and `setLastExportAt` count in `db.writes.pending()` until they settle, and `whenIdle()` waits for them [D-07, F-13] |
 | N-07.41 | V, P | **Also in WebKit.** The database becomes newer, without the `places` store, between the version read and Dexie's open: `VersionError`, and nothing in it has changed. A current database that lacks an index is still patched (30 → 31) and opens [D-05, D-07] |
-| N-07.42 | V, P | **A waiting reload is cancelled.** `versionchange` has fired during a save of two steps, the browser closes the connection between them and the second step's reopen is refused: no reload, however long one waits, and the notice shows. The same with an app update's reload waiting on the save. With no failed reopen each still reloads exactly once (D-07.14, D-07.12) [D-07] |
+| N-07.42 | V, P | **A waiting reload is cancelled.** `versionchange` has fired during a save of two steps, the browser closes the connection between them and the second step's reopen is refused: no reload, however long one waits, and the notice shows. The same with an app update's reload waiting on the save. With no failed reopen and nothing typed each still reloads exactly once (D-07.14, D-07.12) [D-07] |
 | N-07.43 | V, P | **A reopen that fails for another cause:** the connection closes again before the check runs (no `TypeError`), or the open request fails. Each gives one `onReopenFailed`, nothing written, the save reports failure and the notice shows; no reload until the tap, after which the app is ready with the same records [D-07, F-04] |
 | N-07.44 | P | The notice is wholly in view on every route, scrolled to the bottom, after a route change and with a stubbed `visualViewport` moved as by a keyboard, also by a `scroll` event alone. After a failed Stop, "Couldn't stop. Try again." and the notice are both readable, neither over the other. The update banner is gone; Reload is at least 60 px high [N-01, D-07, F-04] |
 | N-07.45 | **M** | iPhone and Android, keyboard open, on a form and on a running timer: the notice is readable and Reload can be tapped. Uses a test build that shows the notice on request, on a separate origin as for N-07.25 [N-01] |
@@ -1528,6 +1536,9 @@ exists, the upgrade under test is version 2 to 3.
 | N-07.53 | V | `db.close()` while the reopen of a newer database is asking without a version, called directly and by way of `versionchange` and `whenIdle`: a read and a save are refused and the newer database is unchanged. A patch of this version still opens and reopens [D-05, D-07] |
 | N-07.54 | P | A diaper, feed, bottle or sleep form, or catch-up, opened after a failed reopen says "This form couldn't be loaded. Nothing was entered or saved.", not that a save failed [D-07] |
 | N-04.14 | **M** | Existing: a cold open is still under 2 s with the extra version read |
+
+N-07.47 and .48 are in `fixtures-v3.test.ts`, N-07.50 to .52 in
+`outings-and-growth.md` §9.5, and N-07.55 to .73 (#153) in §7.4.8.
 
 - Existing tests that change in part 1: the `db-blocked` and `db-timeout` texts in
   N-04.19, N-04.21 and N-04.22 ("Entries already saved are safe." becomes the keep
@@ -1556,6 +1567,257 @@ exists, the upgrade under test is version 2 to 3.
 | 2 | With or before the next schema version | Everything else in §7.4: updating screen, progress, watchdog, screens not final, failures, one pass | N-07.16 to .32 (manual .25, .26), .34, .35, .37; the changed existing tests |
 
 PR 1 reaches every phone at least one deploy before the next schema version (rule 7).
+So does #153 (§7.4.8), a PR of its own.
+
+#### 7.4.8 When another tab upgrades the database (#153) [N-07, F-04, F-09, F-16, D-07, ADR 0056]
+
+Status: proposed, 2026-12-23. No schema change, no new dependency, no network call, no
+changed requirement. It must be live one deploy before version 4: the tab that reloads
+runs the old build. The release is app version **0.2.0** (0.1.0 today), so an export
+shows whether a phone or browser has it.
+
+**Where it happens.** Only where two contexts share one storage: on Android, a Chrome tab
+and the installed app, or two Chrome tabs; on a computer, two tabs or windows of one
+browser; on an iPhone, two Safari tabs. The iPhone's home-screen app has storage of its
+own, so a Safari tab never affects it.
+
+**What is wrong today**
+
+1. The handler (`open.ts:114-124`) waits for writes, closes and reloads. It never asks
+   whether something is typed.
+2. `whenIdle()` (`pending-writes.ts:35-42`) counts only writes. A running screen's Stop
+   reads the entry, then writes it. If the wait ends during that read, the write meets a
+   closed database, and the reload wipes the message that says so.
+3. In Settings, Reload drops a typed place name, new name or phone name without asking.
+
+##### Behaviour
+
+**Finish what is in progress, close, then reload only if nothing is typed.**
+
+| Old tab when the other tab asks | What it does |
+| --- | --- |
+| Nothing typed, nothing in progress | Closes the database and reloads once, as today. No notice |
+| A tap is being carried out (Stop, Save, Switch, Delete, Undo) | Finishes it, reads included, then as the other rows |
+| Something is typed | Closes the database and keeps the screen, with the notice of §7.4.3. Only a tap on Reload reloads |
+| An import has been tapped but not written | Closes. The import says that nothing was imported; the screen and the notice stay |
+| A timer runs | Nothing special: it is a stored entry. The newer app shows it, still running, and can stop it |
+| Still starting | Closes and reloads, as today: no form exists yet |
+
+"Typed" means any form the form guard calls dirty; the table under "What counts as typed"
+adds what it misses today.
+
+**While the notice shows**, the parent can read and copy what was typed, change it, and
+open other screens. Nothing can be saved, started or stopped here. A tap that tries says
+"Couldn't save…" or "Couldn't stop…" as today, beside the notice, and stores nothing. The
+newer app can already be used in the other tab, so the entry can be made there.
+
+**The upgrading tab** never waits for the parent of the old tab:
+
+| Old tab | Upgrading tab |
+| --- | --- |
+| Awake | The connection closes as soon as nothing is in progress, normally well within the 4 s watchdog: no blocked screen, the upgrade runs |
+| Awake, a save hangs behind another tab | As in #75: "Not saved yet" in the old tab after 5 s, `db-blocked` here after 4 s |
+| Frozen in the background, so its handler doesn't run | `db-blocked` after 4 s. Its text sends the parent to the old tab, which wakes, closes and reloads or shows the notice. After #112 part 2 the upgrade then starts without a tap |
+
+If Reload is tapped while the upgrade still runs, the old tab waits behind it as any
+newly opened tab does (§7.4.4).
+
+##### Exact wording
+
+- **The notice: unchanged**, for this cause too: *Nothing more can be saved until you
+  reload, so trying again won't work. If you just entered or changed something, write it
+  down, then tap Reload.* + keep line. Button: **Reload**. One text covers every cause.
+- **Reload with a form open:** the form's own question, unchanged ("Discard this entry?"
+  or "Discard these entries?").
+- **Reload in Settings or on a running timer's screen (new):** *Discard what you typed?*
+  Buttons: **Discard**, **Keep editing**. "Discard this entry?" would be wrong there: it
+  could be read as deleting the timer.
+
+##### Sequence
+
+```
+other tab asks for a newer version ─ versionchange ─ first time? ─ no ──> ignored
+  │ yes
+  ├ whenIdle(): no write AND no read open, still so after a macrotask
+  │     Stop: read ─ write ─ screen updated ─> only then idle
+  ├ db.close()                 final: Dexie doesn't reopen after it; the other tab's upgrade can run
+  ├ one macrotask              a reopen that was in flight fails first ─> onReopenFailed ─> notice
+  └ closedForUpgrade()
+        ├ already stopped (a reopen failed) ──> nothing; the notice shows
+        ├ forms.anyDirty() ──> screen kept, notice ─┬ Reload ─ dirty? ─ yes ─> Discard ──> reload
+        │                                           │            │ no              └ Keep editing ─> stays
+        │                                           │            └──> reload
+        │                                           └ other screens: notice stays, never an automatic reload
+        └ otherwise ──> reload, once
+```
+
+Why the order is safe:
+
+- A save that succeeds releases its form in the same turn as its result, before the
+  macrotask that ends `whenIdle()`. So a saved form isn't dirty and the tab reloads. A
+  save that was refused leaves its form dirty, so the message and the form stay.
+- After `db.close()` Dexie refuses every read and write without opening again
+  (`autoOpen` off, Dexie 4.4.7 `close()`, `tempTransaction`, `_whenReady`). So the old
+  build can't touch the upgraded data, and it never blocks a second upgrade.
+
+##### Interfaces
+
+```ts
+// src/db/pending-writes.ts
+hold(): () => void          // new. whenIdle() waits until the returned function is called; calling it twice
+                            // counts once. pending(), onSlow() and the "Not saved yet" dialog ignore holds
+whenIdle()                  // no pending write AND no hold, and still none after a macrotask
+
+// src/db/schema.ts, AppDb constructor
+this.use({ stack: 'dbcore', name: 'open-transactions', create: (core) => ({ ...core,
+  transaction(stores, mode, options): tx = core.transaction(...); done = writes.hold();
+                                      done on the 'complete' and 'abort' events of tx; return tx }) })
+                            // every read and write goes through it, live queries included; an upgrade doesn't
+
+// src/db/open.ts            option `reload` keeps its name; default still location.reload
+on 'versionchange' (once)    whenIdle() → db.close() → setTimeout 0 → opts.reload()
+
+// src/ui/context.ts
+stopped(): boolean           // new: nothing can be saved any more
+
+// src/ui/boot.ts            `forms` is created before openDb and before these
+let stopped = false          // replaces reopenFailed
+onReopenFailed(error)        stopped = true; as today
+closedForUpgrade()           if stopped: return
+                             stopped = true
+                             if forms.anyDirty(): app.showStopped(); void update.check()
+                             else env.reload()
+autoReload()                 if !stopped && !forms.anyDirty(): env.reload()     // update client only
+openDb({ …, reload: closedForUpgrade })
+
+// src/ui/components/confirm-bar.ts     moved out of form-frame.ts, same look and buttons
+createConfirmBar(text): { el; ask(discard: () => void): void }
+
+// src/ui/app.ts              the update banner's Reload asks too
+apply = () => void ctx.update.apply()
+createUpdateBanner(() => { if (ctx.forms.guardLeave(apply)) apply() })
+```
+
+The hold ends at the transaction's `complete` or `abort` event. Dexie hands over the
+result of a read before `complete` or, for an explicit read transaction, while handling
+it. The screens go from that result to their write without waiting for anything else, so
+the write is counted before the macrotask that would end the wait.
+
+##### Every read followed by a write
+
+"Safe" means: finished before the close. Line numbers are those of `origin/main` on
+2026-12-23.
+
+| Path | Reads, then writes | Today | With this design |
+| --- | --- | --- | --- |
+| Stop, sleep screen | `log-sleep-run.ts:405` → `:411` | lost, message wiped | safe |
+| Stop, breast-feed screen | `log-feed-run.ts:190` → `:197` | lost, message wiped | safe |
+| "Stop it and start new", sleep | `log-sleep.ts:119` → `:126` (read, stop) → `:127` (start) | can lose the whole tap, message wiped | safe, both steps |
+| the same, feed | `log-feed.ts:120` → `:127` → `:128` | the same | safe |
+| Conflict bar after a refused start | write refused, then read: `log-sleep.ts:162` → `:96`, `log-feed.ts:163` → `:97` | question wiped | an untouched form reloads and the question is lost; the old timer still shows. Accepted |
+| Switch side | `log-feed-run.ts:147` → `:149` (write, then a read for the screen) | safe | safe |
+| Catch-up | `catch-up-flow.ts:94` → `:111` | lost | safe |
+| This phone's name | `settings.ts:131` (device id → name) | lost | safe |
+| Medicine or temperature delete | `log-care.ts:457` → `:462` (write refused, then read) | safe | safe |
+| New medicine | `log-care.ts:339` → `:340` (write, then read) | safe | safe |
+| Several writes in one save: new place or default place with an entry, sleep edit | `entry-form-vm.ts:65`, `log-diaper.ts:23`, `log-edit.ts:418` → `:420` | safe (#75) | safe |
+| Stop or Switch on Home's card, damaged row's Stop and Delete, Undo, rating, units, zone, places, temporary place | one transaction: `timer-card.ts:101`, `:121`, `timeline.ts:102`, `:120`, `undo.ts:11`, `rating-ask.ts:57`, `settings.ts:77`, `:190`, `:231`, `:270`, `:294`, `home-zone-field.ts:63`, `temp-default.ts:17`, `:25` | safe | safe |
+| **Import** | `backup.ts:113` waits for the storage estimate, not for the database, → `:121` | lost, message wiped | not held: the write is refused and says so; the screen counts as typed (below) |
+| Last-exported time | `export-panel.ts:81` waits for the share sheet → `:72` | lost | may be lost. Accepted: the file is saved, only the line in Settings doesn't move |
+| Time to put down, 600 ms after the last change | `log-sleep-run.ts:217` (a timer) | lost | counts as typed (below) |
+
+The last three wait for something other than the database, so no counting covers them.
+Holding the import's wait would let a slow estimate block the other tab.
+
+##### What counts as typed
+
+Every form of `createFormFrame` is registered. These are missing today:
+
+| Where | Change |
+| --- | --- |
+| Every log and edit form | `EntryFields.isDirty()` is also true for a new place typed without Use, and for a typed time that can't be read. So Back asks as well |
+| Medicine | also true while Add medicine holds a typed name |
+| Settings | one registration for all three: a rename that differs from the old name, a non-empty Add place, a phone name typed and not saved. With `confirmLeave`: the confirm bar at the top of the screen. Discard cancels the rename, empties Add place and puts back the stored phone name, then goes on |
+| Running sleep and breast feed | dirty only when `ctx.stopped()` **and** something isn't stored: the comment, a place typed without Use, a chosen or unreadable end time, a time to put down that is waiting, failed or unreadable. Until then Back never asks, because these screens save as you go |
+| Import | registered, without a question: while it is importing, and, when `ctx.stopped()`, after a write that failed. Without that condition the update banner's Reload would do nothing after a failed import |
+
+In Settings the update banner's Reload does nothing today while a rename is typed
+(`update-policy.ts:19`), and with the new registrations it would do nothing for the
+other two fields. So it asks the same question first; Discard clears the fields and the
+update goes on.
+
+**An app update asked for before the typing** [D-07]. If a form becomes dirty between the
+tap on the banner and the new worker taking over, the reload is dropped. The database is
+still open, so the form can be saved. The new app comes with the next start.
+
+##### Tests
+
+"V" and "P" as in §7.4.6; the other tab is a raw connection or a second page that asks for
+version `SCHEMA_VERSION + 1`. All data is synthetic.
+
+| ID | Level | Given | Expected |
+| --- | --- | --- | --- |
+| N-07.55 | V, P | Nothing typed: Home, an untouched diaper form, Settings, a running sleep. Another tab upgrades | One close, one reload, no notice. The timer is still running, unchanged, in the upgraded data |
+| N-07.56 | P | Something typed: a diaper comment; a bottle amount; a catch-up row; in Settings a rename, Add place, the phone's name (one case each) | No reload for 10 s, text unchanged, notice in view, update banner gone. The other tab's upgrade finishes within its 4 s [F-09, F-16] |
+| N-07.57 | P | As .56, then Reload | It asks. Keep editing: text and notice stay, no reload. Reload again and Discard: exactly one reload |
+| N-07.58 | P | As .56, then Save, twice | "Couldn't save…" and the notice; the upgraded database is unchanged, and a further upgrade isn't blocked [D-05] |
+| N-07.59 | V, P | **Stop between its read and its write**, on both running screens: a second tab's write lock holds the read, the newer version is asked for, then the lock goes | The entry is stopped at the tapped time, then the close, then one reload [F-04] |
+| N-07.60 | V | `hold()` and a read held open | `whenIdle()` waits; `pending()` is 0 and `onSlow` stays silent, also past 5 s. Released on `complete`, on `abort` and after an error; releasing twice counts once; a live query's read counts too |
+| N-07.61 | V | "Stop it and start new" with its first read held, sleep and feed | The old timer is stopped and the new one runs, then one reload [F-04] |
+| N-07.62 | V | During the wait the browser closes the connection, and a read is reopening it when `db.close()` runs | `onReopenFailed` is called before `reload`; through boot's rule: no reload, the notice |
+| N-07.63 | V | Two upgrades asked for, one after the other, and a second event during the wait | One close and one `reload` call. While the app is still starting: one reload, no notice |
+| N-07.64 | V | After the close | Reads and saves are refused, Dexie makes no further open, `onReopenFailed` isn't called |
+| N-07.65 | P | A form with a comment is being saved | Saved: one reload, no notice, stored once. Refused by a check inside the save: the form, its message and the notice stay |
+| N-07.66 | P | An import: (a) the estimate is pending, (b) its write is running | (a) "Nothing was imported" and the notice, no reload, nothing written. (b) everything is stored, then one reload [D-09] |
+| N-07.67 | P | A running screen with a comment whose write failed; with a chosen end time; with an unreadable time to put down | Notice, no reload. Reload and Back ask "Discard what you typed?". Control: with the database open, Back never asks [F-04] |
+| N-07.68 | P | Settings with the notice, each of the three fields | Reload asks; Keep editing keeps all fields. Untouched, or after the field was saved: no question, one reload [F-09, F-16] |
+| N-07.69 | P | Settings with the update banner, each field typed | Reload asks. Keep editing: no `SKIP_WAITING`, the text stays. Discard: one reload |
+| N-07.70 | P | The notice over a dirty form, then browser Back, then Forward | Back asks. Keep editing stays on the form. Discard leaves; the notice stays on every screen, no reload follows, and Reload then doesn't ask |
+| N-07.71 | V, P | The banner's Reload is tapped on Home, then a comment is typed before `controllerchange` | No reload; the text stays and can be saved. Nothing typed: one reload, as D-07.12 |
+| N-07.72 | P | A place typed without Use; an unreadable time; a typed medicine name | Counts as typed: another tab's upgrade doesn't reload, and Back asks [F-16] |
+| N-07.73 | **M** | Android, with the test build of N-07.25: comment typed in the Chrome tab, then the installed app updates | The app opens upgraded; the tab shows the notice and the comment |
+
+Must stay green unchanged: D-07.12 to .16, N-07.36, .38, .42, .43, .53, F-04.U5 to .U7,
+and D-09.27 (c), which fails if the import's estimate is ever held.
+
+##### Checklist by file
+
+- [ ] `src/db/pending-writes.ts`: `hold()`; `whenIdle()` waits for both counts.
+- [ ] `src/db/schema.ts`: the `dbcore` layer above.
+- [ ] `src/db/open.ts`: one macrotask between close and `reload`; comments.
+- [ ] `src/ui/context.ts`, `src/ui/boot.ts`: `stopped`, `closedForUpgrade`, `autoReload`.
+- [ ] `src/ui/components/confirm-bar.ts` (new), `form-frame.ts`: uses it.
+- [ ] `src/ui/app.ts`: the banner's Reload asks first.
+- [ ] `src/ui/screens/settings.ts`: one registration, confirm bar, Discard clears.
+- [ ] `src/ui/components/entry-fields.ts`, `src/ui/screens/log-care.ts`: `isDirty`.
+- [ ] `src/ui/components/running-fields.ts`: `unsaved()` for comment and place;
+      `log-sleep-run.ts`, `log-feed-run.ts`: `isDirty` and `discardText`.
+- [ ] `src/ui/screens/import.ts`: register and unregister.
+- [ ] `package.json` and `package-lock.json`: 0.2.0.
+- Unchanged: `stopped-notice.ts`, `form-guard.ts`, `sw/client.ts`, `update-policy.ts`.
+
+##### Left out on purpose
+
+- Saving a draft of the typed text over the reload. It would put unsaved personal text
+  into storage and needs rules for when to drop it.
+- Holding the upgrade until the parent has saved (ADR 0056, option 1).
+- Asking when Settings is left by the nav bar or Back. That drops typed text today too,
+  but it isn't a reload.
+- Keeping toasts, their Undo and the rating question over the automatic reload. The entry
+  is stored and can be edited or deleted. As today.
+
+##### Remaining risks
+
+- A tap in the few milliseconds between the close and the new page is refused, and its
+  message goes with the page. The new page shows the real state, for a Stop the timer
+  still running.
+- A frozen tab can't do any of this. The upgrade then waits, as today.
+- A read that never ends now also delays the close and an update's reload. The other tab
+  shows `db-blocked`; closing the old tab ends it.
+- An app update's reload doesn't wait for a read that is itself waiting for a reopen. It
+  needs the browser to close the connection at the moment of an update.
+- A tab still on 0.1.0 behaves as today. Hence the export check on every phone and
+  browser before version 4 (`outings-and-growth.md` §2.1).
 
 ---
 

@@ -643,9 +643,11 @@ interface FormGuard {
   re-entry flag so this does not loop) and waits; the form's confirm bar calls
   `proceed` on Discard.
 - The update banner never shows on `log` routes and an update never applies
-  while `anyDirty()` (existing policy, U5). Settings rename inputs register too.
-- Running-entry screens save each change at once (§5.3), so they are dirty
-  only while a comment is being typed and not yet saved.
+  while `anyDirty()` (existing policy, U5). Settings registers its three text
+  inputs with a `confirmLeave`, asked by Reload only (#153, data-model §7.4.8).
+- Running-entry screens save each change at once (§5.3), so they are never dirty
+  while the database is open. Once nothing can be saved any more, they are dirty
+  while they hold input that isn't stored (#153).
 
 ### 4.8 Edit mode (for #11 to reuse)
 
