@@ -1,7 +1,7 @@
 # 0056. When another tab upgrades, the old tab finishes, lets go, and keeps typed input on screen
 
 - Date: 2026-12-23
-- Status: proposed
+- Status: accepted
 - Requirements: N-07, F-04, F-09, F-10, F-16, F-21, D-05, D-07, D-09
 - Issue: #153. Design: `docs/design/data-model-and-storage.md` §7.4.8. Builds on ADRs
   0047 and 0049.
@@ -64,7 +64,7 @@ Each covers a case the other doesn't.
 
 ## Decision
 
-Proposed: 3 with B and R2, and both C1 and C2.
+3 with B and R2, and both C1 and C2.
 
 - The app in use matters more than a half-typed comment in a forgotten tab. The text
   stays readable, and the entry can be made in the newer app.
@@ -75,8 +75,8 @@ Proposed: 3 with B and R2, and both C1 and C2.
   every cause: "What you see here may be out of date." Reload asks before it drops typed
   text, now in Settings and on a running timer's screen too.
 - Once nothing can be saved, a screen opened next shows only "Reload to see your
-  entries.", and the medicine and temperature forms drop their last-dose and
-  last-reading lines.
+  entries.", the medicine and temperature forms drop their last-dose and last-reading
+  lines, and Home drops its care tiles.
 - An app update's reload, asked for before something was typed, is dropped.
 - The whole stop-or-reload rule is one pure module, so unit tests run the real one.
 
