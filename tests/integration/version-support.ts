@@ -5,7 +5,7 @@
 // is an element with role "status" holding its text and a button named "Reload". Synthetic data only.
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
-import { HOUR, STORE_DB, T, errorScreen, fixClock, open, seedDiaper } from './second-tab-support';
+import { HOUR, STORE_DB, T, controlled, errorScreen, fixClock, open, seedDiaper } from './second-tab-support';
 
 export const CURRENT = SCHEMA_VERSION * 10;
 export const NEWER = (SCHEMA_VERSION + 1) * 10;
@@ -168,15 +168,20 @@ export async function withData(page: Page, context: BrowserContext, baseURL: str
 export const stopped = (page: Page) => page.getByRole('status').filter({ hasText: 'Nothing more can be saved until you reload' });
 export const reloadButton = (page: Page) => stopped(page).getByRole('button', { name: 'Reload', exact: true });
 
-/** The app is open on `hash` with one diaper, and its storage is watched from this document on. */
-export async function running(page: Page, context: BrowserContext, baseURL: string | undefined, hash = '') {
+/**
+ * The app is open on `hash` with one diaper, and its storage is watched from this document on. `underWorker`: this document
+ * is under the service worker; its reload comes before the watching, so `loads` still counts from here.
+ */
+export async function running(page: Page, context: BrowserContext, baseURL: string | undefined, hash = '', { underWorker = false } = {}) {
   await fixClock(context);
   await open(page, baseURL);
   await seedDiaper(page, { start: T - HOUR });
+  if (underWorker) await controlled(page);
   await watchStorage(page);
   await blankPage(context, baseURL, page);
   await open(page, baseURL, hash);
   await expect.poll(() => loads(page)).toBe(1);
+  if (underWorker) expect(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page must be controlled').toBe(true);
 }
 
 export async function expectNotice(page: Page) {

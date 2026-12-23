@@ -54,13 +54,6 @@ const SAVE_FAILED = "Couldn't save. Your entry is still here; try again.";
 const STOP_FAILED = "Couldn't stop. Try again.";
 const DISCARD = 'Discard this entry?';
 
-async function controlled(page: Page) {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-}
-
 /** Reload with typed input asks first: "Keep editing" keeps everything, "Discard" reloads. */
 async function asksThenReloads(page: Page, before: Awaited<ReturnType<typeof snapshot>>) {
   await reloadButton(page).click();
@@ -107,8 +100,7 @@ test('N-07.38 opening a screen: it stays with the notice, no reload until Reload
 });
 
 test('N-07.38 back from the background and offline: the notice, then the newer-data screen from the cache after the tap', async ({ page, context, baseURL }) => {
-  await running(page, context, baseURL);
-  await controlled(page);
+  await running(page, context, baseURL, '', { underWorker: true });
   await context.setOffline(true);
   const visibility = (state: 'hidden' | 'visible') =>
     page.evaluate((s) => {
@@ -606,8 +598,7 @@ test('N-07.44 the "New version ready" banner is gone once the notice shows, also
 });
 
 test('N-07.36 a failed reopen checks for an app update, so that Reload can open the newer app', async ({ page, context, baseURL }) => {
-  await running(page, context, baseURL);
-  await controlled(page);
+  await running(page, context, baseURL, '', { underWorker: true });
   await page.evaluate(() => {
     const w = window as unknown as { __updates: number };
     w.__updates = 0;
