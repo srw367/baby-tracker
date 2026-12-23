@@ -146,7 +146,10 @@ export const logFeed: Screen = (root, ctx) => {
           if (rest[0]) frame.showError(issueText(rest[0]));
         } else frame.showError(SAVE_FAILED);
       } finally {
-        if (!done) setBusy(false);
+        if (!done) {
+          frame.repeatFieldError();
+          setBusy(false);
+        }
       }
     };
 
@@ -185,7 +188,10 @@ export const logFeed: Screen = (root, ctx) => {
           if (rest[0]) frame.showError(issueText(rest[0]));
         } else frame.showError(SAVE_FAILED);
       } finally {
-        if (!done) setBusy(false);
+        if (!done) {
+          frame.repeatFieldError();
+          setBusy(false);
+        }
       }
     };
 

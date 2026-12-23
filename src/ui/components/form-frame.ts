@@ -8,6 +8,12 @@ export interface FormFrame {
   /** Append the fields and the kind-specific part here. */
   body: HTMLElement;
   showError(message: string): void;
+  /**
+   * After a refused Save (#126): repeats the first field message on screen in the error line, so the reason is by the
+   * button, and follows it until it goes. The repeat is not an alert: the field's own message is the announcement.
+   * Does nothing when no field shows a message.
+   */
+  repeatFieldError(): void;
   /** Moves the error line directly above `el`; a message shown there is brought into view with it (#123). */
   errorAbove(el: HTMLElement): void;
   setTitle(title: string): void;
@@ -23,6 +29,25 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
   const body = h('div', { class: 'form-body' });
 
   let anchor: HTMLElement | undefined;
+  let follow: MutationObserver | undefined;
+  const firstFieldError = () =>
+    Array.from(body.querySelectorAll<HTMLElement>('.field-error')).find((p) => p !== error && !p.closest('[hidden]') && p.textContent)?.textContent ?? '';
+  // Writes only what changed: the observer below watches this line too.
+  const put = (message: string) => {
+    if (error.textContent !== message) error.textContent = message;
+    if (error.hidden !== (message === '')) error.hidden = message === '';
+  };
+  const unfollow = () => {
+    follow?.disconnect();
+    follow = undefined;
+    error.setAttribute('role', 'alert');
+  };
+  const reveal = () => {
+    if (!anchor) return;
+    // The message comes last, so it wins when both do not fit.
+    anchor.scrollIntoView({ block: 'nearest' });
+    error.scrollIntoView({ block: 'nearest' });
+  };
   let release: () => void = () => {};
   const confirmLeave = (proceed: () => void) => {
     bar.replaceChildren();
@@ -55,13 +80,19 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
     el: h('div', { class: 'form-frame' }, h('div', { class: 'form-head' }, back, heading), bar, body, error),
     body,
     showError(message) {
-      error.textContent = message;
-      error.hidden = message === '';
-      if (message && anchor) {
-        // The message comes last, so it wins when both do not fit.
-        anchor.scrollIntoView({ block: 'nearest' });
-        error.scrollIntoView({ block: 'nearest' });
-      }
+      unfollow();
+      put(message);
+      if (message) reveal();
+    },
+    repeatFieldError() {
+      const message = firstFieldError();
+      if (!message) return;
+      unfollow();
+      error.removeAttribute('role');
+      put(message);
+      reveal();
+      follow = new MutationObserver(() => put(firstFieldError()));
+      follow.observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
     },
     errorAbove(el) {
       anchor = el;

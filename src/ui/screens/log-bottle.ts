@@ -119,6 +119,7 @@ export const logBottle: Screen = (root, ctx) => {
           } else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {
+            frame.repeatFieldError();
             busy = false;
             save.disabled = false;
           }

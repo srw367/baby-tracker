@@ -2796,3 +2796,19 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-07, D-09 | `tests/integration/phase-1b-gate.spec.ts` | F-07 D-09 an old out-of-range reading loads, takes a comment or method edit, and refuses a reading edit | passing (local WebKit) |
 | D-09, F-11 | `tests/integration/phase-1b-gate.spec.ts` | D-09 F-11 an out-of-range reading imports and shows in the Timeline | passing (local WebKit) |
 | F-10, P-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 P-10 a medicine dose has no such limit | passing (local WebKit) |
+
+## #126 Refused Save said by the button
+
+Each test runs at 390x664, 375x667 and 320x568 with the optional section open.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-06, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-06 N-01 diaper: a future or unreadable time is said by the type buttons | passing (local WebKit) |
+| F-02, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-02 N-01 bottle: missing amount, missing milk and a future time are said by Save, and go once fixed | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 breast feed: a refused start is said above Left and Right | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-04 N-01 sleep: a refused start is said above Nap and Night | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 past feed: bad minutes and a future start are said by Save | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-04 N-01 past sleep: every field error is said by Save, the first one first | passing (local WebKit) |
+| F-18, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-18 N-01 solids: missing food, liking and amount are said by Save | passing (local WebKit) |
+| F-07, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-07 N-01 edit forms: diaper, bottle and solids say the reason by Save | passing (local WebKit) |
+| F-07, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-07 N-01 edit forms: breast feed and sleep say a bad start or end by Save | passing (local WebKit) |

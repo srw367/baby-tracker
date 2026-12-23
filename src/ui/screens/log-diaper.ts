@@ -75,7 +75,10 @@ export const logDiaper: Screen = (root, ctx) => {
           if (rest[0]) frame.showError(issueText(rest[0]));
         } else frame.showError(SAVE_FAILED);
       } finally {
-        if (!saved) setBusy(false);
+        if (!saved) {
+          frame.repeatFieldError();
+          setBusy(false);
+        }
       }
     };
     for (const { t, b } of buttons) b.addEventListener('click', () => void save(t));

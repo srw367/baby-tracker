@@ -208,7 +208,7 @@ for (const bad of ['1e1', '0x10', '10.0', '+10', '1_0']) {
     const row1 = main(page).getByRole('group', { name: 'Side 1' });
     await row1.getByRole('textbox', { name: /minutes/i }).fill(bad);
     await saveBtn(page).click();
-    await expect(page.getByText('Minutes are 1 to 120 for each side.')).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Minutes are 1 to 120 for each side.' })).toBeVisible();
     expect(await entries(page, 'feed')).toHaveLength(0);
     await expect(saveBtn(page)).toBeEnabled();
 
@@ -232,7 +232,7 @@ test('F-01.19 a bad value in the second row is refused too, and the first row st
   await btn(page, '+ Add side').click();
   await main(page).getByRole('group', { name: 'Side 2' }).getByRole('textbox', { name: /minutes/i }).fill('1e1');
   await saveBtn(page).click();
-  await expect(page.getByText('Minutes are 1 to 120 for each side.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Minutes are 1 to 120 for each side.' })).toBeVisible();
   await expect(main(page).getByRole('group', { name: 'Side 1' }).getByRole('textbox', { name: /minutes/i })).toHaveValue('12');
   expect(await entries(page, 'feed')).toHaveLength(0);
 });

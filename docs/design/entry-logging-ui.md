@@ -476,6 +476,17 @@ editor must check that the wording still fits when it reuses the key.
 - A message shows under its field (`aria-describedby`), the field gets
   `aria-invalid="true"`, and focus moves to the first invalid field.
 - Issues with a field not on the screen (e.g. `id`) go to the form-level line.
+- **Refused Save (#126).** On every log and edit form the form-level line sits
+  directly above the buttons. After a refusal it repeats the first field message
+  on screen (top to bottom), is scrolled into view above the bottom nav, and
+  follows the field messages: the next one, or nothing once none is left. The
+  repeat has no `role="alert"`, so the text is announced once, by the field.
+  Moving focus to a field does not scroll away from the line (solids uses
+  `preventScroll`). One function does this: `repeatFieldError()` in
+  `components/form-frame.ts`; each save handler calls it when it did not save.
+  The medicine and temperature forms word their own line
+  (medicine-and-temperature §4). Running-timer screens have no Save and do not
+  use it.
 - Messages are app text, never user text, so no escaping question arises.
 - **Rule: error messages and logs carry only the field, the code and record
   ids, never user text** (no place name, comment, parent name or amount).

@@ -333,7 +333,10 @@ export const logEdit: Screen = (root, ctx, route) => {
     let busy = false;
     saveBtn.addEventListener('click', () => {
       if (busy) return;
-      if (fields.blockOnInvalid() || part.blocked?.()) return;
+      if (fields.blockOnInvalid() || part.blocked?.()) {
+        frame.repeatFieldError();
+        return;
+      }
       busy = true;
       saveBtn.disabled = true;
       frame.showError('');
@@ -383,6 +386,7 @@ export const logEdit: Screen = (root, ctx, route) => {
           else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {
+            frame.repeatFieldError();
             busy = false;
             saveBtn.disabled = false;
           }
