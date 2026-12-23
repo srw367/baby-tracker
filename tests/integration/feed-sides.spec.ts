@@ -584,3 +584,179 @@ test('F-07.51 an End after now is refused also when the sides change too', async
   await saveBlocked(page);
   await expect(shown(page, 'That time is in the future.')).toBeVisible();
 });
+
+// ---------------------------------------------------------------- review of #57: regressions
+
+test('F-07.40 a switch added at a Start that has passed the first switch gets its own row, and no box for side 1', async ({ page, context, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await sidesOpen(page, context, baseURL, feedA());
+  await setTime(page, 'Start', '2027-01-14T21:15'); // past the first switch: side 1 is refused at Save until it is set back
+  await addAt(page, '9:15'); // splits side 2 (9:10-9:20) at the new Start
+  await expect(fromBox(page, 3)).toHaveValue('9:15');
+  await expect(fromBox(page, 1)).toHaveCount(0);
+  await setTime(page, 'Start', '2027-01-14T21:00');
+  await typeTime(fromBox(page, 2), '9:05');
+  await saveGives(page, [sd('left', z('02:00'), z('02:05')), sd('right', z('02:05'), z('02:15')), sd('left', z('02:15'), z('02:20')), sd('left', z('02:20'), z('02:31'))]);
+  expect(errors).toEqual([]);
+});
+
+test('F-07.49 AM tapped from the "New switch time" box reads the typed text as AM, not first as PM', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, feedC());
+  await btn(page, 'Add switch').click();
+  await page.waitForTimeout(400);
+  await ampmOf(newBox(page)).click(); // empty: the box stays open
+  await expect(ampmOf(newBox(page))).toHaveText('AM');
+  await page.waitForTimeout(400); // the button says something new: a tap right after is ignored (ADR 0050)
+  await ampmOf(newBox(page)).click();
+  await expect(ampmOf(newBox(page))).toHaveText('PM');
+  await page.waitForTimeout(400);
+  await newBox(page).fill('9:45'); // not applied yet
+  await ampmOf(newBox(page)).click();
+  await expect(shown(page, 'Must be between 9:00 PM and 9:30 AM.')).toBeVisible();
+  await expect(ampmOf(newBox(page))).toHaveText('AM');
+  await expect(newBox(page)).toHaveValue('9:45');
+  await expect(group(page, 'Side 2')).toHaveCount(0);
+  await saveBlocked(page);
+});
+
+test('F-07.49 AM tapped from the box of an existing switch reads the typed text as AM', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, [sd('left', z('02:20'), z('03:00')), sd('right', z('03:00'), z('14:30'))]);
+  await expect(ampmOf(fromBox(page, 2))).toHaveText('PM');
+  await fromBox(page, 2).fill('9:15'); // not applied yet
+  await ampmOf(fromBox(page, 2)).click();
+  await expect(ampmOf(fromBox(page, 2))).toHaveText('AM');
+  await expect(fromBox(page, 2)).toHaveValue('9:15');
+  await expect(main(page).getByText('Must be between').filter({ visible: true })).toHaveCount(0);
+  await saveGives(page, [sd('left', z('02:20'), z('14:15')), sd('right', z('14:15'), z('14:30'))]);
+});
+
+/** Asks which 9:15, then taps an answer while the box holds a newer text that was not applied yet. */
+async function tapOldAnswer(page: Page, box: Locator) {
+  await asksWhich(page, '9:15 PM', '9:15 AM');
+  await box.fill('9:45'); // only 9:45 PM fits
+  await page.waitForTimeout(400);
+  await btn(page, '9:15 AM').click();
+}
+
+test('F-07.49 an old "Which time?" button of a new switch does nothing once newer text is typed', async ({ page, context, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await sidesOpen(page, context, baseURL, feedC());
+  await addAt(page, '9:15');
+  await tapOldAnswer(page, newBox(page));
+  await expect(fromBox(page, 2)).toHaveValue('9:45');
+  await expect(group(page, 'Side 3')).toHaveCount(0);
+  await saveGives(page, [sd('left', z('02:00'), z('02:45')), sd('right', z('02:45'), z('14:30'))]);
+  expect(errors).toEqual([]);
+});
+
+test('F-07.49 an old "Which time?" button of an existing switch does not override newer text', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, longTwo());
+  await typeTime(fromBox(page, 2), '9:15');
+  await tapOldAnswer(page, fromBox(page, 2));
+  await expect(fromBox(page, 2)).toHaveValue('9:45');
+  await saveGives(page, [sd('left', z('02:00'), z('02:45')), sd('right', z('02:45'), z('14:30'))]);
+});
+
+/** A stored 0-second side 2 between two sides. */
+const zeroMiddle = () => [sd('left', z('02:00'), z('02:10')), sd('right', z('02:10'), z('02:10')), sd('left', z('02:10'), z('02:20'))];
+
+test("F-07.42 beside a stored 0-second side, a switch's own time can be typed back", async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, zeroMiddle());
+  for (const n of [2, 3]) {
+    await typeTime(fromBox(page, n), '9:25');
+    await expect(shown(page, 'Must be between')).toBeVisible();
+    await typeTime(fromBox(page, n), '9:10');
+    await expect(main(page).getByText('Must be between').filter({ visible: true })).toHaveCount(0);
+    await expect(fromBox(page, n)).toHaveValue('9:10');
+  }
+  await chip(page, 1, 'Right').click();
+  await saveGives(page, [sd('right', z('02:00'), z('02:10')), zeroMiddle()[1]!, zeroMiddle()[2]!]);
+});
+
+const BOTH_READINGS: Array<[string, () => BreastSegment[], string, string, BreastSegment[]]> = [
+  [
+    'AM or PM',
+    () => [sd('left', z('02:00'), z('02:15')), sd('right', z('02:15'), z('14:30'))],
+    '9:15',
+    '9:15 AM',
+    [sd('left', z('02:00'), z('02:15')), sd('right', z('02:15'), z('14:15')), sd('left', z('14:15'), z('14:30'))],
+  ],
+  [
+    'the repeated autumn hour',
+    () => [sd('left', d('04:50'), d('05:30')), sd('right', d('05:30'), d('07:10'))],
+    '1:30',
+    '1:30 AM EST',
+    [sd('left', d('04:50'), d('05:30')), sd('right', d('05:30'), d('06:30')), sd('left', d('06:30'), d('07:10'))],
+  ],
+];
+for (const [name, feed, typed, other, saved] of BOTH_READINGS) {
+  test(`F-07.49 one reading on a switch and one that fits (${name}): it says so and offers the other, adding nothing`, async ({ page, context, baseURL }) => {
+    await sidesOpen(page, context, baseURL, feed());
+    await addAt(page, typed);
+    await expect(shown(page, 'There is already a switch at that time.')).toBeVisible();
+    await expect(shown(page, 'Which time?')).toBeVisible();
+    // a side that starts in the repeated hour has buttons of its own: these are the new switch's
+    const offered = main(page).locator('.side-row', { hasText: 'New switch' }).getByRole('button', { name: other, exact: true });
+    await expect(offered).toBeVisible();
+    await expect(group(page, 'Side 3')).toHaveCount(0);
+    await saveBlocked(page);
+    await offered.click();
+    await expect(group(page, 'Side 3')).toBeVisible();
+    await expect(main(page).getByText('There is already').filter({ visible: true })).toHaveCount(0);
+    await saveGives(page, saved);
+  });
+}
+
+test('F-07.51 with Start and End more than 24 hours apart no times are listed, and Save is blocked', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, feedA());
+  await setTime(page, 'Start', '2026-01-14T21:00'); // the wrong year
+  await addAt(page, '9:15');
+  await expect(shown(page, "That's over 24 hours. Check the start and end.")).toBeVisible();
+  await expect(main(page).getByText('Which time?').filter({ visible: true })).toHaveCount(0);
+  await saveBlocked(page);
+  await setTime(page, 'Start', '2027-01-14T21:00'); // corrected: the box is read again
+  await expect(fromBox(page, 3)).toHaveValue('9:15');
+  await expect(main(page).getByText("That's over 24 hours").filter({ visible: true })).toHaveCount(0);
+});
+
+test('F-07.52 Delete with the feed changed elsewhere deletes nothing and says so', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, feedA());
+  await patchRaw(page, ID, { localSeq: 2 }, { segments: [sd('right', z('02:00'), z('02:10')), feedA()[1]!, feedA()[2]!] });
+  const theirs = await record(page);
+  await btn(page, 'Delete').click();
+  await expect(shown(page, CHANGED)).toBeVisible();
+  expect(await record(page)).toEqual(theirs);
+  await expect(page).toHaveURL(EDIT_URL);
+  await expect(btn(page, 'Delete')).toBeEnabled();
+});
+
+test('F-07.46 Back asks before discarding applied side changes', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, feedA());
+  await chip(page, 1, 'Right').click();
+  await backBtn(page).click();
+  await expect(page.getByText('Discard this entry?')).toBeVisible();
+  await btn(page, 'Discard').click();
+  await expect(page).not.toHaveURL(EDIT_URL);
+  expect(await sidesOf(page)).toEqual(feedA());
+});
+
+test('F-07.48 an End on "Now" is cleared when the last side, after a break, is removed', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, feedB());
+  await group(page, 'End').getByRole('button', { name: 'Now', exact: true }).click();
+  await expect(main(page)).toContainText('ends 10:00 AM');
+  await removeSide(page, 2).click();
+  await expectTime(page, 'End', '2027-01-14T21:10');
+  await expect(main(page)).toContainText('ends 9:10 PM');
+  await saveGives(page, [sd('left', z('02:00'), z('02:10'))]);
+});
+
+test('F-07.46 a tap while a box still holds unread text is not lost when its message appears', async ({ page, context, baseURL }) => {
+  await sidesOpen(page, context, baseURL, feedA());
+  await fromBox(page, 2).fill('7:75'); // not applied yet: the message appears above side 3 when the box is left
+  await page.waitForTimeout(400);
+  await chip(page, 3, 'Right').click();
+  await expect(shown(page, UNREADABLE)).toBeVisible();
+  await expect(chip(page, 3, 'Right')).toHaveAttribute('aria-pressed', 'true');
+});

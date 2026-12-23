@@ -1,8 +1,9 @@
 // #57, design outings-and-growth.md 8.3 and 9.6: which instants a typed switch time can mean. Nothing is chosen for the
 // parent when two fit. Expected instants are written by hand (tests/fixtures/feed-sides.ts).
 import { describe, expect, test } from 'vitest';
-import { addSwitch } from '../../../src/domain/feed-sides';
+import { addSwitch, moveSwitch } from '../../../src/domain/feed-sides';
 import { fittingTimes, readAdd, readMove } from '../../../src/ui/view/feed-sides-vm';
+import { issueText } from '../../../src/ui/view/issue-text';
 import { clockLabel } from '../../../src/ui/view/timeline-vm';
 import { CHI, NY, d, feedA, sd, z } from '../../fixtures/feed-sides';
 
@@ -160,5 +161,54 @@ describe('F-07.50 a time the clocks skipped', () => {
 
   test('F-07.50 with PM tapped nothing was skipped: 2:30 PM is outside', () => {
     expect(readAdd(night(), h12(2, 30), 'PM')).toEqual({ reason: 'outside', after: s('06:00'), before: s('09:00') });
+  });
+});
+
+describe('F-07.42 the time a switch already has', () => {
+  // Side 2 is a stored 0-second side: the limits of both switches exclude 9:10 itself
+  const zeroed = () => [sd('left', z('02:00'), z('02:10')), sd('right', z('02:10'), z('02:10')), sd('left', z('02:10'), z('02:20'))];
+
+  test.each([1, 2])('F-07.42 readMove of switch %i accepts its own time, which moveSwitch leaves unchanged', (i) => {
+    expect(readMove(zeroed(), i, h12(9, 10), null)).toEqual({ times: [z('02:10')] });
+    expect(moveSwitch(zeroed(), i, z('02:10'))).toEqual({ ok: true, sides: zeroed() });
+  });
+
+  test('F-07.42 with the other half tapped it is not its own time', () => {
+    expect(readMove(zeroed(), 1, h12(9, 10), 'AM')).toMatchObject({ reason: 'outside' });
+  });
+});
+
+describe('F-07.49 an added time with one reading on a switch', () => {
+  const long = () => [sd('left', z('02:00'), z('02:15')), sd('right', z('02:15'), z('14:30'))];
+  const autumn = () => [sd('left', d('04:50'), d('05:30')), sd('right', d('05:30'), d('07:10'))];
+
+  test('F-07.49 the other reading is offered, never taken', () => {
+    expect(readAdd(long(), h12(9, 15), null)).toEqual({ times: [z('14:15')], onSwitch: true });
+    expect(readAdd(autumn(), h12(1, 30), null)).toEqual({ times: [d('06:30')], onSwitch: true });
+  });
+
+  test('F-07.49 once a half is tapped only its readings count', () => {
+    expect(readAdd(long(), h12(9, 15), 'AM')).toEqual({ times: [z('14:15')] });
+    expect(readAdd(long(), h12(9, 15), 'PM')).toEqual({ reason: 'on-switch' });
+  });
+});
+
+describe('F-07.51 Start and End more than 24 hours apart', () => {
+  const yearEarly = () => [sd('left', z('02:00') - 365 * 86_400_000, z('02:10')), sd('right', z('02:10'), z('02:20'))];
+  /** Start and End both a year early: close to each other, far from the switches. */
+  const bothEarly = () => [sd('left', z('02:00') - 365 * 86_400_000, z('02:10')), sd('right', z('02:10'), z('02:20') - 365 * 86_400_000)];
+
+  test.each([
+    ['Start in another year', yearEarly],
+    ['Start and End in another year', bothEarly],
+  ])('F-07.51 %s: no times are listed, moved or added', (_name, sides) => {
+    expect(readAdd(sides(), h12(9, 15), null)).toEqual({ reason: 'too-long' });
+    expect(readMove(sides(), 1, h12(9, 15), null)).toEqual({ reason: 'too-long' });
+  });
+});
+
+describe('F-07.43 the text of a side with no length', () => {
+  test('F-07.43 details.segments/zero-length has its own sentence', () => {
+    expect(issueText({ field: 'details.segments', code: 'zero-length' })).toBe('Each side must end after it starts.');
   });
 });

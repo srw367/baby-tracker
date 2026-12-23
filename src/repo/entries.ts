@@ -575,6 +575,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     async getForEdit(kind, id) {
       const rec = await db.entries.get(id);
       if (!rec || rec.deleted !== 0 || rec.kind !== kind) return undefined;
+      if (!Number.isSafeInteger(rec.localSeq)) return undefined; // nothing a later write could be checked against
       const entry = toEntry(rec);
       try {
         if (validateEntry(entry, { now: deps.now(), mode: 'import' }).length > 0) return undefined;

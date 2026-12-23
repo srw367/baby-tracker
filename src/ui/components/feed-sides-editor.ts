@@ -10,7 +10,7 @@ import type { AppContext } from '../context';
 import { h } from '../dom';
 import { boxText, parseRowTime } from '../view/catch-up-vm';
 import type { Half, Toggle } from '../view/catch-up-vm';
-import { fittingTimes, readAdd, readMove, refusalText, sideTimeLabel, totalsText } from '../view/feed-sides-vm';
+import { fittingTimes, readAdd, readMove, refusalText, sideTimeLabel, tooLong, totalsText } from '../view/feed-sides-vm';
 import type { Reading, Refusal } from '../view/feed-sides-vm';
 import type { TimeChoice } from '../view/time-vm';
 import { sideText } from '../view/timer-vm';
@@ -135,6 +135,8 @@ export function createFeedSidesEditor(o: {
   const apply = (slot: Slot, at: UtcMs): boolean => {
     const sides = current();
     const adding = slot === add;
+    // The new side comes right after the one that is split. Its start alone may be another side's start too.
+    const split = adding ? sides.findIndex((s) => at > s.start && at < s.end!) : -1;
     const result: SidesResult = adding ? addSwitch(sides, at) : moveSwitch(sides, indexOf(slot), at);
     if (!result.ok) return false;
     list = result.sides;
@@ -142,10 +144,9 @@ export function createFeedSidesEditor(o: {
     slot.written = '';
     say(slot, '');
     if (adding) {
-      const i = list.findIndex((s) => s.start === at);
       closeAdd();
-      rows.splice(i, 0, makeRow(true));
-      rowList.insertBefore(rows[i]!.el, rows[i + 1]?.el ?? null);
+      rows.splice(split + 1, 0, makeRow(true));
+      rowList.insertBefore(rows[split + 1]!.el, rows[split + 2]?.el ?? null);
     }
     return true;
   };
@@ -155,9 +156,10 @@ export function createFeedSidesEditor(o: {
     const sides = current();
     const r = read(slot, sides, raw);
     if ('times' in r) {
-      if (r.times.length === 1 && apply(slot, r.times[0]!)) return true;
+      // With one reading on a switch already, the others are offered and none is taken.
+      if (!r.onSwitch && r.times.length === 1 && apply(slot, r.times[0]!)) return true;
       slot.pending = { kind: 'asking', raw, times: r.times };
-      say(slot, '');
+      say(slot, r.onSwitch ? refusal(slot, sides, { reason: 'on-switch' }) : '');
       return false;
     }
     slot.pending = { kind: 'refused', raw };
@@ -199,7 +201,7 @@ export function createFeedSidesEditor(o: {
         return parsed ? { text: raw, toggle: { ampm: parsed.ampm ?? tg.ampm, explicit: tg.explicit } } : null;
       },
       changed: (text) => {
-        // The box's own AM/PM tap can arrive after leaving the box already added the switch and closed it.
+        // Leaving the box can add the switch and close it before its own AM/PM is pressed (with a keyboard).
         if (slot !== add && indexOf(slot) < 0) return;
         if (text === '') emptied(slot);
         else evaluate(slot, text);
@@ -224,7 +226,8 @@ export function createFeedSidesEditor(o: {
         ...times.map((t) => {
           const b = h('button', { type: 'button', class: 'chip', 'data-at': String(t) }, sideTimeLabel(t, zoneOf(t), o.homeZone));
           b.addEventListener('click', () => {
-            if (apply(slot, t)) changed();
+            // Leaving the box applies newer text inside this same click and takes this button away: the newer text wins.
+            if (b.isConnected && apply(slot, t)) changed();
           });
           return b;
         }),
@@ -328,7 +331,7 @@ export function createFeedSidesEditor(o: {
   const repeated = (sides: Sides, i: number): UtcMs[] => {
     const s = sides[i]!;
     const p = toLocalParts(s.start, s.startZone);
-    if (instantsAt(p, s.startZone).length < 2) return [];
+    if (instantsAt(p, s.startZone).length < 2 || tooLong(sides)) return [];
     const { after, before } = switchLimits(sides, i);
     const times = fittingTimes({ hour: p.hour, minute: p.minute, h24: true }, null, after, before, s.startZone, s.start);
     return times.length > 1 ? times : [];
@@ -372,14 +375,11 @@ export function createFeedSidesEditor(o: {
     slot.time.input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && isEmpty()) closeAdd();
     });
-    // Deferred: a press on the box's own AM/PM leaves the box and comes back to it.
+    // Deferred: the box is not removed inside its own blur. Its AM/PM does not leave it (holdPress).
     slot.time.input.addEventListener('blur', () => {
       setTimeout(() => {
         if (isEmpty() && document.activeElement !== slot.time.input) closeAdd();
       }, 0);
-    });
-    slot.time.toggle.addEventListener('click', () => {
-      if (isEmpty()) slot.time.input.focus();
     });
     add = slot;
     addHolder.replaceChildren(h('div', { class: 'side-row' }, h('div', { class: 'side-line' }, h('span', { class: 'side-label' }, 'New switch'), slot.time.el), slot.message, slot.question));

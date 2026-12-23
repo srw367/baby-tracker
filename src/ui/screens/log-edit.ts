@@ -64,8 +64,8 @@ interface Part {
   /** A breast feed (#57): the Start or another field changed. */
   timeChanged?(start: TimeChoice): void;
   /**
-   * A breast feed: the start, end or details patch, instead of the fields above. Its save is refused when the entry
-   * changed since the screen opened.
+   * A breast feed: the start, end or details patch, instead of the fields above. Its save and delete are refused when
+   * the entry changed since the screen opened.
    */
   times?(): EntryPatch;
   /** Presses on any button leave a focused box inside the click, so a message coming or going loses no tap (#126). */
@@ -355,13 +355,13 @@ export const logEdit: Screen = (root, ctx, route) => {
       running: false,
       onDelete: async () => {
         try {
-          const r = await ctx.entries.softDelete(e.id);
+          const r = await ctx.entries.softDelete(e.id, part.times ? read!.localSeq : undefined);
           frame.release(); // gone: nothing left to discard
           offerUndo(ctx, r, { parts: [part.deleted] });
           ctx.nav.finish(returnRoute(ctx));
           return true;
-        } catch {
-          frame.showError(DELETE_FAILED);
+        } catch (err) {
+          frame.showError(err instanceof ConflictError && err.reason === 'entry-changed' ? err.message : DELETE_FAILED);
           return false;
         }
       },

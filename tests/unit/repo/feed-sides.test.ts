@@ -155,3 +155,23 @@ describe('F-07.54 getForEdit', () => {
     expect(await h.entries.getForEdit('feed', id)).toBeUndefined();
   });
 });
+
+describe('F-07.54 getForEdit and what a save can be checked against', () => {
+  test.each<[string, unknown]>([
+    ['no localSeq', undefined],
+    ['a text', '1'],
+    ['a fraction', 1.5],
+    ['an unsafe integer', 2 ** 53],
+  ])('F-07.54 a record with %s as localSeq is undefined', async (_name, localSeq) => {
+    const { h, id } = await stored();
+    const rec = await h.db.entries.get(id);
+    await h.db.entries.put({ ...rec, localSeq } as never);
+    expect(await h.entries.getForEdit('feed', id)).toBeUndefined();
+  });
+
+  test('F-07.54 a stored feed dated in the future still opens', async () => {
+    const { h, id } = await stored();
+    h.clock.set(z('02:00') - 86_400_000);
+    expect(await h.entries.getForEdit('feed', id)).toEqual({ entry: await h.entries.get(id), localSeq: 1 });
+  });
+});

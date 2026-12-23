@@ -27,6 +27,8 @@ export function switchLimits(sides: Sides, i: number): { after: UtcMs; before: U
 }
 
 export function moveSwitch(sides: Sides, i: number, at: UtcMs): SidesResult {
+  // Its own time is no move, also beside a stored 0-second side, where the limits exclude it.
+  if (at === sides[i]!.start) return { ok: true, sides };
   const { after, before } = switchLimits(sides, i);
   if (!(at > after && at < before)) return { ok: false, reason: 'outside', after, before };
   const joined = touches(sides, i);

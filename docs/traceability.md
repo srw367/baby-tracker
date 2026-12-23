@@ -3116,7 +3116,7 @@ The rules are in `src/domain/feed-sides.ts` and `src/ui/view/feed-sides-vm.ts`, 
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.53 the totals line follows each side, switch, removal, Start and End change before Save, and nothing is stored | passing |
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.53 the totals line follows End while the side list is closed | passing |
 | F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.41 the minute of a switch is on-switch, with or without PM; the minute after it fits | passing |
-| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.41 %s is on-switch (the minute a break begins in, ends in) | passing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.41 %s is on-switch | passing |
 | F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.41 between those minutes it is in-break, and addSwitch itself stays exact | passing |
 | F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.41 a time beyond the end of the feed is outside, with its start and end | passing |
 | F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.50 2:30 is refused as skipped, moved or added | passing |
@@ -3124,3 +3124,23 @@ The rules are in `src/domain/feed-sides.ts` and `src/ui/view/feed-sides-vm.ts`, 
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.41 a switch added in the minute {of a switch, a break begins in, a break ends in} is refused as already there | passing |
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.50 a time the spring change skipped shows its message, moved or added, and nothing changes | passing |
 | F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 an End after now is refused also when the sides change too | passing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.42 readMove of switch %i accepts its own time, which moveSwitch leaves unchanged | passing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.42 with the other half tapped it is not its own time | passing (guard) |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 the other reading is offered, never taken | passing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.49 once a half is tapped only its readings count | passing (guard) |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.51 %s: no times are listed, moved or added | passing |
+| F-07 | 3 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07.43 details.segments/zero-length has its own sentence | passing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.54 a record with %s as localSeq is undefined | passing |
+| F-07 | 3 | `tests/unit/repo/feed-sides.test.ts` | F-07.54 a stored feed dated in the future still opens | passing (guard) |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.40 a switch added at a Start that has passed the first switch gets its own row, and no box for side 1 | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 AM tapped from the "New switch time" box reads the typed text as AM, not first as PM | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 AM tapped from the box of an existing switch reads the typed text as AM | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 an old "Which time?" button of a new switch does nothing once newer text is typed | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 an old "Which time?" button of an existing switch does not override newer text | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.42 beside a stored 0-second side, a switch's own time can be typed back | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.49 one reading on a switch and one that fits ({AM or PM, the repeated autumn hour}): it says so and offers the other, adding nothing | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.51 with Start and End more than 24 hours apart no times are listed, and Save is blocked | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.52 Delete with the feed changed elsewhere deletes nothing and says so | passing |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 Back asks before discarding applied side changes | passing (guard) |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.48 an End on "Now" is cleared when the last side, after a break, is removed | passing (guard) |
+| F-07 | 3 | `tests/integration/feed-sides.spec.ts` | F-07.46 a tap while a box still holds unread text is not lost when its message appears | passing (guard) |
