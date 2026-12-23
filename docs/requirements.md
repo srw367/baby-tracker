@@ -118,7 +118,7 @@ Data never leaves our devices and home server, and only our two phones can reach
 | --- | --- | --- |
 | N-01 | Quick-log buttons at least 60 px tall, reachable one-handed | Must |
 | N-02 | Dark mode with low brightness; follows phone setting | Must |
-| N-03 | Logging an event takes no more than 2 taps from app open | Must |
+| N-03 | Logging an event takes no more than 2 taps from app open; typing an amount or a reading does not count as a tap (changed by PO 2026-12-23) | Must |
 | N-04 | App opens to a usable screen in under 2 s, offline included. Exception: the first open after a rare storage update may take a few minutes and shows an "Updating your data" screen (changed by PO 2026-12-23) | Must |
 | N-05 | Server runs comfortably on the Raspberry Pi 4 (target < 100 MB RAM) | Must |
 | N-06 | Server restarts automatically after power loss (systemd service) | Must |

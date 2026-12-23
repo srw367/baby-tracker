@@ -325,3 +325,5 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 317 | 2026-12-23 | N-04 allows a longer first open after a rare storage update, with an "Updating your data" screen. ADR 0049 accepted; its first part can be built now. | PO | #112, N-04, N-07 |
 | 318 | 2026-12-23 | Before the next storage update ships, both parents test it on their phones, at a separate host with made-up data. | PO | #112, N-07 |
 | 319 | 2026-12-23 | Manual checks D-09.M2, F-18.34 and the P-02 certificate check in Phase 1 dropped: covered by other tests. P-02 is checked again on the Pi in Phase 2. | PO | #77 |
+| 320 | 2026-12-23 | Phases 3 and 4 are built before Phase 2, because the PO sets up the Pi over the holidays. Phase 3 goes first (PM), since several Phase 4 charts need its entries. #112 part 1 still comes before any new storage version. | PO, PM | #112, build plan |
+| 321 | 2026-12-23 | N-03: typing an amount or a reading does not count as a tap. A temperature stays two taps (Temp, Save) plus the typed reading. | PO | N-03, #149 |
