@@ -47,6 +47,19 @@ export async function fixClock(context: BrowserContext, t: number = T) {
   await context.clock.setFixedTime(new Date(t));
 }
 export const setNow = (context: BrowserContext, t: number) => context.clock.setFixedTime(new Date(t));
+/**
+ * For a `fixClock` test: a raw write that an open Feed or Sleep screen must not see (#159, #163). The screen paints from a
+ * first read, then its live query reads again on a timer; if that read saw the write, the chooser would rightly give way to
+ * the running timer before the tap. Pausing the clock runs what is due, so that read starts before the write, and nothing
+ * reads again. The clock then runs again with the same fixed time.
+ */
+export async function writeUnseen(page: Page, write: () => Promise<unknown>) {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 2000);
+  await write();
+  await page.clock.resume();
+  await page.clock.setFixedTime(now); // a later page or reload would otherwise replay the pause as a moving time
+}
 
 export async function getAll<R = Record<string, unknown>>(page: Page, store: string): Promise<R[]> {
   return page.evaluate(

@@ -206,8 +206,8 @@ test.describe('the wait to read: 800 ms since it came up or moved, and 400 ms si
     test(`F-04 ${how}: a quick burst does not get through Stop it and start new, steady taps 0.7 s apart do`, async ({ page, context, baseURL }) => {
       await boot(page, context, baseURL, env, '#/log/sleep');
       await expect(btn(page, 'Nap')).toBeVisible();
+      await pause(page); // before the seed, so the screen's second read does not see it (#163)
       await seedSleep(page, { start: T - HOUR });
-      await pause(page);
       await btn(page, 'Nap').click();
       const replace = btn(page, 'Stop it and start new');
       await expect(replace).toBeVisible();
@@ -324,7 +324,10 @@ test.describe('the wait to read: 800 ms since it came up or moved, and 400 ms si
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.body.style.fontSize = '20px')));
     await boot(page, context, baseURL, { viewport: SMALL, wide: false }, '#/log/sleep');
     await expect(btn(page, 'Nap')).toBeVisible();
+    // Paused around the seed, so the screen's second read does not see it (#163); the other tab needs a running clock.
+    await page.clock.pauseAt(T + MIN / 2);
     await seedSleep(page, { start: T - HOUR });
+    await page.clock.resume();
     const other = await context.newPage();
     await open(other, baseURL, `#/log/sleep/${ID_SLEEP}`);
     await page.bringToFront();
