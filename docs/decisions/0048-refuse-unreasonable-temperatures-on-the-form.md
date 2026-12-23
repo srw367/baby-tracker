@@ -16,7 +16,7 @@ A mistyped number or the wrong unit (986, 37 on a °F form, 98.6 on a °C form) 
 
 ## Decision
 
-Option 1: 86.0 to 113.0 °F or 30.0 to 45.0 °C, limits included, for a new or changed reading, typed or copied. The message never interprets the reading. Medicine doses have no limit.
+Option 1: 86.0 to 113.0 °F or 30.0 to 45.0 °C, limits included, for a new or changed reading (readings are always typed since decision 315). The message never interprets the reading. Medicine doses have no limit.
 
 ## Consequences
 
