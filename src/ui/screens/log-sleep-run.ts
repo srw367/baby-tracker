@@ -92,7 +92,15 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     let storedType: SleepType = entry.details.type;
     let storedRating: Rating | null = toRating(entry.details.rating);
 
-    const frame = createFormFrame(ctx, { title: runningTitle(type), isDirty: () => false });
+    // What the screen holds and has not stored; set once its controls exist. This screen saves as you go, so Back asks only
+    // once nothing can be saved (design data-model-and-storage.md 7.4.8).
+    let unsaved = (): boolean => false;
+    const frame = createFormFrame(ctx, {
+      title: runningTitle(type),
+      isDirty: () => ctx.stopped() && unsaved(),
+      unsaved: () => unsaved(),
+      discardText: 'Discard what you typed?',
+    });
     const sink: { fail(e: unknown): void } = { fail: () => {} };
 
     // The entry is gone, deleted or stopped elsewhere: save what the parent typed (queued first), then show the edit form.
@@ -364,6 +372,18 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         if (settleBox.value().trim() !== text) settleBox.setValue(text);
       }
     };
+
+    unsaved = () =>
+      running.unsaved() ||
+      endChoice.mode !== 'now' ||
+      ended.holdsText() ||
+      started.unsaved() ||
+      // Time to put down: waiting, being written, failed or unreadable.
+      settleNext !== undefined ||
+      inflight.settle > 0 ||
+      settleHeld !== undefined ||
+      settleFinal ||
+      'issue' in parseSettle(settleBox.value());
 
     // ---- stop: queued last, and only when its own flush succeeded
     /** True (reason under the box, box focused) while the time to put down is not a value that would be stored. */

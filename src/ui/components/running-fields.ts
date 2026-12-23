@@ -35,6 +35,8 @@ export interface RunningFields {
   fail(e: unknown): void;
   /** Queues the comment being typed, if it needs a write (see FlushMode). Undefined when nothing was queued. */
   flush(mode?: FlushMode): Promise<WriteOutcome<unknown>> | undefined;
+  /** The comment is not the stored one, or a new place is typed without "Use" (#153). */
+  unsaved(): boolean;
 }
 
 export function createRunningFields(
@@ -193,5 +195,7 @@ export function createRunningFields(
   });
   fields.optionalEl.addEventListener('focusout', () => void flush());
 
-  return { fields, fail, flush };
+  const unsaved = () => normalizeComment(fields.state().comment) !== savedComment || fields.pendingPlace();
+
+  return { fields, fail, flush, unsaved };
 }

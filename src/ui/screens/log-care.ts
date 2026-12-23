@@ -73,6 +73,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let unitPicked = false;
     let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
     let dirty = false;
+    let picked = false; // on a new dose form, another medicine was chosen or added
     let busy = false;
     let requiresReopen = false;
     let held = false; // after a refused save that left a saveable form: Save waits for a tap on a field (#116)
@@ -81,7 +82,14 @@ export const logCare: Screen = (root, ctx, route) => {
     let actions = 0; // counts those acts, so that a refusal loaded after one is dropped (#123)
 
     const title = kind === 'medicine' ? 'Medicine' : 'Temperature';
-    const frame = createFormFrame(ctx, { title: editing ? `Edit ${title.toLowerCase()}` : title, isDirty: () => fields.isDirty() || dirty });
+    const changed = () => fields.isDirty() || dirty || (adding && productLabel.value.trim() !== '');
+    const frame = createFormFrame(ctx, {
+      title: editing ? `Edit ${title.toLowerCase()}` : title,
+      // After "The entry changed…" the draft can't be saved, so Back leaves it without asking; Reload asks. A medicine
+      // chosen on a new form asks only once stopped: a reload would bring back the last one given (design 7.4.8).
+      isDirty: () => (requiresReopen ? ctx.stopped() && changed() : changed() || (ctx.stopped() && picked)),
+      unsaved: () => requiresReopen || changed(),
+    });
     let lastAt: number | undefined;
     const fields = createEntryFields(ctx, {
       defaultLocation: place, zone: editing?.startZone ?? ctx.zone(), homeZone,
@@ -145,6 +153,7 @@ export const logCare: Screen = (root, ctx, route) => {
             dropError();
             release();
             if (editing && !same) dirty = true;
+            if (!editing && !same) picked = true;
             product = p;
             allMedicine = false;
             if (keep) {
@@ -182,6 +191,14 @@ export const logCare: Screen = (root, ctx, route) => {
     };
     const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
     function paintSource() {
+      // Nothing refreshes these lines once stopped, and their age would keep counting from data the other tab may have
+      // replaced (design 7.4.8).
+      if (ctx.stopped()) {
+        setText(sourceText, '');
+        setText(newestText, '');
+        newestText.hidden = true;
+        return;
+      }
       // A temperature copies nothing (PO decision 315): the newest recorded reading is stated, never filled in.
       if (kind === 'temperature') {
         setText(sourceText, newest?.kind === 'temperature' ? careLastReadingText(newest, unit, homeZone, ctx.now(), ctx.zone()) : '');
@@ -337,6 +354,7 @@ export const logCare: Screen = (root, ctx, route) => {
       try {
         const previous = product;
         product = await ctx.entries.addProduct(productLabel.value);
+        if (!editing) picked = true;
         products = await ctx.entries.listProducts();
         generation += 1;
         allMedicine = false;
@@ -440,8 +458,7 @@ export const logCare: Screen = (root, ctx, route) => {
       offerUndo(ctx, result, { parts: [text] });
     };
     const reportStale = () => {
-      requiresReopen = true;
-      frame.release();
+      requiresReopen = true; // the form stays registered: the draft is still on screen
       frame.showError('The entry changed. Your draft was not saved. Reopen the entry to review the current values.');
     };
     // The form is gone: say it on whatever screen is open. A write that was slow has said it already (#75, #116).

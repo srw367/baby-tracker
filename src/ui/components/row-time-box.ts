@@ -11,6 +11,8 @@ export interface RowTimeBox {
   toggleState(): Toggle;
   /** True while the text is present but unreadable. */
   invalid(): boolean;
+  /** The text differs from what was last taken (no change, blur or Enter yet), or can't be read (#153). */
+  holdsText(): boolean;
   /** Focuses the box when its text is unreadable; returns true then. */
   focusInvalid(): boolean;
   /** Sets the shown text and toggle from outside (a re-resolve, a prefill). Clears an unreadable state. */
@@ -100,6 +102,7 @@ export function createRowTimeBox(o: {
     toggle: btn,
     toggleState: () => toggle,
     invalid: () => isInvalid,
+    holdsText: () => isInvalid || input.value.trim() !== committed,
     focusInvalid() {
       if (!isInvalid) return false;
       input.focus();

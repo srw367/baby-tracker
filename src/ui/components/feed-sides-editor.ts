@@ -28,6 +28,8 @@ export interface FeedSidesEditor {
   setEnd(c: TimeChoice): void;
   /** A box is refused, unanswered or unreadable. */
   pending(): boolean;
+  /** A box holds text not yet taken, or one that can't be read. */
+  holdsText(): boolean;
   /** Focuses the first such box and marks its message; true when there is one. */
   focusPending(): boolean;
   dispose(): void;
@@ -411,6 +413,7 @@ export function createFeedSidesEditor(o: {
       changed();
     },
     pending: () => slots().some((s) => s.pending !== null),
+    holdsText: () => slots().some((s) => s.time.holdsText()),
     focusPending() {
       const slot = slots().find((s) => s.pending !== null);
       if (!slot) return false;
