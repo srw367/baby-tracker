@@ -1,4 +1,4 @@
-# 0048. A data upgrade runs to the end behind its own screen; schemas only grow
+# 0049. A data upgrade runs to the end behind its own screen; schemas only grow
 
 - Date: 2026-12-22
 - Status: proposed
@@ -50,19 +50,38 @@ Reading the version before opening:
 - **C. A plain `indexedDB.open(name)` without a version.** Never upgrades or blocks.
   Costs one short open on every boot.
 
+Faster upgrades, inside the one transaction of option 2. A shorter upgrade is also
+safer, because a locked phone may restart all of it.
+
+- **F1. Write in batches with `bulkPut`.** Dexie 4.4.7 `modify` already reads and
+  writes 200 records at a time, so a hand-written loop would change only how they are
+  read and copied. The gain is unknown and it is more code.
+- **F2. One pass over all pending versions.** Each record is written once, through the
+  same step chain the importer uses. Small. No gain for a phone one version behind.
+
 ## Decision
 
-Proposed: option 2 with C, plus the rule that schemas only grow.
+Proposed: option 2 with C and F2, plus the rule that schemas only grow. F1 waits for
+a measurement.
 
 - The stored version is read first; a newer database is refused before Dexie opens it.
-  The check after opening stays, for a tab that upgrades in between.
-- While an upgrade runs there is no timeout and no "Try again". The screen asks the
-  parent to keep the app open and the phone unlocked. The app asks the phone to keep
-  the screen on, where that is supported.
-- A timeout screen is no longer final: if the open finishes later, the app starts.
+  A read that fails for another reason leaves the decision to Dexie. The check is
+  repeated on every open, including the reopen Dexie does when the browser closes the
+  connection.
+- While an upgrade runs there is no timeout and no "Try again". The screen shows
+  progress and asks the parent to keep the app open and the phone unlocked; advice to
+  close the app appears only after 2 minutes without progress. The app asks the phone
+  to keep the screen on, where that is supported.
+- Until the open settles no screen is final: stray errors are ignored, and a late open
+  starts the app.
+- Screen code called during an upgrade can't abort it.
 - Full storage during an upgrade is named as such.
-- Stores, indexes and fields are only added, never removed or changed. A test compares
-  the frozen schemas.
+- The error and updating screens say not to delete the app or clear website data.
+- Only the newest version's upgrade touches records. It learns where the database
+  started from the first upgrade Dexie calls.
+- Stores, indexes and fields are only added, never removed or changed. Released
+  schemas and results are frozen; a step that throws may be corrected if its output
+  for inputs it already handled stays the same. Tests check the frozen fixtures.
 
 Option 1 only moves the limit. Options 3 and 5 give up simplicity or space to solve
 interruptions that a restart already handles safely. Option 4 is the best way to
@@ -73,13 +92,15 @@ or if locking the phone keeps an upgrade from finishing.
 ## Consequences
 
 - No schema change, dependency or network use now.
-- The version read must reach every phone at least one deploy before the next schema
-  version.
+- The version read and the check on every open must reach every phone at least one
+  deploy before the next schema version.
+- A data change that isn't a pure per-record step can't use the one pass.
+- Upgrade speed is unmeasured, on the phones and between F1 and F2.
 - The first open after a schema change can take longer than N-04's 2 s. That needs the
   PO's agreement.
 - Every boot does one more short open.
 - If an upgrade hangs for good, the only way out is closing the app, which the screen
-  says after 10 minutes. That is safe: it rolls back.
+  says once progress stops. That is safe: it rolls back.
 - An unused index can't be dropped, so it keeps costing a little space (N-10).
 - Some #75 tests change, because the app now opens without a tap once the other tab
   has gone.

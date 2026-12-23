@@ -697,9 +697,11 @@ page cannot answer, and knowing a tab exists does not show that it is the holder
 requests; an unfinished upgrade or seed rolls back whole; there is no form at
 boot to lose. If the holder is still there, the same screen returns.
 
-**Proposed change (#112, #42, ADR 0048):** a rolled-back upgrade on a large history
+**Proposed change (#112, #42, ADR 0049):** a rolled-back upgrade on a large history
 costs minutes and could repeat forever. While an upgrade runs, a separate screen
-without a button would replace the timeout, and a late open would finish by itself.
+without a button would replace the timeout. Until `openDb` settles no screen would
+be final: stray errors (§9, "any throw or unhandledrejection") would not end boot,
+and a late open would finish by itself. Some error texts would also gain a line.
 See `data-model-and-storage.md` §7.4.
 
 #### Two contexts opening at once [D-07]
