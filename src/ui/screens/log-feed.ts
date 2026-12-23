@@ -76,7 +76,7 @@ export const logFeed: Screen = (root, ctx) => {
       dropCard();
       shownId = running.id;
       const open = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Open');
-      card = createTimerCard(ctx, running, now, arrived, open);
+      card = createTimerCard(ctx, running, now, arrived, open, ctx.stopped);
       const id = running.id;
       open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'feed', id }));
       runningBox.replaceChildren(card.el, open);

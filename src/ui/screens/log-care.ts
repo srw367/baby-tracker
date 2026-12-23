@@ -73,7 +73,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let unitPicked = false;
     let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
     let dirty = false;
-    let picked = false; // on a new dose form, another medicine was chosen or added
+    let picked = false; // a medicine added, or on a new dose form another one chosen: asked about only once stopped
     let busy = false;
     let requiresReopen = false;
     let held = false; // after a refused save that left a saveable form: Save waits for a tap on a field (#116)
@@ -85,9 +85,9 @@ export const logCare: Screen = (root, ctx, route) => {
     const changed = () => fields.isDirty() || dirty || (adding && productLabel.value.trim() !== '');
     const frame = createFormFrame(ctx, {
       title: editing ? `Edit ${title.toLowerCase()}` : title,
-      // After "The entry changed…" the draft can't be saved, so Back leaves it without asking; Reload asks. A medicine
-      // chosen on a new form asks only once stopped: a reload would bring back the last one given (design 7.4.8).
-      isDirty: () => (requiresReopen ? ctx.stopped() && changed() : changed() || (ctx.stopped() && picked)),
+      // After "The entry changed…" the draft can't be saved, so Back leaves it without asking; Reload asks. A picked
+      // medicine counts only once stopped: a reload would not bring it back (design 7.4.8).
+      isDirty: () => (ctx.stopped() ? changed() || picked : !requiresReopen && changed()),
       unsaved: () => requiresReopen || changed(),
     });
     let lastAt: number | undefined;
@@ -354,7 +354,7 @@ export const logCare: Screen = (root, ctx, route) => {
       try {
         const previous = product;
         product = await ctx.entries.addProduct(productLabel.value);
-        if (!editing) picked = true;
+        picked = true;
         products = await ctx.entries.listProducts();
         generation += 1;
         allMedicine = false;
@@ -380,9 +380,11 @@ export const logCare: Screen = (root, ctx, route) => {
       linkId = null; checkedLink = linked = undefined; dirty = true; paintLink();
     });
     function paintLink() {
-      setText(linkSummary, linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${aged(linked)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
+      // Its age too would keep counting from data that may have been replaced (design 7.4.8).
+      const gone = ctx.stopped();
+      setText(linkSummary, gone ? '' : linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${aged(linked)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
         : linkId ? 'Linked reading unavailable' : '');
-      linkSummary.hidden = !linkId;
+      linkSummary.hidden = gone || !linkId;
       clearLink.hidden = !linkId;
     }
     const pick = action('Link a temperature', () => {
