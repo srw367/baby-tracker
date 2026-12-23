@@ -1,5 +1,5 @@
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
-import { open } from './support';
+import { allEntries, open } from './support';
 
 // #5 locations (F-16, F-19). WebKit, iPhone profile, against `vite preview` of the production build.
 // Synthetic data only. Entry-form parts (chips on the diaper chooser, "until I clear it") come with #6-#8.
@@ -105,7 +105,7 @@ test('F-19.8 "Use as default" shows the banner on Home; not the shell banner on 
   });
 });
 
-test('F-19.9 the banner and default stay after a reload, a closed and reopened page, and home midnight', async ({ page, context, baseURL }) => {
+test('F-19.9 the banner and default stay after a reload, a closed and reopened page, and home midnight; an entry logged after it gets the place', async ({ page, context, baseURL }) => {
   // 2027-01-15 11:50 PM New York = 2027-01-16T04:50Z
   await page.clock.install({ time: new Date('2027-01-16T04:50:00Z') });
   await setDefault(page, baseURL, 'Grandma');
@@ -125,6 +125,16 @@ test('F-19.9 the banner and default stay after a reload, a closed and reopened p
   await expect(shellBanner(again)).toBeVisible();
   await expect(again.locator('#app > *:not(main)').locator('bdi', { hasText: 'Grandma' })).toBeVisible();
   expect(await readStored(again, 'sharedSettings', 'tempLocation')).toMatchObject({ value: { name: 'Grandma' } });
+
+  // #134: an entry logged after home midnight (05:00Z) still gets the temporary place.
+  await again.getByRole('button', { name: 'Diaper' }).click();
+  await again.locator('main').getByRole('button', { name: 'Wet', exact: true }).click();
+  await expect(again.getByRole('status')).toContainText('Wet diaper logged');
+  const [entry, ...more] = await allEntries(again);
+  expect(more).toEqual([]);
+  expect(entry!.start).toBeGreaterThanOrEqual(Date.parse('2027-01-16T05:00:00Z'));
+  expect(entry!.location).toEqual({ placeId: expect.any(String), name: 'Grandma' });
+  expect(entry!.location.placeId).not.toBe('home');
 });
 
 test('F-19.10 banner Clear is one tap, shows the Undo toast; Undo restores; without Undo the default is Home', async ({ page, baseURL }) => {

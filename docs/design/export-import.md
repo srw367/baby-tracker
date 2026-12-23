@@ -44,7 +44,7 @@ Requirement IDs appear in brackets on each design element.
 | 5 | Any import that would change an entry running on this phone, or leave two timers of one kind running, is refused ("Stop the timer first") | §6 | F-04, D-09 |
 | 6 | Times have a fixed upper bound `LATEST_TIME_MS` (2100-01-01) in every validation mode; an import with a time more than one day after the phone's `now()` is refused | §5.5, §5.6 | D-10, D-09 |
 | 7 | CSV is export only: one file, one row per **live** entry (tombstones are only in the JSON), home-zone and UTC times, stored codes and amounts as entered; every cell quoted and formula-neutralised | §3, ADR 0027 | D-09, D-10, D-11, P-09 |
-| 8 | Saving on iOS: two taps (Export prepares the file, Save opens the share sheet with `navigator.share({ files })`); fallback is an `<a download>` link that "may save to iCloud Drive". The screen tells the parent to choose Save to Files, On My iPhone | §7, ADR 0027 | D-09, P-09 |
+| 8 | Saving on iOS: two taps (Export prepares the file, Save opens the share sheet with `navigator.share({ files })`); there is no download fallback (decision 248, ADR 0040). The screen tells the parent to choose Save to Files, On My iPhone | §7, ADR 0027 | D-09, P-09 |
 | 9 | Limits: an import file of at most 25 MiB, caps on records in the file and on the phone after the merge (entries, places, settings), and a storage estimate check against N-10's 100 MB before writing | §5.3 | N-10 |
 | 10 | No text from an invalid or unread part of a file reaches the page, the console or an error message: problems are table, record number, known kind, field and code. Only validated values the import will write are shown (counts, dates, a pattern-checked app version, the new home zone or Home name), as text in `<bdi>` | §8, §10 | P-09 |
 
@@ -292,9 +292,10 @@ Settings › Data: tap "Export backup (JSON)"
 Tap "Save file"  (a fresh user gesture, so iOS allows the share sheet)
   8. saveFile(blob, name)  (§7)
        'shared'     → deviceMeta.lastExportAt = now (JSON only); state = saved
-       'downloaded' → same; state = saved (with the download hint)
        'cancelled'  → state = ready ("Not saved.")
-       'failed'     → state = ready ("Couldn't open the share sheet." + [Download])
+       'unavailable' → state = ready ("Local file sharing is unavailable on this device. Nothing was saved.")
+       { failed }   → state = ready ("Couldn't open the share sheet (<code>).";
+                      'cannot-share-file-type' reads as unavailable, with the code)
 ```
 
 - Nothing is written to entries, places or settings by an export.
@@ -752,18 +753,18 @@ The Settings list then shows the name twice; the parent can remove one.
 
 ```ts
 // src/ui/files.ts (DOM glue; no fetch, no URL literal)
-export type SaveResult = 'shared' | 'downloaded' | 'cancelled' | 'failed';
-export async function saveFile(blob: Blob, name: string, opts?: { preferDownload?: boolean }): Promise<SaveResult>;
+export type SaveResult = 'shared' | 'unavailable' | 'cancelled' | { failed: string };
+export async function saveFile(blob: Blob, name: string): Promise<SaveResult>;
 export async function readPickedFile(file: File, maxBytes: number):
   Promise<{ ok: true; text: string; size: number } | { ok: false; reason: 'empty' | 'too-big' | 'read-failed' }>;
 ```
 
-- `saveFile`: `const f = new File([blob], name, { type: blob.type })`. If
-  `navigator.canShare?.({ files: [f] })` → `navigator.share({ files: [f] })`:
-  resolved → `shared`; `AbortError` → `cancelled`; other error → `failed`.
-  Otherwise (or `preferDownload`) → `URL.createObjectURL(f)`, a temporary
-  `<a download="name">` clicked and removed, `revokeObjectURL` after 60 s →
-  `downloaded`.
+- `saveFile`: `const f = new File([blob], name, { type: blob.type })`. No
+  `navigator.share`, or `canShare` missing or throwing → `unavailable`;
+  `canShare` false → `{ failed: 'cannot-share-file-type' }`. Otherwise
+  `navigator.share({ files: [f] })`: resolved → `shared`; `AbortError` →
+  `cancelled`; other error → `{ failed: <error name> }` (a name or our own
+  code only, never a message).
 - `navigator.share` must run inside a user gesture; iOS rejects it when async
   work (reading the database) came first. Hence two taps: Export prepares,
   Save shares (§4.1).
@@ -772,16 +773,15 @@ export async function readPickedFile(file: File, maxBytes: number):
   them. The ready state says: "In the share sheet choose **Save to Files**,
   then **On My iPhone**. Don't choose iCloud Drive, Mail or Messages: they
   copy the file off this phone." [P-09; `solids.md` §10.1.]
-- Download fallback (desktop browsers, tests, or a share failure): the text
-  says plainly "This download may save to iCloud Drive. Check where your
-  browser saves downloads, and keep the file on this phone." (Safari's
-  default download folder is iCloud Drive.)
+- No download fallback (decision 248, ADR 0040): a browser download cannot
+  confirm an on-device destination. When sharing is unavailable, refused or
+  fails, the panel says so and no file leaves the app.
 - Picking: `<input type="file" accept=".json,application/json">` (iOS shows
   the Files picker; On My iPhone is one of its locations). `readPickedFile`
   checks `size` first and reads with `file.text()`. No `fetch` of a blob URL
   (P-09.S1, and the CSP's `connect-src 'none'` would block it anyway).
-- CSP (ADR 0018) is unchanged: a blob download and the share sheet are not
-  connections; `form-action 'none'` is fine because the file input is never
+- CSP (ADR 0018) is unchanged: the share sheet is not a
+  connection; `form-action 'none'` is fine because the file input is never
   submitted.
 
 ---
@@ -821,8 +821,10 @@ disabled) → `ready` (name, size, counts, unreadable warning, hint; for CSV
 also "Deleted entries are only in the JSON backup."; Save / Cancel) →
 `saving` (share sheet open) → `saved` ("Saved. Keep it under On My iPhone.
 Check the file with Import a backup.") or back to `ready` ("Not saved.") /
-`failed` ("Couldn't make the file. Nothing was saved." or "Couldn't open the
-share sheet." + [Download] with the iCloud Drive warning). The wireframe's
+`failed` ("Couldn't make the file. Nothing was saved."). When the file cannot
+be shared the panel stays in `ready` with "Local file sharing is unavailable on
+this device. Nothing was saved." or "Couldn't open the share sheet (<code>)."
+There is no Download button (decision 248). The wireframe's
 "sync status" line is Phase 2.
 
 Keeping the panel in view (#111, also on the import screen): the panel is at the
@@ -1006,7 +1008,7 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
   are displayed, in `<bdi>` (P-09.S12 rule, extended as P-09.S21).
 - **CSV injection.** Every cell neutralised and quoted (§3.3; decision 79).
 - **No network.** Export and import use `Blob`, `File`, `File.text()`,
-  `navigator.share`, `navigator.storage.estimate` and a blob download link
+  `navigator.share` and `navigator.storage.estimate`
   only. No `fetch`, no `XMLHttpRequest`, no URL to any host; `src/io/` is
   pure and has no DOM. The CSP (`connect-src 'none'`) is the runtime
   backstop.
@@ -1015,9 +1017,8 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
   warning block and a second confirmation, with "Export this phone first"
   offered. Imported records carry `rev = null`, so `restore()` still works on
   them. A running timer is never changed by an import.
-- **Where files go.** The app cannot control the share sheet's targets or
-  Safari's download folder; the screen steers to On My iPhone and warns that
-  a download may go to iCloud Drive (§7). Exports are personal data and are
+- **Where files go.** The app cannot control the share sheet's targets; the
+  screen steers to On My iPhone. It starts no download (decision 248, §7). Exports are personal data and are
   never committed (§14: narrowed `.gitignore` exception and a fixture check);
   test fixtures are synthetic only (ADR 0001).
 - **What the file holds.** All entries, place names, the home zone,
@@ -1165,7 +1166,7 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.12 | Unreadable stored records (written raw: `details: null`, `kind: 'x'`, a comment with a bidi override, a `BigInt` field, a `Date` field, an invalid `Date`, a cyclic object, an array of 5,000 items) go to `unreadable` with their table, as `toJsonSafe` copies (`"[unsupported]"`, epoch ms, `null`, `"[cycle]"`, `"[truncated]"`), never into `entries`; readable records are unaffected; the export does not throw; `counts.unreadable` is right; with no bad records `unreadable` is absent |
 | D-09.13 | Self-check: the text from a normal export passes `checkImportText` with equal counts; with `JSON.stringify` stubbed to corrupt the output, the export ends in `failed` and no file is offered |
 | D-09.14 | `exportFileName` gives `baby-tracker-2026-12-10-0930.json` for 2026-12-10T14:30Z with home zone New York (and `.csv`); the name matches `^baby-tracker-\d{4}-\d{2}-\d{2}-\d{4}\.(json|csv)$` and nothing else; it uses the home zone, not the host zone |
-| D-09.15 | `lastExportAt` is set only after a JSON save that returned `shared` or `downloaded`; not after `cancelled`, `failed` or a CSV save; it is in `deviceMeta` and not in the export |
+| D-09.15 | `lastExportAt` is set only after a JSON save that returned `shared`; not after `cancelled`, `unavailable`, `failed` or a CSV save; it is in `deviceMeta` and not in the export |
 | D-09.35 | Time bounds [D-10]: `validateEntry` in user and import mode reports `too-late` for `start = 8.7e15`, for a start in the year 2200, and for an `end`, a segment time, `createdAt` and `updatedAt` after `LATEST_TIME_MS`; `validatePlace` and `validateSharedSetting` do the same for their times; 2099-12-31T23:59:59.999Z is accepted. A stored entry with `start = 8.7e15` (written raw) goes to `unreadable` on export, and `buildCsv` on the same snapshot does not throw and leaves it out (counted); a stored entry with `start` 2 days after `now` is also unreadable on export (§2.2 rule 2) |
 
 ### CSV (V)
@@ -1214,14 +1215,14 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 
 | ID | Behaviour |
 | --- | --- |
-| D-09.30 | Export JSON from Settings: Export → ready line with the file name pattern, size and counts → Save: with `navigator.share`/`canShare` stubbed by an init script that captures the `File`, the file has the right name and type `application/json`, its text passes `checkImportText`, and "Last exported" shows the time, with the "Check the file with Import a backup." hint; with `share` rejecting `AbortError` → "Not saved." and no change; with no `share` → a `download` event with the same file and the text "may save to iCloud Drive" |
-| D-09.31 | Export CSV: the captured or downloaded file starts with the BOM and the §3.2 header; a comment `=1+1` appears as `'=1+1`; a deleted entry is not in it; the ready state says deleted entries are only in the JSON backup |
+| D-09.30 | Export JSON from Settings: Export → ready line with the file name pattern, size and counts → Save: with `navigator.share`/`canShare` stubbed by an init script that captures the `File`, the file has the right name and type `application/json`, its text passes `checkImportText`, and "Last exported" shows the time, with the "Check the file with Import a backup." hint; with `share` rejecting `AbortError` → "Not saved." and no change; with no `share` → "Local file sharing is unavailable on this device. Nothing was saved." and no `download` event (decision 248) |
+| D-09.31 | Export CSV: the captured file starts with the BOM and the §3.2 header; a comment `=1+1` appears as `'=1+1`; a deleted entry is not in it; the ready state says deleted entries are only in the JSON backup |
 | D-09.32 | Round trip through the UI (vv-plan D-09): log entries of each kind (one deleted, one running sleep, a renamed Home, home zone Chicago), export JSON, open a fresh context (empty storage), Import a backup → `setInputFiles` → summary shows the counts and the setting changes → Import → raw IndexedDB `entries`, `places`, `sharedSettings` equal the originals apart from `dirty`/`localSeq`; the timeline shows the entries |
 | D-09.33 | Dry run in the UI: choose a file, see the summary, Cancel → raw IndexedDB unchanged; choosing the same file after importing it shows "Everything in this file is already on this phone." and no Import button (backup gate evidence) |
 | D-09.34 | Refusals in the UI: a newer file, a damaged file (bad record), a non-export JSON, a file over 25 MB, a file with a time too far ahead and a running-timer conflict each show their reason text and "Nothing was changed"; raw IndexedDB unchanged; touch targets ≥ 60 px on both screens; dark mode tokens apply (N-01, N-02) |
 | D-09.37 | Deletions and safeguards: a file that deletes 1 feed and 1 sleep shows the deletion block ("Feeds 1 · Sleep 1", "This can't be undone.") and the button "Import N new, delete 2"; tapping it shows the second step; Back returns to the summary with nothing written; "Delete and import" writes; "Export this phone first" is shown when the plan has any update or deletion and hidden when it only adds, and tapping it opens the export panel without writing data; a file that only adds shows no deletion block and no second step; a seed change shows "Home time zone → America/Chicago" and "Home is renamed → Casa"; a valid file renaming Home to `<img src=x onerror=alert(1)>` shows that literal text inside a `<bdi>`, with no `img` element |
 | P-09.S21 | File text never reaches the page: a file whose invalid records hold `<img src=x onerror=alert(1)>` and the sentinel `ZZSENTINEL` in a comment, a name, an unknown record key, an unknown setting key, a duplicate setting key, `kind`, `appVersion` and a 200,000-deep value; a second file that is invalid JSON containing the sentinel; both picked with the sentinel and the `img` text in the **file name**: the problem list and summary are app text and numbers only, each variable part in a `<bdi>`; every `RecordProblem.field` is from the fixed list and contains neither the sentinel nor `<`; no `img` element, no dialog, no `securitypolicyviolation`; no `console` message, page error or `Error` message contains the sentinel |
-| P-09.S22 | No network: during an export (share and download paths) and an import, every request is same-origin and none is made by the page; no `securitypolicyviolation`. (I) `src/io/` and `src/ui/files.ts` contain no `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, URL literal or `console.`; `src/io/` imports no Dexie and no DOM |
+| P-09.S22 | No network: during an export (the share path) and an import, every request is same-origin and none is made by the page; no `securitypolicyviolation`. (I) `src/io/` and `src/ui/files.ts` contain no `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, URL literal or `console.`; `src/io/` imports no Dexie and no DOM |
 | P-09.S23 | (V, CI) Fixture guard: `.gitignore` has no `!tests/fixtures/**` line, only named exceptions for synthetic fixtures (§14); every committed `*.json` under `tests/fixtures/exports/` uses only synthetic ids (each UUID in it is either one repeated hex character apart from the version and variant digits, e.g. `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, or the counter form `^[0-9]{8}-0000-4000-8000-[0-9]{12}$`); no file under `tests/` is named like an export (`baby-tracker-*.json`, `*.csv`) unless listed as an exception |
 
 ### Manual on the iPhone (M)
