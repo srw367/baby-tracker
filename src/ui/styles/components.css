@@ -345,6 +345,23 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .save-wait h2 { margin: 0 0 8px; font-size: 1.3rem; }
 .save-wait p { margin: 0; }
 
+/* #112: nothing more can be saved (data-model-and-storage.md 7.4.3). --view-top follows the visible part of the screen
+   (an open keyboard moves it); the page makes room for the notice's height, --stopped-h. */
+.stopped-notice {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--view-top, 0px));
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  z-index: 30;
+  padding: 8px 16px;
+  border-bottom: 2px solid var(--danger);
+  background: var(--surface);
+}
+.stopped-notice p { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.3; }
+.stopped-notice .btn { width: 100%; }
+html.stopped { scroll-padding-top: calc(env(safe-area-inset-top) + var(--stopped-h, 0px)); }
+html.stopped #app { padding-top: calc(env(safe-area-inset-top) + var(--stopped-h, 0px)); }
+
 /* #57: the sides of a stopped breast feed */
 .side-row { padding: 8px 0; border-top: 1px solid var(--border); }
 .side-line, .side-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

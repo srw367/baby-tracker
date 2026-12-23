@@ -72,6 +72,9 @@ export const home: Screen = (root, ctx) => {
   const napsRow = h('p', { class: 'naps-row' }, napsLabel, napsTime);
   const nightCard = h('section', { class: 'stats-card night-card', 'aria-label': 'Last night' }, nightTitle, nightBody, nightEmpty, napsRow);
   let barKey = '';
+  // Unseen until the data is read: a screen that can't read must not say there is none (design 7.4.3). Invisible, not
+  // hidden, so that it keeps its room and nothing below moves under a finger (#141).
+  nightEmpty.style.visibility = 'hidden';
 
   const feedsTitle = h('h2', { class: 'card-title' });
   const feedCells = {
@@ -141,6 +144,7 @@ export const home: Screen = (root, ctx) => {
     if (nightCard.getAttribute('aria-label') !== nightName) nightCard.setAttribute('aria-label', nightName);
     nightBody.hidden = n === null;
     nightEmpty.hidden = n !== null;
+    nightEmpty.style.visibility = '';
     if (n) {
       setText(nightMain, `${shortDurationText(n.asleepMs)} asleep`);
       setText(nightWoke, `woke ${n.wakeCount}×`);

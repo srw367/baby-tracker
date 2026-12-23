@@ -35,21 +35,27 @@ export function classifyBootError(e: unknown): BootErrorKind {
   }
 }
 
+/** On every screen and notice that can appear over a database on the phone (design data-model-and-storage.md 7.4.3). */
+export const KEEP_LINE = "Your entries are stored inside this app, so don't delete it or clear website data.";
+
 export const BOOT_ERROR_TEXT: Record<BootErrorKind, { title: string; help: string }> = {
   'no-indexeddb': { title: 'Storage is not available', help: 'Open the app from its home-screen icon, not from a private tab.' },
   'no-crypto-uuid': { title: 'This iPhone is too old', help: 'Update iOS to 15.4 or newer.' },
-  'db-too-new': { title: 'This copy of the app is older than your data', help: 'Reload to update. Your entries are safe.' },
+  'db-too-new': {
+    title: 'This copy of the app is older than your data',
+    help: `Reload to update. Your entries are safe. Nothing already saved is lost. To get the newer app, connect to the internet and tap Try again. If this screen comes back, wait a minute and tap Try again once more. ${KEEP_LINE}`,
+  },
   'db-timeout': {
     title: 'The app is taking too long to open',
-    help: 'It may also be open in a browser tab. If so, open that tab, let any saving finish, close it, then tap Try again. If not, close the app fully and open it again. Entries already saved are safe.',
+    help: 'It may also be open in a browser tab. If so, open that tab, let any saving finish, close it, then tap Try again. If not, close the app fully and open it again. ' + KEEP_LINE,
   },
   'db-blocked': {
     title: 'The app is open in another tab',
-    help: 'Open the app in that tab or window and let any saving finish. Then close it, come back and tap Try again. Entries already saved are safe.',
+    help: 'Open the app in that tab or window and let any saving finish. Then close it, come back and tap Try again. ' + KEEP_LINE,
   },
-  'db-upgrade-failed': { title: 'The app could not update your data', help: 'Try again. If it keeps happening, close the app fully and reopen it. Your entries are safe.' },
-  quota: { title: 'The phone is out of storage', help: 'Free some space on the phone, then try again. Your entries are safe.' },
-  unknown: { title: 'Something went wrong', help: 'Try again. If it keeps happening, close the app fully and reopen it. Your entries are safe.' },
+  'db-upgrade-failed': { title: 'The app could not update your data', help: `Try again. If it keeps happening, close the app fully and reopen it. Your entries are safe. ${KEEP_LINE}` },
+  quota: { title: 'The phone is out of storage', help: `Free some space on the phone, then try again. Your entries are safe. ${KEEP_LINE}` },
+  unknown: { title: 'Something went wrong', help: `Try again. If it keeps happening, close the app fully and reopen it. ${KEEP_LINE}` },
 };
 
 /** Rejects with BootTimeoutError if `p` has not settled after `ms`; `step` is read then. */

@@ -34,6 +34,7 @@ import {
 } from '../view/catch-up-vm';
 import type { CatchUpCtx, CatchUpRow, Half, RowIssue, RowKind, RowWarning, Toggle } from '../view/catch-up-vm';
 import { MILK_LABEL } from './log-bottle';
+import { LOAD_FAILED } from './log-diaper';
 import { localDay, previousDay } from '../view/time-vm';
 
 const EMPTY_HINT = 'Add what you missed with the buttons below.';
@@ -525,7 +526,7 @@ export const catchUp: Screen = (root, ctx) => {
     cleanup = () => frame.release();
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
-    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, FAILED));
+    if (!disposed) root.append(h('p', { class: 'field-error', role: 'alert' }, LOAD_FAILED));
   });
   return () => {
     disposed = true;
