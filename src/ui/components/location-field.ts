@@ -15,8 +15,14 @@ export interface LocationField {
   /** Shows `next` without calling onChange (a failed write: the field shows what is stored). */
   setState(next: LocationFieldState): void;
   showError(message: string): void;
+  /** True while "+ New" holds a name that "Use" has not taken (#129). */
+  pending(): boolean;
+  /** When a name is pending: says so under the field, focuses its box and returns true (the form must not save). */
+  blockOnPending(): boolean;
   dispose(): void;
 }
+
+export const PENDING_PLACE_TEXT = 'Tap Use to add this place, or clear the name.';
 
 export function createLocationField(
   ctx: Pick<AppContext, 'live' | 'settings'>,
@@ -39,6 +45,9 @@ export function createLocationField(
       autocomplete: 'off',
       enterkeyhint: 'done',
     });
+    input.addEventListener('input', () => {
+      if (input.value.trim() === '') clearPending();
+    });
     const use = h('button', { type: 'button', class: 'btn' }, 'Use');
     use.addEventListener('click', useTyped);
     input.addEventListener('keydown', (ev) => {
@@ -57,6 +66,18 @@ export function createLocationField(
   defaultRow.append(box, boxText);
   const error = h('p', { class: 'field-error', role: 'alert' });
   error.hidden = true;
+
+  const showError = (message: string, blocking = false): void => {
+    error.textContent = message;
+    error.hidden = message === '';
+    error.toggleAttribute('data-blocking', blocking);
+    if (blocking) addInput?.setAttribute('aria-invalid', 'true');
+    else addInput?.removeAttribute('aria-invalid');
+  };
+  const clearPending = (): void => {
+    if (error.hasAttribute('data-blocking')) showError('');
+  };
+  const pending = (): boolean => adding && (addInput?.value.trim() ?? '') !== '';
 
   const defaultRef = o.defaultLocation;
   const sameAsDefault = (): boolean => {
@@ -106,6 +127,7 @@ export function createLocationField(
     chips.append(plus);
     if (adding && !addInput) openAddRow();
     if (!adding) {
+      clearPending();
       addInput = undefined;
       addRow.replaceChildren();
     }
@@ -155,9 +177,13 @@ export function createLocationField(
       state = next;
       paint();
     },
-    showError(message) {
-      error.textContent = message;
-      error.hidden = message === '';
+    showError: (message) => showError(message),
+    pending,
+    blockOnPending() {
+      if (!pending()) return false;
+      showError(PENDING_PLACE_TEXT, true);
+      addInput?.focus({ preventScroll: true }); // the line by Save does the scrolling
+      return true;
     },
     dispose: stop,
   };

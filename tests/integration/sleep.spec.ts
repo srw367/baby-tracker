@@ -312,7 +312,7 @@ test('F-04.16 an end before the start is refused with "The end is before the sta
   await setNow(context, T + 3 * MIN);
   await group(page, 'Ended').getByRole('button', { name: /^[-−]15 min/ }).click(); // 12 min before the start
   await stopBtn(page).click();
-  await expect(page.getByText('The end is before the start.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'The end is before the start.' })).toBeVisible();
   expect((await sleeps(page))[0]!.running).toBe(1);
 });
 

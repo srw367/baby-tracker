@@ -6,6 +6,7 @@ import { ConflictError, ValidationError } from '../../repo/errors';
 import type { AppContext } from '../context';
 import { formatElapsed, h } from '../dom';
 import { offerUndo } from '../undo';
+import { holdPress } from './hold-press';
 import { formatRoute } from '../router';
 import { askRatingAtStop, toRating } from '../view/sleep-vm';
 import { buildTimerCard, sideText } from '../view/timer-vm';
@@ -33,10 +34,25 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
   const buttons: HTMLButtonElement[] = [];
   const actions = h('div', { class: 'row-actions' });
 
+  // A refusal is said here, by the buttons that were tapped (#128).
+  const failed = h('p', { class: 'field-error timer-error', role: 'alert' });
+  failed.hidden = true;
+  const fail = (message: string) => {
+    if (!failed.isConnected) {
+      ctx.toast.show({ parts: [message] });
+      return;
+    }
+    failed.textContent = message;
+    failed.hidden = false;
+    actions.scrollIntoView({ block: 'nearest' });
+    failed.scrollIntoView({ block: 'nearest' });
+  };
+
   let busy = false;
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     busy = true;
+    failed.hidden = true;
     for (const b of buttons) b.disabled = true;
     try {
       await fn();
@@ -56,7 +72,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
           const now = d !== null && d.method === 'breast' ? d.segments[d.segments.length - 1]?.side : undefined;
           offerUndo(ctx, r, { parts: [now ? `Switched to ${sideText(now)}` : 'Switched sides'] });
         } catch (err) {
-          if (!(err instanceof ConflictError)) ctx.toast.show({ parts: ["Couldn't switch sides. Try again."] });
+          if (!(err instanceof ConflictError)) fail("Couldn't switch sides. Try again.");
         }
       }),
     );
@@ -80,7 +96,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
         if (entry.kind === 'sleep' && askRatingAtStop({ type: entry.details.type, rating: toRating(entry.details.rating) })) ctx.askRating(entry.id, stopped.undo);
       } catch (err) {
         if (err instanceof ValidationError) ctx.nav.go(route);
-        else if (!(err instanceof ConflictError)) ctx.toast.show({ parts: ["Couldn't stop. Try again."] });
+        else if (!(err instanceof ConflictError)) fail("Couldn't stop. Try again.");
       }
     }),
   );
@@ -94,8 +110,10 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
     h('a', { class: 'card timer', href: formatRoute(route) }, title, elapsed),
     sides,
     over,
+    failed,
     actions,
   );
+  holdPress(el);
 
   const paint = (vm: TimerCardVm) => {
     title.textContent = vm.title;

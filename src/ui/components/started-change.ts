@@ -88,9 +88,16 @@ export function createStartedChange(
       onChange: (c) => {
         const at = resolveTime(c) ?? ctx.now();
         const f = field;
+        // Under the picker, which can end below the nav: bring it into view (#128).
+        const refuse = (message: string) => {
+          f?.showError(message);
+          const line = f?.el.querySelector('.field-error');
+          line?.classList.add('timer-error');
+          line?.scrollIntoView({ block: 'nearest' });
+        };
         const issues = [...checkTime('start', at, ctx.now()), ...(o.check?.(at) ?? [])];
         if (issues.length > 0) {
-          f?.showError(issueText(issues[0]!));
+          refuse(issueText(issues[0]!));
           return;
         }
         f?.showError('');
@@ -103,7 +110,7 @@ export function createStartedChange(
             lastWritten = entry.start; // the stored value, never the requested time
             if (!gone()) paint();
           },
-          { onValidation: (e) => f?.showError(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })) },
+          { onValidation: (e) => refuse(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })) },
         );
       },
     });

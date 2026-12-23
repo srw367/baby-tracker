@@ -82,6 +82,11 @@ export const logSleep: Screen = (root, ctx) => {
         else bar.hidden = true;
       });
       replace.addEventListener('click', () => {
+        frame.showError('');
+        if (fields.blockOnInvalid()) {
+          frame.repeatFieldError();
+          return;
+        }
         replace.disabled = true;
         void (async () => {
           try {

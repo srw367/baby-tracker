@@ -2820,3 +2820,27 @@ Each test runs at 390x664, 375x667 and 320x568 with the optional section open.
 | N-01 | 1 | `tests/integration/form-errors.spec.ts` | {form} N-01: an unreadable time is said by the button, with the box focused | passing (local WebKit) |
 | F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 a running timer card does not take the place of the form own reason | passing (local WebKit) |
 | F-21, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-21 N-01 the same refusal written again is a new change, so it is announced again | passing (local WebKit) |
+
+## #128 Running-timer screens, #129 typed place
+
+The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch and check the stored values.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: a corrected Ended time, then a {mouse, touch} press at the {top, centre, bottom} of Stop, stops once | passing (local WebKit) |
+| F-04, F-17 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-17 sleep: a corrected time to put down, then a {mouse, touch} press at the {top, centre, bottom} of Stop, saves it and stops | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: a {mouse, touch} press on Switch straight from a corrected Ended time switches once | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {sleep, breast feed}: a failed Stop says Couldn't save by Stop, and the timer runs on | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {sleep, breast feed}: an unreadable, early or future Ended time is said by Stop, and nothing changes | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {sleep, breast feed} over 24 h: Stop says why, not the standing warning | passing (local WebKit) |
+| F-07, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-07 N-01 {sleep, breast feed}: a failed Delete is said by Delete | passing (local WebKit) |
+| F-02, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-02 N-01 sleep: a failed type tap says Couldn't save by the types | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-01 N-01 breast feed: a failed Switch says Couldn't save by Switch | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {Home, Sleep screen, Feed screen} card: a failed Stop is said by the card's Stop, and the timer runs on | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-01 N-01 breast feed card: a failed Switch is said by the card's buttons | passing (local WebKit) |
+| F-04, F-16 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-16 {sleep, breast feed}: a place typed without Use never blocks Stop, is not created, and the message says so | passing (local WebKit) |
+| F-16, F-19 | 1 | `tests/integration/place-pending.spec.ts` | F-16 F-19 {every form}: Save with a typed place and no Use is refused by the button, then Use saves | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-16 a name of {0, 3} spaces counts as empty: Save stores Home | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-16 clearing the name clears the refusal, and Save then works | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-16 the refusal is said even while an older field message is still on screen | passing (local WebKit) |
+| N-01 | 1 | `tests/integration/place-pending.spec.ts` | N-01 {edit, past sleep}: after a failed write, an unreadable time replaces the old Couldn't save line | passing (local WebKit) |

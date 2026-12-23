@@ -226,6 +226,13 @@ asserts `not-trimmed`).
   name matches a saved place (`placeKey`, tie-break as in §3.3), that place's
   chip is selected instead and no "(new)" chip appears. The place is created only when the entry
   is saved (§3.7), so a cancelled form leaves no place behind.
+- **A name typed without "Use" (#129).** Every Save (and timer start) is
+  refused by the button: "Tap Use to add this place, or clear the name."
+  Nothing is stored and the text stays. Blank or spaces count as empty. A
+  place is never created without "Use". On a running timer the typed name
+  never blocks Stop: the timer stops with its stored place and the stop message
+  adds "New place not added (Use was not tapped)." The Settings "Add place" box
+  has its own Add button and is not part of this rule.
 - In edit mode, an entry whose stored location is not in the list (removed
   place, renamed place, or `placeId: null`) shows its snapshot name as the
   selected chip; it is saved back unchanged unless the parent picks another.
@@ -489,8 +496,16 @@ editor must check that the wording still fits when it reuses the key.
   or collapse between press and click and move the button. One function does this: `repeatFieldError()` in
   `components/form-frame.ts`; each save handler calls it when it did not save.
   The medicine and temperature forms word their own line
-  (medicine-and-temperature §4) and repeat only an unreadable time. Running-timer screens have no Save and do not
-  use it.
+  (medicine-and-temperature §4) and repeat only an unreadable time.
+- **Running timers (#128).** The same press handling is one helper,
+  `holdPress` (`components/hold-press.ts`). The running screens use
+  `frame.errorByTap()`: every press in the form is held, and the line goes
+  directly above the control last tapped (Stop, Switch, the types, the rating,
+  Delete) or the field last left. After a refused Stop the line repeats the
+  field message (not the standing "over 24 h" warning, nor the Started line's
+  own). A refused Stop never stops or changes the timer (F-04). A timer card on
+  Home, Feed or Sleep holds its presses too and says "Couldn't stop" or
+  "Couldn't switch sides" above its buttons, not in a toast.
 - Messages are app text, never user text, so no escaping question arises.
 - **Rule: error messages and logs carry only the field, the code and record
   ids, never user text** (no place name, comment, parent name or amount).

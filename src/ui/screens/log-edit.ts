@@ -333,13 +333,13 @@ export const logEdit: Screen = (root, ctx, route) => {
     let busy = false;
     saveBtn.addEventListener('click', () => {
       if (busy) return;
+      frame.showError('');
       if (fields.blockOnInvalid() || part.blocked?.()) {
         frame.repeatFieldError();
         return;
       }
       busy = true;
       saveBtn.disabled = true;
-      frame.showError('');
       let saved = false;
       void (async () => {
         try {
