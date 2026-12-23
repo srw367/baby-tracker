@@ -173,7 +173,7 @@ export const logSleepPast: Screen = (root, ctx) => {
           }
           offerUndo(ctx, { entry, undo }, {
             parts: [`Sleep logged · ${formatClock(entry.start, ctx.zone())}${note}`],
-            action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id: entry.id }) },
+            action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id: entry.id }), opensScreen: true },
           });
           ctx.nav.finish({ name: 'home' });
         } catch (e) {

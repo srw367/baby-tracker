@@ -34,7 +34,12 @@ function overlap(from: Box, to: Box): Point {
   expect(x1 - x0 > 2 && y1 - y0 > 2, `${JSON.stringify(from)} and ${JSON.stringify(to)} must meet`).toBe(true);
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }
-/** Scrolls so that `from` lies where `to` lay, as far as the page goes. */
+/** The part of a box that a finger can reach: the fixed nav covers the rest. */
+async function aboveNav(page: Page, b: Box): Promise<Box> {
+  const nav = await boxOf(page.locator('.nav'), 'nav');
+  return { ...b, height: Math.min(b.height, nav.y - b.y) };
+}
+/** Scrolls so that `from` lies where `to` lay, as far as the page goes: fonts differ, so buttons need not meet unscrolled. */
 async function under(page: Page, from: Locator, to: Box): Promise<Box> {
   await from.evaluate((e, y) => window.scrollBy(0, e.getBoundingClientRect().y + e.getBoundingClientRect().height / 2 - y), centre(to).y);
   return boxOf(from, 'first button');
@@ -43,14 +48,21 @@ async function under(page: Page, from: Locator, to: Box): Promise<Box> {
 async function boot(page: Page, context: BrowserContext, baseURL: string | undefined, env: Pick<Env, 'viewport' | 'wide'>, hash = '') {
   await page.setViewportSize(env.viewport);
   if (env.wide) {
+    // A constructed sheet: the app's CSP (style-src 'self') refuses an added <style> and stays as it is. The letter
+    // spacing makes text wide where Verdana is not installed (Linux CI).
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
-      const s = document.createElement('style');
-      s.textContent = '* { font-family: Verdana, sans-serif !important }';
-      document.head.append(s);
+      const s = new CSSStyleSheet();
+      s.replaceSync('* { font-family: Verdana, "DejaVu Sans", sans-serif !important; letter-spacing: 0.05em !important }');
+      document.adoptedStyleSheets = [s];
     }));
   }
   await context.clock.install({ time: new Date(T) });
   await open(page, baseURL, hash);
+  if (env.wide) {
+    const used = await page.evaluate(() => [getComputedStyle(document.body).fontFamily, parseFloat(getComputedStyle(document.body).letterSpacing)] as const);
+    expect(used[0]).toContain('Verdana');
+    expect(used[1], 'the wide font is in use').toBeGreaterThan(0.5);
+  }
 }
 const pause = (page: Page) => page.clock.pauseAt(T + MIN);
 const run = (page: Page, ms: number) => page.clock.runFor(ms);
@@ -88,11 +100,12 @@ test.describe('the findings', () => {
       const target = await boxOf(btn(page, 'Switch to Right'), 'Switch');
       await deleteRaw(page, ID_FEED);
       await goTo(page, '#/log/feed');
-      const p = overlap(await boxOf(btn(page, side), side), target);
+      const p = overlap(await under(page, btn(page, side), target), target);
       await pause(page);
       const other = side === 'Left' ? 'Right' : 'Left';
       await burst(page, env.how, p, gaps, () => expect(btn(page, `Switch to ${other}`)).toBeVisible());
       await settle(page);
+      expect(on(p, await boxOf(btn(page, `Switch to ${other}`), 'Switch'))).toBe(true);
       const [feed] = await ofKind(page, 'feed');
       expect(segsOf(feed!).map((s) => s.side)).toEqual([side.toLowerCase()]);
       expect(feed).toMatchObject({ running: 1, localSeq: 1 });
@@ -116,13 +129,14 @@ test.describe('the findings', () => {
       }
       await deleteRaw(page, ID_SLEEP);
       await goTo(page, '#/log/sleep');
-      const spot = overlap(await boxOf(btn(page, type), type), target);
+      const spot = overlap(await under(page, btn(page, type), target), target);
       const p = { x: column ?? spot.x, y: spot.y };
       await pause(page);
       const shown = () => (type === 'Nap' ? openRow : skipBtn(page));
       await burst(page, env.how, p, type === 'Nap' ? [...gaps, 100] : gaps, () => expect(shown()).toBeVisible());
       await settle(page);
       await expect(shown()).toBeVisible(); // not opened, not skipped
+      expect(on(p, await boxOf(shown(), type))).toBe(true);
       const [sleep] = await ofKind(page, 'sleep');
       expect(sleepDetails(sleep!).rating).toBeNull();
       expect(sleep).toMatchObject({ running: 1, localSeq: 1 });
@@ -338,9 +352,10 @@ test.describe('the sweep', () => {
   const CHOOSERS = [
     { env: ENVS[0]!, quick: 'Sleep', target: 'Night', hash: '#/log/sleep', req: 'F-02', adds: 'sleep' },
     { env: ENVS[5]!, quick: 'Feed', target: 'Left', hash: '#/log/feed', req: 'F-01', adds: 'feed' },
-    { env: ENVS[11]!, quick: 'Diaper', target: 'Both', hash: '#/log/diaper', req: 'F-03', adds: 'diaper' },
+    { env: ENVS[7]!, quick: 'Diaper', target: 'Both', hash: '#/log/diaper', req: 'F-03', adds: 'diaper' },
     { env: ENVS[2]!, quick: 'Feed', target: /^Repeat last bottle/, hash: '#/log/feed', req: 'F-01', adds: 'bottle' },
   ] as const;
+  // Diaper is not run at 320x568: there Both opens wholly or almost wholly under the nav, so no tap can reach both.
   for (const c of CHOOSERS) {
     test(`${c.req} ${named(c.env)}: quick taps on Home's ${c.quick} do not save through ${String(c.target)} on the screen that opens`, async ({ page, context, baseURL }) => {
       await boot(page, context, baseURL, c.env);
@@ -351,7 +366,7 @@ test.describe('the sweep', () => {
       const quick = main(page).locator(`[data-log-kind="${c.quick.toLowerCase()}"]`);
       await expect(quick).toBeVisible();
       await pause(page);
-      const p = overlap(await under(page, quick, target), target);
+      const p = overlap(await under(page, quick, target), await aboveNav(page, target));
       await burst(page, c.env.how, p, RHYTHMS[2]!, () => expect(btn(page, c.target)).toBeVisible());
       await nothingNew(page, c.adds === 'bottle' ? 1 : 0);
       await run(page, 400);
@@ -373,7 +388,7 @@ test.describe('the sweep', () => {
       await expect(save).toBeVisible();
       await pause(page);
       await run(page, 9000); // the measuring toast is gone
-      const p = overlap(await boxOf(save, c.button), target);
+      const p = overlap(await under(page, save, target), target);
       await burst(page, c.env.how, p, RHYTHMS[1]!, () => expect(undoBtn(page)).toBeVisible());
       await nothingNew(page, before + 1);
       await run(page, 400);
@@ -396,6 +411,43 @@ test.describe('the sweep', () => {
     await settle(page);
     expect(await entryOf(page, ID_FEED)).toMatchObject({ running: 1 });
     expect(await sides(page, ID_FEED)).toEqual(['left']);
+  });
+
+  // The banner's Clear writes a setting, and so does the Undo it brings up: that Undo is not one that only opens a screen.
+  test("F-19 a burst does not reach the Undo of Clear that came up during it", async ({ page, context, baseURL }) => {
+    await boot(page, context, baseURL, { viewport: LARGE, wide: false });
+    await addPlaces(page, baseURL, '#/settings', 'Gran');
+    await main(page).locator('.place').filter({ hasText: 'Gran' }).getByRole('button', { name: 'Use as default' }).click();
+    await goTo(page, '#/');
+    const clearPlace = page.getByRole('button', { name: 'Clear', exact: true });
+    const undo = toast(page).getByRole('button', { name: 'Undo' });
+    const stored = async () => (await getAll<{ key: string; value: { name: string } | null }>(page, 'sharedSettings')).find((x) => x.key === 'tempLocation')?.value?.name ?? null;
+    await pause(page);
+    await run(page, 9000); // any earlier toast is gone
+    await clearPlace.click();
+    await until(page, async () => (await undo.count()) === 1);
+    const p = await at(undo);
+    await run(page, 500);
+    await undo.click();
+    await until(page, async () => (await clearPlace.count()) === 1);
+    await run(page, 9000);
+    await page.evaluate(() => { // blank page under the spot, whatever the font
+      document.querySelector('main')!.style.paddingBottom = '600px';
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button, a, label, input') ?? null, p), 'nothing to tap there yet').toBeNull();
+    await tap(page, 'touch', p); // the burst begins with no toast
+    await run(page, 100);
+    await clearPlace.evaluate((b: HTMLElement) => b.click());
+    await until(page, async () => (await undo.count()) === 1);
+    await run(page, 100);
+    expect(on(p, await boxOf(undo, 'Undo'))).toBe(true);
+    await tap(page, 'touch', p);
+    await settle(page);
+    expect(await stored()).toBeNull();
+    await run(page, 400);
+    await tap(page, 'touch', p);
+    await expect.poll(stored).toBe('Gran');
   });
 
   test('F-07 quick taps on a running timer\'s Delete do not reach its confirmation', async ({ page, context, baseURL }) => {
@@ -481,10 +533,15 @@ test.describe('normal use', () => {
       await pause(page);
       await quick.evaluate((e) => e.scrollIntoView({ block: 'end' }));
       await page.evaluate(() => window.scrollBy(0, document.querySelector('.nav')!.getBoundingClientRect().height + 8));
-      await tap(page, env.how, await at(quick));
+      const first = await at(quick);
+      await tap(page, env.how, first);
       await expect(btn(page, type)).toBeVisible();
-      await run(page, 250);
-      await tap(page, env.how, await at(btn(page, type)));
+      // Where the button lies under the first tap (some fonts at 320x568), 250 ms cannot be told from a double tap and
+      // is ignored by design (ADR 0050): there the parent's second tap comes after the burst.
+      const second = await at(btn(page, type));
+      const sameSpot = Math.abs(second.x - first.x) <= 24 && Math.abs(second.y - first.y) <= 24;
+      await run(page, sameSpot ? 400 : 250);
+      await tap(page, env.how, second);
       await expect.poll(async () => (await ofKind(page, 'diaper')).length).toBe(1);
     });
   });

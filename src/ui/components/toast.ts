@@ -37,7 +37,8 @@ export function createToast(): { el: HTMLElement; show(t: ToastInput): void } {
       el.append(h('span', {}, ...t.parts.map((p) => (typeof p === 'string' ? p : h('bdi', {}, p.user)))));
       if (t.action) {
         const run = t.action.run;
-        const b = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, t.action.label); // opens a screen
+        const b = h('button', { type: 'button', class: 'btn' }, t.action.label);
+        if (t.action.opensScreen) b.setAttribute('data-nav', '');
         b.addEventListener('click', () => {
           hide();
           run();

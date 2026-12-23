@@ -770,6 +770,8 @@ for (const kind of ['sleep', 'feed'] as const) {
     await expect(undoBtn(page), 'enabled again after the failure').toBeEnabled();
     expect(await startOf(page, kind)).toBe(T - 15 * MIN);
 
+    // With some fonts Undo lies where the -15 chip was tapped a moment ago; a parent reads the error first (ADR 0050).
+    await page.waitForTimeout(450);
     await undoBtn(page).click(); // storage recovered
     await expect.poll(() => startOf(page, kind)).toBe(T - 3 * HOUR);
     await expect(undoBtn(page)).toBeHidden();

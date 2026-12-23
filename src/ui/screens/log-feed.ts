@@ -215,7 +215,7 @@ export const logFeed: Screen = (root, ctx) => {
         }
         offerUndo(ctx, { entry, undo }, {
           parts: [`Bottle logged · ${formatClock(entry.start, ctx.zone())}${note}`],
-          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }) },
+          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id }), opensScreen: true },
         });
         ctx.nav.finish({ name: 'home' });
       } catch (e) {

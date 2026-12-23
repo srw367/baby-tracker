@@ -81,7 +81,7 @@ export function createRunningWrites(
     lateShown = true;
     ctx.toast.show({
       parts: [LATE_WRITE_TEXT],
-      action: { label: 'Open', run: () => ctx.nav.go({ name: 'log', kind: o.kind, id: o.id }) },
+      action: { label: 'Open', run: () => ctx.nav.go({ name: 'log', kind: o.kind, id: o.id }), opensScreen: true },
     });
   };
 

@@ -221,7 +221,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
         const length = (done.end ?? done.start) - done.start;
         offerUndo(ctx, stopped, {
           parts: [`Breast feed stopped · ${formatElapsed(length)}${unused}`],
-          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id }) },
+          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'feed', id }), opensScreen: true },
         });
         ctx.nav.finish({ name: 'home' });
       });

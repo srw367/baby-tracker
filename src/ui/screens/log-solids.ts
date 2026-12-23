@@ -340,7 +340,7 @@ export const logSolids: Screen = (root, ctx, route) => {
             const food = entry.kind === 'solids' ? entry.details.food : '';
             offerUndo(ctx, { entry, undo }, {
               parts: ['Solids logged · ', { user: food }, ` · ${formatClock(entry.start, ctx.zone())}${note}`],
-              action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'solids', id: entry.id }) },
+              action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'solids', id: entry.id }), opensScreen: true },
             });
           }
           ctx.nav.finish(editing ? returnRoute(ctx) : { name: 'home' });

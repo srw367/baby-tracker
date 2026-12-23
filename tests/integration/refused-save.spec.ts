@@ -201,6 +201,7 @@ test('F-21.31 temperature: a typed reading is kept, the copied method is cleared
 
   await reading.click();
   await expect(save).toBeEnabled();
+  await page.waitForTimeout(450); // Playwright can scroll Save to the spot just tapped, at once: no finger does (ADR 0050)
   await save.click();
   await expect.poll(async () => (await ofKind(page, 'temperature')).find((row) => row.start === T)?.details)
     .toEqual({ reading: { value: 97.25, unit: 'f' }, method: null });

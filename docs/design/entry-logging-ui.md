@@ -531,7 +531,7 @@ editor must check that the wording still fits when it reuses the key.
   time, place and comment stay (#137).
 - **The later taps of a quick burst never save, change, delete or stop through
   what the parent has not seen (#143).** One rule for every screen, in
-  `components/wait-to-read.ts`:
+  `components/wait-to-read.ts` ([ADR 0050](../decisions/0050-burst-taps.md)):
   - A burst is a run of presses, each less than 400 ms after the last and within
     24 px of it (per axis). A later press of a burst is ignored when its control
     was not at that spot, saying the same words, when the burst began: a new
