@@ -324,3 +324,92 @@ describe('N-07.42 a waiting reload is cancelled by a failed reopen', () => {
     expect((await snapshot(factory, name)).stores).toEqual(before.stores);
   });
 });
+
+// ---------------------------------------------------------------- N-07.53
+
+/** From now on `then` runs as each open without a version is requested; it returns nothing to the app. */
+function onPlainOpen(app: Awaited<ReturnType<typeof running>>, before: () => void, after: () => void = () => {}) {
+  const real = app.s.factory.open.bind(app.s.factory);
+  const state = { hits: 0 };
+  app.s.factory.open = (name: string, version?: number) => {
+    if (version !== undefined) return real(name, version);
+    state.hits += 1;
+    before();
+    const req = real(name);
+    after();
+    return req;
+  };
+  return state;
+}
+
+/** Reads and saves are refused, and neither changes anything in the newer database, which the app does not hold up. */
+async function refusedAndUnchanged(app: Awaited<ReturnType<typeof running>>, before: Awaited<ReturnType<typeof snapshot>>['stores']) {
+  expect(await failure(app.db.entries.toArray()), 'a read is refused').toBeDefined();
+  await drain();
+  expect(await failure(app.entries.create(DIAPER)), 'a save is refused').toBeDefined();
+  expect(await failure(app.db.entries.toArray())).toBeDefined();
+  await drain();
+  const after = await snapshot(app.factory, app.name);
+  expect(after.stores, 'the newer database is unchanged').toEqual(before);
+  await rawUpgrade(app.factory, app.name, after.version + 10); // never settles if the app still holds a connection
+}
+
+describe('N-07.53 a close while the reopen is asking without a version leaves no connection to a newer database', () => {
+  test('N-07.53 db.close() during a refused reopen: a read and a save are refused and the newer database is unchanged', async () => {
+    const app = await running();
+    await app.closedByBrowser();
+    await rawUpgrade(app.factory, app.name, NEWER);
+    const before = await snapshot(app.factory, app.name);
+    const plain = onPlainOpen(app, () => {}, () => queueMicrotask(() => app.db.close()));
+
+    expect(await failure(app.db.entries.toArray()), 'the read that reopens is refused').toBeDefined();
+    await drain();
+    expect(plain.hits, 'the close landed during the open without a version').toBeGreaterThan(0);
+
+    await refusedAndUnchanged(app, before.stores);
+  });
+
+  test('N-07.53 through versionchange, whenIdle and close: the reopen lands after the close and keeps no connection', async () => {
+    const reload = vi.fn();
+    const app = await running({ reload });
+    let settle = () => {};
+    (app.db.writes as unknown as { track(p: Promise<void>): void }).track(new Promise<void>((resolve) => (settle = resolve)));
+
+    const newer = track(openRaw(app.factory, app.name, NEWER)); // versionchange reaches the app, which waits for the write
+    await drain();
+    await app.closedByBrowser();
+    await until(() => newer.state === 'resolved', 'the newer version opens');
+    const before = await snapshot(app.factory, app.name);
+    // The reopen's open without a version is queued behind an upgrade that `newer` holds up, so it is still in flight.
+    let upgrade: Promise<void> | undefined;
+    const plain = onPlainOpen(app, () => (upgrade ??= rawUpgrade(app.factory, app.name, NEWER + 10)));
+
+    const read = track(app.db.entries.toArray());
+    await until(() => plain.hits > 0, 'the open without a version is made');
+    expect(reload, 'still waiting for the write').not.toHaveBeenCalled();
+    settle();
+    await until(() => reload.mock.calls.length === 1, 'the app closes the database and reloads');
+    newer.value!.close();
+    await upgrade;
+    await drain();
+    await until(() => read.state !== 'pending', 'the read settles');
+    expect(read.state).toBe('rejected');
+
+    await refusedAndUnchanged(app, before.stores);
+  });
+
+  test('N-07.53 control: a compatible patch of this version, opened and reopened without a version, reads and saves', async () => {
+    const { factory, name } = await database(CURRENT + 1);
+    const s = spy(factory);
+    const reopenFailed = vi.fn();
+    const db = await openApp(s.factory, name, { onReopenFailed: reopenFailed });
+    expect(s.versions(), 'the version asked for is refused, then none is asked').toContain(undefined);
+    forceCloseDatabase(db.backendDB() as never);
+    await until(() => !db.isOpen(), 'the app learns that the connection closed');
+
+    await repos(db).entries.create(DIAPER);
+
+    expect(await db.entries.count()).toBe(3);
+    expect(reopenFailed).not.toHaveBeenCalled();
+  });
+});

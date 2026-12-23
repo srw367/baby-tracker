@@ -27,6 +27,7 @@ import {
   test,
   timers,
   fixClock,
+  setNow,
 } from './second-tab-support';
 import {
   CURRENT,
@@ -460,6 +461,25 @@ test('N-07.46 the temperature picker opened after a failed reopen says it could 
   await expect(main(page)).not.toContainText(SAYS_NONE, { useInnerText: true });
 });
 
+// ---------------------------------------------------------------- N-07.54: a form that never loaded
+
+/** A form that could not read the database has saved nothing, and the parent has entered nothing on it. */
+const LOAD_FAILED = "This form couldn't be loaded. Nothing was entered or saved.";
+
+test('N-07.54 a log form or catch-up opened after a failed reopen says it could not be loaded, not that a save failed', async ({ page, context, baseURL }) => {
+  await running(page, context, baseURL, '#/settings');
+  await closedByBrowser(page, { newer: true });
+  await navLink(page, 'Timeline').click();
+  await expectNotice(page);
+
+  const forms = ['#/log/diaper', '#/log/feed', '#/log/feed/bottle', '#/log/feed/past', '#/log/sleep', '#/log/sleep/past', '#/catch-up'];
+  for (const hash of forms) {
+    await goTo(page, hash);
+    await expect(main(page).getByRole('alert'), hash).toHaveText(LOAD_FAILED);
+    await expect(main(page), hash).not.toContainText("Couldn't save");
+  }
+});
+
 // ---------------------------------------------------------------- N-07.44: the notice can always be seen and used
 
 interface Box {
@@ -528,6 +548,25 @@ test('N-07.44 the notice follows the visible part of the screen when a keyboard 
   await expect.poll(async () => (await box(page, stopped(page))).y).toBeLessThan(100);
 });
 
+test('N-07.44 a scroll of the visible part alone moves the notice', async ({ page, context, baseURL }) => {
+  await page.addInitScript(() => {
+    const view = Object.assign(new EventTarget(), { offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1, width: innerWidth, height: innerHeight });
+    Object.defineProperty(window, 'visualViewport', { value: view, configurable: true });
+  });
+  await running(page, context, baseURL, '#/log/diaper');
+  await closedByBrowser(page, { newer: true });
+  await btn(page, 'Wet').click();
+  await expectNotice(page);
+  expect((await box(page, stopped(page))).y).toBeLessThan(100);
+
+  await page.evaluate(() => {
+    Object.assign(window.visualViewport as object, { offsetTop: 250 });
+    window.visualViewport!.dispatchEvent(new Event('scroll'));
+  });
+
+  await expect.poll(async () => (await box(page, stopped(page))).y).toBeGreaterThanOrEqual(250);
+});
+
 test(`N-07.44 after a failed Stop, "${STOP_FAILED}" and the notice are both readable, neither over the other`, async ({ page, context, baseURL }) => {
   await runningNap(page, context, baseURL);
   const stop = await cardStop(page);
@@ -564,6 +603,29 @@ test('N-07.44 the "New version ready" banner is gone once the notice shows, also
   await expectNotice(page);
   await expect(banner).toBeHidden();
   expect(await snapshot(page)).toEqual(before);
+});
+
+test('N-07.36 a failed reopen checks for an app update, so that Reload can open the newer app', async ({ page, context, baseURL }) => {
+  await running(page, context, baseURL);
+  await controlled(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __updates: number };
+    w.__updates = 0;
+    const real = ServiceWorkerRegistration.prototype.update;
+    ServiceWorkerRegistration.prototype.update = function (this: ServiceWorkerRegistration) {
+      w.__updates += 1;
+      return real.call(this);
+    };
+  });
+  const updates = () => page.evaluate(() => (window as unknown as { __updates: number }).__updates);
+  await setNow(context, T + 31 * 60_000); // past the 30 minutes in which the check made at start is not repeated
+  await closedByBrowser(page, { newer: true });
+  expect(await updates(), 'nothing has asked yet').toBe(0);
+
+  await navLink(page, 'Timeline').click();
+
+  await expectNotice(page);
+  await expect.poll(updates).toBe(1);
 });
 
 test('N-07.36 control: closed by the browser and still the same version: the next screen and the next save work, with no notice', async ({ page, context, baseURL }) => {

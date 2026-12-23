@@ -3052,4 +3052,10 @@ Tests written first. N-04.14 (cold open on the phones with the extra read) stays
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 control: closed by the browser and still the same version: the next screen and the next save work, with no notice | passing before the change (guard) |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.46 a screen opened after a failed reopen never says that there are no entries | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.46 the temperature picker opened after a failed reopen says it could not load, not that there are no readings | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.36 a failed reopen checks for an app update, so that Reload can open the newer app | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.44 a scroll of the visible part alone moves the notice | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 db.close() during a refused reopen: a read and a save are refused and the newer database is unchanged | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 through versionchange, whenIdle and close: the reopen lands after the close and keeps no connection | passing |
+| N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 control: a compatible patch of this version, opened and reopened without a version, reads and saves | passing |
+| N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.54 a log form or catch-up opened after a failed reopen says it could not be loaded, not that a save failed | passing |
 | N-07 | 1 | `manual (system test)` | N-07.45 iPhone and Android, keyboard open, on a form and on a running timer: the notice is readable and Reload can be tapped (test build on a separate origin) | manual, not run |

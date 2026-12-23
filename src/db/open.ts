@@ -66,11 +66,21 @@ export function readNativeVersion(factory: IDBFactory, name: string): Promise<nu
  * The factory Dexie gets: it refuses to ask for a version newer than this app. When a newer database lacks a store or index
  * this build declares, such an open (installed version + 1) is how Dexie would add it, before any check of ours runs
  * (design 7.4.2, #42).
+ *
+ * An open without a version also closes the connection it gets when that is newer. A db.close() during the open cancels it,
+ * but the request still succeeds later: Dexie keeps that connection and the check on 'ready' never runs.
  */
 function guardedFactory(real: IDBFactory): IDBFactory {
   return {
     open(name: string, version?: number) {
-      if (version === undefined) return real.open(name);
+      if (version === undefined) {
+        const req = real.open(name);
+        // Added before Dexie's handler, so it runs first.
+        req.addEventListener('success', () => {
+          if (isNewer(req.result.version)) req.result.close();
+        });
+        return req;
+      }
       if (isNewer(version)) throw newerDatabase();
       return real.open(name, version);
     },

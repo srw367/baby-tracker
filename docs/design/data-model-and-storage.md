@@ -1134,10 +1134,10 @@ N-07.9 (the §7.3.1 guard) in #38. The existing §10
 N-07.1/N-07.2 tests, which run from version 1 to `SCHEMA_VERSION`, now
 exercise this step for real.
 
-### 7.4 Safe upgrades on a large history (#112, #42) [N-07, N-04, D-05, D-07, N-10, P-01, ADR 0049 proposed]
+### 7.4 Safe upgrades on a large history (#112, #42) [N-07, N-04, D-05, D-07, N-10, P-01, ADR 0049]
 
-Status: proposed, not built. No schema change is part of this design. Revised
-2026-12-23 for part 1, after its tests were written: guarded factory, no automatic
+Status: accepted; part 1 built, part 2 not. No schema change is part of this
+design. Revised 2026-12-23 for part 1, after its tests were written: guarded factory, no automatic
 reload after a refused reopen, every write counted, newer-data text. Revised again
 2026-12-23 after the security review: keep line on the boot error screens, one rule
 for every failed reopen, waiting reloads cancelled, where the notice shows.
@@ -1205,6 +1205,8 @@ guardedFactory(real):                     // real = opts.indexedDB ?? Dexie.depe
                                           // none → pass nothing, Dexie raises MissingAPIError as today
   open(name, version?): if version is given and newer(version): throw VersionError
                         else real.open(...)         // without a version, pass only the name
+                        without a version, before returning the request: add a 'success'
+                        listener that closes the connection if newer(req.result.version)
   cmp, databases, deleteDatabase: bound to real; databases only if real has it
 
 // src/db/schema.ts: every version from 2 on declares .upgrade(tx => upgradeStep(tx, N))
@@ -1265,6 +1267,15 @@ definitions for a moment. No record is read, and a newer app's upgrade waits at 
 until that connection closes. The first read stays, because it refuses a newer
 database at boot with one short open and no transaction. Builds without the guard
 can't be fixed, so rule 1 of §7.4.5 stays.
+
+The open without a version has its own guard. If `db.close()` lands while it is in
+flight (a waiting reload after `versionchange`, say), Dexie rejects the open, but the
+request still succeeds later: Dexie keeps that connection and `ready` never runs, so
+the next save would write into the newer database. So `guardedFactory` adds a
+`success` listener to that request before Dexie adds its handler, and it closes a
+newer connection as it arrives. A read or save that then meets the closed connection
+makes Dexie reopen, which is checked and refused like any other. A current database,
+or a patch of it, is left open.
 
 Passing our own factory switches off Dexie's Safari 14 start-up workaround. The app
 needs iOS 15.4, which doesn't have that bug.
@@ -1375,12 +1386,20 @@ text covers every cause; after Reload, the error screen says which it was.
 
 **The notice wins over a failure message.** "Couldn't stop. Try again." and the like
 stay as they are, because they say truly that this action failed; the notice beside
-them says that trying again won't work. No screen changes its own text.
+them says that trying again won't work. No screen changes its text for the notice.
+
+**A form that never loaded** [D-07]. The diaper, feed, bottle and sleep forms (past
+entries too) and catch-up, when their first read fails for any reason, say "This form
+couldn't be loaded. Nothing was entered or saved.": there is no entry to keep and
+nothing to try again. A running timer's screen keeps its message, because its timer
+is stored. Solids and medicine or temperature have load texts of their own.
 
 **No data is not "no entries"** [D-07]. A screen opened after a failed reopen may stay
 without data under the notice, but never says that there are none, or that an entry was
 deleted: that would look like data loss. Screens say such things only after a read that
-worked, so Home shows no night text before its first one.
+worked, so Home shows no night text before its first one. A Home left open past
+midnight under the notice shows zeros for the new day. That is accepted: nothing can
+have been saved on this phone since.
 
 **Where the notice is visible** [N-01, D-07]. Wholly inside the visible part of the
 screen, from the failed reopen until Reload:
@@ -1495,7 +1514,7 @@ exists, the upgrade under test is version 2 to 3.
 | N-07.33 | V | A version read that fails with an error other than "newer" goes on to Dexie, and the database opens |
 | N-07.34 | P | **WebKit, for each new schema:** after the upgrade, every raw record carries `SCHEMA_VERSION` [D-07] |
 | N-07.35 | P | The count rises during a large upgrade. The advice is absent while it rises, past 10 minutes of page clock, and appears after 2 minutes without progress |
-| N-07.36 | V, P | **Also in WebKit.** The connection is closed by the browser's `close` event and the database is now newer: the reopen is refused, nothing is written, and `onReopenFailed` is called once, before `db.writes.whenIdle()` resolves. Also without the `places` store or the `dirty` index: version, stores, indexes and records stay as they were [D-05, D-07] |
+| N-07.36 | V, P | **Also in WebKit.** The connection is closed by the browser's `close` event and the database is now newer: the reopen is refused, nothing is written, and `onReopenFailed` is called once, before `db.writes.whenIdle()` resolves. Also without the `places` store or the `dirty` index: version, stores, indexes and records stay as they were [D-05, D-07]. In the running app the failed reopen also checks for an app update, so Reload can open the newer app |
 | N-07.37 | V | In a one-pass upgrade, a record older than the database gets every step from its own version; records with a missing, unusable or higher `schemaVersion` get the database's steps, don't abort it, and end at `SCHEMA_VERSION` [D-07] |
 | N-07.38 | P | As N-07.36 in the running app: opening a screen (also offline, back from the background), typed input, a save, Stop and a change of units each keep the screen and show the notice, which is still there after 10 s; typed input stays; no reload until Reload is tapped (with typed input it asks first), then exactly one, to the newer-data screen [D-07, F-04, F-13] |
 | N-07.39 | V | Each boot error text except `no-indexeddb` and `no-crypto-uuid` carries the keep line; `db-timeout`, `db-blocked` and `unknown` claim nothing about safety; the newer-data text says how to get the newer app; none offers deletion [D-07] |
@@ -1503,9 +1522,11 @@ exists, the upgrade under test is version 2 to 3.
 | N-07.41 | V, P | **Also in WebKit.** The database becomes newer, without the `places` store, between the version read and Dexie's open: `VersionError`, and nothing in it has changed. A current database that lacks an index is still patched (30 → 31) and opens [D-05, D-07] |
 | N-07.42 | V, P | **A waiting reload is cancelled.** `versionchange` has fired during a save of two steps, the browser closes the connection between them and the second step's reopen is refused: no reload, however long one waits, and the notice shows. The same with an app update's reload waiting on the save. With no failed reopen each still reloads exactly once (D-07.14, D-07.12) [D-07] |
 | N-07.43 | V, P | **A reopen that fails for another cause:** the connection closes again before the check runs (no `TypeError`), or the open request fails. Each gives one `onReopenFailed`, nothing written, the save reports failure and the notice shows; no reload until the tap, after which the app is ready with the same records [D-07, F-04] |
-| N-07.44 | P | The notice is wholly in view on every route, scrolled to the bottom, after a route change and with a stubbed `visualViewport` moved as by a keyboard. After a failed Stop, "Couldn't stop. Try again." and the notice are both readable, neither over the other. The update banner is gone; Reload is at least 60 px high [N-01, D-07, F-04] |
+| N-07.44 | P | The notice is wholly in view on every route, scrolled to the bottom, after a route change and with a stubbed `visualViewport` moved as by a keyboard, also by a `scroll` event alone. After a failed Stop, "Couldn't stop. Try again." and the notice are both readable, neither over the other. The update banner is gone; Reload is at least 60 px high [N-01, D-07, F-04] |
 | N-07.45 | **M** | iPhone and Android, keyboard open, on a form and on a running timer: the notice is readable and Reload can be tapped. Uses a test build that shows the notice on request, on a separate origin as for N-07.25 [N-01] |
 | N-07.46 | P | Home, Timeline, an edit form, each log form, catch-up and the temperature picker, opened after a failed reopen, show no "no entries", "None yet" or "deleted" text [D-07] |
+| N-07.53 | V | `db.close()` while the reopen of a newer database is asking without a version, called directly and by way of `versionchange` and `whenIdle`: a read and a save are refused and the newer database is unchanged. A patch of this version still opens and reopens [D-05, D-07] |
+| N-07.54 | P | A diaper, feed, bottle or sleep form, or catch-up, opened after a failed reopen says "This form couldn't be loaded. Nothing was entered or saved.", not that a save failed [D-07] |
 | N-04.14 | **M** | Existing: a cold open is still under 2 s with the extra version read |
 
 - Existing tests that change in part 1: the `db-blocked` and `db-timeout` texts in
@@ -1531,7 +1552,7 @@ exists, the upgrade under test is version 2 to 3.
 
 | PR | When | Contents | Tests |
 | --- | --- | --- | --- |
-| 1 | Before Phase 2 | The version read; the guarded factory and the check on every open; the failed-reopen notice and the cancelled reloads; the two uncounted writes; the keep line on the boot error screens; the newer-data screen's text (only older builds show it, so they must already have it) | N-07.14, .15, .33, .36, .38 to .46; N-04.14, .19, .21, .22 |
+| 1 | Before Phase 2 | The version read; the guarded factory and the check on every open; the failed-reopen notice and the cancelled reloads; the two uncounted writes; the keep line on the boot error screens; the newer-data screen's text (only older builds show it, so they must already have it) | N-07.14, .15, .33, .36, .38 to .46, .53, .54; N-04.14, .19, .21, .22 |
 | 2 | With or before the next schema version | Everything else in §7.4: updating screen, progress, watchdog, screens not final, failures, one pass | N-07.16 to .32 (manual .25, .26), .34, .35, .37; the changed existing tests |
 
 PR 1 reaches every phone at least one deploy before the next schema version (rule 7).
