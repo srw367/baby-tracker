@@ -120,6 +120,26 @@ System tests are a manual checklist rerun before each release.
 | N-09 | T | Integration | Undo works after a create, an edit and a delete |
 | N-10 | A + T | System | With 2 years of synthetic data loaded, browser storage estimate on each phone < 100 MB |
 
+## Results of checks by hand
+
+What was seen on a real device, for the matrix rows that automated tests don't
+cover, and for any other requirement checked on a phone. The newest result goes
+in a new row at the end; a requirement's last row is the one that counts.
+
+- **Pass**: everything its matrix row asks for was seen, on both phones if it says so.
+- **Partial**: only some of it was.
+- **Fail**: it didn't work. File an issue and name it here.
+
+Never write names, places or real entries here: this repo is public.
+
+| Req | Date | Where | Result | What was seen |
+| --- | --- | --- | --- | --- |
+| D-09 | 2026-12-11 | iPhone | Pass | A fresh JSON export, imported straight back, matched what was on the phone (#14) |
+| F-04 | 2026-12-11 | iPhone | Partial | A sleep timer kept its start time through two app updates (#14); a 10 min force-close was not timed |
+| N-04 | 2026-12-22 | iPhone | Partial | The installed app opens and works in airplane mode (#77); the opens were not timed |
+| N-02 | 2026-12-22 | iPhone | Partial | Dark and light mode are both fine (#77); not checked on the Android phone |
+| D-09 | 2026-12-23 | Android phone | Fail | The JSON export is refused with NotAllowedError; the CSV export works (#85) |
+
 ## Key verification cases
 
 Sync, time zones and backups carry the most risk of silent data loss or wrong

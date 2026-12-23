@@ -333,3 +333,9 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 325 | 2026-12-23 | No storage space is reserved for pumping now; adding it later needs its own storage update. | PO | F-10, #155 |
 | 326 | 2026-12-23 | F-10 states limits for new or changed weights (2–60 lb, 1–27 kg) and heights (10–48 in, 25–122 cm), to catch typing mistakes. | PO | F-10, #156 |
 | 327 | 2026-12-23 | An outing's place starts as Home or the temporary default, like every entry, and then means that no place was named. | PO | F-14, F-16, F-19 |
+| 328 | 2026-12-23 | #57 merged (PR #165): the first review failed, and the fixed version passed. | PM | #57 |
+| 329 | 2026-12-23 | #112 part 1 merged (PR #168) after its reviews passed. It must be live one deploy before storage version 4. | PM | #112, N-07 |
+| 330 | 2026-12-23 | #156a merged (PR #166) after one combined Opus review. Merges wait until the one before is published (#161). | PM | #156, #161 |
+| 331 | 2026-12-23 | No daily rationing of usage until the free reset. | PO | - |
+| 332 | 2026-12-23 | The JSON backup is shared as .txt except on Apple devices, because Chrome on Android refuses .json. The PO confirmed that the Android share sheet can save on the phone, so decision 248 (no download) stands. | PM | #85, ADR 0055 |
+| 333 | 2026-12-23 | Results of checks by hand are kept in a table in vv-plan.md, which the PO's requirements tracker reads. No requirement or matrix row changed. | PO | vv-plan.md |
