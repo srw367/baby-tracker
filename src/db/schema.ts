@@ -20,7 +20,7 @@ export class AppDb extends Dexie {
   places!: Table<PlaceRecord, string>;
   sharedSettings!: Table<SharedSettingRecord, string>;
   deviceMeta!: Table<DeviceMeta, string>;
-  /** The rw transactions still running (#75, design pwa-shell.md 9.5). */
+  /** The rw transactions still running (#75, design pwa-shell.md 9.5); whenIdle() waits for reads and opens too (#153). */
   readonly writes: PendingWrites;
   /** Set by openDb once the database is open. Called once, at the first open after that which fails. */
   onReopenFailed?: (error: unknown) => void;
@@ -38,6 +38,24 @@ export class AppDb extends Dexie {
       return result;
     } as never; // Dexie's overloaded signature, unchanged
 
+    // Every transaction, reads and live queries included, holds whenIdle() until it ends: a read may be the first half of a
+    // tap, and closing under it would lose the write that follows (design data-model-and-storage.md 7.4.8, #153).
+    this.use({
+      stack: 'dbcore',
+      name: 'open-transactions',
+      create: (core) => ({
+        ...core,
+        transaction(stores, mode, options) {
+          const tx = core.transaction(stores, mode, options);
+          const done = writes.hold(); // only once it exists: a throw leaves no hold
+          const events = tx as unknown as EventTarget;
+          events.addEventListener('complete', done);
+          events.addEventListener('abort', done);
+          return tx;
+        },
+      }),
+    });
+
     // Dexie calls open() again after the browser closed the connection, and stays closed if that fails (design 7.4.2).
     // A waiting reload runs a macrotask after the last write (writes.whenIdle), so a failure is told before it.
     const failed = (error: unknown) => {
@@ -47,10 +65,20 @@ export class AppDb extends Dexie {
     };
     const open = this.open;
     this.open = function (this: Dexie) {
+      const done = writes.hold(); // an open in flight at the final close would keep its connection (#153)
       const result = open.apply(this);
-      result.then((db) => {
-        if (!db.backendDB()) failed(new Dexie.DatabaseClosedError('The database closed while it was opening'));
-      }, failed);
+      // Followed by a native promise: if the listener throws, a Dexie promise would swallow the error.
+      void (async () => {
+        try {
+          const failure = await result.then(
+            (db) => (db.backendDB() ? undefined : { error: new Dexie.DatabaseClosedError('The database closed while it was opening') }),
+            (error: unknown) => ({ error }),
+          );
+          if (failure) failed(failure.error);
+        } finally {
+          done();
+        }
+      })();
       return result;
     };
 

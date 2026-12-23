@@ -9,13 +9,24 @@ export type SlowEvent = 'waiting' | 'failed' | 'clear';
 export interface PendingWrites {
   /** rw transactions not yet settled. */
   pending(): number;
-  /** Resolves only when nothing is pending and still nothing is after a macrotask: one save can be several transactions. */
+  /**
+   * Resolves only when nothing is pending or held, and still nothing is after a macrotask: one save can be several
+   * transactions.
+   */
   whenIdle(): Promise<void>;
   onSlow(cb: (e: SlowEvent) => void): () => void;
 }
 
-export function createPendingWrites(): PendingWrites & { track(write: PromiseLike<unknown>): void } {
+export function createPendingWrites(): PendingWrites & {
+  track(write: PromiseLike<unknown>): void;
+  /**
+   * Something that is not a write is in progress: a read, or an open. whenIdle() waits for the returned release, which
+   * counts once however often it is called. pending() and onSlow() ignore holds (#153).
+   */
+  hold(): () => void;
+} {
   let count = 0;
+  let holds = 0;
   let slow = 0;
   let listeners: Array<(e: SlowEvent) => void> = [];
   let waiting: Array<() => void> = [];
@@ -30,16 +41,34 @@ export function createPendingWrites(): PendingWrites & { track(write: PromiseLik
     }
   };
 
+  const busy = () => count > 0 || holds > 0;
+  const wake = () => {
+    if (busy()) return;
+    const idle = waiting;
+    waiting = [];
+    for (const check of idle) check();
+  };
+
   return {
     pending: () => count,
     whenIdle: () =>
       new Promise<void>((resolve) => {
         const check = () => {
-          if (count > 0) waiting.push(check);
-          else setTimeout(() => (count === 0 ? resolve() : check()), 0);
+          if (busy()) waiting.push(check);
+          else setTimeout(() => (busy() ? check() : resolve()), 0);
         };
         check();
       }),
+    hold() {
+      let held = true;
+      holds += 1;
+      return () => {
+        if (!held) return;
+        held = false;
+        holds -= 1;
+        wake();
+      };
+    },
     onSlow(cb) {
       listeners = [...listeners, cb];
       return () => void (listeners = listeners.filter((l) => l !== cb));
@@ -60,11 +89,7 @@ export function createPendingWrites(): PendingWrites & { track(write: PromiseLik
           if (!ok) emit('failed');
           if (slow === 0) emit('clear');
         }
-        if (count === 0) {
-          const idle = waiting;
-          waiting = [];
-          for (const check of idle) check();
-        }
+        wake();
       };
       write.then(
         () => settled(true),
