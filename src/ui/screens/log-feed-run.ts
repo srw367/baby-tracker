@@ -165,6 +165,9 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       busy = true;
       stopBtn.disabled = true;
       switchBtn.disabled = true; // a Switch queued behind the Stop would hit a stopped entry (#40 item 4)
+      // The end is the one on screen at this tap, and the box is locked until the stop is done or refused (#132).
+      const at = resolveTime(endChoice) ?? ctx.now();
+      ended.setDisabled(true);
       const flushed = flushAll('retry'); // queued here, synchronously, before the stop
       const outcome = writes.run(
         async () => {
@@ -173,9 +176,10 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
           const lost = writes.takeInputFailure();
           if (lost || results.some((r) => !r.ok)) return REFUSED;
           if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
-          const at = resolveTime(endChoice);
+          // Read again: a start changed just before this tap may not have reached the screen yet (#132).
+          const { start } = (await ctx.entries.get(id)) ?? entry;
           const issues = checkTime('end', at, ctx.now());
-          if (at !== undefined && at < entry.start) issues.push({ field: 'end', code: 'before-start' });
+          if (at < start) issues.push({ field: 'end', code: 'before-start' });
           if (issues.length > 0) {
             ended.showError(issueText(issues[0]!));
             return REFUSED;
@@ -194,6 +198,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
         if (!o.ok || o.value === REFUSED) {
           busy = false;
           stopBtn.disabled = false;
+          ended.setDisabled(false);
           frame.repeatFieldError();
           switchBtn.disabled = switchBusy;
           return;
