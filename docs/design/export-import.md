@@ -9,6 +9,9 @@
   throws (§5.2), storage budget (§5.3), transaction error rules (§5.7), CSV
   without tombstones, `rev` or `schema_version` and with more neutralised
   characters (§3), fixture guard (§14), iOS wording (§7, §8).
+  Amended 2026-12-23 for #85 (ADR 0055 proposed): the JSON backup is shared
+  as `.txt` except on Apple devices; Android wording; Import accepts `.txt`
+  (§4, §7, §7.1, §8, §13, §14.1).
 - Issue: #12. Requirements: D-09 (main), N-07, N-10. Also touches D-04,
   D-05, D-07, D-10, D-11, F-09, F-13, N-01, N-02, N-09, P-01, P-09.
 - Builds on: `data-model-and-storage.md` §2 (shapes), §5.1 (validation),
@@ -44,7 +47,7 @@ Requirement IDs appear in brackets on each design element.
 | 5 | Any import that would change an entry running on this phone, or leave two timers of one kind running, is refused ("Stop the timer first") | §6 | F-04, D-09 |
 | 6 | Times have a fixed upper bound `LATEST_TIME_MS` (2100-01-01) in every validation mode; an import with a time more than one day after the phone's `now()` is refused | §5.5, §5.6 | D-10, D-09 |
 | 7 | CSV is export only: one file, one row per **live** entry (tombstones are only in the JSON), home-zone and UTC times, stored codes and amounts as entered; every cell quoted and formula-neutralised | §3, ADR 0027 | D-09, D-10, D-11, P-09 |
-| 8 | Saving on iOS: two taps (Export prepares the file, Save opens the share sheet with `navigator.share({ files })`); there is no download fallback (decision 248, ADR 0040). The screen tells the parent to choose Save to Files, On My iPhone | §7, ADR 0027 | D-09, P-09 |
+| 8 | Saving on iOS: two taps (Export prepares the file, Save opens the share sheet with `navigator.share({ files })`); there is no download fallback (decision 248, ADR 0040). The screen tells the parent to choose Save to Files, On My iPhone. Except on Apple devices the same JSON is shared as `.txt`, with its own wording | §7, §7.1, ADR 0027, ADR 0055 | D-09, P-09 |
 | 9 | Limits: an import file of at most 25 MiB, caps on records in the file and on the phone after the merge (entries, places, settings), and a storage estimate check against N-10's 100 MB before writing | §5.3 | N-10 |
 | 10 | No text from an invalid or unread part of a file reaches the page, the console or an error message: problems are table, record number, known kind, field and code. Only validated values the import will write are shown (counts, dates, a pattern-checked app version, the new home zone or Home name), as text in `<bdi>` | §8, §10 | P-09 |
 
@@ -287,7 +290,8 @@ Settings › Data: tap "Export backup (JSON)"
   5. self-check: checkImportText(text, { limits: 'none' }) must return ok and its
      counts must equal step 3's (catches a serialising bug before the parent relies
      on the file); otherwise → state = failed ("Couldn't make the file. Nothing was saved.")
-  6. blob = new Blob([text], { type: 'application/json' }); name = exportFileName(now, homeZone, 'json')
+  6. blob = new Blob([text], { type }); name = exportFileName(now, homeZone, ext)
+       platform 'apple' → 'application/json', 'json'; 'other' → 'text/plain', 'txt' (§7.1)
   7. state = ready: file name, size, counts, unreadable warning, hint; buttons [Save file] [Cancel]
 Tap "Save file"  (a fresh user gesture, so iOS allows the share sheet)
   8. saveFile(blob, name)  (§7)
@@ -304,7 +308,10 @@ Tap "Save file"  (a fresh user gesture, so iOS allows the share sheet)
   cannot know whether the file really reached a safe place, so Settings says
   "Last exported: Dec 10, 9:30 AM" (or "Not exported yet"), not "backup", and
   the saved state suggests "Check the file with Import a backup." [vv-plan
-  risk "iOS clears web app storage": Phase 1 regular manual export].
+  risk "iOS clears web app storage": Phase 1 regular manual export]. The same
+  holds on Android, where a resolved share means only that an app took the
+  file: "Last exported" stays true, and the text after sharing does not say
+  "Saved" (§7.1) [D-07].
 - Time: reading, building and stringifying 15,000 entries is well under 2 s
   on an iPhone 15; the screen shows "Preparing…" and yields a frame first.
 - The export never fails because of data: unreadable records are
@@ -315,11 +322,12 @@ Tap "Save file"  (a fresh user gesture, so iOS allows the share sheet)
 
 ### 4.2 File names
 
-`exportFileName(now, homeZone, ext)` → `baby-tracker-YYYY-MM-DD-HHmm.json` or
-`.csv`, the local time in the home zone (e.g.
-`baby-tracker-2026-12-10-0930.json`). No names, no device id, nothing
-personal. Both patterns are in `.gitignore` (`baby-tracker-*.json`, `*.csv`;
-see §14 for the fixture exception).
+`exportFileName(now, homeZone, ext)` → `baby-tracker-YYYY-MM-DD-HHmm.json`,
+`.txt` (the JSON backup except on Apple devices, §7.1) or `.csv`, the local time
+in the home zone (e.g. `baby-tracker-2026-12-10-0930.json`). No names, no device
+id, nothing personal. All three patterns are in `.gitignore`
+(`baby-tracker-*.json`, `baby-tracker-*.txt`, `*.csv`; see §14 for the fixture
+exception).
 
 ---
 
@@ -776,13 +784,71 @@ export async function readPickedFile(file: File, maxBytes: number):
 - No download fallback (decision 248, ADR 0040): a browser download cannot
   confirm an on-device destination. When sharing is unavailable, refused or
   fails, the panel says so and no file leaves the app.
-- Picking: `<input type="file" accept=".json,application/json">` (iOS shows
-  the Files picker; On My iPhone is one of its locations). `readPickedFile`
+- Picking: `<input type="file" accept=".json,.txt,application/json,text/plain">`
+  on every phone (iOS shows the Files picker; On My iPhone is one of its
+  locations). `readPickedFile`
   checks `size` first and reads with `file.text()`. No `fetch` of a blob URL
   (P-09.S1, and the CSP's `connect-src 'none'` would block it anyway).
 - CSP (ADR 0018) is unchanged: the share sheet is not a
   connection; `form-action 'none'` is fine because the file input is never
   submitted.
+
+### 7.1 Android and other phones (#85, ADR 0055) [D-09, D-07, P-01, P-09]
+
+Chrome for Android refuses to share `.json`, while `canShare` says yes. So the
+file ending and the wording depend on the platform:
+
+```ts
+// src/ui/files.ts
+export type SharePlatform = 'apple' | 'other';
+export const sharePlatform = (userAgent: string): SharePlatform =>
+  /iPhone|iPad|iPod|Macintosh/.test(userAgent) ? 'apple' : 'other';
+
+// src/ui/view/export-vm.ts
+prepareExport(kind, snapshot, env)          // env + platform: SharePlatform (required)
+hintText(platform): string
+savedText(platform, kind): string
+jsonNoteText(platform): string
+```
+
+- **Detection.** `export-panel.ts` is the only caller: it passes
+  `navigator.userAgent` and hands the result to the view model. Unit tests pass
+  a user-agent string or a platform; Playwright sets the context's `userAgent`.
+  Nothing is added to `AppContext`. The user agent is never stored, shown or
+  exported.
+- **Everything not Apple is `other`**: Android, Android in desktop-site mode
+  (`X11; Linux x86_64`), an unknown or empty user agent. An iPhone or iPad in
+  desktop mode says `Macintosh` and stays `apple`.
+- **File.** For `other`, the JSON backup is the same text, byte for byte, with
+  `text/plain` (no charset added) and `.txt`. The self-check, `kind: 'json'` and
+  `lastExportAt` are unchanged. The CSV is the same on every platform.
+- **Failed share.** `saveFile` is unchanged: no second try (a failed `share()`
+  has used up the tap) and no download (decision 248). The panel stays `ready`
+  with the code, so the parent can tap Save file again.
+
+Wording. `apple` texts are unchanged:
+
+| Text | `other` |
+| --- | --- |
+| Hint | "In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages and any other app that uploads or sends the file." |
+| JSON note | "This private backup contains the full care records. On this phone the file name ends in .txt." |
+| After sharing, JSON | "Shared. The app can't tell whether the file was saved. Check it now with Import a backup." |
+| After sharing, CSV | "Shared. The app can't tell whether the file was saved. Look for it on your phone." |
+
+Import, the same on every phone:
+
+- Intro: "Pick a backup file made by this app. Its name ends in .json or .txt.
+  Nothing changes until you confirm."
+- The `accept` list only helps the picker. The size check, the content check and
+  the rendering rules (§5.2, §5.3, §8.3) never look at the file's name or type.
+  So `name (1).txt`, `name.json.txt`, a name with no ending, and an empty or
+  wrong type all import if the content is a backup.
+- An Android `.txt` on an iPhone and an iPhone `.json` on Android go through the
+  same check and merge as today.
+- A `.csv`, or a `.txt` that is not a backup, ends as `not-json` or `not-export`:
+  "This isn't a backup file from this app." An empty file: "The file is empty."
+  Nothing is changed and no text from the file is shown.
+- If a picker greys out a renamed file, the parent renames it to end in `.txt`.
 
 ---
 
@@ -819,11 +885,13 @@ export async function readPickedFile(file: File, maxBytes: number):
 Export panel states: `idle` → `preparing` ("Preparing the file…", buttons
 disabled) → `ready` (name, size, counts, unreadable warning, hint; for CSV
 also "Deleted entries are only in the JSON backup."; Save / Cancel) →
-`saving` (share sheet open) → `saved` ("Saved. Keep it under On My iPhone.
-Check the file with Import a backup.") or back to `ready` ("Not saved.") /
+`saving` (share sheet open) → `saved` ("Saved. Verify the file under On My
+iPhone. Check the file with Import a backup."; not on Apple devices: §7.1) or
+back to `ready` ("Not saved.") /
 `failed` ("Couldn't make the file. Nothing was saved."). When the file cannot
 be shared the panel stays in `ready` with "Local file sharing is unavailable on
-this device. Nothing was saved." or "Couldn't open the share sheet (<code>)."
+this device. Nothing was saved." (followed by " (cannot-share-file-type)" when
+`canShare` is false) or "Couldn't open the share sheet (<code>)."
 There is no Download button (decision 248). The wireframe's
 "sync status" line is Phase 2.
 
@@ -840,8 +908,9 @@ No extra page spacing is needed: the page's bottom padding already clears the na
 ```
 ┌─────────────────────────────────────┐
 │ ‹ Settings      Import a backup     │
-│ Pick a backup file (.json) made by  │
-│ this app. Nothing changes until you │
+│ Pick a backup file made by this     │
+│ app. Its name ends in .json or      │
+│ .txt. Nothing changes until you     │
 │ confirm.                            │
 │ [ Choose file ]                     │
 ├─ checking ──────────────────────────┤
@@ -1018,8 +1087,10 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
   offered. Imported records carry `rev = null`, so `restore()` still works on
   them. A running timer is never changed by an import.
 - **Where files go.** The app cannot control the share sheet's targets; the
-  screen steers to On My iPhone. It starts no download (decision 248, §7). Exports are personal data and are
-  never committed (§14: narrowed `.gitignore` exception and a fixture check);
+  screen steers to On My iPhone, or on Android to saving on the phone and away
+  from apps that upload or send (§7.1). It starts no download (decision 248, §7).
+  A `.txt` backup is no more and no less protected than a `.json` one: both are
+  plain text. Exports are personal data and are never committed (§14: narrowed `.gitignore` exception and a fixture check);
   test fixtures are synthetic only (ADR 0001).
 - **What the file holds.** All entries, place names, the home zone,
   temporary default and parent display names, the exporting phone's
@@ -1064,7 +1135,7 @@ src/io/ (new, pure; no Dexie, no DOM)
 src/repo/backup.ts (new)            createBackupRepository(db, deps):
                                       readSnapshot(), planImport(checked), applyImport(checked, plan, fileSize),
                                       getLastExportAt(), setLastExportAt(at)
-src/ui/files.ts (new)               saveFile, readPickedFile (§7)
+src/ui/files.ts (new)               saveFile, readPickedFile (§7), sharePlatform (§7.1), safeReason
 src/ui/view/export-vm.ts (new, pure) export panel states and texts
 src/ui/view/import-vm.ts (new, pure) import states, summary rows, deletion block, setting changes,
                                     problem rows, reason texts
@@ -1090,7 +1161,7 @@ export function buildExport(s: Snapshot, meta: { now: UtcMs; deviceId: Uuid; app
   { file: ExportFile; counts: ExportCounts };
 export function buildCsv(s: Snapshot, o: { homeZone: IanaZone; now: UtcMs }): { text: string; counts: ExportCounts };
   // parent names are read from s.sharedSettings; `now` only for the §2.2 future rule
-export function exportFileName(now: UtcMs, homeZone: IanaZone, ext: 'json' | 'csv'): string;
+export function exportFileName(now: UtcMs, homeZone: IanaZone, ext: 'json' | 'txt' | 'csv'): string;
 
 interface BackupRepository {
   readSnapshot(): Promise<Snapshot>;
@@ -1165,7 +1236,7 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.11 | Canonical shape: each exported entry's keys are exactly the §2.2 list in order (a stored unknown top-level, `details`, `location` and segment key is not exported); entries sorted by `start` then `id`, places `home` first then by `id`, settings by `key`; two exports of the same data are identical apart from `exportedAt` |
 | D-09.12 | Unreadable stored records (written raw: `details: null`, `kind: 'x'`, a comment with a bidi override, a `BigInt` field, a `Date` field, an invalid `Date`, a cyclic object, an array of 5,000 items) go to `unreadable` with their table, as `toJsonSafe` copies (`"[unsupported]"`, epoch ms, `null`, `"[cycle]"`, `"[truncated]"`), never into `entries`; readable records are unaffected; the export does not throw; `counts.unreadable` is right; with no bad records `unreadable` is absent |
 | D-09.13 | Self-check: the text from a normal export passes `checkImportText` with equal counts; with `JSON.stringify` stubbed to corrupt the output, the export ends in `failed` and no file is offered |
-| D-09.14 | `exportFileName` gives `baby-tracker-2026-12-10-0930.json` for 2026-12-10T14:30Z with home zone New York (and `.csv`); the name matches `^baby-tracker-\d{4}-\d{2}-\d{2}-\d{4}\.(json|csv)$` and nothing else; it uses the home zone, not the host zone |
+| D-09.14 | `exportFileName` gives `baby-tracker-2026-12-10-0930.json` for 2026-12-10T14:30Z with home zone New York (and `.txt`, `.csv`); the name matches `^baby-tracker-\d{4}-\d{2}-\d{2}-\d{4}\.(json|txt|csv)$` and nothing else; it uses the home zone, not the host zone |
 | D-09.15 | `lastExportAt` is set only after a JSON save that returned `shared`; not after `cancelled`, `unavailable`, `failed` or a CSV save; it is in `deviceMeta` and not in the export |
 | D-09.35 | Time bounds [D-10]: `validateEntry` in user and import mode reports `too-late` for `start = 8.7e15`, for a start in the year 2200, and for an `end`, a segment time, `createdAt` and `updatedAt` after `LATEST_TIME_MS`; `validatePlace` and `validateSharedSetting` do the same for their times; 2099-12-31T23:59:59.999Z is accepted. A stored entry with `start = 8.7e15` (written raw) goes to `unreadable` on export, and `buildCsv` on the same snapshot does not throw and leaves it out (counted); a stored entry with `start` 2 days after `now` is also unreadable on export (§2.2 rule 2) |
 
@@ -1223,15 +1294,29 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.37 | Deletions and safeguards: a file that deletes 1 feed and 1 sleep shows the deletion block ("Feeds 1 · Sleep 1", "This can't be undone.") and the button "Import N new, delete 2"; tapping it shows the second step; Back returns to the summary with nothing written; "Delete and import" writes; "Export this phone first" is shown when the plan has any update or deletion and hidden when it only adds, and tapping it opens the export panel without writing data; a file that only adds shows no deletion block and no second step; a seed change shows "Home time zone → America/Chicago" and "Home is renamed → Casa"; a valid file renaming Home to `<img src=x onerror=alert(1)>` shows that literal text inside a `<bdi>`, with no `img` element |
 | P-09.S21 | File text never reaches the page: a file whose invalid records hold `<img src=x onerror=alert(1)>` and the sentinel `ZZSENTINEL` in a comment, a name, an unknown record key, an unknown setting key, a duplicate setting key, `kind`, `appVersion` and a 200,000-deep value; a second file that is invalid JSON containing the sentinel; both picked with the sentinel and the `img` text in the **file name**: the problem list and summary are app text and numbers only, each variable part in a `<bdi>`; every `RecordProblem.field` is from the fixed list and contains neither the sentinel nor `<`; no `img` element, no dialog, no `securitypolicyviolation`; no `console` message, page error or `Error` message contains the sentinel |
 | P-09.S22 | No network: during an export (the share path) and an import, every request is same-origin and none is made by the page; no `securitypolicyviolation`. (I) `src/io/` and `src/ui/files.ts` contain no `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, URL literal or `console.`; `src/io/` imports no Dexie and no DOM |
-| P-09.S23 | (V, CI) Fixture guard: `.gitignore` has no `!tests/fixtures/**` line, only named exceptions for synthetic fixtures (§14); every committed `*.json` under `tests/fixtures/exports/` uses only synthetic ids (each UUID in it is either one repeated hex character apart from the version and variant digits, e.g. `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, or the counter form `^[0-9]{8}-0000-4000-8000-[0-9]{12}$`); no file under `tests/` is named like an export (`baby-tracker-*.json`, `*.csv`) unless listed as an exception |
+| P-09.S23 | (V, CI) Fixture guard: `.gitignore` has no `!tests/fixtures/**` line, only named exceptions for synthetic fixtures (§14); every committed `*.json` under `tests/fixtures/exports/` uses only synthetic ids (each UUID in it is either one repeated hex character apart from the version and variant digits, e.g. `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, or the counter form `^[0-9]{8}-0000-4000-8000-[0-9]{12}$`); no file under `tests/` is named like an export (`baby-tracker-*.json`, `baby-tracker-*.txt`, `*.csv`) unless listed as an exception; `.gitignore` has `baby-tracker-*.txt` (#85) |
 
-### Manual on the iPhone (M)
+### Android backup file (#85, §7.1)
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| D-09.55 | V | `sharePlatform`: iPhone Safari, iPhone Chrome (`CriOS`), iPad, and Safari in desktop mode (`Macintosh`) → `apple`; Chrome on Android, Android desktop-site mode (`X11; Linux x86_64`), Windows, an unknown string and `''` → `other` |
+| D-09.56 | V | `prepareExport('json', …)` with the same snapshot and env: `apple` → `.json`, `application/json`; `other` → `.txt`, type exactly `text/plain`; the two blobs' bytes are equal, and the `.txt` text passes `checkImportText` with the same counts. `prepareExport('csv', …)` gives the same name, type and bytes on both |
+| D-09.57 | V | The §7.1 texts, exact, for both platforms and kinds; no `other` text contains "iPhone", "iCloud" or "Saved"; the `apple` texts are unchanged |
+| D-09.58 | P | Context with an Android `userAgent`: Export backup (JSON) → the panel shows the `.txt` name, the Android hint and note before Save → the captured `File` has that name and `text/plain` → the "Shared. …" text; `lastExportAt` is set. With `share` rejecting `NotAllowedError`: the failure line, `share` called once, no `download` event, `lastExportAt` unchanged. On the CSV the after-sharing text is the CSV one |
+| D-09.59 | P | Import accepts by content: the `accept` attribute is exactly the §7 value and the intro is exactly the §7.1 text; the same backup picked as `x.txt` (`text/plain`), `x (1).txt`, `x.json.txt`, `x` with an empty type, and `x.json` each reach the same summary. Covers both directions: an `other` file in an iPhone context and an `apple` file in an Android context. A `.csv` and a plain-text `.txt` show "This isn't a backup file from this app." and "Nothing was changed.", with none of the file's text or name on the page and IndexedDB unchanged |
+| D-09.42 | P | (added case) `canShare` false: the panel shows exactly "Local file sharing is unavailable on this device. Nothing was saved. (cannot-share-file-type)" and stays ready; `share` is not called |
+
+### Manual on the phones (M)
+
+D-09.M1 to D-09.M3 are on the iPhone, D-09.M4 on both phones.
 
 | ID | Behaviour |
 | --- | --- |
 | D-09.M1 | Backup gate procedure (`solids.md` §10.1): in the installed app, Export backup (JSON) → Save file → share sheet → Save to Files → On My iPhone (a folder such as "Baby tracker"); the file shows in the Files app with the `baby-tracker-…json` name; then Import a backup → Choose file → pick it from On My iPhone → summary "Backup from this phone… Everything in this file is already on this phone"; Done. Nothing changes. PO confirms in the issue |
 | D-09.M2 | Phase 1 exit round trip without risking real data: export from the installed app (D-09.M1), open the same site in a **Safari Private Browsing** tab (separate, empty storage that is thrown away when the tab closes; confirm it shows no entries first), Import a backup there → the summary shows all entries as New → Import → the private tab's timeline for two sample days matches the installed app. Close the private tab |
 | D-09.M3 | The CSV opens in Numbers: columns as §3.2, times readable, a comment starting with `=` shows as text (no formula), no deleted entries |
+| D-09.M4 | (#85) In the installed app on the Android phone: Export backup (JSON) → Save file → the share sheet opens → save on the phone itself. The hint fits what the sheet offers. The file is on the phone and its name ends in `.txt`. Import a backup → Choose file → the file can be picked, not greyed out → "Backup from this phone", "Everything in this file is already on this phone" → Done. Then on the iPhone: a backup still saves as `.json` under On My iPhone and imports as in D-09.M1. Each phone's picker lets a `.json` and a `.txt` be picked, checked with made-up data, not a real backup moved through cloud or mail. Nothing is imported |
 
 ---
 
@@ -1255,3 +1340,24 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
    Add the P-09.S23 unit test so CI fails on a non-synthetic export fixture.
 7. Router, Settings Data section, import screen, view models (§8).
 8. When #11 lands: `entryRepo.forgetUndo()` called after a successful import.
+
+### 14.1 Checklist for #85 (§7.1, ADR 0055)
+
+1. `src/io/file-names.ts`: `ext` also takes `'txt'`.
+2. `src/ui/files.ts`: add `sharePlatform`. `saveFile` and `readPickedFile` do
+   not change.
+3. `src/ui/view/export-vm.ts`: `env.platform`; `hintText`, `savedText`,
+   `jsonNoteText` replace `TEXT.hint`, `TEXT.saved`, `TEXT.jsonNote`; remove the
+   unused `TEXT.shareFailed`; `shareFailedText` uses `safeReason` from
+   `../files` instead of its own copy of the pattern.
+4. `src/ui/components/export-panel.ts`: work out the platform once per panel and
+   pass it on; the `saved` state carries the `kind`.
+5. `src/ui/screens/import.ts`: the `accept` value (§7);
+   `src/ui/view/import-vm.ts`: the intro.
+6. `.gitignore`: add `baby-tracker-*.txt`, in the same commit or before the
+   code. Extend the P-09.S23 guard (test-engineer).
+7. Test helpers (test-engineer): `tests/integration/transfer-support.ts` gets a
+   share-stub mode with `canShare` false; remove its stale "Download" comments
+   and the unused `iCloudWarning`.
+8. `docs/traceability.md`: rows for the new cases; check the table formatting
+   around the D-09.42 rows (PR #109 review).
