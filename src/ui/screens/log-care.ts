@@ -89,7 +89,7 @@ export const logCare: Screen = (root, ctx, route) => {
       // After "The entry changed…" the draft can't be saved, so Back leaves it without asking; Reload asks. A reload would
       // not bring a picked medicine back: it holds back an update's reload, and Back asks about it once stopped (design 7.4.8).
       isDirty: () => (ctx.stopped() ? changed() || picked : !requiresReopen && changed()),
-      unsaved: () => requiresReopen || changed() || picked,
+      unsaved: () => changed() || picked,
     });
     let lastAt: number | undefined;
     const fields = createEntryFields(ctx, {

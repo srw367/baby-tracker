@@ -1784,7 +1784,7 @@ picked                       // new: a medicine added, or on a new dose form ano
 changed = fields.isDirty() || dirty || a typed name in Add medicine
 isDirty:  () => ctx.stopped() ? changed || picked
                               : !requiresReopen && changed
-unsaved:  () => requiresReopen || changed || picked
+unsaved:  () => changed || picked
 
 // src/ui/components/running-fields.ts
 unsaved(): boolean           // new: the comment is not the stored one, a new place is typed
@@ -1858,7 +1858,7 @@ are missing today:
 | Catch up's time boxes, and an edit form's side time boxes | they commit only on change, blur and Enter (`row-time-box.ts:86-90`), so digits still in a focused box are missed today. Catch up's `isDirty` and the edit form's include `holdsText()` |
 | Medicine | also true while Add medicine holds a typed name |
 | Medicine, a dose form | a medicine added (`submitProduct`), or on a new form another one chosen (the product chips; on an edit form that already counts), asks only while `ctx.stopped()`, so Back behaves as today. Without it the reload would bring a new form back with the last-given medicine and dose, and drop a medicine added on an edit form. It always counts as `unsaved`, so an app update's reload asked for before the choice is dropped |
-| Medicine or temperature, "The entry changed…" | `reportStale` (`log-care.ts:442-446`) releases the form today while the draft stays on screen. Instead the form stays registered: a changed draft is dirty only while stopped, so Reload asks and, as today, Back doesn't. It counts as `unsaved`. With nothing changed (a refused Delete) the error line alone keeps the screen |
+| Medicine or temperature, "The entry changed…" | `reportStale` (`log-care.ts:442-446`) releases the form today while the draft stays on screen. Instead the form stays registered: a changed draft is dirty only while stopped, so Reload asks and, as today, Back doesn't. A changed draft counts as unsaved, so an app update's reload is dropped. With nothing changed (a refused Delete) the error line alone keeps the screen once nothing can be saved; it doesn't drop an update's reload |
 | Settings | one registration for all three: a rename that differs from the old name, a non-empty Add place, a phone name typed and not saved. With `confirmLeave`: the confirm bar at the top of the screen. Discard cancels the rename, empties Add place and puts back the last phone name the live query gave, then goes on at once. It never reads the database, which may be closed |
 | Running sleep and breast feed | `unsaved`: the comment, a place typed without Use, a chosen end time, text in the Ended box (`holdsText()`), the Started line's `unsaved()` (text in its box, a refused start time, or a start that did not store), a time to put down that is waiting, failed or unreadable, and, once stopped, a typed place that did not store. The asking registration is dirty only when `ctx.stopped()` **and** unsaved. Until then Back never asks, because these screens save as you go |
 
