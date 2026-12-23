@@ -125,6 +125,11 @@ export interface EntryRepository {
   startSleep(details: SleepEntry['details'], input?: TimerInput): Promise<WriteResult>;
   startBreastFeed(side: 'left' | 'right', input?: TimerInput): Promise<WriteResult>;
   switchSide(id: Uuid, at?: UtcMs): Promise<WriteResult>;
+  /**
+   * Switches to `side` (#137). Already on it: nothing is written, null. No side ends before it started: an `at` before
+   * the open side's start (another tab switched since the tap) takes that start.
+   */
+  switchSideTo(id: Uuid, side: 'left' | 'right', at?: UtcMs): Promise<WriteResult | null>;
   stopTimer(id: Uuid, at?: UtcMs): Promise<WriteResult>;
 
   get(id: Uuid, opts?: { includeDeleted?: boolean }): Promise<Entry | undefined>;
@@ -312,6 +317,33 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     const undo: UndoToken = joined ? slot!.token : { id: next.id, before: rec ? toEntry(rec) : null };
     slot = { token: undo, afterSeq: seq, beforeDoseConfirmed: joined ? slot!.beforeDoseConfirmed : rec?.doseHistoryConfirmed === 1 };
     return { entry: next, undo };
+  }
+
+  async function switchOpenSide(id: Uuid, at: UtcMs | undefined, to?: 'left' | 'right'): Promise<WriteResult | null> {
+    const t = deps.now();
+    const z = deps.zone();
+    return tx(async () => {
+      const rec = await load(id);
+      if (rec.deleted === 1 || rec.running !== 1 || rec.kind !== 'feed' || !isBreastDetails(rec.details)) {
+        throw new ConflictError('Only a running breast feed can switch sides');
+      }
+      const segs = rec.details.segments;
+      if (!Array.isArray(segs)) throw new ConflictError('The feed segments are damaged');
+      const open = segs[segs.length - 1];
+      if (!open || open.end !== null) throw new ConflictError('The feed has no open segment');
+      if (open.side === to) return null;
+      const other = open.side === 'left' ? 'right' : 'left';
+      let when = at ?? t;
+      if (to !== undefined && segs.length > 1) when = Math.max(when, open.start);
+      const segments: BreastSegment[] = [
+        ...segs.slice(0, -1),
+        { ...open, end: when, endZone: z },
+        { side: other, start: when, startZone: z, end: null, endZone: null },
+      ];
+      const next = { ...toEntry(rec), details: { method: 'breast', segments }, updatedAt: t } as Entry;
+      checkValid(next, t);
+      return commit(rec, next);
+    });
   }
 
   /** Does a valid running timer of this kind exist (another entry than `exceptId`)? */
@@ -600,28 +632,11 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     },
 
     async switchSide(id, at) {
-      const t = deps.now();
-      const z = deps.zone();
-      const when = at ?? t;
-      return tx(async () => {
-        const rec = await load(id);
-        if (rec.deleted === 1 || rec.running !== 1 || rec.kind !== 'feed' || !isBreastDetails(rec.details)) {
-          throw new ConflictError('Only a running breast feed can switch sides');
-        }
-        const segs = rec.details.segments;
-        if (!Array.isArray(segs)) throw new ConflictError('The feed segments are damaged');
-        const open = segs[segs.length - 1];
-        if (!open || open.end !== null) throw new ConflictError('The feed has no open segment');
-        const other = open.side === 'left' ? 'right' : 'left';
-        const segments: BreastSegment[] = [
-          ...segs.slice(0, -1),
-          { ...open, end: when, endZone: z },
-          { side: other, start: when, startZone: z, end: null, endZone: null },
-        ];
-        const next = { ...toEntry(rec), details: { method: 'breast', segments }, updatedAt: t } as Entry;
-        checkValid(next, t);
-        return commit(rec, next);
-      });
+      return (await switchOpenSide(id, at))!; // with no side named it always writes
+    },
+
+    switchSideTo(id, side, at) {
+      return switchOpenSide(id, at, side);
     },
 
     async stopTimer(id, at) {

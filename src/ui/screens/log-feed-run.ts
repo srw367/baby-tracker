@@ -141,19 +141,22 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       // The Switch offers its own Undo, as the Home card does (timeline.md 4.1, N-09).
       // Stamped at this tap, as Stop is, so a Stop tapped while the switch still waits is not before it (#137).
       const at = ctx.now();
+      // The parent chose the side on the button: a feed already on it (switched in another tab) is left as it is.
+      const target = buildTimerCard(entry, at).sides?.current === 'left' ? 'right' : 'left';
       void writes.run(async () => {
-        // A switch stored since the tap (another tab) began the open side later than it: no side ends before it starts.
-        const now = await ctx.entries.get(id);
-        const segs = now?.kind === 'feed' && now.details.method === 'breast' && Array.isArray(now.details.segments) ? now.details.segments : [];
-        return ctx.entries.switchSide(id, segs.length > 1 ? Math.max(at, segs[segs.length - 1]!.start) : at);
+        const r = await ctx.entries.switchSideTo(id, target, at);
+        if (r) return r;
+        const stored = await ctx.entries.get(id);
+        const now = stored ? runningFeed([stored]) : undefined;
+        if (now && !leaving && writes.mounted()) {
+          entry = now;
+          paint(ctx.now());
+        }
+        return null;
       }).then((o) => {
         switchBusy = false;
         switchBtn.disabled = busy; // not while a Stop is in flight
-        if (!o.ok) return;
-        const r = o.value as WriteResult;
-        const d = r.entry.kind === 'feed' ? r.entry.details : null;
-        const now = d !== null && d.method === 'breast' ? d.segments[d.segments.length - 1]?.side : undefined;
-        offerUndo(ctx, r, { parts: [now ? `Switched to ${sideText(now)}` : 'Switched sides'] });
+        if (o.ok && o.value) offerUndo(ctx, o.value as WriteResult, { parts: [`Switched to ${sideText(target)}`] });
       });
     });
 

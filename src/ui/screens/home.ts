@@ -179,17 +179,22 @@ export const home: Screen = (root, ctx) => {
     for (const [id, c] of cards) {
       if (!live.has(id)) {
         c.el.remove();
+        c.dispose();
         cards.delete(id);
       }
     }
     running.forEach((e, i) => {
       let card = cards.get(e.id);
+      // A card that comes up after the first paint waits to be read (#137), as does the rebuild of one still waiting.
+      let arrived = !first && !card;
       if (card && !card.update(e, now)) {
+        arrived = card.waiting();
         card.el.remove();
+        card.dispose();
         card = undefined;
       }
       if (!card) {
-        card = createTimerCard(ctx, e, now);
+        card = createTimerCard(ctx, e, now, arrived);
         cards.set(e.id, card);
       }
       if (timers.children[i] !== card.el) timers.insertBefore(card.el, timers.children[i] ?? null); // moves nothing when in place
@@ -255,5 +260,6 @@ export const home: Screen = (root, ctx) => {
     clearExpiry();
     stopWatch();
     stopTick();
+    for (const c of cards.values()) c.dispose();
   };
 };

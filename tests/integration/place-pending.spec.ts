@@ -159,7 +159,8 @@ test.describe('Stop it and start new', () => {
       await expect(btn(page, c.button)).toBeVisible();
       await c.seed(page);
       await btn(page, c.button).click();
-      await expect(btn(page, 'Stop it and start new')).toBeVisible();
+      // It takes a press once it has been on screen long enough to read (#137); the taps below may be raw ones.
+      await expect(btn(page, 'Stop it and start new')).toBeEnabled();
     };
     const added = async (page: Page) => (await allEntries(page)).find((e) => e.id !== c.old)!;
 

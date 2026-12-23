@@ -728,6 +728,7 @@ interface EntryRepository {
   startSleep(details: SleepEntry['details'], input?: TimerInput): Promise<WriteResult>;   // F-02, F-04
   startBreastFeed(side: 'left' | 'right', input?: TimerInput): Promise<WriteResult>;     // F-01, F-04
   switchSide(id: Uuid, at?: UtcMs): Promise<WriteResult>;                  // F-01, F-04; at default now()
+  switchSideTo(id: Uuid, side: 'left' | 'right', at?: UtcMs): Promise<WriteResult | null>;  // null: already on `side` (#137)
   stopTimer(id: Uuid, at?: UtcMs): Promise<WriteResult>;                   // F-04; sleep or breast feed
   undoLast(): Promise<WriteResult | null>;                                 // N-09
 

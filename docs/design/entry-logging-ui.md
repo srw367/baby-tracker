@@ -529,10 +529,34 @@ editor must check that the wording still fits when it reuses the key.
   then (another tab), nothing is stopped or started: the bar is redrawn as "A
   different feed (sleep) is already running since ..." and the parent taps again;
   time, place and comment stay (#137).
+- **A running timer is never stopped by a tap begun before the parent could read
+  which timer it is (#137).** The "already running" bar and a changed timer card
+  come up under a finger that may still be tapping. `components/wait-to-read.ts`
+  is the one rule for both:
+  - "Stop it and start new" takes no press until the bar has been on screen,
+    unchanged, for 800 ms with no press anywhere (pointer, Enter or Space). Each
+    press starts the wait again, as does coming back to the app. A redrawn bar
+    waits afresh. Once over, the wait does not return.
+  - A press begun before the wait is over does not count when released after
+    it, nor does a repeating key.
+  - The button looks disabled and has `aria-disabled="true"` until then. It
+    stays focusable, so the keyboard works the same way.
+  - "Open it" stops nothing, so it only waits out the burst: 400 ms with no
+    press. It does not look disabled.
+  - A timer card waits the same way (Stop and Switch 800 ms; the card link and
+    "Open" 400 ms) when it comes up, or takes another timer's place, on a screen
+    already in use. A card that was there when the screen opened, or that is
+    rebuilt for the same timer (Switch, over 24 h), does not wait.
+  - A card is rebuilt for another timer, so its buttons always act on the timer
+    it shows. If that timer is no longer running, the card says "This timer is
+    no longer running."
 - **Switch is stamped at its tap (#137),** as Stop is, so a Stop tapped while the
   switch waits in the queue is not before it, and each side gets its time up to
   the tap. If another tab's switch began the open side after that tap, the
   Switch takes that side's start instead, so no side ends before it starts.
+  **The parent chose the side on the button (#137).** If that side is already the
+  open one when the write runs (`switchSideTo`), nothing is stored and the side
+  is shown: the running screen repaints; a timer card says "Already on Right".
   Timer cards hold no typed text and are not affected. A timer card on
   Home, Feed or Sleep holds its presses too and says "Couldn't stop" or
   "Couldn't switch sides" above its buttons, not in a toast.
@@ -935,7 +959,8 @@ confirms it on the real phone.
 - Starting a timer of a kind that is already running (`ConflictError`, for
   example from a second phone's data in Phase 2 or a stale screen) shows a
   confirm bar: "A night sleep is already running since 9:02 PM." [Open it]
-  [Stop it and start new]. Nothing is stopped without that tap.
+  [Stop it and start new]. Nothing is stopped without that tap, and the bar
+  takes it only once it could have been read (§4.6, #137).
 - A route `#/log/<kind>/<id>` whose entry is no longer running shows the edit
   form; one that is deleted or missing shows "This entry was deleted." and a
   Home button.

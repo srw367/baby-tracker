@@ -504,28 +504,40 @@ test.describe('Switch during a slow write', () => {
     expect(await sides(page)).toEqual([['left', START, T], ['right', T, T + MIN]]);
   });
 
-  test('F-04 breast feed: another tab switched after this tap: the Switch still stores, with no side ending before it starts', async ({ page, context, baseURL }) => {
+  /** Another tab's switches, `at` each instant, land between the tap on "Switch to Right" and its write. */
+  const otherSwitched = async (page: Page, context: import('@playwright/test').BrowserContext, baseURL: string | undefined, ...at: number[]) => {
     await feed(page, context, baseURL);
     const other = await context.newPage();
     await open(other, baseURL);
-    const later = T + 2 * MIN;
     await openComment(page);
-    const slow = await otherTab(other, [
-      {
-        from: ID_FEED,
-        details: {
-          segments: [
-            { side: 'left', start: START, startZone: 'America/New_York', end: later, endZone: 'America/New_York' },
-            { side: 'right', start: later, startZone: 'America/New_York', end: null, endZone: null },
-          ],
-        },
-      },
-    ]);
+    const zone = 'America/New_York';
+    const starts = [START, ...at];
+    const segments = starts.map((start, i) => {
+      const end = starts[i + 1] ?? null;
+      return { side: i % 2 ? 'right' : 'left', start, startZone: zone, end, endZone: end === null ? null : zone };
+    });
+    const slow = await otherTab(other, [{ from: ID_FEED, details: { segments } }]);
     await commentBox(page).fill('slow');
     await btn(page, 'Switch to Right').click();
     await slow.release();
-    await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(3);
-    expect(await sides(page)).toEqual([['left', START, later], ['right', later, later], ['left', later, null]]);
+  };
+
+  test('F-04 breast feed: another tab already switched to that side: nothing more is stored and the side is shown', async ({ page, context, baseURL }) => {
+    const later = T + 2 * MIN;
+    await otherSwitched(page, context, baseURL, later);
+    await expect(btn(page, 'Switch to Left')).toBeEnabled();
+    await expect(main(page).locator('.timer-side')).toHaveText('Right');
+    await expect.poll(async () => (await entryOf(page, ID_FEED)).comment).toBe('slow');
+    expect(await sides(page)).toEqual([['left', START, later], ['right', later, null]]);
+    await expect(main(page).getByRole('alert')).toHaveCount(0);
+    await expect(toast(page).filter({ hasText: 'Switched' })).toHaveCount(0);
+  });
+
+  test('F-04 breast feed: another tab switched there and back after this tap: the Switch stores, with no side ending before it starts', async ({ page, context, baseURL }) => {
+    const [there, back] = [T + MIN, T + 2 * MIN];
+    await otherSwitched(page, context, baseURL, there, back);
+    await expect.poll(async () => segsOf(await entryOf(page, ID_FEED)).length).toBe(4);
+    expect(await sides(page)).toEqual([['left', START, there], ['right', there, back], ['left', back, back], ['right', back, null]]);
     await expect(main(page).getByRole('alert')).toHaveCount(0);
   });
 });

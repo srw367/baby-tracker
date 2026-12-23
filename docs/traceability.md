@@ -2910,7 +2910,26 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: a second quick tap on Switch switches once, and the next one is stamped at its own tap | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: Switch then Started moved past that tap is refused; an earlier Started keeps the switch time | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: Switch then an Ended time before that tap is refused at Stop; Now then stops | passing (local WebKit) |
-| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: another tab switched after this tap: the Switch still stores, with no side ending before it starts | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: another tab already switched to that side: nothing more is stored and the side is shown | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: another tab switched there and back after this tap: the Switch stores, with no side ending before it starts | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: the other tab's slow write lands after the tap: the new timer is shown, not stopped; a second tap replaces it | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: Open it opens the timer that was shown last | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/place-pending.spec.ts` | F-04 {breast feed, sleep}: the new timer appears between the stop and the start: it is shown, not stopped | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Nap, Night, Left, Right} on a stale screen, quick {mouse, touch} taps: the running {sleep, feed} is not stopped; a tap after the wait replaces it | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {sleep, feed} bar redrawn for another timer, quick {mouse, touch} taps: the new {sleep, feed} is not stopped; a tap after the wait replaces it | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Nap, Night, Left, Right}, quick {mouse, touch} taps over Open it: the screen is not left; Open it works once the taps stop | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Stop it and start new looks disabled until the wait is over | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 a press anywhere starts the wait again | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 a press begun before the wait is over does not count when released after it | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 keyboard {Enter, Space}: refused during the wait and when held across it, taken after | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Sleep, Home}: a timer that was on screen all along stops at once | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Sleep, Home}: the card of a timer stopped behind its back says so when Stop is tapped | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Sleep, Home}: Switch on a card whose feed was already switched stores nothing and says so | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Sleep: a card changed to another timer takes no quick {mouse, touch} taps, then acts on the timer it shows | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Home: a card changed to another timer takes no press until it has been read, and Open goes to that timer | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Home: after Switch the card of the same feed stops without a wait | passing (local WebKit) |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switchSideTo the other side switches at the given instant | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switchSideTo the side that is already open stores nothing and keeps the Undo of the last write | passing |
+| F-04 | 1 | `tests/unit/repo/breast-feed.test.ts` | F-04.8 switchSideTo never ends a side before it started | passing |
+
+The `stop-unseen.spec.ts` bar tests run at 390x664, 375x667 and 320x568 on a paused page clock.
