@@ -520,6 +520,11 @@ editor must check that the wording still fits when it reuses the key.
   time to put down is optional: emptied, it never refuses. After a failed write the same Started time typed again is written
   again. A value that is only still being saved does not refuse: Stop waits for
   it, and refuses if that write then fails. A typed place never blocks Stop.
+  Stop takes the end at the tap (with Now, the time of the tap) and the Ended
+  controls are locked until the stop is done or refused. The end is checked
+  against the stored start, so a start changed just before the tap counts.
+  "Stop it and start new" stops the old timer only if it still runs, so it can
+  be tapped again after a failed start (#132).
   Timer cards hold no typed text and are not affected. A timer card on
   Home, Feed or Sleep holds its presses too and says "Couldn't stop" or
   "Couldn't switch sides" above its buttons, not in a toast.

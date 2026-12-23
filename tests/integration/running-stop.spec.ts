@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   CHIP_15, HOUR, ID_FEED, ID_SLEEP, MIN, SAVE_FAILED, T,
-  allEntries, btn, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBreast, seedSleep, segsOf, setTime,
+  allEntries, btn, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBreast, seedSleep, segsOf, setNow, setTime,
   settleBox, sleepDetails, toast,
 } from './support';
 import { expectBy, expectDirectlyAbove, line, press, tapLow } from './by-button';
@@ -361,3 +361,61 @@ test.describe('Stop refused over the Started time or the time to put down', () =
     expect(sleepDetails(await stopped(page, ID_SLEEP)).settleMinutes).toBe(12);
   });
 });
+
+// #132: Stop checks the end against the stored start, takes the end at the tap, and locks the Ended box while it works.
+/** Holds every write to `entries` until the page's release() is called (as in save-in-flight.spec.ts). */
+const holdEntries = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const r = indexedDB.open('baby-tracker');
+        r.onsuccess = () => {
+          const w = window as unknown as { release: () => void };
+          const st = r.result.transaction('entries', 'readwrite').objectStore('entries');
+          let held = true;
+          w.release = () => (held = false);
+          const spin = () => {
+            st.get('none').onsuccess = () => {
+              resolve();
+              if (held) spin();
+              else r.result.close();
+            };
+          };
+          spin();
+        };
+      }),
+  );
+const release = (page: Page) => page.evaluate(() => (window as unknown as { release: () => void }).release());
+
+for (const t of TIMERS) {
+  test(`F-04 ${t.name}: Started moved before the Ended time, then Stop at once, stops the first time`, async ({ page, context, baseURL }) => {
+    await running(page, context, baseURL, t);
+    await setTime(page, 'Ended', '2027-01-15T19:30');
+    await btn(page, 'Change').click();
+    await typeOver(page, startedBox(page), '7:00');
+    await btn(page, t.stop).tap(); // at once: nothing waits for the new start to be written
+    await expect.poll(async () => (await entryOf(page, t.id)).running).toBe(0);
+    expect(await entryOf(page, t.id)).toMatchObject({ start: T - 3 * HOUR, end: T - 150 * MIN });
+  });
+
+  test(`F-04 ${t.name}: while Stop waits for a slow write the Ended box is locked, and the end is the time of the tap`, async ({ page, context, baseURL }) => {
+    await running(page, context, baseURL, t);
+    await holdEntries(page);
+    await btn(page, t.stop).tap();
+    await expect(endedBox(page)).toBeDisabled();
+    for (const name of ['Yesterday', 'AM', CHIP_15]) await expect(group(page, 'Ended').getByRole('button', { name, exact: true })).toBeDisabled();
+    await setNow(context, T + 5 * MIN);
+    await release(page);
+    await expect.poll(async () => (await entryOf(page, t.id)).running).toBe(0);
+    expect(await entryOf(page, t.id)).toMatchObject({ end: T });
+  });
+
+  test(`F-04 ${t.name}: after a refused Stop the Ended box can be typed in again`, async ({ page, context, baseURL }) => {
+    await running(page, context, baseURL, t);
+    await setTime(page, 'Ended', '2027-01-15T19:00');
+    await tapLow(page, t.stop);
+    await expect(group(page, 'Ended').getByRole('alert')).toHaveText(BEFORE_START);
+    await expect(endedBox(page)).toBeEnabled();
+    await expect(group(page, 'Ended').getByRole('button', { name: CHIP_15, exact: true })).toBeEnabled();
+  });
+}

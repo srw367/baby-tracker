@@ -168,3 +168,24 @@ describe('F-21 names and the refused save (#116)', () => {
       .toBe('The reading history changed. Your reading is kept. To save it, tap the reading or a method, then Save.');
   });
 });
+
+// #121: the phone in another zone than home: a home time says which zone it is.
+describe('D-11 home times are labelled when the phone is in another zone (#121)', () => {
+  const e = { start: Date.parse('2027-01-15T23:00:00Z'), startZone: NY, end: null, endZone: null, running: 0 as const };
+
+  test('D-11.24 the home time carries the home zone; the logged-elsewhere time follows', () => {
+    expect(careRowTimeText(e, NY, 'America/Los_Angeles')).toBe('6:00 PM ET');
+    expect(careRowTimeText({ ...e, startZone: 'America/Los_Angeles' }, NY, 'America/Los_Angeles')).toBe('6:00 PM ET (3:00 PM PST)');
+    expect(careAgedTimeText(e, NY, e.start + HOUR, 'Asia/Kolkata')).toBe('Jan 15, 6:00 PM ET · 1 h 0 min ago');
+  });
+
+  test('D-11.25 nothing changes when the phone and home zones agree', () => {
+    expect(careRowTimeText(e, NY, NY)).toBe('6:00 PM');
+    expect(careRowTimeText(e, NY, 'America/Detroit')).toBe('6:00 PM');
+  });
+
+  test('D-11.26 a time that already names its zone is not labelled twice', () => {
+    const fallBack = { ...e, start: Date.parse('2027-11-07T05:30:00Z') };
+    expect(careRowTimeText(fallBack, NY, 'America/Los_Angeles')).toBe('1:30 AM EDT');
+  });
+});

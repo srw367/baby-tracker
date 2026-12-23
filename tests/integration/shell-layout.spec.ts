@@ -210,8 +210,12 @@ test.describe('N-01.16 the nav hides while a text field has focus', () => {
     const box = await openComment(page);
     await box.focus();
     await expect(nav(page)).toBeHidden();
+    // #131: the 400 ms are the app's, counted on its own clock. Counted on the wall clock they also held the test's own
+    // round trips to the browser, which a loaded machine stretches past them.
+    await page.clock.pauseAt(T + MIN);
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await expect(nav(page)).toBeVisible({ timeout: 400 });
+    await page.clock.runFor(400);
+    await expect(nav(page)).toBeVisible();
   });
 
   test('N-01.16 moving focus between two inputs never shows the nav in between (sampled at 50 ms)', async ({ page, context, baseURL }) => {
