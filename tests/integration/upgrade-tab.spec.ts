@@ -316,7 +316,10 @@ const TYPED: Typed[] = [
     unchanged: (page) => expect(main(page).getByRole('textbox', { name: 'Amount (oz)' })).toHaveValue('3.5'),
     async save(page) {
       const formula = btn(page, 'Formula');
-      if ((await formula.getAttribute('aria-pressed')) !== 'true') await formula.click();
+      if ((await formula.getAttribute('aria-pressed')) !== 'true') {
+        await formula.click();
+        await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
+      }
       await btn(page, 'Save').click();
     },
   },
@@ -333,7 +336,7 @@ const TYPED: Typed[] = [
       await expect(main(page).getByRole('textbox', { name: 'Start time' })).toHaveValue('9:15');
       await expect(btn(page, 'Wet')).toHaveAttribute('aria-pressed', 'true');
     },
-    save: (page) => btn(page, 'Save 1 entry').click(),
+    save: (page) => btn(page, 'Save all (1)').click(),
   },
   ...SETTINGS_FIELDS,
 ];
