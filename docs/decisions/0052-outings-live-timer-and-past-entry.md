@@ -1,7 +1,7 @@
 # 0052. An outing is a timer or a past entry, and its place defaults like any other
 
 - Date: 2026-12-23
-- Status: proposed
+- Status: accepted
 - Requirements: F-14, F-04, F-16, F-19, S-09, S-13, D-10, N-03
 - Issue: #157. Design: `docs/design/outings-and-growth.md` §4, §6
 
@@ -49,6 +49,9 @@ A3, B1 and C2.
 
 ## Consequences
 
+- The PO agreed on 2026-12-23 that an outing's place starts as Home, or the temporary
+  default, meaning no place was named. The same day the GPS point was dropped from F-14
+  (ADR 0053), so the options above that mention it no longer weigh.
 - Phase 4 leaves outings at Home out of "most-visited locations".
 - A forgotten outing timer makes the day's total too long until its end is corrected, as
   with sleep.

@@ -1,7 +1,9 @@
 # 0053. The GPS point is off by default, rounded, and added after the outing is saved
 
 - Date: 2026-12-23
-- Status: proposed (needs the PO's answer and a security review)
+- Status: rejected (PO dropped the GPS point, 2026-12-23)
+- Reason: the point would be mostly our own address, needed much protective work, and
+  would be readable by other pages on the shared host.
 - Requirements: F-14, P-01, P-09, D-05, D-09, D-01, N-03
 - Issue: #157. Design: `docs/design/outings-and-growth.md` §5
 
@@ -56,25 +58,13 @@ with "Location Accuracy" off an Android phone uses satellites and sensors only.
 
 ## Decision
 
-A2, B2, C2, D2 and E2.
-
-- One request per started outing. No tracking, nothing for a past outing.
-- The request prefers satellites (`enableHighAccuracy: true`) and gives up after 30 s.
-- A point is stored only with an accuracy of 1,000 m or better and within 5 minutes of
-  the start.
-- The point can be removed from an entry. It is never shown on a map, linked to one or
-  logged.
+Option A4, no GPS. The PO changed F-14 on 2026-12-23. The proposal before that was A2,
+B2, C2, D2 and E2.
 
 ## Consequences
 
-- P-01 and P-09 hold for what the app does. The app can't promise that a position lookup
-  uses no network. The PO has to accept that or drop the point.
-- Rounding makes the point less exact. It doesn't hide where we live.
-- Starting indoors will often give no point.
-- Files exported earlier keep a point that is removed later.
-- From Phase 2 the point would also be on the Pi and the other phone.
-- The permission belongs to the web address, so other pages on the same `github.io` host
-  would share it until the app moves to the Pi.
-- How an installed iPhone app keeps the permission has to be checked on the phone.
-- If the PO drops the point before version 4 ships, the field is left out. Afterwards it
-  could only stay empty (ADR 0049).
+- Outings have no position field, permission, setting or phone check. The app never asks
+  for the phone's location.
+- The place name is what says where an outing was (F-14, S-09).
+- The field is left out of version 4. Adding it later would need a new storage version
+  (ADR 0049).

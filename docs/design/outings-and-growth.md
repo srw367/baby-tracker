@@ -1,17 +1,15 @@
 # Design: weight and height, outings, time outside, feed sides (Phase 3, #155)
 
-Status: proposed. Scope is PO decision 322: weight and height (F-10, #156),
-outings and walks (F-14, #157), time outside today (S-13, #158), and editing the
-sides of a stopped breast feed (F-07, #57). Pumping, custom event types, the PIN
-lock and all Phase 4 statistics are outside it.
+Status: updated for the security design review on #155 and the PO's answers of
+2026-12-23. Scope is PO decision 322: weight and height (F-10, #156), outings and
+walks (F-14, #157), time outside today (S-13, #158), and editing the sides of a
+stopped breast feed (F-07, #57). Pumping, custom event types, the PIN lock and all
+Phase 4 statistics are outside it.
 
-Decisions: ADR 0051 (weight and height), 0052 (outings), 0053 (GPS point),
-0054 (feed sides). Questions for the PO are in §11. Three of them must be answered
-before version 4 ships, because a released version's fields can't be changed or
-removed (ADR 0049).
+Decisions: ADR 0051 (weight and height), 0052 (outings), 0053 (GPS point,
+rejected), 0054 (feed sides). The PO's answers are in §11.
 
-Examples and tests use made-up data only. GPS test points use latitude and
-longitude between 0 and 1, which is open sea. A real place never goes in this repo.
+Examples and tests use made-up data only, including any birth date and sex.
 
 ## 1. Overview
 
@@ -19,17 +17,14 @@ longitude between 0 and 1, which is open sea. A real place never goes in this re
 | --- | --- | --- |
 | Weight and height | New kind `growth`: one entry holds a weight, a height or both | version 4 |
 | Outings | New kind `outing`: a live timer, or a past entry with start and end | version 4 |
-| GPS point | Optional field on an outing, off by default | version 4 (field), one device setting |
+| Birth date and sex | Shared setting `baby`, reserved; asked for in Phase 4 | version 4 |
 | Time outside | One line on Home, computed from outings | none |
 | Feed sides | Edit screen of a stopped breast feed | none |
 
 ```
-Home ──tap──> Growth form ──────────────> entries.create ──┐
+Home ──tap──> Growth form ──────────────> entries.create ──────┐
      ──tap──> Outing chooser ──tap──────> entries.startOuting ──> IndexedDB (D-01)
-                    │                          │ saved first
-                    │                          └─> GPS request, only if turned on
-                    │                                 └─> entries.addOutingGps, or nothing
-                    └─ Past outing… ────> entries.create
+                    └─ Past outing… ────> entries.create ──────┘
 Home "Outside today" <── summarizeDay(day's entries, now)  (never stored)
 ```
 
@@ -45,53 +40,112 @@ type Weight = { value: number; unit: 'lb' | 'kg' };   // 12 lb 8 oz is { value: 
 type Height = { value: number; unit: 'in' | 'cm' };
 type GrowthDetails = { weight: Weight | null; height: Height | null };  // at least one
 
-// ADR 0052, 0053. An interval, with a timer like sleep.
-type GpsPoint = { lat: number; lon: number; accuracyM: number };
-type OutingDetails = { type: 'outing' | 'walk'; gps: GpsPoint | null };  // 'walk' shows as "Walk / hike"
+// ADR 0052. An interval, with a timer like sleep.
+type OutingDetails = { type: 'outing' | 'walk' };  // 'walk' shows as "Walk / hike"
 ```
+
+**Rebuild.** `cleanDetails` (`domain/rebuild.ts`) returns the details of a kind it
+doesn't know unchanged, so both new kinds need their own branch. It builds them from
+own properties only, at every level:
+
+- `growth`: exactly `weight` and `height`; each is `null` or exactly `value` and
+  `unit` (`cleanQuantity`). A missing one stays `undefined` and fails validation.
+- `outing`: exactly `type`.
 
 Validation (`validateEntry`, the same in every mode):
 
 | Field | Rule |
 | --- | --- |
-| `details.weight`, `details.height` | `null`, or a finite value above 0 with a known unit. Both `null`: `details` / `required` |
+| `details.weight` | `null`, or unit `lb` or `kg` and a finite value above 0 for which **pounds × 160 is finite**, pounds being `value` or `value / 0.45359237` |
+| `details.height` | `null`, or unit `in` or `cm` and a finite value above 0 whose value in the other unit (1 in = 2.54 cm) is finite |
+| both | Both `null`: `details` / `required` |
 | `growth` | `end` null, `running` 0 |
 | `details.type` | `outing` or `walk` |
-| `details.gps` | `null`, or `lat` −90 to 90 and `lon` −180 to 180, each with at most 3 decimals, and `accuracyM` a whole number from 0 to 1,000 |
 | `outing` | The timer rules of sleep (`validateTimerEnd`), and the 24 h limit |
 | Zones | The existing `checkZone`, as for sleep. The stricter named-zone rule of medicine isn't used, so a phone that reports an odd zone can never block Stop |
+
+A finite value can still overflow when it is converted: 1.7e308 lb would show as
+"Infinity lb NaN oz". Such a value is refused, as temperature already refuses one
+(`details` issue; an import file with it is refused). The formatters also leave out a
+measurement whose result isn't finite, so no screen ever shows `NaN` or `Infinity`.
 
 The range check for weight and height is on the form only (§3), so old or imported
 values always load (the pattern of ADR 0048).
 
-### 2.1 Version 4 [N-07, D-07, D-09]
+### 2.1 Version 4 [N-07, N-04, D-07, D-09]
 
 `SCHEMA_VERSION` becomes 4, once for the whole phase. The stores and indexes are
 those of version 3. The step `migrations/v004.ts` only sets `schemaVersion: 4`; there
 is no old data to convert. The importer uses the same step, so version 1 to 3 backups
 still import. A version 3 app refuses a version 4 database and a version 4 file.
 
-Both kinds and the GPS field go into the first version 4 release, even if their
-screens arrive in later deploys. Otherwise the second one would need a version 5.
+Both kinds and the `baby` setting (§2.3) go into the first version 4 release, even if
+their screens arrive in later deploys. Otherwise the second one would need a
+version 5. No room is reserved for pumping (PO, 2026-12-23).
 
-**Conditions before any version 4 code is merged to `main`** (a merge deploys):
+**Conditions before any version 4 code is merged to `main`** (a merge deploys).
+Conditions 1, 4, 5 and 6 are data-model-and-storage.md §7.4.5 rule 7 in full.
 
-1. #112 part 1 has been live for at least one deploy, and both parents have opened it.
-2. #112 part 2 and #153 are merged before it or in the same deploy.
-3. The parents have tested the update on their phones (decision 318), and a JSON
-   backup from the phone in use passes the import check.
-4. Version 3's schema and sample export are frozen as fixtures (they don't exist yet).
-5. PO questions 1 to 3 are answered (§11).
+1. The version read and the check on every open (#112 part 1) have reached every
+   phone in an earlier build.
+2. #153 has reached every phone in an earlier build (below).
+3. The running build is confirmed on **every phone and in every browser** that has
+   the app. Having opened it once after a deploy isn't enough: a new service worker
+   waits, and is applied only at a later cold start (`applyAtBoot`, `sw/client.ts`)
+   or when the parent taps Reload (`apply`). An Android browser tab may go on running
+   an old build on the same database as the installed app. The app shows no build
+   number, but every JSON export carries `appVersion` (`package.json`, 0.1.0 today)
+   and the import preview shows it. So the release with conditions 1 and 2 raises
+   that version, and the export of condition 4 proves the build.
+4. A JSON export from **each** phone passes the import check (decision 120), and one
+   from each other browser that holds its own entries.
+5. N-07.25, N-07.26 and N-07.34 pass for the version 4 upgrade.
+6. The parents know to open the app when they have a few minutes, because updates
+   apply by themselves at a cold start.
+7. #112 part 2 is merged before version 4 or in the same deploy.
+8. The parents have tested the update on their phones (decision 318).
+9. Version 3's schema and sample export are frozen as fixtures (they don't exist yet).
+
+**#153.** When another tab upgrades the database, the `versionchange` handler in
+`db/open.ts` waits for writes already running, then closes and reloads. It doesn't
+ask the form guard, so typed input is lost. It can also lose a Stop: the running
+screens read the entry, check it and only then call `stopTimer`, and a read doesn't
+count as a pending write, so the reload can fall between the two. The fix reuses the
+notice with a Reload button from #112 part 1. It blocks version 4 because the upgrade
+is what sets the handler off. The handler that runs is the one in the **old** tab, so
+the fix must be in the build the phones already run: an earlier deploy, not the same
+one.
 
 ### 2.2 What Phase 4 will need
 
 - **S-09** (time outside, number of outings, most-visited places): type, times and
   location are enough. An outing whose place is Home is left out of "most-visited".
 - **S-07** (percentile curves): the tables are by sex and age, in kg and cm. Values are
-  stored as entered and converted without rounding, so precision is enough. **The app
-  doesn't store the baby's birth date or sex** (question 2). Under 2 years the tables
-  use length lying down, from 2 years standing height; age decides which, so the entry
-  needs no extra field. The form's label is "Height (length)".
+  stored as entered and converted without rounding, so precision is enough. Birth date
+  and sex are the setting of §2.3. Under 2 years the tables use length lying down,
+  from 2 years standing height; age decides which, so the entry needs no extra field.
+  The form's label is "Height (length)".
+
+### 2.3 Birth date and sex [S-07, N-07, D-09, P-09]
+
+Reserved in version 4; the values are asked for in Phase 4.
+
+```ts
+type Baby = { birthDate: string /* 'YYYY-MM-DD' */; sex: 'female' | 'male' };
+// sharedSettings key 'baby', value: Baby | null (null = cleared). Not seeded.
+```
+
+| Piece | Rule |
+| --- | --- |
+| `validateSharedSetting` | Key `baby`: `null`, or a plain object with exactly the two own keys, `birthDate` a real calendar date written `YYYY-MM-DD` (four-digit year; 30 February is refused) and `sex` `female` or `male` |
+| `rebuildSetting` | Today it passes object values through unchanged, except `tempLocation`. A `baby` object is rebuilt to `{ birthDate, sex }` from own properties |
+| Repository | `getBaby(): Promise<Baby \| null>`, `null` for anything invalid. `setBaby(value: Baby \| null)` validates, then writes like other settings (`dirty`, `localSeq`). Clearing stores `null`; the record is never removed (D-05) |
+| Settings screen | Only when a value is stored: "Baby's birth date and sex are saved." and **Clear**, which asks "Clear the baby's birth date and sex?". The values aren't shown. Phase 4 adds the fields |
+| Import | The merge rules don't change: the phone's own value, or its clearing, is kept. When the file adds a value (or replaces an unreadable one), the preview shows both values under "Settings that will change", so a wrong file is noticed: "Baby's birth date and sex will be added: Mar 4, 2026, female" (decision 324). The date is written out from the text, never through a time zone. A `null` record gets no line |
+| Export | In the JSON backup, not in the CSV |
+
+No birth date or sex appears in a toast, console message or problem text. Clearing
+doesn't reach files that were already exported.
 
 ## 3. Weight and height [F-10, F-13, F-06, F-08, F-16, F-19, N-01, N-03]
 
@@ -112,7 +166,8 @@ Comment), as on the other forms (decision 114).
 - **Showing pounds:** `tenths = round(value × 160)`, then `floor(tenths / 160)` lb and
   `(tenths mod 160) / 10` oz. This gives back any tenth of an ounce that was typed, and
   can never show "16 oz".
-- **Limits, checked on Save**, limits included, nothing rounded:
+- **Limits, checked on Save** for new or changed values (F-10), limits included,
+  nothing rounded. Stored and imported values are not limited.
 
   | | US | Metric |
   | --- | --- | --- |
@@ -142,9 +197,9 @@ convert) and `src/ui/view/growth-vm.ts` (checks and texts).
 | Route | Screen |
 | --- | --- |
 | `#/log/outing` | Chooser: Time, `[Outing]` `[Walk / hike]`, "Past outing…", Optional. A tap on either type saves a running outing at once |
-| `#/log/outing/<id>`, running | Type, big timer, Started (Change), Location, Ended, Stop and save, Delete, Optional (GPS line, Comment). Every control saves as it is used |
+| `#/log/outing/<id>`, running | Type, big timer, Started (Change), Location, Ended, Stop and save, Delete, Optional (Comment). Every control saves as it is used |
 | `#/log/outing/past` | Start, End (default Now), Type, Location, Save, Optional (Comment). Start and type are required |
-| `#/log/outing/<id>`, stopped | The edit screen: Start, End, Type, Save, Delete, Optional (GPS line, Location, Comment) |
+| `#/log/outing/<id>`, stopped | The edit screen: Start, End, Type, Save, Delete, Optional (Location, Comment) |
 
 Location stands above Stop or Save on the running and past screens, because F-14 makes
 it a main field. `createEntryFields` gets an option for that; other forms stay as they are.
@@ -166,6 +221,9 @@ and start new"; the card's own Stop does that.
 - **Zones.** Start keeps the zone of the phone at Start, end the zone at Stop. The
   length comes from UTC. Edits keep each end's zone.
 - **Undo** of a start deletes the outing, Undo of a stop makes it run again, as today.
+- **The running screen's writes** (Stop, type, place, comment, Delete) send no
+  `ifLocalSeq`, so a change made meanwhile never makes them fail. Nothing writes to an
+  outing in the background.
 
 ### 4.3 Location [F-16, F-19]
 
@@ -173,108 +231,25 @@ An outing starts with the same default as every entry: the temporary default if 
 otherwise Home. Saved places, "+ New" and "Use for all new entries until I clear it"
 work as elsewhere. Starting an outing never changes the default for other entries.
 
-Home on an outing means "no other place named". The Timeline already hides Home, so the
+Home on an outing means "no place was named". The Timeline already hides Home, so the
 row just reads "Walk · 45m". This follows F-16 as written and keeps two taps.
 
 ### 4.4 Repository
 
 ```ts
-startOuting(type, input?: TimerInput): Promise<WriteResult>;
-/** Merges inside the transaction, so a type change can't wipe a point that just arrived. */
-updateOutingDetails(id, part: { type?: OutingType; gps?: null }, opts?: { joinUndo?: UndoToken }): Promise<WriteResult>;
-/** §5.2. True when the point was stored. */
-addOutingGps(id, point: GpsPoint, startedAt: UtcMs, fixAt: UtcMs): Promise<boolean>;
-/** The valid, live row and its localSeq, for edits that check for a newer change (ADR 0038). */
-getForEdit(kind, id): Promise<{ entry: Entry; localSeq: number } | undefined>;
+startOuting(type: OutingType, input?: TimerInput): Promise<WriteResult>;
+/** §8.5. The valid, live row and its localSeq, for edits that check for a newer change (ADR 0038). */
+getForEdit(kind: EntryKind, id: Uuid): Promise<{ entry: Entry; localSeq: number } | undefined>;
 ```
 
-`startTimer` accepts `'outing'`; `stopTimer`, `create`, `softDelete` and `undoLast` work
-with it as they are, apart from §5.4. Edits of growth and outing entries send
-`ifLocalSeq`.
+`startTimer` accepts `'outing'`; `stopTimer`, `create`, `update`, `softDelete` and
+`undoLast` work with it as they are. Saves from the edit screens of stopped growth and
+outing entries send `ifLocalSeq`.
 
-## 5. GPS point [F-14, P-01, P-09, D-09, D-05]
+## 5. GPS point (dropped)
 
-This is the most sensitive data in the app, and an outing usually starts at the front
-door. So the point is most often **our home**. ADR 0053 has the options. It is a task of
-its own, built last, so the PO can drop it without holding anything up.
-
-### 5.1 What leaves the phone
-
-| Who | What |
-| --- | --- |
-| The app | Nothing. It asks the browser and stores the answer in IndexedDB. `connect-src 'none'` stays. There is no map and no link to one, since a map link would send the point to another service |
-| The phone | To find its position, iPhone and Android use satellites and also nearby Wi-Fi and cell towers, through Apple's or Google's location service. Both companies say they collect data about nearby Wi-Fi and cell towers from phones with this on, not tied to a person |
-
-So P-01 and P-09 hold for the app's own data and code, but the app can't promise that a
-position lookup uses no network. The page's security policy doesn't cover it either.
-The phone does this for every app that uses location. The PO decides whether that is
-acceptable (question 1).
-
-How it is limited:
-
-- Off by default, per phone. The setting `outingGps` is in `deviceMeta`: never synced,
-  never exported.
-- One request per started outing. Never tracking (`watchPosition`), never in the
-  background, never for a past outing.
-- `enableHighAccuracy: true` asks for satellites where the phone has a choice. It is
-  only a hint. On Android, turning off Google "Location Accuracy" makes the phone use
-  satellites and sensors only. On iPhone we found no such switch.
-
-### 5.2 Flow
-
-1. **Turning it on.** Settings has a switch, "Save a GPS point when an outing starts",
-   with this text: "Stored on this phone and in JSON backups. To find where you are,
-   the phone may use Apple's or Google's location service. The app itself sends
-   nothing." Turning it on asks for one position, which is thrown away. This makes the
-   permission question come up here, not at the door. If the answer is no, the switch
-   goes back to off and says where to allow it.
-2. **Start** saves the outing with `gps: null`. Only after the save is done, and only if
-   the setting is on and the start is at most 5 minutes from now, the app asks for a
-   position (timeout 30 s, cached position up to 60 s old). Nothing waits for it. The
-   request belongs to the app, not the screen, so leaving the screen doesn't cancel it.
-3. **A usable answer** is rounded to 3 decimals (about 100 m) and given to
-   `addOutingGps`. It writes only if the outing exists, isn't deleted, has no point,
-   still has the same start, and the position is within 5 minutes of that start.
-   Otherwise nothing is written. The outing may already be stopped.
-4. **Refused, no position, timeout, or accuracy worse than 1,000 m:** the outing stays
-   without a point. There is no retry, no toast and no change to the setting.
-
-The running screen shows one line in the Optional group, so that nothing above Stop
-moves: "Getting a GPS point…", then "GPS point saved" or "No GPS point". With the
-setting off there is no line. An own timer of 35 s ends the first text, in case the
-browser never answers.
-
-`addOutingGps` is a background write, so it must not take over Undo. If the Undo slot
-names this outing and is current, the slot is kept and follows the new `localSeq`. Any
-other slot stays untouched. An Undo that restores an earlier state may drop the point.
-
-The app doesn't use `navigator.permissions`: on iPhone it can report "prompt" although
-the site is allowed (WebKit bug 333241, open).
-
-### 5.3 Shown and removed
-
-- Timeline row: the words "GPS point", never the numbers.
-- Edit and running screen: the point as text, for example "0.123, 0.456 (within about
-  100 m)", and **Remove GPS point**. The distance shown is the larger of 100 m and
-  `accuracyM`. A point can be removed but never typed or added.
-- Removing sets `gps: null` in a normal write with Undo. Files that were already
-  exported keep the point; the app can't change those.
-
-### 5.4 Deleting an outing
-
-A deleted entry stays in storage and in JSON backups as a tombstone (D-05). A deleted
-outing would keep our home's position there for good. So every write that deletes an
-outing also sets `gps: null`: delete, and Undo of a start. Undo of the delete restores
-the entry from the Undo slot, point included. Other kinds behave as today.
-
-### 5.5 Never logged
-
-Coordinates never appear in the console, toasts, error text, import problem lists or
-file names. Only `src/ui/geo.ts` may touch `navigator.geolocation`. It returns a rounded
-point or a fixed reason word, and drops the browser's error text. Tests scan for this.
-
-Permission is given to the whole web address, so any other page on the same
-`github.io` host would have it too. Phase 2 hosting on the Pi ends that.
+The PO dropped the GPS point from F-14 on 2026-12-23 (ADR 0053). The app never asks
+for a position. This section number is not reused.
 
 ## 6. Home [S-13, N-01, N-03, D-10, D-11]
 
@@ -313,7 +288,7 @@ running entries and entries that started the day before, so there is no new quer
 | Kind | Row title | Details |
 | --- | --- | --- |
 | Growth | `Growth · 12 lb 8 oz · 23.5 in` (only what was measured) | place, parent, local time |
-| Outing, stopped | `Walk · 45m` or `Outing · 1h 5m` | "GPS point" if any, place, parent, local time |
+| Outing, stopped | `Walk · 45m` or `Outing · 1h 5m` | place, parent, local time |
 | Outing, running | `Walk · running` | "45m so far", then as above |
 
 New filter chips "Outings" and "Growth" appear only on days that have them, like Meds
@@ -328,26 +303,27 @@ measured rarely. `BATCH_KINDS` stays as it is.
 
 ### 7.3 JSON and CSV [D-09, P-09]
 
-- **JSON** carries both kinds completely, GPS points included, so a restore loses
-  nothing. With at least one point the panel says: `This private backup contains the
-  full care records, with 3 GPS points of where outings started.`
-- **CSV** leaves the points out, because a spreadsheet is the file most likely to be
-  handed to someone. With at least one point its note adds: `GPS points are only in the
-  JSON backup.` `ExportCounts` gets a `gpsPoints` count for both texts.
+- **JSON** carries both kinds and the `baby` setting completely, so a restore loses
+  nothing.
 - **New CSV columns**, appended at the end (ADR 0037): `weight_value`, `weight_unit`,
   `height_value`, `height_unit`. Pounds are decimal there. An outing uses the existing
   `subtype` (`outing` or `walk`) and `duration_min`.
 - **Import** of versions 1 to 4 works through the step chain. The import screen counts
-  and names both kinds, as "Growth" and "Outings". A running outing in a file follows
-  the existing rule: never two running of one kind.
+  and names both kinds, as "Growth" and "Outings", and has the settings line of §2.3.
+  A running outing in a file follows the existing rule: never two running of one kind.
 
-### 7.4 Every place that lists kinds by hand
+### 7.4 Every place that lists kinds or settings by hand
 
 "Silent" means the compiler doesn't complain and the app shows something wrong.
 
 | File | Without a change |
 | --- | --- |
-| `domain/types.ts`, `rebuild.ts`, `validate.ts` | Compile error, or details not checked (**silent**) |
+| `domain/types.ts`, `rebuild.ts` `cleanDetails`, `validate.ts` `validateEntry` | Compile error, or details kept as they came and not checked (**silent**) |
+| `domain/rebuild.ts` `rebuildSetting` | A `baby` value keeps extra keys (**silent**) |
+| `domain/validate.ts` `validateSharedSetting` | `baby` is an unknown key: a file with it is refused (**silent**) |
+| `io/merge.ts` `SettingChange` | `baby` is imported with no preview line (**silent**) |
+| `ui/view/import-vm.ts` `settingChangeParts` | Compile error once `SettingChange` has `baby` |
+| `repo/settings.ts`, `ui/screens/settings.ts` | No way to clear `baby` (**silent**) |
 | `ui/router.ts` `KINDS`, `VARIANTS` | The route opens Home (**silent**) |
 | `ui/screens/log.ts` | Placeholder screen (**silent**) |
 | `ui/screens/log-edit.ts` `partFor` | "Couldn't load this entry" (**silent**) |
@@ -355,61 +331,189 @@ measured rarely. `BATCH_KINDS` stays as it is.
 | `ui/view/timer-vm.ts` `buildTimerCard` | A running outing is titled "Bottle" (**silent**) |
 | `ui/components/timer-card.ts` | Stop says "Breast feed stopped" (**silent**) |
 | `ui/components/running-writes.ts` | Compile error |
-| `ui/view/timeline-vm.ts` | `rowVm`: a new kind is treated as sleep. `damagedRowVm`: no kind word. `canStopDamaged`: no Stop (**silent**). `KIND_WORD`: compile error |
+| `ui/view/timeline-vm.ts` rows | `rowVm`: a new kind is treated as sleep. `damagedRowVm`: no kind word. `canStopDamaged`: no Stop (**silent**). `KIND_WORD`: compile error |
+| `ui/view/timeline-vm.ts` chips (`buildTimelineVm`) | Only Meds and Temp are hidden on empty days, so the new chips show every day. The filter values are the kind names, and the condition lists them (**silent**) |
+| `ui/view/undo-vm.ts` `undoFailureText` | Its pattern knows sleep and feed only, so a refused outing Undo says "Another sleep timer is running" (**silent**). It must say "Another outing timer is running, so Undo was not applied." |
+| `ui/view/issue-text.ts` | `start`/`required` says "Set when the sleep started." and a missing outing type says "Choose nap or night." Both need the kind: "Set when the outing started.", "Choose outing or walk." (**silent**) |
 | `ui/screens/home.ts` | No button (**silent**) |
-| `ui/view/import-vm.ts` | Kind left out of counts and the deletion warning (**silent**) |
+| `ui/view/import-vm.ts` counts | Kind left out of counts and the deletion warning (**silent**) |
 | `io/envelope.ts` `EntryCounts` | New kinds go in the optional part |
 | `io/export-csv.ts` | Empty cells (**silent**) |
 | `repo/entries.ts` `startTimer`, `DetailsInput` | Compile error |
-| `ui/view/issue-text.ts` | "Choose nap or night." for a missing outing type (**silent**) |
 
-## 8. Edit the sides of a stopped breast feed (#57) [F-07, F-01, N-09, D-10]
+## 8. Edit the sides of a stopped breast feed (#57) [F-07, F-01, F-06, N-09, D-10]
 
-No storage change, so this can be built and merged now. ADR 0054.
+No storage change, so this can be built and merged now. ADR 0054. A running feed
+isn't edited here.
 
-The edit screen keeps Start and End (ADR 0042). Under the side totals, **Edit sides**
-opens the list:
+A side is a stored segment: `{ side, start, startZone, end, endZone }`. The sides are
+in time order and don't overlap. Side *i* **touches** the one before when the earlier
+end equals its start to the millisecond; otherwise there is a **break** between them.
+
+**No time is ever counted as feeding unless the parent typed it** (a switch, Start or
+End). In particular, changing a side and removing a side never make break time count.
+
+### 8.1 Screen
+
+The edit screen (`#/log/feed/<id>`, `log-edit.ts`) keeps Start and End (ADR 0042).
+**Edit sides**, under the side totals, opens the list:
 
 ```
-Left    from 9:00 PM                      <- follows Start
-Right   from [ 9:12 ][PM]   [Remove]
-Left    from [ 9:20 ][PM]   [Remove]
-[+ Add switch]                            ends 9:31 PM  <- follows End
+Left 10:00 · Right 10:00                      <- live
+Side 1  [Left] Right     from 9:00 PM                    <- follows Start
+Side 2  Left [Right]     from [ 9:10 ][PM]   [Remove]
+[+ Add switch]                                  ends 9:20 PM  <- follows End
 ```
 
-| Action | Effect on the sides |
+| Control | Accessible name | What it does |
+| --- | --- | --- |
+| Side chips | group "Side 2"; buttons "Left", "Right" with `aria-pressed` | Changes that side only |
+| "from" box and AM/PM | "Side 2 from" | Moves the switch |
+| Remove (sides 2 and up) | "Remove side 2" | §8.2 |
+| Add switch | "Add switch"; its box "New switch time" | Splits the side at the typed time |
+
+- The **totals line** shows each side's time in the format it has today, and changes
+  with every side, switch, Start or End change, before Save. While the list is open it
+  shows both sides, also one at `0:00`.
+- Side 1 has no time box and no Remove. A side after a break shows "break before this".
+- Times are read and shown in the zone of that side's start, with the zone
+  abbreviation when its offset differs from the home zone (ADR 0019).
+- A Start or End change never moves a switch. The End field shows the last side's end,
+  so it changes when §8.2 removes the last side after a break (the time field needs a
+  way to be set without firing its change).
+
+### 8.2 Operations
+
+`src/domain/feed-sides.ts`, pure: no database, no clock, inputs never changed.
+Indexes count from 0 (screen "Side 1" is index 0).
+
+```ts
+type Sides = BreastSegment[];
+type Result =
+  | { ok: true; sides: Sides }
+  | { ok: false; reason: 'outside'; after: UtcMs; before: UtcMs }
+  | { ok: false; reason: 'on-switch' | 'in-break' | 'too-many' };
+
+setSide(sides: Sides, i: number, side: Side): Sides;
+setStart(sides: Sides, at: UtcMs): Sides;          // first side's start
+setEnd(sides: Sides, at: UtcMs): Sides;            // last side's end
+moveSwitch(sides: Sides, i: number, at: UtcMs): Result;   // i >= 1
+addSwitch(sides: Sides, at: UtcMs): Result;
+removeSwitch(sides: Sides, i: number): Sides;             // i >= 1
+checkSides(sides: Sides, stored: Sides, now: UtcMs): Issue[];
+sidesPatch(stored: Sides, sides: Sides):                  // §8.5
+  null | { start?: UtcMs; end?: UtcMs } | { details: { method: 'breast'; segments: Sides } };
+```
+
+| Operation | Accepted when | Effect |
+| --- | --- | --- |
+| `moveSwitch(i)`, touching | `sides[i-1].start < at < sides[i].end` | `sides[i-1].end` and `sides[i].start` become `at` |
+| `moveSwitch(i)`, after a break | `sides[i-1].end < at < sides[i].end` | Only `sides[i].start` becomes `at`. A refusal is `outside` with these two limits |
+| `addSwitch` | `at` strictly inside a side, and fewer than 20 sides | That side ends at `at`; a new side of the other value runs from `at` to the old end |
+| `removeSwitch(i)`, touching | always | `sides[i-1]` takes the end and end zone of `sides[i]`, which is dropped |
+| `removeSwitch(i)`, after a break | always | `sides[i]` is dropped. **No other side changes.** If it was the last one, the feed now ends where the side before ended |
+
+`addSwitch` refusals: `too-many` at 20 sides; `on-switch` when `at` equals a boundary
+between two sides; `outside` (with the feed's start and end) when `at` is at or before
+the start, or at or after the end; `in-break` otherwise.
+
+Zones: a moved time keeps its zone. In an added switch, the split side's `startZone`
+is used for both the new end and the new start; the new side keeps the old `endZone`.
+Every time the parent didn't change keeps its exact milliseconds and zone.
+
+`checkSides`, used by the screen and the repository:
+
+| Rule | Issue (`field` / `code`) |
 | --- | --- |
-| Tap Left or Right | Changes that side only |
-| Change a "from" time | Moves the switch: the side before ends there, this one starts there |
-| Remove | The side before runs on to the end of the removed one |
-| Add switch, type a time | Splits the side running at that time; the new part is the other side |
+| A side with `end <= start` is allowed only if `stored` has a side with the same start and end. Otherwise, first side | `start` / `after-first-switch` |
+| otherwise, last side | `end` / `after-last-switch` |
+| otherwise | `details.segments` / `zero-length` |
+| 1 to 20 sides | `details.segments` / `count` |
+| Start or end more than the allowed 5 minutes in the future | `start` or `end` / `future` |
+| Start to end longer than 24 h | `end` / `too-long` |
 
-Rules:
+So a 0-second side that is already stored never blocks a save, and no operation or
+Start or End change can create a new one.
 
-- A switch time must lie strictly between the switches or ends around it. The message
-  names them: `Must be between 9:00 PM and 9:20 PM.` The typed time takes the AM or PM
-  that fits between them. The box is the compact one of the catch-up screen.
-- If there is a break before a side (possible from catch-up or an import), moving
-  "from" changes only this side's start, and the row shows "break before this". A time
-  inside a break can't be used for a new switch. The end of a side before a break
-  can't be moved on its own.
-- Start before the first switch, End after the last one, no future end, 1 to 20 sides,
-  no overlap: as in ADR 0042 and ADR 0011.
-- A side whose times the parent didn't change keeps its exact milliseconds and zones,
-  even if it is 0 seconds long. A moved time keeps its zone. A new switch takes the
-  start zone of the side it splits.
-- A running feed isn't edited here.
+### 8.3 Typed switch time
 
-**Write.** If any side changed, the screen builds the whole list, including changed
-Start and End, and sends one `update` with `details` and `ifLocalSeq`. If only Start or
-End changed, it sends what it sends today. One save, one Undo. If the feed was changed
-elsewhere meanwhile, nothing is saved and the screen asks to reopen it. The repository
-applies the ADR 0042 rules to this patch too, so that a screen mistake can't get past.
+The box is the compact one of the catch-up screen (`row-time-box.ts`): digits and an
+AM/PM toggle, applied on change, blur or Enter only (ADR 0043 amendment 1). Text is
+read with `parseRowTime`. A feed can be long (9 PM to 9:30 AM), and one autumn hour
+happens twice, so a typed time can fit **more than once**. Nothing is then chosen for
+the parent.
 
-New pure module `src/domain/feed-sides.ts`: `setSide`, `moveSwitch`, `addSwitch`,
-`removeSwitch`, `checkSides`. Each takes a list and returns a new one. The screen passes
-explicit zones for every side, because the repository fills missing zones by position,
-which would be wrong after an insert.
+```ts
+// src/ui/view/feed-sides-vm.ts (pure)
+/** Every instant strictly between the limits whose clock in `zone` reads the typed time, earliest first.
+ *  half null = AM and PM; a 24-hour form ignores half. A candidate in the same UTC minute as
+ *  `current` is replaced by `current`, before the limits are applied. */
+fittingTimes(typed: TypedTime, half: 'AM' | 'PM' | null, after: UtcMs, before: UtcMs,
+             zone: IanaZone, current?: UtcMs): UtcMs[];
+
+// src/time/zones.ts
+/** Both instants of a repeated wall time, else the one fromLocal gives (a skipped time moves forward). */
+instantsAt(wall: LocalWall, zone: IanaZone): UtcMs[];
+```
+
+- **Limits** are those of §8.2, taken from the working list, so they use the **edited**
+  Start and End, not the stored ones. The same holds for the Start and End field
+  checks: "before the first switch" and "after the last switch" use the switches as
+  they now stand. An End or Start on "Now" counts as the current time.
+- **Move:** read in the side's `startZone`. **Add:** every side is tried, each between
+  its own start and end and in its own `startZone`.
+- `half` is `null` until the parent taps AM or PM; after a tap only that half is tried
+  (ADR 0043).
+- **One fit:** applied at once. **No fit:** nothing changes and the message below
+  shows. **Two or more:** nothing changes; under the box, "Which time?" and one button
+  per instant, none pressed, labelled like a Timeline time (`clockLabel`): `9:15 PM`
+  and `9:15 AM`, or `1:30 AM EDT` and `1:30 AM EST`. A tap applies it.
+- A side that already starts in a repeated hour shows the two buttons with its own
+  pressed, when both fit, because typing the same digits again changes nothing.
+- When Start, End or another side changes, a refused or unanswered box is read again.
+- An empty "New switch time" box is ignored and closes.
+
+### 8.4 Messages
+
+| Case | Text |
+| --- | --- |
+| Unreadable text, or a "from" box emptied | `Type a time like 7:45` |
+| Move outside its limits; add at or beyond the feed's ends | `Must be between 9:00 PM and 9:20 PM.` (the limits) |
+| Add on a switch | `There is already a switch at that time.` |
+| Add inside a break | `That time is in a break between sides.` |
+| 21st side | `A feed can have up to 20 sides.` |
+| Start not before the first switch | `The start must be before the first side switch.` |
+| End not after the last switch | `The end must be after the last side switch.` |
+| End not after Start (checked first, as today) | `The end is before the start.` |
+| Changed elsewhere | `The entry changed. Reopen it to review the current values.` |
+
+A refused, unanswered or unreadable box blocks Save, takes the focus, and counts as
+unsaved input for the discard question.
+
+### 8.5 Save
+
+The screen opens with `getForEdit('feed', id)` (§4.4) and keeps `localSeq`. It returns
+`undefined` for a missing, deleted, other-kind or invalid record; the screen then
+picks today's message with `get` and `editBlock`.
+
+`sidesPatch(stored, working)` decides what is sent:
+
+| Working list against the stored one | Patch |
+| --- | --- |
+| Equal | no `start`, `end` or `details` |
+| Same number of sides; only the first start and/or last end differ | `start` and/or `end`, as today |
+| Anything else | `details` with the whole list, all zones explicit, and **no** `start` or `end` (the repository derives them and refuses them beside `details`) |
+
+Location and comment go in the same patch. **Every save of a breast feed** is
+`update(id, patch, { ifLocalSeq })`, including one that changes only Start, End, place
+or comment. Today `log-edit.ts` sends none. If the entry changed meanwhile, the
+repository throws `ConflictError` `entry-changed`: nothing is saved and the screen
+shows the message of §8.4. One save, one Undo.
+
+For a `details` patch on a stopped breast feed, the repository also calls `checkSides`
+against the stored sides and throws `ValidationError`, so that a screen mistake can't
+get past. The other rules (order, no overlap, future end, running feed) are its
+existing ones.
 
 ## 9. Verification
 
@@ -429,6 +533,8 @@ collide with another branch.
 | F-10.7 | P | The boxes start empty; the last weight and last height come from two different entries, and a deleted or future one is skipped |
 | F-10.8 | P | Edit the comment only: the stored numbers are identical. Edit a lb entry with Settings on metric: the lb and oz boxes show |
 | F-10.9 | P | An edit from a stale screen saves nothing and says so |
+| F-10.10 | V | Create, update and import rebuild `weight` and `height` field by field: exactly `value` and `unit`; extra, inherited and `__proto__` keys don't reach the store; a missing one is refused |
+| F-10.11 | V | 1.7e308 lb, 5e307 kg and 1.7e308 in are refused on write and on import, although finite. The formatters give no `NaN` or `Infinity` for any input |
 | F-13.20 | V | Timeline and last readings show lb/oz or kg and in or cm by the setting; stored values don't change with it |
 | F-11.50 | V | Growth rows with weight, height and both; the chips appear only on days with that kind |
 
@@ -436,7 +542,7 @@ collide with another branch.
 
 | ID | Level | Case |
 | --- | --- | --- |
-| F-14.1 | V | Validation: both types; running without an end; stopped needs an end; over 24 h refused; an unknown type refused |
+| F-14.1 | V | Validation: both types; running without an end; stopped needs an end; over 24 h refused; an unknown type refused. Rebuild keeps only `type` |
 | F-14.2 | P | Two taps from Home start an outing, and a walk. It is stored before anything else happens and survives a reload |
 | F-14.3 | P | Change type, start, place and comment while running; Stop; the Timeline shows them |
 | F-14.4 | P | Past outing: start and type required, End defaults to now, a typed new place is saved; one with a saved place |
@@ -444,26 +550,17 @@ collide with another branch.
 | F-14.6 | P | Outing, sleep and feed run together; stopping each leaves the others running; the nap gets no overlap flag |
 | F-14.7 | P | Timer card and Stop toast say Outing or Walk; after 24 h the card asks for the end time |
 | F-14.8 | V | A damaged running outing appears as a damaged row with its kind and can be stopped or deleted |
+| F-14.9 | V | An Undo refused because an outing is running says "Another outing timer is running, so Undo was not applied." |
+| F-14.10 | V | A missing start or type on an outing gets the outing texts, not the sleep ones; a sleep's texts don't change |
+| F-11.51 | V | On a day with only sleep and diapers there is no Outings or Growth chip; a chosen chip stays when the day changes to an empty one |
 | F-16.30 | P | Default place is Home, or the temporary default; the row hides Home; the default for other entries doesn't change |
 | D-10.30 | V | Start in New York, stop in Chicago: each end keeps its zone and the length is from UTC. The same over both daylight-saving nights |
 | N-09.30 | V | Undo of start, stop, type change and delete |
 
-### 9.3 GPS point
+### 9.3 GPS point (dropped)
 
-| ID | Level | Case |
-| --- | --- | --- |
-| F-14.20 | P | Setting off (default): no position is ever asked for, starting, stopping or editing |
-| F-14.21 | P | On and allowed: the outing is stored first with no point, then with one of 3 decimals; type and place changes made meanwhile are kept |
-| F-14.22 | P | Refused, unavailable, timeout, never answered, accuracy 1,001 m: the outing is saved, no point, no toast, Stop works; the line ends as "No GPS point" |
-| F-14.23 | P | Turning the setting on asks once and stores no position; a refusal turns it off again |
-| F-14.24 | V | `addOutingGps` writes nothing for a deleted, missing or re-timed outing, one that has a point, or a position more than 5 minutes from the start. It does write for a stopped one |
-| F-14.25 | V | Start, then log a diaper, then the point arrives: Undo still removes the diaper. Point right after start: Undo removes the outing |
-| F-14.26 | P | A past outing or a start more than 5 minutes back asks for no position |
-| F-14.27 | P | Remove GPS point, then Undo; the edit screen offers no way to add one |
-| D-05.10 | V | Deleting an outing, and Undo of its start, leave a tombstone without a point; Undo of the delete brings it back |
-| D-09.60 | V | JSON round trip keeps the point; the CSV has no coordinates in any cell; both notes appear only when there is a point |
-| P-09.S30 | V | Source scan: `geolocation` only in `src/ui/geo.ts`; no `watchPosition`, map address or `geo:` link; the security policy is unchanged |
-| P-09.S31 | P | With a point: no request leaves the page, and no console output, toast or problem text contains the coordinates |
+Dropped by the PO on 2026-12-23. F-14.20 to F-14.27, D-05.10, D-09.60, P-09.S30 and
+P-09.S31 are not reused.
 
 ### 9.4 Time outside, Home
 
@@ -476,7 +573,7 @@ collide with another branch.
 | N-01.35 | P | At 320, 375 and 390 px: Outing and Growth are at least 72 px tall, side by side, one line each, and can be reached above the nav |
 | N-03.10 | P | Two taps: Outing, Walk; and Growth, Save |
 
-### 9.5 Files and version 4
+### 9.5 Files, version 4, birth date and sex
 
 | ID | Level | Case |
 | --- | --- | --- |
@@ -485,114 +582,119 @@ collide with another branch.
 | N-07.52 | V | Backups of versions 1 to 3 import; a version 4 file and database are refused by a version 3 build |
 | D-09.61 | V | CSV: old columns unchanged, four new ones at the end, outing `subtype` and `duration_min` |
 | D-09.62 | V | JSON round trip of both kinds, tombstones and a running outing; the preview counts and the deletion warning name them |
+| S-07.1 | V | `baby` accepts a real date with `female` or `male`, and `null`. Refused: 30 February, `2026-2-1`, a number, another sex, a missing or third key, a string or array value |
+| S-07.2 | V | `rebuildSetting` returns a `baby` object with exactly the two keys; extra, inherited and `__proto__` keys are dropped. Other settings come out as before |
+| S-07.3 | V | JSON round trip keeps it; CSV has neither value. The preview line, with both values, shows when the file adds it, not for `null`; a phone's own value or clearing is kept |
+| S-07.4 | V | `setBaby` refuses an invalid value and writes nothing; `null` clears and keeps the record; `getBaby` gives `null` for an invalid stored value |
+| S-07.5 | P | Settings shows the line and Clear only when a value is stored; Clear asks, then stores `null`. Neither value is on the Settings screen or in the console |
 
 N-07.34 of the data-model design (raw records after an upgrade in WebKit) also runs for
 version 4.
 
 ### 9.6 Sides of a feed
 
+Made-up feeds, America/New_York, 2027-01-14 unless said otherwise:
+
+- **A:** Left 9:00 to 9:10 PM, Right 9:10 to 9:20, Left 9:20 to 9:31.
+- **B** (break): Left 9:00 to 9:10 PM, Right 9:30 to 9:40.
+- **C** (long): Left, 9:00 PM to 9:30 AM next day.
+- **D** (autumn): Left, 2026-11-01, 12:50 AM EDT (04:50Z) to 2:10 AM EST (07:10Z).
+
+Levels "V, P" mean a unit case and a screen case under the same ID.
+
 | ID | Level | Case |
 | --- | --- | --- |
-| F-07.40 | V | `setSide`, `moveSwitch`, `addSwitch`, `removeSwitch` on feeds of 1, 2 and 4 sides: result, totals, and every other time and zone unchanged to the millisecond |
-| F-07.41 | V | A switch on or outside its neighbours is refused; so are a 21st side and a time inside a break |
-| F-07.42 | V | A break stays when a switch after it moves. A 0-second side elsewhere doesn't block the save |
-| F-07.43 | V | Repository: a sides patch with a bad Start, a future End, an overlap or a running feed saves nothing |
-| F-07.44 | V | Zones: a feed that started in one zone and ended in another keeps them; a new switch takes the zone of the side it splits; a switch in the repeated hour of a daylight-saving night keeps its instant if untouched |
+| F-07.40 | V | `setSide`, `moveSwitch`, `addSwitch`, `removeSwitch` on feeds of 1, 2 and 4 touching sides, A among them: moving A's first switch to 9:12 gives 9:00–9:12, 9:12–9:20, 9:20–9:31. Every other time and zone is unchanged to the millisecond, and the input list is unchanged |
+| F-07.41 | V | `moveSwitch` on or outside its limits gives `outside` with the limits. `addSwitch` gives `outside`, `on-switch`, `in-break` and `too-many` (20 sides) as in §8.2 |
+| F-07.42 | V | On B, moving side 2 changes only its start, the limits being 9:10 and 9:40. A break before a side stays when a later switch moves. A stored 0-second side elsewhere gives no issue |
+| F-07.43 | V | Repository: a `details` patch with a new 0-second side (Start on the first switch, End on the last, a switch on its neighbour), a future end, an overlap, 21 sides, more than 24 h, or on a running feed, throws and leaves the record unchanged. A stored 0-second side passes |
+| F-07.44 | V | Zones: a feed that started in one zone and ended in another keeps them; a new switch takes the start zone of the side it splits; untouched times in the repeated hour keep their instant |
 | F-07.45 | P | From the Timeline: swap a wrong side, move a switch, add a forgotten one, remove a mistaken one; the row shows the new minutes; one Undo restores the feed |
-| F-07.46 | P | Start, End, sides and comment changed together are one save; an empty or unreadable time blocks Save and says why |
-| F-07.47 | P | The feed changed in another tab: nothing is saved and the screen says to reopen it |
+| F-07.46 | P | Start, End, sides, place and comment changed together are one save. An emptied or unreadable "from" box blocks Save with its text; an empty "New switch time" box doesn't |
+| F-07.47 | P | The sides are changed, and the feed is changed in another tab: Save stores nothing and shows the message |
+| F-07.48 | V, P | Removing a side after a break. On B, removing side 2 leaves Left 9:00–9:10, totals `10:00` and `0:00`, End 9:10 (never 40 min of Left). With a later touching side, only the removed side goes. `setSide` and `removeSwitch` never enlarge the time covered by sides, on any of A, B and a feed with several breaks |
+| F-07.49 | V, P | On C, `fittingTimes` for 9:15 gives 9:15 PM and 9:15 AM; with `PM`, one; "21:15", one. A candidate in the same UTC minute as `current` comes back as `current`, to the millisecond. On screen: two buttons, nothing changes and Save is blocked until one is tapped; the tapped one is applied |
+| F-07.50 | V, P | On D, 1:30 gives 05:30Z and 06:30Z, labelled EDT and EST; `PM` gives none. After adding a switch at one of them, the new side shows both buttons with its own pressed, and picking the other moves it one hour |
+| F-07.51 | V, P | Limits follow the edited Start and End: with End moved later, a switch after the old end is accepted and a box refused before is read again; with Start moved later, a switch before it is refused, naming the new Start. Start on or after the first switch, and End on or before the last, show their texts and block Save |
+| F-07.52 | P | With the entry changed elsewhere, a save that changes only Start, only End, only the place or only the comment stores nothing |
+| F-07.53 | P | The totals line changes with each side, switch, removal, Start and End change before Save; nothing is stored until Save; `0:00` shows for a side no longer used |
+| F-07.54 | V | `getForEdit` gives the entry and its `localSeq`; `undefined` for a missing, deleted, other-kind or invalid record |
+| F-07.55 | V | `sidesPatch`: unchanged gives `null`; only Start, only End or both give `start`/`end`; any other change gives `details` alone, also a removal that moves the end |
 
 ### 9.7 Phone checks
 
+F-14.M1 to F-14.M4 were GPS checks and are dropped.
+
 | ID | Check |
 | --- | --- |
-| F-14.M1 | iPhone, installed app: does the permission question come up when the switch is turned on, does it say which app asks, and is it asked again after closing the app, a restart and an app update? |
-| F-14.M2 | iPhone: refuse, then allow later in iOS Settings; find where that setting is for a home-screen app and use those words in the app. Try Precise Location off |
-| F-14.M3 | Both phones: start indoors, at the door, in airplane mode and with location off; lock the phone right after Start. The outing is always saved and Stop always works |
-| F-14.M4 | Android: with Google "Location Accuracy" off, does a point still arrive? |
 | F-14.M5 | One real outing of an hour with the phone locked, one with a sleep running beside it |
 | F-10.M1 | iPhone: the lb, oz and in boxes open the number keypad with a decimal point; Save stays reachable |
 | D-09.M5 | JSON backup with a made-up outing and growth entry: save, import on the other phone |
 | N-07.M4 | The version 4 update on both phones, at the separate test host (decision 318) |
-
-M1 to M4 can't be proven by an emulator. The public WebKit report on this (bug 333241)
-is open and doesn't settle whether an installed app asks again after a restart.
+| N-07.M5 | Before version 4 is merged: each phone's export, and each browser's, shows the app version of the release with #112 part 1 and #153, and passes the import check |
 
 ## 10. Tasks and order
 
 | Task | Contents | Merge |
 | --- | --- | --- |
-| **#57** | §8, with `getForEdit` | **Now** |
+| **#57** | §8: `feed-sides.ts`, `feed-sides-vm.ts`, `instantsAt`, `getForEdit`, the edit screen. F-07.40 to .55 | **Now** |
+| **#153** | Reload guard (§2.1); not designed here | Before #156b, **in an earlier deploy** |
 | **#156a** | Move the number helpers out of `log-care.ts`; freeze the version 3 fixtures, unless #112 part 2 does | **Now**, but after #149, which changes the same file |
-| **#156b** | Version 4 for both kinds: shapes, validation, step, import, export, §7.4. Security review | After §2.1's conditions |
+| **#156b** | Version 4: both kinds and `baby` (§2, §2.3 with preview line and Clear), field-by-field rebuild, finite checks, step, import, export, §7.4. Security review. F-10.10, .11, N-07.50 to .52, S-07.1 to .5 | After §2.1's conditions |
 | **#156c** | Growth form, Home button, Timeline | With or after #156b |
-| **#157a** | Outing timer, past form, edit, Timeline, Home button | After #156b |
+| **#157a** | Outing timer, past form, edit, Timeline, Undo and issue texts, chips, Home button | After #156b |
 | **#158** | `outsideMs` and the Home line | After #157a |
-| **#157b** | GPS point and its setting. Security review, phone checks M1 to M4 | Last; only if the PO keeps it |
 
-#156b to #158 can be built and reviewed on branches while #112 is under way. Only their
-merge has to wait. #156b and #156c should go out together, so that the one slow opening
-brings something the parents can use. The later tasks need no new version.
+#157b (GPS point) is dropped. #156b to #158 can be built and reviewed on branches while
+#112 and #153 are under way. Only their merge has to wait. #156b and #156c should go
+out together, so that the one slow opening brings something the parents can use. The
+later tasks need no new version.
 
 ### 10.1 Changes needed in other documents
 
 `data-model-and-storage.md` is being changed on another branch, so these are listed only:
 
 - §2.2 and §2.4: the two kinds; growth is a point, outing an interval with a timer.
-- §2.5: `deviceMeta` key `outingGps`; the `baby` setting if question 2 is a yes.
+- §2.5: the `baby` setting.
 - §5.1: the rules of §2. §5.3: `outsideMs`.
-- §6.2: the four repository functions of §4.4; a deleted outing loses its point.
+- §6.2: the repository functions of §4.4 and §2.3; a `details` patch can't create a
+  0-second side.
 - §7: a section for version 4. §7.4.5 rule 6: the version 3 fixtures then exist.
 - §9: the new files.
 
-For the tasks that build them: `export-import.md` (columns, notes, counts),
-`timeline.md` (rows, chips), `entry-logging-ui.md` (screens, "no geolocation" note),
-`wireframes.md` (Home grid), `vv-plan.md` and `traceability.md`.
+For the tasks that build them: `export-import.md` (columns, preview line, counts),
+`timeline.md` (rows, chips), `entry-logging-ui.md` (screens, editing sides),
+`wireframes.md` (Home grid) and `traceability.md`.
 
 ### 10.2 Requirement trace
 
 | Requirement | Where |
 | --- | --- |
-| F-10 (weight, height), F-13 | §2, §3, §7.1; F-10.1 to .9, F-13.20 |
-| F-14 | §2, §4, §5; F-14.1 to .27 |
+| F-10 (weight, height), F-13 | §2, §3, §7.1; F-10.1 to .11, F-13.20 |
+| F-14 | §2, §4; F-14.1 to .10 (.20 to .27 dropped) |
 | F-04, F-06 | §4.1, §4.2: a timer that survives closing, times that can be edited; F-14.2, .3 |
-| F-07 | §7.1, §8; F-07.40 to .47, F-10.8 |
+| F-07, F-01 | §7.1, §8; F-07.40 to .55, F-10.8 |
 | F-08, F-16, F-19 | §3, §4.3; F-16.30 |
-| F-11 | §7.1; F-11.50 |
+| F-11 | §7.1; F-11.50, .51 |
 | F-22 | §7.2: unchanged |
 | S-13 (time outside) | §6; S-13.20 to .23 |
-| S-07, S-09 (later) | §2.2: data only |
-| D-01, D-03, D-04, D-05, D-07 | §2, §5.4; D-05.10 |
-| D-09 | §7.3; D-09.60 to .62 |
-| D-10, D-11 | §4.2, §6; D-10.30, S-13.21, .22 |
-| P-01, P-09 | §5; P-09.S30, .S31 |
+| S-07 | §2.2, §2.3; S-07.1 to .5 (curves are Phase 4) |
+| S-09 (later) | §2.2: data only |
+| D-01, D-03, D-04, D-05, D-07 | §2, §2.1, §2.3; N-07.50, .51 |
+| D-09 | §7.3; D-09.61, .62, S-07.3 |
+| D-10, D-11 | §4.2, §6, §8; D-10.30, S-13.21, .22, F-07.44, .50 |
+| P-09 | §2.3: no birth date or sex in messages; S-07.5 |
 | N-01, N-03 | §6; N-01.35, N-03.10 |
-| N-07 | §2.1; N-07.50 to .52 |
-| N-09 | §4.2, §5.2; N-09.30, F-14.25 |
+| N-07, N-04 | §2.1; N-07.50 to .52, .M4, .M5 |
+| N-09 | §4.2, §8.5; N-09.30, F-07.45 |
 
-## 11. Open questions for the PO
+## 11. The PO's answers (2026-12-23)
 
-Questions 1 to 3 must be answered before version 4 ships.
-
-1. **GPS point: keep it, and in this form?** At the start of an outing the phone is
-   usually at our own front door, so the point mostly records our address, not the
-   park. Getting it may also use Apple's or Google's location service. The place name
-   already covers what the statistics need. *Recommendation:* keep F-14 as written,
-   with the point off by default, rounded to about 100 m and built last. Rounding
-   makes it less exact but doesn't hide where we live. If you see no use for it, drop
-   it from F-14, which is a change only you can make.
-2. **Birth date and sex.** The percentile curves (S-07) need both and the app has
-   neither. *Recommendation:* let version 4 accept one shared setting,
-   `baby: { birthDate: 'YYYY-MM-DD', sex: 'female' | 'male' }`, and ask for it only in
-   Phase 4. That avoids a second slow update. It would be in JSON backups.
-3. **Pumping: reserve it in version 4?** That would save a storage update later.
-   *Recommendation:* no. A released shape can't be changed, and pumping has no design
-   yet. One more update is cheaper than a wrong shape.
-4. **Limits for weight and height:** 2 to 60 lb and 10 to 48 in (1 to 27 kg, 25 to
-   122 cm). *Recommendation:* yes, and add them to F-10, where the temperature limits
-   are.
-5. **GPS in files:** in the JSON backup, not in the CSV. D-09 says "all data to
-   CSV/JSON". *Recommendation:* yes; deleted entries are already only in the JSON.
-6. **An outing's place** starts as Home, as F-16 says for every entry, and "Home" then
-   just means no place was named. *Recommendation:* yes. Asking for a place first would
-   cost a third tap.
+1. **GPS point:** dropped, from F-14 itself. No GPS in any file either.
+2. **Birth date and sex:** yes, reserve the setting in version 4; ask for the values
+   in Phase 4 (§2.3).
+3. **Pumping:** no space is reserved in version 4.
+4. **Limits:** 2 to 60 lb, 10 to 48 in, 1 to 27 kg, 25 to 122 cm, on new or changed
+   entries; stored and imported ones are not limited.
+5. **An outing's place** starts as Home, or the temporary default. Home means no place
+   was named.
