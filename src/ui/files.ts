@@ -1,8 +1,13 @@
-// Saving and picking files on the iPhone (design export-import 7). DOM glue: touches navigator and document only
+// Saving and picking files on the phone (design export-import 7, 7.1). DOM glue: touches navigator and document only
 // inside functions, so the module loads under Node. No fetch, no URL literal, no logging.
 
 /** A failure carries only a whitelisted error name or our own code, never an error message (P-09, D-09.42). */
 export type SaveResult = 'shared' | 'unavailable' | 'cancelled' | { failed: string };
+
+export type SharePlatform = 'apple' | 'other';
+
+/** Chrome for Android refuses to share .json, so off Apple devices the backup is .txt (design 7.1, ADR 0055). */
+export const sharePlatform = (userAgent: string): SharePlatform => (/iPhone|iPad|iPod|Macintosh/.test(userAgent) ? 'apple' : 'other');
 
 const SAFE_REASON = /^[A-Za-z-]{1,40}$/;
 export const safeReason = (r: unknown): string => (typeof r === 'string' && SAFE_REASON.test(r) ? r : 'unknown');
