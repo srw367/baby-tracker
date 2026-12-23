@@ -2284,6 +2284,8 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 
 ## #71 Phase 1b test handoff
 
+The status column is current (#123). The paragraphs below record the handoff run.
+
 Observed on implementation baseline `4037467` plus test edits. The tests follow
 the design reviewed at `aee3fea` and PO decision 248. Braces in test names list
 parameterized variants. Browser cases that stop at a missing form, route or
@@ -2297,45 +2299,45 @@ recorded 44 expected failures and 43 passes, including three passing #71
 browser cases. TypeScript checking passed. WebKit required browser subprocess
 access after the sandbox rejected its launch.
 
-| Requirements | Test file | Test name | Baseline status |
+| Requirements | Test file | Test name | Status |
 | --- | --- | --- | --- |
-| D-09, N-07 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 N-07 restores a released v{1,2} backup with a v3 version stamp and exact data | Red. Restored records carry version 2. |
-| D-09, F-20, F-21 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 F-20 F-21 JSON round trip preserves exact v3 pairs, weak links, tombstones and unused products | Red. v3 file refused as newer. |
-| D-09, D-05 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 D-05 refuses a readable same-UUID kind conflict even for a tombstone={false,true} | Red. Both previews accept the conflict. |
-| D-09, F-21 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 F-21 refuses an incoming product UUID with a different exact display label | Red. v3 file refused before catalog validation. |
-| D-09, N-09 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 N-09 invalidates a replacement preview after a concurrent change to {localSeq, content, damaged content} | Red. Apply accepts the changed readable rows. Preview counts zero deletions for the damaged row. |
-| N-07, D-07 | `tests/unit/db/phase-1b-migration.test.ts` | N-07 D-07 upgrades the frozen v{1,2} database to v3 with a stamp-only change | Red. Native version is 20 instead of 30. |
-| N-07 | `tests/unit/db/phase-1b-migration.test.ts` | N-07 rolls back the v3 database version and every table after a mid-upgrade exception | Red. v3 migration never called. |
-| D-09, P-09, F-13 | `tests/unit/io/phase-1b-csv.test.ts` | D-09 P-09 F-13 CSV appends the v3 columns and preserves signed numbers and formula-safe text | Red. Export omits the v3 rows and columns. |
-| D-09 | `tests/unit/io/phase-1b-csv.test.ts` | D-09 CSV remains export-only even when submitted to the JSON checker | Pass. |
-| D-09, P-09 | `tests/unit/ui/files.test.ts` | D-09 P-09 canShare false for {application/json,text/csv} never attempts a browser download | Red. The adapter tries to create a download anchor for both formats. |
-| F-10, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-10 F-21 P-10 presets log manual doses and generic history never supplies a pair | Red. Home has no Medicine quick-log control. |
-| F-06, F-21, N-03, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 N-03 P-10 named formulation requires manual first dose and explicit two-tap exact repeat | Red. Home has no Medicine quick-log control. |
-| F-06, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 P-10 exact product and backdated event choose history and a unit change clears the copied amount | Red. Home has no Medicine quick-log control. |
-| F-21, D-09, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 D-09 P-10 an imported label collision via {zero-width joiner, compatibility character, variation selector} blocks previously confirmed local history | Red. Home has no Medicine quick-log control. |
-| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 rejects local product label {Tylenol with a joiner, blank braille with a joiner, Motrin with a variation selector} | Red. Home has no Medicine quick-log control. |
-| F-21, D-09, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 D-09 P-10 an unconfirmed imported winner blocks older history until explicitly reviewed and saved | Red. Home has no Medicine quick-log control. |
-| F-06, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 P-10 a pending medicine history lookup cannot replace a manually typed pair | Red. Home has no Medicine quick-log control. |
-| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks the {initial, selected} medicine lookup when a different product becomes most recent | Red. Home has no Medicine quick-log control. |
-| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks an unchanged visible medicine pair after a concurrent catalog collision | Red. Home has no Medicine quick-log control. |
-| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 a stale copied dose is cleared; tapping the medicine fills the earlier same-product pair, which needs another save | Red. Home has no Medicine quick-log control. |
-| F-10, F-13, F-20, N-03 | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair | Red. Home has no Temperature quick-log control. |
-| F-20, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 F-11 a first temperature with method {Rectal, Forehead, Ear, Armpit, unspecified} is saved and appears in Timeline | Red. Home has no Temperature quick-log control. |
-| F-06, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-13 F-20 late temperature history preserves manual reading and clears only the stale method on save | Red. Home has no Temperature quick-log control. |
-| S-18, D-11 | `tests/integration/phase-1b-temperature.spec.ts` | S-18 D-11 Home independently expires UTC event-time tiles across midnight and spring DST | Red. The recent-event tiles are absent. |
-| N-01, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries | Pass in WebKit at 320 px. |
-| F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves | Red. Home has no Medicine quick-log control. |
-| F-07, D-05, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 D-05 N-09 a stale {edit, delete} preserves the corrected row; undo restores the actual pre-write record | Red. The medicine edit route is missing. |
-| F-07, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 N-09 a medicine edit patches the transaction row and undo restores that exact pre-write snapshot | Red. The medicine edit route is missing. |
-| F-21, D-05, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 D-05 N-09 deleting and undoing a temperature changes link resolution without rewriting the medicine | Red. The medicine edit route is missing. |
-| D-05, D-09 | `tests/integration/phase-1b-backup.spec.ts` | D-05 D-09 a single {medicine, temperature} tombstone requires two confirmations and writes only on the second | Red. v3 file refused before preview. |
-| D-09, D-10, D-11 | `tests/integration/phase-1b-backup.spec.ts` | D-09 D-10 D-11 legacy fixed-offset home zone works in Home, Timeline and both exports when Intl rejects raw offsets | Red. Import refuses the zones before Home, Timeline or export. |
-| D-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 the file picker refuses CSV input without offering an import | Pass. |
-| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 {JSON, CSV} share-only save shows guidance and handles {missing-share, missing-canShare, unsupported, capability-error} without a download | Red. Both formats attempt a download. JSON also lacks the private-backup notice. |
-| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 {JSON, CSV} share-only save shows guidance and handles failed without a download | Red. Both formats offer a Download action. |
-| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 JSON share-only save shows guidance and handles {cancelled, success} without a download | Red. JSON lacks the private-backup notice. |
-| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 CSV share-only save shows guidance and handles {cancelled, success} without a download | Pass. |
-| P-09 | `tests/integration/export.spec.ts` | P-09.S22 export with unavailable sharing: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation | Red. Unavailable sharing falls back to downloading. |
+| D-09, N-07 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 N-07 restores a released v{1,2} backup with a v3 version stamp and exact data | passing (red at the handoff) |
+| D-09, F-20, F-21 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 F-20 F-21 JSON round trip preserves exact v3 pairs, weak links, tombstones and unused products | passing (red at the handoff) |
+| D-09, D-05 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 D-05 refuses a readable same-UUID kind conflict even for a tombstone={false,true} | passing (red at the handoff) |
+| D-09, F-21 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 F-21 refuses an incoming product UUID with a different exact display label | passing (red at the handoff) |
+| D-09, N-09 | `tests/unit/repo/phase-1b-backup.test.ts` | D-09 N-09 invalidates a replacement preview after a concurrent change to {localSeq, content, damaged content} | passing (red at the handoff) |
+| N-07, D-07 | `tests/unit/db/phase-1b-migration.test.ts` | N-07 D-07 upgrades the frozen v{1,2} database to v3 with a stamp-only change | passing (red at the handoff) |
+| N-07 | `tests/unit/db/phase-1b-migration.test.ts` | N-07 rolls back the v3 database version and every table after a mid-upgrade exception | passing (red at the handoff) |
+| D-09, P-09, F-13 | `tests/unit/io/phase-1b-csv.test.ts` | D-09 P-09 F-13 CSV appends the v3 columns and preserves signed numbers and formula-safe text | passing (red at the handoff) |
+| D-09 | `tests/unit/io/phase-1b-csv.test.ts` | D-09 CSV remains export-only even when submitted to the JSON checker | passing |
+| D-09, P-09 | `tests/unit/ui/files.test.ts` | D-09 P-09 canShare false for {application/json,text/csv} never attempts a browser download | passing (red at the handoff) |
+| F-10, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-10 F-21 P-10 presets log manual doses and generic history never supplies a pair | passing (red at the handoff) |
+| F-06, F-21, N-03, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 N-03 P-10 named formulation requires manual first dose and explicit two-tap exact repeat | passing (red at the handoff) |
+| F-06, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 P-10 exact product and backdated event choose history and a unit change clears the copied amount | passing (red at the handoff) |
+| F-21, D-09, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 D-09 P-10 an imported label collision via {zero-width joiner, compatibility character, variation selector} blocks previously confirmed local history | passing (red at the handoff) |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 rejects local product label {Tylenol with a joiner, blank braille with a joiner, Motrin with a variation selector} | passing (red at the handoff) |
+| F-21, D-09, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 D-09 P-10 an unconfirmed imported winner blocks older history until explicitly reviewed and saved | passing (red at the handoff) |
+| F-06, F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-06 F-21 P-10 a pending medicine history lookup cannot replace a manually typed pair | passing (red at the handoff) |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks the {initial, selected} medicine lookup when a different product becomes most recent | passing (red at the handoff) |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 save rechecks an unchanged visible medicine pair after a concurrent catalog collision | passing (red at the handoff) |
+| F-21, P-10 | `tests/integration/phase-1b-medicine.spec.ts` | F-21 P-10 a stale copied dose is cleared; tapping the medicine fills the earlier same-product pair, which needs another save | passing (red at the handoff) |
+| F-10, F-13, F-20, N-03 | `tests/integration/phase-1b-temperature.spec.ts` | F-10 F-13 F-20 N-03 two-tap temperature repeat displays metric and saves the exact recorded US pair | passing (red at the handoff) |
+| F-20, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | F-20 F-11 a first temperature with method {Rectal, Forehead, Ear, Armpit, unspecified} is saved and appears in Timeline | passing (red at the handoff) |
+| F-06, F-13, F-20 | `tests/integration/phase-1b-temperature.spec.ts` | F-06 F-13 F-20 late temperature history preserves manual reading and clears only the stale method on save | passing (red at the handoff) |
+| S-18, D-11 | `tests/integration/phase-1b-temperature.spec.ts` | S-18 D-11 Home independently expires UTC event-time tiles across midnight and spring DST | passing (red at the handoff) |
+| N-01, F-11 | `tests/integration/phase-1b-temperature.spec.ts` | N-01 F-11 Meds and Temp share a Home row and label the Timeline filters and entries | passing |
+| F-21, F-07 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 F-07 a changed link target requires reselecting the displayed reading before the dose saves | passing (red at the handoff) |
+| F-07, D-05, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 D-05 N-09 a stale {edit, delete} preserves the corrected row; undo restores the actual pre-write record | passing (red at the handoff) |
+| F-07, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-07 N-09 a medicine edit patches the transaction row and undo restores that exact pre-write snapshot | passing (red at the handoff) |
+| F-21, D-05, N-09 | `tests/integration/phase-1b-temperature.spec.ts` | F-21 D-05 N-09 deleting and undoing a temperature changes link resolution without rewriting the medicine | passing (red at the handoff) |
+| D-05, D-09 | `tests/integration/phase-1b-backup.spec.ts` | D-05 D-09 a single {medicine, temperature} tombstone requires two confirmations and writes only on the second | passing (red at the handoff) |
+| D-09, D-10, D-11 | `tests/integration/phase-1b-backup.spec.ts` | D-09 D-10 D-11 legacy fixed-offset home zone works in Home, Timeline and both exports when Intl rejects raw offsets | passing (red at the handoff) |
+| D-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 the file picker refuses CSV input without offering an import | passing |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 {JSON, CSV} share-only save shows guidance and handles {missing-share, missing-canShare, unsupported, capability-error} without a download | passing (red at the handoff) |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 {JSON, CSV} share-only save shows guidance and handles failed without a download | passing (red at the handoff) |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 JSON share-only save shows guidance and handles {cancelled, success} without a download | passing (red at the handoff) |
+| D-09, P-09 | `tests/integration/phase-1b-backup.spec.ts` | D-09 P-09 CSV share-only save shows guidance and handles {cancelled, success} without a download | passing |
+| P-09 | `tests/integration/export.spec.ts` | P-09.S22 export with unavailable sharing: every request is same-origin, none is a fetch, XHR, socket or beacon, no CSP violation | passing (red at the handoff) |
 
 ### Real-device checks pending
 
@@ -2765,3 +2767,28 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | F-21 | 1b | `tests/integration/refused-save.spec.ts` | F-21.37 %s: five taps on one spot of the screen store no unseen value | passing (local WebKit) |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.24 %s: another tab deleted it, then this delete is left and fails inside 5 s: the message says it was already deleted | passing (local WebKit) |
 | D-07 | 1b | `tests/integration/second-tab.spec.ts` | D-07.25 %s: another tab deleted it, then this delete is left and fails after 5 s: the message says it was already deleted | passing (local WebKit) |
+
+## #123 Phase 1b gate findings
+
+| Requirements | Test file | Test name | Status |
+| --- | --- | --- | --- |
+| F-21, F-10 | `tests/integration/phase-1b-gate.spec.ts` | F-21 F-10 every refused medicine Save shows its message by Save (390x664, 375x667) | passing (local WebKit) |
+| F-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 every refused temperature Save shows its message by Save (390x664, 375x667) | passing (local WebKit) |
+| F-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 a refused time is also said by Save (390x664, 375x667) | passing (local WebKit) |
+| F-01, F-02 | `tests/integration/phase-1b-gate.spec.ts` | F-01 F-02 a failed save on the diaper, bottle and feed forms is said above their buttons (390x664, 375x667) | passing (local WebKit) |
+| F-21 | `tests/integration/phase-1b-gate.spec.ts` | F-21 tapping the same medicine keeps a typed dose and a picked unit, and fills an empty or copied one | passing (local WebKit) |
+| F-21 | `tests/integration/phase-1b-gate.spec.ts` | F-21 a different medicine takes no typed dose over; a first choice keeps it | passing (local WebKit) |
+| F-21, F-07 | `tests/integration/phase-1b-gate.spec.ts` | F-21 F-07 tapping the saved medicine on the edit form keeps the saved dose | passing (local WebKit) |
+| F-21, D-09 | `tests/integration/phase-1b-gate.spec.ts` | F-21 D-09 a restored dose says that it must be entered and saved once | passing (local WebKit) |
+| S-18, F-11 | `tests/integration/phase-1b-gate.spec.ts` | S-18 F-11 a long unbroken medicine name does not scroll Home, the Timeline or the form sideways | passing (local WebKit) |
+| S-18, N-02 | `tests/integration/phase-1b-gate.spec.ts` | S-18 N-02 all text on the medicine and temperature tiles is at least 4.5:1 in {light, dark} mode | passing (local WebKit) |
+| N-10 | `tests/integration/storage-budget.spec.ts`, `tests/unit/io/storage-budget.test.ts` | N-10.3, N-10.4: the two years of data include medicine and temperature entries | passing (local WebKit) |
+| F-10, F-20 | `tests/unit/ui/reading-check.test.ts` | F-10 accepts %s %s (limits included) | passing |
+| F-10, F-20 | `tests/unit/ui/reading-check.test.ts` | F-10 refuses %s %s, without rounding it into range | passing |
+| F-13, F-10 | `tests/unit/ui/reading-check.test.ts` | F-13 F-10 a copied pair is judged in its own unit and worded in the form unit | passing |
+| D-09 | `tests/unit/ui/reading-check.test.ts` | D-09 an out-of-range reading stays valid for shared validation, import and export | passing |
+| F-10, F-13 | `tests/integration/phase-1b-gate.spec.ts` | F-10 F-13 an unreasonable typed temperature is refused by Save and both limits save ({us, metric}) | passing (local WebKit) |
+| F-10, F-06 | `tests/integration/phase-1b-gate.spec.ts` | F-10 F-06 a copied reading that is out of range is refused like a typed one | passing (local WebKit) |
+| F-07, D-09 | `tests/integration/phase-1b-gate.spec.ts` | F-07 D-09 an old out-of-range reading loads, takes a comment or method edit, and refuses a reading edit | passing (local WebKit) |
+| D-09, F-11 | `tests/integration/phase-1b-gate.spec.ts` | D-09 F-11 an out-of-range reading imports and shows in the Timeline | passing (local WebKit) |
+| F-10, P-10 | `tests/integration/phase-1b-gate.spec.ts` | F-10 P-10 a medicine dose has no such limit | passing (local WebKit) |

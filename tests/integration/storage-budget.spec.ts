@@ -40,10 +40,11 @@ async function bulkPut(page: Page, store: string, recs: unknown[]) {
 test('N-10.4 2 years of data: storage estimate under 100 MB, Home and the busy-day Timeline render within 2 s', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL); // creates the database
-  const { entries, places } = generateSynthetic(T);
+  const { entries, places, sharedSettings } = generateSynthetic(T);
   expect(entries.length).toBeGreaterThan(14_000);
   await bulkPut(page, 'places', places.filter((p) => p.id !== 'home'));
   await bulkPut(page, 'entries', entries);
+  await bulkPut(page, 'sharedSettings', sharedSettings);
   const count = await page.evaluate(
     (db) =>
       new Promise<number>((resolve, reject) => {

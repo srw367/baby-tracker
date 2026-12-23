@@ -86,6 +86,9 @@
 .add-place .input { flex: 1; min-width: 0; }
 .field-error { color: var(--danger); margin: 8px 0 0; }
 .field-error[hidden] { display: none; }
+/* #123: a refusal and its button scroll to above the fixed nav, not behind it. */
+.error-anchor { scroll-margin: calc(env(safe-area-inset-top) + 8px) 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
+p.error-anchor { margin-bottom: 8px; }
 .toast {
   position: fixed;
   left: 16px;
@@ -107,6 +110,7 @@
 .form-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .form-head h2 { margin: 0; font-size: 1.3rem; }
 .btn-back { padding: 0 16px; }
+.form-body { overflow-wrap: anywhere; } /* #123: a long unbroken medicine name */
 .field { margin: 0 0 12px; } /* 16 px before #34: the bottle form must fit a 375 x 667 screen (design 5.5) */
 .field-label { font-weight: 600; margin-bottom: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
@@ -252,7 +256,7 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 
 /* Home stats (option F, #65) */
 .now-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: var(--sp-2); }
-.tile { display: grid; gap: 2px; align-content: start; min-height: var(--tap-min); padding: 10px 12px; border-radius: 12px; background: var(--now-bg); color: var(--now-fg); }
+.tile { display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; min-height: var(--tap-min); padding: 10px 12px; border-radius: 12px; background: var(--now-bg); color: var(--now-fg); }
 .tile .stat-label { font-size: 0.85rem; }
 .tile .stat-value { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tile-plain { background: var(--surface-2); color: var(--text); }

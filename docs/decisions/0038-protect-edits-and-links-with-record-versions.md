@@ -1,7 +1,7 @@
 # 0038. Check record versions before edits, deletes and new links
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-07, F-21, D-05, D-10, N-09
 
 ## Context

@@ -1,7 +1,7 @@
 # 0031. Add medicine and temperature as version 3 point entries
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-10, F-20, F-21, F-11, D-03, D-05, D-09, D-10, N-07
 
 ## Context

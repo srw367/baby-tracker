@@ -237,6 +237,7 @@ export const logSolids: Screen = (root, ctx, route) => {
     }
 
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
+    const actions = h('div', { class: 'actions' }, save);
     frame.body.append(
       ...(fields.timeEl ? [fields.timeEl] : []),
       h('div', { class: 'field' }, h('label', { class: 'field-label', for: foodId }, 'Food'), foodInput, foodError, chipsEl),
@@ -251,7 +252,7 @@ export const logSolids: Screen = (root, ctx, route) => {
       ),
       h('div', { class: 'field', role: 'group', 'aria-label': 'Reaction' }, h('div', { class: 'field-label' }, 'Reaction'), h('div', { class: 'chips' }, ...reactionBtns.map((x) => x.b))),
       h('div', { class: 'field', role: 'group', 'aria-label': 'Mixed with (optional)' }, h('div', { class: 'field-label' }, 'Mixed with (optional)'), h('div', { class: 'chips' }, ...mixedBtns.map((x) => x.b))),
-      h('div', { class: 'actions' }, save),
+      actions,
       ...(editing
         ? [
             createDeleteControl({
@@ -274,6 +275,7 @@ export const logSolids: Screen = (root, ctx, route) => {
       fields.optionalEl, // Delete sits above the Optional group: Comment stays the last field on the screen (N-01.5)
     );
     root.append(frame.el);
+    frame.errorAbove(actions);
 
     /** Shows each solids issue under its field; returns what belongs to no solids field. */
     const showSolidsIssues = (issues: Issue[]): Issue[] => {

@@ -51,6 +51,11 @@ export function eligibleDose(entry: CareRecord<'medicine'>, products: readonly P
   return entry.doseHistoryConfirmed === 1 && unambiguousProduct(entry, products);
 }
 
+/** A usable product whose dose was never saved on this phone (restored from a backup): one save makes it copyable. */
+export function needsConfirmation(entry: CareRecord<'medicine'>, products: readonly Product[]): boolean {
+  return entry.doseHistoryConfirmed !== 1 && unambiguousProduct(entry, products);
+}
+
 function unambiguousProduct(entry: MedicineEntry, products: readonly Product[]): boolean {
   const label = medicineLabelKey(entry.details.medicineName);
   return entry.details.medicineProductId !== null && isDistinctMedicineLabel(label) &&

@@ -319,8 +319,10 @@ export const logEdit: Screen = (root, ctx, route) => {
         }
       },
     });
-    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(part.endEl ? [part.endEl] : []), ...part.els, h('div', { class: 'actions' }, saveBtn), remove.el, fields.optionalEl);
+    const actions = h('div', { class: 'actions' }, saveBtn);
+    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(part.endEl ? [part.endEl] : []), ...part.els, actions, remove.el, fields.optionalEl);
     root.append(frame.el);
+    frame.errorAbove(actions);
 
     const showRest = (issues: Issue[]) => {
       part.show(issues);

@@ -2,7 +2,7 @@ import { readingText, readingValue } from '../../domain/care-measurements';
 import { normalizeComment } from '../../domain/text';
 import { TEMPERATURE_METHODS } from '../../domain/types';
 import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading, Uuid } from '../../domain/types';
-import { eligibleDose, PRESETS } from '../../repo/care-history';
+import { eligibleDose, needsConfirmation, PRESETS } from '../../repo/care-history';
 import type { CareRecord, CareSaveGuard, Product } from '../../repo/care-history';
 import type { EntryPatch, WriteResult } from '../../repo/entries';
 import { ConflictError, ValidationError } from '../../repo/errors';
@@ -16,6 +16,8 @@ import { returnRoute } from '../return-route';
 import { offerUndo } from '../undo';
 import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-vm';
 import type { FormState } from '../view/entry-form-vm';
+import { issueText } from '../view/issue-text';
+import { readingRefusal } from '../view/reading-check';
 import { careAgedTimeText, careDayTitle, careNewestText, careRefusedText, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
@@ -24,6 +26,12 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 // Only changed text is written: the age is repainted by the ticker while the form is open (#116).
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
 const decimal = (text: string): number => /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(text) ? Number(text) : NaN;
+// Why a typed number is refused. A comma is never guessed to be a decimal point (#123).
+const numberHint = (text: string): string =>
+  text.includes(',') ? 'Use a point for decimals, not a comma.'
+    : /\d\.$/u.test(text) ? 'Add a digit after the point, or remove the point.'
+      : 'Enter a number using digits, with a point for decimals.';
+const UNAVAILABLE = 'Medicine history unavailable for this product.';
 const action = (name: string, run: () => void, cls = 'btn') => {
   const b = h('button', { type: 'button', class: cls }, name);
   b.addEventListener('click', run);
@@ -68,6 +76,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let newest: CareRecord | undefined; // of the source's medicine, or of all readings, up to now (#116)
     let allMedicine = true;
     let numericIsManual = false;
+    let unitPicked = false;
     let methodIsManual = false;
     let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
     let dirty = false;
@@ -75,6 +84,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let requiresReopen = false;
     let held = false; // after a refused save that left a saveable form: Save waits for a tap on a field (#116)
     let generation = 0;
+    let refusal = ''; // why the history check refused, until the parent acts on a field
 
     const title = kind === 'medicine' ? 'Medicine' : 'Temperature';
     const frame = createFormFrame(ctx, { title: editing ? `Edit ${title.toLowerCase()}` : title, isDirty: () => fields.isDirty() || dirty });
@@ -87,7 +97,7 @@ export const logCare: Screen = (root, ctx, route) => {
         if (!editing && at !== lastAt) {
           lastAt = at;
           allMedicine = false;
-          dropHistoryError();
+          dropError();
           release();
           void refresh(false);
         }
@@ -99,10 +109,8 @@ export const logCare: Screen = (root, ctx, route) => {
     const sourceText = h('p', { class: 'muted' });
     const newestText = h('p', { class: 'muted' });
     newestText.hidden = true;
-    // A refused stale copy is said right above Save: the frame's error line is below the fold there (#116).
-    const historyError = h('p', { class: 'field-error', role: 'alert' });
-    const dropHistoryError = () => { historyError.textContent = ''; historyError.hidden = true; };
-    dropHistoryError();
+    // Every refusal is said right above Save (frame.errorAbove, #116, #123). The reopen message stays.
+    const dropError = () => { if (!requiresReopen) frame.showError(''); };
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
     const selectedLabel = h('p', { class: 'muted' });
     const doseUnits = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dose unit' });
@@ -110,10 +118,11 @@ export const logCare: Screen = (root, ctx, route) => {
     const methodField = h('div', { class: 'field' },
       h('p', { class: 'field-label', id: 'temperature-method-label' }, 'Method (optional)'), methods);
     const unitLabel = h('span', {}, `°${unit.toUpperCase()}`);
-    let unavailable = false;
+    let unavailable = '';
     let adding = false;
     // The parent has acted on a field since the refusal.
     const release = () => {
+      refusal = '';
       if (!held) return;
       held = false;
       save.disabled = busy || requiresReopen;
@@ -136,12 +145,20 @@ export const logCare: Screen = (root, ctx, route) => {
         selectedLabel.textContent = product?.label ?? '';
         productChoices.replaceChildren(...[...PRESETS, ...products].map((p) => {
           const b = action(p.label, () => {
-            if (editing) dirty = true;
+            const same = p.id === product?.id && p.label === product.label;
+            // The saved dose of an edit, or one typed or picked for this medicine or for none yet, stays (#123).
+            const keep = editing ? same : (same || !product) && hasOwnDose();
+            dropError();
+            release();
+            if (editing && !same) dirty = true;
             product = p;
             allMedicine = false;
+            if (keep) {
+              if (!same) { unavailable = ''; newest = undefined; void recheck(); }
+              paint();
+              return;
+            }
             numericIsManual = false;
-            dropHistoryError();
-            release();
             clearDose();
             paint();
             if (!editing) void refresh(false);
@@ -155,7 +172,7 @@ export const logCare: Screen = (root, ctx, route) => {
             release();
             generation += 1;
             if (medSource && doseUnit !== curr) { medSource = undefined; numeric.value = ''; }
-            if (!medSource) numericIsManual = true;
+            if (!medSource) numericIsManual = unitPicked = true;
             doseUnit = curr;
             paint();
           }, 'chip');
@@ -172,7 +189,7 @@ export const logCare: Screen = (root, ctx, route) => {
     const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now());
     function paintSource() {
       const when = { newest, at: eventTime(), homeZone, now: ctx.now() };
-      let lines = { source: kind === 'medicine' && unavailable ? 'Medicine history unavailable for this product.' : '', newest: '' };
+      let lines = { source: kind === 'medicine' ? unavailable : '', newest: '' };
       if (kind === 'medicine' && medSource) {
         lines = careSourceLines({ ...when, what: 'dose', noun: 'dose', source: medSource, name: medSource.details.medicineName });
       } else if (kind === 'temperature' && tempSource && (!numericIsManual || !methodIsManual)) {
@@ -190,9 +207,13 @@ export const logCare: Screen = (root, ctx, route) => {
       setText(newestText, lines.newest);
       newestText.hidden = !lines.newest;
     }
+    function hasOwnDose() {
+      return unitPicked || numericIsManual && numeric.value !== '';
+    }
     function clearDose() {
       medSource = undefined;
-      unavailable = false;
+      unitPicked = false;
+      unavailable = '';
       newest = undefined;
       numeric.value = '';
       doseUnit = undefined;
@@ -221,7 +242,10 @@ export const logCare: Screen = (root, ctx, route) => {
             medSource = latest;
             doseUnit = latest.details.dose.unit;
             numeric.value = String(latest.details.dose.value);
-          } else unavailable = !!latest;
+          } else if (latest) {
+            unavailable = needsConfirmation(latest, choices)
+              ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE;
+          }
         } else {
           const [latest, upToNow] = await Promise.all([ctx.entries.latestCare('temperature', at), ctx.entries.latestCare('temperature', ctx.now())]);
           if (disposed || gen !== generation) return;
@@ -282,8 +306,8 @@ export const logCare: Screen = (root, ctx, route) => {
         newest = latest;
         paintSource();
       } catch { /* The message below is still true without the detail. */ }
-      historyError.textContent = careRefusedText({ kind, newer, ...(other && { other }), cleared, held, fill });
-      historyError.hidden = false;
+      refusal = careRefusedText({ kind, newer, ...(other && { other }), cleared, held, fill });
+      frame.showError(refusal);
     }
     numeric.addEventListener('focus', release);
     numeric.addEventListener('click', release);
@@ -315,13 +339,15 @@ export const logCare: Screen = (root, ctx, route) => {
     const submitProduct = action('Add product', () => void (async () => {
       if (!productConfirm.checked) { productError.textContent = 'Confirm that the label identifies this product and formulation.'; return; }
       submitProduct.disabled = true;
+      release();
       try {
+        const previous = product;
         product = await ctx.entries.addProduct(productLabel.value);
         products = await ctx.entries.listProducts();
         generation += 1;
         allMedicine = false;
-        numericIsManual = false;
-        clearDose();
+        // A first choice keeps what was typed; a change of medicine does not carry it over.
+        if (previous || !hasOwnDose()) { numericIsManual = false; clearDose(); }
         stopAdd();
       } catch (error) {
         productError.textContent = error instanceof ValidationError ? 'Use a visible, distinguishable product label. This label may already be used or reserved.' : 'Could not save the product.';
@@ -453,16 +479,28 @@ export const logCare: Screen = (root, ctx, route) => {
     const save = action(kind === 'medicine' ? 'Save dose given' : 'Save reading taken', () => void write(), 'btn btn-primary btn-action');
     async function write() {
       if (busy || held || requiresReopen) return;
+      // A second tap on the cleared form keeps the reason on screen; there is nothing it could store.
+      if (refusal) { frame.showError(refusal); return; }
       frame.showError('');
       if (fields.blockOnInvalid()) return;
       const state = fields.state();
       const issues = checkCommon(state, ctx.now());
-      fields.showIssues(issues);
-      if (issues.length > 0) return;
-      const number = medSource?.details.dose.value ?? (!numericIsManual && tempSource
-        ? tempSource.details.reading.value : decimal(numeric.value));
+      const rest = fields.showIssues(issues);
+      if (issues.length > 0) {
+        // The field's own message may be off screen: it is said by Save too.
+        frame.showError(issueText(rest[0] ?? issues[0]!));
+        return;
+      }
+      // An untouched value keeps its stored number, however it prints.
+      const source = tempSource ?? temp;
+      const number = medSource?.details.dose.value ?? (!numericIsManual && source
+        ? source.details.reading.value : decimal(numeric.value));
       let details: MedicineDetails | TemperatureDetails;
       const guard: CareSaveGuard = {};
+      if (!Number.isFinite(number) && numeric.value !== '' && !Number.isFinite(decimal(numeric.value))) {
+        frame.showError(numberHint(numeric.value));
+        return;
+      }
       if (kind === 'medicine') {
         if (!product || !doseUnit || !Number.isFinite(number) || number <= 0) {
           frame.showError('Choose the medicine and enter the dose given and its unit.');
@@ -476,9 +514,11 @@ export const logCare: Screen = (root, ctx, route) => {
         if (!Number.isFinite(number)) { frame.showError('Enter the temperature reading taken.'); return; }
         const reading: TemperatureReading = !numericIsManual && tempSource ? tempSource.details.reading : { value: number, unit };
         details = { reading, method };
+        // A stored reading left as it is may be edited around; a new or changed one is checked.
+        const problem = same(reading, temp?.details.reading) ? '' : readingRefusal(reading, unit);
+        if (problem) { frame.showError(problem); return; }
         if (tempSource && (!numericIsManual || !methodIsManual)) guard.history = { source: tempSource };
       }
-      dropHistoryError();
       busy = true;
       save.disabled = true;
       remove?.setDisabled(true);
@@ -523,8 +563,9 @@ export const logCare: Screen = (root, ctx, route) => {
     const numericField = h('label', {}, kind === 'medicine' ? 'Dose given' : 'Reading', numeric, ...(kind === 'temperature' ? [unitLabel] : []));
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
       ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
-      : [numericField, sourceText, newestText, methodField]), historyError, save, fields.optionalEl, ...(remove ? [remove.el] : []));
+      : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
+    frame.errorAbove(save);
     cleanup = () => { stopTick(); fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {

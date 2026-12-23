@@ -3,7 +3,7 @@
 // 3 naps and 1 night, about 21.5 entries a day, so 730 days is about 15,700 entries. About 20% carry a comment of up to
 // 200 characters. Zones are mostly America/New_York, some America/Chicago. Not a spec or test file.
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
-import type { EntryRecord, PlaceRecord } from '../../src/domain/types';
+import type { EntryRecord, PlaceRecord, SharedSettingRecord } from '../../src/domain/types';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -34,6 +34,7 @@ const placeId = (i: number) => `eeeeeeee-0000-4000-8000-${hex(i + 1, 12)}`;
 export interface SyntheticData {
   entries: EntryRecord[];
   places: PlaceRecord[];
+  sharedSettings: SharedSettingRecord[];
 }
 
 /** `days` days ending at `endMs` (UTC), oldest first. Default 730 days (2 years). */
@@ -73,6 +74,10 @@ export function generateSynthetic(endMs: number, days = 730, seed = 20270116): S
       localSeq: n,
     };
   };
+  const PRODUCT = synthId(0xffffff);
+  const sharedSettings: SharedSettingRecord[] = [
+    { key: `medicineProduct:${PRODUCT}`, value: 'Synthetic medicine 100 mg/5 mL', schemaVersion: SCHEMA_VERSION, updatedAt: endMs - days * DAY, rev: null, dirty: 1, localSeq: 1 },
+  ];
   for (let d = 0; d < days; d++) {
     const dayStart = endMs - (days - d) * DAY;
     const zone = rnd() < 0.9 ? 'America/New_York' : 'America/Chicago';
@@ -108,8 +113,13 @@ export function generateSynthetic(endMs: number, days = 730, seed = 20270116): S
       const start = dayStart + (9 + i * 4) * HOUR + int(0, 30) * MIN;
       entries.push({ ...common(start, zone), kind: 'sleep', details: { type: 'nap', rating: rnd() < 0.5 ? int(1, 5) : null, settleMinutes: rnd() < 0.5 ? int(1, 30) : null }, end: start + int(30, 90) * MIN, endZone: zone, running: 0 });
     }
+    // One dose a day, and a temperature every third day.
+    entries.push({ ...common(dayStart + 14 * HOUR, zone), kind: 'medicine', details: { medicineName: 'Synthetic medicine 100 mg/5 mL', medicineProductId: PRODUCT, dose: { value: int(1, 5), unit: 'ml' }, temperatureEntryId: null }, doseHistoryConfirmed: 1, end: null, endZone: null, running: 0 });
+    if (d % 3 === 0) {
+      entries.push({ ...common(dayStart + 13 * HOUR, zone), kind: 'temperature', details: { reading: { value: int(970, 1000) / 10, unit: 'f' }, method: 'ear' }, end: null, endZone: null, running: 0 });
+    }
     const ns = dayStart + 19 * HOUR + int(0, 60) * MIN;
     entries.push({ ...common(ns, zone), kind: 'sleep', details: { type: 'night', rating: int(1, 5), settleMinutes: int(1, 30) }, end: ns + int(8, 11) * HOUR, endZone: zone, running: 0 });
   }
-  return { entries, places };
+  return { entries, places, sharedSettings };
 }

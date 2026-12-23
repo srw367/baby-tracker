@@ -46,6 +46,7 @@ export const logFeed: Screen = (root, ctx) => {
     const bar = h('div', { class: 'confirm-bar' });
     bar.hidden = true;
     frame.body.append(runningBox, ...(fields.timeEl ? [fields.timeEl] : []), bar, actions, fields.optionalEl);
+    frame.errorAbove(actions);
     root.append(frame.el);
 
     let busy = false;

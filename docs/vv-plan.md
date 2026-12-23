@@ -87,6 +87,7 @@ System tests are a manual checklist rerun before each release.
 | S-15 | T | Unit | Fixture of rated nights and naps: averages per night and per nap correct; unrated entries excluded |
 | S-16 | T | Unit | Fixture with sleeps at Home and 2 other places: Home vs away and per-location averages and counts match a hand calculation |
 | S-17 | T | Unit | Fixture of 5 foods, one with a reaction: counts, average liking and amounts correct; reacting food flagged |
+| S-18 | T | Integration | Home shows the latest medicine and temperature with time since, each only within 24 h of the event time (across midnight and daylight saving); tile text at least 4.5:1 in light and dark; a long medicine name wraps |
 | D-01 | T | Integration | In airplane mode, log an entry; it is there after reload |
 | D-02 | T | Integration | SYNC-01 |
 | D-03 | I | Unit | Schema review; new entries get a UUIDv4 and timestamps |
