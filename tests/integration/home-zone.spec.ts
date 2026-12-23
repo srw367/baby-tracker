@@ -112,7 +112,7 @@ test('D-11.15 forms opened after a change label days and times in the new zone',
   await expect(main(page)).toContainText('Jan 15, 5:00 PM');
   await choose(page, CHI);
   await goTo(page, '#/log/temperature');
-  await expect(main(page)).toContainText('Jan 15, 4:00 PM (5:00 PM EST)');
+  await expect(main(page)).toContainText('Jan 15, 4:00 PM CT (5:00 PM EST)');
 });
 
 test.describe('D-11 phone in another zone', () => {
