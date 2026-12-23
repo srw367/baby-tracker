@@ -118,6 +118,9 @@ task list; this file is the running status and the usage budget.
 | 2026-12-23 ~03:27 UTC | 12% | 41% | - | #127 merged; #128 and #129 in re-check |
 | 2026-12-23 ~03:50 UTC | 16% | 41% | - | #130 merged; leftovers and the early Phase 1 check started |
 | 2026-12-23 ~04:49 UTC | 32% | 44% | 32% | #136 merged; #135 waiting for CI; #134 built |
+| 2026-12-23 ~05:38 UTC | 39% | 1% (new week) | 49% | #135, #138, #139 merged; #137 fix in review |
+| 2026-12-23 ~07:08 UTC | 48% (resets 07:10) | 3% | 55% | #140 and #142 in their last review |
+| 2026-12-23 ~07:23 UTC | 1% (resets 12:10) | 3% | 57% | #140, #142 merged; #143 started |
 
 ## Status
 
@@ -125,7 +128,7 @@ As of 2026-12-23. GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
-| Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) reviewed, in PR #135 |
+| Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) deployed |
 | Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |
 | #101 flaky browser tests, #113 dropped taps | Merged (PR #115, #119) and deployed |
 | #75 app won't open while another tab holds the database | Merged (PR #114) and deployed; Android check D-09.44 on #77 |
@@ -134,8 +137,11 @@ As of 2026-12-23. GitHub Issues are the task list; this is the summary.
 | #111 export details off screen | Merged (PR #118) and deployed |
 | #126, #128, #129 errors by the button, timer screens, typed places | Merged (PR #127, #130) and deployed |
 | #121, #131, #132 small leftovers | Merged (PR #136) |
-| #134 stronger tests, old notes | Built, in review |
-| #137 two rare Stop and Replace cases | Open, Sev 3 |
+| #134 stronger tests, old notes | Merged (PR #139) |
+| #137, #141 timers stopped or switched by a double tap | Merged (PR #140, #142) and deployed |
+| #143 other double taps that save something unseen | Reviewed (PR #146); merges when CI is green |
+| #144 deploy order | Merged (PR #145), proven on its first run |
+| #147 quick-tap follow-ups | Open, Sev 3 |
 | #108 bottom nav once not fixed | Watching; not reproduced |
 | #77 iPhone device checks | Waiting on the PO |
 | #21, #42, #44, #46, #52, #76, #112 | Phase 2 (#112 before the next schema version) |
