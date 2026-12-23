@@ -24,3 +24,7 @@ Store `{ value, unit }` with `f` or `c`, plus the independent optional F-20 meth
 
 - A change to unit settings leaves backup data and existing drafts intact.
 - A future numerical analysis will convert at read time. Phase 1b only displays the selected reading and does not classify it.
+
+## Amendment, 2026-12-23 (PO decision 315, #149)
+
+This replaces the prefill in the decision above. A new temperature form starts with an empty reading and no method, whatever was logged before. The newest recorded reading up to now is shown as text only, in its recorded unit, with its method, time and age, marked "not filled in". It is never filled in or saved by itself. Entered numbers save in the working unit, the edit form shows the stored values, and storage as entered is unchanged. A repeat log now needs the reading typed, so it is no longer the two-tap path of the context above.

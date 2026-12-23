@@ -1,4 +1,4 @@
-import { readingText, readingValue } from '../../domain/care-measurements';
+import { readingText } from '../../domain/care-measurements';
 import { normalizeComment } from '../../domain/text';
 import { TEMPERATURE_METHODS } from '../../domain/types';
 import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading, Uuid } from '../../domain/types';
@@ -18,7 +18,7 @@ import { checkCommon, choiceFromRef, resolveLocation } from '../view/entry-form-
 import type { FormState } from '../view/entry-form-vm';
 import { issueText } from '../view/issue-text';
 import { readingRefusal } from '../view/reading-check';
-import { careAgedTimeText, careDayTitle, careNewestText, careRefusedText, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careLastReadingText, careNewestText, careRefusedText, careRowTimeText, careSourceLines, isNewerCare } from '../view/care-time-vm';
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
@@ -72,12 +72,10 @@ export const logCare: Screen = (root, ctx, route) => {
     if (disposed) return;
     let checkedLink: CareRecord<'temperature'> | undefined;
     let medSource: CareRecord<'medicine'> | undefined;
-    let tempSource: CareRecord<'temperature'> | undefined;
     let newest: CareRecord | undefined; // of the source's medicine, or of all readings, up to now (#116)
     let allMedicine = true;
     let numericIsManual = false;
     let unitPicked = false;
-    let methodIsManual = false;
     let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
     let dirty = false;
     let busy = false;
@@ -133,10 +131,8 @@ export const logCare: Screen = (root, ctx, route) => {
     const methodChoices = kind === 'temperature' ? TEMPERATURE_METHODS.map((value) => {
       const button = action(value[0]!.toUpperCase() + value.slice(1), () => {
         method = method === value ? null : value;
-        methodIsManual = true;
         release();
         dirty = true;
-        generation += 1;
         paint();
       }, 'chip');
       methods.append(button);
@@ -191,20 +187,17 @@ export const logCare: Screen = (root, ctx, route) => {
     };
     const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
     function paintSource() {
-      const when = { newest, at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone() };
-      let lines = { source: kind === 'medicine' ? unavailable : '', newest: '' };
-      if (kind === 'medicine' && medSource) {
-        lines = careSourceLines({ ...when, what: 'dose', noun: 'dose', source: medSource, name: medSource.details.medicineName });
-      } else if (kind === 'temperature' && tempSource && (!numericIsManual || !methodIsManual)) {
-        lines = careSourceLines({
-          ...when, what: numericIsManual ? 'method' : methodIsManual ? 'reading' : 'reading and method', noun: 'reading',
-          source: tempSource, ...(!numericIsManual && { detail: readingText(tempSource.details.reading) }),
-        });
+      // A temperature copies nothing (PO decision 315): the newest recorded reading is stated, never filled in.
+      if (kind === 'temperature') {
+        setText(sourceText, newest?.kind === 'temperature' ? careLastReadingText(newest, homeZone, ctx.now(), ctx.zone()) : '');
+        return;
       }
-      // Nothing copied, or everything typed over: the newest recorded entry is still stated as a fact (#116).
-      if (!lines.newest && newest && (kind === 'medicine' ? !medSource : numericIsManual && methodIsManual || !tempSource)) {
-        lines.newest = careNewestText(kind === 'medicine' ? 'dose' : 'reading',
-          newest.kind === 'medicine' ? newest.details.medicineName : undefined, newest, homeZone, ctx.now(), ctx.zone());
+      let lines = { source: unavailable, newest: '' };
+      if (medSource) {
+        lines = careSourceLines({ source: medSource, name: medSource.details.medicineName, newest, at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone() });
+      } else if (newest?.kind === 'medicine') {
+        // Nothing copied: the newest recorded dose is still stated as a fact (#116).
+        lines.newest = careNewestText(newest.details.medicineName, newest, homeZone, ctx.now(), ctx.zone());
       }
       setText(sourceText, lines.source);
       setText(newestText, lines.newest);
@@ -250,12 +243,9 @@ export const logCare: Screen = (root, ctx, route) => {
               ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE;
           }
         } else {
-          const [latest, upToNow] = await Promise.all([ctx.entries.latestCare('temperature', at), ctx.entries.latestCare('temperature', ctx.now())]);
+          const latest = await ctx.entries.latestCare('temperature', ctx.now());
           if (disposed || gen !== generation) return;
-          newest = upToNow;
-          tempSource = latest;
-          if (!numericIsManual) numeric.value = latest ? String(readingValue(latest.details.reading, unit)) : '';
-          if (!methodIsManual) method = latest?.details.method ?? null;
+          newest = latest;
         }
         paint();
       } catch {
@@ -277,20 +267,14 @@ export const logCare: Screen = (root, ctx, route) => {
         paintSource();
       } catch { /* The next tick tries again. */ } finally { rechecking = false; }
     }
-    // A save refused because the history changed takes the copied values off the form and never refills them: a
-    // second tap finds nothing unseen to store (ADR 0033). Only the parent's own action fills them again.
-    async function clearRefused(source: CareRecord, checked: { productId?: Uuid }, tapped: number): Promise<void> {
+    // A dose save refused because the history changed takes the copied dose off the form and never refills it: a
+    // second tap finds nothing unseen to store (ADR 0033). Only the parent's own action fills it again.
+    async function clearRefused(source: CareRecord<'medicine'>, checked: { productId?: Uuid }, tapped: number): Promise<void> {
       generation += 1;
       allMedicine = false;
-      const cleared: string[] = [];
-      if (kind === 'medicine') {
-        if (!numericIsManual) { clearDose(); cleared.push('dose'); }
-      } else {
-        tempSource = undefined;
-        if (!numericIsManual) { numeric.value = ''; cleared.push('reading'); }
-        if (!methodIsManual && method !== null) { method = null; cleared.push('method'); }
-      }
-      held = Number.isFinite(decimal(numeric.value)) && (kind === 'temperature' || !!doseUnit);
+      const cleared = !numericIsManual;
+      if (cleared) clearDose();
+      held = Number.isFinite(decimal(numeric.value)) && !!doseUnit;
       paint();
       keepSave(tapped);
       const acted = actions;
@@ -299,20 +283,19 @@ export const logCare: Screen = (root, ctx, route) => {
       let fill = false;
       try {
         const at = eventTime();
-        const of = source.kind === 'medicine' ? { productId: source.details.medicineProductId! } : {};
+        const of = { productId: source.details.medicineProductId! };
         const [current, same, latest, choices] = await Promise.all([
-          ctx.entries.latestCare(source.kind, at, checked), ctx.entries.latestCare(source.kind, at, of),
-          ctx.entries.latestCare(source.kind, ctx.now(), of), source.kind === 'medicine' ? ctx.entries.listProducts() : [],
+          ctx.entries.latestCare('medicine', at, checked), ctx.entries.latestCare('medicine', at, of),
+          ctx.entries.latestCare('medicine', ctx.now(), of), ctx.entries.listProducts(),
         ]);
         newer = !!current && isNewerCare(current, source);
-        if (newer && current!.kind === 'medicine' && source.kind === 'medicine' &&
-          current!.details.medicineProductId !== source.details.medicineProductId) other = current!.details.medicineName;
-        fill = same?.kind === 'medicine' && eligibleDose(same, choices);
+        if (newer && current!.details.medicineProductId !== source.details.medicineProductId) other = current!.details.medicineName;
+        fill = !!same && eligibleDose(same, choices);
         newest = latest;
       } catch { /* The message below is still true without the detail. */ }
       if (actions !== acted) { paintSource(); return; } // the parent has moved on: nothing to say, nothing to hold Save for
       paintSource();
-      refusal = careRefusedText({ kind, newer, ...(other && { other }), cleared, held, fill });
+      refusal = careRefusedText({ newer, ...(other && { other }), cleared, held, fill });
       frame.showError(refusal);
       keepSave(tapped);
       save.previousElementSibling?.scrollIntoView({ block: 'nearest' }); // the message, just above
@@ -512,9 +495,8 @@ export const logCare: Screen = (root, ctx, route) => {
         return;
       }
       // An untouched value keeps its stored number, however it prints.
-      const source = tempSource ?? temp;
-      const number = medSource?.details.dose.value ?? (!numericIsManual && source
-        ? source.details.reading.value : decimal(numeric.value));
+      const number = medSource?.details.dose.value ?? (!numericIsManual && temp
+        ? temp.details.reading.value : decimal(numeric.value));
       let details: MedicineDetails | TemperatureDetails;
       const guard: CareSaveGuard = {};
       if (!Number.isFinite(number) && numeric.value !== '' && !Number.isFinite(decimal(numeric.value))) {
@@ -532,12 +514,11 @@ export const logCare: Screen = (root, ctx, route) => {
         if (med && ((!fields.isDirty() && !dirty) || !same(details.dose, med.details.dose) || details.medicineProductId !== med.details.medicineProductId)) guard.confirmDose = true;
       } else {
         if (!Number.isFinite(number)) { frame.showError('Enter the temperature reading taken.'); return; }
-        const reading: TemperatureReading = !numericIsManual && tempSource ? tempSource.details.reading : { value: number, unit };
+        const reading: TemperatureReading = !numericIsManual && temp ? temp.details.reading : { value: number, unit };
         details = { reading, method };
         // A stored reading left as it is may be edited around; a new or changed one is checked.
-        const problem = same(reading, temp?.details.reading) ? '' : readingRefusal(reading, unit);
+        const problem = same(reading, temp?.details.reading) ? '' : readingRefusal(reading);
         if (problem) { frame.showError(problem); return; }
-        if (tempSource && (!numericIsManual || !methodIsManual)) guard.history = { source: tempSource };
       }
       busy = true;
       save.disabled = true;

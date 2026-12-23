@@ -15,7 +15,7 @@ describe('F-10 F-20 reasonable temperatures on the form', () => {
   test.each([
     ['f', 86], ['f', 86.0001], ['f', 98.6], ['f', 113], ['c', 30], ['c', 37], ['c', 45],
   ] as const)('F-10 accepts %s %s (limits included)', (unit, value) => {
-    expect(readingRefusal({ value, unit }, unit)).toBe('');
+    expect(readingRefusal({ value, unit })).toBe('');
   });
 
   test.each([
@@ -24,17 +24,7 @@ describe('F-10 F-20 reasonable temperatures on the form', () => {
     ['f', 37, F + UNIT], ['f', 30, F + UNIT], ['f', 45, F + UNIT],
     ['c', 98.6, C + UNIT], ['c', 86, C + UNIT], ['c', 113, C + UNIT],
   ] as const)('F-10 refuses %s %s, without rounding it into range', (unit, value, text) => {
-    expect(readingRefusal({ value, unit }, unit)).toBe(text);
-  });
-
-  test('F-13 F-10 a copied pair is judged in its own unit and worded in the form unit', () => {
-    expect(readingRefusal({ value: 30, unit: 'c' }, 'f')).toBe('');
-    expect(readingRefusal({ value: 86, unit: 'f' }, 'c')).toBe('');
-    expect(readingRefusal({ value: 113, unit: 'f' }, 'c')).toBe('');
-    expect(readingRefusal({ value: 986, unit: 'f' }, 'f')).toBe(F);
-    expect(readingRefusal({ value: 29.9, unit: 'c' }, 'f')).toBe(F);
-    // 98.6 stored as °C shows as 209.48 °F, which fits neither unit.
-    expect(readingRefusal({ value: 98.6, unit: 'c' }, 'f')).toBe(F);
+    expect(readingRefusal({ value, unit })).toBe(text);
   });
 
   test('D-09 an out-of-range reading stays valid for shared validation, import and export', () => {
