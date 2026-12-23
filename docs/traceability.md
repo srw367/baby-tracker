@@ -2860,6 +2860,29 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 | F-04, F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-04 F-16 {breast feed, sleep}: refused for a typed place, then Use starts the new timer at that place | passing (local WebKit) |
 | F-04, F-06, F-08 | 1 | `tests/integration/place-pending.spec.ts` | F-04 F-06 F-08 {breast feed, sleep}: the time and comment as changed after the conflict are used | passing (local WebKit) |
 | F-04, F-06 | 1 | `tests/integration/place-pending.spec.ts` | F-04 F-06 {breast feed, sleep}: a time made refusable after the conflict stops nothing and starts nothing | passing (local WebKit) |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.8 US zones come in plain names and this order | passing |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.8 the other zones are every zone the phone knows except the seven US ones | passing |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.8 this runtime offers its whole built-in list | passing |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.8 with the built-in list %s, a short list of world zones and the phone zone is offered | passing |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.9 a stored zone that is not in the list (from an import) is offered first among the others | passing |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.9 a listed stored zone is not offered twice | passing |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.8 plain words: the US name, or the zone id without underscores | passing |
+| D-11 | 1 | `tests/unit/ui/zone-vm.test.ts` | D-11.10 the current zone line has the zone and its time now, across daylight saving | passing |
+| D-11 | 1 | `tests/unit/repo/home-zone.test.ts` | D-11.11 the choice persists after a restart, whatever zone the phone is in | passing |
+| D-11 | 1 | `tests/unit/repo/home-zone.test.ts` | D-11.2 an entry near midnight moves to the other day and back, and no stored record changes | passing |
+| D-11 | 1 | `tests/unit/repo/home-zone.test.ts` | D-11.12 a running sleep keeps its start and duration across a change | passing |
+| D-11 | 1 | `tests/unit/repo/home-zone.test.ts` | D-11.13 a spring-forward night after a change is still 7 h, split without gap in the new zone | passing |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.14 Settings shows the current zone in plain words with its time, the note, and US zones first | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.11 the choice applies at once and persists after a reload; the nav stays on screen | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.2 an entry near midnight moves to the other day on Home and Timeline and back; no stored record changes | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.12 a running sleep keeps its elapsed time and stored record across a change | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.13 a spring-forward night after a change: still 7 h, shown in the new zone | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.15 forms opened after a change label days and times in the new zone | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.16 the phone zone never changes the home zone; only the parent does | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.9 an imported zone outside the list (%s) is shown and kept until the parent picks another | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.17 a failed write says so and shows the stored zone | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.18 a CSV prepared before a change is dropped; the next one uses the new zone for day_home | passing (local WebKit) |
+| D-11 | 1 | `tests/integration/home-zone.spec.ts` | D-11.19 offline: the whole list is there and a choice is saved (P-01) | passing (local WebKit) |
 
 ## #121 and #132 leftovers
 

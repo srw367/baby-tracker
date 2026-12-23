@@ -140,7 +140,7 @@ export function createApp(root: HTMLElement, ctx: Omit<AppContext, 'nav' | 'toas
   // but not during a press: a nav that appears under the finger takes the release and the click is lost (#113).
   const isTextEntry = (t: EventTarget | null): boolean => {
     if (!(t instanceof HTMLElement)) return false;
-    if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return true;
+    if (t instanceof HTMLTextAreaElement) return true; // a select opens no keyboard and keeps the focus (#133)
     return t instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(t.type);
   };
   let navTimer: ReturnType<typeof setTimeout> | undefined;
