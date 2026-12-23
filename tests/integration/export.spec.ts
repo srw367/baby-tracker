@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, devices } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
@@ -92,6 +93,22 @@ test('D-09.30 Export backup (JSON) then Save file: the shared File has the right
   expect(env.exportedBy).toBe(await deviceId(page));
   await expect(main(page).getByText(LAST_EXPORTED)).toBeVisible();
   expect(await lastExportAt(page)).toBe(T);
+});
+
+test('D-09 Export backup (JSON) from the built app carries the version in package.json', async ({ page, context, baseURL }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+  await fixClock(context);
+  await installShareStub(page, 'share');
+  await open(page, baseURL, '#/settings');
+  await seedTwo(page);
+
+  await exportJsonButton(page).click();
+  await saveFileButton(page).click();
+  await expect(main(page).getByText(TXT.checkHint)).toBeVisible();
+
+  const files = await sharedFiles(page);
+  expect(files).toHaveLength(1);
+  expect((JSON.parse(files[0]!.text) as { appVersion: string }).appVersion).toBe(version);
 });
 
 test('D-09.42 share rejecting with NotAllowedError: the panel names the error and stays ready', async ({ page, context, baseURL }) => {

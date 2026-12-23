@@ -572,6 +572,15 @@ test('N-07.66 D-09 control: an import whose write is running: everything is stor
 
 // ---------------------------------------------------------------- N-07.67: what a running screen holds
 
+const newPlace = (page: Page) => main(page).getByRole('textbox', { name: 'New place' });
+
+/** Keeps the 600 ms save of "Time to put down" (design 7.4.8) from coming due, so the value stays waiting. */
+const holdSettleTimer = (page: Page) =>
+  page.evaluate(() => {
+    const real = window.setTimeout.bind(window) as (f: TimerHandler, ms?: number, ...args: unknown[]) => number;
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...args: unknown[]) => (ms === 600 ? 0 : real(f, ms, ...args))) as typeof window.setTimeout;
+  });
+
 interface Held {
   what: string;
   kind: Kind;
@@ -633,6 +642,57 @@ const HELD: Held[] = [
     },
     unchanged: (page) => expect(typedTime(page, 'Started')).toHaveValue('23:30'),
   },
+  {
+    what: 'a place typed without Use',
+    kind: 'sleep',
+    async make(page) {
+      await btn(page, '+ New').click();
+      await newPlace(page).fill('Test room');
+    },
+    unchanged: (page) => expect(newPlace(page)).toHaveValue('Test room'),
+  },
+  {
+    what: 'a time to put down still waiting to be saved',
+    kind: 'sleep',
+    async make(page) {
+      await holdSettleTimer(page);
+      await settleBox(page).fill('12');
+      expect(await entryOf(page, ID_SLEEP), 'not written yet').toMatchObject({ details: { settleMinutes: null } });
+    },
+    unchanged: (page) => expect(settleBox(page)).toHaveValue('12'),
+  },
+  {
+    what: 'a time to put down whose write failed',
+    kind: 'sleep',
+    async make(page) {
+      await failNextEntryWrites(page);
+      await settleBox(page).fill('25');
+      await settleBox(page).blur();
+      await expect.poll(() => injectedLeft(page)).toBe(0);
+      await expect(main(page)).toContainText(/Couldn['’]t save/);
+    },
+    unchanged: (page) => expect(settleBox(page)).toHaveValue('25'),
+  },
+  ...(['sleep', 'feed'] as const).map(
+    (kind): Held => ({
+      what: 'digits in the Ended box, which has the focus',
+      kind,
+      async make(page) {
+        await typedTime(page, 'Ended').fill('9:20');
+        await expect(typedTime(page, 'Ended')).toBeFocused();
+      },
+      unchanged: (page) => expect(typedTime(page, 'Ended')).toHaveValue('9:20'),
+    }),
+  ),
+  {
+    what: 'a chosen end time',
+    kind: 'feed',
+    make: (page) => group(page, 'Ended').getByRole('button', { name: CHIP_15 }).click(),
+    unchanged: async (page) => {
+      await expect(chosenEnd(page)).toHaveCount(1);
+      await expect(chosenEnd(page)).toContainText('9:45 PM');
+    },
+  },
 ];
 
 /** A breast feed with a first switch at 9:20 PM: a start of 9:30 PM is past it. */
@@ -688,6 +748,54 @@ for (const kind of ['sleep', 'feed'] as const) {
       await expect(page, h.what).toHaveURL(/#\/$/);
       await sayNo(page, DISCARD_TYPED);
     }
+  });
+}
+
+/** `name` is still in a box, or on a chip, of the screen. An error line that quotes it doesn't count. */
+const nameOnScreen = (page: Page, name: string) =>
+  page.evaluate((n) => {
+    const screen = document.querySelector('main')!;
+    const boxes = Array.from(screen.querySelectorAll<HTMLInputElement>('input, textarea'));
+    const chips = Array.from(screen.querySelectorAll<HTMLElement>('button, label'));
+    return boxes.some((b) => b.offsetParent !== null && b.value === n) || chips.some((c) => c.offsetParent !== null && c.innerText.includes(n));
+  }, name);
+
+for (const kind of ['sleep', 'feed'] as const) {
+  test(`N-07.67 F-04 F-16 running ${kind} kept by a typed place, then Use fails: the name stays and Reload asks`, async ({ page, holder, context, baseURL }) => {
+    await onRunning(page, context, baseURL, kind);
+    await btn(page, '+ New').click();
+    await newPlace(page).fill('Test room');
+    await upgrade(context, baseURL, holder);
+    await expectKept(page);
+
+    await btn(page, 'Use').click();
+    await expect(main(page)).toContainText(/Couldn['’]t save/);
+
+    await page.waitForTimeout(500);
+    expect(await nameOnScreen(page, 'Test room'), 'the typed name stays').toBe(true);
+    await asksAndKeeps(page, DISCARD_TYPED, () => reloadButton(page).click());
+    expect(await nameOnScreen(page, 'Test room'), 'the typed name stays').toBe(true);
+    await expectKept(page);
+  });
+}
+
+// The same tap meets the refused reopen: the tab must already count as stopped when the write's failure arrives.
+for (const kind of ['sleep', 'feed'] as const) {
+  test(`N-07.67 F-04 F-16 running ${kind}, the browser closed the connection and Use meets a refused reopen: the typed name stays in the field with the notice, and Reload asks`, async ({ page, context, baseURL }) => {
+    await onRunning(page, context, baseURL, kind);
+    await btn(page, '+ New').click();
+    await newPlace(page).fill('Test room');
+    await closedByBrowser(page, { newer: true });
+    await expect(stopped(page), 'nothing has met the closed connection yet').toHaveCount(0);
+
+    await btn(page, 'Use').click();
+    await expectNotice(page);
+
+    await page.waitForTimeout(500);
+    expect(await nameOnScreen(page, 'Test room'), 'the typed name stays').toBe(true); // in the box, or on its chip
+    await asksAndKeeps(page, DISCARD_TYPED, () => reloadButton(page).click());
+    expect(await nameOnScreen(page, 'Test room'), 'the typed name stays').toBe(true);
+    expect(await loadCount(page), 'no reload').toBe(1);
   });
 }
 
@@ -952,6 +1060,20 @@ const COUNTED: Counted[] = [
       await expect(sideBox(page)).toBeFocused();
     },
   },
+  {
+    what: "digits typed into a breast-feed edit's End box that still has the focus",
+    hash: `#/log/feed/${ID_STOPPED_FEED}`,
+    seed: stoppedFeed,
+    async type(page) {
+      await typedTime(page, 'End').selectText();
+      await page.keyboard.type('815');
+      await expect(typedTime(page, 'End')).toHaveValue('815');
+    },
+    unchanged: async (page) => {
+      await expect(typedTime(page, 'End')).toHaveValue('815');
+      await expect(typedTime(page, 'End')).toBeFocused();
+    },
+  },
   ...CHOSEN,
 ];
 
@@ -1186,6 +1308,63 @@ test('N-07.77 D-07 control: nothing typed before the new app takes over: one rel
   expect(await loads(page), 'exactly one reload').toBe(loadsNow + 1);
 });
 
+/** The app-update cases run on the real clock (the worker's), so their records are dated from now. */
+const SECOND_PRODUCT = eid(720);
+const SECOND_LABEL = 'Sample syrup';
+async function seedTwoMedicines(page: Page) {
+  await putRaw(page, 'sharedSettings', stored(product()));
+  await putRaw(page, 'sharedSettings', stored(product(SECOND_PRODUCT, SECOND_LABEL)));
+  await putRaw(page, 'entries', stored(medicine(711, {}, { start: Date.now() - 5 * HOUR, doseHistoryConfirmed: 1 })));
+  const second = { medicineName: SECOND_LABEL, medicineProductId: SECOND_PRODUCT, dose: { value: 2.5, unit: 'ml' } };
+  await putRaw(page, 'entries', stored(medicine(721, second, { start: Date.now() - 10 * HOUR, doseHistoryConfirmed: 1 })));
+}
+const doseBox = (page: Page) => main(page).getByRole('textbox', { name: 'Dose' });
+
+test('N-07.77 D-07 F-21 a medicine edit refused with "The entry changed" before the new app takes over: the reload is dropped and the draft stays', async ({ page, baseURL }) => {
+  const { loadsNow, takeOver } = await updateAsked(page, baseURL, () => seedTwoMedicines(page));
+  await goToReady(page, `#/log/medicine/${DOSE_ID}`);
+  await doseBox(page).fill('2');
+  await patchRaw(page, DOSE_ID, { localSeq: 9 });
+  await btn(page, 'Save dose given').click();
+  await expect(main(page)).toContainText(CARE_CHANGED);
+
+  await takeOver();
+
+  await page.waitForTimeout(1_000);
+  expect(await loadCount(page), 'no reload').toBe(loadsNow);
+  await expect(doseBox(page)).toHaveValue('2');
+  await expect(main(page)).toContainText(CARE_CHANGED);
+});
+
+test('N-07.77 D-07 F-21 another medicine chosen on a new dose form before the new app takes over: no reload, and the choice and its dose stay', async ({ page, baseURL }) => {
+  const { loadsNow, takeOver } = await updateAsked(page, baseURL, () => seedTwoMedicines(page));
+  await goToReady(page, '#/log/medicine');
+  await expect(btn(page, PRODUCT_LABEL)).toHaveAttribute('aria-pressed', 'true');
+  await expect(doseBox(page)).toHaveValue('1.375');
+  await btn(page, SECOND_LABEL).click();
+  await expect(doseBox(page)).toHaveValue('2.5');
+
+  await takeOver();
+
+  await page.waitForTimeout(1_000);
+  expect(await loadCount(page), 'no reload').toBe(loadsNow);
+  await expect(btn(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
+  await expect(doseBox(page)).toHaveValue('2.5');
+  await btn(page, 'Save dose given').click();
+  await expect(toast(page)).toContainText('Medicine logged');
+});
+
+test('N-07.77 D-07 F-21 control: a dose form opened before the new app takes over, nothing chosen: one reload', async ({ page, baseURL }) => {
+  const { loadsNow, takeOver } = await updateAsked(page, baseURL, () => seedTwoMedicines(page));
+  await goToReady(page, '#/log/medicine');
+  await expect(doseBox(page)).toHaveValue('1.375');
+
+  await takeOver();
+
+  await expectLoads(page, loadsNow + 1);
+  await expect(ready(page)).toBeVisible();
+});
+
 // ---------------------------------------------------------------- N-07.81: ages that would keep counting
 
 const DOSE_LINES = /recorded dose/i;
@@ -1289,6 +1468,39 @@ test("N-07.81 F-10 F-21 (b) Home with both care tiles, then a refused reopen: th
   expect(await loadCount(page), 'no reload').toBe(1);
 });
 
+/** The whole line: no time and no age with it. */
+const FILLED_LINE = /^Dose filled in from an earlier entry\.?$/;
+
+test('N-07.81 F-10 F-21 (c) once nothing can be saved, a copied dose not touched says "Dose filled in from an earlier entry", with no time or age', async ({ page, holder, context, baseURL }) => {
+  await setup(page, context, baseURL, '', () => seedDose(page));
+  await goToReady(page, '#/log/medicine');
+  await expect(doseBox(page)).toHaveValue('1.375');
+  await (await openComment(page)).fill(COMMENT);
+  await expect(shown(page, DOSE_LINES)).not.toHaveCount(0);
+
+  await upgrade(context, baseURL, holder);
+  await expectKept(page);
+
+  await page.waitForTimeout(2_000);
+  await expect(shown(page, DOSE_LINES)).toHaveCount(0);
+  await expect(shown(page, FILLED_LINE)).toHaveCount(1);
+  await expect(doseBox(page)).toHaveValue('1.375');
+});
+
+test('N-07.81 F-10 F-21 (c) control: once nothing can be saved, a dose the parent typed is not said to be from an earlier entry', async ({ page, holder, context, baseURL }) => {
+  await setup(page, context, baseURL, '', () => seedDose(page));
+  await goToReady(page, '#/log/medicine');
+  await expect(doseBox(page)).toHaveValue('1.375');
+  await doseBox(page).fill('2');
+
+  await upgrade(context, baseURL, holder);
+  await expectKept(page);
+
+  await page.waitForTimeout(2_000);
+  await expect(shown(page, FILLED_LINE)).toHaveCount(0);
+  await expect(doseBox(page)).toHaveValue('2');
+});
+
 // ---------------------------------------------------------------- N-07.82, .83, .85: a refusal keeps the screen
 
 /** The screen and its message stay through the app's next 1.5 s; then one tap reloads, with no question. */
@@ -1320,6 +1532,39 @@ test('N-07.82 D-07 control: a diaper Save refused after a failed reopen: the scr
   const message = main(page).getByText(/Couldn['’]t save/);
   await expect(message).toBeVisible();
   await expect(stopped(page)).toBeVisible();
+
+  await reloadsWithoutAsking(page, message);
+});
+
+for (const kind of ['sleep', 'feed'] as const) {
+  test(`N-07.82 D-07 F-04 ${kind} screen, Stop on the running card refused, then another tab upgrades: the screen and message stay; one tap reloads`, async ({ page, holder, context, baseURL }) => {
+    await setup(page, context, baseURL, '', () => RUNNING[kind].seed(page));
+    await goToReady(page, `#/log/${kind}`);
+    const card = main(page).locator('.running-box .timer-card');
+    await failNextEntryWrites(page);
+    await card.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect.poll(() => injectedLeft(page)).toBe(0);
+    const message = card.getByText(STOP_REFUSED);
+    await expect(message).toBeVisible();
+
+    await upgrade(context, baseURL, holder);
+    await expectKept(page);
+
+    await reloadsWithoutAsking(page, message);
+    expect(await entryOf(holder, RUNNING[kind].id)).toMatchObject({ running: 1, end: null });
+  });
+}
+
+test('N-07.82 D-07 F-22 a catch-up Save refused with a message inside a row, then another tab upgrades: the screen and message stay; one tap reloads', async ({ page, holder, context, baseURL }) => {
+  await setup(page, context, baseURL);
+  await goToReady(page, '#/catch-up');
+  await btn(page, '+ Diaper').click();
+  await main(page).getByRole('button', { name: /^Save all/ }).click();
+  const message = main(page).getByRole('listitem').getByRole('alert').first();
+  await expect(message).toBeVisible();
+
+  await upgrade(context, baseURL, holder);
+  await expectKept(page);
 
   await reloadsWithoutAsking(page, message);
 });
@@ -1435,4 +1680,26 @@ test("N-07.84 D-07 control: (b) with the database open and a share open, the upd
   await expect(ready(page)).toBeVisible();
   await page.waitForTimeout(1_000);
   expect(await loads(page), 'exactly one reload').toBe(loadsNow + 1);
+});
+
+// ---------------------------------------------------------------- N-07.44: the notice on a long kept page
+
+test('N-07.44 D-07 Settings kept by typed text and scrolled to the bottom: the notice is wholly in view, and the question Reload asks can be reached', async ({ page, holder, context, baseURL }) => {
+  await setup(page, context, baseURL, '#/settings');
+  await phoneName(page).fill('Test phone');
+  await upgrade(context, baseURL, holder);
+  await expectKept(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(main(page).getByRole('heading').first(), 'the page is long: its top is out of view').not.toBeInViewport();
+  await expect(stopped(page)).toBeInViewport({ ratio: 0.99 });
+
+  await reloadButton(page).click();
+
+  const question = page.getByText(DISCARD_TYPED, { exact: true });
+  for (const part of [question, discardBtn(page), keepBtn(page)]) await expect(part).toBeInViewport({ ratio: 0.99 });
+  await expect(stopped(page)).toBeInViewport({ ratio: 0.99 });
+  const notice = (await stopped(page).boundingBox())!;
+  expect((await question.boundingBox())!.y, 'the question is below the notice, not behind it').toBeGreaterThanOrEqual(notice.y + notice.height - 0.5);
+  await keepBtn(page).click();
+  await expect(phoneName(page)).toHaveValue('Test phone');
 });

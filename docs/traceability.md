@@ -3320,7 +3320,7 @@ N-07.55, .59 (V half), .60, .62, .63, .64, .71, .78, .79 and .80. The Playwright
 ## #153 When another tab upgrades the database: Playwright rows (design data-model 7.4.8, ADR 0056)
 
 N-07.56 to .59 (P half), .61, .65 to .70, .72, .74 to .77 and .81 to .85. Every test runs in both projects,
-`webkit-iphone-13` and `chromium-android` (74 each). N-07.73 is manual. The new notice sentence is in
+`webkit-iphone-13` and `chromium-android` (94 each). N-07.73 is manual. The new notice sentence is in
 `tests/integration/version-support.ts`, so the `reopen.spec.ts` tests that read the notice check it too, under their
 unchanged names.
 
@@ -3401,3 +3401,24 @@ unchanged names.
 | N-07, F-04, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.85 F-04 D-07 running feed, Stop's write fails, then another tab upgrades. (b) a comment typed afterwards: Reload asks | passing |
 | N-07, D-09 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.84 D-09 (a) another tab upgrades while a share is open: no reload, and the panel stays also after the share ends | passing |
 | N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.84 D-07 control: (b) with the database open and a share open, the update banner's Reload applies the update: one reload | passing before the change (guard) |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a place typed without Use: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a time to put down still waiting to be saved: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a time to put down whose write failed: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with digits in the Ended box, which has the focus: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running feed with digits in the Ended box, which has the focus: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
+| N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running feed with a chosen end time: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
+| N-07, F-04, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 F-16 running sleep kept by a typed place, then Use fails: the name stays and Reload asks | failing, not built (#153) |
+| N-07, F-04, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 F-16 running feed kept by a typed place, then Use fails: the name stays and Reload asks | failing, not built (#153) |
+| N-07, F-04, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 F-16 running sleep, the browser closed the connection and Use meets a refused reopen: the typed name stays in the field with the notice, and Reload asks | failing, not built (#153) |
+| N-07, F-04, F-16 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 F-16 running feed, the browser closed the connection and Use meets a refused reopen: the typed name stays in the field with the notice, and Reload asks | failing, not built (#153) |
+| N-07, F-16, F-04, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.72 F-16 F-04 F-21 digits typed into a breast-feed edit's End box that still has the focus: counts as typed, so no reload, and Back asks | passing |
+| N-07, D-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.77 D-07 F-21 a medicine edit refused with "The entry changed" before the new app takes over: the reload is dropped and the draft stays | passing |
+| N-07, D-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.77 D-07 F-21 another medicine chosen on a new dose form before the new app takes over: no reload, and the choice and its dose stay | failing, not built (#153) |
+| N-07, D-07, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.77 D-07 F-21 control: a dose form opened before the new app takes over, nothing chosen: one reload | passing (control) |
+| N-07, F-10, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-10 F-21 (c) once nothing can be saved, a copied dose not touched says "Dose filled in from an earlier entry", with no time or age | failing, not built (#153) |
+| N-07, F-10, F-21 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-10 F-21 (c) control: once nothing can be saved, a dose the parent typed is not said to be from an earlier entry | passing (control) |
+| N-07, D-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.82 D-07 F-04 sleep screen, Stop on the running card refused, then another tab upgrades: the screen and message stay; one tap reloads | failing, not built (#153) |
+| N-07, D-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.82 D-07 F-04 feed screen, Stop on the running card refused, then another tab upgrades: the screen and message stay; one tap reloads | failing, not built (#153) |
+| N-07, D-07, F-22 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.82 D-07 F-22 a catch-up Save refused with a message inside a row, then another tab upgrades: the screen and message stay; one tap reloads | failing, not built (#153) |
+| N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.44 D-07 Settings kept by typed text and scrolled to the bottom: the notice is wholly in view, and the question Reload asks can be reached | passing |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09 Export backup (JSON) from the built app carries the version in package.json | passing |
