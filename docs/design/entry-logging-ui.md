@@ -530,9 +530,9 @@ editor must check that the wording still fits when it reuses the key.
   different feed (sleep) is already running since ..." and the parent taps again;
   time, place and comment stay (#137).
 - **A running timer is never stopped by a tap begun before the parent could read
-  which timer it is (#137).** The "already running" bar and a changed timer card
-  come up under a finger that may still be tapping. `components/wait-to-read.ts`
-  is the one rule for both:
+  which timer it is (#137, #141).** The "already running" bar and a timer card
+  that comes up, changes or moves may do so under a finger that is still
+  tapping. `components/wait-to-read.ts` is the one rule for all of them:
   - "Stop it and start new" takes no press until the bar has been on screen,
     unchanged, for 800 ms with no press anywhere (pointer, Enter or Space). Each
     press starts the wait again, as does coming back to the app. A redrawn bar
@@ -550,8 +550,23 @@ editor must check that the wording still fits when it reuses the key.
     means inside the bar's scroll margins, clear of the nav; it scrolls once.
   - A timer card waits the same way (Stop and Switch 800 ms; the card link and
     "Open" 400 ms) when it comes up, or takes another timer's place, on a screen
-    already in use. A card that was there when the screen opened, or that is
-    rebuilt for the same timer (Switch, over 24 h), does not wait.
+    already in use. A card that is rebuilt for the same timer (Switch, over
+    24 h) in the same place does not wait.
+  - A card that the page puts somewhere else waits the same way: the card above
+    went or came, the put-down question or a banner above the screen appeared or
+    left, a refusal above it showed or was scrolled to, or the conflict bar was
+    scrolled into view. Each such change goes through `keepingPlaces`, which
+    compares where every card was and is (more than 1 px). The parent's own
+    scrolling is not a move. A card that stays put keeps working at the first
+    tap (#141).
+  - A screen may open under the finger (a second tap on Home's Feed button can
+    land on "Switch" on the Feed screen). When a screen is first drawn, a card
+    waits if the last press, less than 400 ms before, lies on one of its
+    controls or within 24 px of one. Any other card on a newly opened screen
+    works at once (#141).
+  - A press that turns into a scroll (`pointercancel`) is forgotten, so a later
+    click with no press of its own (an assistive technology's) is not refused
+    for it.
   - A card is rebuilt for another timer, so its buttons always act on the timer
     it shows. If that timer is no longer running, the card says "This timer is
     no longer running."

@@ -2934,6 +2934,14 @@ The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch an
 
 | F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 {Nap, Left}, {mouse, touch}: the bar is brought into view only after the burst, and its waits count from then | passing (local WebKit) |
 
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 a press that turns into a scroll does not cost the next click that has no press | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Home, quick {mouse, touch} taps on a sleep's Stop: the feed card that takes its place is not switched or stopped | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Home: a card that stays put while the one below goes takes Switch and Stop at the first tap | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Home: the card that moves up when the put-down question goes waits to be read | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Home opened by Back: the card under that tap waits, and a second tap stays on Home | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 Feed opened by a tap away from the card: Switch and Stop work at the first tap | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/stop-unseen.spec.ts` | F-04 quick {mouse, touch} taps on Home's Feed: Switch and Stop on the screen that opens under them wait | passing (local WebKit) |
+
 The `stop-unseen.spec.ts` bar tests run at 390x664, 375x667 and 320x568 on a paused page clock. The last row runs at
 320x568 with 20 px body text; where a bar does not fit (that screen, or wider fonts as in CI) the other bar tests
 first let it scroll into view.

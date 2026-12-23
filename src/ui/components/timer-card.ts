@@ -1,6 +1,7 @@
 // Home card for a running timer (design 6.5). The body opens the running screen; Switch and Stop are one tap each.
 // The card is built once per timer and its texts are updated on every tick, so a tap is never lost to a repaint. A card
-// that comes up on a screen already in use takes no press until it could have been read (#137).
+// that comes up or moves on a screen already in use, or lands under the finger as its screen opens, takes no press until it
+// could have been read (#137, #141).
 import type { Entry } from '../../domain/types';
 import { durationMs } from '../../domain/time-rules';
 import { ConflictError, ValidationError } from '../../repo/errors';
@@ -8,7 +9,7 @@ import type { AppContext } from '../context';
 import { formatElapsed, h } from '../dom';
 import { offerUndo } from '../undo';
 import { holdPress } from './hold-press';
-import { BURST_WAIT_MS, READ_WAIT_MS, waitToBeRead } from './wait-to-read';
+import { BURST_WAIT_MS, keepingPlaces, READ_WAIT_MS, underFinger, waitToBeRead, watchPlace } from './wait-to-read';
 import type { Wait } from './wait-to-read';
 import { formatRoute } from '../router';
 import { askRatingAtStop, toRating } from '../view/sleep-vm';
@@ -23,6 +24,8 @@ export interface TimerCard {
   update(e: Entry, now: number): boolean;
   /** Its buttons still refuse presses: a rebuild of this card must wait too. */
   waiting(): boolean;
+  /** Call once its screen is first drawn: the card waits if the tap that opened the screen was on it. */
+  opened(): void;
   /** The card has left the screen. */
   dispose(): void;
 }
@@ -31,8 +34,11 @@ export interface TimerCard {
 const signature = (e: Entry, vm: TimerCardVm): string => `${e.id}|${vm.title}|${vm.overLimit}`;
 const GONE_TEXT = 'This timer is no longer running.';
 
-/** `arrived`: the card comes up, or replaces another timer's, on a screen already in use. */
-export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone' | 'askRating'>, e: Entry, now: number, arrived = false): TimerCard {
+/**
+ * `arrived`: the card comes up, or replaces another timer's, on a screen already in use. `open`: the screen's own button to
+ * this timer, which waits with the card.
+ */
+export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone' | 'askRating'>, e: Entry, now: number, arrived = false, open?: HTMLButtonElement): TimerCard {
   const vm0 = buildTimerCard(e, now);
   const route = { name: 'log', kind: vm0.kind, id: e.id } as const;
   const title = h('span', {}, vm0.title);
@@ -43,7 +49,15 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
   over.hidden = !vm0.overLimit;
   const buttons: HTMLButtonElement[] = [];
   const waits: Wait[] = [];
-  const guard = (el: HTMLElement, ms: number) => arrived && waits.push(waitToBeRead(el, ms));
+  const guarded: HTMLElement[] = [];
+  const guard = (el: HTMLElement, ms: number) => {
+    guarded.push(el);
+    waits.push(waitToBeRead(el, ms, { idle: true }));
+  };
+  const again = () => {
+    for (const w of waits) w.again();
+  };
+  if (open) guard(open, BURST_WAIT_MS);
   const actions = h('div', { class: 'row-actions' });
 
   // A refusal is said here, by the buttons that were tapped (#128).
@@ -54,17 +68,19 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
       ctx.toast.show({ parts: [message] });
       return;
     }
-    failed.textContent = message;
-    failed.hidden = false;
-    actions.scrollIntoView({ block: 'nearest' });
-    failed.scrollIntoView({ block: 'nearest' });
+    keepingPlaces(() => {
+      failed.textContent = message;
+      failed.hidden = false;
+      actions.scrollIntoView({ block: 'nearest' });
+      failed.scrollIntoView({ block: 'nearest' });
+    });
   };
 
   let busy = false;
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     busy = true;
-    failed.hidden = true;
+    keepingPlaces(() => (failed.hidden = true));
     for (const b of buttons) b.disabled = true;
     try {
       await fn();
@@ -138,6 +154,8 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
     if (vm.sides) sides.textContent = `${sideText('left')} ${formatElapsed(vm.sides.left)} · ${sideText('right')} ${formatElapsed(vm.sides.right)}`;
   };
   paint(vm0);
+  if (arrived) again();
+  const unwatch = watchPlace({ key: e.id, el, moved: again });
 
   return {
     el,
@@ -148,7 +166,11 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
       return true;
     },
     waiting: () => waits.some((w) => w.waiting()),
+    opened() {
+      if (underFinger(guarded)) again();
+    },
     dispose() {
+      unwatch();
       for (const w of waits) w.dispose();
     },
   };

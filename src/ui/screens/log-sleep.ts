@@ -8,8 +8,6 @@ import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
-import { BURST_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
-import type { Wait } from '../components/wait-to-read';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { buildTimerInput, checkCommon, resolveLocation } from '../view/entry-form-vm';
@@ -58,13 +56,11 @@ export const logSleep: Screen = (root, ctx) => {
 
     // ---- the running sleep on top
     let card: TimerCard | undefined;
-    let openWait: Wait | undefined;
     let painted = false; // a card drawn after the first paint comes up on a screen in use (#137)
     let shownId: string | undefined;
     const dropCard = () => {
       card?.dispose();
-      openWait?.dispose();
-      card = openWait = undefined;
+      card = undefined;
     };
     const paintRunning = (now: number) => {
       if (!running) {
@@ -78,9 +74,8 @@ export const logSleep: Screen = (root, ctx) => {
       const arrived = painted && (running.id !== shownId || card?.waiting() === true);
       dropCard();
       shownId = running.id;
-      card = createTimerCard(ctx, running, now, arrived);
       const open = h('button', { type: 'button', class: 'btn' }, 'Open');
-      if (arrived) openWait = waitToBeRead(open, BURST_WAIT_MS);
+      card = createTimerCard(ctx, running, now, arrived, open);
       const id = running.id;
       open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'sleep', id }));
       runningBox.replaceChildren(card.el, open);
@@ -216,6 +211,7 @@ export const logSleep: Screen = (root, ctx) => {
     paintRunning(ctx.now());
     painted = true;
     paintActions();
+    (card as TimerCard | undefined)?.opened(); // drawn, so where it lies is known (#141)
     const stopRunWatch = ctx.live.watch(
       () => ctx.entries.listRunning(),
       (v) => {

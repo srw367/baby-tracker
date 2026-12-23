@@ -2,6 +2,7 @@
 import type { LocationRef } from '../../domain/types';
 import { buildTempBannerVm } from '../view/places-vm';
 import { clear, h } from '../dom';
+import { keepingPlaces } from './wait-to-read';
 
 /** The status line, used by the shell banner and by the Settings section. */
 export function renderTempStatus(temp: LocationRef, onClear: () => void, extraClass = ''): HTMLElement {
@@ -21,9 +22,11 @@ export function createTempLocationBanner(onClear: (temp: LocationRef) => void): 
   return {
     el,
     update(temp, visible) {
-      clear(el);
-      el.hidden = !(visible && temp);
-      if (visible && temp) el.append(renderTempStatus(temp, () => onClear(temp)));
+      keepingPlaces(() => {
+        clear(el);
+        el.hidden = !(visible && temp);
+        if (visible && temp) el.append(renderTempStatus(temp, () => onClear(temp)));
+      });
     },
   };
 }

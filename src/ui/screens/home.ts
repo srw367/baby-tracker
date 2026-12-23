@@ -5,6 +5,7 @@ import { readingText } from '../../domain/care-measurements';
 import { addDays, dayKeyOf } from '../../time/days';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
+import { keepingPlaces } from '../components/wait-to-read';
 import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -175,6 +176,9 @@ export const home: Screen = (root, ctx) => {
     setText(diapersTitle, `Diapers · ${t.diapers.total}`);
     setText(wetPill, `Wet ${t.diapers.wet}`);
     setText(dirtyPill, `Dirty ${t.diapers.dirty}`);
+    keepingPlaces(() => paintCards(running, now)); // a card that another one's going or coming moves waits (#141)
+  };
+  const paintCards = (running: Entry[], now: number) => {
     const live = new Set(running.map((e) => e.id));
     for (const [id, c] of cards) {
       if (!live.has(id)) {
@@ -237,6 +241,7 @@ export const home: Screen = (root, ctx) => {
         paint(ctx.now());
         if (first) {
           first = false;
+          for (const c of cards.values()) c.opened();
           root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
         }
       },

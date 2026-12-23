@@ -4,7 +4,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   FEED_URL, HOUR, ID_FEED, ID_SLEEP, MIN, SLEEP_URL, T,
-  allEntries, boxOf, btn, commentBox, deleteRaw, entryOf, goTo, main, open, openComment, patchRaw, seedBreast, seedSleep, segsOf, timers, toast, type Box,
+  allEntries, backBtn, boxOf, btn, commentBox, deleteRaw, entryOf, goTo, main, open, openComment, patchRaw, seedBreast, seedSleep, segsOf, timers, toast, type Box,
 } from './support';
 
 test.use({ timezoneId: 'America/New_York' });
@@ -268,6 +268,16 @@ test.describe('the wait itself', () => {
     await replaced(page);
   });
 
+  test('F-04 a press that turns into a scroll does not cost the next click that has no press', async ({ page, context, baseURL }) => {
+    await bar(page, context, baseURL);
+    await replaceBtn(page).dispatchEvent('pointerdown');
+    await replaceBtn(page).dispatchEvent('pointercancel');
+    await run(page, 800);
+    await ready(replaceBtn(page));
+    await replaceBtn(page).evaluate((b: HTMLElement) => b.click()); // no pointer or key event first, as VoiceOver may
+    await replaced(page);
+  });
+
   for (const key of ['Enter', ' '] as const) {
     test(`F-04 keyboard ${key === ' ' ? 'Space' : key}: refused during the wait and when held across it, taken after`, async ({ page, context, baseURL }) => {
       await bar(page, context, baseURL);
@@ -415,5 +425,166 @@ test.describe('timer card', () => {
     await ready(cardBtn(page, 'Stop'));
     await cardBtn(page, 'Stop').tap();
     await expect.poll(async () => (await entryOf(page, ID_FEED)).running).toBe(0);
+  });
+});
+
+// ---- a card that moves, or lands under the finger as its screen opens, waits too (#141)
+test.describe('timer card under the finger', () => {
+  const cards = (page: Page) => main(page).locator('.timer-card');
+  const cardOf = (page: Page, id: string, kind: Kind) => cards(page).filter({ has: page.locator(`a[href="#/log/${kind}/${id}"]`) });
+  const inCard = (card: Locator, name: string) => card.getByRole('button', { name, exact: true });
+  const untouchedFeed = async (page: Page) => {
+    await page.waitForTimeout(250);
+    const e = await entryOf(page, ID_FEED);
+    expect(e).toMatchObject({ running: 1, localSeq: 1 });
+    expect(segsOf(e).map((s) => s.side)).toEqual(['left']);
+  };
+  /** Home with a sleep and a breast feed running; the one that started first is on top. */
+  async function home(page: Page, context: BrowserContext, baseURL: string | undefined, top: Kind, type: 'nap' | 'night' = 'nap') {
+    await boot(page, context, baseURL);
+    await seedSleep(page, { id: ID_SLEEP, start: T - (top === 'sleep' ? 2 : 1) * HOUR, type });
+    await seedBreast(page, { id: ID_FEED, start: T - (top === 'feed' ? 2 : 1) * HOUR });
+    await page.reload();
+    await expect(cards(page)).toHaveCount(2);
+    await pause(page);
+    return { sleep: cardOf(page, ID_SLEEP, 'sleep'), feed: cardOf(page, ID_FEED, 'feed') };
+  }
+  const oneCard = (page: Page) =>
+    expect
+      .poll(async () => {
+        await run(page, 1);
+        return cards(page).count();
+      })
+      .toBe(1);
+
+  test.describe('390x664', () => {
+    test.use({ viewport: { width: 390, height: 664 } });
+
+    for (const how of ['mouse', 'touch'] as const) {
+      test(`F-04 Home, quick ${how} taps on a sleep's Stop: the feed card that takes its place is not switched or stopped`, async ({ page, context, baseURL }) => {
+        const { sleep, feed } = await home(page, context, baseURL, 'sleep');
+        const stop = await boxOf(inCard(sleep, 'Stop'), 'Stop');
+        const sw = await boxOf(inCard(feed, 'Switch to Right'), 'Switch');
+        const up = (await boxOf(feed, 'feed card')).y - (await boxOf(sleep, 'sleep card')).y;
+        const p = overlap(stop, { ...sw, y: sw.y - up });
+        await tap(page, how, p);
+        await oneCard(page);
+        const moved = await boxOf(inCard(feed, 'Switch to Right'), 'Switch');
+        expect(p.y >= moved.y && p.y <= moved.y + moved.height).toBe(true); // otherwise this tests nothing
+        for (const gap of [0, ...GAPS[how]]) {
+          await run(page, gap);
+          await tap(page, how, p);
+        }
+        await untouchedFeed(page);
+        await waits(inCard(feed, 'Switch to Right'));
+        await waits(inCard(feed, 'Stop'));
+        await run(page, 799);
+        await waits(inCard(feed, 'Switch to Right'));
+        await run(page, 1);
+        await ready(inCard(feed, 'Switch to Right'));
+        await ready(inCard(feed, 'Stop'));
+        await tap(page, how, centre(await boxOf(inCard(feed, 'Stop'), 'Stop')));
+        await expect.poll(async () => (await entryOf(page, ID_FEED)).running).toBe(0);
+      });
+    }
+
+    test('F-04 Home: a card that stays put while the one below goes takes Switch and Stop at the first tap', async ({ page, context, baseURL }) => {
+      const { sleep, feed } = await home(page, context, baseURL, 'feed');
+      await inCard(sleep, 'Stop').tap();
+      await oneCard(page);
+      await ready(inCard(feed, 'Switch to Right'));
+      await ready(inCard(feed, 'Stop'));
+      await inCard(feed, 'Stop').tap();
+      await expect.poll(async () => (await entryOf(page, ID_FEED)).running).toBe(0);
+    });
+
+    test('F-04 Home: the card that moves up when the put-down question goes waits to be read', async ({ page, context, baseURL }) => {
+      const { sleep, feed } = await home(page, context, baseURL, 'sleep', 'night');
+      await inCard(sleep, 'Stop').tap();
+      await oneCard(page);
+      await run(page, 800);
+      await ready(inCard(feed, 'Stop'));
+      await page.getByRole('button', { name: 'Skip', exact: true }).tap();
+      await waits(inCard(feed, 'Switch to Right'));
+      await waits(inCard(feed, 'Stop'));
+      await run(page, 800);
+      await ready(inCard(feed, 'Stop'));
+    });
+
+    test('F-04 Home opened by Back: the card under that tap waits, and a second tap stays on Home', async ({ page, context, baseURL }) => {
+      await boot(page, context, baseURL);
+      await seed(page, 'sleep');
+      await goTo(page, '#/log/sleep');
+      await page.reload();
+      await expect(cards(page)).toHaveCount(1);
+      const back = await boxOf(backBtn(page), 'Back');
+      await goTo(page, '#/');
+      await expect(timers(page).locator('.timer-card')).toHaveCount(1);
+      const link = await boxOf(timers(page).getByRole('link'), 'card');
+      await goTo(page, '#/log/sleep');
+      await expect(backBtn(page)).toBeVisible();
+      await pause(page);
+      const p = overlap(back, link);
+      await page.touchscreen.tap(p.x, p.y);
+      await oneCard(page);
+      await page.touchscreen.tap(p.x, p.y);
+      await page.waitForTimeout(250);
+      await expect(timers(page).locator('.timer-card')).toHaveCount(1);
+      await waits(inCard(cards(page), 'Stop'));
+      await run(page, 800);
+      await ready(inCard(cards(page), 'Stop'));
+    });
+
+    test('F-04 Feed opened by a tap away from the card: Switch and Stop work at the first tap', async ({ page, context, baseURL }) => {
+      await boot(page, context, baseURL);
+      await seed(page, 'feed');
+      await page.reload();
+      await expect(cards(page)).toHaveCount(1);
+      await pause(page);
+      const feedButton = main(page).locator('[data-log-kind="feed"]');
+      await feedButton.tap(); // near the bottom of the screen; the Feed screen's card is at the top
+      await expect(page).toHaveURL(/#\/log\/feed$/);
+      await ready(inCard(cards(page), 'Switch to Right'));
+      await ready(inCard(cards(page), 'Stop'));
+      await inCard(cards(page), 'Stop').tap();
+      await expect.poll(async () => (await entryOf(page, ID_FEED)).running).toBe(0);
+    });
+  });
+
+  test.describe('320x568', () => {
+    test.use({ viewport: { width: 320, height: 568 } });
+
+    for (const how of ['mouse', 'touch'] as const) {
+      test(`F-04 quick ${how} taps on Home's Feed: Switch and Stop on the screen that opens under them wait`, async ({ page, context, baseURL }) => {
+        await boot(page, context, baseURL);
+        await seed(page, 'feed');
+        await goTo(page, '#/log/feed');
+        await page.reload();
+        const sw = await boxOf(inCard(cards(page), 'Switch to Right'), 'Switch');
+        await goTo(page, '');
+        await expect(timers(page).locator('.timer-card')).toHaveCount(1);
+        await pause(page);
+        const feedButton = main(page).locator('[data-log-kind="feed"]');
+        // Scrolled so that the Feed button lies where Switch will be.
+        await feedButton.evaluate((b, y) => window.scrollBy(0, b.getBoundingClientRect().y + b.getBoundingClientRect().height / 2 - y), centre(sw).y);
+        const from = await boxOf(feedButton, 'Feed');
+        const p = overlap(from, sw);
+        expect(p.y >= from.y && p.y <= from.y + from.height && p.y >= sw.y && p.y <= sw.y + sw.height).toBe(true);
+        await tap(page, how, p);
+        await expect(page).toHaveURL(/#\/log\/feed$/);
+        await expect(inCard(cards(page), 'Switch to Right')).toBeVisible();
+        for (const gap of [0, ...GAPS[how]]) {
+          await run(page, gap);
+          await tap(page, how, p);
+        }
+        await untouchedFeed(page);
+        await waits(inCard(cards(page), 'Switch to Right'));
+        await waits(inCard(cards(page), 'Stop'));
+        await run(page, 800);
+        await ready(inCard(cards(page), 'Switch to Right'));
+        await tap(page, how, centre(await boxOf(inCard(cards(page), 'Stop'), 'Stop')));
+        await expect.poll(async () => (await entryOf(page, ID_FEED)).running).toBe(0);
+      });
+    }
   });
 });

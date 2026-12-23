@@ -1,4 +1,5 @@
 import { h } from '../dom';
+import { keepingPlaces } from './wait-to-read';
 
 export function createUpdateBanner(onReload: () => void): { el: HTMLElement; show(visible: boolean): void } {
   const btn = h('button', { type: 'button', class: 'btn' }, 'Reload');
@@ -8,7 +9,7 @@ export function createUpdateBanner(onReload: () => void): { el: HTMLElement; sho
   return {
     el,
     show(visible) {
-      el.hidden = !visible;
+      keepingPlaces(() => (el.hidden = !visible));
     },
   };
 }
