@@ -8,6 +8,8 @@ export interface FormFrame {
   /** Append the fields and the kind-specific part here. */
   body: HTMLElement;
   showError(message: string): void;
+  /** Moves the error line directly above `el`; a message shown there is brought into view with it (#123). */
+  errorAbove(el: HTMLElement): void;
   setTitle(title: string): void;
   /** Unregister from the form guard (after a successful save, and on unmount). */
   release(): void;
@@ -20,6 +22,7 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
   error.hidden = true;
   const body = h('div', { class: 'form-body' });
 
+  let anchor: HTMLElement | undefined;
   let release: () => void = () => {};
   const confirmLeave = (proceed: () => void) => {
     bar.replaceChildren();
@@ -54,6 +57,17 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
     showError(message) {
       error.textContent = message;
       error.hidden = message === '';
+      if (message && anchor) {
+        // The message comes last, so it wins when both do not fit.
+        anchor.scrollIntoView({ block: 'nearest' });
+        error.scrollIntoView({ block: 'nearest' });
+      }
+    },
+    errorAbove(el) {
+      anchor = el;
+      el.before(error);
+      el.classList.add('error-anchor');
+      error.classList.add('error-anchor');
     },
     setTitle(title) {
       heading.textContent = title;

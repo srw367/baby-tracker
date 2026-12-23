@@ -48,12 +48,12 @@ export const home: Screen = (root, ctx) => {
   };
   const nowBox = h('section', { class: 'now-strip', 'aria-label': 'Right now' }, nowCells.sleep.el, nowCells.feed.el, nowCells.diaper.el);
   const name = h('bdi', { class: 'stat-value' });
-  const medicineAge = h('span', { class: 'muted' });
+  const medicineAge = h('span'); // the tile's own text colour: .muted is unreadable on it (#123)
   const temperatureValue = h('span', { class: 'stat-value' });
-  const temperatureAge = h('span', { class: 'muted' });
+  const temperatureAge = h('span');
   const medicineTile = h('div', { class: 'tile' }, h('span', { class: 'stat-label' }, 'Last medicine'), name, medicineAge);
   const temperatureTile = h('div', { class: 'tile' }, h('span', { class: 'stat-label' }, 'Last temperature'), temperatureValue, temperatureAge);
-  const careTiles = h('section', { class: 'now-strip', 'aria-label': 'Recent care' }, medicineTile, temperatureTile);
+  const careTiles = h('section', { class: 'now-strip care-tiles', 'aria-label': 'Recent care' }, medicineTile, temperatureTile);
   careTiles.hidden = true;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const clearExpiry = () => { if (expiry !== undefined) clearTimeout(expiry); expiry = undefined; };

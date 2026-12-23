@@ -1,7 +1,7 @@
 # 0034. Store temperature in the entered unit
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: F-07, F-10, F-13, F-20, D-09, N-03
 
 ## Context

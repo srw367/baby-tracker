@@ -105,15 +105,17 @@ export const logSleepPast: Screen = (root, ctx) => {
     });
 
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
+    const actions = h('div', { class: 'actions' }, save);
     frame.body.append(
       start.el,
       end.el,
       h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...typeButtons.map((x) => x.b)), typeError),
       ratingField.el,
-      h('div', { class: 'actions' }, save),
+      actions,
       fields.optionalEl,
     );
     root.append(frame.el);
+    frame.errorAbove(actions);
 
     const show = (issues: Array<{ field: string; code: string }>) => {
       const by = (f: string) => issues.find((i) => i.field === f);

@@ -1,7 +1,7 @@
 # 0039. Bind import replacements and deletion confirmations to local rows
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted
 - Requirements: D-03, D-05, D-09, N-09
 
 ## Context

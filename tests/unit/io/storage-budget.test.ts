@@ -13,7 +13,7 @@ const OVERHEAD = 3;
 
 describe('N-10.3 two years of data against the storage budget (analysis)', () => {
   const data = generateSynthetic(END);
-  const { file, counts } = buildExport({ entries: data.entries, places: data.places, sharedSettings: [] }, { now: END, deviceId: data.entries[0]!.createdBy, appVersion: '0.0.0' });
+  const { file, counts } = buildExport({ entries: data.entries, places: data.places, sharedSettings: data.sharedSettings }, { now: END, deviceId: data.entries[0]!.createdBy, appVersion: '0.0.0' });
   const json = JSON.stringify(file);
   const bytes = Buffer.byteLength(json, 'utf8');
 
@@ -21,6 +21,7 @@ describe('N-10.3 two years of data against the storage budget (analysis)', () =>
     expect(data.entries.length).toBeGreaterThan(14_000);
     expect(data.entries.length).toBeLessThan(17_000);
     expect(counts.unreadable).toBe(0);
+    for (const kind of ['medicine', 'temperature']) expect(data.entries.filter((e) => e.kind === kind).length, kind).toBeGreaterThan(200);
     expect(file.entries.length).toBe(data.entries.length);
   });
 
