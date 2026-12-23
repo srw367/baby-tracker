@@ -97,25 +97,31 @@ export function offsetMinutes(instant: UtcMs, zone: IanaZone): number {
   return Math.round((wallAsUtc - wholeSeconds) / MIN_MS);
 }
 
-/**
- * Typed local time to UTC with "compatible" disambiguation (design 3.1 rule 8):
- * a time inside a spring-forward gap moves forward by the gap length; a time inside
- * a fall-back overlap resolves to the earlier instant.
- */
-export function fromLocal(
-  p: Omit<LocalParts, 'weekday' | 'second'> & { second?: number },
-  zone: IanaZone,
-): UtcMs {
+/** A wall-clock time with no zone. */
+export type LocalWall = Omit<LocalParts, 'weekday' | 'second'> & { second?: number };
+
+/** Both instants of a repeated wall time, earliest first, else the one fromLocal gives (a skipped time moves forward). */
+export function instantsAt(p: LocalWall, zone: IanaZone): UtcMs[] {
   const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second ?? 0);
   const fixed = fixedOffsetMinutes(zone);
-  if (fixed !== null) return wall - fixed * MIN_MS;
+  if (fixed !== null) return [wall - fixed * MIN_MS];
   // The offsets in force a day before and a day after bracket any transition near `wall`.
   const before = offsetMinutes(wall - DAY_MS, zone);
   const after = offsetMinutes(wall + DAY_MS, zone);
   const candidates = [...new Set([before, after])]
     .map((o) => ({ o, t: wall - o * MIN_MS }))
     .filter(({ o, t }) => offsetMinutes(t, zone) === o)
-    .map(({ t }) => t);
-  if (candidates.length > 0) return Math.min(...candidates); // overlap: the earlier one
-  return wall - before * MIN_MS; // gap: the pre-transition offset moves the time forward
+    .map(({ t }) => t)
+    .sort((a, b) => a - b);
+  if (candidates.length > 0) return candidates;
+  return [wall - before * MIN_MS]; // gap: the pre-transition offset moves the time forward
+}
+
+/**
+ * Typed local time to UTC with "compatible" disambiguation (design 3.1 rule 8):
+ * a time inside a spring-forward gap moves forward by the gap length; a time inside
+ * a fall-back overlap resolves to the earlier instant.
+ */
+export function fromLocal(p: LocalWall, zone: IanaZone): UtcMs {
+  return instantsAt(p, zone)[0]!;
 }
