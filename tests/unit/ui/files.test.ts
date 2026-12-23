@@ -1,8 +1,9 @@
 // #12 (docs/design/export-import.md 5.2 step 1, 7): src/ui/files.ts, readPickedFile(file, maxBytes) and saveFile.
 // Cases D-09.19 (size checks before reading) and the Node side of D-09.30 (saveFile with stubbed navigator.share).
+// D-09.55 (#85, design 7.1): sharePlatform(userAgent). The user-agent strings are generic, made up in the browsers' format.
 // The module is DOM glue but must load under Node: it touches navigator and document only inside functions.
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { readPickedFile, saveFile } from '../../../src/ui/files';
+import { readPickedFile, saveFile, sharePlatform } from '../../../src/ui/files';
 
 /** A File-like object whose text() is a spy, so "not read" can be asserted. */
 function fakeFile(size: number, body = '') {
@@ -123,5 +124,29 @@ describe('D-09.30 saveFile (Node side: the share sheet is stubbed on navigator)'
     expect(result).toEqual({ failed: 'cannot-share-file-type' });
     expect(share).not.toHaveBeenCalled();
     expect(createElement).not.toHaveBeenCalled();
+  });
+});
+
+describe('D-09.55 sharePlatform: only Apple devices are "apple" (#85)', () => {
+  const WEBKIT = 'AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  const BLINK = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0';
+  test.each([
+    ['iPhone Safari', `Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) ${WEBKIT} Version/18.0 Mobile/15E148 Safari/604.1`],
+    ['iPhone Chrome (CriOS)', `Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) ${WEBKIT} CriOS/140.0.0.0 Mobile/15E148 Safari/604.1`],
+    ['iPad', `Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) ${WEBKIT} Version/18.0 Mobile/15E148 Safari/604.1`],
+    ['iPod', `Mozilla/5.0 (iPod touch; CPU iPhone OS 15_0 like Mac OS X) ${WEBKIT} Version/15.0 Mobile/15E148 Safari/604.1`],
+    ['Safari in desktop mode (Macintosh)', `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${WEBKIT} Version/18.0 Safari/605.1.15`],
+  ])('D-09.55 %s is apple', (_n, ua) => {
+    expect(sharePlatform(ua)).toBe('apple');
+  });
+
+  test.each([
+    ['Chrome on Android', `Mozilla/5.0 (Linux; Android 10; K) ${BLINK} Mobile Safari/537.36`],
+    ['Android desktop-site mode', `Mozilla/5.0 (X11; Linux x86_64) ${BLINK} Safari/537.36`],
+    ['Windows', `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${BLINK} Safari/537.36`],
+    ['an unknown string', 'SomethingElse/1.0'],
+    ['an empty string', ''],
+  ])('D-09.55 %s is other', (_n, ua) => {
+    expect(sharePlatform(ua)).toBe('other');
   });
 });

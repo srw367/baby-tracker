@@ -62,7 +62,7 @@ import {
 // Cases: D-09.32 (round trip through the UI, two contexts), D-09.33 (dry run, then the same file again), D-09.34 (refusals,
 // touch targets, dark mode), D-09.37 (deletions, safeguards, seed changes, a hostile Home name), D-09.35 (the PM decision 144
 // text for times in the future), D-09.15 (import leaves deviceMeta alone), P-09.S21 (file text never reaches the page),
-// P-09.S22 (no network while importing).
+// P-09.S22 (no network while importing), D-09.59 (#85: accept by content, .json or .txt) and D-09.63 (empty or too big .txt).
 // The clock is fixed at T = 2027-01-16T03:00Z (10:00 PM EST, 15 Jan 2027). Files are built in memory and set on the input
 // with setInputFiles; nothing is written to disk.
 // Raw IndexedDB reads and writes are used for seeding and for "unchanged" checks (the whole of all four stores).
@@ -545,7 +545,13 @@ test.describe('P-09.S21 file text never reaches the page', () => {
     ['a 200,000-deep value in an entry', () => asFile(bigDeep(), `${SENTINEL}-${IMG}.json`)],
     ['text that is not JSON and contains the sentinel', () => asFile(`{"a": "${hostile}", `, `${SENTINEL}-${IMG}.json`)],
   ];
-  for (const [name, make] of files) {
+  // #85: the same hostile files picked as .txt / text/plain must be handled the same way.
+  const asTxt = (f: ReturnType<typeof asFile>) => ({ ...f, name: f.name.replace(/\.json$/, '.txt'), mimeType: 'text/plain' });
+  const picked = files.flatMap(([name, make]): typeof files => [
+    [name, make],
+    [`${name}, picked as .txt (text/plain)`, () => asTxt(make())],
+  ]);
+  for (const [name, make] of picked) {
     test(`P-09.S21 ${name}: only app text and numbers on the page, no img, dialog, CSP violation or console text with the sentinel`, async ({ page, context, baseURL }) => {
       await fixClock(context);
       const watch = watchPage(page);
@@ -591,6 +597,130 @@ test.describe('P-09.S21 file text never reaches the page', () => {
     expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain(SENTINEL);
     const stored = (await getAll<Record<string, unknown>>(page, 'entries')).find((e) => e.id === E1)!;
     expect(Object.keys(stored)).not.toContain(`${SENTINEL}-key`); // unknown keys are dropped on import (rebuild)
+  });
+});
+
+// #85 (design 7, 7.1): the picker takes .json and .txt on every phone, and a file is judged by its content only.
+const ACCEPT = '.json,.txt,application/json,text/plain';
+const INTRO = 'Pick a backup file made by this app. Its name ends in .json or .txt. Nothing changes until you confirm.';
+const PHONES = [
+  ['iPhone', devices['iPhone 13'].userAgent],
+  ['Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'],
+] as const;
+
+for (const [phone, userAgent] of PHONES) {
+  test.describe(`D-09.59 import on an ${phone} (#85)`, () => {
+    test.use({ userAgent });
+    const backup = () => envelope({ entries: [fileDiaper(E1, T - 3 * HOUR), fileDiaper(E2, T - 2 * HOUR)], places: [homePlace()], sharedSettings: [zoneSetting('America/New_York')] });
+
+    test(`D-09.59 ${phone}: the accept attribute and the intro are exactly the design's`, async ({ page, context, baseURL }) => {
+      await fixClock(context);
+      await open(page, baseURL, '#/settings');
+      await openImport(page, baseURL);
+      await expect.soft(fileInput(page)).toHaveAttribute('accept', ACCEPT);
+      await expect(main(page).getByText(INTRO, { exact: true })).toBeVisible();
+    });
+
+    test(`D-09.59 ${phone}: the same backup as x.txt, x (1).txt, x.json.txt, x with no type and x.json reaches the same summary`, async ({ page, context, baseURL }) => {
+      await fixClock(context);
+      await open(page, baseURL, '#/settings');
+      const before = await dumpAll(page);
+      await openImport(page, baseURL);
+      const summaries: string[] = [];
+      for (const [name, type] of [
+        ['x.txt', 'text/plain'],
+        ['x (1).txt', 'text/plain'],
+        ['x.json.txt', 'text/plain'],
+        ['x', ''],
+        ['x.json', 'application/json'],
+      ] as const) {
+        await pickFile(page, asFile(backup(), name, type));
+        await expect(summaryRow(page, 'Diapers'), name).toContainText(/Diapers\s+2\s+0\s+0\s+0/);
+        await expect(importButton(page), name).toBeVisible();
+        summaries.push(await main(page).innerText());
+        await cancelButton(page).click();
+        await expect(importButton(page)).toHaveCount(0);
+      }
+      expect(summaries.filter((s) => s !== summaries[0])).toEqual([]);
+      expect(await dumpAll(page)).toEqual(before);
+    });
+
+    for (const [what, name, type, content] of [
+      ['a .csv', `${SENTINEL}.csv`, 'text/csv', `id,comment\r\n1,${SENTINEL}\r\n`],
+      ['a plain-text .txt', `${SENTINEL}.txt`, 'text/plain', `${SENTINEL} shopping list`],
+    ] as const) {
+      test(`D-09.59 P-09 ${phone}: ${what} is not a backup: the two app lines, no text or name from the file, nothing changed`, async ({ page, context, baseURL }) => {
+        await fixClock(context);
+        await open(page, baseURL, '#/settings');
+        const before = await dumpAll(page);
+        await openImport(page, baseURL);
+        await pickFile(page, asFile(content, name, type));
+        await refusedShown(page);
+        await expect(main(page).getByText(TXT.notBackup)).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain(SENTINEL);
+        expect(await dumpAll(page)).toEqual(before);
+      });
+    }
+  });
+}
+
+test.describe('D-09.63 an empty or too-big .txt (#85)', () => {
+  /** Counts every read of a picked file's content, so "refused before it is read" can be checked. */
+  async function spyOnReads(page: Page) {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __reads: number };
+      w.__reads = 0;
+      for (const m of ['text', 'arrayBuffer', 'stream', 'slice'] as const) {
+        const real = Blob.prototype[m] as (...a: unknown[]) => unknown;
+        Object.defineProperty(Blob.prototype, m, {
+          configurable: true,
+          value(this: Blob, ...a: unknown[]) {
+            if (this instanceof File) w.__reads += 1;
+            return real.apply(this, a);
+          },
+        });
+      }
+      for (const m of ['readAsText', 'readAsArrayBuffer'] as const) {
+        const real = FileReader.prototype[m] as (...a: unknown[]) => void;
+        Object.defineProperty(FileReader.prototype, m, {
+          configurable: true,
+          value(this: FileReader, ...a: unknown[]) {
+            w.__reads += 1;
+            real.apply(this, a);
+          },
+        });
+      }
+    });
+  }
+  const reads = (page: Page) => page.evaluate(() => (window as unknown as { __reads: number }).__reads);
+
+  for (const [what, size, text] of [
+    ['an empty .txt', 0, TXT.empty],
+    ['a .txt over the size limit (25 MiB + 1 byte)', 25 * 1024 * 1024 + 1, TXT.tooBig],
+  ] as const) {
+    test(`D-09.63 ${what}: its reason, the file is not read, nothing changed`, async ({ page, context, baseURL }) => {
+      await fixClock(context);
+      await spyOnReads(page);
+      await open(page, baseURL, '#/settings');
+      await seedDiaper(page, { id: ID_DIAPER, start: T - HOUR });
+      const before = await dumpAll(page);
+      await openImport(page, baseURL);
+      await pickFile(page, { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.alloc(size, 32) });
+      await refusedShown(page);
+      await expect(main(page).getByText(text)).toBeVisible();
+      expect(await reads(page)).toBe(0);
+      expect(await dumpAll(page)).toEqual(before);
+    });
+  }
+
+  test('D-09.63 the read counter does count a .txt that is read (control)', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await spyOnReads(page);
+    await open(page, baseURL, '#/settings');
+    await openImport(page, baseURL);
+    await pickFile(page, asFile('not a backup', 'x.txt', 'text/plain'));
+    await expect(main(page).getByText(TXT.notBackup)).toBeVisible();
+    expect(await reads(page)).toBeGreaterThan(0);
   });
 });
 
