@@ -647,7 +647,8 @@ interface FormGuard {
   inputs with a `confirmLeave`, asked by Reload only (#153, data-model §7.4.8).
 - Running-entry screens save each change at once (§5.3), so they are never dirty
   while the database is open. Once nothing can be saved any more, they are dirty
-  while they hold input that isn't stored (#153).
+  while they hold input that isn't stored; an app update's reload asks for that input
+  also while the database is open (#153).
 
 ### 4.8 Edit mode (for #11 to reuse)
 
