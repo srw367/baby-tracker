@@ -1,29 +1,32 @@
 // #112 part 1 / #42 (design data-model-and-storage.md 7.4.2, 7.4.6, 7.4.7; ADR 0049): the stored database version is read
-// before Dexie opens, it is checked again on every open, and a database newer than the app is never written to or altered.
-// One fake IDBFactory per test; a wrapper around it records what the app opens, closes and starts. Synthetic data only.
+// before Dexie opens, and a database newer than the app is never written to or altered, also when its version rises between
+// the read and the open. The check on a reopen is in reopen.test.ts. Synthetic data only.
 //
 // INTERFACE ASSUMED (design 7.4.2): src/db/open.ts exports readNativeVersion(factory, name) -> Promise<number> (0 = none);
-// openDb takes onNewerData(); db.writes has failed(), the number of rw transactions that have rejected.
-import { IDBFactory, IDBKeyRange, forceCloseDatabase } from 'fake-indexeddb';
-import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+// openDb takes onReopenFailed(error), which is never called while the app is still opening the database.
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import * as openModule from '../../../src/db/open';
-import { openDb } from '../../../src/db/open';
-import { createPendingWrites } from '../../../src/db/pending-writes';
 import { SCHEMA_VERSION } from '../../../src/db/schema';
-import type { AppDb } from '../../../src/db/schema';
-import { defaultDeps } from '../../../src/repo/deps';
-import { createEntryRepository } from '../../../src/repo/entries';
 import { classifyBootError, withWatchdog } from '../../../src/ui/boot-error';
+import {
+  CURRENT,
+  NEWER,
+  STORES,
+  database,
+  failure,
+  fakeRequest,
+  freshName,
+  openApp as open,
+  rawUpgrade,
+  request,
+  snapshot,
+  spy,
+  type Drop,
+} from '../../fixtures/newer-database';
 import { createV1Database } from '../../fixtures/schema/v1';
 import { createV2Database } from '../../fixtures/schema/v2';
 import { drain, hold, openRaw, track, until } from '../../fixtures/second-context';
-
-const CURRENT = SCHEMA_VERSION * 10; // Dexie's native version
-const NEWER = (SCHEMA_VERSION + 1) * 10;
-const STORES = ['deviceMeta', 'entries', 'places', 'sharedSettings'];
-
-let n = 0;
-const freshName = () => `version-read-${++n}`;
 
 afterEach(() => vi.useRealTimers());
 
@@ -31,58 +34,6 @@ function readNativeVersion(factory: IDBFactory, name: string): Promise<number> {
   const read = (openModule as unknown as { readNativeVersion?: (f: unknown, n: string) => Promise<number> }).readNativeVersion;
   expect(read, 'src/db/open.ts exports readNativeVersion').toBeTypeOf('function');
   return read!(factory, name);
-}
-
-function open(factory: unknown, name: string, extra: Record<string, unknown> = {}): Promise<AppDb> {
-  const opening = openDb({ name, indexedDB: factory as never, IDBKeyRange, awaitPersistence: false, ...extra });
-  opening.then(
-    (db) => onTestFinished(() => db.close()),
-    () => {},
-  );
-  return opening;
-}
-const failure = (p: Promise<unknown>) =>
-  p.then(
-    () => undefined,
-    (e: unknown) => e as { name?: string },
-  );
-
-// ---------------------------------------------------------------- what the app does with the factory
-
-type Event_ =
-  | { what: 'open'; id: number; version: number | undefined }
-  | { what: 'closed'; id: number }
-  | { what: 'transaction'; id: number; mode: string };
-
-function spy(base: IDBFactory) {
-  const log: Event_[] = [];
-  let ids = 0;
-  const factory = {
-    cmp: base.cmp.bind(base),
-    databases: base.databases.bind(base),
-    deleteDatabase: base.deleteDatabase.bind(base),
-    open(name: string, version?: number) {
-      const id = ++ids;
-      log.push({ what: 'open', id, version });
-      const req = version === undefined ? base.open(name) : base.open(name, version);
-      req.addEventListener('success', () => {
-        const db = req.result as unknown as IDBDatabase;
-        const close = db.close.bind(db);
-        db.close = () => {
-          log.push({ what: 'closed', id });
-          close();
-        };
-        const tx = db.transaction.bind(db);
-        db.transaction = ((...args: Parameters<IDBDatabase['transaction']>) => {
-          log.push({ what: 'transaction', id, mode: args[1] ?? 'readonly' });
-          return tx(...args);
-        }) as IDBDatabase['transaction'];
-      });
-      return req;
-    },
-  };
-  const opens = () => log.filter((e): e is Extract<Event_, { what: 'open' }> => e.what === 'open');
-  return { factory, log, opens, versions: () => opens().map((e) => e.version) };
 }
 
 /** The first open carries no version (it can't upgrade or block), and it is closed before Dexie's own open. */
@@ -96,80 +47,7 @@ function expectReadFirst(s: ReturnType<typeof spy>, hasDatabase = true) {
   expect(closed, "closed before Dexie opens").toBeLessThan(second);
 }
 
-// ---------------------------------------------------------------- raw databases
-
-interface Snapshot {
-  version: number;
-  stores: Record<string, { keyPath: unknown; indexes: string[]; rows: unknown[] }>;
-}
-
-const request = <T>(r: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(new Error('raw request failed'));
-  });
-
-/** Native version, stores, indexes and records, without going through the app or Dexie. */
-async function snapshot(factory: IDBFactory, name: string): Promise<Snapshot> {
-  const db = await openRaw(factory, name);
-  const stores: Snapshot['stores'] = {};
-  for (const s of Array.from(db.objectStoreNames).sort()) {
-    const store = db.transaction(s, 'readonly').objectStore(s);
-    stores[s] = { keyPath: store.keyPath, indexes: Array.from(store.indexNames).sort(), rows: await request(store.getAll()) };
-  }
-  const out = { version: db.version, stores };
-  db.close();
-  return out;
-}
 const names = async (factory: IDBFactory) => (await factory.databases()).map((d) => d.name);
-
-type Drop = 'places' | 'dirtyIndex';
-
-const rows = (version: number) => ({
-  entries: [
-    { id: '11111111-1111-4111-8111-111111111111', kind: 'diaper', schemaVersion: version, start: Date.UTC(2027, 0, 16, 2, 0), running: 0, deleted: 0, details: { type: 'wet' }, addedByTheNewerApp: 'x', dirty: 1, localSeq: 1 },
-    { id: '22222222-2222-4222-8222-222222222222', kind: 'sleep', schemaVersion: version, start: Date.UTC(2027, 0, 16, 1, 0), running: 1, deleted: 0, dirty: 1, localSeq: 2 },
-  ],
-  places: [{ id: 'home', name: 'Home', schemaVersion: version, deleted: 0, dirty: 0, localSeq: 1 }],
-  sharedSettings: [{ key: 'homeZone', value: 'America/Chicago', schemaVersion: version, dirty: 0, localSeq: 1 }],
-  deviceMeta: [{ key: 'deviceId', value: 'device-synthetic' }],
-});
-
-/** Raw upgrade to `version`; from nothing it creates the app's layout. `drop` leaves out what a newer app removed. */
-async function rawUpgrade(factory: IDBFactory, name: string, version: number, drop?: Drop): Promise<void> {
-  const req = factory.open(name, version);
-  req.onupgradeneeded = () => {
-    const db = req.result as unknown as IDBDatabase;
-    const tx = req.transaction as unknown as IDBTransaction;
-    if (!db.objectStoreNames.contains('entries')) {
-      const entries = db.createObjectStore('entries', { keyPath: 'id' });
-      entries.createIndex('start', 'start');
-      entries.createIndex('[kind+start]', ['kind', 'start']);
-      entries.createIndex('running', 'running');
-      entries.createIndex('dirty', 'dirty');
-      db.createObjectStore('places', { keyPath: 'id' }).createIndex('dirty', 'dirty');
-      db.createObjectStore('sharedSettings', { keyPath: 'key' }).createIndex('dirty', 'dirty');
-      db.createObjectStore('deviceMeta', { keyPath: 'key' });
-      for (const [store, list] of Object.entries(rows(version / 10))) for (const row of list) tx.objectStore(store).put(row);
-    }
-    if (drop === 'places') db.deleteObjectStore('places');
-    if (drop === 'dirtyIndex') tx.objectStore('entries').deleteIndex('dirty');
-  };
-  await new Promise<void>((resolve, reject) => {
-    req.onerror = () => reject(new Error('raw upgrade failed'));
-    req.onsuccess = () => {
-      req.result.close();
-      resolve();
-    };
-  });
-}
-
-async function database(version: number, drop?: Drop) {
-  const factory = new IDBFactory();
-  const name = freshName();
-  await rawUpgrade(factory, name, version, drop);
-  return { factory, name };
-}
 
 // ---------------------------------------------------------------- the version read
 
@@ -289,7 +167,7 @@ describe('N-07.14 a newer database is refused before Dexie opens it', () => {
     const persist = vi.fn(async () => true);
     const steps: string[] = [];
 
-    const error = await failure(open(s.factory, name, { onNewerData: newer, storage: { persist }, awaitPersistence: true, onStep: (x: string) => steps.push(x) }));
+    const error = await failure(open(s.factory, name, { onReopenFailed: newer, storage: { persist }, awaitPersistence: true, onStep: (x: string) => steps.push(x) }));
     await drain();
 
     expect(error?.name).toBe('VersionError');
@@ -300,7 +178,7 @@ describe('N-07.14 a newer database is refused before Dexie opens it', () => {
     expect(s.log.filter((e) => e.what === 'closed'), 'no connection is left open').toHaveLength(1);
     expect(steps).toEqual(['open']);
     expect(persist).not.toHaveBeenCalled();
-    expect(newer, 'onNewerData is for an app that is already running; at boot the error says it').not.toHaveBeenCalled();
+    expect(newer, 'onReopenFailed is for an app that is already running; at boot the error says it').not.toHaveBeenCalled();
   });
 
   test('N-07.14 another tab holds a write transaction on the newer database: refused at once, not after the hold, nothing changed', async () => {
@@ -374,16 +252,7 @@ function faulty(base: IDBFactory, fault: ReadFault) {
     if (version !== undefined || hit.reads > 0) return real(name, version);
     hit.reads += 1;
     if (fault === 'throws') throw new DOMException('synthetic', 'UnknownError');
-    const req = new EventTarget() as unknown as IDBOpenDBRequest;
-    if (fault === 'sends an error event') {
-      Object.defineProperty(req, 'error', { value: new DOMException('synthetic', 'UnknownError') });
-      setImmediate(() => {
-        const event = new Event('error', { cancelable: true });
-        req.dispatchEvent(event);
-        req.onerror?.(event);
-      });
-    }
-    return req as never;
+    return fakeRequest(fault === 'sends an error event') as never;
   };
   return { ...s, hit };
 }
@@ -408,7 +277,7 @@ describe('N-07.33 a version that cannot be read', () => {
     const s = faulty(factory, fault);
     const newer = vi.fn();
 
-    const error = await failure(open(s.factory, name, { onNewerData: newer }));
+    const error = await failure(open(s.factory, name, { onReopenFailed: newer }));
     await drain();
 
     expect(s.hit.first, 'the fault is in the version read, which comes first').toEqual({ version: undefined });
@@ -439,117 +308,54 @@ describe('N-07.33 a version that cannot be read', () => {
   });
 });
 
-// ---------------------------------------------------------------- the check on every open
+// ---------------------------------------------------------------- the version rises between the read and the open
 
-/** The app is running; the browser then closes its connection (a page in the background). */
-async function running() {
-  const { factory, name } = await database(CURRENT);
-  const newer = vi.fn();
-  const failedAtNotice: (number | undefined)[] = [];
-  let db!: AppDb;
-  db = await open(factory, name, {
-    onNewerData: () => {
-      newer();
-      failedAtNotice.push((db.writes as unknown as { failed?: () => number }).failed?.());
-    },
-  });
-  const connection = db.backendDB();
-  const closedByBrowser = async () => {
-    forceCloseDatabase(connection as never);
-    await until(() => !db.isOpen(), 'the app learns that the connection closed');
+/** Another tab's upgrade is requested just ahead of Dexie's own open, after the version read. */
+function upgradedBehindTheRead(base: IDBFactory, version: number, drop?: Drop) {
+  const s = spy(base);
+  const real = s.factory.open.bind(s.factory);
+  const done: Promise<void>[] = [];
+  s.factory.open = (name: string, asked?: number) => {
+    if (asked !== undefined && done.length === 0) done.push(rawUpgrade(base, name, version, drop));
+    return real(name, asked);
   };
-  const repo = createEntryRepository(db, defaultDeps('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
-  return { factory, name, db, repo, newer, failedAtNotice, closedByBrowser };
+  return { ...s, upgraded: () => Promise.all(done), requested: () => done.length };
 }
 
-const failedCount = (db: AppDb) => {
-  const writes = db.writes as unknown as { failed?: () => number };
-  expect(writes.failed, 'db.writes.failed()').toBeTypeOf('function');
-  return writes.failed!();
-};
-
-describe('N-07.36 the check is repeated when Dexie reopens a connection the browser closed', () => {
-  test('N-07.36 a read after the database became newer is refused: onNewerData once, nothing written, no connection left in the newer app’s way', async () => {
-    const app = await running();
-    await app.closedByBrowser();
-    await rawUpgrade(app.factory, app.name, NEWER);
-    const before = await snapshot(app.factory, app.name);
-
-    expect(await failure(app.db.entries.toArray()), 'the read is refused').toBeDefined();
-    await drain();
-    expect(await failure(app.repo.create({ kind: 'diaper', details: { type: 'wet' } })), 'nothing can be saved afterwards either').toBeDefined();
-    await drain();
-
-    expect(app.newer).toHaveBeenCalledTimes(1);
-    expect(app.db.isOpen()).toBe(false);
-    expect(await snapshot(app.factory, app.name)).toEqual(before);
-    // A later version of the newer app upgrades without being blocked.
-    await rawUpgrade(app.factory, app.name, NEWER + 10);
-  });
-
-  test('N-07.36 a save that causes the reopen is refused and stored nowhere; onNewerData comes before the save is counted as failed', async () => {
-    const app = await running();
-    await app.closedByBrowser();
-    await rawUpgrade(app.factory, app.name, NEWER);
-    const before = await snapshot(app.factory, app.name);
-    expect(failedCount(app.db)).toBe(0);
-
-    expect(await failure(app.repo.create({ kind: 'diaper', details: { type: 'wet' } }))).toBeDefined();
-    await app.db.writes.whenIdle();
-    await drain();
-
-    expect(app.newer).toHaveBeenCalledTimes(1);
-    // The order the app relies on (design 7.4.2): failed() read in onNewerData, then whenIdle(), shows the lost save.
-    expect(app.failedAtNotice).toEqual([0]);
-    expect(failedCount(app.db)).toBe(1);
-    expect(await snapshot(app.factory, app.name)).toEqual(before);
-  });
-
+describe('N-07.41 the database becomes newer between the version read and the open', () => {
   test.each([
-    { what: 'no places store', drop: 'places' as Drop },
-    { what: 'no dirty index on entries', drop: 'dirtyIndex' as Drop },
-  ])('N-07.36 reopening a newer database with $what leaves its version, stores, indexes and records unchanged', async ({ drop }) => {
-    const app = await running();
-    await app.closedByBrowser();
-    await rawUpgrade(app.factory, app.name, NEWER, drop);
-    const before = await snapshot(app.factory, app.name);
+    { what: 'without the places store', drop: 'places' as Drop },
+    { what: 'without the dirty index', drop: 'dirtyIndex' as Drop },
+    { what: 'with the same stores', drop: undefined },
+  ])('N-07.41 a newer database $what: VersionError, and nothing in it has changed', async ({ drop }) => {
+    const { factory, name } = await database(CURRENT);
+    const expected = await database(CURRENT);
+    await rawUpgrade(expected.factory, expected.name, NEWER, drop);
+    const s = upgradedBehindTheRead(factory, NEWER, drop);
+    const reopenFailed = vi.fn();
 
-    expect(await failure(app.db.entries.toArray()), 'the read is refused').toBeDefined();
+    const error = await failure(open(s.factory, name, { onReopenFailed: reopenFailed }));
+    await s.upgraded();
     await drain();
 
-    expect(app.newer).toHaveBeenCalledTimes(1);
-    expect(await snapshot(app.factory, app.name)).toEqual(before);
+    expect(s.requested(), 'the upgrade got in between').toBe(1);
+    expect(s.versions()[0], 'the version was read first').toBeUndefined();
+    expect(error?.name).toBe('VersionError');
+    expect(await snapshot(factory, name)).toEqual(await snapshot(expected.factory, expected.name));
+    expect(s.log.filter((e) => e.what === 'transaction' && e.mode === 'readwrite')).toEqual([]);
+    expect(reopenFailed).not.toHaveBeenCalled();
   });
 
-  test('N-07.36 control: closed by the browser and still the same version (back from the background): the app reads and saves as before', async () => {
-    const app = await running();
-    const before = await snapshot(app.factory, app.name);
-    await app.closedByBrowser();
+  test('N-07.41 control: a current database that lacks an index is still patched (30 to 31) and opens with its records', async () => {
+    const { factory, name } = await database(CURRENT, 'runningIndex');
+    const before = await snapshot(factory, name);
 
-    expect(await app.db.entries.count()).toBe(2);
-    await app.repo.create({ kind: 'diaper', details: { type: 'wet' } });
+    const db = await open(factory, name);
 
-    expect(app.newer).not.toHaveBeenCalled();
-    const after = await snapshot(app.factory, app.name);
-    expect(after.stores.entries!.rows).toHaveLength(3);
-    expect(after.stores.entries!.rows).toEqual(expect.arrayContaining(before.stores.entries!.rows));
-  });
-});
-
-describe('N-07.38 the app can tell that a save has just failed', () => {
-  test('N-07.38 db.writes.failed() counts rejected rw transactions and nothing else', async () => {
-    const writes = createPendingWrites() as ReturnType<typeof createPendingWrites> & { failed?: () => number };
-    expect(writes.failed, 'PendingWrites.failed()').toBeTypeOf('function');
-    expect(writes.failed!()).toBe(0);
-
-    writes.track(Promise.resolve());
-    const one = Promise.reject(new Error('synthetic'));
-    writes.track(one);
-    const two = Promise.reject(new Error('synthetic'));
-    writes.track(two);
-    await writes.whenIdle();
-
-    expect(writes.failed!()).toBe(2);
-    expect(writes.pending()).toBe(0);
+    expect(db.backendDB().version).toBe(CURRENT + 1);
+    db.close();
+    const after = await snapshot(factory, name);
+    expect(after.stores.entries!.indexes).toContain('running');
+    for (const store of STORES) expect(after.stores[store]!.rows, store).toEqual(before.stores[store]!.rows);
   });
 });
