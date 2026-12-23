@@ -1,9 +1,10 @@
-// Settings: Location (#5), Units (#9, saved on change), Data (#12).
+// Settings: Location (#5), Units (#9, saved on change), Home time zone (#133), Data (#12).
 // Place names reach the DOM only as bdi text nodes or an input's value (ADR 0012, design 9).
 import type { LocationRef, PlaceRecord } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { PLACE_NAME_MAX } from '../../domain/limits';
 import { createExportPanel } from '../components/export-panel';
+import { createHomeZoneField } from '../components/home-zone-field';
 import { renderTempStatus } from '../components/temp-location-banner';
 import type { Screen } from '../context';
 import { clear, h } from '../dom';
@@ -90,6 +91,10 @@ export const settings: Screen = (root, ctx) => {
       if (unitsGroup.dataset.ready !== 'true') showUnits('us');
     }, // the read failed: US, and the radios work (a save reports its own error)
   );
+
+  // Home time zone (#133, D-11). A prepared export holds the old zone's days, so a change drops it.
+  const zoneField = createHomeZoneField(ctx, { onChange: () => panel.close() });
+  root.append(zoneField.el);
 
   // This phone's name (#11, F-09): shown on every timeline row this phone logged. Empty clears it. It is user text: an input
   // value only. It is also written into backups (see the README warning).
@@ -350,6 +355,7 @@ export const settings: Screen = (root, ctx) => {
     stopLast();
     stopUnits();
     stopName();
+    zoneField.dispose();
     panel.destroy();
     unregister();
   };

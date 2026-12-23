@@ -1,7 +1,7 @@
 # 0041. Interpret supported legacy offset zones consistently on restore
 
 - Date: 2026-12-14
-- Status: proposed
+- Status: accepted (2026-12-22, #134: checked against the code)
 - Requirements: D-09, D-10, D-11, N-07
 
 ## Context

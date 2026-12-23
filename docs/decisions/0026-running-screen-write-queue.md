@@ -1,7 +1,7 @@
 # 0026. Running-screen writes: one queue, field merge in the transaction, guarded Undo
 
 - Date: 2026-12-10
-- Status: proposed (revised after the security design review of #34/#35, PASS with conditions)
+- Status: accepted (2026-12-22, #134: checked against the code; security design review of #34/#35 passed with conditions, decisions 135 and 141 folded in)
 - Requirements: F-04, F-02, F-15, F-17, F-01, F-07, F-08, D-01, D-04, D-05, D-07, P-09
 - Issue: #35 (security review of #8, Sev 3; decisions 117, 118). Design:
   `docs/design/entry-logging-ui.md` §4.8, §6.5, §6.6
