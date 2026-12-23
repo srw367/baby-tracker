@@ -44,9 +44,20 @@ jobs:
     concurrency:
       group: pages
       cancel-in-progress: false
+      # Without this a newly queued job cancels the pending one, so an older run
+      # that finishes late could cancel the newest commit's deploy (#144).
+      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Publish only if this commit is still the head of main (#144).
+      - id: head
+        # A check that answers neither way fails the job instead of skipping in green.
+        run: node scripts/check-deploy-head.mjs && grep -qxE 'current=(true|false)' "$GITHUB_OUTPUT"
       - id: deployment
+        if: steps.head.outputs.current == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

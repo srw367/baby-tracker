@@ -2975,3 +2975,16 @@ first let it scroll into view.
 | S-13 | 1 | `tests/integration/tap-burst.spec.ts` | S-13 quick taps on the timeline's Previous day go back a day each | passing (local WebKit) |
 | F-15 | 1 | `tests/integration/tap-burst.spec.ts` | F-15 a rating tapped 150 ms after another is taken | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a click with no press of its own, as an assistive technology sends, is never ignored | passing (local WebKit) |
+Deploy order (#144) has no requirement ID; these tests are named by the issue. N-07 (data migrations) does not cover it.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 deploys queue one behind another and none is cancelled | passing |
+| none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 the head step runs the check and fails unless it answered true or false | passing |
+| none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 the publish step comes after the head step and runs only when it said true | passing |
+| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the commit that is the head of main | passing |
+| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 skips an older commit and says so, ending green | passing |
+| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 takes only refs/heads/main, not a longer name ending the same | passing |
+| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 reads SHA-1 ids too | passing |
+| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 fails and publishes nothing when %s | passing |
+| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the current commit, skips an older one, fails with no origin | passing |
