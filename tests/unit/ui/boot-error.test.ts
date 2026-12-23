@@ -28,7 +28,9 @@ describe('N-04.6 classifyBootError', () => {
     }
   });
   it('N-04.6 no help text offers to delete data (D-07)', () => {
-    for (const t of Object.values(BOOT_ERROR_TEXT)) expect(`${t.title} ${t.help}`).not.toMatch(/delete|erase|clear data|reset/i);
+    // #112, design 7.4.3: the one sentence that names deleting is the warning against it (N-07.39).
+    const keepLine = /so don['’]t delete it or clear website data\./;
+    for (const t of Object.values(BOOT_ERROR_TEXT)) expect(`${t.title} ${t.help}`.replace(keepLine, '')).not.toMatch(/delete|erase|clear data|reset/i);
   });
 });
 

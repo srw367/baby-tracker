@@ -2992,3 +2992,43 @@ Deploy order (#144) has no requirement ID; these tests are named by the issue. N
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 reads SHA-1 ids too | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 fails and publishes nothing when %s | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the current commit, skips an older one, fails with no origin | passing |
+
+## #112 part 1: the stored version is checked before and on every open (ADR 0049, design data-model 7.4.7)
+
+Tests written first. N-04.14 (cold open on the phones with the extra read) stays the manual row above; N-04.10 guards the warm cost. Changed existing test: `tests/unit/ui/boot-error.test.ts` "N-04.6 no help text offers to delete data (D-07)" now sets aside the keep line of design 7.4.3, the one sentence that names deleting. N-07.16 to N-07.32, .34, .35 and .37 belong to part 2.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 with no database readNativeVersion returns 0 and leaves none behind | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 readNativeVersion reports %s as %s and changes nothing | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 no database yet: openDb reads first, then creates it at the current version and seeds it | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 the check itself creates nothing: with Dexie's own open failing, no database is left behind | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 the same version: the database opens, no upgrade or block, and every record is unchanged | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 an older (%s) database is read, then upgraded: every record kept, only schemaVersion changed | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 a newer database with %s: VersionError, and its version, stores, indexes and records are unchanged | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 another tab holds a write transaction on the newer database: refused at once, not after the hold, nothing changed | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.14 another tab's upgrade to a newer version is still waiting: openDb waits for it, then refuses, without opening at its own version | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.15 another tab holds an older database open: the read does not get in the way, blocked is still reported and nothing changes until it closes | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that %s goes on to Dexie: the database opens with every record as it was | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that %s on a newer database: the check on open still refuses it and nothing is written | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.33 a read that never answers is caught by the boot watchdog as db-timeout (open), and nothing changes | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.36 a read after the database became newer is refused: onNewerData once, nothing written, no connection left in the newer app’s way | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.36 a save that causes the reopen is refused and stored nowhere; onNewerData comes before the save is counted as failed | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.36 reopening a newer database with %s leaves its version, stores, indexes and records unchanged | failing: written before the code |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.36 control: closed by the browser and still the same version (back from the background): the app reads and saves as before | passing before the change (guard) |
+| N-07 | 1 | `tests/unit/db/version-read.test.ts` | N-07.38 db.writes.failed() counts rejected rw transactions and nothing else | failing: written before the code |
+| N-07 | 1 | `tests/unit/ui/boot-error-newer.test.ts` | N-07.39 keeps its title and advice and adds the keep line | failing: written before the code |
+| N-07 | 1 | `tests/unit/ui/boot-error-newer.test.ts` | N-07.39 offers no deletion, clearing or reinstall beyond warning against it | passing before the change (guard) |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.15 the same version: the app first reads the version without one, then opens; the records are unchanged | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 N-07.39 a newer database %s: the newer-data screen with the keep line, one read-only look, nothing changed | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 a newer database that another tab holds in a write transaction: the newer-data screen at once, nothing changed | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.33 a version read that fails: the app opens as before | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.33 a version read that never answers: the timeout screen db-timeout (open) with Try again, nothing changed | failing: written before the code |
+| N-07, N-04 | 1 | `tests/integration/version-check.spec.ts` | N-07.14 N-04 offline: a newer database gives the same screen from the cache, and nothing changes | failing: written before the code |
+| N-07, N-04 | 1 | `tests/integration/version-check.spec.ts` | N-07.15 N-04 offline: an older (v2) database is read, upgraded and shown with every record | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.38 closed by the browser and now newer, nothing typed: the app reloads once to the newer-data screen | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.38 back from the background and offline: the reopen is refused and the app reloads once to the newer-data screen | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.38 typed input, then Save: the form and its comment stay, "Not saved" shows, a second Save stores nothing either | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.38 typed input and the reopen comes from a read, not a save: the form stays with what was typed, "Not saved" shows | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.38 a save that fails on the reopen with nothing typed (diaper): no reload, "Not saved", nothing stored | failing: written before the code |
+| N-07 | 1 | `tests/integration/version-check.spec.ts` | N-07.38 stopping a running sleep that cannot be saved: the screen stays, "Not saved", the timer is still running in the data | failing: written before the code |
