@@ -8,6 +8,7 @@ import { ConflictError, NotFoundError } from '../../repo/errors';
 import type { AppContext } from '../context';
 import { h } from '../dom';
 import { createRatingField } from './rating';
+import { keepingPlaces } from './wait-to-read';
 
 export interface RatingAsk {
   el: HTMLElement;
@@ -20,10 +21,13 @@ export function createRatingAsk(ctx: Pick<AppContext, 'entries' | 'toast'>): Rat
   const el = h('section', { class: 'rating-ask', 'aria-label': 'Put-down question' });
   el.hidden = true;
   let token = 0;
+  // The question sits above the screen: its coming and going move what is below it (#141).
   const dismiss = () => {
     token += 1;
-    el.hidden = true;
-    el.replaceChildren();
+    keepingPlaces(() => {
+      el.hidden = true;
+      el.replaceChildren();
+    });
   };
   const error = h('p', { class: 'field-error', role: 'alert' });
   error.hidden = true;
@@ -62,15 +66,19 @@ export function createRatingAsk(ctx: Pick<AppContext, 'entries' | 'toast'>): Rat
               if (mine !== token) return;
               inFlight = false;
               field.setDisabled(false);
-              error.textContent = "Couldn't save the rating. Try again.";
-              error.hidden = false;
+              keepingPlaces(() => {
+                error.textContent = "Couldn't save the rating. Try again.";
+                error.hidden = false;
+              });
             }
           })();
         },
       });
-      error.hidden = true;
-      el.append(field.el, error);
-      el.hidden = false;
+      keepingPlaces(() => {
+        error.hidden = true;
+        el.append(field.el, error);
+        el.hidden = false;
+      });
     },
   };
 }

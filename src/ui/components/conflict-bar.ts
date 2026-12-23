@@ -32,7 +32,7 @@ export function createConflictBar(): ConflictBar {
       const replace = h('button', { type: 'button', class: 'btn btn-wait' }, 'Stop it and start new');
       el.replaceChildren(h('p', {}, text), h('div', { class: 'row-actions' }, open, replace));
       el.hidden = false; // drawn before the waits, which look at where it is
-      waits = [waitToBeRead(open, BURST_WAIT_MS, el), waitToBeRead(replace, READ_WAIT_MS, el)];
+      waits = [waitToBeRead(open, BURST_WAIT_MS, { box: el }), waitToBeRead(replace, READ_WAIT_MS, { box: el })];
       open.addEventListener('click', onOpen);
       replace.addEventListener('click', () => onReplace(replace));
     },
