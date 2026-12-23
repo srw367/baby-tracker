@@ -38,11 +38,11 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-07 | Edit and delete any entry | Must |
 | F-08 | Comment field (optional free text) on every entry | Must |
 | F-09 | Show which parent logged each entry | Should |
-| F-10 | Also log pumping (amount, side), medicine (name, dose), temperature (°F), weight (lb) and height (in). New or changed temperatures must be 86.0–113.0 °F or 30.0–45.0 °C; stored and imported readings are not limited (changed by PO 2026-12-23) | Must |
+| F-10 | Also log pumping (amount, side), medicine (name, dose), temperature (°F), weight (lb) and height (in). New or changed temperatures must be 86.0–113.0 °F or 30.0–45.0 °C, weights 2–60 lb or 1–27 kg, heights 10–48 in or 25–122 cm; stored and imported values are not limited (changed by PO 2026-12-23) | Must |
 | F-11 | Timeline view of today and any past day | Must |
 | F-12 | User-defined custom event types | Could |
 | F-13 | US units by default (oz, lb, °F), with a metric setting | Should |
-| F-14 | Log an outing or a walk/hike: type, start and end time, location (place name picked from a saved list or typed, plus the phone's GPS point at start if allowed) and note; no distance in v1 | Must |
+| F-14 | Log an outing or a walk/hike: type, start and end time, location (place name picked from a saved list or typed) and note; no distance in v1 (GPS point dropped by PO 2026-12-23) | Must |
 | F-15 | Rate how hard it was to put the baby down on each sleep entry: 1 (went down easily) to 5 (very hard), one tap; prompted by default for night sleep, optional for naps | Must |
 | F-16 | Every entry has a location field, defaulting to Home; changed with one tap from saved places or typed | Must |
 | F-17 | Optional time to put down (minutes) on each sleep entry | Must |
