@@ -3,10 +3,13 @@
 import type { Entry, FeedEntry, Side } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
+import { createConflictBar } from '../components/conflict-bar';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
+import { BURST_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
+import type { Wait } from '../components/wait-to-read';
 import type { Screen } from '../context';
 import { offerUndo } from '../undo';
 import { h } from '../dom';
@@ -42,9 +45,8 @@ export const logFeed: Screen = (root, ctx) => {
     const actions = h('div', { class: 'actions' });
     const sidePair = h('div', { class: 'btn-pair' });
     const formPair = h('div', { class: 'btn-pair' });
-    const bar = h('div', { class: 'confirm-bar' });
-    bar.hidden = true;
-    frame.body.append(runningBox, ...(fields.timeEl ? [fields.timeEl] : []), bar, actions, fields.optionalEl);
+    const bar = createConflictBar();
+    frame.body.append(runningBox, ...(fields.timeEl ? [fields.timeEl] : []), bar.el, actions, fields.optionalEl);
     frame.errorAbove(actions);
     root.append(frame.el);
 
@@ -57,15 +59,29 @@ export const logFeed: Screen = (root, ctx) => {
 
     // ---- the running feed on top
     let card: TimerCard | undefined;
+    let openWait: Wait | undefined;
+    let painted = false; // a card drawn after the first paint comes up on a screen in use (#137)
+    let shownId: string | undefined;
+    const dropCard = () => {
+      card?.dispose();
+      openWait?.dispose();
+      card = openWait = undefined;
+    };
     const paintRunning = (now: number) => {
       if (!running) {
         runningBox.replaceChildren();
-        card = undefined;
+        dropCard();
+        shownId = undefined;
         return;
       }
       if (card && card.update(running, now)) return;
-      card = createTimerCard(ctx, running, now);
+      // Another timer than the one on screen; or this one's card was still waiting to be read.
+      const arrived = painted && (running.id !== shownId || card?.waiting() === true);
+      dropCard();
+      shownId = running.id;
+      card = createTimerCard(ctx, running, now, arrived);
       const open = h('button', { type: 'button', class: 'btn' }, 'Open');
+      if (arrived) openWait = waitToBeRead(open, BURST_WAIT_MS);
       const id = running.id;
       open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'feed', id }));
       runningBox.replaceChildren(card.el, open);
@@ -81,16 +97,16 @@ export const logFeed: Screen = (root, ctx) => {
       return issues.length > 0 ? undefined : state;
     };
 
-    const showConflict = async (side: Side) => {
+    /** `changed`: the timer the parent was shown is no longer the one running, so the one that runs now is shown (#137). */
+    const showConflict = async (side: Side, changed = false) => {
       const old = runningFeed(await ctx.entries.listRunning());
       const since = old ? ` since ${formatClock(old.start, ctx.zone())}` : '';
-      const open = h('button', { type: 'button', class: 'btn' }, 'Open it');
-      const replace = h('button', { type: 'button', class: 'btn' }, 'Stop it and start new');
-      open.addEventListener('click', () => {
+      if (disposed) return;
+      const open = () => {
         if (old) ctx.nav.go({ name: 'log', kind: 'feed', id: old.id });
-        else bar.hidden = true;
-      });
-      replace.addEventListener('click', () => {
+        else bar.hide();
+      };
+      const startOver = (replace: HTMLButtonElement) => {
         frame.showError('');
         // Read again: the place, time and comment may have changed since the tap that found the other one (#129).
         const state = readForm();
@@ -100,7 +116,16 @@ export const logFeed: Screen = (root, ctx) => {
         }
         replace.disabled = true;
         void (async () => {
+          // The timer running now, when it is not the one in this bar: it is never stopped before the parent has seen it.
+          const unseen = async () => {
+            const now = runningFeed(await ctx.entries.listRunning());
+            return now !== undefined && now.id !== old?.id;
+          };
           try {
+            if (await unseen()) {
+              await showConflict(side, true);
+              return;
+            }
             const loc = await resolveLocation(state.location.choice, ctx.settings);
             const input = buildTimerInput(state, loc);
             // Only while it still runs: a second tap after a failed start finds it stopped already (#132).
@@ -113,21 +138,25 @@ export const logFeed: Screen = (root, ctx) => {
               // the feed is running; the default stays as it was
             }
             if (!disposed) ctx.nav.go({ name: 'log', kind: 'feed', id: entry.id });
-          } catch {
+          } catch (e) {
+            // Another tab changed the timers between the check and the write.
+            if (e instanceof ConflictError && (await unseen().catch(() => false))) {
+              await showConflict(side, true).catch(() => frame.showError(SAVE_FAILED));
+              return;
+            }
             replace.disabled = false;
             frame.showError(SAVE_FAILED);
           }
         })();
-      });
-      bar.replaceChildren(h('p', {}, `A feed is already running${since}.`), h('div', { class: 'row-actions' }, open, replace));
-      bar.hidden = false;
+      };
+      bar.show(`${changed ? 'A different' : 'A'} feed is already running${since}.`, open, startOver);
     };
 
     const start = async (side: Side) => {
       if (busy) return;
       setBusy(true);
       frame.showError('');
-      bar.hidden = true;
+      bar.hide();
       let done = false;
       try {
         const state = readForm();
@@ -237,6 +266,7 @@ export const logFeed: Screen = (root, ctx) => {
     };
 
     paintRunning(ctx.now());
+    painted = true;
     paintActions();
     const stopRunWatch = ctx.live.watch(
       () => ctx.entries.listRunning(),
@@ -261,6 +291,8 @@ export const logFeed: Screen = (root, ctx) => {
       stopRunWatch();
       stopBottleWatch();
       stopTick();
+      bar.hide();
+      dropCard();
       fields.dispose();
       frame.release();
     };

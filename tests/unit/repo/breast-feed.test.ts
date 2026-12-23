@@ -365,6 +365,40 @@ describe('F-04.7 start a breast-feed timer', () => {
 });
 
 describe('F-04.8 switch sides', () => {
+  test('F-04.8 switchSideTo the other side switches at the given instant', async () => {
+    const h = await openHarness();
+    const { entry } = await h.entries.startBreastFeed('left');
+    h.clock.advance(10 * MIN);
+    const res = await h.entries.switchSideTo(entry.id, 'right', NOW + 6 * MIN);
+    expect(res).not.toBeNull();
+    expect(segsOf(await raw(h, entry.id))).toMatchObject([
+      { side: 'left', end: NOW + 6 * MIN },
+      { side: 'right', start: NOW + 6 * MIN, end: null },
+    ]);
+  });
+
+  test('F-04.8 switchSideTo the side that is already open stores nothing and keeps the Undo of the last write', async () => {
+    const h = await openHarness();
+    const { entry, undo } = await h.entries.startBreastFeed('left');
+    h.clock.advance(MIN);
+    expect(await h.entries.switchSideTo(entry.id, 'left')).toBeNull();
+    const stored = await raw(h, entry.id);
+    expect(segsOf(stored)).toHaveLength(1);
+    expect(stored).toMatchObject({ localSeq: 1 });
+    expect(await h.entries.undoLast(undo)).not.toBeNull();
+  });
+
+  test('F-04.8 switchSideTo never ends a side before it started', async () => {
+    const h = await openHarness();
+    const { entry } = await h.entries.startBreastFeed('left');
+    h.clock.advance(10 * MIN);
+    await h.entries.switchSide(entry.id);
+    await h.entries.switchSideTo(entry.id, 'left', NOW + 4 * MIN);
+    const segs = segsOf(await raw(h, entry.id));
+    expect(segs[1]).toMatchObject({ start: NOW + 10 * MIN, end: NOW + 10 * MIN });
+    expect(segs[2]).toMatchObject({ side: 'left', start: NOW + 10 * MIN, end: null });
+  });
+
   test('F-04.8 switchSide closes the open segment at now() with endZone = zone() and opens a right segment at the same instant', async () => {
     const h = await openHarness();
     const { entry } = await h.entries.startBreastFeed('left');

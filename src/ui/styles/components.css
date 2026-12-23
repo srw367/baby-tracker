@@ -87,7 +87,7 @@
 .field-error { color: var(--danger); margin: 8px 0 0; }
 .field-error[hidden] { display: none; }
 /* #123: a refusal and its button scroll to above the fixed nav, not behind it. */
-.error-anchor, .timer-error, .timer-card .row-actions { scroll-margin: calc(env(safe-area-inset-top) + 8px) 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
+.error-anchor, .timer-error, .timer-card .row-actions, .conflict-bar { scroll-margin: calc(env(safe-area-inset-top) + 8px) 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
 p.error-anchor { margin-bottom: 8px; }
 .toast {
   position: fixed;
@@ -134,6 +134,7 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .btn-action { width: 100%; min-height: var(--tap-quick); font-size: 1.3rem; }
 .actions { display: grid; gap: 12px; margin-top: 12px; }
 .confirm-bar { margin: 8px 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); }
+.btn-wait[aria-disabled="true"] { opacity: 0.5; }
 .timer-card { display: grid; gap: 8px; margin-bottom: 8px; }
 .timer-card .card { min-height: var(--tap-min); }
 .timer-card .elapsed, .timer-big { font-variant-numeric: tabular-nums; }

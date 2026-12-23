@@ -1,5 +1,6 @@
 // Home card for a running timer (design 6.5). The body opens the running screen; Switch and Stop are one tap each.
-// The card is built once per timer and its texts are updated on every tick, so a tap is never lost to a repaint.
+// The card is built once per timer and its texts are updated on every tick, so a tap is never lost to a repaint. A card
+// that comes up on a screen already in use takes no press until it could have been read (#137).
 import type { Entry } from '../../domain/types';
 import { durationMs } from '../../domain/time-rules';
 import { ConflictError, ValidationError } from '../../repo/errors';
@@ -7,6 +8,8 @@ import type { AppContext } from '../context';
 import { formatElapsed, h } from '../dom';
 import { offerUndo } from '../undo';
 import { holdPress } from './hold-press';
+import { BURST_WAIT_MS, READ_WAIT_MS, waitToBeRead } from './wait-to-read';
+import type { Wait } from './wait-to-read';
 import { formatRoute } from '../router';
 import { askRatingAtStop, toRating } from '../view/sleep-vm';
 import { buildTimerCard, sideText } from '../view/timer-vm';
@@ -16,13 +19,20 @@ export const OVER_LIMIT_TEXT = 'Running over 24 h. Set the end time.';
 
 export interface TimerCard {
   el: HTMLElement;
-  /** Updates the texts; returns false when the card must be rebuilt (the buttons or side changed). */
+  /** Updates the texts; returns false when the card must be rebuilt (another timer, or the buttons or side changed). */
   update(e: Entry, now: number): boolean;
+  /** Its buttons still refuse presses: a rebuild of this card must wait too. */
+  waiting(): boolean;
+  /** The card has left the screen. */
+  dispose(): void;
 }
 
-const signature = (vm: TimerCardVm): string => `${vm.title}|${vm.overLimit}`;
+// The buttons hold the id they were built with, so another timer always means another card.
+const signature = (e: Entry, vm: TimerCardVm): string => `${e.id}|${vm.title}|${vm.overLimit}`;
+const GONE_TEXT = 'This timer is no longer running.';
 
-export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone' | 'askRating'>, e: Entry, now: number): TimerCard {
+/** `arrived`: the card comes up, or replaces another timer's, on a screen already in use. */
+export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone' | 'askRating'>, e: Entry, now: number, arrived = false): TimerCard {
   const vm0 = buildTimerCard(e, now);
   const route = { name: 'log', kind: vm0.kind, id: e.id } as const;
   const title = h('span', {}, vm0.title);
@@ -32,6 +42,8 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
   const over = h('p', { class: 'field-error' }, OVER_LIMIT_TEXT);
   over.hidden = !vm0.overLimit;
   const buttons: HTMLButtonElement[] = [];
+  const waits: Wait[] = [];
+  const guard = (el: HTMLElement, ms: number) => arrived && waits.push(waitToBeRead(el, ms));
   const actions = h('div', { class: 'row-actions' });
 
   // A refusal is said here, by the buttons that were tapped (#128).
@@ -62,23 +74,26 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
     }
   };
 
-  if (vm0.switchLabel && !vm0.overLimit) {
-    const sw = h('button', { type: 'button', class: 'btn' }, vm0.switchLabel);
+  if (vm0.sides && vm0.switchLabel && !vm0.overLimit) {
+    // The side on the button: a feed already switched elsewhere is not switched back (#137).
+    const target = vm0.sides.current === 'left' ? 'right' : 'left';
+    const sw = h('button', { type: 'button', class: 'btn btn-wait' }, vm0.switchLabel);
+    guard(sw, READ_WAIT_MS);
     sw.addEventListener('click', () =>
       run(async () => {
         try {
-          const r = await ctx.entries.switchSide(e.id);
-          const d = r.entry.kind === 'feed' ? r.entry.details : null;
-          const now = d !== null && d.method === 'breast' ? d.segments[d.segments.length - 1]?.side : undefined;
-          offerUndo(ctx, r, { parts: [now ? `Switched to ${sideText(now)}` : 'Switched sides'] });
+          const r = await ctx.entries.switchSideTo(e.id, target);
+          if (r) offerUndo(ctx, r, { parts: [`Switched to ${sideText(target)}`] });
+          else ctx.toast.show({ parts: [`Already on ${sideText(target)}`] });
         } catch (err) {
-          if (!(err instanceof ConflictError)) fail("Couldn't switch sides. Try again.");
+          fail(err instanceof ConflictError ? GONE_TEXT : "Couldn't switch sides. Try again.");
         }
       }),
     );
     buttons.push(sw);
   }
-  const stop = h('button', { type: 'button', class: 'btn btn-primary' }, vm0.overLimit ? 'Set the end time' : 'Stop');
+  const stop = h('button', { type: 'button', class: 'btn btn-primary btn-wait' }, vm0.overLimit ? 'Set the end time' : 'Stop');
+  guard(stop, READ_WAIT_MS);
   stop.addEventListener('click', () =>
     run(async () => {
       if (vm0.overLimit) {
@@ -96,18 +111,20 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
         if (entry.kind === 'sleep' && askRatingAtStop({ type: entry.details.type, rating: toRating(entry.details.rating) })) ctx.askRating(entry.id, stopped.undo);
       } catch (err) {
         if (err instanceof ValidationError) ctx.nav.go(route);
-        else if (!(err instanceof ConflictError)) fail("Couldn't stop. Try again.");
+        else fail(err instanceof ConflictError ? GONE_TEXT : "Couldn't stop. Try again.");
       }
     }),
   );
   buttons.push(stop);
   actions.append(...buttons);
 
-  let sig = signature(vm0);
+  const sig = signature(e, vm0);
+  const link = h('a', { class: 'card timer', href: formatRoute(route) }, title, elapsed);
+  guard(link, BURST_WAIT_MS);
   const el = h(
     'div',
     { class: 'timer-card' },
-    h('a', { class: 'card timer', href: formatRoute(route) }, title, elapsed),
+    link,
     sides,
     over,
     failed,
@@ -126,9 +143,13 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
     el,
     update(next, at) {
       const vm = buildTimerCard(next, at);
-      if (signature(vm) !== sig) return false;
+      if (signature(next, vm) !== sig) return false;
       paint(vm);
       return true;
+    },
+    waiting: () => waits.some((w) => w.waiting()),
+    dispose() {
+      for (const w of waits) w.dispose();
     },
   };
 }
