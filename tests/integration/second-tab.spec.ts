@@ -330,8 +330,8 @@ test.describe('a write that waits', () => {
     },
   ];
 
-  // The medicine and temperature forms (design 11, D-07.17 and D-07.18). An earlier entry prefills each one.
-  const CARE_FORMS: typeof FORMS = [
+  // The medicine and temperature forms (design 11, D-07.17 and D-07.18). An earlier entry prefills the dose; a temperature is typed (PO decision 315).
+  const CARE_FORMS: Array<(typeof FORMS)[number] & { typed?: boolean }> = [
     {
       form: 'medicine',
       kind: 'medicine',
@@ -350,6 +350,7 @@ test.describe('a write that waits', () => {
     {
       form: 'temperature',
       kind: 'temperature',
+      typed: true, // typed in to save, so Back asks before leaving
       logged: 'Temperature logged',
       before: 1,
       seed: async (holder: Page) => {
@@ -357,7 +358,7 @@ test.describe('a write that waits', () => {
       },
       open: async (page: Page) => {
         await goTo(page, '#/log/temperature');
-        await expect(main(page).getByRole('textbox', { name: 'Reading' })).not.toHaveValue('');
+        await main(page).getByRole('textbox', { name: 'Reading' }).fill('99.25');
       },
       save: (page: Page) => btn(page, 'Save reading taken'),
     },
@@ -387,13 +388,15 @@ test.describe('a write that waits', () => {
     await passSlowWrite(page);
   }
 
-  const LEFT_FORMS = [
+  const backOrDiscard = (f: { typed?: boolean }) => (f.typed ? 'discard' : 'back') as 'discard' | 'back';
+
+  const LEFT_FORMS: Array<(typeof FORMS)[number] & { typed?: boolean; savedId: string; failedId: string }> = [
     ...FORMS.map((f) => ({ ...f, savedId: 'D-07.10', failedId: 'D-07.11' })),
     ...CARE_FORMS.map((f) => ({ ...f, savedId: 'D-07.17', failedId: 'D-07.18' })),
   ];
 
   for (const f of LEFT_FORMS) {
-    for (const leave of ['back', 'discard'] as const) {
+    for (const leave of f.typed ? ['discard'] as const : ['back', 'discard'] as const) {
       const how = leave === 'back' ? 'by Back on an untouched form' : 'by Discard on a dirty form';
       test(`${f.savedId} ${f.form}: left ${how} within 5 s, the dialog appears on Timeline; after release the logged toast shows, the parent stays there and one entry is stored`, async ({ page, holder, baseURL }) => {
         const other = await formUnderHold(page, holder, baseURL, f);
@@ -413,7 +416,7 @@ test.describe('a write that waits', () => {
     test(`${f.failedId} ${f.form}: left within 5 s and the write fails on release: the "not saved" toast shows and nothing is stored`, async ({ page, holder, baseURL }) => {
       const other = await formUnderHold(page, holder, baseURL, f);
       await abortNextWrites(page, 'entries');
-      await saveLeaveAndWait(page, f.save(page), 'back');
+      await saveLeaveAndWait(page, f.save(page), backOrDiscard(f));
 
       await other.release();
       await page.clock.resume();
@@ -468,6 +471,7 @@ test.describe('a write that waits', () => {
       await f.save(page).click();
       await expect(f.save(page)).toBeDisabled();
       await backBtn(page).click();
+      if (f.typed) await btn(page, 'Discard').click();
       await navLink(page, 'Timeline').click();
       await expect(page).toHaveURL(/#\/timeline$/);
 
@@ -483,7 +487,7 @@ test.describe('a write that waits', () => {
       const other = await formUnderHold(page, holder, baseURL, f);
       await abortNextWrites(page, 'entries');
       await recordToasts(page);
-      await saveLeaveAndWait(page, f.save(page), 'back');
+      await saveLeaveAndWait(page, f.save(page), backOrDiscard(f));
 
       await other.release();
       await page.clock.resume();

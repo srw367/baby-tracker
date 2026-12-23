@@ -1,6 +1,7 @@
 // Time text of the medicine and temperature form (issue #116, design medicine-and-temperature.md 5.1). Pure.
 // Factual only: when it happened and how long ago. It never says anything about what comes next.
-import type { DayKey, Entry, IanaZone, UtcMs } from '../../domain/types';
+import { readingText } from '../../domain/care-measurements';
+import type { DayKey, Entry, IanaZone, TemperatureDetails, TemperatureReading, UtcMs } from '../../domain/types';
 import { dayKeyOf } from '../../time/days';
 import { formatClock, formatInZone, needsLocalTime } from '../../time/format';
 import { sinceText } from './home-vm';
@@ -40,42 +41,48 @@ export function isNewerCare(a: Sourced, b: Sourced): boolean {
 }
 
 /**
- * The line about the entry the form copies from, and a second line when a newer one is recorded up to now.
- * With a newer one the copied entry is never called the last: it is the last before the form's time `at`,
+ * The line about the dose the form copies from, and a second line when a newer one is recorded up to now.
+ * With a newer one the copied dose is never called the last: it is the last before the form's time `at`,
  * or, when the newer one is not after `at` either, only an earlier one.
  */
 export function careSourceLines(o: {
-  what: string; noun: 'dose' | 'reading'; source: Sourced; newest: Sourced | undefined;
-  at: UtcMs; homeZone: IanaZone; now: UtcMs; phoneZone?: IanaZone; detail?: string; name?: string;
+  source: Sourced; newest: Sourced | undefined; at: UtcMs; homeZone: IanaZone; now: UtcMs; phoneZone?: IanaZone; name?: string;
 }): { source: string; newest: string } {
   const newer = o.newest && isNewerCare(o.newest, o.source) ? o.newest : undefined;
-  const lead = !newer ? `Last recorded ${o.what}`
-    : newer.start > o.at ? `Last recorded ${o.what} before this time`
-      : [`Earlier recorded ${o.what}`, o.name].filter(Boolean).join(' · ');
+  const lead = !newer ? 'Last recorded dose'
+    : newer.start > o.at ? 'Last recorded dose before this time'
+      : ['Earlier recorded dose', o.name].filter(Boolean).join(' · ');
   return {
-    source: [lead, careAgedTimeText(o.source, o.homeZone, o.now, o.phoneZone), o.detail].filter(Boolean).join(' · '),
-    newest: newer ? careNewestText(o.noun, o.name, newer, o.homeZone, o.now, o.phoneZone) : '',
+    source: [lead, careAgedTimeText(o.source, o.homeZone, o.now, o.phoneZone)].join(' · '),
+    newest: newer ? careNewestText(o.name, newer, o.homeZone, o.now, o.phoneZone) : '',
   };
 }
 
-/** The newest recorded entry as a fact; a dose names its medicine. */
-export function careNewestText(noun: 'dose' | 'reading', name: string | undefined, e: Timed, homeZone: IanaZone, now: UtcMs, phoneZone?: IanaZone): string {
-  return [`Newest recorded ${noun}`, name, careAgedTimeText(e, homeZone, now, phoneZone)].filter(Boolean).join(' · ');
+/** The newest recorded dose as a fact, naming its medicine. */
+export function careNewestText(name: string | undefined, e: Timed, homeZone: IanaZone, now: UtcMs, phoneZone?: IanaZone): string {
+  return ['Newest recorded dose', name, careAgedTimeText(e, homeZone, now, phoneZone)].filter(Boolean).join(' · ');
 }
 
 /**
- * What a refused save says (ADR 0033). `newer`: a newer entry is why; `other`: it is of another medicine.
- * `cleared`: the copied fields taken off the form. `held`: what is left could be saved, so Save waits for the parent.
+ * The newest recorded reading on the temperature form (PO decision 315): when, how long ago, the value and the method. Worded so that it is not
+ * taken for the value being saved. A reading recorded in another unit than the form's is converted, with the recorded one after.
+ */
+export function careLastReadingText(e: Timed & { details: TemperatureDetails }, unit: TemperatureReading['unit'], homeZone: IanaZone, now: UtcMs, phoneZone?: IanaZone): string {
+  const { reading } = e.details;
+  const value = reading.unit === unit ? readingText(reading) : `${readingText(reading, unit)} (recorded as ${readingText(reading)})`;
+  return ['Previous reading, for reference', careAgedTimeText(e, homeZone, now, phoneZone), value, e.details.method]
+    .filter(Boolean).join(' · ');
+}
+
+/**
+ * What a refused dose save says (ADR 0033). `newer`: a newer dose is why; `other`: it is of another medicine.
+ * `cleared`: the copied dose was taken off the form. `held`: what is left could be saved, so Save waits for the parent.
  * `fill`: tapping the medicine again copies a dose.
  */
-export function careRefusedText(o: {
-  kind: 'medicine' | 'temperature'; newer: boolean; other?: string; cleared: string[]; held: boolean; fill: boolean;
-}): string {
-  const noun = o.kind === 'medicine' ? 'dose' : 'reading';
-  const why = o.newer ? `A newer ${noun}${o.other ? ` of ${o.other}` : ''} was recorded` : `The ${noun} history changed`;
-  const what = o.cleared.length ? `${why}, so the ${o.cleared.join(' and ')} ${o.cleared.length > 1 ? 'were' : 'was'} cleared.` : `${why}.`;
-  if (o.held) return `${what} Your ${noun} is kept. To save it, tap the ${noun}${o.kind === 'temperature' ? ' or a method' : ''}, then Save.`;
-  if (o.kind === 'temperature') return `${what} Enter the reading.`;
+export function careRefusedText(o: { newer: boolean; other?: string; cleared: boolean; held: boolean; fill: boolean }): string {
+  const why = o.newer ? `A newer dose${o.other ? ` of ${o.other}` : ''} was recorded` : 'The dose history changed';
+  const what = o.cleared ? `${why}, so the dose was cleared.` : `${why}.`;
+  if (o.held) return `${what} Your dose is kept. To save it, tap the dose, then Save.`;
   return `${what} Enter the dose and unit${o.fill ? ', or tap the medicine again to fill in its last recorded dose' : ''}.`;
 }
 

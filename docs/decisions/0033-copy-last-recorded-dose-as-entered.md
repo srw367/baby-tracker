@@ -32,3 +32,7 @@ A refused save clears the copied values and never refills them. This replaces "r
 ## Amendment, 2026-12-22 (#123)
 
 Choosing a product no longer always clears the pair. Tapping the medicine already chosen keeps a dose or unit the parent typed or picked, and the saved pair on the edit form; an empty or copied amount is still filled. A first choice on a form with no medicine keeps what was typed. Choosing a different medicine clears the pair as before, then copies that medicine's last eligible dose on a new form.
+
+## Amendment, 2026-12-23 (PO decision 315, #149)
+
+A temperature reading and method are no longer copied. A new temperature form starts with an empty reading and no method, so the 2026-12-22 amendment's clearing of them no longer applies: a temperature save has nothing copied to refuse when the history changes. The medicine rules above are unchanged.
