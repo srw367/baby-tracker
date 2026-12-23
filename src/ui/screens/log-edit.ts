@@ -173,7 +173,7 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
     ? {
         endEl: endField.el,
         endChanged,
-        blocked: () => endField.focusInvalid(),
+        blocked: () => endField.focusInvalid(true),
         checkEnd(start: UtcMs): Issue[] {
           const at = endChanged();
           const issues: Issue[] = at !== undefined && at <= start ? [{ field: 'end', code: 'before-start' }] : at !== undefined ? checkSleepEnd(at, start, ctx.now()) : [];

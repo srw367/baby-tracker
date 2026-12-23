@@ -136,7 +136,7 @@ export const logSleepPast: Screen = (root, ctx) => {
     let busy = false;
     save.addEventListener('click', () => {
       if (busy) return;
-      if (start.focusInvalid() || end.focusInvalid() || fields.blockOnInvalid()) {
+      if (start.focusInvalid(true) || end.focusInvalid(true) || fields.blockOnInvalid()) {
         frame.repeatFieldError();
         return;
       }

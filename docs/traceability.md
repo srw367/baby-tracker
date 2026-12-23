@@ -2807,11 +2807,16 @@ Each test runs at 390x664, 375x667 and 320x568 with the optional section open.
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
 | F-06, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-06 N-01 diaper: a future or unreadable time is said by the type buttons | passing (local WebKit) |
-| F-02, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-02 N-01 bottle: missing amount, missing milk and a future time are said by Save, and go once fixed | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 bottle: missing amount, missing milk and a future time are said by Save, and go once fixed | passing (local WebKit) |
 | F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 breast feed: a refused start is said above Left and Right | passing (local WebKit) |
-| F-04, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-04 N-01 sleep: a refused start is said above Nap and Night | passing (local WebKit) |
+| F-02, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-02 N-01 sleep: a refused start is said above Nap and Night | passing (local WebKit) |
 | F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 past feed: bad minutes and a future start are said by Save | passing (local WebKit) |
-| F-04, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-04 N-01 past sleep: every field error is said by Save, the first one first | passing (local WebKit) |
+| F-02, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-02 N-01 past sleep: every field error is said by Save, the first one first | passing (local WebKit) |
 | F-18, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-18 N-01 solids: missing food, liking and amount are said by Save | passing (local WebKit) |
 | F-07, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-07 N-01 edit forms: diaper, bottle and solids say the reason by Save | passing (local WebKit) |
 | F-07, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-07 N-01 edit forms: breast feed and sleep say a bad start or end by Save | passing (local WebKit) |
+| F-01, F-02, F-06, F-18 | 1 | `tests/integration/form-errors.spec.ts` | {diaper, breast, sleep, bottle, past feed, past sleep, solids, medicine, temperature}: a press at the {top, centre, bottom} saves once | passing (local WebKit) |
+| F-07 | 1 | `tests/integration/form-errors.spec.ts` | F-07 edit {diaper, bottle, breast feed, sleep, solids, medicine, temperature}: a press at the {top, centre, bottom} saves once | passing (local WebKit) |
+| N-01 | 1 | `tests/integration/form-errors.spec.ts` | {form} N-01: an unreadable time is said by the button, with the box focused | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 a running timer card does not take the place of the form own reason | passing (local WebKit) |
+| F-21, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-21 N-01 the same refusal written again is a new change, so it is announced again | passing (local WebKit) |

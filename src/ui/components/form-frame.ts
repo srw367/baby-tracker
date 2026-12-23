@@ -11,10 +11,14 @@ export interface FormFrame {
   /**
    * After a refused Save (#126): repeats the first field message on screen in the error line, so the reason is by the
    * button, and follows it until it goes. The repeat is not an alert: the field's own message is the announcement.
-   * Does nothing when no field shows a message.
+   * Does nothing when no field shows a message, or while the line shows a message of the whole form.
    */
   repeatFieldError(): void;
-  /** Moves the error line directly above `el`; a message shown there is brought into view with it (#123). */
+  /**
+   * Moves the error line directly above `el`, the save button or buttons; a message shown there is brought into view
+   * with it (#123). A press on them leaves the focused box alone, and the box is left inside the click: a message that
+   * comes or goes on blur would otherwise move the button between press and release and lose the tap (#126).
+   */
   errorAbove(el: HTMLElement): void;
   setTitle(title: string): void;
   /** Unregister from the form guard (after a successful save, and on unmount). */
@@ -30,12 +34,15 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
 
   let anchor: HTMLElement | undefined;
   let follow: MutationObserver | undefined;
-  const firstFieldError = () =>
-    Array.from(body.querySelectorAll<HTMLElement>('.field-error')).find((p) => p !== error && !p.closest('[hidden]') && p.textContent)?.textContent ?? '';
-  // Writes only what changed: the observer below watches this line too.
+  // The messages of the form's own fields, top to bottom. A running timer's card has warnings of its own.
+  const fieldErrors = () =>
+    Array.from(body.querySelectorAll<HTMLElement>('.field-error'))
+      .filter((p) => p !== error && !p.closest('[hidden], .timer-card') && p.textContent)
+      .map((p) => p.textContent as string);
+  // Always writes the text: the same refusal a second time is a change, so it is announced again.
   const put = (message: string) => {
-    if (error.textContent !== message) error.textContent = message;
-    if (error.hidden !== (message === '')) error.hidden = message === '';
+    error.textContent = message;
+    error.hidden = message === '';
   };
   const unfollow = () => {
     follow?.disconnect();
@@ -85,17 +92,33 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
       if (message) reveal();
     },
     repeatFieldError() {
-      const message = firstFieldError();
-      if (!message) return;
+      const messages = fieldErrors();
+      const message = messages[0];
+      // "Couldn't save", or an issue that has no field, is never replaced.
+      if (!message || (!error.hidden && !messages.includes(error.textContent ?? ''))) return;
       unfollow();
       error.removeAttribute('role');
       put(message);
       reveal();
-      follow = new MutationObserver(() => put(firstFieldError()));
+      follow = new MutationObserver(() => {
+        const next = fieldErrors()[0] ?? '';
+        if (next !== error.textContent) put(next); // the observer sees this line too
+      });
       follow.observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
     },
     errorAbove(el) {
       anchor = el;
+      el.addEventListener('mousedown', (e) => {
+        if ((e.target as Element).closest('button')) e.preventDefault();
+      });
+      el.addEventListener(
+        'click',
+        () => {
+          const box = document.activeElement;
+          if (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) box.blur();
+        },
+        { capture: true },
+      );
       el.before(error);
       el.classList.add('error-anchor');
       error.classList.add('error-anchor');

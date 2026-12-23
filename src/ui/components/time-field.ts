@@ -11,8 +11,11 @@ export interface TimeField {
   choice(): TimeChoice;
   /** True while the typed text is not a time (the form must not save). */
   invalid(): boolean;
-  /** When the typed text is unreadable: shows its error, focuses the box and returns true (the form must not save). */
-  focusInvalid(): boolean;
+  /**
+   * When the typed text is unreadable: shows its error, focuses the box and returns true (the form must not save).
+   * `keepPlace` does not scroll to the box: the form says the reason by its button (#126).
+   */
+  focusInvalid(keepPlace?: boolean): boolean;
   showError(message: string): void;
   dispose(): void;
 }
@@ -225,10 +228,10 @@ export function createTimeField(
     el,
     choice: () => choice,
     invalid: () => invalid,
-    focusInvalid() {
+    focusInvalid(keepPlace = false) {
       if (!invalid) return false;
       showErr();
-      typed.focus();
+      typed.focus({ preventScroll: keepPlace });
       return true;
     },
     showError(message) {

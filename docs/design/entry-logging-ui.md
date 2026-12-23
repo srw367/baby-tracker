@@ -481,11 +481,15 @@ editor must check that the wording still fits when it reuses the key.
   on screen (top to bottom), is scrolled into view above the bottom nav, and
   follows the field messages: the next one, or nothing once none is left. The
   repeat has no `role="alert"`, so the text is announced once, by the field.
-  Moving focus to a field does not scroll away from the line (solids uses
-  `preventScroll`). One function does this: `repeatFieldError()` in
+  Moving focus to a field does not scroll away from the line (`preventScroll`).
+  The line looks only at the form's own fields (not a running timer's card) and
+  never replaces a message of the whole form.
+  A press on a save button does not blur the focused box (`mousedown` is
+  cancelled); the click blurs it first and then saves. So no message can appear
+  or collapse between press and click and move the button. One function does this: `repeatFieldError()` in
   `components/form-frame.ts`; each save handler calls it when it did not save.
   The medicine and temperature forms word their own line
-  (medicine-and-temperature §4). Running-timer screens have no Save and do not
+  (medicine-and-temperature §4) and repeat only an unreadable time. Running-timer screens have no Save and do not
   use it.
 - Messages are app text, never user text, so no escaping question arises.
 - **Rule: error messages and logs carry only the field, the code and record
