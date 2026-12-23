@@ -2820,3 +2820,43 @@ Each test runs at 390x664, 375x667 and 320x568 with the optional section open.
 | N-01 | 1 | `tests/integration/form-errors.spec.ts` | {form} N-01: an unreadable time is said by the button, with the box focused | passing (local WebKit) |
 | F-01, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-01 N-01 a running timer card does not take the place of the form own reason | passing (local WebKit) |
 | F-21, N-01 | 1 | `tests/integration/form-errors.spec.ts` | F-21 N-01 the same refusal written again is a new change, so it is announced again | passing (local WebKit) |
+
+## #128 Running-timer screens, #129 typed place
+
+The `form-errors.spec.ts` type-then-tap tests of #126 now also press by touch and check the stored values.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: a corrected Ended time, then a {mouse, touch} press at the {top, centre, bottom} of Stop, stops once | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {sleep, breast feed}: a failed Stop says Couldn't save by Stop, and the timer runs on | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {sleep, breast feed}: an unreadable, early or future Ended time is said by Stop, and nothing changes | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {sleep, breast feed} over 24 h: Stop says why, not the standing warning | passing (local WebKit) |
+| F-07, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-07 N-01 {sleep, breast feed}: a failed Delete is said by Delete | passing (local WebKit) |
+| F-02, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-02 N-01 sleep: a failed type tap says Couldn't save by the types | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-01 N-01 breast feed: a failed Switch says Couldn't save by Switch | passing (local WebKit) |
+| F-04, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-04 N-01 {Home, Sleep screen, Feed screen} card: a failed Stop is said by the card's Stop, and the timer runs on | passing (local WebKit) |
+| F-01, N-01 | 1 | `tests/integration/running-stop.spec.ts` | F-01 N-01 breast feed card: a failed Switch is said by the card's buttons | passing (local WebKit) |
+| F-04, F-16 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-16 {sleep, breast feed}: a place typed without Use never blocks Stop, is not created, and the message says so | passing (local WebKit) |
+| F-16, F-19 | 1 | `tests/integration/place-pending.spec.ts` | F-16 F-19 {every form}: Save with a typed place and no Use is refused by the button, then Use saves | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-16 a name of {0, 3} spaces counts as empty: Save stores Home | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-16 clearing the name clears the refusal, and Save then works | passing (local WebKit) |
+| F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-16 the refusal is said even while an older field message is still on screen | passing (local WebKit) |
+| N-01 | 1 | `tests/integration/place-pending.spec.ts` | N-01 {edit, past sleep}: after a failed write, an unreadable time replaces the old Couldn't save line | passing (local WebKit) |
+| N-01, F-06 | 1 | `tests/integration/typing.spec.ts` | N-01 F-06 {each log form, edit sleep} form: every box keeps the focus after a {mouse, touch} tap, and what is typed is stored | passing (local WebKit) |
+| N-01, F-04 | 1 | `tests/integration/typing.spec.ts` | N-01 F-04 running {sleep, breast feed}: every box keeps the focus after a {mouse, touch} tap, and what is typed is stored | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 breast feed: a {mouse, touch} press at the {bottom, top} of Switch, as a Started message {goes, appears}, switches once | passing (local WebKit) |
+| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: an unreadable Started time refuses Stop, again and again; corrected, Stop saves it | passing (local WebKit) |
+| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: an emptied Started box refuses Stop; closing Change, Stop keeps the stored start | passing (local WebKit) |
+| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: closing Change drops an unreadable Started time: Stop keeps the stored start | passing (local WebKit) |
+| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: a future Started time refuses Stop; corrected, Stop saves | passing (local WebKit) |
+| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: a Started time that failed to store refuses Stop until the same time is typed again and stored | passing (local WebKit) |
+| F-04, F-02 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-02 {sleep, breast feed}: Stop tapped while a Started write that fails is still running is refused | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: Stop tapped straight from a typed Started time waits for it and saves both | passing (local WebKit) |
+| F-04, F-07 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-07 {sleep, breast feed}: an Undo of the start that failed to store refuses Stop | passing (local WebKit) |
+| F-04 | 1 | `tests/integration/running-stop.spec.ts` | F-04 {sleep, breast feed}: an emptied Ended box refuses Stop; after Now, Stop ends now | passing (local WebKit) |
+| F-04, F-17 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-17 sleep: an invalid time to put down refuses Stop, again and again; corrected, Stop saves it | passing (local WebKit) |
+| F-04, F-17 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-17 sleep: a cleared time to put down no longer refuses Stop | passing (local WebKit) |
+| F-04, F-17 | 1 | `tests/integration/running-stop.spec.ts` | F-04 F-17 sleep: Stop tapped straight from a typed time to put down saves it | passing (local WebKit) |
+| F-04, F-16 | 1 | `tests/integration/place-pending.spec.ts` | F-04 F-16 {breast feed, sleep}: refused for a typed place, then Use starts the new timer at that place | passing (local WebKit) |
+| F-04, F-06, F-08 | 1 | `tests/integration/place-pending.spec.ts` | F-04 F-06 F-08 {breast feed, sleep}: the time and comment as changed after the conflict are used | passing (local WebKit) |
+| F-04, F-06 | 1 | `tests/integration/place-pending.spec.ts` | F-04 F-06 {breast feed, sleep}: a time made refusable after the conflict stops nothing and starts nothing | passing (local WebKit) |

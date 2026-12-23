@@ -136,13 +136,13 @@ export const logSleepPast: Screen = (root, ctx) => {
     let busy = false;
     save.addEventListener('click', () => {
       if (busy) return;
+      frame.showError('');
       if (start.focusInvalid(true) || end.focusInvalid(true) || fields.blockOnInvalid()) {
         frame.repeatFieldError();
         return;
       }
       busy = true;
       save.disabled = true;
-      frame.showError('');
       let saved = false;
       void (async () => {
         try {

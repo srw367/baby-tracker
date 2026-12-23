@@ -1,7 +1,6 @@
 // Log a sleep (#8, design 6.4): the chooser. Nap and Night start a timer and open the running screen; "Past sleep..."
 // opens the past form. A running sleep is shown on top (Stop, Open) instead of Nap and Night.
-import type { Entry, LocationRef, SleepEntry } from '../../domain/types';
-import type { TimerInput } from '../../repo/entries';
+import type { Entry, SleepEntry } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
 import { createEntryFields } from '../components/entry-fields';
@@ -72,7 +71,16 @@ export const logSleep: Screen = (root, ctx) => {
     };
 
     // ---- a sleep is already running (a stale screen): offer Open it / Stop it and start new
-    const showConflict = async (type: SleepType, input: TimerInput, state: FormState, loc: LocationRef) => {
+    /** The form as it is at the tap, or nothing (the reason shown) when it cannot start a timer. */
+    const readForm = (): FormState | undefined => {
+      if (fields.blockOnInvalid()) return undefined;
+      const state = fields.state();
+      const issues = [...checkCommon(state, ctx.now()), ...checkSleepStart(resolveTime(state.time), ctx.now())];
+      fields.showIssues(issues);
+      return issues.length > 0 ? undefined : state;
+    };
+
+    const showConflict = async (type: SleepType) => {
       const old = runningSleep(await ctx.entries.listRunning());
       const since = old ? ` since ${formatClock(old.start, ctx.zone())}` : '';
       const open = h('button', { type: 'button', class: 'btn' }, 'Open it');
@@ -82,9 +90,18 @@ export const logSleep: Screen = (root, ctx) => {
         else bar.hidden = true;
       });
       replace.addEventListener('click', () => {
+        frame.showError('');
+        // Read again: the place, time and comment may have changed since the tap that found the other one (#129).
+        const state = readForm();
+        if (!state) {
+          frame.repeatFieldError();
+          return;
+        }
         replace.disabled = true;
         void (async () => {
           try {
+            const loc = await resolveLocation(state.location.choice, ctx.settings);
+            const input = buildTimerInput(state, loc);
             if (old) await ctx.entries.stopTimer(old.id);
             const { entry } = await ctx.entries.startSleep(newSleepDetails(type), input);
             frame.release();
@@ -111,14 +128,8 @@ export const logSleep: Screen = (root, ctx) => {
       bar.hidden = true;
       let done = false;
       try {
-        if (fields.blockOnInvalid()) return;
-        const state = fields.state();
-        const issues = [...checkCommon(state, ctx.now()), ...checkSleepStart(resolveTime(state.time), ctx.now())];
-        if (issues.length > 0) {
-          fields.showIssues(issues);
-          return;
-        }
-        fields.showIssues([]);
+        const state = readForm();
+        if (!state) return;
         const loc = await resolveLocation(state.location.choice, ctx.settings);
         const input = buildTimerInput(state, loc);
         let id: string;
@@ -126,7 +137,7 @@ export const logSleep: Screen = (root, ctx) => {
           id = (await ctx.entries.startSleep(newSleepDetails(type), input)).entry.id;
         } catch (e) {
           if (e instanceof ConflictError) {
-            await showConflict(type, input, state, loc);
+            await showConflict(type);
             return;
           }
           throw e;

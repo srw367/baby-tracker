@@ -2,6 +2,7 @@
 // registration (design 4.4, 4.7). The nav bar is shown on log routes; Back and Cancel are also exits.
 import type { AppContext } from '../context';
 import { h } from '../dom';
+import { holdPress } from './hold-press';
 
 export interface FormFrame {
   el: HTMLElement;
@@ -16,10 +17,14 @@ export interface FormFrame {
   repeatFieldError(): void;
   /**
    * Moves the error line directly above `el`, the save button or buttons; a message shown there is brought into view
-   * with it (#123). A press on them leaves the focused box alone, and the box is left inside the click: a message that
-   * comes or goes on blur would otherwise move the button between press and release and lose the tap (#126).
+   * with it (#123). Presses on them are held (holdPress, #126).
    */
   errorAbove(el: HTMLElement): void;
+  /**
+   * A running screen has many controls that save (#128): every press in the body is held (holdPress), and a message
+   * shown later goes directly above the control last tapped, or the field last left.
+   */
+  errorByTap(): void;
   setTitle(title: string): void;
   /** Unregister from the form guard (after a successful save, and on unmount). */
   release(): void;
@@ -34,11 +39,21 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
 
   let anchor: HTMLElement | undefined;
   let follow: MutationObserver | undefined;
-  // The messages of the form's own fields, top to bottom. A running timer's card has warnings of its own.
+  let spot: Element | undefined;
+  // The messages of the form's own fields, top to bottom, a blocking one first (#129). A running timer's card and standing
+  // warning have messages of their own, as does the Started line unless it is what refused Stop.
   const fieldErrors = () =>
     Array.from(body.querySelectorAll<HTMLElement>('.field-error'))
-      .filter((p) => p !== error && !p.closest('[hidden], .timer-card') && p.textContent)
+      .filter((p) => p !== error && !p.closest('[hidden], .timer-card, .started-change > .field-error:not(.blocking), [data-warning]') && p.textContent)
+      .sort((a, b) => Number(b.hasAttribute('data-blocking')) - Number(a.hasAttribute('data-blocking')))
       .map((p) => p.textContent as string);
+  const lineAt = (el: Element) => {
+    anchor?.classList.remove('error-anchor');
+    anchor = el as HTMLElement;
+    el.before(error);
+    el.classList.add('error-anchor');
+    error.classList.add('error-anchor');
+  };
   // Always writes the text: the same refusal a second time is a change, so it is announced again.
   const put = (message: string) => {
     error.textContent = message;
@@ -88,6 +103,7 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
     body,
     showError(message) {
       unfollow();
+      if (message && spot?.isConnected) lineAt(spot);
       put(message);
       if (message) reveal();
     },
@@ -98,6 +114,7 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
       if (!message || (!error.hidden && !messages.includes(error.textContent ?? ''))) return;
       unfollow();
       error.removeAttribute('role');
+      if (spot?.isConnected) lineAt(spot);
       put(message);
       reveal();
       follow = new MutationObserver(() => {
@@ -107,21 +124,25 @@ export function createFormFrame(ctx: Pick<AppContext, 'forms' | 'nav'>, o: { tit
       follow.observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
     },
     errorAbove(el) {
-      anchor = el;
-      el.addEventListener('mousedown', (e) => {
-        if ((e.target as Element).closest('button')) e.preventDefault();
+      holdPress(el);
+      lineAt(el);
+    },
+    errorByTap() {
+      // Registered first: the blur it makes on a click runs before the click is noted below.
+      holdPress(body);
+      body.addEventListener('focusout', (e) => {
+        const box = e.target as Element;
+        if (box.matches('input, textarea')) spot = box.closest('.stepper, .field') ?? box;
       });
-      el.addEventListener(
+      body.addEventListener(
         'click',
-        () => {
-          const box = document.activeElement;
-          if (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) box.blur();
+        (e) => {
+          const b = (e.target as Element).closest('button, .check-row');
+          // The containers that stay when their buttons are repainted or laid out in a row.
+          if (b) spot = b.closest('.delete-control') ?? b.closest('.chips, .row-actions, .stepper, .time-typed, .rating-field, .check-row') ?? b;
         },
         { capture: true },
       );
-      el.before(error);
-      el.classList.add('error-anchor');
-      error.classList.add('error-anchor');
     },
     setTitle(title) {
       heading.textContent = title;

@@ -87,7 +87,7 @@
 .field-error { color: var(--danger); margin: 8px 0 0; }
 .field-error[hidden] { display: none; }
 /* #123: a refusal and its button scroll to above the fixed nav, not behind it. */
-.error-anchor { scroll-margin: calc(env(safe-area-inset-top) + 8px) 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
+.error-anchor, .timer-error, .timer-card .row-actions { scroll-margin: calc(env(safe-area-inset-top) + 8px) 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
 p.error-anchor { margin-bottom: 8px; }
 .toast {
   position: fixed;

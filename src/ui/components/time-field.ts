@@ -17,6 +17,8 @@ export interface TimeField {
    */
   focusInvalid(keepPlace?: boolean): boolean;
   showError(message: string): void;
+  /** The last chosen time was not stored (#128): the same time typed again is a change. */
+  notSaved(): void;
   dispose(): void;
 }
 
@@ -34,6 +36,7 @@ export function createTimeField(
   let invalid = false;
   let otherOpen = false;
   let plainError = '';
+  let unsaved = false;
   const chip = (): HTMLButtonElement => h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false' });
   const nowChip = chip();
   const offsetChips = OFFSETS_MIN.map((m) => ({ m, b: chip() }));
@@ -105,8 +108,10 @@ export function createTimeField(
   let dayState: LocalDay = dayOfChoice();
   let previewLabel = '';
   let typedDirty = false;
+  const isChoice = (at: UtcMs) => !unsaved && choice.mode === 'at' && choice.via === 'typed' && choice.at === at;
   const emit = (c: TimeChoice) => {
-    if (c.mode === 'at' && c.via === 'typed' && choice.mode === 'at' && choice.via === 'typed' && choice.at === c.at) return; // nothing changed: no write
+    if (c.mode === 'at' && c.via === 'typed' && isChoice(c.at)) return; // nothing changed: no write
+    unsaved = false;
     choice = c;
     paint(ctx.now());
     o.onChange(c);
@@ -121,6 +126,7 @@ export function createTimeField(
   };
   const set = (c: TimeChoice) => {
     clearTyped();
+    unsaved = false;
     choice = c;
     dayState = dayOfChoice();
     syncDate();
@@ -153,7 +159,7 @@ export function createTimeField(
       return;
     }
     invalid = false;
-    if (choice.mode === 'at' && choice.via === 'typed' && choice.at === at) {
+    if (isChoice(at)) {
       showErr();
       return; // nothing changed (Enter then blur): no second write, and a refusal message stays
     }
@@ -237,6 +243,9 @@ export function createTimeField(
     showError(message) {
       plainError = message;
       showErr();
+    },
+    notSaved() {
+      unsaved = true;
     },
     dispose: off,
   };
