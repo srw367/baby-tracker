@@ -3608,3 +3608,81 @@ Tests marked "control" pass before the change.
 | S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 unreadable for a stored value with {…}, and setBaby(null) removes it | passing |
 | S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 an extra key that the export drops does not make a value unreadable | passing |
 | S-07 | 3 | `tests/integration/version-4.spec.ts` | S-07.5 a birth date and sex that can't be read are named without their values, and Clear removes them | passing |
+
+## #156c The weight and height form, its edit screen and the Home button
+
+Tests written first. Design `docs/design/outings-and-growth.md` 3, 6 (Growth button), 9.1 and 9.4. The Timeline rows
+and chips (F-11.50, F-13.20 rows) and the storage rules (F-10.1, .5, .10, .11) are under #156b. Outing buttons, forms and
+rows are #157; "Outside today" is #158.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.2 12 lb 8 oz and 23.5 in are stored as 12.5 lb and 23.5 in | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.2 ounces may have decimals, down to 0 and just below 16 | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.2 every tenth of an ounce from 2 lb 0 oz to 60 lb 0 oz is shown as typed | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.2 control: 12.999 lb is shown as 13 lb 0 oz, never 16 oz | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 {…} is refused with its text | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 negative ounces are refused | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 12.53 lb without ounces is accepted as typed | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 a weight only, a height only and both are saved, the other one null | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.4 {…} is accepted, limits included | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.4 {…} is refused without rounding it into range | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.4 pounds with ounces are limited by their sum | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.4 one bad value refuses the whole entry | failing (written first) |
+| F-13 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-13 a new entry takes its units from the Settings unit | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.8 an edit keeps each stored unit with Settings on {…} | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.8 a value the entry does not have takes the Settings unit | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.8 the boxes show the stored values, pounds split into lb and oz | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.5 F-10.8 untouched boxes keep the stored numbers exactly: {…} | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.8 changing the height keeps an out-of-limits weight as stored | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.8 changing the ounces changes the weight and leaves the height | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.4 F-10.8 a changed value outside the limits is refused, also when the stored one was outside | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.8 one of two values can be cleared, not both | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.8 a missing value can be added, and is limit-checked | failing (written first) |
+| F-13, F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-13.20 F-10.7 the US lines, as the design writes them | failing (written first) |
+| F-13 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-13.20 the metric setting shows kg and cm, and the record does not change | failing (written first) |
+| F-13 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-13.20 a kg and cm entry reads in lb, oz and in with the US setting | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 a reading under two days old says hours and minutes | failing (written first) |
+| F-10, D-11 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-11 a reading just before home midnight is dated by the home day | failing (written first) |
+| F-10, D-10, D-11 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-10 D-11 a reading logged in another zone also shows its local time | failing (written first) |
+| F-10, D-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-10 across the spring clock change the age is elapsed time and the clock is each day its own | failing (written first) |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10 refusals and last lines say nothing about what a value means | failing (written first) |
+| F-10, N-03 | 3 | `tests/integration/growth.spec.ts` | F-10.6 N-03.10 Growth, type, Save: two taps store one entry with now, Home and the phone zone | failing (written first) |
+| F-10, N-09 | 3 | `tests/integration/growth.spec.ts` | F-10 N-09 Undo on the toast takes the new entry away and keeps the record | failing (written first) |
+| F-10, F-11 | 3 | `tests/integration/growth.spec.ts` | F-10 F-11 the saved entry is a Timeline row, and the row opens its edit screen | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 the boxes open the decimal keypad and start empty, with nothing said about earlier readings on a new phone | failing (written first) |
+| F-13 | 3 | `tests/integration/growth.spec.ts` | F-13 with the metric setting the form has kg and cm boxes and stores what was typed | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 offline: an entry is logged with no network | failing (written first) |
+| F-06 | 3 | `tests/integration/growth.spec.ts` | F-06 a form left open over home midnight saves the time of the Save, on the new day | failing (written first) |
+| F-06 | 3 | `tests/integration/growth.spec.ts` | F-06 an earlier time is stored, a future one is refused by Save | failing (written first) |
+| F-08, F-16 | 3 | `tests/integration/growth.spec.ts` | F-08 F-16 a comment and a new place are saved with the entry | failing (written first) |
+| F-16 | 3 | `tests/integration/growth.spec.ts` | F-16 a new place typed without Use stops Save and is said by the button | failing (written first) |
+| F-19 | 3 | `tests/integration/growth.spec.ts` | F-19 the temporary default place is the place of a new entry | failing (written first) |
+| F-10, D-10 | 3 | `tests/integration/growth.spec.ts` | F-10.6 D-10 the entry keeps the zone of the phone that logged it | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 weight and height come from different entries; a deleted or future one is skipped; the boxes stay empty | failing (written first) |
+| F-13, F-10 | 3 | `tests/integration/growth.spec.ts` | F-13.20 F-10.7 the lines and the Timeline row follow the setting; the stored values do not change | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 an edit shows no last readings | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 the form says nothing about what a weight or height means | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.3 F-10.4 every refusal is shown directly above Save and nothing is stored ({…}x{…}) | failing (written first) |
+| F-10, F-07 | 3 | `tests/integration/growth.spec.ts` | F-10 F-07 Back asks after typing in the {…} box; Keep editing keeps it; Discard stores nothing | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 an app update that takes over while something is typed does not reload the form | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 an untouched new form, and a box typed and emptied again, ask nothing on Back | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.8 an untouched edit asks nothing; a changed box does | failing (written first) |
+| F-13 | 3 | `tests/integration/growth.spec.ts` | F-13 a number typed in lb stays in lb when the setting changes meanwhile; the next form is metric | failing (written first) |
+| F-10, N-03 | 3 | `tests/integration/growth.spec.ts` | F-10 N-03 a quick double tap on Save stores one entry | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.5 F-10.8 editing the comment only of an entry outside the limits saves, numbers and time identical | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.8 changing one value keeps the other exactly, and Undo puts the old entry back | failing (written first) |
+| F-10, F-13 | 3 | `tests/integration/growth.spec.ts` | F-10.8 F-13 an lb entry edited with the setting on metric shows the lb and oz boxes | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.8 one value can be cleared; clearing both is refused by Save and changes nothing | failing (written first) |
+| F-06, F-07, D-10 | 3 | `tests/integration/growth.spec.ts` | F-06 F-07 D-10 a changed time is stored, and the entry keeps its own zone | failing (written first) |
+| F-07, F-16, F-08 | 3 | `tests/integration/growth.spec.ts` | F-07 F-16 F-08 the place and comment of an entry can be changed | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.9 an edit from a stale screen saves nothing and says so by Save | failing (written first) |
+| F-10, F-07 | 3 | `tests/integration/growth.spec.ts` | F-10 F-07 a quick double tap on Save changes the entry once | failing (written first) |
+| F-07, N-09 | 3 | `tests/integration/growth.spec.ts` | F-07 N-09 Delete keeps the record as deleted, and Undo brings it back | failing (written first) |
+| F-07 | 3 | `tests/integration/growth.spec.ts` | F-07 opening the edit screen of {…} says so and changes nothing | failing (written first) |
+| N-01 | 3 | `tests/integration/growth.spec.ts` | N-01.35 Growth is at least 72 px tall, one line, a row of its own and reachable above the nav ({…}x{…}) | failing (written first) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 Time, Weight, Height (length), last readings, Save, then Optional | failing (written first) |
+| N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 a weight: kept when another tab upgrades; Save then fails twice and stores nothing | failing (written first) |
+| N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 a weight: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing (written first) |
+| N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 a height: kept when another tab upgrades; Save then fails twice and stores nothing | failing (written first) |
+| N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 a height: Reload asks; Keep editing keeps it; Discard reloads exactly once | failing (written first) |

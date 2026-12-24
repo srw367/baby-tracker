@@ -339,6 +339,22 @@ const TYPED: Typed[] = [
     },
     save: (page) => btn(page, 'Save all (1)').click(),
   },
+  {
+    what: 'a weight',
+    hash: '#/log/growth',
+    question: DISCARD_ENTRY,
+    type: (page) => main(page).getByRole('textbox', { name: /\(lb\)/ }).fill('12'),
+    unchanged: (page) => expect(main(page).getByRole('textbox', { name: /\(lb\)/ })).toHaveValue('12'),
+    save: (page) => btn(page, 'Save').click(),
+  },
+  {
+    what: 'a height',
+    hash: '#/log/growth',
+    question: DISCARD_ENTRY,
+    type: (page) => main(page).getByRole('textbox', { name: /\(in\)/ }).fill('23.5'),
+    unchanged: (page) => expect(main(page).getByRole('textbox', { name: /\(in\)/ })).toHaveValue('23.5'),
+    save: (page) => btn(page, 'Save').click(),
+  },
   ...SETTINGS_FIELDS,
 ];
 
