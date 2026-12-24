@@ -486,6 +486,7 @@ boot(env):
  7. after usable (setTimeout 0): registerSw(); update.check();
     on visibilitychange → visible: update.check() (throttled 30 min)
 any throw or unhandledrejection during 1–6 → classifyBootError → error screen
+(while openDb is unsettled: only its own result; data-model-and-storage.md 7.4.2)
 ```
 
 ### 9.2 Budget (iPhone, installed, offline; the requirement is 2.0 s) [N-04]
@@ -702,12 +703,12 @@ page cannot answer, and knowing a tab exists does not show that it is the holder
 requests; an unfinished upgrade or seed rolls back whole; there is no form at
 boot to lose. If the holder is still there, the same screen returns.
 
-**Proposed change (#112, #42, ADR 0049):** a rolled-back upgrade on a large history
-costs minutes and could repeat forever. While an upgrade runs, a separate screen
-without a button would replace the timeout. Until `openDb` settles no screen would
-be final: stray errors (§9, "any throw or unhandledrejection") would not end boot,
-and a late open would finish by itself. Some error texts would also gain a line.
-See `data-model-and-storage.md` §7.4.
+**Changed by #112 and #42 (ADR 0049):** a rolled-back upgrade on a large history
+costs minutes and could repeat forever. While an upgrade runs there is no watchdog, and
+a screen without a button replaces any timeout screen. Until `openDb` settles no screen
+is final: stray errors (§9, "any throw or unhandledrejection") do not end boot, and a
+late open finishes by itself. Some error texts also gained a line. See
+`data-model-and-storage.md` §7.4, which also has the updating screen.
 
 #### Two contexts opening at once [D-07]
 
@@ -844,8 +845,8 @@ Playwright's WebKit cannot produce.
 | 7 | D-07.4 | V | Partly seeded, one case each: only `deviceId`, only `home`, only `homeZone` missing. `openDb` adds that one; the other two (Home renamed) stay byte-equal | none |
 | 8 | D-07.5 | V | `create` while a read-only transaction on `entries` is held: `waiting` comes once at 5 s, `pending()` is 1 and the promise stays pending; after release `clear` comes, `pending()` is 0 and exactly one entry is stored. A write that is slow and then aborts gives `failed` then `clear`. A normal save gives no event | raw, holds `readonly`; fake timers for the 5 s only |
 | 9 | N-04.20 | P | Page A holds a read-only transaction on all stores; page B, whose `persist()` answer is stubbed to differ from an old stored `persisted` row, reaches `data-state="ready"` | page A: the app, plus a raw hold |
-| 10 | N-04.21 | P | Page A holds an rw transaction on `entries`, `places`, `sharedSettings`; page B shows `db-timeout (check)` with the §9.5 text and a "Try again" ≥ 60 px. Close A, tap Try again → ready, same raw records as before | page A: the app, plus a raw hold |
-| 11 | N-04.22 | P | Page A holds the database at the v2 schema; page B shows `db-blocked`. Close A, tap Try again → ready, v2 records upgraded and all present | page A: an empty same-origin page (`context.route`) with a raw v2 connection |
+| 10 | N-04.21 | P | Page A holds an rw transaction on `entries`, `places`, `sharedSettings`; page B shows `db-timeout (check)` with the §9.5 text and a "Try again" ≥ 60 px. Close A → ready without a tap (#112 part 2), same raw records as before | page A: the app, plus a raw hold |
+| 11 | N-04.22 | P | Page A holds the database at the v2 schema; page B shows `db-blocked`. Close A → ready without a tap (#112 part 2), v2 records upgraded and all present | page A: an empty same-origin page (`context.route`) with a raw v2 connection |
 | 12 | D-07.6 | P | Case 9, then log a wet diaper on B: the "Not saved yet" dialog appears within 7 s with focus inside it and the page behind inert; close A → it closes, "Wet diaper logged" shows on Home; exactly one diaper stored | as 9 |
 | 13 | D-09.43 | P | Page A imports a JSON file through the UI, stays open and then holds a read-only transaction; page B opens, reaches ready and shows the imported entry | page A: the app, plus a raw hold |
 | 14 | D-09.44 | M | Android: import in a Chrome tab, leave it in the background for 30 minutes, open the installed app. Record the result and any code line. If the "Not saved yet" notice appears, press system Back: it stays | the real tab and the installed app |
@@ -857,7 +858,7 @@ Playwright's WebKit cannot produce.
 | 20 | D-07.11 | P | As 19, but the write fails on release (`failNextWrites`): the "not saved" toast shows and nothing is stored. With the form still open, it keeps its values and shows its own error, and a retry stores exactly one | as 9 |
 | 21 | F-04.U7 | V | `decideUpdate`: `writePending` turns apply into offer. `apply()` with a write pending posts nothing. A write started after `SKIP_WAITING` delays the reload until it settles, then one reload happens | none; fake container |
 | 22 | F-04.U8 | P | With a worker waiting, save a diaper under the hold and go Back to Home at once: tapping Reload in the banner before the dialog appears does not reload; after release exactly one entry is stored, and Reload then works | as 9, with the F-04.U5 waiting worker |
-| 23 | N-07.13 | P | Case 11 with 300 synthetic v2 records: close A and reload B as soon as A is closed. B reaches ready, and every record is present once at the current schema version. (Was 5,000: a large upgrade outlasts the 4 s boot watchdog, existing behaviour tracked in #112, "A data upgrade on a large history outlasts the 4 s boot watchdog", Phase 2) | as 11 |
+| 23 | N-07.13 | P | Case 11 with 5,000 synthetic v2 records: close A and reload B as soon as A is closed. B reaches ready, and every record is present once at the current schema version. (A running upgrade is not timed: #112 part 2) | as 11 |
 | 24 | F-16.27 | P | Log a diaper with a typed new place under a hold on `places`: the dialog appears although no entry write has started; after release one place and one diaper are stored. Reload during the wait and log again: still one place and one diaper | page A: the app, plus a raw `readonly` hold |
 | 25 | D-07.12 | V | A diaper with a new place (`findOrAddPlace`, then `create`) is saving under a hold and the `controllerchange` reload is already waiting: after release the place and the diaper are both stored, then exactly one reload | raw, holds `readonly`; fake container |
 | 26 | D-07.13 | V | Two queued running-screen writes under a hold, reload already waiting: after release both are stored, then exactly one reload | as 25 |

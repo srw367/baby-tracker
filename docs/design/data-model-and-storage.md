@@ -1137,8 +1137,8 @@ exercise this step for real.
 
 ### 7.4 Safe upgrades on a large history (#112, #42) [N-07, N-04, D-05, D-07, N-10, P-01, ADR 0049]
 
-Status: accepted; part 1 built, part 2 not. No schema change is part of this
-design. Revised 2026-12-23 for part 1, after its tests were written: guarded factory, no automatic
+Status: accepted; parts 1 and 2 built (the manual N-07.25 and N-07.26 are not run).
+No schema change is part of this design. Revised 2026-12-23 for part 1, after its tests were written: guarded factory, no automatic
 reload after a refused reopen, every write counted, newer-data text. Revised again
 2026-12-23 after the security review: keep line on the boot error screens, one rule
 for every failed reopen, waiting reloads cancelled, where the notice shows. §7.4.8 (#153,
@@ -1195,6 +1195,7 @@ openDb:                                   // new options: onProgress(recordsDone
   await db.open()
   // a rejection after 'upgrade' that is not a VersionError: storage full anywhere in the error
   // chain → QuotaExceededError; anything else → UpgradeError (no longer 'unknown')
+  // 'upgrade' is reported once: by the first upgradeTo, or earlier by the blocker leaving (#75)
 
 AppDb.open()     // overridden, as transaction() is. Dexie calls db.open() for every reopen.
                  // After openDb has resolved, a rejection, or an open that ends with no
@@ -1215,8 +1216,8 @@ guardedFactory(real):                     // real = opts.indexedDB ?? Dexie.depe
                         // after the close for good (§7.4.8) every open is refused and any
                         // connection that still arrives is closed
 
-// src/db/schema.ts: every version from 2 on declares .upgrade(tx => upgradeStep(tx, N))
-upgradeStep(tx, N):
+// src/db/schema.ts: every version from 2 on declares .upgrade(upgradeTo(N)), a native async function
+upgradeTo(N)(tx):
   if this tx is new: from = N - 1; report 'upgrade'   // Dexie calls only the pending versions,
                                                       // oldest first, so the first one says
                                                       // where the database started
@@ -1237,7 +1238,8 @@ onStep 'upgrade'      → the "Updating your data" screen, at once; wake lock (o
 until openDb settles  → no screen is final, and stray window errors and rejections are ignored;
                         openDb's own result decides
 watchdog fires        → today's timeout screen, and boot keeps waiting for the same openDb
-openDb resolves       → wake lock released; the app starts, exactly once, over whatever is shown
+openDb resolves       → the app starts, exactly once, over whatever is shown
+wake lock             → released at the 'check' after the upgrade, when openDb settles, or when an error screen takes over
 openDb rejects        → the error screen for that kind, with its button
 Try again             → reloads, except while an upgrade is running (7.4.2)
 'db-upgrade-failed'   → also calls update.check(), as 'db-too-new' does, to fetch a fixed build;
@@ -1327,8 +1329,8 @@ waits for the same browser storage. The parent sees `db-timeout (open)`, whose t
 fits: another tab, or close the app fully. Try again only reloads, which drops the
 waiting request. The read has no version, so it can't start an upgrade, and it closes
 its connection even if it answers late. If it does answer behind the timeout screen,
-Dexie may start an upgrade there, and Try again rolls it back whole; PR 2 removes that
-case. A reopen makes no such read.
+Dexie may start an upgrade there. The updating screen then replaces the timeout screen,
+and its Try again does nothing (part 2). A reopen makes no such read.
 
 **Where a record starts.** An old build may have written an older record into a
 newer database (before the check on every open). Such a record starts at its own
@@ -1478,7 +1480,7 @@ ships (D-09, rule 7).
    (a timer, `fetch`, a file) lets the browser commit it half done, and the database
    then opens normally. A WebKit test checks every record's version (N-07.34).
 6. **Released schemas and results are frozen.** Freeze each version's schema and
-   sample export as fixtures (version 3 has neither yet). Code may change if it gives
+   sample export as fixtures (versions 1 to 3 are frozen). Code may change if it gives
    the same output. A step that **throws** on a phone may be corrected, so that it
    accepts what broke it: the upgrade runs steps in order, so a later version can't
    get past it. The correction keeps the output for every input the step already
