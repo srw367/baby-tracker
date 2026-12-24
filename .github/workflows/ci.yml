@@ -42,16 +42,8 @@ jobs:
   e2e:
     needs: test
     runs-on: ubuntu-latest
-    # Normal is under 10 minutes; a lost runner once held a job for 47.
-    timeout-minutes: 20
-    # Playwright's own image has the browsers and their system packages, so nothing comes from a package
-    # mirror (#180, ADR 0057). Change it with @playwright/test: see README, Deploy.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.2-resolute@sha256:c424a656aef80684464f8cf7d7b44317454ebe9899aeb231fc887767fcb28fab # v1.65.2-resolute
-      options: --user 1001 --ipc=host --init
-      # The image has no DejaVu, the runner's text font; without it text is laid out in a Chinese font.
-      volumes:
-        - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
+    # Normal is 4 to 7 minutes; slow package mirror days have reached 23. A lost runner once held a job for 47 (#180).
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -72,8 +64,7 @@ jobs:
           path: dist
           digest-mismatch: error
       - run: test -s dist/index.html && test -s dist/sw.js || { echo '::error::dist from the test job is missing or empty'; exit 1; }
-      # The tests depend on text layout; and without CI=true they would rebuild dist.
-      - run: test "$CI" = true && fc-match sans-serif family | grep -qx 'DejaVu Sans' || { echo '::error::CI is not true or DejaVu Sans is not the default font'; exit 1; }
+      - run: npx playwright install --with-deps webkit chromium
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
 
   deploy:

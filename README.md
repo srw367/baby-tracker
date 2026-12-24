@@ -47,6 +47,4 @@ Pushing to `main` runs CI and, if it passes, deploys `dist/` to GitHub Pages. On
 
 The browser tests run in four parallel jobs, so before merging, `test` and all four `e2e` checks must be green. If a run on `main` fails on a flaky test, use "Re-run failed jobs" within a day; after that the built files have expired and "Re-run all jobs" is needed.
 
-The `e2e` jobs run inside Playwright's container image, pinned by digest, so they download no browsers or system packages. When `@playwright/test` changes version, change the `image:` line in `.github/workflows/ci.yml` (tag, digest and comment) in the same commit; a unit test fails until the tag matches. Get the digest with `docker buildx imagetools inspect mcr.microsoft.com/playwright:vX.Y.Z-resolute` (the top `Digest:` line). The image's Ubuntu release (`resolute`, 26.04) should follow what `ubuntu-latest` is.
-
 The deploy job publishes only if its commit is still the head of `main`; otherwise it ends green, says so in the job summary and leaves the site as it is (GitHub may still list it as a deployment). So if the newest commit on `main` fails CI or skips it, older commits are not published either: fix `main` to deploy. Do not re-run runs of commits from before this check existed: a re-run uses that commit's workflow and would publish its old build.

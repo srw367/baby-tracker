@@ -1,29 +1,33 @@
 # 0057. Run the CI browser tests in Playwright's container image
 
 - Date: 2026-12-23
-- Status: proposed
-- Requirements: none (build tooling, #180); P-09 for pinning
+- Status: rejected
+- Requirements: none (build tooling, #180)
 
 ## Context
 
-Each of the four `e2e` jobs ran `playwright install --with-deps`, which downloads system packages from a mirror. It
-normally takes about 35 seconds, but has taken 9 and 15 minutes.
+Each `e2e` job runs `playwright install --with-deps`, which downloads system packages from a mirror. It normally takes
+about 35 seconds, but has taken 9 and 15 minutes.
 
 ## Options
 
-1. Playwright's image (`mcr.microsoft.com/playwright`), pinned by digest: no apt and no browser download. Costs a pull
-   of about 1 GB per job, a line to update with every Playwright upgrade, and different fonts.
+1. Playwright's image (`mcr.microsoft.com/playwright`), pinned by digest: no apt and no browser download.
 2. Cache browsers and packages: Playwright advises against caching browsers, and says system packages cannot be cached.
-3. A time limit and one retry on the install step: smallest change, but the download stays.
+3. Keep today's install and add a time limit.
 
 ## Decision
 
-Option 1. It is the only one that removes the download. The `resolute` image matches `ubuntu-latest` (26.04). The image
-lacks DejaVu, so text would be laid out in WenQuanYi Zen Hei; the runner's DejaVu folder is mounted read-only, and a
-step fails if it is not the default font. The jobs also get a 20 minute limit.
+Option 3, with a limit of 30 minutes (a slow day has reached 23).
+
+Option 1 was tried in PR #183 (runs 51479126406 and 51479132854): all four jobs were green in both, with the same test
+counts as `main` (419, 543, 270, 379). "Initialize containers" took 21 to 33 s, against 32 to 35 s for the install step
+in `main` run 51475909213. That is no clear gain on a normal day, against a 1 GB image, a second download source, the
+Docker socket in the job and a font mount from the runner. How the image pull behaves on a slow day is unknown.
 
 ## Consequences
 
-- A Playwright upgrade must change the image tag and digest too (README, Deploy).
-- The jobs now depend on `mcr.microsoft.com` to pull the image.
-- The DejaVu fonts still come from the runner image, which is not pinned, as before.
+- A slow mirror still holds up the `e2e` jobs.
+- Look again if slow mirror days keep coming back.
+- Next time, watch the fonts: the image has no DejaVu, so `system-ui` and `sans-serif` resolve to WenQuanYi Zen Hei, a
+  Chinese font, and the tests depend on text layout. The trial mounted the runner's
+  `/usr/share/fonts/truetype/dejavu` read-only and checked the default with `fc-match`.

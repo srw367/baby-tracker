@@ -103,7 +103,6 @@ describe('#175 browser tests in parallel jobs', () => {
   const shardRun = 'npm run test:e2e -- --shard=${{ matrix.shard }}/';
   const distCheck =
     "test -s dist/index.html && test -s dist/sw.js || { echo '::error::dist from the test job is missing or empty'; exit 1; }";
-  const envCheck = `test "$CI" = true && fc-match sans-serif family | grep -qx 'DejaVu Sans' || { echo '::error::CI is not true or DejaVu Sans is not the default font'; exit 1; }`;
 
   test('#175 the shard numbers cover 1 to the total with no gap', () => {
     const list = e2e.flatMap((l) => /^shard: \[([\d, ]+)\]$/.exec(l)?.[1] ?? []);
@@ -127,7 +126,7 @@ describe('#175 browser tests in parallel jobs', () => {
   });
 
   test('#175 a shard never builds: it checks the downloaded dist and tests that', () => {
-    expect(runs(e2e)).toEqual(['npm ci', distCheck, envCheck, `${shardRun}4`]);
+    expect(runs(e2e)).toEqual(['npm ci', distCheck, 'npx playwright install --with-deps webkit chromium', `${shardRun}4`]);
   });
 
   test('#175 the shards download the dist that check:bundle scanned and Pages publishes', () => {
@@ -205,38 +204,9 @@ describe('#175 browser tests in parallel jobs', () => {
   });
 });
 
-describe('#180 the browser jobs run in the Playwright image', () => {
-  const e2e = block(/^  e2e:\s*$/, 2).filter((l) => !l.startsWith('#'));
-  const image = e2e.find((l) => l.startsWith('image:')) ?? '';
-  const parts = /^image: mcr\.microsoft\.com\/playwright:(v[\d.]+-[a-z]+)@sha256:[0-9a-f]{64} # (\S+)$/.exec(image);
-  const lock = JSON.parse(readFileSync(resolve(__dirname, '../../../package-lock.json'), 'utf8')) as {
-    packages: Record<string, { version: string }>;
-  };
-
-  test('P-09 #180 the only image is the official Playwright one, pinned by digest with a version comment', () => {
-    expect(lines.filter((l) => /^\s*(-\s*)?(image|container|services)\s*:/.test(l)).map((l) => l.trim())).toEqual(['container:', image]);
-    expect(parts, image).not.toBeNull();
-    expect(parts?.[2]).toBe(parts?.[1]);
-  });
-
-  test('#180 the image version is the locked Playwright version, on the Ubuntu release of the runner', () => {
-    for (const name of ['@playwright/test', 'playwright', 'playwright-core']) {
-      expect(parts?.[1], name).toBe(`v${lock.packages[`node_modules/${name}`]?.version}-resolute`);
-    }
-  });
-
-  test('P-09 #180 the container runs unprivileged and mounts only the DejaVu fonts, read-only', () => {
-    expect(e2e.slice(e2e.indexOf('container:'), e2e.indexOf('strategy:'))).toEqual([
-      'container:',
-      image,
-      'options: --user 1001 --ipc=host --init',
-      'volumes:',
-      '- /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro',
-    ]);
-  });
-
-  test('#180 no job installs browsers or system packages, and a shard has a time limit', () => {
-    expect(lines.filter((l) => !l.trim().startsWith('#') && /playwright install|with-deps|install-deps|\bapt(-get)?\b/.test(l))).toEqual([]);
-    expect(e2e.filter((l) => l.startsWith('timeout-minutes:'))).toEqual(['timeout-minutes: 20']);
+describe('#180 the browser jobs have a time limit', () => {
+  test('#180 a shard is stopped after 30 minutes', () => {
+    const e2e = block(/^  e2e:\s*$/, 2);
+    expect(e2e.filter((l) => l.startsWith('timeout-minutes:'))).toEqual(['timeout-minutes: 30']);
   });
 });

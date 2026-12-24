@@ -2996,10 +2996,7 @@ Deploy order (#144) and the parallel browser test jobs (#175) have no requiremen
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the workflow sets no env, so CI stays set and a shard never rebuilds | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 only deploy has its own permissions, and nothing runs on pull_request_target | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 Pages publishes the default artifact, with no other name given | passing |
-| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 #180 the only image is the official Playwright one, pinned by digest with a version comment | passing |
-| none (#180) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #180 the image version is the locked Playwright version, on the Ubuntu release of the runner | passing |
-| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 #180 the container runs unprivileged and mounts only the DejaVu fonts, read-only | passing |
-| none (#180) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #180 no job installs browsers or system packages, and a shard has a time limit | passing |
+| none (#180) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #180 a shard is stopped after 30 minutes | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the commit that is the head of main | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 skips an older commit and says so, ending green | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 takes only refs/heads/main, not a longer name ending the same | passing |
