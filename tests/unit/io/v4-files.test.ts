@@ -264,6 +264,17 @@ describe('S-07.3 the baby setting in a backup', () => {
   });
 
   test.each([
+    ['a value that is no date', fBaby({ birthDate: '2026-02-30', sex: 'female' })],
+    ['a damaged record', { ...fBaby(), updatedAt: 'yesterday' }],
+  ])('S-07.3 %s on the phone replaced by the file\'s "none" is said, without the values', async (_label, local) => {
+    const h = await openBackupHarness({ now: NOW });
+    await put(h, 'sharedSettings', local);
+    const plan = await restore(h, withBaby(null));
+    expect(babyLines(plan)).toEqual(["Baby's birth date and sex that can't be read will be removed"]);
+    expect((await storedBaby(h))!.value).toBeNull();
+  });
+
+  test.each([
     ['its own value', BABY, { birthDate: '2026-03-05', sex: 'male' }],
     ['its clearing', null, BABY],
     ['its own value against a cleared file', BABY, null],

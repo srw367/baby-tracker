@@ -110,6 +110,21 @@ describe('S-07.4 whether a birth date and sex are stored, without the values', (
     expect(await state(h)).toBe('none');
   });
 
+  // Security review of #156b: the whole record is checked, as export and import check it, not only the value.
+  test.each([
+    ['another schema version', { schemaVersion: 3 }],
+    ['a changed time that is no time', { updatedAt: 'yesterday' }],
+    ['a rev that is no server revision', { rev: 'x' }],
+  ])('S-07.4 unreadable for a damaged record with %s; getBaby gives null and setBaby(null) removes it', async (_label, damage) => {
+    const h = await openHarness({ now: NOW });
+    await h.db.sharedSettings.put({ ...fBaby(), ...damage, dirty: 0, localSeq: 1 } as never);
+    expect(await state(h)).toBe('unreadable');
+    expect(await repo(h).getBaby()).toBeNull();
+    await repo(h).setBaby(null);
+    expect(await row(h)).toMatchObject({ value: null, schemaVersion: SCHEMA_VERSION, updatedAt: NOW, rev: null, dirty: 1, localSeq: 2 });
+    expect(await state(h)).toBe('none');
+  });
+
   test('S-07.4 an extra key that the export drops does not make a value unreadable', async () => {
     const h = await openHarness({ now: NOW });
     await putBaby(h, { ...BABY, name: 'x' });
