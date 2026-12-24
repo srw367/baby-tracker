@@ -2287,6 +2287,9 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.17 when the places read throws AbortError, every section is shown at once (#186) | passing (#186) |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.18 when the places read has its transaction aborted, every section is shown at once (#186) | passing (#186) |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.19 when the places read never ends, every section is shown after 1 second (#186) | passing (#186) |
+| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.21 a stored birth date: the Baby section is hidden and shown with the others; shown once the Location list has painted (#186, S-07) | passing (#156) |
+| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.22 a stored birth date: the Baby section is hidden and shown with the others; shown once the 1 second limit has passed (#186, S-07) | passing (#156) |
+| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.23 a stored birth date: the Baby section is hidden and shown with the others; shown once the places read has failed (#186, S-07) | passing (#156) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.41 a diaper, a bottle, a breast feed, a sleep and a solids entry: export JSON, import that file on a fresh phone, the counts and kinds match | passing (#56) |
 | N-09 | 1 | `tests/integration/running-writes.spec.ts` | N-09.26 running feed screen: Switch shows "Switched to Right" with an Undo; Undo puts the feed back on Left | passing (#58) |
 | N-09 | 1 | `tests/integration/units.spec.ts` | N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo | passing (#58) |
@@ -3652,6 +3655,7 @@ rows are #157; "Outside today" is #158.
 | F-10, D-10, D-11 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-10 D-11 a reading logged in another zone also shows its local time | passing |
 | F-10, D-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-10 across the spring clock change the age is elapsed time and the clock is each day its own | passing |
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10 refusals and last lines say nothing about what a value means | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.7 of two readings at the same time, the one created later is the last, then the larger id | passing |
 | F-10, N-03 | 3 | `tests/integration/growth.spec.ts` | F-10.6 N-03.10 Growth, type, Save: two taps store one entry with now, Home and the phone zone | passing |
 | F-10, N-09 | 3 | `tests/integration/growth.spec.ts` | F-10 N-09 Undo on the toast takes the new entry away and keeps the record | passing |
 | F-10, F-11 | 3 | `tests/integration/growth.spec.ts` | F-10 F-11 the saved entry is a Timeline row, and the row opens its edit screen | passing |
@@ -3668,7 +3672,7 @@ rows are #157; "Outside today" is #158.
 | F-13, F-10 | 3 | `tests/integration/growth.spec.ts` | F-13.20 F-10.7 the lines and the Timeline row follow the setting; the stored values do not change | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 an edit shows no last readings | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 the form says nothing about what a weight or height means | passing |
-| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.3 F-10.4 every refusal is shown directly above Save and nothing is stored ({…}x{…}) | failing: the first Save tap follows the Growth tap too fast (test timing) |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.3 F-10.4 every refusal is shown directly above Save and nothing is stored ({…}x{…}) | passing |
 | F-10, F-07 | 3 | `tests/integration/growth.spec.ts` | F-10 F-07 Back asks after typing in the {…} box; Keep editing keeps it; Discard stores nothing | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 an app update that takes over while something is typed does not reload the form | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 an untouched new form, and a box typed and emptied again, ask nothing on Back | passing |
