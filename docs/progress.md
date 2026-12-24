@@ -149,11 +149,11 @@ As of 2026-12-24, 01:00 UTC. GitHub Issues are the task list; this is the summar
 | #147 quick-tap follow-ups | Open, Sev 3 |
 | #108 bottom nav once not fixed | Watching; not reproduced |
 | #77 iPhone device checks | Waiting on the PO |
-| #57 feed sides, #112 part 1, #156a | Merged (PR #165, #168, #166) and deployed |
+| #57 feed sides, #112 updating screen, #156a | Merged (PR #165, #168, #185, #166) |
 | #153 typed input kept when another tab upgrades | Merged as version 0.2.0 (PR #181). Must be live one deploy before storage version 4 |
 | #163, #172, #178 unreliable tests | Fixed (PR #169, #174, #179); #173 holds the small rest |
 | #175 slow CI | Browser tests in four parallel jobs (PR #176), each stopped after 30 minutes (#180, PR #183) |
-| Phase 3: #156 weight and height, #157 outings, #158 time outside | Designed (`outings-and-growth.md`). Next: #112 part 2, then storage version 4 |
+| Phase 3: #156 weight and height, #157 outings, #158 time outside | Designed (`outings-and-growth.md`). Storage version 4 (#156b) is being built on a branch |
 | #21, #42, #44, #46, #52, #76 | Phase 2 |
 | #50, #55 | Phase 3 |
 | #177 leaving Settings drops typed text | Open, Sev 3 |
