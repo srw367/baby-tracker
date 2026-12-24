@@ -426,7 +426,7 @@ export const settings: Screen = (root, ctx) => {
 
   // The places list paints above most controls, and only after a read. No section is shown until then, or a control would
   // move under the finger and lose the tap (#186, F-13). A read that fails or takes too long shows them all the same.
-  const sections = root.querySelectorAll<HTMLElement>(':scope > section');
+  const sections = [...root.querySelectorAll<HTMLElement>(':scope > section'), babyBox]; // Baby's section is in its box
   const showSections = () => sections.forEach((s) => (s.hidden = false));
   sections.forEach((s) => (s.hidden = true));
   const showLimit = setTimeout(showSections, SHOW_LIMIT_MS);

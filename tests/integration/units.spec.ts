@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { allEntries, btn, entryOf, fixClock, goTo, HOUR, ID_BOTTLE, open, saveBtn, seedBottle, setNow, T, toast, getAll, STORE_DB } from './support';
+import { allEntries, btn, entryOf, fixClock, goTo, HOUR, ID_BOTTLE, open, putRaw, saveBtn, seedBottle, setNow, T, toast, getAll, STORE_DB } from './support';
 
 // #9 units (F-13). WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
 //
@@ -144,6 +144,7 @@ async function pauseClock(page: Page) {
 }
 const sections = (page: Page) => page.locator('main > section');
 const shown = (page: Page) => page.locator('main > section:visible');
+const babySection = (page: Page) => page.locator('main section[aria-labelledby="baby-h"]');
 const SECTIONS = 5; // Location, Units, Home time zone, This phone's name, Data
 // Moves the stopped clock on 1 ms at each try until `done` holds. A read that ends late leaves a timer behind (liveQuery
 // delivers on one), so one single run of the clock can miss it. At 20 ms a try, a poll's 5 s hold at most 251 tries, so
@@ -177,6 +178,7 @@ test('F-13.15 no section is shown before the Location list has painted, so the U
   await release();
   await stepUntil(page, async () => (await page.locator('main .places > li').count()) > 0);
   await expect(shown(page)).toHaveCount(SECTIONS); // with the list, not 1 s later by the time limit
+  await expect(babySection(page)).toHaveCount(0); // nothing stored: no Baby section at all
   await page.clock.resume();
   await radio(page, METRIC).check();
   await expect(radio(page, METRIC)).toBeChecked();
@@ -226,6 +228,46 @@ test('F-13.19 when the places read never ends, every section is shown after 1 se
   await expect(shown(page)).toHaveCount(SECTIONS);
   await expect(page.locator('main .places > li')).toHaveCount(0);
 });
+
+// The Baby section is at the foot, in its own box: shown by itself it would jump down when the others appear.
+for (const [id, route] of [
+  ['F-13.21', 'the Location list has painted'],
+  ['F-13.22', 'the 1 second limit has passed'],
+  ['F-13.23', 'the places read has failed'],
+] as const) {
+  test(`${id} a stored birth date: the Baby section is hidden and shown with the others; shown once ${route} (#186, S-07)`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await putRaw(page, 'sharedSettings', {
+      key: 'baby', value: { birthDate: '2026-03-04', sex: 'female' }, schemaVersion: 4,
+      updatedAt: T - HOUR, rev: null, dirty: 1, localSeq: 1,
+    });
+    const fails = id === 'F-13.23';
+    const release = fails ? undefined : await holdPlaces(page);
+    await pauseClock(page);
+    if (fails) {
+      await page.evaluate(() => {
+        const getAll = IDBObjectStore.prototype.getAll;
+        IDBObjectStore.prototype.getAll = function (...args) {
+          if (this.name !== 'places') return getAll.apply(this, args);
+          throw new DOMException('test', 'AbortError');
+        };
+      });
+    }
+    await goTo(page, '#/settings');
+    await stepUntil(page, async () => (await babySection(page).count()) === 1);
+    if (!fails) {
+      await expect(babySection(page)).toBeHidden();
+      await expect(shown(page)).toHaveCount(0);
+      if (id === 'F-13.21') {
+        await release!();
+        await stepUntil(page, async () => (await page.locator('main .places > li').count()) > 0);
+      } else await page.clock.runFor(1000);
+    }
+    await stepUntil(page, async () => (await shown(page).count()) === SECTIONS);
+    await expect(babySection(page)).toBeVisible();
+  });
+}
 
 test('N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo', async ({ page, context, baseURL }) => {
   await fixClock(context);
