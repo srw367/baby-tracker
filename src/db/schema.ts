@@ -25,10 +25,10 @@ export interface UpgradeReport {
 
 const VERSIONED_TABLES = ['entries', 'places', 'sharedSettings'] as const;
 
-/** A failing screen must not abort the upgrade. Outside the transaction's zone, so the listener's own promises aren't in it. */
+/** A failing screen must not abort the upgrade. */
 function report(call: () => void): void {
   try {
-    Dexie.ignoreTransaction(call);
+    call();
   } catch {
     // Only the display is lost.
   }
@@ -119,7 +119,8 @@ export class AppDb extends Dexie {
       if (!run) {
         run = { from: version - 1, done: 0 };
         upgrades.set(tx, run);
-        report(() => this.upgradeReport?.upgrading());
+        // Outside the transaction's zone, so that the screen's own promises aren't part of the upgrade.
+        report(() => Dexie.ignoreTransaction(() => this.upgradeReport?.upgrading()));
       }
       if (version < SCHEMA_VERSION) return; // schema changes only
       const { from } = run;
