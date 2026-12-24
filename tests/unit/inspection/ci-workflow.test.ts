@@ -203,3 +203,10 @@ describe('#175 browser tests in parallel jobs', () => {
     expect(text).not.toContain('artifact_name');
   });
 });
+
+describe('#180 the browser jobs have a time limit', () => {
+  test('#180 a shard is stopped after 30 minutes', () => {
+    const e2e = block(/^  e2e:\s*$/, 2);
+    expect(e2e.filter((l) => l.startsWith('timeout-minutes:'))).toEqual(['timeout-minutes: 30']);
+  });
+});
