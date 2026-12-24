@@ -1,6 +1,7 @@
 // #129 (F-16, F-19): a place typed in "+ New" without "Use" is never dropped and never created by Save: Save is refused
 // by the button. Synthetic data only.
 import { expect, test, type Page } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import {
   CHIP_15, CHIP_30, HOUR, ID_BOTTLE, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
   allEntries, btn, commentBox, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBottle, seedBreast, seedDiaper, seedSleep,
@@ -293,6 +294,10 @@ test.describe('Stop it and start new, after another tab replaced the timer', () 
       await shown(page);
       await btn(page, 'Open it').click();
       // The form holds a comment, so leaving asks first.
+      await expect(btn(page, 'Discard')).toBeVisible();
+      // Discard can come up where Open it was, and at once there it is a double tap, ignored (ADR 0050, #190). The page's
+      // clock is moved past the burst; no time is waited.
+      await page.clock.runFor(BURST_WAIT_MS);
       await btn(page, 'Discard').click();
       await expect(page).toHaveURL(new RegExp(`#/log/${kind}/${NEW_ID}$`));
     });
