@@ -3015,7 +3015,7 @@ No behaviour change. `decimal()` and `numberHint()` moved to `src/ui/view/number
 | F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 refuses {blank, signs, comma, stray point, spaces, text, exponent and other forms, non-ASCII digits} | passing |
 | F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 very long input has no length limit and is read as Number() reads it | passing |
 | F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 {typed text}: the comma, trailing point or general hint | passing |
-| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 the version is 4, and tables, keys and indexes are those of the snapshot | failing until #156b |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 the version is 4, and tables, keys and indexes are those of the snapshot | passing |
 | N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 control: {each frozen version 3 file} has its frozen hash | passing (control) |
 | N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 every raw record and local-only field is as it was, the dose history flag included | passing |
 | N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 the repository reads it: every entry, the running timers, the confirmed doses, and an export equal to the sample | passing |
@@ -3485,122 +3485,126 @@ Tests marked "control" pass before the change.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 {both lb/in, weight only, height only, both kg/cm, mixed} is valid | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 neither weight nor height is refused as details/required | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a weight or height value that is {…} is refused | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a weight in the unit {…} is refused | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a height in the unit {…} is refused | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a weight or height that is {…} instead of null or a quantity is refused | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a growth entry is a point in time: an end or a running flag is refused | failing until #156b |
-| F-10, D-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 D-10 the zone rule is the one of sleep: an offset zone is accepted, a made-up one is not | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.5 a value {outside each form limit} is a valid record | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.11 {each overflowing value} is refused on write and on import | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.11 {largest usable values} still converts, so it is a valid record | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 extra keys at every level are dropped | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 null stays null | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 __proto__, constructor and prototype keys from a file reach neither the record nor a prototype | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 inherited properties are not data, at either level | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 a missing {…} stays undefined and is refused, not filled with null | failing until #156b |
-| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 rebuildEntry gives exactly the fixed fields of a growth entry, in the usual order | failing until #156b |
-| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 a stopped and a running {…} are valid | failing until #156b |
-| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 a stopped outing needs an end, a running one has none | failing until #156b |
-| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 exactly 24 h is accepted, one millisecond more is refused | failing until #156b |
-| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 the type {…} is refused | failing until #156b |
-| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 an end before the start is refused | failing until #156b |
-| F-14, D-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 D-10 the zone rule is the one of sleep, so an odd phone zone never blocks Stop | failing until #156b |
-| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 rebuild keeps only the type: extra, inherited and __proto__ keys are dropped | failing until #156b |
-| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.1 accepts {female, male, a leap day, cleared} | failing until #156b |
-| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.1 refuses {impossible dates, other shapes, other sex, extra or missing keys} | failing until #156b |
-| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.2 extra keys are dropped | failing until #156b |
-| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.2 __proto__, constructor and inherited properties are dropped | failing until #156b |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 {both lb/in, weight only, height only, both kg/cm, mixed} is valid | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 neither weight nor height is refused as details/required | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a weight or height value that is {…} is refused | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a weight in the unit {…} is refused | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a height in the unit {…} is refused | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a weight or height that is {…} instead of null or a quantity is refused | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 a growth entry is a point in time: an end or a running flag is refused | passing |
+| F-10, D-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.1 D-10 the zone rule is the one of sleep: an offset zone is accepted, a made-up one is not | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.5 a value {outside each form limit} is a valid record | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.11 {each overflowing value} is refused on write and on import | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.11 {largest usable values} still converts, so it is a valid record | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 extra keys at every level are dropped | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 null stays null | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 __proto__, constructor and prototype keys from a file reach neither the record nor a prototype | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 inherited properties are not data, at either level | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 a missing {…} stays undefined and is refused, not filled with null | passing |
+| F-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-10.10 rebuildEntry gives exactly the fixed fields of a growth entry, in the usual order | passing |
+| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 a stopped and a running {…} are valid | passing |
+| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 a stopped outing needs an end, a running one has none | passing |
+| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 exactly 24 h is accepted, one millisecond more is refused | passing |
+| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 the type {…} is refused | passing |
+| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 an end before the start is refused | passing |
+| F-14, D-10 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 D-10 the zone rule is the one of sleep, so an odd phone zone never blocks Stop | passing |
+| F-14 | 3 | `tests/unit/domain/v4-validate.test.ts` | F-14.1 rebuild keeps only the type: extra, inherited and __proto__ keys are dropped | passing |
+| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.1 accepts {female, male, a leap day, cleared} | passing |
+| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.1 refuses {impossible dates, other shapes, other sex, extra or missing keys} | passing |
+| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.2 extra keys are dropped | passing |
+| S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.2 __proto__, constructor and inherited properties are dropped | passing |
 | S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.2 control: null, a string and an array pass through for validation to judge | passing (control) |
 | S-07 | 3 | `tests/unit/domain/v4-baby.test.ts` | S-07.2 control: the other settings come out as before | passing (control) |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 create stores exactly value and unit, and a point in time | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 create does not take inherited properties as data | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 update replaces the details with exactly value and unit | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 create with a missing weight or height is refused and stores nothing | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.1 clearing both values of a stored entry is refused and leaves it as it was | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 import stores exactly value and unit, whatever else the file holds | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 import refuses a file whose growth entry lacks a height key | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 export rebuilds a stored growth entry that holds more | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.11 {…} is refused by create, update and import, and nothing is written | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.11 a number too large for JSON (1e400, read as Infinity) is refused on import | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.11 a stored overflowing record goes to "unreadable" in the backup; the others stay readable | failing until #156b |
-| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.5 it loads, lists, exports and imports unchanged, and takes a comment edit | failing until #156b |
-| F-14 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-14.1 create stores only the type, with both ends and zones | failing until #156b |
-| F-14 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-14.1 create refuses a stopped outing without an end and one over 24 h | failing until #156b |
-| D-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | D-10.30 {…} | failing until #156b |
-| N-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | N-09.30 Undo of Stop makes the outing run again | failing until #156b |
-| N-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | N-09.30 Undo of a type change and of a delete | failing until #156b |
-| N-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | N-09.30 Undo of a new growth entry and of a new past outing deletes it, keeping the record | failing until #156b |
-| F-14 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-14.5 F-14.9 the stopped outing stays stopped and the text names the outing timer | failing until #156b |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 create stores exactly value and unit, and a point in time | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 create does not take inherited properties as data | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 update replaces the details with exactly value and unit | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 create with a missing weight or height is refused and stores nothing | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.1 clearing both values of a stored entry is refused and leaves it as it was | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 import stores exactly value and unit, whatever else the file holds | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 import refuses a file whose growth entry lacks a height key | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.10 export rebuilds a stored growth entry that holds more | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.11 {…} is refused by create, update and import, and nothing is written | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.11 a number too large for JSON (1e400, read as Infinity) is refused on import | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.11 a stored overflowing record goes to "unreadable" in the backup; the others stay readable | passing |
+| F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.5 it loads, lists, exports and imports unchanged, and takes a comment edit | passing |
+| F-14 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-14.1 create stores only the type, with both ends and zones | passing |
+| F-14 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-14.1 create refuses a stopped outing without an end and one over 24 h | passing |
+| D-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | D-10.30 {…} | passing |
+| N-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | N-09.30 Undo of Stop makes the outing run again | passing |
+| N-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | N-09.30 Undo of a type change and of a delete | passing |
+| N-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | N-09.30 Undo of a new growth entry and of a new past outing deletes it, keeping the record | passing |
+| F-14 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-14.5 F-14.9 the stopped outing stays stopped and the text names the outing timer | passing |
 | F-22 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-22 control: a catch-up batch refuses the kind {…} | passing (control) |
 | S-13 | 3 | `tests/unit/repo/v4-entries.test.ts` | S-13 control: growth and outing entries count as no sleep, feed or diaper | passing (control) |
-| D-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | D-09.62 what the repository wrote comes back the same on another phone | failing until #156b |
-| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 it is not seeded: a new phone has no record and reads null | failing until #156b |
-| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 setBaby writes like the other settings, and getBaby reads it back | failing until #156b |
-| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 null clears it and keeps the record (D-05), with rev as it was | failing until #156b |
-| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 P-09 setBaby with {…} writes nothing and its error holds no date or sex | failing until #156b |
-| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 getBaby gives null for a stored value with {…}, and leaves the record | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.61 the old columns are unchanged and in place, then weight and height | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.61 growth rows carry the stored numbers and units, pounds as a decimal | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.61 an outing row uses subtype and duration_min; a running one has no duration; other rows leave the new cells blank | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 growth, outings, tombstones and a running outing go out and come back exactly, then nothing is new | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the import preview counts and names them as Growth and Outings | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the deletion warning names both kinds | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 a problem with a {…} record is named by its kind and carries no value from the file | failing until #156b |
-| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the export panel counts them as entries and the file passes its own check | failing until #156b |
-| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a file with two running outings is refused | failing until #156b |
-| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing in a file is refused while one runs on the phone | failing until #156b |
-| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing comes in beside a running sleep and a running feed | failing until #156b |
-| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 a version {…} backup: every record is stored at version 4 and otherwise as in the file | failing until #156b |
-| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 the backup made before the update holds nothing new for the updated phone | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the JSON round trip keeps it | failing until #156b |
+| D-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | D-09.62 what the repository wrote comes back the same on another phone | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 it is not seeded: a new phone has no record and reads null | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 setBaby writes like the other settings, and getBaby reads it back | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 null clears it and keeps the record (D-05), with rev as it was | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 P-09 setBaby with {…} writes nothing and its error holds no date or sex | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 getBaby gives null for a stored value with {…}, and leaves the record | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.61 the old columns are unchanged and in place, then weight and height | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.61 growth rows carry the stored numbers and units, pounds as a decimal | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.61 an outing row uses subtype and duration_min; a running one has no duration; other rows leave the new cells blank | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 growth, outings, tombstones and a running outing go out and come back exactly, then nothing is new | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the import preview counts and names them as Growth and Outings | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the deletion warning names both kinds | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 a problem with a {…} record is named by its kind and carries no value from the file | passing |
+| D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the export panel counts them as entries and the file passes its own check | passing |
+| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a file with two running outings is refused | passing |
+| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing in a file is refused while one runs on the phone | passing |
+| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing comes in beside a running sleep and a running feed | passing |
+| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 a version {…} backup: every record is stored at version 4 and otherwise as in the file | passing |
+| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 the backup made before the update holds nothing new for the updated phone | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the JSON round trip keeps it | passing |
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 control: the CSV holds neither the birth date nor the sex | passing (control) |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the preview says what will be added, with both values | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the date is written from the text, not through a time zone (phone in {…}) | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 an unreadable value on the phone is replaced, and the preview says so | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 a null record from the file gets no line | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the phone keeps {…}, with no line | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the same value again changes nothing and gets no line | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.2 an extra key in the file is dropped, not stored and not refused | failing until #156b |
-| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.1 P-09 a file with {…} is refused, and no problem repeats the value | failing until #156b |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 from version {…}: every record and unknown field is kept, tombstones and running timers included, each written once | failing until #156b |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 from version 3 the upgrade is reported once, so the updating screen shows, and counts to the end | failing until #156b |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the preview says what will be added, with both values | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the date is written from the text, not through a time zone (phone in {…}) | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 an unreadable value on the phone is replaced, and the preview says so | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 a null record from the file gets no line | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the phone keeps {…}, with no line | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the same value again changes nothing and gets no line | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.2 an extra key in the file is dropped, not stored and not refused | passing |
+| S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.1 P-09 a file with {…} is refused, and no problem repeats the value | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 from version {…}: every record and unknown field is kept, tombstones and running timers included, each written once | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 from version 3 the upgrade is reported once, so the updating screen shows, and counts to the end | passing |
 | N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 control: from version {1,2} the upgrade is reported once, so the updating screen shows, and counts to the end | passing (control) |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 a version 3 database at a patched native version 31 upgrades to 4 too | failing until #156b |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 in a version 3 database a record left at version 1 or 2 ends at 4, unchanged otherwise | failing until #156b |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 the phone's version 3 data afterwards: confirmed doses, running timers, local settings, and an export equal to the old one | failing until #156b |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 after the upgrade the version 3 phone holds a growth entry, a running outing and the baby setting | failing until #156b |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version 3, {…}: still version 3 with every record, then it upgrades | failing until #156b |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version {…}, aborted halfway: still that version, then it upgrades to 4 in one go | failing until #156b |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 a version 3 database at a patched native version 31 upgrades to 4 too | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 in a version 3 database a record left at version 1 or 2 ends at 4, unchanged otherwise | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 the phone's version 3 data afterwards: confirmed doses, running timers, local settings, and an export equal to the old one | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 after the upgrade the version 3 phone holds a growth entry, a running outing and the baby setting | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version 3, {…}: still version 3 with every record, then it upgrades | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version {…}, aborted halfway: still that version, then it upgrades to 4 in one go | passing |
 | N-07 | 3 | `tests/unit/db/version-3-build.test.ts` | N-07.52 control: a version 4 backup is refused as newer, before any record is read | passing (control) |
 | N-07 | 3 | `tests/unit/db/version-3-build.test.ts` | N-07.52 control: a version 4 database is refused as too new and nothing in it changes | passing (control) |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 {…} opens its own route, and formats back | failing until #156b |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 {…} opens its own route, and formats back | passing |
 | F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 control: a variant the new kinds do not have opens Home | passing (control) |
-| F-07 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-07 a {…} entry can be edited on its own route and no other | failing until #156b |
-| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.7 a running outing of type {…} is titled {…}, not a feed | failing until #156b |
-| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.7 after 24 h the card asks for the end time | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 weight and height: its own group and route, and no sleep wording | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 only what was measured is shown | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 tenths of an ounce are shown, and there is never "16 oz" | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 the place and the comment are shown as on other rows | failing until #156b |
-| F-13 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-13.20 a kg and cm entry: as stored in metric, and converted in US units, with the record unchanged | failing until #156b |
-| F-13 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-13.20 an lb and in entry shows kg and cm in metric | failing until #156b |
-| F-10 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-10.11 a weight of {…} is left out, and the height still shows | failing until #156b |
-| F-10 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-10.11 a height of {…} is left out, and the weight still shows | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 a stopped {…} of {…} minutes is its own row, not a nap | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 a running walk says so and how long | failing until #156b |
+| F-07 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-07 a {…} entry can be edited on its own route and no other | passing |
+| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.7 a running outing of type {…} is titled {…}, not a feed | passing |
+| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.7 after 24 h the card asks for the end time | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 weight and height: its own group and route, and no sleep wording | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 only what was measured is shown | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 tenths of an ounce are shown, and there is never "16 oz" | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.50 the place and the comment are shown as on other rows | passing |
+| F-13 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-13.20 a kg and cm entry: as stored in metric, and converted in US units, with the record unchanged | passing |
+| F-13 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-13.20 an lb and in entry shows kg and cm in metric | passing |
+| F-10 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-10.11 a weight of {…} is left out, and the height still shows | passing |
+| F-10 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-10.11 a height of {…} is left out, and the weight still shows | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 a stopped {…} of {…} minutes is its own row, not a nap | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 a running walk says so and how long | passing |
 | F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.51 control: a day with only sleep and diapers has no Outings or Growth chip | passing (control) |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.51 a day with growth or an outing has its chip, and only that one | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.51 a chosen {…} chip stays on a day without that kind | failing until #156b |
-| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.51 each filter shows only its own rows | failing until #156b |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.51 a day with growth or an outing has its chip, and only that one | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.51 a chosen {…} chip stays on a day without that kind | passing |
+| F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11.51 each filter shows only its own rows | passing |
 | F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.6 control: an outing over a nap flags neither as overlapping | passing (control) |
-| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.8 a damaged running outing has its kind word and can be stopped or deleted | failing until #156b |
-| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.8 a damaged outing that a stop cannot mend offers only Delete | failing until #156b |
-| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.8 a damaged growth entry has its kind word and no Stop | failing until #156b |
-| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.10 a missing start and a missing type on an outing | failing until #156b |
+| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.8 a damaged running outing has its kind word and can be stopped or deleted | passing |
+| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.8 a damaged outing that a stop cannot mend offers only Delete | passing |
+| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.8 a damaged growth entry has its kind word and no Stop | passing |
+| F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.10 a missing start and a missing type on an outing | passing |
 | F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.10 control: the sleep texts do not change | passing (control) |
-| N-07 | 3 | `tests/integration/version-4.spec.ts` | N-07.34 from version 3 every raw record carries version 4 after the upgrade, and nothing else changed | failing until #156b |
-| S-07 | 3 | `tests/integration/version-4.spec.ts` | S-07.5 Settings shows the line and Clear only when a value is stored; Clear asks, then stores null; no value is shown or logged | failing until #156b |
-| F-14 | 3 | `tests/integration/version-4.spec.ts` | F-14.7 the card of a running walk says Walk, and so does the toast after Stop | failing until #156b |
+| N-07 | 3 | `tests/integration/version-4.spec.ts` | N-07.34 from version 3 every raw record carries version 4 after the upgrade, and nothing else changed | passing |
+| S-07 | 3 | `tests/integration/version-4.spec.ts` | S-07.5 Settings shows the line and Clear only when a value is stored; Clear asks, then stores null; no value is shown or logged | passing |
+| F-14 | 3 | `tests/integration/version-4.spec.ts` | F-14.7 the card of a running walk says Walk, and so does the toast after Stop | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 none without a record and after clearing, saved for a readable value | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 unreadable for a stored value with {…}, and setBaby(null) removes it | passing |
+| S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 an extra key that the export drops does not make a value unreadable | passing |
+| S-07 | 3 | `tests/integration/version-4.spec.ts` | S-07.5 a birth date and sex that can't be read are named without their values, and Clear removes them | passing |

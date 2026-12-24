@@ -54,6 +54,9 @@ own properties only, at every level:
 
 Validation (`validateEntry`, the same in every mode):
 
+A bad weight or height is reported as `details.weight` or `details.height` with code
+`bad-value`; both `null` is `details` with code `required` (PM, #156b).
+
 | Field | Rule |
 | --- | --- |
 | `details.weight` | `null`, or unit `lb` or `kg` and a finite value above 0 for which **pounds × 160 is finite**, pounds being `value` or `value / 0.45359237` |
@@ -140,10 +143,13 @@ type Baby = { birthDate: string /* 'YYYY-MM-DD' */; sex: 'female' | 'male' };
 | --- | --- |
 | `validateSharedSetting` | Key `baby`: `null`, or a plain object with exactly the two own keys, `birthDate` a real calendar date written `YYYY-MM-DD` (four-digit year; 30 February is refused) and `sex` `female` or `male` |
 | `rebuildSetting` | Today it passes object values through unchanged, except `tempLocation`. A `baby` object is rebuilt to `{ birthDate, sex }` from own properties |
-| Repository | `getBaby(): Promise<Baby \| null>`, `null` for anything invalid. `setBaby(value: Baby \| null)` validates, then writes like other settings (`dirty`, `localSeq`). Clearing stores `null`; the record is never removed (D-05) |
-| Settings screen | Only when a value is stored: "Baby's birth date and sex are saved." and **Clear**, which asks "Clear the baby's birth date and sex?". The values aren't shown. Phase 4 adds the fields |
+| Repository | `getBaby(): Promise<Baby \| null>`, `null` for anything invalid. `setBaby(value: Baby \| null)` validates, then writes like other settings (`dirty`, `localSeq`). Clearing stores `null`; the record is never removed (D-05). `getBabyState(): Promise<'none' \| 'saved' \| 'unreadable'>` says whether something is stored without handing out either value. A stored value is read as export and import read it (extra keys dropped) |
+| Settings screen | Only when a value is stored: "Baby's birth date and sex are saved." and **Clear**, which asks "Clear the baby's birth date and sex?" with the buttons **Clear** and **Cancel**. A stored value that can't be read must still be removable: the line is then "A birth date and sex are stored but can't be read.", with the same Clear (PM, #156b). The values aren't shown. Phase 4 adds the fields |
 | Import | The merge rules don't change: the phone's own value, or its clearing, is kept. When the file adds a value (or replaces an unreadable one), the preview shows both values under "Settings that will change", so a wrong file is noticed: "Baby's birth date and sex will be added: Mar 4, 2026, female" (decision 324). The date is written out from the text, never through a time zone. A `null` record gets no line |
 | Export | In the JSON backup, not in the CSV |
+
+A birth date in the future is not refused, on import or in the repository; the entry
+form of Phase 4 decides that (PM, #156b).
 
 No birth date or sex appears in a toast, console message or problem text. Clearing
 doesn't reach files that were already exported.
@@ -186,6 +192,11 @@ Comment), as on the other forms (decision 114).
 - **Edit.** A box the parent doesn't touch keeps its stored number exactly and isn't
   range-checked. Clearing one of two values is allowed; clearing both is refused.
 - Two taps: Growth, Save. Typing isn't a tap (N-03).
+
+**How a stored value reads** (PM, #156b; Timeline and last readings): pounds as above,
+"12 lb 8 oz", ounces to 0.1 with a trailing ".0" dropped, "12 lb 0 oz" for whole
+pounds, never "16 oz". Kilograms and inches to at most 2 decimals, centimetres to at
+most 1, trailing zeros dropped. Display never changes what is stored.
 
 Shared code: `decimal()` and `numberHint()` move from `log-care.ts` to
 `src/ui/view/number-text.ts`. New pure code: `src/domain/growth.ts` (parse, format,
@@ -681,6 +692,10 @@ F-14.M1 to F-14.M4 were GPS checks and are dropped.
 #112 and #153 are under way. Only their merge has to wait. #156b and #156c should go
 out together, so that the one slow opening brings something the parents can use. The
 later tasks need no new version.
+
+#156b and #156c go out together (PM). The edit screen of a growth entry is #156c and
+the outing screens are #157; until then `#/log/growth` and `#/log/outing` routes show
+the placeholder screen.
 
 ### 10.1 Changes needed in other documents
 

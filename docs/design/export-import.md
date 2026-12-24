@@ -230,6 +230,19 @@ reuse (data-model §7.3.3, "Later").
 | 34 | `created_at_utc` | ISO UTC | all |
 | 35 | `updated_at_utc` | ISO UTC | all |
 
+Version 3 appended the medicine and temperature columns (36–42, ADR 0037). Version 4
+appends four more (outings-and-growth.md §7.3):
+
+| # | Column | Value | Kinds |
+| --- | --- | --- | --- |
+| 43 | `weight_value` | as entered; pounds are decimal | growth |
+| 44 | `weight_unit` | `lb`, `kg` | growth |
+| 45 | `height_value` | as entered | growth |
+| 46 | `height_unit` | `in`, `cm` | growth |
+
+An outing uses `subtype` (`outing`, `walk`) and `duration_min` (empty while running).
+The `baby` setting is in the JSON only.
+
 No `deleted`, `rev` or `schema_version` column (decision 143): the CSV holds
 live entries only, and `rev`/`schemaVersion` are sync and storage internals
 that belong in the JSON.
@@ -634,7 +647,8 @@ type SettingChange =
   | { what: 'homeZone'; to: IanaZone }                   // seed replaced or new
   | { what: 'homeName'; to: string }                     // seeded Home renamed to the file's name
   | { what: 'tempLocation'; to: string | null }          // name of the new temporary default
-  | { what: 'parentNames'; count: number };
+  | { what: 'parentNames'; count: number }
+  | { what: 'baby'; to: Baby };                          // added, or replaces an unreadable one; never for null
 type PlanResult = { ok: true; plan: ImportPlan } | { ok: false; refusal: Refusal };
 ```
 
@@ -990,7 +1004,9 @@ commits or aborts as a whole).
   data before it changes.
 - **Setting changes** are listed explicitly from `settingChanges`: "Home time
   zone → …", "Home is renamed → …", "Temporary default place → …" (or "→ none"),
-  "N parent names are added".
+  "N parent names are added", "Baby's birth date and sex will be added: Mar 4, 2026,
+  female" (outings-and-growth.md §2.3; the date is written from the text). The
+  counts and the deletion warning name the version 4 kinds "Outings" and "Growth".
 
 Reason texts (app text only):
 

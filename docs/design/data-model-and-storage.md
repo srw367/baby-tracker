@@ -75,6 +75,8 @@ server. Field order here is the canonical order for exports.
 
 ```ts
 type EntryKind = 'diaper' | 'feed' | 'sleep' | 'solids';   // Phase 1 (solids: ADR 0024)
+// Later: 'medicine' | 'temperature' (version 3), 'growth' | 'outing' (version 4,
+// outings-and-growth.md §2).
 
 interface LocationRef {                                 // [F-16, F-19]
   placeId: 'home' | Uuid | null;  // saved place id; null = typed, not saved
@@ -177,6 +179,8 @@ sent to the server as data.
 | feed, `bottle` | point with optional end | optional (null = no end recorded) | never (0) (Q2, resolved) | no |
 | sleep | interval | required when `running = 0`; null when running | yes | yes |
 | solids | point (ADR 0024; one time, as bottles, ADR 0023) | always null | never (0) | no |
+| growth | point (ADR 0051) | always null | never (0) | no |
+| outing | interval (ADR 0052) | required when `running = 0`; null when running | yes | yes |
 
 Derived values (computed, never stored):
 
@@ -186,7 +190,7 @@ durationMs(e, now)   = effectiveEnd(e, now) − e.start      // pure UTC subtrac
 isPoint(e)           = e.running === 0 && (e.end === null || e.end === e.start)
 ```
 
-At most one running entry per kind (`sleep`, `feed`) at a time on one phone.
+At most one running entry per kind (`sleep`, `feed`, `outing`) at a time on one phone.
 Starting a second is a `ConflictError`; the UI offers to stop the first.
 
 #### 2.4.1 Breast-feed segments [F-01, F-04, F-05, D-10, ADR 0011]
@@ -264,6 +268,8 @@ interface SharedSetting<K extends string, V> {
 //   'homeZone'           → IanaZone, default 'America/New_York'           [D-11]
 //   'tempLocation'       → LocationRef | null, default null (Home applies) [F-19]
 //   'parentName:<uuid>'  → string, display name for a deviceId           [F-09]
+//   'baby'               → { birthDate, sex } | null, not seeded (version 4,
+//                          outings-and-growth.md §2.3)                    [S-07]
 ```
 
 **`places`** (saved places, synced) [F-16, F-19]:
@@ -1510,6 +1516,10 @@ Rule 7 sets the order. Builds already on the phones can't be changed later, so t
 version read and the check on every open must ship at least one deploy before the
 next schema version. The rest can ship with that version, since the new build is the
 one that runs the upgrade.
+
+**Version 4** (#156b, outings-and-growth.md §2.1): kinds `growth` and `outing` and the
+setting `baby`; stores and indexes are those of version 3. The step `migrations/v004.ts`
+only stamps `schemaVersion: 4`.
 
 #### 7.4.6 Tests
 
