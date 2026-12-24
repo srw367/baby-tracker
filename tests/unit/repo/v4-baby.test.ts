@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { SCHEMA_VERSION } from '../../../src/db/schema';
 import { ValidationError } from '../../../src/repo/errors';
 import { NOW } from '../../fixtures/builders';
+import { fSetting } from '../../fixtures/export-builders';
 import { openHarness } from '../../fixtures/harness';
 import type { Harness } from '../../fixtures/harness';
 import { BABY, fBaby } from '../../fixtures/growth-outing';
@@ -74,5 +75,45 @@ describe('S-07.4 the baby setting in the repository', () => {
     const before = await row(h);
     expect(await repo(h).getBaby()).toBeNull();
     expect(await row(h)).toStrictEqual(before);
+  });
+});
+
+// PM decision on #156b: a stored value that can't be read must still be removable, so Settings has to know that one is
+// there. getBabyState() tells it that much and never hands out the value: getBaby() stays null for an unreadable one.
+describe('S-07.4 whether a birth date and sex are stored, without the values', () => {
+  const state = (h: Harness) => (h.settings as unknown as { getBabyState(): Promise<unknown> }).getBabyState();
+  const putBaby = (h: Harness, value: unknown) =>
+    h.db.sharedSettings.put({ ...fBaby(value), dirty: 0, localSeq: 1 } as never);
+
+  test('S-07.4 none without a record and after clearing, saved for a readable value', async () => {
+    const h = await openHarness({ now: NOW });
+    expect(await state(h)).toBe('none');
+    await repo(h).setBaby({ ...BABY });
+    expect(await state(h)).toBe('saved');
+    await repo(h).setBaby(null);
+    expect(await state(h)).toBe('none');
+  });
+
+  test.each([
+    ['30 February', { birthDate: '2026-02-30', sex: 'female' }],
+    ['another sex', { birthDate: '2026-03-04', sex: 'x' }],
+    ['a string', 'female'],
+    ['an empty object', {}],
+    ['no value at all', undefined],
+  ])('S-07.4 unreadable for a stored value with %s, and setBaby(null) removes it', async (_label, value) => {
+    const h = await openHarness({ now: NOW });
+    // fSetting, not fBaby: fBaby's default would replace an `undefined` value.
+    await h.db.sharedSettings.put({ ...fSetting('baby', value), dirty: 0, localSeq: 1 } as never);
+    expect(await state(h)).toBe('unreadable');
+    await repo(h).setBaby(null);
+    expect(await row(h)).toMatchObject({ value: null, dirty: 1, localSeq: 2 });
+    expect(await state(h)).toBe('none');
+  });
+
+  test('S-07.4 an extra key that the export drops does not make a value unreadable', async () => {
+    const h = await openHarness({ now: NOW });
+    await putBaby(h, { ...BABY, name: 'x' });
+    expect(await state(h)).toBe('saved');
+    expect(await repo(h).getBaby()).toStrictEqual({ birthDate: '2026-03-04', sex: 'female' });
   });
 });

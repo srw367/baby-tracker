@@ -88,3 +88,34 @@ test('F-14.7 the card of a running walk says Walk, and so does the toast after S
   await expect(page.getByRole('status').filter({ hasText: 'Walk stopped' })).toBeVisible();
   await expect.poll(async () => (await getAll<Row>(page, 'entries'))[0]!.running).toBe(0);
 });
+
+// PM decision on #156b: a stored value that can't be read must still be removable, and none of it is shown.
+test("S-07.5 a birth date and sex that can't be read are named without their values, and Clear removes them", async ({ page, baseURL }) => {
+  const said: string[] = [];
+  page.on('console', (m) => said.push(m.text()));
+  page.on('pageerror', (e) => said.push(e.message));
+  const main = page.locator('main');
+  const clear = page.getByRole('button', { name: 'Clear', exact: true });
+  const baby = async () => (await getAll<Row>(page, 'sharedSettings')).find((s) => s.key === 'baby');
+  const unreadable = "A birth date and sex are stored but can't be read.";
+  const values = /2026-02-30|Feb 30|February|female/i;
+
+  await open(page, baseURL, '#/settings');
+  await putRaw(page, 'sharedSettings', {
+    key: 'baby', value: { birthDate: '2026-02-30', sex: 'female' }, schemaVersion: 4,
+    updatedAt: Date.UTC(2027, 0, 1), rev: null, dirty: 1, localSeq: 1,
+  });
+  await open(page, baseURL, '#/settings');
+  await expect(main.getByText(unreadable)).toBeVisible();
+  await expect(main.getByText(SAVED)).toHaveCount(0);
+  await expect(main).not.toContainText(values);
+
+  await clear.click();
+  await expect(page.getByText(QUESTION)).toBeVisible();
+  await expect(main).not.toContainText(values);
+  await clear.last().click();
+  await expect.poll(async () => (await baby())?.value).toBeNull();
+  await expect(main.getByText(unreadable)).toHaveCount(0);
+  await expect(clear).toHaveCount(0);
+  expect(said.filter((line) => values.test(line))).toEqual([]);
+});
