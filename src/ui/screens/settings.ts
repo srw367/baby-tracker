@@ -265,12 +265,13 @@ export const settings: Screen = (root, ctx) => {
     };
     const section = h('section', { 'aria-labelledby': 'baby-h', class: 'data-section' }, h('h2', { id: 'baby-h' }, 'Baby'), h('p', {}, BABY_LINE[baby]));
     if (clearingBaby) {
-      // The line stays above the question, so the confirming Clear is not where the first one was.
+      // The answers sit on the right: the scroll that shows the question can put their row level with the first Clear,
+      // and neither may come up under a finger that is still there (ADR 0050).
       section.append(
         h('p', {}, BABY_QUESTION),
         h(
           'div',
-          { class: 'row-actions' },
+          { class: 'row-actions row-end' },
           button('Clear', () => {
             ask(false);
             void (async () => {

@@ -82,6 +82,7 @@
 .place { padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .place-name { margin-bottom: 8px; overflow-wrap: anywhere; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row-end { justify-content: flex-end; }
 .add-place { display: flex; gap: 8px; }
 .add-place .input { flex: 1; min-width: 0; }
 .field-error { color: var(--danger); margin: 8px 0 0; }
