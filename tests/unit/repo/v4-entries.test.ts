@@ -308,3 +308,14 @@ describe('D-09.62 the stored records of a restored version 4 backup', () => {
     expect(stored).toStrictEqual(stripLocal((await rawDump(source.factory, source.name)).entries));
   });
 });
+
+// As latestCare (history.ts): equal start times are broken by createdAt, then by id.
+test('F-10.7 of two readings at the same time, the one created later is the last, then the larger id', async () => {
+  const h = await openHarness({ now: NOW });
+  const at = (createdAt: number) => ({ start: NOW - HOUR, createdAt, updatedAt: createdAt });
+  await put(h, fGrowth(1, {}, at(NOW - MIN)), 1);
+  await put(h, fGrowth(2, {}, at(NOW - 2 * MIN)), 2); // the larger id, created earlier
+  expect((await h.entries.latestGrowth('weight', NOW))?.id).toBe(eid(1));
+  await put(h, fGrowth(3, {}, at(NOW - MIN)), 3);
+  expect((await h.entries.latestGrowth('weight', NOW))?.id).toBe(eid(3));
+});

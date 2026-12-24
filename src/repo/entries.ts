@@ -712,14 +712,17 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     },
 
     async latestGrowth(measure, at) {
-      const rec = await db.entries
-        .where('[kind+start]')
-        .between(['growth', -Infinity], ['growth', at], true, true)
-        .reverse()
-        .filter((r) => r.deleted === 0 && r.kind === 'growth' && validateEntry(toEntry(r), { now: at, mode: 'import' }).length === 0 &&
-          (r.details as GrowthDetails)[measure] !== null)
-        .first();
-      return rec ? (toEntry(rec) as GrowthEntry) : undefined;
+      const match = (r: EntryRecord) => r.deleted === 0 && r.kind === 'growth' &&
+        validateEntry(toEntry(r), { now: at, mode: 'import' }).length === 0 && (r.details as GrowthDetails)[measure] !== null;
+      const index = () => db.entries.where('[kind+start]');
+      return db.transaction('r', db.entries, async () => {
+        const newest = await index().between(['growth', -Infinity], ['growth', at], true, true).reverse().filter(match).first();
+        if (!newest) return undefined;
+        // A start tie is broken by createdAt then id, as in latestCare.
+        const ties = (await index().equals(['growth', newest.start]).toArray()).filter(match);
+        ties.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+        return toEntry(ties[0]!) as GrowthEntry;
+      });
     },
 
     getCare: (kind, id) => getCare(db, kind, id),
