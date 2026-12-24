@@ -58,17 +58,38 @@ export const BOOT_ERROR_TEXT: Record<BootErrorKind, { title: string; help: strin
   unknown: { title: 'Something went wrong', help: `Try again. If it keeps happening, close the app fully and reopen it. ${KEEP_LINE}` },
 };
 
+/** The texts of the updating screen (design data-model-and-storage.md 7.4.3); it ends with KEEP_LINE. */
+export const UPDATING_TEXT = {
+  title: 'Updating your data',
+  body: 'The app is changing how your entries are stored. This can take a few minutes. Keep the app open and the phone unlocked.',
+  advice: 'This is taking longer than expected. Close the app fully and open it again. The update starts over, and your entries stay as they are.',
+};
+
+/** Calls `onTimeout` once, `ms` after the last start(), unless stopped before. */
+export function createWatchdog(ms: number, onTimeout: () => void): { start(): void; stop(): void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => clearTimeout(timer);
+  return {
+    start() {
+      stop();
+      timer = setTimeout(onTimeout, ms);
+    },
+    stop,
+  };
+}
+
 /** Rejects with BootTimeoutError if `p` has not settled after `ms`; `step` is read then. */
 export function withWatchdog<T>(p: Promise<T>, ms: number, step?: () => OpenStep): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new BootTimeoutError(ms, step?.())), ms);
+    const watchdog = createWatchdog(ms, () => reject(new BootTimeoutError(ms, step?.())));
+    watchdog.start();
     p.then(
       (v) => {
-        clearTimeout(timer);
+        watchdog.stop();
         resolve(v);
       },
       (e: unknown) => {
-        clearTimeout(timer);
+        watchdog.stop();
         reject(e);
       },
     );

@@ -23,7 +23,8 @@ describe('N-04.19 boot kind and texts for another tab', () => {
     expect(classifyBootError(error)).toBe('db-blocked');
   });
 
-  test.each(['open', 'upgrade', 'check', 'seed'])('N-04.19 a timeout at step %s is db-timeout', async (step) => {
+  // 'upgrade' left this list with #112 part 2: the watchdog is stopped there (N-07.17, upgrade-watchdog.test.ts).
+  test.each(['open', 'check', 'seed'])('N-04.19 a timeout at step %s is db-timeout', async (step) => {
     const error = await timedOut(() => step);
     expect(error.step).toBe(step);
     expect(classifyBootError(error)).toBe('db-timeout');
