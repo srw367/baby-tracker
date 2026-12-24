@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { allEntries, btn, entryOf, fixClock, goTo, HOUR, ID_BOTTLE, open, saveBtn, seedBottle, setNow, T, toast, getAll } from './support';
+import { allEntries, btn, entryOf, fixClock, goTo, HOUR, ID_BOTTLE, open, saveBtn, seedBottle, setNow, T, toast, getAll, STORE_DB } from './support';
 
 // #9 units (F-13). WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
 //
@@ -111,6 +111,120 @@ test('F-13.14 the Units radios are off until the stored value is read; then the 
   await expect(radio(page, METRIC)).toBeEnabled();
   await expect(radio(page, METRIC)).toBeChecked();
   await expect(radio(page, US)).not.toBeChecked();
+});
+
+// Keeps a write transaction open on `places`, so that Settings cannot read its places list until the returned release runs.
+async function holdPlaces(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(name);
+        req.onerror = () => reject(new Error('open failed'));
+        req.onsuccess = () => {
+          const store = req.result.transaction('places', 'readwrite').objectStore('places');
+          const w = window as unknown as { releasePlaces?: boolean };
+          const spin = () => {
+            store.count().onsuccess = () => {
+              resolve();
+              if (w.releasePlaces) req.result.close();
+              else spin();
+            };
+          };
+          spin();
+        };
+      }),
+    STORE_DB,
+  );
+  return () => page.evaluate(() => void ((window as unknown as { releasePlaces?: boolean }).releasePlaces = true));
+}
+
+// The page clock is stopped, so the 1 s limit on waiting for the places passes only when a test runs the clock on.
+async function pauseClock(page: Page) {
+  await page.clock.pauseAt(T + HOUR);
+}
+const sections = (page: Page) => page.locator('main > section');
+const shown = (page: Page) => page.locator('main > section:visible');
+const SECTIONS = 5; // Location, Units, Home time zone, This phone's name, Data
+// Moves the stopped clock on 1 ms at each try until `done` holds. A read that ends late leaves a timer behind (liveQuery
+// delivers on one), so one single run of the clock can miss it. At 20 ms a try, a poll's 5 s hold at most 251 tries, so
+// the two calls a test makes at most stay well short of the app's 1 s limit, however slow the machine is.
+async function stepUntil(page: Page, done: () => Promise<boolean>, rethrown?: string) {
+  await expect
+    .poll(
+      async () => {
+        // The app rethrows a reported error from a timer, which the stopped clock hands to runFor.
+        await page.clock.runFor(1).catch((e: Error) => {
+          if (rethrown === undefined || !e.message.includes(rethrown)) throw e;
+        });
+        return done();
+      },
+      { intervals: [20] },
+    )
+    .toBe(true);
+}
+
+test('F-13.15 no section is shown before the Location list has painted, so the Units choice cannot move under a tap (#186)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  const release = await holdPlaces(page);
+  await pauseClock(page);
+  await goTo(page, '#/settings');
+  await expect(sections(page)).toHaveCount(SECTIONS);
+  // The unit and the zone are read; only the places are still out.
+  await stepUntil(page, async () => (await page.locator('.units-group[data-ready="true"]').count()) === 1 && (await page.locator('main .zone-now').textContent()) !== '');
+  await expect(page.locator('main .places > li')).toHaveCount(0);
+  await expect(shown(page)).toHaveCount(0);
+  await release();
+  await stepUntil(page, async () => (await page.locator('main .places > li').count()) > 0);
+  await expect(shown(page)).toHaveCount(SECTIONS); // with the list, not 1 s later by the time limit
+  await page.clock.resume();
+  await radio(page, METRIC).check();
+  await expect(radio(page, METRIC)).toBeChecked();
+});
+
+// Dexie's liveQuery reports no AbortError to its error callback, so each way of failing is tried.
+for (const [id, how, mode] of [
+  ['F-13.16', 'fails', 'UnknownError'],
+  ['F-13.17', 'throws AbortError', 'AbortError'],
+  ['F-13.18', 'has its transaction aborted', 'abort'],
+] as const) {
+  test(`${id} when the places read ${how}, every section is shown at once (#186)`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await pauseClock(page);
+    await page.evaluate((mode) => {
+      const getAll = IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll = function (...args) {
+        if (this.name !== 'places') return getAll.apply(this, args);
+        if (mode !== 'abort') throw new DOMException('test', mode);
+        const request = getAll.apply(this, args);
+        this.transaction.abort();
+        return request;
+      };
+    }, mode);
+    await goTo(page, '#/settings');
+    await expect(sections(page)).toHaveCount(SECTIONS);
+    // Short of the time limit: the clock is stopped, so it is not the limit that shows them.
+    await stepUntil(page, async () => (await shown(page).count()) === SECTIONS, mode === 'UnknownError' ? mode : undefined);
+    await page.clock.resume(); // the stored unit can arrive at any time, on a timer
+    await expect(radio(page, METRIC)).toBeEnabled();
+    await expect(btn(page, 'Export backup (JSON)')).toBeVisible();
+    await expect(page.locator('main .places > li')).toHaveCount(0);
+  });
+}
+
+test('F-13.19 when the places read never ends, every section is shown after 1 second (#186)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await holdPlaces(page);
+  await pauseClock(page);
+  await goTo(page, '#/settings');
+  await expect(sections(page)).toHaveCount(SECTIONS);
+  await page.clock.runFor(999);
+  await expect(shown(page)).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(shown(page)).toHaveCount(SECTIONS);
+  await expect(page.locator('main .places > li')).toHaveCount(0);
 });
 
 test('N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo', async ({ page, context, baseURL }) => {
