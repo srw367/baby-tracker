@@ -7,7 +7,7 @@
 ## Context
 
 Each `e2e` job runs `playwright install --with-deps`, which downloads system packages from a mirror. It normally takes
-about 35 seconds, but has taken 9 and 15 minutes.
+about 35 seconds, but has taken 9 to 20 minutes.
 
 ## Options
 
@@ -17,7 +17,8 @@ about 35 seconds, but has taken 9 and 15 minutes.
 
 ## Decision
 
-Option 3, with a limit of 30 minutes (a slow day has reached 23).
+Option 3, with a limit of 30 minutes. A slow day has reached 23; the slowest install seen plus the slowest tests would
+be about 28. A job that is stopped blocks the publish until it is run again.
 
 Option 1 was tried in PR #183 (runs 51479126406 and 51479132854): all four jobs were green in both, with the same test
 counts as `main` (419, 543, 270, 379). "Initialize containers" took 21 to 33 s, against 32 to 35 s for the install step
@@ -29,5 +30,5 @@ Docker socket in the job and a font mount from the runner. How the image pull be
 - A slow mirror still holds up the `e2e` jobs.
 - Look again if slow mirror days keep coming back.
 - Next time, watch the fonts: the image has no DejaVu, so `system-ui` and `sans-serif` resolve to WenQuanYi Zen Hei, a
-  Chinese font, and the tests depend on text layout. The trial mounted the runner's
+  Chinese font (seen when the image was run locally), and the tests depend on text layout. The trial mounted the runner's
   `/usr/share/fonts/truetype/dejavu` read-only and checked the default with `fc-match`.

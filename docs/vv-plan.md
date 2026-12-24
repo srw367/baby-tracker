@@ -139,6 +139,7 @@ Never write names, places or real entries here: this repo is public.
 | N-04 | 2026-12-22 | iPhone | Partial | The installed app opens and works in airplane mode (#77); the opens were not timed |
 | N-02 | 2026-12-22 | iPhone | Partial | Dark and light mode are both fine (#77); not checked on the Android phone |
 | D-09 | 2026-12-23 | Android phone | Fail | The JSON export is refused with NotAllowedError; the CSV export works (#85) |
+| D-09 | 2026-12-23 | iPhone and Android phone | Pass | On both, a fresh JSON export imported straight back was already on the phone, and a .json and a .txt test file could be picked; a backup from the Android phone also imported on the iPhone (#85) |
 
 ## Key verification cases
 

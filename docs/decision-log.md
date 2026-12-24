@@ -346,3 +346,10 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 338 | 2026-12-23 | Leaving Settings by the nav bar or Back is not part of #153. | PM | #177 |
 | 339 | 2026-12-23 | The Sev 3 findings of the #153 reviews were fixed before the merge, because the build can't be corrected once it is the old tab. | PM | #153 |
 | 340 | 2026-12-24 | #153 merged as app version 0.2.0 (PR #181) after both reviews and their re-checks passed. It must be live one deploy before storage version 4. | PM | #153, #156 |
+| 341 | 2026-12-24 | The CI browser tests stay on the plain runner. Playwright's container image was tried and brought no clear gain; a stuck job now stops after 30 minutes. | PM | #180, ADR 0057 |
+| 342 | 2026-12-24 | The PO checked the backup on both phones by hand: all passed. #85 closed. | PO | #85, D-09 |
+| 343 | 2026-12-24 | #112 part 2 merged (PR #185) after both reviews and a combined re-check passed. A phone test of the upgrade (N-07.25, N-07.26) is still needed before storage version 4. | PM | #112, N-07 |
+| 344 | 2026-12-24 | The screen stays on until the upgrade has been stored, not until the database is open. The design line was changed to match. | PM | #112, N-07 |
+| 345 | 2026-12-24 | Only the title, message and advice of the updating screen are announced to screen readers, not the count. | PM | #112 |
+| 346 | 2026-12-24 | A failure just after an upgrade was stored may still say the data could not be updated. Accepted: it is rare, nothing is lost and Try again opens the app. | PM | #112 |
+| 347 | 2026-12-24 | #156b is built on a branch while #112 goes live. It is not merged before the conditions in outings-and-growth.md 2.1 are met, including the parents' own test. | PM | #156 |
