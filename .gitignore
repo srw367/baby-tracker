@@ -235,3 +235,6 @@ playwright-report/
 baby-tracker-*.json
 baby-tracker-*.txt
 *baby-tracker-[0-9]*
+
+# Built TEST apps for the parents' trial (scripts/trial)
+.trial/

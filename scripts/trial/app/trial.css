@@ -1,0 +1,47 @@
+.bt-trial-mark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 4px) 12px 4px;
+  background: #b34700;
+  color: #fff;
+  font-weight: 700;
+}
+
+.bt-trial-mark button,
+.bt-trial-panel button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.bt-trial-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);
+  background: #fff;
+  color: #111;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.bt-trial-panel button {
+  flex: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .bt-trial-panel {
+    background: #000;
+    color: #ccc;
+  }
+}
