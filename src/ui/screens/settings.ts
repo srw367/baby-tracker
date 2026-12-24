@@ -13,6 +13,9 @@ import { clearTempDefault } from '../temp-default';
 import { lastExportedText } from '../view/export-vm';
 import { issueText, TEMP_DEFAULT_TEXT } from '../view/issue-text';
 
+/** The longest the sections stay hidden while the places are read. */
+const SHOW_LIMIT_MS = 1000;
+
 interface Data {
   places: PlaceRecord[];
   temp: LocationRef | null;
@@ -357,14 +360,22 @@ export const settings: Screen = (root, ctx) => {
   }
 
   // The places list paints above most controls, and only after a read. No section is shown until then, or a control would
-  // move under the finger and lose the tap (#186, F-13).
+  // move under the finger and lose the tap (#186, F-13). A read that fails or takes too long shows them all the same.
   const sections = root.querySelectorAll<HTMLElement>(':scope > section');
   const showSections = () => sections.forEach((s) => (s.hidden = false));
   sections.forEach((s) => (s.hidden = true));
+  const showLimit = setTimeout(showSections, SHOW_LIMIT_MS);
 
   let first = true;
   const stopWatch = ctx.live.watch(
-    async (): Promise<Data> => ({ places: await ctx.settings.listPlaces(), temp: await ctx.settings.getTempLocation() }),
+    async (): Promise<Data> => {
+      try {
+        return { places: await ctx.settings.listPlaces(), temp: await ctx.settings.getTempLocation() };
+      } catch (e) {
+        showSections(); // here, not in the error callback: liveQuery never calls that for AbortError or DatabaseClosedError
+        throw e;
+      }
+    },
     (v) => {
       data = v;
       rowError = null;
@@ -379,12 +390,12 @@ export const settings: Screen = (root, ctx) => {
       }
     },
     (e) => {
-      showSections(); // the units and the backup buttons must stay usable
       throw e;
     },
   );
 
   return () => {
+    clearTimeout(showLimit);
     stopWatch();
     stopLast();
     stopUnits();

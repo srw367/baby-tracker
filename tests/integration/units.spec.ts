@@ -138,34 +138,79 @@ async function holdPlaces(page: Page): Promise<() => Promise<void>> {
   return () => page.evaluate(() => void ((window as unknown as { releasePlaces?: boolean }).releasePlaces = true));
 }
 
-test('F-13.15 the Units choice is not shown before the Location list above it, so it cannot move under a tap (#186)', async ({ page, baseURL }) => {
+// The page clock is stopped, so the 1 s limit on waiting for the places passes only when a test runs the clock on.
+async function pauseClock(page: Page) {
+  await page.clock.pauseAt(T + HOUR);
+}
+const sections = (page: Page) => page.locator('main > section');
+const shown = (page: Page) => page.locator('main > section:visible');
+const SECTIONS = 5; // Location, Units, Home time zone, This phone's name, Data
+
+test('F-13.15 no section is shown before the Location list has painted, so the Units choice cannot move under a tap (#186)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
   await open(page, baseURL);
   const release = await holdPlaces(page);
+  await pauseClock(page);
   await goTo(page, '#/settings');
+  await expect(sections(page)).toHaveCount(SECTIONS);
+  await page.clock.runFor(500);
   // The unit and the zone are read; only the places are still out.
   await expect(page.locator('.units-group')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('main .zone-now')).not.toBeEmpty();
   await expect(page.locator('main .places > li')).toHaveCount(0);
-  await expect(page.locator('input[name="units"][value="metric"]')).toBeHidden();
-  await expect(page.locator('main select[aria-label="Home time zone"]')).toBeHidden();
+  await expect(shown(page)).toHaveCount(0);
+  await page.clock.resume();
   await release();
   await expect(page.locator('main .places > li')).not.toHaveCount(0);
+  await expect(shown(page)).toHaveCount(SECTIONS);
   await radio(page, METRIC).check();
   await expect(radio(page, METRIC)).toBeChecked();
 });
 
-test('F-13.16 when the places cannot be read, the Units choice and the backup buttons are still shown (#186)', async ({ page, baseURL }) => {
-  await open(page, baseURL);
-  await page.evaluate(() => {
-    const getAll = IDBObjectStore.prototype.getAll;
-    IDBObjectStore.prototype.getAll = function (...args) {
-      if (this.name === 'places') throw new DOMException('test', 'UnknownError');
-      return getAll.apply(this, args);
-    };
+// Dexie's liveQuery reports no AbortError to its error callback, so each way of failing is tried.
+for (const [id, how, mode] of [
+  ['F-13.16', 'fails', 'UnknownError'],
+  ['F-13.17', 'throws AbortError', 'AbortError'],
+  ['F-13.18', 'has its transaction aborted', 'abort'],
+] as const) {
+  test(`${id} when the places read ${how}, every section is shown at once (#186)`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await pauseClock(page);
+    await page.evaluate((mode) => {
+      const getAll = IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll = function (...args) {
+        if (this.name !== 'places') return getAll.apply(this, args);
+        if (mode !== 'abort') throw new DOMException('test', mode);
+        const request = getAll.apply(this, args);
+        this.transaction.abort();
+        return request;
+      };
+    }, mode);
+    await goTo(page, '#/settings');
+    await expect(sections(page)).toHaveCount(SECTIONS);
+    // Short of the time limit. The app rethrows a reported error from a timer, which the stopped clock hands to runFor.
+    await page.clock.runFor(500).catch((e: Error) => {
+      if (mode !== 'UnknownError' || !e.message.includes(mode)) throw e;
+    });
+    await expect(shown(page)).toHaveCount(SECTIONS);
+    await expect(radio(page, METRIC)).toBeEnabled();
+    await expect(btn(page, 'Export backup (JSON)')).toBeVisible();
+    await expect(page.locator('main .places > li')).toHaveCount(0);
   });
+}
+
+test('F-13.19 when the places read never ends, every section is shown after 1 second (#186)', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await holdPlaces(page);
+  await pauseClock(page);
   await goTo(page, '#/settings');
-  await expect(radio(page, METRIC)).toBeVisible();
-  await expect(btn(page, 'Export backup (JSON)')).toBeVisible();
+  await expect(sections(page)).toHaveCount(SECTIONS);
+  await page.clock.runFor(999);
+  await expect(shown(page)).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(shown(page)).toHaveCount(SECTIONS);
   await expect(page.locator('main .places > li')).toHaveCount(0);
 });
 

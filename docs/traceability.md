@@ -2282,8 +2282,11 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-09 | 1 | `tests/integration/timeline.spec.ts` | F-09.9 Settings: set "This phone's name" and this phone rows show it; saving it empty goes back to "This phone" | passing |
 | D-11 | 1 | `tests/integration/timeline.spec.ts` | D-11.14 an entry logged at 11:30 PM CST is on the next Eastern day, with its local time | passing |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.14 the Units radios are off until the stored value is read; then the group is ready, enabled, and shows the stored Metric | passing (#56) |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.15 the Units choice is not shown before the Location list above it, so it cannot move under a tap (#186) | passing (#186) |
-| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.16 when the places cannot be read, the Units choice and the backup buttons are still shown (#186) | passing (#186) |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.15 no section is shown before the Location list has painted, so the Units choice cannot move under a tap (#186) | passing (#186) |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.16 when the places read fails, every section is shown at once (#186) | passing (#186) |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.17 when the places read throws AbortError, every section is shown at once (#186) | passing (#186) |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.18 when the places read has its transaction aborted, every section is shown at once (#186) | passing (#186) |
+| F-13 | 1 | `tests/integration/units.spec.ts` | F-13.19 when the places read never ends, every section is shown after 1 second (#186) | passing (#186) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.41 a diaper, a bottle, a breast feed, a sleep and a solids entry: export JSON, import that file on a fresh phone, the counts and kinds match | passing (#56) |
 | N-09 | 1 | `tests/integration/running-writes.spec.ts` | N-09.26 running feed screen: Switch shows "Switched to Right" with an Undo; Undo puts the feed back on Left | passing (#58) |
 | N-09 | 1 | `tests/integration/units.spec.ts` | N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo | passing (#58) |
