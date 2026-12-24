@@ -3630,7 +3630,7 @@ rows are #157; "Outside today" is #158.
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.2 every tenth of an ounce from 2 lb 0 oz to 60 lb 0 oz is shown as typed | passing |
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.2 control: 12.999 lb is shown as 13 lb 0 oz, never 16 oz | passing |
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 {…} is refused with its text | passing |
-| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 negative ounces are refused | passing |
+| F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 negative ounces are refused with the text for ounces of 16 or more | passing |
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 12.53 lb without ounces is accepted as typed | passing |
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.3 a weight only, a height only and both are saved, the other one null | passing |
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.4 {…} is accepted, limits included | passing |
@@ -3654,6 +3654,7 @@ rows are #157; "Outside today" is #158.
 | F-10, D-11 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-11 a reading just before home midnight is dated by the home day | passing |
 | F-10, D-10, D-11 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-10 D-11 a reading logged in another zone also shows its local time | passing |
 | F-10, D-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-10 across the spring clock change the age is elapsed time and the clock is each day its own | passing |
+| F-10, D-11 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10.7 D-11 with the phone in another zone than home, the home clock names its zone | passing |
 | F-10 | 3 | `tests/unit/ui/growth-vm.test.ts` | F-10 refusals and last lines say nothing about what a value means | passing |
 | F-10 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-10.7 of two readings at the same time, the one created later is the last, then the larger id | passing |
 | F-10, N-03 | 3 | `tests/integration/growth.spec.ts` | F-10.6 N-03.10 Growth, type, Save: two taps store one entry with now, Home and the phone zone | passing |
@@ -3667,10 +3668,15 @@ rows are #157; "Outside today" is #158.
 | F-08, F-16 | 3 | `tests/integration/growth.spec.ts` | F-08 F-16 a comment and a new place are saved with the entry | passing |
 | F-16 | 3 | `tests/integration/growth.spec.ts` | F-16 a new place typed without Use stops Save and is said by the button | passing |
 | F-19 | 3 | `tests/integration/growth.spec.ts` | F-19 the temporary default place is the place of a new entry | passing |
+| F-19 | 3 | `tests/integration/growth.spec.ts` | F-19 "Use for all new entries until I clear it" saves the entry there and makes it the default | passing |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 the form was left and the write then fails: a message says the entry was not saved | passing |
 | F-10, D-10 | 3 | `tests/integration/growth.spec.ts` | F-10.6 D-10 the entry keeps the zone of the phone that logged it | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 weight and height come from different entries; a deleted or future one is skipped; the boxes stay empty | passing |
 | F-13, F-10 | 3 | `tests/integration/growth.spec.ts` | F-13.20 F-10.7 the lines and the Timeline row follow the setting; the stored values do not change | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 an edit shows no last readings | passing |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 the lines are read again while the form is open: a reading saved meanwhile shows, and the boxes keep what was typed | passing |
+| F-10, D-11 | 3 | `tests/integration/growth.spec.ts` | F-10.7 D-11 the last reading is dated and timed in the home zone, which the line names | passing |
+| N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.81 F-10 (a) a weight and height form kept by a comment: within 2 s of the notice its last-reading lines are gone | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 the form says nothing about what a weight or height means | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.3 F-10.4 every refusal is shown directly above Save and nothing is stored ({…}x{…}) | passing |
 | F-10, F-07 | 3 | `tests/integration/growth.spec.ts` | F-10 F-07 Back asks after typing in the {…} box; Keep editing keeps it; Discard stores nothing | passing |
@@ -3686,6 +3692,7 @@ rows are #157; "Outside today" is #158.
 | F-06, F-07, D-10 | 3 | `tests/integration/growth.spec.ts` | F-06 F-07 D-10 a changed time is stored, and the entry keeps its own zone | passing |
 | F-07, F-16, F-08 | 3 | `tests/integration/growth.spec.ts` | F-07 F-16 F-08 the place and comment of an entry can be changed | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.9 an edit from a stale screen saves nothing and says so by Save | passing |
+| F-10, F-07 | 3 | `tests/integration/growth.spec.ts` | F-10.9 Delete on a stale screen deletes nothing and says so | passing |
 | F-10, F-07 | 3 | `tests/integration/growth.spec.ts` | F-10 F-07 a quick double tap on Save changes the entry once | passing |
 | F-07, N-09 | 3 | `tests/integration/growth.spec.ts` | F-07 N-09 Delete keeps the record as deleted, and Undo brings it back | passing |
 | F-07 | 3 | `tests/integration/growth.spec.ts` | F-07 opening the edit screen of {…} says so and changes nothing | passing |

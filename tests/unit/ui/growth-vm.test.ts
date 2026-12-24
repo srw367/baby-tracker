@@ -100,8 +100,8 @@ describe('F-10.3 what the boxes refuse', () => {
     expect(errorOf(b)).toBe(text);
   });
 
-  test('F-10.3 negative ounces are refused', () => {
-    expect(errorOf(boxes('12', '-1'))).toMatch(/\S/);
+  test('F-10.3 negative ounces are refused with the text for ounces of 16 or more', () => {
+    expect(errorOf(boxes('12', '-1'))).toBe(OUNCES);
   });
 
   test('F-10.3 12.53 lb without ounces is accepted as typed', () => {
@@ -273,6 +273,10 @@ describe('F-13.20 the last reading lines', () => {
   test('F-10.7 D-10 D-11 a reading logged in another zone also shows its local time', () => {
     const e = reading(dec3.start, dec3.details, CHI);
     expect(lastGrowthText('weight', e, 'us', NY, NOW)).toBe('Last weight \u00b7 Dec 3, 10:00 AM (9:00 AM CST) \u00b7 20 days ago \u00b7 12 lb 8 oz');
+  });
+
+  test('F-10.7 D-11 with the phone in another zone than home, the home clock names its zone', () => {
+    expect(lastGrowthText('weight', dec3, 'us', NY, NOW, CHI)).toBe('Last weight \u00b7 Dec 3, 10:00 AM ET \u00b7 20 days ago \u00b7 12 lb 8 oz');
   });
 
   test('F-10.7 D-10 across the spring clock change the age is elapsed time and the clock is each day its own', () => {

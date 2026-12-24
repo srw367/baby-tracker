@@ -92,7 +92,7 @@ interface EntryCommon {
   updatedAt: UtcMs;         // phone clock at last local write; display only, never
                             // used to order or resolve conflicts [D-03, D-04]
   rev: number | null;       // server revision; null until synced; Phase 1 never
-                            // changes it [D-04]
+                            // changes it [D-04; one exception at D-04.1]
   deleted: Flag;            // 1 = tombstone; records are never hard-deleted [D-05]
   start: UtcMs;             // event time (point) or start (interval) [D-10, F-06]
   startZone: IanaZone;      // zone of the phone when start was recorded [D-10]
@@ -2136,7 +2136,9 @@ Unit unless marked (I) for integration. Test names should start with the ID.
 - D-05.4 (Inspection) No code under `src/` calls Dexie `delete`, `bulkDelete` or `clear` on a data table.
 
 **D-04 readiness (Phase 1 part)**
-- D-04.1 No Phase 1 write changes `rev`.
+- D-04.1 No Phase 1 write changes `rev`. One exception, from version 4: `setBaby` replaces a stored `rev` that is no
+  server revision (not a positive safe integer) with `null`, so that a damaged `baby` record can be cleared
+  (outings-and-growth.md 2.3).
 - D-04.2 (Inspection) No ordering or conflict logic uses `updatedAt`/`createdAt`.
 
 **D-06 / ADR 0009 pending**

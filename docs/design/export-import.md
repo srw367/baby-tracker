@@ -648,7 +648,9 @@ type SettingChange =
   | { what: 'homeName'; to: string }                     // seeded Home renamed to the file's name
   | { what: 'tempLocation'; to: string | null }          // name of the new temporary default
   | { what: 'parentNames'; count: number }
-  | { what: 'baby'; to: Baby };                          // added, or replaces an unreadable one; never for null
+  // added, or replaces an unreadable one; null when the file has none and an unreadable one is removed
+  // (outings-and-growth.md 2.3)
+  | { what: 'baby'; to: Baby | null };
 type PlanResult = { ok: true; plan: ImportPlan } | { ok: false; refusal: Refusal };
 ```
 
