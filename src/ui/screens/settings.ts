@@ -356,6 +356,12 @@ export const settings: Screen = (root, ctx) => {
     for (const p of places) list.append(rowFor(p, temp));
   }
 
+  // The places list paints above most controls, and only after a read. No section is shown until then, or a control would
+  // move under the finger and lose the tap (#186, F-13).
+  const sections = root.querySelectorAll<HTMLElement>(':scope > section');
+  const showSections = () => sections.forEach((s) => (s.hidden = false));
+  sections.forEach((s) => (s.hidden = true));
+
   let first = true;
   const stopWatch = ctx.live.watch(
     async (): Promise<Data> => ({ places: await ctx.settings.listPlaces(), temp: await ctx.settings.getTempLocation() }),
@@ -366,12 +372,14 @@ export const settings: Screen = (root, ctx) => {
       if (renaming && !v.places.some((p) => p.id === renaming!.id)) renaming = null;
       if (confirming && !v.places.some((p) => p.id === confirming)) confirming = null;
       paint();
+      showSections();
       if (first) {
         first = false;
         root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
       }
     },
     (e) => {
+      showSections(); // the units and the backup buttons must stay usable
       throw e;
     },
   );

@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { allEntries, btn, entryOf, fixClock, goTo, HOUR, ID_BOTTLE, open, saveBtn, seedBottle, setNow, T, toast, getAll } from './support';
+import { allEntries, btn, entryOf, fixClock, goTo, HOUR, ID_BOTTLE, open, saveBtn, seedBottle, setNow, T, toast, getAll, STORE_DB } from './support';
 
 // #9 units (F-13). WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
 //
@@ -111,6 +111,62 @@ test('F-13.14 the Units radios are off until the stored value is read; then the 
   await expect(radio(page, METRIC)).toBeEnabled();
   await expect(radio(page, METRIC)).toBeChecked();
   await expect(radio(page, US)).not.toBeChecked();
+});
+
+// Keeps a write transaction open on `places`, so that Settings cannot read its places list until the returned release runs.
+async function holdPlaces(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(name);
+        req.onerror = () => reject(new Error('open failed'));
+        req.onsuccess = () => {
+          const store = req.result.transaction('places', 'readwrite').objectStore('places');
+          const w = window as unknown as { releasePlaces?: boolean };
+          const spin = () => {
+            store.count().onsuccess = () => {
+              resolve();
+              if (w.releasePlaces) req.result.close();
+              else spin();
+            };
+          };
+          spin();
+        };
+      }),
+    STORE_DB,
+  );
+  return () => page.evaluate(() => void ((window as unknown as { releasePlaces?: boolean }).releasePlaces = true));
+}
+
+test('F-13.15 the Units choice is not shown before the Location list above it, so it cannot move under a tap (#186)', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const release = await holdPlaces(page);
+  await goTo(page, '#/settings');
+  // The unit and the zone are read; only the places are still out.
+  await expect(page.locator('.units-group')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('main .zone-now')).not.toBeEmpty();
+  await expect(page.locator('main .places > li')).toHaveCount(0);
+  await expect(page.locator('input[name="units"][value="metric"]')).toBeHidden();
+  await expect(page.locator('main select[aria-label="Home time zone"]')).toBeHidden();
+  await release();
+  await expect(page.locator('main .places > li')).not.toHaveCount(0);
+  await radio(page, METRIC).check();
+  await expect(radio(page, METRIC)).toBeChecked();
+});
+
+test('F-13.16 when the places cannot be read, the Units choice and the backup buttons are still shown (#186)', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  await page.evaluate(() => {
+    const getAll = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function (...args) {
+      if (this.name === 'places') throw new DOMException('test', 'UnknownError');
+      return getAll.apply(this, args);
+    };
+  });
+  await goTo(page, '#/settings');
+  await expect(radio(page, METRIC)).toBeVisible();
+  await expect(btn(page, 'Export backup (JSON)')).toBeVisible();
+  await expect(page.locator('main .places > li')).toHaveCount(0);
 });
 
 test('N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo', async ({ page, context, baseURL }) => {
