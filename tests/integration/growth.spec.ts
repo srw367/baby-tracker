@@ -9,7 +9,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { eid, fDiaper, stored, type Rec } from '../fixtures/export-builders';
 import { fGrowth } from '../fixtures/growth-outing';
 import { expectBy, line } from './by-button';
-import { installAndSimulateUpdate } from './second-tab-support';
+import { abortNextWrites, hold, installAndSimulateUpdate, pauseClock } from './second-tab-support';
 import {
   HOUR, MIN, T, btn, commentBox, entryOf, fixClock, getAll, goTo, group, main, ofKind, open, openComment, patchRaw,
   putRaw, setNow, setTime, toast, undoBtn, type Stored,
@@ -56,6 +56,33 @@ async function fillUs(page: Page, lb: string, oz: string, inches: string) {
   await box(page, 'lb').fill(lb);
   await box(page, 'oz').fill(oz);
   await box(page, 'in').fill(inches);
+}
+/**
+ * Counts the write transactions on entries, from before the app starts: Dexie keeps the method it finds when it opens.
+ * Call it before the page is loaded.
+ */
+const countWrites = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const w = window as unknown as { __writes: number };
+    w.__writes = 0;
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<IDBDatabase['transaction']>) {
+      if (args[1] === 'readwrite' && [args[0]].flat().includes('entries')) w.__writes += 1;
+      return transaction.apply(this, args);
+    };
+  });
+/**
+ * Two taps on Save while the first write can't finish (the store is held), so the second always meets the form, however
+ * fast or slow the machine is. Returns how many writes of entries the app asked for.
+ */
+async function doubleTapSave(page: Page): Promise<() => Promise<number>> {
+  const held = await hold(page, ['entries'], 'readwrite');
+  await page.evaluate(() => void ((window as unknown as { __writes: number }).__writes = 0)); // the hold's own, and the seed's
+  const b = (await save(page).boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await held.release();
+  return () => page.evaluate(() => (window as unknown as { __writes: number }).__writes);
 }
 /** Saves, and returns the stored entry once the app is back. */
 async function saved(page: Page, count = 1): Promise<Stored> {
@@ -197,6 +224,36 @@ test.describe('F-10.6 a new entry', () => {
 
 test.describe('F-10.6 the phone in another zone', () => {
   test.use({ timezoneId: 'America/Chicago' });
+  test('F-19 "Use for all new entries until I clear it" saves the entry there and makes it the default', async ({ page, context, baseURL }) => {
+    await newForm(page, context, baseURL);
+    await box(page, 'lb').fill('12');
+    await btn(page, '+ New').click();
+    await main(page).getByRole('textbox', { name: 'New place' }).fill('Test clinic');
+    await btn(page, 'Use').click();
+    await main(page).getByRole('checkbox', { name: /until I clear it/i }).check();
+    const e = await saved(page);
+    expect(e.location.name).toBe('Test clinic');
+    await expect
+      .poll(async () => (await getAll<{ key: string; value: unknown }>(page, 'sharedSettings')).find((s) => s.key === 'tempLocation')?.value)
+      .toEqual(e.location);
+  });
+
+  test('F-10 the form was left and the write then fails: a message says the entry was not saved', async ({ page, context, baseURL }) => {
+    await newForm(page, context, baseURL);
+    await box(page, 'lb').fill('12');
+    const held = await hold(page, ['entries'], 'readwrite');
+    await abortNextWrites(page, 'entries');
+    await pauseClock(page); // so that the 5 s notice of a slow write can't come first
+    await save(page).click();
+    await expect(save(page)).toBeDisabled();
+    await btn(page, '‹ Back').click();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(page).toHaveURL(/#\/$/);
+    await held.release();
+    await expect(toast(page)).toContainText('Weight and height entry was not saved.');
+    expect(await rows(page)).toEqual([]);
+  });
+
   test('F-10.6 D-10 the entry keeps the zone of the phone that logged it', async ({ page, context, baseURL }) => {
     await newForm(page, context, baseURL);
     await box(page, 'lb').fill('12');
@@ -250,6 +307,28 @@ test.describe('F-10.7 the last readings', () => {
     await goTo(page, '#/timeline/2027-01-05');
     await expect(main(page).getByRole('button', { name: /Growth \u00b7 5\.67 kg/ })).toBeVisible();
     expect(await getAll(page, 'entries')).toEqual(before);
+  });
+
+  test('F-10.7 the lines are read again while the form is open: a reading saved meanwhile shows, and the boxes keep what was typed', async ({ page, context, baseURL }) => {
+    await newForm(page, context, baseURL);
+    await box(page, 'lb').fill('13');
+    await expect(lastLines(page)).toHaveCount(0);
+    await putRaw(page, 'entries', growth({ weight: { value: 12.5, unit: 'lb' }, height: { value: 23.5, unit: 'in' } }, at(weightAt), 1));
+    await expect(lastLines(page)).toHaveText([WEIGHT, 'Last height \u00b7 Jan 5, 10:00 AM \u00b7 10 days ago \u00b7 23.5 in']);
+    await expect(box(page, 'lb')).toHaveValue('13');
+  });
+
+  test.describe('on a phone in another zone than home', () => {
+    test.use({ timezoneId: 'America/Chicago' });
+    test('F-10.7 D-11 the last reading is dated and timed in the home zone, which the line names', async ({ page, context, baseURL }) => {
+      await start(page, context, baseURL);
+      await seed(page);
+      await btn(page, 'Growth').click();
+      await expect(lastLines(page)).toHaveText([
+        'Last weight \u00b7 Jan 5, 10:00 AM ET \u00b7 10 days ago \u00b7 12 lb 8 oz',
+        'Last height \u00b7 Jan 10, 8:30 AM ET \u00b7 5 days ago \u00b7 23.5 in',
+      ]);
+    });
   });
 
   test('F-10.7 an edit shows no last readings', async ({ page, context, baseURL }) => {
@@ -381,14 +460,13 @@ test.describe('F-10 typed input is not lost', () => {
   });
 
   test('F-10 N-03 a quick double tap on Save stores one entry', async ({ page, context, baseURL }) => {
+    await countWrites(context);
     await newForm(page, context, baseURL);
     await box(page, 'lb').fill('12');
-    const b = (await save(page).boundingBox())!;
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await expect.poll(() => rows(page)).toHaveLength(1);
-    await expect(page).toHaveURL(/#\/$/);
+    const writes = await doubleTapSave(page);
     await expect(toast(page)).toBeVisible();
+    expect(await writes(), 'one write for two taps').toBe(1);
+    await expect.poll(() => rows(page)).toHaveLength(1);
     expect(await getAll(page, 'entries'), 'nothing else was logged by the second tap').toHaveLength(1);
   });
 });
@@ -468,16 +546,23 @@ test.describe('F-10.8 the edit screen', () => {
     await expect(box(page, 'oz')).toHaveValue('9');
   });
 
+  test('F-10.9 Delete on a stale screen deletes nothing and says so', async ({ page, context, baseURL }) => {
+    await editForm(page, context, baseURL, growth());
+    await patchRaw(page, ID, { localSeq: 2, comment: 'changed in another tab' });
+    await btn(page, 'Delete').click();
+    await expect(main(page).getByText('The entry changed. Reopen it to review the current values.', { exact: true })).toBeVisible();
+    expect(await entryOf(page, ID)).toMatchObject({ localSeq: 2, deleted: 0, comment: 'changed in another tab' });
+    await expect(page).toHaveURL(new RegExp(`#/log/growth/${ID}$`));
+  });
+
   test('F-10 F-07 a quick double tap on Save changes the entry once', async ({ page, context, baseURL }) => {
+    await countWrites(context);
     await editForm(page, context, baseURL, growth());
     await box(page, 'oz').fill('9');
-    const b = (await save(page).boundingBox())!;
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await expect.poll(async () => (await entryOf(page, ID)).localSeq).toBe(2);
+    const writes = await doubleTapSave(page);
     await expect(toast(page)).toBeVisible();
-    await expect(page).not.toHaveURL(/#\/log\//);
-    expect((await entryOf(page, ID)).localSeq).toBe(2);
+    expect(await writes(), 'one write for two taps').toBe(1);
+    await expect.poll(async () => (await entryOf(page, ID)).localSeq).toBe(2);
     expect(await getAll(page, 'entries')).toHaveLength(1);
     expect(await line(page).count()).toBe(0);
   });

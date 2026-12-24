@@ -365,8 +365,8 @@ export const logEdit: Screen = (root, ctx, route) => {
   };
 
   void (async () => {
-    // A feed and a growth entry are read with their localSeq: a save of a breast feed or a weight is refused if the
-    // entry changed since (ADR 0038, 0054).
+    // A feed and a growth entry are read with their localSeq: Save and Delete of a breast feed or a growth entry are
+    // refused if the entry changed since (ADR 0038, 0054).
     const read = id && route.name === 'log' && (route.kind === 'feed' || route.kind === 'growth') ? await ctx.entries.getForEdit(route.kind, id) : undefined;
     const e: Entry | undefined = read?.entry ?? (id ? await ctx.entries.get(id) : undefined);
     if (disposed) return;
@@ -393,8 +393,8 @@ export const logEdit: Screen = (root, ctx, route) => {
       running: false,
       onDelete: async () => {
         try {
-          // Only a breast feed's delete checks for a newer change (ADR 0054).
-          const r = await ctx.entries.softDelete(e.id, part.times ? read!.localSeq : undefined);
+          // A breast feed's and a growth entry's delete check for a newer change, as their Save does (ADR 0054).
+          const r = await ctx.entries.softDelete(e.id, part.guardsSave ? read!.localSeq : undefined);
           frame.release(); // gone: nothing left to discard
           offerUndo(ctx, r, { parts: [part.deleted] });
           ctx.nav.finish(returnRoute(ctx));

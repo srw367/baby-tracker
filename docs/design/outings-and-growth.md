@@ -204,8 +204,10 @@ Comment), as on the other forms (decision 114).
   entry from an earlier year (PM, #156c).
 - **Titles** "Weight and height" and "Edit weight and height"; toasts "Weight and height
   logged", "updated" and "deleted". No text judges the baby's weight or height (PM, #156c).
-- **Delete** on a stale edit screen behaves as on the diaper, bottle and sleep edit
-  screens today: only Save checks for a newer change (PM, #156c).
+- **Delete** on a stale edit screen is refused, as Save is, and as on a stopped breast
+  feed (§8.5): "The entry changed. Reopen it to review the current values." The diaper,
+  bottle and sleep edit screens don't check on Delete (PM, #156c; this replaces the
+  first decision, that only Save checks).
 - Two taps: Growth, Save. Typing isn't a tap (N-03).
 
 **How a stored value reads** (PM, #156b; Timeline and last readings): pounds as above,
@@ -590,7 +592,7 @@ collide with another branch.
 | F-10.6 | P | Growth, type, Save: two taps, entry stored with now, Home and the phone's zone; the toast has Undo |
 | F-10.7 | P | The boxes start empty; the last weight and last height come from two different entries, and a deleted or future one is skipped |
 | F-10.8 | P | Edit the comment only: the stored numbers are identical. Edit a lb entry with Settings on metric: the lb and oz boxes show |
-| F-10.9 | P | An edit from a stale screen saves nothing and says so |
+| F-10.9 | P | Save or Delete from a stale edit screen changes nothing and says so |
 | F-10.10 | V | Create, update and import rebuild `weight` and `height` field by field: exactly `value` and `unit`; extra, inherited and `__proto__` keys don't reach the store; a missing one is refused |
 | F-10.11 | V | 1.7e308 lb, 5e307 kg and 1.7e308 in are refused on write and on import, although finite. The formatters give no `NaN` or `Infinity` for any input |
 | F-13.20 | V | Timeline and last readings show lb/oz or kg and in or cm by the setting; stored values don't change with it |
@@ -708,9 +710,9 @@ F-14.M1 to F-14.M4 were GPS checks and are dropped.
 out together, so that the one slow opening brings something the parents can use. The
 later tasks need no new version.
 
-#156b and #156c go out together (PM). The edit screen of a growth entry is #156c and
-the outing screens are #157; until then `#/log/growth` and `#/log/outing` routes show
-the placeholder screen.
+#156b and #156c go out together (PM). The growth form and its edit screen are #156c.
+The outing screens are #157; until then the `#/log/outing` routes show the placeholder
+screen.
 
 ### 10.1 Changes needed in other documents
 
