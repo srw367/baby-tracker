@@ -3,6 +3,7 @@
 import type { LocationRef, PlaceRecord } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { PLACE_NAME_MAX } from '../../domain/limits';
+import type { BabyState } from '../../repo/settings';
 import { createConfirmBar } from '../components/confirm-bar';
 import { createExportPanel } from '../components/export-panel';
 import { createHomeZoneField } from '../components/home-zone-field';
@@ -24,6 +25,12 @@ function errorText(e: unknown): string {
   if (e instanceof ConflictError && e.message === 'temp-default') return TEMP_DEFAULT_TEXT;
   return "Couldn't save. Try again.";
 }
+
+const BABY_LINE: Record<Exclude<BabyState, 'none'>, string> = {
+  saved: "Baby's birth date and sex are saved.",
+  unreadable: "A birth date and sex are stored but can't be read.",
+};
+const BABY_QUESTION = "Clear the baby's birth date and sex?";
 
 export const settings: Screen = (root, ctx) => {
   let data: Data | null = null;
@@ -240,6 +247,63 @@ export const settings: Screen = (root, ctx) => {
     return b;
   };
 
+  // Birth date and sex (design outings-and-growth.md 2.3): shown only when something is stored, so that it can be cleared.
+  // The screen is told that it is there and never what it says.
+  const babyBox = h('div');
+  root.append(babyBox);
+  let baby: BabyState = 'none';
+  let clearingBaby = false;
+  let babyError = '';
+  function paintBaby(): void {
+    clear(babyBox);
+    if (baby === 'none') return;
+    const ask = (asking: boolean) => {
+      clearingBaby = asking;
+      babyError = '';
+      paintBaby();
+      babyBox.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    };
+    const section = h('section', { 'aria-labelledby': 'baby-h', class: 'data-section' }, h('h2', { id: 'baby-h' }, 'Baby'), h('p', {}, BABY_LINE[baby]));
+    if (clearingBaby) {
+      // The line stays above the question, so the confirming Clear is not where the first one was.
+      section.append(
+        h('p', {}, BABY_QUESTION),
+        h(
+          'div',
+          { class: 'row-actions' },
+          button('Clear', () => {
+            ask(false);
+            void (async () => {
+              try {
+                await ctx.settings.setBaby(null);
+              } catch (e) {
+                babyError = errorText(e);
+                paintBaby();
+              }
+            })();
+          }),
+          button('Cancel', () => ask(false)),
+        ),
+      );
+    } else {
+      section.append(h('div', { class: 'row-actions' }, button('Clear', () => ask(true))));
+    }
+    if (babyError !== '') section.append(h('p', { class: 'field-error', role: 'alert' }, babyError));
+    babyBox.append(section);
+  }
+  const stopBaby = ctx.live.watch(
+    () => ctx.settings.getBabyState(),
+    (v) => {
+      if (v !== baby) {
+        clearingBaby = false;
+        babyError = '';
+      }
+      baby = v;
+      paintBaby();
+    },
+    () => {},
+  );
+
   const rowFor = (p: PlaceRecord, temp: LocationRef | null): HTMLElement => {
     const isHome = p.id === 'home';
     const isTemp = temp?.placeId === p.id;
@@ -381,6 +445,7 @@ export const settings: Screen = (root, ctx) => {
     stopLast();
     stopUnits();
     stopName();
+    stopBaby();
     zoneField.dispose();
     panel.destroy();
     unregister();
