@@ -101,7 +101,7 @@ test.describe('booting while the other tab holds the database', () => {
     expect(meta.find((r) => r.key === 'persisted')?.value).toBe(true);
   });
 
-  test('N-04.21 with a write transaction held, the boot screen is db-timeout (check) with the other-tab text; close the other tab, Try again, ready with the same records', async ({ page, holder, baseURL }) => {
+  test('N-04.21 with a write transaction held, the boot screen is db-timeout (check) with the other-tab text; close the other tab and it opens without a tap, with the same records', async ({ page, holder, baseURL }) => {
     await open(holder, baseURL);
     const before = await dumpAll(holder);
     await hold(holder, ['entries', 'places', 'sharedSettings'], 'readwrite');
@@ -117,12 +117,11 @@ test.describe('booting while the other tab holds the database', () => {
     expect((await retryButton(page).boundingBox())!.height).toBeGreaterThanOrEqual(60);
 
     await holder.close();
-    await retryButton(page).click();
-    await expect(ready(page)).toBeVisible();
+    await expect(ready(page), 'boot went on waiting for the same open (#112 part 2)').toBeVisible();
     expect(await dumpAll(page)).toEqual(before);
   });
 
-  test('N-04.22 with an older build holding the v2 database, the boot screen is db-blocked; close it, Try again, ready with every v2 record upgraded', async ({ page, holder, baseURL }) => {
+  test('N-04.22 with an older build holding the v2 database, the boot screen is db-blocked; close it and it opens without a tap, every v2 record upgraded', async ({ page, holder, baseURL }) => {
     const records = v2Records();
     await openAtV2(holder, baseURL, records);
 
@@ -134,26 +133,26 @@ test.describe('booting while the other tab holds the database', () => {
     await expect(screen).toContainText('db-blocked (blocked)');
 
     await holder.close();
-    await retryButton(page).click();
     await expect(ready(page)).toBeVisible();
     expect(await dumpAll(page)).toEqual(upgraded(records));
   });
 
-  test('N-07.13 as N-04.22 with 300 v2 records, reloading as soon as the older tab closes: ready, every record present once at the current version', async ({ page, holder, baseURL }) => {
-    // 300, not 5,000: a large upgrade outlasting the 4 s watchdog is existing behaviour, tracked in #112.
+  test('N-07.13 as N-04.22 with 5,000 v2 records, reloading as soon as the older tab closes: ready, every record present once at the current version', async ({ page, holder, baseURL }) => {
+    // 5,000 records outlast the 4 s watchdog: since #112 part 2 a running upgrade is not timed.
     test.setTimeout(90_000);
-    const records = manyV2Records(300);
+    const records = manyV2Records(5000);
     await openAtV2(holder, baseURL, records);
     await page.goto(baseURL ?? '/');
     await expect(errorScreen(page)).toBeVisible({ timeout: 15_000 });
 
     await holder.close();
     await page.reload();
-    await expect(ready(page)).toBeVisible({ timeout: 20_000 });
+    await ready(page).or(errorScreen(page)).waitFor(); // bounded by the test's timeout: the upgrade takes real time
+    await expect(ready(page), 'no timeout screen instead').toBeVisible();
 
     const after = await dumpAll(page);
     const expected = upgraded(records);
-    expect(after.entries).toHaveLength(300);
+    expect(after.entries).toHaveLength(5000);
     expect(after).toEqual(expected);
   });
 

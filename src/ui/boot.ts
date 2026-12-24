@@ -9,13 +9,14 @@ import { createSettingsRepository } from '../repo/settings';
 import { createUpdateClient } from '../sw/client';
 import type { ServiceWorkerContainerLike, UpdateClient } from '../sw/client';
 import { createApp } from './app';
-import { BootTimeoutError, classifyBootError, withWatchdog } from './boot-error';
+import { BootTimeoutError, classifyBootError, createWatchdog } from './boot-error';
 import type { BootErrorKind } from './boot-error';
 import { createFormGuard } from './form-guard';
 import { watch } from './live';
 import { createReloadRule } from './reload-rule';
 import { parseRoute } from './router';
 import { renderError } from './screens/error';
+import { createUpdatingScreen } from './screens/updating';
 import { createTicker } from './ticker';
 
 export interface BootEnv {
@@ -64,12 +65,43 @@ export async function boot(env: BootEnv): Promise<void> {
     onKept: () => void update?.check(),
   });
 
+  // Design 7.4.2: until openDb settles no screen is final, and while an upgrade runs nothing may reload.
+  let step: OpenStep = 'open';
+  let opening = false; // openDb has not settled
+  let upgrading = false; // 'upgrade' was reported; neither has 'check' nor has openDb settled
+  const updating = createUpdatingScreen(root);
+  const showError = (e: unknown): BootErrorKind => {
+    updating.end();
+    const kind = classifyBootError(e);
+    const retry = () => {
+      if (!upgrading) env.reload(); // a tap already on its way to a screen the upgrade has replaced
+    };
+    renderError(root, kind, retry, e instanceof BootTimeoutError ? e.step : undefined);
+    return kind;
+  };
+  // Shows the timeout screen and goes on waiting for the same openDb.
+  const watchdog = createWatchdog(4000, () => {
+    if (!done) showError(new BootTimeoutError(4000, step));
+  });
+  const onStep = (s: OpenStep) => {
+    step = s;
+    if (s === 'upgrade') {
+      upgrading = true;
+      watchdog.stop(); // a running upgrade is not timed
+      updating.show();
+    } else if (s === 'check' && upgrading) {
+      upgrading = false;
+      updating.end();
+      watchdog.start();
+    }
+  };
+
   const fail = (e: unknown) => {
     if (done) return;
     done = true;
-    const kind: BootErrorKind = classifyBootError(e);
-    renderError(root, kind, () => env.reload(), e instanceof BootTimeoutError ? e.step : undefined);
-    if (kind === 'db-too-new') void update?.check();
+    const kind = showError(e);
+    // Either may need a newer or a fixed build; the next start applies it.
+    if (kind === 'db-too-new' || kind === 'db-upgrade-failed') void update?.check();
   };
   const onReopenFailed = (error: unknown) => {
     rule.reopenFailed();
@@ -77,8 +109,13 @@ export async function boot(env: BootEnv): Promise<void> {
     app?.showStopped();
     void update?.check();
   };
-  const onRejection = (ev: PromiseRejectionEvent) => fail(ev.reason);
-  const onError = (ev: ErrorEvent) => fail(ev.error);
+  // While openDb is unsettled its own result decides: a stray page error ends nothing.
+  const onRejection = (ev: PromiseRejectionEvent) => {
+    if (!opening) fail(ev.reason);
+  };
+  const onError = (ev: ErrorEvent) => {
+    if (!opening) fail(ev.error);
+  };
   window.addEventListener('unhandledrejection', onRejection);
   window.addEventListener('error', onError);
 
@@ -103,9 +140,16 @@ export async function boot(env: BootEnv): Promise<void> {
     });
     await update.applyAtBoot();
 
-    let step: OpenStep = 'open';
-    const opening = openDb({ awaitPersistence: false, onStep: (s) => (step = s), onReopenFailed, reload: rule.closedForUpgrade });
-    db = await withWatchdog(opening, 4000, () => step);
+    opening = true;
+    watchdog.start();
+    try {
+      db = await openDb({ awaitPersistence: false, onStep, onProgress: updating.progress, onReopenFailed, reload: rule.closedForUpgrade });
+    } finally {
+      opening = false;
+      upgrading = false;
+      watchdog.stop();
+      updating.end();
+    }
     // The device id is stored by openDb's seeding; the dependency here is never used for writes.
     const deviceId = await createSettingsRepository(db, defaultDeps('00000000-0000-4000-8000-000000000000')).getDeviceId();
     const deps = defaultDeps(deviceId);
@@ -114,6 +158,7 @@ export async function boot(env: BootEnv): Promise<void> {
     // A committed import empties the undo slot: an Undo must never write over imported data (N-09, D-05).
     const backup = createBackupRepository(db, deps, { onImported: () => entries.forgetUndo() });
 
+    root.dataset.state = 'loading'; // the app replaces whatever is shown: the updating or a timeout screen
     app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, stopped: rule.stopped, update, now: deps.now, zone: deps.zone }, db.writes, env.reload);
     await app.ready;
     if (done) return;

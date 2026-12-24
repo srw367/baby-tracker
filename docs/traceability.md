@@ -2684,7 +2684,7 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | N-04, D-07 | 1 | `tests/unit/db/second-context.test.ts` | N-04.18 an older-version connection that ignores versionchange: openDb reports blocked, the watchdog gives db-blocked and every record is unchanged | passing |
 | N-04, D-07 | 1 | `tests/unit/db/second-context.test.ts` | N-04.18 an older-version connection that closes before the deadline: the steps are blocked, upgrade, check and openDb resolves with no error | passing |
 | N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 a timeout at step blocked is db-blocked | passing |
-| N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 a timeout at step %s is db-timeout | passing |
+| N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 a timeout at step %s is db-timeout | passing (#112 part 2: the `upgrade` case removed, see N-07.17) |
 | N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 a timeout with no step is db-timeout | passing |
 | N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 the step is read when the watchdog fires, not when it starts | passing |
 | N-04 | 1 | `tests/unit/ui/boot-error-second-tab.test.ts` | N-04.19 the db-blocked and db-timeout texts are the ones in design 9.5 | passing |
@@ -2704,12 +2704,12 @@ Design `docs/design/pwa-shell.md` 9.5 and the #75 table in 11. The `persisted` t
 | D-07 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | D-07.13 two queued running-screen writes, reload already waiting: after release both are stored, then exactly one reload | passing |
 | D-07 | 1 | `tests/unit/sw/pending-write-reload.test.ts` | D-07.14 versionchange during a held write: no close and no reload while it waits; after release the entry is stored, then exactly one reload | passing |
 | N-04 | 1 | `tests/integration/second-tab.spec.ts` | N-04.20 with a read transaction held on every table and persist() answering differently from the old row, the app reaches ready and writes nothing | passing (local WebKit) |
-| N-04 | 1 | `tests/integration/second-tab.spec.ts` | N-04.21 with a write transaction held, the boot screen is db-timeout (check) with the other-tab text; close the other tab, Try again, ready with the same records | passing (local WebKit) |
-| N-04, D-07 | 1 | `tests/integration/second-tab.spec.ts` | N-04.22 with an older build holding the v2 database, the boot screen is db-blocked; close it, Try again, ready with every v2 record upgraded | passing (local WebKit) |
+| N-04 | 1 | `tests/integration/second-tab.spec.ts` | N-04.21 with a write transaction held, the boot screen is db-timeout (check) with the other-tab text; close the other tab and it opens without a tap, with the same records | passing (local WebKit; no tap since #112 part 2) |
+| N-04, D-07 | 1 | `tests/integration/second-tab.spec.ts` | N-04.22 with an older build holding the v2 database, the boot screen is db-blocked; close it and it opens without a tap, every v2 record upgraded | passing (local WebKit; no tap since #112 part 2) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.6 the "Not saved yet" dialog appears with focus inside and the page behind inert; after release it closes, the toast shows on Home and one diaper is stored | passing (local WebKit) |
 | D-09 | 1 | `tests/integration/second-tab.spec.ts` | D-09.43 after a JSON import in the other tab, which stays open and holds a read transaction, the app opens and shows the imported entry | passing (local WebKit) |
 | D-09 | 1 | `manual (system test)` | D-09.44 Android: import in a Chrome tab, leave it in the background 30 minutes, open the installed app; record the result and any code line; if "Not saved yet" appears, system Back leaves it open | manual – Android system test |
-| N-07 | 1 | `tests/integration/second-tab.spec.ts` | N-07.13 as N-04.22 with 300 v2 records, reloading as soon as the older tab closes: ready, every record present once at the current version | passing (local WebKit); large histories are #112 |
+| N-07 | 1 | `tests/integration/second-tab.spec.ts` | N-07.13 as N-04.22 with 5,000 v2 records, reloading as soon as the older tab closes: ready, every record present once at the current version | passing (local WebKit; 5,000 records again since #112 part 2) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.8 the app is closed while its diaper save waits: nothing is stored, and logging it again stores exactly one | passing (local WebKit) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.8 the app is reloaded while its diaper save waits: nothing is stored, and logging it again stores exactly one | passing (local WebKit) |
 | D-07 | 1 | `tests/integration/second-tab.spec.ts` | D-07.9 while the dialog is open system Back keeps the same form and asks no Discard question, Escape does not close it, and one diaper is stored after release | passing (local WebKit) |
@@ -3095,6 +3095,59 @@ Tests written first. N-04.14 (cold open on the phones with the extra read) stays
 | N-07 | 1 | `tests/unit/db/reopen.test.ts` | N-07.53 control: a compatible patch of this version, opened and reopened without a version, reads and saves | passing |
 | N-07 | 1 | `tests/integration/reopen.spec.ts` | N-07.54 %s: the form whose own read meets the failed reopen says it could not be loaded, not that a save failed; one opened after the notice asks for a reload | passing |
 | N-07 | 1 | `manual (system test)` | N-07.45 iPhone and Android, keyboard open, on a form and on a running timer: the notice is readable and Reload can be tapped (test build on a separate origin) | manual, not run |
+
+## #112 part 2: a long upgrade runs to the end (ADR 0049, design data-model 7.4.2 to 7.4.6)
+
+Tests written first, then built. No schema version 4 exists, so the upgrade under test ends at version 3. Changed existing tests: the `upgrade` case of N-04.19, N-04.21, N-04.22 and N-07.13 (rows above). N-07.32 is level V in the design but is a browser test: the design names no interface for the updating texts. The browser tests hold the upgrade at a chosen record (`tests/integration/updating-support.ts`), which relies on Dexie writing 200 records at a time. `updating.spec.ts` runs in both browser projects. Rows marked (guard) passed when written; each of those added after the reviews was seen to fail with the code it guards taken out.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.16 with no other tab, a version %i database gives open, upgrade, check, with one upgrade | passing |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.16 an older database with no records at all still reports upgrade, once | passing |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.16 control: a new database and a patched current one report no upgrade | passing (guard) |
+| N-07 | 1 | `tests/unit/ui/upgrade-watchdog.test.ts` | N-07.17 stopped at upgrade it does not fire, even after 5 minutes | passing |
+| N-07 | 1 | `tests/unit/ui/upgrade-watchdog.test.ts` | N-07.17 started afresh after a long upgrade it fires 4 s later, not sooner, and once | passing |
+| N-07 | 1 | `tests/unit/db/upgrade-failures.test.ts` | N-07.18 %s is %s, and the version and every raw record are unchanged | passing |
+| N-07, D-05, D-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.19 control: 5,000 version 2 records: aborted halfway nothing changes; opened again each is upgraded exactly once | passing (guard) |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.20 control: each frozen schema is contained in the next, and version 3 in the schema of the app | passing (guard) |
+| N-07, N-04, D-07 | 1 | `tests/integration/updating.spec.ts` | N-07.21 5,000 records, the page clock moved past 4 s: the updating screen with no button, no error screen, and the app opens by itself with every record once | passing (local WebKit and Chromium) |
+| N-07, D-07 | 1 | `tests/integration/updating.spec.ts` | N-07.22 control: reload during the upgrade: the next open finishes it, with every record once | passing (local WebKit and Chromium) (guard) |
+| N-07, D-07 | 1 | `tests/integration/updating.spec.ts` | N-07.22 control: the app closed during the upgrade: the database is as it was, and the next open finishes it | passing (local WebKit and Chromium) (guard) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.23 db-blocked on screen and the other tab closes: the upgrade runs, a Try again tap as it starts does not reload, and the app opens without a tap | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.23 an upgrade that starts behind the db-timeout screen, after a late version read, replaces it and its Try again does nothing | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.24 during an upgrade a second tab opens and reloads, and a stray page error arrives: no error screen, and both tabs end up ready | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.27 $what: each record is written once, and ends as the steps one version at a time would leave it (version 1, and version 1 patched to 11) | passing |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.27 control: a version 2 database: each record is written once, and ends as the steps one version at a time would leave it | passing (guard) |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.28 control: step $to turns every record of the frozen version before it into the same bytes with that version | passing (guard) |
+| N-07, D-07 | 1 | `tests/unit/db/upgrade-records.test.ts` | N-07.28 control: with a step that throws on one record nothing changes; corrected, phones one and two versions behind upgrade and the other records come out as before | passing (guard) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.29 control: after an upgrade that fails, Try again reloads and the upgrade runs again | passing (local WebKit and Chromium) (guard) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.29 an upgrade that fails for full storage says so, and Try again reloads | passing (local WebKit and Chromium) |
+| N-07, N-04 | 1 | `tests/integration/updating.spec.ts` | N-07.29 N-07.17 the check hangs after a long upgrade: db-timeout (check) 4 s after the upgrade and not sooner, and Try again reloads | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.29 a failed upgrade checks for an app update, so that a fixed build is fetched | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.30 a stray error and rejection while blocked and then while upgrading end nothing: the app starts exactly once | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.30 after stray errors and a timeout, an upgrade that then fails shows its own error screen with a button | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.31 with %s the upgrade completes and no error screen appears (no wakeLock API; a request that throws) | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.31 a wake lock refused after the app has opened shows no error and leaves no unhandled rejection | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.31 the screen is kept on: asked for when the upgrade starts, again on return to the app, and released once it is open | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.31 a progress display that throws does not abort the upgrade | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.31 a wake lock granted only after the upgrade has ended is released at once | passing (local WebKit and Chromium) (guard) |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.31 an onStep that throws at upgrade and an onProgress that throws every time: the database is upgraded | passing |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.31 an onStep that throws at upgrade when the blocking connection closes does not abort it | passing (guard) |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.31 with no other tab, the listener is told of the upgrade outside its transaction | passing (guard) |
+| N-07, D-07 | 1 | `tests/integration/updating.spec.ts` | N-07.32 the updating screen, also with the advice, carries the keep line and never offers deletion | passing (local WebKit and Chromium) |
+| N-07, D-07 | 1 | `tests/integration/updating.spec.ts` | N-07.34 control: from version %i every raw record carries the current schema version after the upgrade | passing (local WebKit and Chromium) (guard) |
+| N-07 | 1 | `tests/unit/db/upgrade-one-pass.test.ts` | N-07.35 from version %i the count rises to the number of records, each counted once | passing |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.35 the count rises; no advice while it rises, past 10 minutes; advice after 2 minutes without progress | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.35 the 2 minutes without progress start again when the app becomes visible again | passing (local WebKit and Chromium) |
+| N-07 | 1 | `tests/integration/updating.spec.ts` | N-07.35 the advice goes when progress resumes, and comes back after another 2 minutes without it | passing (local WebKit and Chromium) (guard) |
+| N-07, N-01 | 1 | `tests/integration/updating.spec.ts` | N-07.35 a screen reader is told the title with the body, and the advice, each in its own status region, and not the count; the screen is the main landmark | passing (local WebKit and Chromium) |
+| N-07, D-07 | 1 | `tests/unit/db/upgrade-records.test.ts` | N-07.37 in a version 2 database a record left at version 1 gets every step from its own version | passing |
+| N-07, D-07 | 1 | `tests/unit/db/upgrade-records.test.ts` | N-07.37 a place and a setting left at version 1 get every step too | passing |
+| N-07, D-07 | 1 | `tests/unit/db/upgrade-records.test.ts` | N-07.37 control: in a version 2 database a record with $what gets the database steps and ends current | passing (guard) |
+| N-07, D-07 | 1 | `tests/unit/db/upgrade-records.test.ts` | N-07.37 control: in a version 1 database a record already marked 2 gets the database steps | passing (guard) |
+| N-07, D-07 | 1 | `tests/integration/updating.spec.ts` | N-07.86 another tab asks for a newer version halfway through: it waits, the upgrade commits whole, then one reload to the newer-data screen, with every record | passing (local WebKit and Chromium) (guard) |
+| N-07 | 1 | `manual (system test)` | N-07.25 iPhone and Android: time the upgrade of 5,000 and 15,700 records and the longest gap between progress reports, which must stay well under 2 minutes; note the OS version and whether the screen stays on (test build on a separate origin) | manual, not run |
+| N-07 | 1 | `manual (system test)` | N-07.26 iPhone and Android, during an upgrade: lock the phone, switch apps, force-close; each time the next open ends with every record present; note whether the wake lock held, the OS version, whether the screen stays on, and the longest gap between progress reports, which must stay well under 2 minutes | manual, not run |
 
 ## #57 Edit the sides of a stopped breast feed
 

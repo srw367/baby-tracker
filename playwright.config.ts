@@ -7,8 +7,8 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173/baby-tracker/' },
   projects: [
     { name: 'webkit-iphone-13', use: { ...devices['iPhone 13'] } },
-    // #153 (design data-model-and-storage.md 7.4.8): two tabs of one browser is mainly Chrome on Android. Only that file.
-    { name: 'chromium-android', testMatch: '**/upgrade-tab.spec.ts', use: { ...devices['Pixel 7'] } },
+    // #153 and #112 (design data-model-and-storage.md 7.4.8 and 7.4.6): upgrades and two tabs of one browser on Android's Chrome. Only those files.
+    { name: 'chromium-android', testMatch: ['**/upgrade-tab.spec.ts', '**/updating.spec.ts'], use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
     // CI serves the dist that check:bundle already scanned (decision 46); never rebuild there.
