@@ -39,7 +39,7 @@ export const logSleep: Screen = (root, ctx) => {
     let running = runningSleep(running0);
 
     const fields = createEntryFields(ctx, { defaultLocation, zone: ctx.zone(), homeZone });
-    const frame = createFormFrame(ctx, { title: 'Sleep', isDirty: () => fields.isDirty() });
+    const frame = createFormFrame(ctx, { title: 'Sleep', isDirty: () => fields.isDirty(), refusalShown: () => card?.refused() ?? false });
     const runningBox = h('div', { class: 'running-box' });
     const actions = h('div', { class: 'actions' });
     const bar = createConflictBar();
@@ -75,7 +75,7 @@ export const logSleep: Screen = (root, ctx) => {
       dropCard();
       shownId = running.id;
       const open = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Open');
-      card = createTimerCard(ctx, running, now, arrived, open);
+      card = createTimerCard(ctx, running, now, arrived, open, ctx.stopped);
       const id = running.id;
       open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'sleep', id }));
       runningBox.replaceChildren(card.el, open);

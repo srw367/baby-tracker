@@ -35,6 +35,9 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
   let token = 0; // a newer open() or a close() makes an older answer stale
   let destroyed = false;
   const platform = sharePlatform(navigator.userAgent); // used only to pick the file ending and the texts (ADR 0055)
+  // An upgrade elsewhere must not reload under a share. Only once stopped: a share that never settles would otherwise
+  // make the update banner's Reload do nothing (design data-model-and-storage.md 7.4.8).
+  const unregister = ctx.forms.register(() => ctx.stopped() && state.s === 'saving', undefined, () => false);
 
   // The panel is the last thing on the page, so it would open below the screen or behind the nav (#111). "nearest" leaves
   // the view alone when it is already visible; the scroll is instant (no motion). The second call is for a panel taller
@@ -155,6 +158,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
     destroy() {
       destroyed = true;
       token += 1;
+      unregister();
     },
   };
 }

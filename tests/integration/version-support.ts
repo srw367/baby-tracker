@@ -12,7 +12,7 @@ export const NEWER = (SCHEMA_VERSION + 1) * 10;
 export const TITLE = 'This copy of the app is older than your data';
 export const KEEP_LINE = /Your entries are stored inside this app, so don['’]t delete it or clear website data\./;
 export const NOTICE =
-  /Nothing more can be saved until you reload, so trying again won['’]t work\. If you just entered or changed something, write it down, then tap Reload\./;
+  /Nothing more can be saved until you reload, so trying again won['’]t work\. If you just entered or changed something, write it down, then tap Reload\.\s*What you see here may be out of date\./;
 
 export type Stored = Awaited<ReturnType<typeof snapshot>>;
 

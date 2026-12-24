@@ -33,6 +33,8 @@ export interface StartedChange {
    * written does not block. Ask again inside Stop's queued write.
    */
   blockStop(): boolean;
+  /** Text in the box, a start that was refused or did not store, or one still being written (#153). */
+  unsaved(): boolean;
   dispose(): void;
 }
 
@@ -59,6 +61,7 @@ export function createStartedChange(
   /** Why the last change of the start did not store. Gone once a change is tried again, or Change is tapped. */
   let failed: string | undefined;
   let tries = 0; // a result counts only for the latest change: a later one may already be chosen, or refused
+  let writing = 0; // writes of the start queued or running
   const whyNot = (e: unknown) => (e instanceof ValidationError ? issueText(e.issues[0] ?? { field: 'start', code: 'invalid' }) : SAVE_FAILED);
   /** The screen was left: a late result must not touch the old DOM (ADR 0026 J). */
   const gone = () => disposed || !o.writes.mounted();
@@ -122,6 +125,7 @@ export function createStartedChange(
         f?.showError('');
         showRefused('');
         // A Change is an absolute time the parent chose: no ifStart. It is queued here, in the handler itself.
+        writing += 1;
         void o.writes.run(
           async () => {
             try {
@@ -137,7 +141,10 @@ export function createStartedChange(
             }
             if (!gone()) paint();
           },
-          { onValidation: (e) => refuse(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })) },
+          {
+            onValidation: (e) => refuse(issueText(e.issues[0] ?? { field: 'start', code: 'invalid' })),
+            onSettled: () => void (writing -= 1),
+          },
         );
       },
     });
@@ -161,6 +168,7 @@ export function createStartedChange(
     // tap itself is the parent's decision, so it must still be applied or reported.
     const tappedBaseline = baseline;
     const tappedWritten = lastWritten;
+    writing += 1;
     void o.writes.run(
       async () => {
         // While mounted, read the live values at run time: an earlier queued Change may have landed since the tap, and an
@@ -185,6 +193,7 @@ export function createStartedChange(
         onSettled() {
           // Inside the queued closure. Enabled again after any result: on success and on a refusal Undo is hidden anyway, and
           // after a failure the parent can retry.
+          writing -= 1;
           if (gone()) return;
           undoBusy = false;
           undo.disabled = false;
@@ -225,6 +234,7 @@ export function createStartedChange(
       else showRefused(failed, true);
       return true;
     },
+    unsaved: () => (field?.holdsText() ?? false) || failed !== undefined || writing > 0,
     dispose() {
       disposed = true;
       baseline = undefined;

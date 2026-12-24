@@ -38,7 +38,7 @@ export const logFeed: Screen = (root, ctx) => {
     let lastBottle = bottle0;
 
     const fields = createEntryFields(ctx, { defaultLocation, zone: ctx.zone(), homeZone });
-    const frame = createFormFrame(ctx, { title: 'Feed', isDirty: () => fields.isDirty() });
+    const frame = createFormFrame(ctx, { title: 'Feed', isDirty: () => fields.isDirty(), refusalShown: () => card?.refused() ?? false });
     const runningBox = h('div', { class: 'running-box' });
     const actions = h('div', { class: 'actions' });
     const sidePair = h('div', { class: 'btn-pair' });
@@ -76,7 +76,7 @@ export const logFeed: Screen = (root, ctx) => {
       dropCard();
       shownId = running.id;
       const open = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Open');
-      card = createTimerCard(ctx, running, now, arrived, open);
+      card = createTimerCard(ctx, running, now, arrived, open, ctx.stopped);
       const id = running.id;
       open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'feed', id }));
       runningBox.replaceChildren(card.el, open);

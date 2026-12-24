@@ -11,6 +11,8 @@ export interface TimeField {
   choice(): TimeChoice;
   /** True while the typed text is not a time (the form must not save). */
   invalid(): boolean;
+  /** The typed box is not empty, and its text is not yet taken or can't be read: it counts as typed (#153). */
+  holdsText(): boolean;
   /**
    * When the typed text is unreadable: shows its error, focuses the box and returns true (the form must not save).
    * `keepPlace` does not scroll to the box: the form says the reason by its button (#126).
@@ -242,6 +244,7 @@ export function createTimeField(
     el,
     choice: () => choice,
     invalid: () => invalid,
+    holdsText: () => typed.value.trim() !== '' && (typedDirty || invalid),
     focusInvalid(keepPlace = false) {
       if (!invalid) return false;
       showErr();

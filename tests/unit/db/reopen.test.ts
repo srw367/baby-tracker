@@ -369,7 +369,7 @@ describe('N-07.53 a close while the reopen is asking without a version leaves no
     await refusedAndUnchanged(app, before.stores);
   });
 
-  test('N-07.53 through versionchange, whenIdle and close: the reopen lands after the close and keeps no connection', async () => {
+  test('N-07.53 through versionchange, whenIdle and close: the close waits for the reopen and keeps no connection', async () => {
     const reload = vi.fn();
     const app = await running({ reload });
     let settle = () => {};
@@ -388,9 +388,12 @@ describe('N-07.53 a close while the reopen is asking without a version leaves no
     await until(() => plain.hits > 0, 'the open without a version is made');
     expect(reload, 'still waiting for the write').not.toHaveBeenCalled();
     settle();
-    await until(() => reload.mock.calls.length === 1, 'the app closes the database and reloads');
+    await drain();
+    // #153: the close now waits for the reopen, which waits for the upgrade.
+    expect(reload, 'still waiting for the reopen').not.toHaveBeenCalled();
     newer.value!.close();
     await upgrade;
+    await until(() => reload.mock.calls.length === 1, 'the app closes the database and reloads');
     await drain();
     await until(() => read.state !== 'pending', 'the read settles');
     expect(read.state).toBe('rejected');

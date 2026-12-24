@@ -94,9 +94,9 @@ Conditions 1, 4, 5 and 6 are data-model-and-storage.md §7.4.5 rule 7 in full.
    waits, and is applied only at a later cold start (`applyAtBoot`, `sw/client.ts`)
    or when the parent taps Reload (`apply`). An Android browser tab may go on running
    an old build on the same database as the installed app. The app shows no build
-   number, but every JSON export carries `appVersion` (`package.json`, 0.1.0 today)
-   and the import preview shows it. So the release with conditions 1 and 2 raises
-   that version, and the export of condition 4 proves the build.
+   number, but every JSON export carries `appVersion` (`package.json`) and the import
+   preview shows it. So the release with conditions 1 and 2 raises that version from
+   0.1.0 to 0.2.0, and the export of condition 4 proves the build.
 4. A JSON export from **each** phone passes the import check (decision 120), and one
    from each other browser that holds its own entries.
 5. N-07.25, N-07.26 and N-07.34 pass for the version 4 upgrade.
@@ -106,12 +106,13 @@ Conditions 1, 4, 5 and 6 are data-model-and-storage.md §7.4.5 rule 7 in full.
 8. The parents have tested the update on their phones (decision 318).
 9. Version 3's schema and sample export are frozen as fixtures (they don't exist yet).
 
-**#153.** When another tab upgrades the database, the `versionchange` handler in
-`db/open.ts` waits for writes already running, then closes and reloads. It doesn't
-ask the form guard, so typed input is lost. It can also lose a Stop: the running
+**#153.** Before the fix, when another tab upgrades the database, the `versionchange`
+handler in `db/open.ts` waits for writes already running, then closes and reloads. It
+doesn't ask the form guard, so typed input is lost. It can also lose a Stop: the running
 screens read the entry, check it and only then call `stopTimer`, and a read doesn't
 count as a pending write, so the reload can fall between the two. The fix reuses the
-notice with a Reload button from #112 part 1. It blocks version 4 because the upgrade
+notice with a Reload button from #112 part 1; its design is data-model-and-storage.md
+§7.4.8 (ADR 0056). It blocks version 4 because the upgrade
 is what sets the handler off. The handler that runs is the one in the **old** tab, so
 the fix must be in the build the phones already run: an earlier deploy, not the same
 one.
@@ -662,14 +663,14 @@ F-14.M1 to F-14.M4 were GPS checks and are dropped.
 | F-10.M1 | iPhone: the lb, oz and in boxes open the number keypad with a decimal point; Save stays reachable |
 | D-09.M5 | JSON backup with a made-up outing and growth entry: save, import on the other phone |
 | N-07.M4 | The version 4 update on both phones, at the separate test host (decision 318) |
-| N-07.M5 | Before version 4 is merged: each phone's export, and each browser's, shows the app version of the release with #112 part 1 and #153, and passes the import check |
+| N-07.M5 | Before version 4 is merged: each phone's export, and each browser's, shows app version 0.2.0 or later (the release with #112 part 1 and #153), and passes the import check |
 
 ## 10. Tasks and order
 
 | Task | Contents | Merge |
 | --- | --- | --- |
 | **#57** | §8: `feed-sides.ts`, `feed-sides-vm.ts`, `instantsAt`, `getForEdit`, the edit screen. F-07.40 to .55 | **Now** |
-| **#153** | Reload guard (§2.1); not designed here | Before #156b, **in an earlier deploy** |
+| **#153** | Reload guard (§2.1); designed in data-model-and-storage.md §7.4.8 | Before #156b, **in an earlier deploy** |
 | **#156a** | Move the number helpers out of `log-care.ts`; freeze the version 3 fixtures, unless #112 part 2 does | **Now**, but after #149, which changes the same file |
 | **#156b** | Version 4: both kinds and `baby` (§2, §2.3 with preview line and Clear), field-by-field rebuild, finite checks, step, import, export, §7.4. Security review. F-10.10, .11, N-07.50 to .52, S-07.1 to .5 | After §2.1's conditions |
 | **#156c** | Growth form, Home button, Timeline | With or after #156b |

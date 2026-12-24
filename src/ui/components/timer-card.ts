@@ -24,6 +24,8 @@ export interface TimerCard {
   update(e: Entry, now: number): boolean;
   /** Its buttons still refuse presses: a rebuild of this card must wait too. */
   waiting(): boolean;
+  /** A refusal of one of its buttons is on the card. */
+  refused(): boolean;
   /** Call once its screen is first drawn: the card waits if the tap that opened the screen was on it. */
   opened(): void;
   /** The card has left the screen. */
@@ -36,9 +38,10 @@ const GONE_TEXT = 'This timer is no longer running.';
 
 /**
  * `arrived`: the card comes up, or replaces another timer's, on a screen already in use. `open`: the screen's own button to
- * this timer, which waits with the card.
+ * this timer, which waits with the card. `hideCounts`: true once the card must not count on (a kept form, design
+ * data-model-and-storage.md 7.4.8).
  */
-export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone' | 'askRating'>, e: Entry, now: number, arrived = false, open?: HTMLButtonElement): TimerCard {
+export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast' | 'zone' | 'askRating'>, e: Entry, now: number, arrived = false, open?: HTMLButtonElement, hideCounts: () => boolean = () => false): TimerCard {
   const vm0 = buildTimerCard(e, now);
   const route = { name: 'log', kind: vm0.kind, id: e.id } as const;
   const title = h('span', {}, vm0.title);
@@ -151,6 +154,11 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
 
   const paint = (vm: TimerCardVm) => {
     title.textContent = vm.title;
+    if (hideCounts()) {
+      elapsed.textContent = '';
+      sides.hidden = true;
+      return;
+    }
     elapsed.textContent = formatElapsed(vm.elapsedMs);
     if (vm.sides) sides.textContent = `${sideText('left')} ${formatElapsed(vm.sides.left)} · ${sideText('right')} ${formatElapsed(vm.sides.right)}`;
   };
@@ -167,6 +175,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
       return true;
     },
     waiting: () => waits.some((w) => w.waiting()),
+    refused: () => !failed.hidden,
     opened() {
       if (underFinger(guarded)) again();
     },

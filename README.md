@@ -14,7 +14,7 @@ npm ci
 
 - `npm test` runs the unit tests (Vitest).
 - `npm run test:tz -- <Zone>` runs them under a given time zone, e.g. `npm run test:tz -- Asia/Kolkata`. A plain `TZ=... npm test` is silently ignored on some platforms (Windows Git Bash), and the dev machine's own zone can hide host-zone bugs, so CI runs UTC, Asia/Kolkata and Pacific/Kiritimati.
-- `npm run test:e2e` runs the Playwright smoke tests (iPhone 13 WebKit). First run `npx playwright install webkit`.
+- `npm run test:e2e` runs the Playwright tests (iPhone 13 WebKit; the upgrade-in-another-tab tests also run in Android Chromium). First run `npx playwright install webkit chromium`.
 - `npm run typecheck` runs the TypeScript check.
 
 ## Build

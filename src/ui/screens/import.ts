@@ -52,6 +52,10 @@ export const importScreen: Screen = (root, ctx) => {
 
   const refused = (refusal: Refusal, failedWrite = false) => set({ kind: 'refused', refusal, failedWrite });
 
+  // Keeps "Nothing was imported" on screen. A failed write counts only once stopped, or the update banner's Reload would
+  // do nothing after it (design data-model-and-storage.md 7.4.8).
+  const unregister = ctx.forms.register(() => state.kind === 'importing' || (ctx.stopped() && state.kind === 'refused' && state.failedWrite));
+
   async function choose(file: File) {
     token += 1;
     const mine = token;
@@ -219,5 +223,6 @@ export const importScreen: Screen = (root, ctx) => {
     gone = true;
     token += 1;
     panel.destroy();
+    unregister();
   };
 };

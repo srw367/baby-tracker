@@ -3,6 +3,7 @@
 import type { LocationRef, PlaceRecord } from '../../domain/types';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { PLACE_NAME_MAX } from '../../domain/limits';
+import { createConfirmBar } from '../components/confirm-bar';
 import { createExportPanel } from '../components/export-panel';
 import { createHomeZoneField } from '../components/home-zone-field';
 import { renderTempStatus } from '../components/temp-location-banner';
@@ -30,6 +31,8 @@ export const settings: Screen = (root, ctx) => {
   let confirming: string | null = null;
   let rowError: { id: string; text: string } | null = null;
 
+  const discardBar = createConfirmBar('Discard what you typed?');
+  root.append(discardBar.el); // at the top of the screen
   const status = h('div', { class: 'status' });
   const list = h('ul', { class: 'places' });
   const addInput = h('input', {
@@ -118,6 +121,7 @@ export const settings: Screen = (root, ctx) => {
   );
   root.append(h('section', { 'aria-labelledby': 'name-h', class: 'data-section' }, h('h2', { id: 'name-h' }, "This phone's name"), nameForm, nameError, nameStatus));
   let nameDirty = false;
+  let storedName = ''; // the last name the live query gave
   nameInput.addEventListener('input', () => {
     nameDirty = true;
     nameError.hidden = true;
@@ -141,8 +145,9 @@ export const settings: Screen = (root, ctx) => {
   const stopName = ctx.live.watch(
     async () => ctx.settings.getParentName(await ctx.settings.getDeviceId()),
     (name) => {
+      storedName = name ?? '';
       // Never overwrite a field the parent is in (typed or focused): the stored name only fills an untouched field.
-      if (!nameDirty && document.activeElement !== nameInput) nameInput.value = name ?? '';
+      if (!nameDirty && document.activeElement !== nameInput) nameInput.value = storedName;
     },
     () => {},
   );
@@ -197,7 +202,28 @@ export const settings: Screen = (root, ctx) => {
   });
   addInput.addEventListener('input', () => setAddError(''));
 
-  const unregister = ctx.forms.register(() => renaming !== null && renaming.text !== renaming.original);
+  // Discard clears at once and reads nothing: the database may be closed (design data-model-and-storage.md 7.4.8).
+  const discard = () => {
+    renaming = null;
+    addInput.value = '';
+    setAddError('');
+    nameInput.value = storedName;
+    nameDirty = false;
+    nameError.hidden = true;
+    paint();
+  };
+  // One registration for the three text fields: an upgrade elsewhere or an app update must not drop what was typed.
+  const unregister = ctx.forms.register(
+    () =>
+      (renaming !== null && renaming.text !== renaming.original) ||
+      addInput.value !== '' ||
+      (nameDirty && nameInput.value.trim() !== storedName),
+    (proceed) =>
+      discardBar.ask(() => {
+        discard();
+        proceed();
+      }),
+  );
 
   const run = async (fn: () => Promise<void>, onError: (t: string) => void) => {
     try {

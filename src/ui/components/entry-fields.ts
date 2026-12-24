@@ -24,6 +24,7 @@ export interface EntryFields {
   blockOnInvalid(): boolean;
   /** A new place typed and not taken with "Use". A running timer's Stop goes on without it and says so. */
   pendingPlace(): boolean;
+  /** Changed, or holding text not yet taken: a new place without "Use", or a typed time (#153). */
   isDirty(): boolean;
   /** Shows `next` as the location choice without calling onChange (a running screen after a failed write). */
   setLocation(next: FormState['location']): void;
@@ -77,7 +78,7 @@ export function createEntryFields(
     state: () => state,
     blockOnInvalid: () => (time?.focusInvalid(true) ?? false) || location.blockOnPending(),
     pendingPlace: () => location.pending(),
-    isDirty: () => isDirty(state, initial),
+    isDirty: () => isDirty(state, initial) || location.pending() || (time?.holdsText() ?? false),
     setLocation(next) {
       state = { ...state, location: next };
       location.setState(next);

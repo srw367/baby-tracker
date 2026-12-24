@@ -167,7 +167,7 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppCo
     holdPresses: true,
     endChanged: undefined, // sent by times()
     timeChanged: (c) => editor.setStart(c),
-    isDirty: () => editor.pending() || sidesPatch(stored, editor.sides()) !== null,
+    isDirty: () => editor.pending() || editor.holdsText() || end.holdsText() || sidesPatch(stored, editor.sides()) !== null,
     check: () => [],
     checkEnd() {
       working = editor.sides();
@@ -224,6 +224,7 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
   return {
     endChanged,
     parts,
+    holdsText: () => endField?.holdsText() ?? false,
     showError: (message: string) => endField?.showError(message),
     /** Shows an end the sides gave, without reporting it as typed. */
     show(at: UtcMs, zone: IanaZone) {
@@ -235,7 +236,7 @@ function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZo
 
 function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
   // End control only for a stopped sleep; running sleeps are stopped with Stop.
-  const { endChanged, parts: endParts } = endControl(e, ctx, homeZone);
+  const { endChanged, parts: endParts, holdsText: endHoldsText } = endControl(e, ctx, homeZone);
   let type: SleepType = e.details.type;
   let rating: Rating | null = toRating(e.details.rating);
   const initialRating = rating;
@@ -286,7 +287,7 @@ function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
       ratingField.el,
     ],
     optional: [h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settle.el)],
-    isDirty: changed,
+    isDirty: () => changed() || endHoldsText(),
     check() {
       const r = parseSettle(settleText);
       const issues: Issue[] = 'issue' in r ? [r.issue] : [];

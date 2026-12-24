@@ -62,7 +62,7 @@ jobs:
           path: dist
           digest-mismatch: error
       - run: test -s dist/index.html && test -s dist/sw.js || { echo '::error::dist from the test job is missing or empty'; exit 1; }
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps webkit chromium
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
 
   deploy:

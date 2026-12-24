@@ -35,10 +35,12 @@ export interface RunningFields {
   fail(e: unknown): void;
   /** Queues the comment being typed, if it needs a write (see FlushMode). Undefined when nothing was queued. */
   flush(mode?: FlushMode): Promise<WriteOutcome<unknown>> | undefined;
+  /** The comment is not the stored one, a new place is typed without "Use", or once stopped one did not store (#153). */
+  unsaved(): boolean;
 }
 
 export function createRunningFields(
-  ctx: Pick<AppContext, 'entries' | 'settings' | 'ticker' | 'now' | 'live'>,
+  ctx: Pick<AppContext, 'entries' | 'settings' | 'ticker' | 'now' | 'live' | 'stopped'>,
   o: {
     id: Uuid;
     location: LocationRef;
@@ -175,7 +177,8 @@ export function createRunningFields(
           // A later tap stays the queued one and the field already shows it; otherwise go back to what is stored.
           if (queuedKey === key) {
             queuedKey = savedKey;
-            showLocation(savedKey);
+            // Once stopped nothing can store a typed name: it stays, to be read and copied (design 7.4.8).
+            if (!(ctx.stopped() && st.location.choice.kind === 'new')) showLocation(savedKey);
           }
         },
       },
@@ -193,5 +196,11 @@ export function createRunningFields(
   });
   fields.optionalEl.addEventListener('focusout', () => void flush());
 
-  return { fields, fail, flush };
+  const unstoredPlace = () => {
+    const { location } = fields.state();
+    return ctx.stopped() && location.choice.kind === 'new' && JSON.stringify(location) !== savedKey;
+  };
+  const unsaved = () => normalizeComment(fields.state().comment) !== savedComment || fields.pendingPlace() || unstoredPlace();
+
+  return { fields, fail, flush, unsaved };
 }

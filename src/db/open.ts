@@ -67,22 +67,22 @@ export function readNativeVersion(factory: IDBFactory, name: string): Promise<nu
  * this build declares, such an open (installed version + 1) is how Dexie would add it, before any check of ours runs
  * (design 7.4.2, #42).
  *
- * An open without a version also closes the connection it gets when that is newer. A db.close() during the open cancels it,
- * but the request still succeeds later: Dexie keeps that connection and the check on 'ready' never runs.
+ * Every open also closes the connection it gets when that is newer. A db.close() during an open without a version cancels
+ * it, but the request still succeeds later: Dexie keeps that connection and the check on 'ready' never runs.
+ *
+ * Once `closed()`, every open is refused: a browser `close` event delivered late turns Dexie's auto-open back on (#153).
  */
-function guardedFactory(real: IDBFactory): IDBFactory {
+function guardedFactory(real: IDBFactory, closed: () => boolean): IDBFactory {
   return {
     open(name: string, version?: number) {
-      if (version === undefined) {
-        const req = real.open(name);
-        // Added before Dexie's handler, so it runs first.
-        req.addEventListener('success', () => {
-          if (isNewer(req.result.version)) req.result.close();
-        });
-        return req;
-      }
-      if (isNewer(version)) throw newerDatabase();
-      return real.open(name, version);
+      if (closed()) throw new Dexie.DatabaseClosedError('The app closed the database for a newer version');
+      if (version !== undefined && isNewer(version)) throw newerDatabase();
+      const req = version === undefined ? real.open(name) : real.open(name, version);
+      // Added before Dexie's handler, so it runs first.
+      req.addEventListener('success', () => {
+        if (closed() || isNewer(req.result.version)) req.result.close();
+      });
+      return req;
     },
     cmp: (a: unknown, b: unknown) => real.cmp(a, b),
     deleteDatabase: (name: string) => real.deleteDatabase(name),
@@ -103,18 +103,23 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
   // when a record was written outside Dexie (a second tab's raw write, the Playwright seeds), and saves nothing at this size.
   const dexieOpts: DexieOptions = { cache: 'disabled' };
   const factory = (opts.indexedDB ?? Dexie.dependencies.indexedDB) as IDBFactory | undefined;
-  if (factory) dexieOpts.indexedDB = guardedFactory(factory); // none: Dexie raises MissingAPIError
+  let closed = false; // closed for good, for a newer version elsewhere (design 7.4.8)
+  if (factory) dexieOpts.indexedDB = guardedFactory(factory, () => closed); // none: Dexie raises MissingAPIError
   if (opts.IDBKeyRange) dexieOpts.IDBKeyRange = opts.IDBKeyRange;
   const name = opts.name ?? 'baby-tracker';
   const db = new AppDb(name, dexieOpts);
 
-  // A newer app version opened in another tab: let go of the database and reload, once no write is waiting (#75).
-  // Returning false keeps Dexie from closing the connection first.
+  // A newer app version opened in another tab: finish what is in progress, reads and reopens included, close for good,
+  // then reload, or let boot keep the screen (#75, #153). Returning false keeps Dexie from closing the connection first.
   let leaving = false;
-  db.on('versionchange', () => {
-    if (!leaving) {
+  db.on('versionchange', (ev: IDBVersionChangeEvent) => {
+    // A connection that arrived after the final close (none should): it must not block the upgrade.
+    if (closed) (ev.target as IDBDatabase | null)?.close();
+    else if (!leaving) {
       leaving = true;
       void db.writes.whenIdle().then(() => {
+        closed = true;
+        db.onReopenFailed = undefined; // a refused open from here on is ours, not a failure to report
         db.close();
         if (opts.reload) opts.reload();
         else (globalThis as { location?: { reload?: () => void } }).location?.reload?.();

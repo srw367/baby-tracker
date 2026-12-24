@@ -23,6 +23,7 @@ import { careAgedTimeText, careDayTitle, careLastReadingText, careNewestText, ca
 import { resolveTime } from '../view/time-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
+const COPIED_DOSE = 'Dose filled in from an earlier entry';
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 // Only changed text is written: the age is repainted by the ticker while the form is open (#116).
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
@@ -73,6 +74,7 @@ export const logCare: Screen = (root, ctx, route) => {
     let unitPicked = false;
     let unit = temp?.details.reading.unit ?? (units === 'metric' ? 'c' : 'f');
     let dirty = false;
+    let picked = false; // a medicine added, or on a new dose form another one chosen: asked about only once stopped
     let busy = false;
     let requiresReopen = false;
     let held = false; // after a refused save that left a saveable form: Save waits for a tap on a field (#116)
@@ -81,7 +83,14 @@ export const logCare: Screen = (root, ctx, route) => {
     let actions = 0; // counts those acts, so that a refusal loaded after one is dropped (#123)
 
     const title = kind === 'medicine' ? 'Medicine' : 'Temperature';
-    const frame = createFormFrame(ctx, { title: editing ? `Edit ${title.toLowerCase()}` : title, isDirty: () => fields.isDirty() || dirty });
+    const changed = () => fields.isDirty() || dirty || (adding && productLabel.value.trim() !== '');
+    const frame = createFormFrame(ctx, {
+      title: editing ? `Edit ${title.toLowerCase()}` : title,
+      // After "The entry changed…" the draft can't be saved, so Back leaves it without asking; Reload asks. A reload would
+      // not bring a picked medicine back: it holds back an update's reload, and Back asks about it once stopped (design 7.4.8).
+      isDirty: () => (ctx.stopped() ? changed() || picked : !requiresReopen && changed()),
+      unsaved: () => changed() || picked,
+    });
     let lastAt: number | undefined;
     const fields = createEntryFields(ctx, {
       defaultLocation: place, zone: editing?.startZone ?? ctx.zone(), homeZone,
@@ -145,6 +154,7 @@ export const logCare: Screen = (root, ctx, route) => {
             dropError();
             release();
             if (editing && !same) dirty = true;
+            if (!editing && !same) picked = true;
             product = p;
             allMedicine = false;
             if (keep) {
@@ -182,6 +192,14 @@ export const logCare: Screen = (root, ctx, route) => {
     };
     const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
     function paintSource() {
+      // Nothing refreshes these lines once stopped, and their age would keep counting from data the other tab may have
+      // replaced (design 7.4.8). A copied dose still on the form says it was not typed here.
+      if (ctx.stopped()) {
+        setText(sourceText, medSource ? COPIED_DOSE : '');
+        setText(newestText, '');
+        newestText.hidden = true;
+        return;
+      }
       // A temperature copies nothing (PO decision 315): the newest recorded reading is stated, never filled in.
       if (kind === 'temperature') {
         setText(sourceText, newest?.kind === 'temperature' ? careLastReadingText(newest, unit, homeZone, ctx.now(), ctx.zone()) : '');
@@ -337,6 +355,7 @@ export const logCare: Screen = (root, ctx, route) => {
       try {
         const previous = product;
         product = await ctx.entries.addProduct(productLabel.value);
+        picked = true;
         products = await ctx.entries.listProducts();
         generation += 1;
         allMedicine = false;
@@ -362,9 +381,11 @@ export const logCare: Screen = (root, ctx, route) => {
       linkId = null; checkedLink = linked = undefined; dirty = true; paintLink();
     });
     function paintLink() {
-      setText(linkSummary, linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${aged(linked)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
+      // Its age too would keep counting from data that may have been replaced (design 7.4.8).
+      const gone = ctx.stopped();
+      setText(linkSummary, gone ? '' : linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${aged(linked)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
         : linkId ? 'Linked reading unavailable' : '');
-      linkSummary.hidden = !linkId;
+      linkSummary.hidden = gone || !linkId;
       clearLink.hidden = !linkId;
     }
     const pick = action('Link a temperature', () => {
@@ -440,8 +461,7 @@ export const logCare: Screen = (root, ctx, route) => {
       offerUndo(ctx, result, { parts: [text] });
     };
     const reportStale = () => {
-      requiresReopen = true;
-      frame.release();
+      requiresReopen = true; // the form stays registered: the draft is still on screen
       frame.showError('The entry changed. Your draft was not saved. Reopen the entry to review the current values.');
     };
     // The form is gone: say it on whatever screen is open. A write that was slow has said it already (#75, #116).

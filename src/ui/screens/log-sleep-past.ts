@@ -59,7 +59,7 @@ export const logSleepPast: Screen = (root, ctx) => {
         h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settleBox.el),
       ],
     });
-    const frame = createFormFrame(ctx, { title: 'Past sleep', isDirty: () => touched || fields.isDirty() });
+    const frame = createFormFrame(ctx, { title: 'Past sleep', isDirty: () => touched || fields.isDirty() || start.holdsText() || end.holdsText() });
 
     const typeError = h('p', { class: 'field-error', role: 'alert' });
     typeError.hidden = true;

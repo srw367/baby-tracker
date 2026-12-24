@@ -67,7 +67,15 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const [defaultLocation, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
     if (disposed) return;
 
-    const frame = createFormFrame(ctx, { title: 'Breast feed · running', isDirty: () => false });
+    // What the screen holds and has not stored; set once its controls exist. This screen saves as you go, so Back asks only
+    // once nothing can be saved (design data-model-and-storage.md 7.4.8).
+    let unsaved = (): boolean => false;
+    const frame = createFormFrame(ctx, {
+      title: 'Breast feed · running',
+      isDirty: () => ctx.stopped() && unsaved(),
+      unsaved: () => unsaved(),
+      discardText: 'Discard what you typed?',
+    });
     const sink: { fail(e: unknown): void } = { fail: () => {} };
 
     // The entry is gone, deleted or stopped elsewhere: save the comment (queued first), then show the edit form.
@@ -112,6 +120,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
     const { fields } = running;
     sink.fail = running.fail;
     flushAll = (mode = 'leave') => [running.flush(mode)].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
+    unsaved = () => running.unsaved() || endChoice.mode !== 'now' || ended.holdsText() || started.unsaved();
 
     frame.body.append(sideEl, elapsedEl, sidesEl, started.el, switchBtn, ended.el, overEl, stopBtn, createRunningDelete(ctx, { id, deleted: 'Breast feed deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el, fields.optionalEl); // Delete above the Optional group (N-01.5)
     root.append(frame.el);

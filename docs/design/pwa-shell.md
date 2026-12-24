@@ -598,6 +598,9 @@ interface PendingWrites {
   onSlow(cb: (e: 'waiting' | 'failed' | 'clear') => void): () => void;
 }                                                // waiting: the first write passed SLOW_WRITE_MS (5,000)
                                                  // failed: a slow write rejected; clear: no slow write is left
+// #153 (data-model §7.4.8): whenIdle also waits for open reads and for an open of the database in
+// progress, and the versionchange handler reloads on its own only when the screen has nothing
+// to keep.
 // whenIdle: resolves only when pending() is 0 and is still 0 after a macrotask; otherwise it keeps
 // waiting. One save can be several transactions (findOrAddPlace then create; queued running-screen
 // writes), so the count touches 0 between them.
@@ -676,7 +679,8 @@ forms' own guards stay as they are.
   `controllerchange` reload waits for `whenIdle()`, so every transaction of a
   multi-step save is stored first.
 - **A newer version in another tab.** The `versionchange` handler closes and
-  reloads only after `whenIdle()`. Until then the connection stays open, so a
+  reloads only after `whenIdle()`, and with something to keep on screen it shows the
+  notice instead of reloading (#153, data-model §7.4.8). Until then the connection stays open, so a
   later step of the same save can still run; the newer tab's upgrade waits and, if
   that lasts past its watchdog, shows `db-blocked`.
 
@@ -684,6 +688,7 @@ forms' own guards stay as they are.
 save in progress ─ versionchange or controllerchange ─> whenIdle()
   tx 1 settles (count 0) ─> tx 2 starts before the macrotask ─> keep waiting
   tx 2 settles (count 0) ─> still 0 after a macrotask ─> close (versionchange only), one reload
+                                                         (nothing to keep; else data-model §7.4.8)
 ```
 
 **What can't be told apart:** a wait at `check` or `seed` is either another
