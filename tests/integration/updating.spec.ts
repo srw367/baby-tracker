@@ -3,9 +3,10 @@
 // The upgrade under test is version 2 (or 1) to the current one, held with updating-support.ts. Synthetic data only.
 import { dumpAll, errorScreen, openAtV2, pauseClock, ready, test, upgraded } from './second-tab-support';
 import { expect } from '@playwright/test';
-import { controlled, open } from './support';
+import { STORE_DB, controlled, open } from './support';
 import {
   ADVICE,
+  BODY,
   SENTINEL,
   TITLE,
   currentStamp,
@@ -18,13 +19,14 @@ import {
   probe,
   release,
   setVisibility,
+  statusTexts,
   storedAt,
   strayErrors,
   updating,
   v1History,
   v2History,
 } from './updating-support';
-import { KEEP_LINE, blankPage, retry, snapshot } from './version-support';
+import { KEEP_LINE, NEWER, TITLE as NEWER_TITLE, blankPage, retry, snapshot } from './version-support';
 
 const FAILED_TITLE = 'The app could not update your data';
 const QUOTA_TITLE = 'The phone is out of storage';
@@ -127,6 +129,81 @@ test('N-07.35 the 2 minutes without progress start again when the app becomes vi
   await expect(updating(page)).not.toContainText(ADVICE);
   await page.clock.runFor(21_000);
   await expect(updating(page)).toContainText(ADVICE);
+});
+
+test('N-07.35 the advice goes when progress resumes, and comes back after another 2 minutes without it', async ({ page, context, baseURL }) => {
+  await installClock(context);
+  await storedAt(context, baseURL, page, 2, v2History(600));
+  await instrument(page, { holdAt: 200 });
+  await page.goto(baseURL!);
+  await held(page, 200);
+  await expectUpdating(page);
+  await pauseClock(page);
+  await page.clock.runFor(121_000);
+  await expect(updating(page)).toContainText(ADVICE);
+
+  await release(page, 400);
+  await held(page, 400);
+
+  await expect(updating(page)).toContainText(done(400));
+  await expect(updating(page)).not.toContainText(ADVICE);
+  await page.clock.runFor(121_000);
+  await expect(updating(page)).toContainText(ADVICE);
+});
+
+test('N-07.35 a screen reader is told the title with the body, and the advice, each in its own status region, and not the count; the screen is the main landmark', async ({ page, context, baseURL }) => {
+  await installClock(context);
+  await storedAt(context, baseURL, page, 2, v2History(600));
+  await instrument(page, { holdAt: 200 });
+  await page.goto(baseURL!);
+  await held(page, 200);
+  await expectUpdating(page);
+  await expect(page.getByRole('main')).toContainText(done(200));
+  // The advice needs a region that is on screen, empty, before it: text that arrives with its region may not be announced.
+  expect(await statusTexts(page)).toEqual([TITLE + BODY, '']);
+  await pauseClock(page);
+
+  await page.clock.runFor(121_000);
+
+  await expect(updating(page)).toContainText(ADVICE);
+  expect(await statusTexts(page)).toEqual([TITLE + BODY, ADVICE]);
+});
+
+// ---------------------------------------------------------------- another tab asks for a newer version
+
+test('N-07.86 another tab asks for a newer version halfway through: it waits, the upgrade commits whole, then one reload to the newer-data screen, with every record', async ({ page, context, baseURL }) => {
+  const records = v2History(600);
+  await storedAt(context, baseURL, page, 2, records);
+  await instrument(page, { holdAt: 200 });
+  await page.goto(baseURL!);
+  await held(page, 200);
+  const other = await blankPage(context, baseURL);
+  await other.evaluate(
+    ([name, version]) => {
+      const w = window as unknown as { __newer: string };
+      w.__newer = 'waiting';
+      const req = indexedDB.open(name, version);
+      req.onerror = () => (w.__newer = 'failed');
+      req.onsuccess = () => {
+        req.result.close();
+        w.__newer = 'open';
+      };
+    },
+    [STORE_DB, NEWER] as [string, number],
+  );
+  const asked = () => other.evaluate(() => (window as unknown as { __newer: string }).__newer);
+  await expectUpdating(page);
+  expect(await asked(), 'the request waits behind the upgrade').toBe('waiting');
+  expect(await loads(page)).toBe(1);
+
+  await release(page);
+
+  await expect(page.getByRole('heading', { name: NEWER_TITLE })).toBeVisible();
+  await expect.poll(asked).toBe('open');
+  expect(await loads(page), 'one reload').toBe(2);
+  const stored = await snapshot(other);
+  expect(stored.version).toBe(NEWER);
+  for (const [store, rows] of Object.entries(upgraded(records))) expect(byKey(stored.stores[store]!.rows as Record<string, unknown>[]), store).toEqual(byKey(rows));
 });
 
 // ---------------------------------------------------------------- interrupted
@@ -421,6 +498,18 @@ test('N-07.31 the screen is kept on: asked for when the upgrade starts, again on
   await setVisibility(page, 'hidden');
   await setVisibility(page, 'visible');
   expect((await probe(page, '__wake')).types, 'not asked for once the app is open').toEqual(['screen', 'screen']);
+});
+
+test('N-07.31 a wake lock granted only after the upgrade has ended is released at once', async ({ page, context, baseURL }) => {
+  await storedAt(context, baseURL, page, 2, v2History(600));
+  await instrument(page, { wakeLock: 'granted-later' });
+  await page.goto(baseURL!);
+  await ready(page).waitFor();
+  expect((await probe(page, '__wake')).released, 'asked for during the upgrade, not granted yet').toEqual([false]);
+
+  await page.evaluate(() => (window as unknown as { __wake: { grant: () => void } }).__wake.grant());
+
+  await page.waitForFunction(() => (window as unknown as { __wake: { released: boolean[] } }).__wake.released[0] === true);
 });
 
 test('N-07.31 a progress display that throws does not abort the upgrade', async ({ page, context, baseURL }) => {

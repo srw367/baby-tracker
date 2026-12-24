@@ -10,6 +10,8 @@ export function createUpdatingScreen(root: HTMLElement) {
   const count = h('p', {});
   const keep = h('p', {}, KEEP_LINE);
   const advice = h('p', {}, UPDATING_TEXT.advice);
+  // A screen reader reads a status region whole on each change, so the count is in none, and the advice has its own.
+  const adviceRegion = h('div', { role: 'status' });
   const number = new Intl.NumberFormat('en-US');
   let on = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -18,7 +20,7 @@ export function createUpdatingScreen(root: HTMLElement) {
   const restart = () => {
     clearTimeout(timer);
     advice.remove();
-    timer = setTimeout(() => keep.before(advice), STALL_MS);
+    timer = setTimeout(() => adviceRegion.append(advice), STALL_MS);
   };
   const release = (lock: WakeLockSentinel) => void lock.release().catch(() => {});
   // Keeps the screen from locking, where the phone can. Missing, throwing or refused (also late): nothing changes.
@@ -43,7 +45,8 @@ export function createUpdatingScreen(root: HTMLElement) {
     show() {
       if (on) return;
       on = true;
-      const screen = h('main', { class: 'error-screen', role: 'status' }, h('h1', {}, UPDATING_TEXT.title), h('p', {}, UPDATING_TEXT.body), count, keep);
+      const news = h('div', { role: 'status' }, h('h1', {}, UPDATING_TEXT.title), h('p', {}, UPDATING_TEXT.body));
+      const screen = h('main', { class: 'error-screen' }, news, count, adviceRegion, keep);
       clear(root);
       root.dataset.state = 'upgrading';
       root.append(screen);

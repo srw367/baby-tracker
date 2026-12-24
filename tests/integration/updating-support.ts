@@ -128,7 +128,7 @@ export interface Gate {
   hangCheck?: boolean;
   /** Withhold the answer of the version read until __answerRead() is called. */
   lateRead?: boolean;
-  wakeLock?: 'missing' | 'granted' | 'refused-later' | 'throws';
+  wakeLock?: 'missing' | 'granted' | 'granted-later' | 'refused-later' | 'throws';
   /** Every write of the progress text, or inside the updating screen, throws. */
   progressThrows?: boolean;
 }
@@ -146,7 +146,7 @@ interface Probe {
   __threw: number;
   __strays: number;
   __updates: number;
-  __wake: { types: string[]; released: boolean[]; refuse?: () => void };
+  __wake: { types: string[]; released: boolean[]; refuse?: () => void; grant?: () => void };
 }
 export const probe = <K extends keyof Probe>(page: Page, key: K) => page.evaluate((k) => (window as unknown as Probe)[k as K], key) as Promise<Probe[K]>;
 
@@ -256,12 +256,14 @@ export async function instrument(page: Page, gate: Gate = {}) {
             return new Promise((_, reject) => (w.__wake.refuse = () => reject(new DOMException('synthetic', 'NotAllowedError'))));
           }
           const i = w.__wake.released.push(false) - 1;
-          return Promise.resolve({
+          const lock = {
             released: false,
             release: async () => void (w.__wake.released[i] = true),
             addEventListener() {},
             removeEventListener() {},
-          });
+          };
+          if (g.wakeLock === 'granted-later') return new Promise((resolve) => (w.__wake.grant = () => resolve(lock)));
+          return Promise.resolve(lock);
         },
       };
       Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: g.wakeLock === 'missing' ? undefined : api });
@@ -348,6 +350,9 @@ export const installClock = (context: BrowserContext) => context.clock.install({
 
 export const updating = (page: Page) => page.locator('[data-state="upgrading"]');
 export const done = (n: number) => new RegExp(`(?<![\\d,])${n.toLocaleString('en-US')} done`);
+
+/** The text of each status region of the screen, which is what a screen reader is told. */
+export const statusTexts = (page: Page) => page.locator('main [role="status"]').allTextContents();
 
 /** The updating screen of design 7.4.3: its words, and nothing to tap. */
 export async function expectUpdating(page: Page) {
