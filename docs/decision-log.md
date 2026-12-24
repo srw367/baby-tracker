@@ -358,3 +358,5 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 350 | 2026-12-24 | Open points of storage version 4 settled by the PM and written in outings-and-growth.md: an unreadable birth date and sex can be cleared, how weights and heights are shown, and that #156b and #156c go out in one merge. | PM | #156, F-10, S-07 |
 | 351 | 2026-12-24 | The weight and height release is app version 0.3.0. After it, problems are fixed forward: the version before it can't open the upgraded data. | PM | #156, N-07, ADR 0014 |
 | 352 | 2026-12-24 | Browser test runs in two worktrees must not share port 4173: a run whose log says the port is in use has tested the other copy and doesn't count. | PM | - |
+| 353 | 2026-12-24 | Delete on a weight or height edit screen is refused when the entry changed since, as on a breast feed. | PM | #156, F-07 |
+| 354 | 2026-12-24 | The weight and height release passed both reviews, their re-checks and CI (3511646). It waits on its branch for the conditions of outings-and-growth.md 2.1, the parents' own test among them. | PM | #156, #193 |
