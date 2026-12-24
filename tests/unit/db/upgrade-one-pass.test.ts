@@ -3,12 +3,14 @@
 // Until version 4 exists the upgrade under test ends at version 3. Synthetic data only.
 //
 // INTERFACE ASSUMED (design 7.4.2): openDb takes onProgress(recordsDone) and reports the step 'upgrade' with no blocker too.
+import Dexie from 'dexie';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { migrateRecord, type MigrationTable } from '../../../src/db/migrations';
 import { AppDb, SCHEMA_VERSION } from '../../../src/db/schema';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { CURRENT, database, failure, freshName, openApp as open, snapshot } from '../../fixtures/newer-database';
 import { VERSIONED, diapers, oldDatabase, patchNative, recordKeys, stamped, watchUpgradeWrites } from '../../fixtures/old-database';
+import { openRaw, track, until } from '../../fixtures/second-context';
 import { V1_STORES, v1Sample } from '../../fixtures/schema/v1';
 import { V2_STORES, v2Sample } from '../../fixtures/schema/v2';
 import { V3_STORES } from '../../fixtures/schema/v3';
@@ -134,6 +136,43 @@ describe('N-07.31 reports cannot abort the upgrade', () => {
     expect(thrown.step).toBe(1);
     expect(thrown.progress).toBeGreaterThan(0);
     expect(await snapshot(factory, name)).toEqual(stamped(before, SCHEMA_VERSION));
+  });
+});
+
+describe('N-07.31 the screen is not part of the upgrade transaction', () => {
+  // A throw out of an upgradeneeded listener aborts the upgrade, and with a blocker the step is told from such a listener.
+  test('N-07.31 an onStep that throws at upgrade when the blocking connection closes does not abort it', async () => {
+    const { factory, name } = await oldDatabase(2, { entries: diapers(250, 2) });
+    const before = await snapshot(factory, name);
+    const blocker = await openRaw(factory, name);
+    const seen: string[] = [];
+
+    const opening = track(
+      open(factory, name, {
+        onStep: (s: string) => {
+          seen.push(s);
+          if (s === 'upgrade') throw new Error('synthetic screen failure');
+        },
+      }),
+    );
+    await until(() => seen.includes('blocked'), 'the upgrade is blocked');
+    blocker.close();
+    await until(() => opening.state !== 'pending', 'openDb settles');
+
+    expect(opening.state).toBe('resolved');
+    opening.value!.close();
+    expect(seen).toEqual(['open', 'blocked', 'upgrade', 'check']);
+    expect(await snapshot(factory, name)).toEqual(stamped(before, SCHEMA_VERSION));
+  });
+
+  // What the listener starts, a Dexie query or a promise, must not join the transaction and be waited for by it.
+  test('N-07.31 with no other tab, the listener is told of the upgrade outside its transaction', async () => {
+    const { factory, name } = await oldDatabase(2);
+    const current: unknown[] = [];
+
+    (await open(factory, name, { onStep: (s: string) => s === 'upgrade' && current.push(Dexie.currentTransaction) })).close();
+
+    expect(current).toEqual([null]);
   });
 });
 
