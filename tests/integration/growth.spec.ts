@@ -4,6 +4,7 @@
 //
 // Accessible names the implementer must match: Home button "Growth"; textboxes whose names hold "(lb)", "(oz)", "(in)",
 // "(kg)", "(cm)", each with inputmode="decimal"; the buttons "Save" and "Delete".
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { eid, fDiaper, stored, type Rec } from '../fixtures/export-builders';
 import { fGrowth } from '../fixtures/growth-outing';
@@ -36,6 +37,12 @@ async function newForm(page: Page, context: BrowserContext, baseURL: string | un
   await start(page, context, baseURL);
   await btn(page, 'Growth').click();
   await expect(box(page, 'lb')).toBeVisible();
+}
+// Save can come up where Growth was, and pressed at once it is a double tap, ignored (ADR 0050, #190). The page's clock is
+// moved past the burst; no time is waited.
+async function pastBurst(page: Page) {
+  await expect(save(page)).toBeVisible();
+  await page.clock.runFor(BURST_WAIT_MS);
 }
 /** Stores the records first, then opens the edit screen of the first. */
 async function editForm(page: Page, context: BrowserContext, baseURL: string | undefined, ...recs: Rec[]) {
@@ -224,6 +231,7 @@ test.describe('F-10.7 the last readings', () => {
     await btn(page, 'Growth').click();
     await expect(lastLines(page)).toHaveText([WEIGHT, HEIGHT]);
     for (const unit of ['lb', 'oz', 'in'] as const) await expect(box(page, unit)).toHaveValue('');
+    await pastBurst(page);
     await save(page).click();
     await expectBy(page, 'Save', EMPTY); // nothing is taken over from the last reading
     expect(await rows(page)).toHaveLength(4);
@@ -265,6 +273,7 @@ test.describe('F-10.3 F-10.4 refusals are said by Save', () => {
     test(`F-10.3 F-10.4 every refusal is shown directly above Save and nothing is stored (${width}x${height})`, async ({ page, context, baseURL }) => {
       await page.setViewportSize({ width, height });
       await newForm(page, context, baseURL);
+      await pastBurst(page);
       for (const [lb, oz, inches, text] of [
         ['', '', '', EMPTY],
         ['12', '16', '', 'Ounces must be less than 16.'],
