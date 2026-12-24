@@ -143,9 +143,9 @@ type Baby = { birthDate: string /* 'YYYY-MM-DD' */; sex: 'female' | 'male' };
 | --- | --- |
 | `validateSharedSetting` | Key `baby`: `null`, or a plain object with exactly the two own keys, `birthDate` a real calendar date written `YYYY-MM-DD` (four-digit year; 30 February is refused) and `sex` `female` or `male` |
 | `rebuildSetting` | Today it passes object values through unchanged, except `tempLocation`. A `baby` object is rebuilt to `{ birthDate, sex }` from own properties |
-| Repository | `getBaby(): Promise<Baby \| null>`, `null` for anything invalid. `setBaby(value: Baby \| null)` validates, then writes like other settings (`dirty`, `localSeq`). Clearing stores `null`; the record is never removed (D-05). `getBabyState(): Promise<'none' \| 'saved' \| 'unreadable'>` says whether something is stored without handing out either value. A stored value is read as export and import read it (extra keys dropped) |
+| Repository | `getBaby(): Promise<Baby \| null>`, `null` for anything invalid. `setBaby(value: Baby \| null)` validates, then writes like other settings (`dirty`, `localSeq`). Clearing stores `null`; the record is never removed (D-05). `getBabyState(): Promise<'none' \| 'saved' \| 'unreadable'>` says whether something is stored without handing out either value. A stored record is read and checked whole, as export and import do (extra keys dropped), so a damaged record is "unreadable"; `setBaby` then drops a stored `rev` that is no server revision, so that Clear works on it (security review of #156b) |
 | Settings screen | Only when a value is stored: "Baby's birth date and sex are saved." and **Clear**, which asks "Clear the baby's birth date and sex?" with the buttons **Clear** and **Cancel**, on the right, away from the first Clear (ADR 0050). A stored value that can't be read must still be removable: the line is then "A birth date and sex are stored but can't be read.", with the same Clear (PM, #156b). The values aren't shown. Phase 4 adds the fields |
-| Import | The merge rules don't change: the phone's own value, or its clearing, is kept. When the file adds a value (or replaces an unreadable one), the preview shows both values under "Settings that will change", so a wrong file is noticed: "Baby's birth date and sex will be added: Mar 4, 2026, female" (decision 324). The date is written out from the text, never through a time zone. A `null` record gets no line |
+| Import | The merge rules don't change: the phone's own value, or its clearing, is kept. When the file adds a value (or replaces an unreadable one), the preview shows both values under "Settings that will change", so a wrong file is noticed: "Baby's birth date and sex will be added: Mar 4, 2026, female" (decision 324). The date is written out from the text, never through a time zone. A `null` record gets no line, except when it replaces an unreadable one: "Baby's birth date and sex that can't be read will be removed" (PM, #156c) |
 | Export | In the JSON backup, not in the CSV |
 
 A birth date in the future is not refused, on import or in the repository; the entry
@@ -191,6 +191,21 @@ Comment), as on the other forms (decision 114).
   temperature form (comma, trailing point).
 - **Edit.** A box the parent doesn't touch keeps its stored number exactly and isn't
   range-checked. Clearing one of two values is allowed; clearing both is refused.
+  A value the entry doesn't have uses the Settings unit. The boxes show the value
+  rounded as it reads (below); a whole-pound weight shows 0 in the oz box (PM, #156c).
+- **Units are fixed when the form opens.** Labels and units stay as they were, also if
+  the setting changes meanwhile (PM, #156c).
+- **Ounces.** An empty oz box counts as 0 when lb is filled. Negative ounces get the
+  same message as ounces of 16 or more (PM, #156c).
+- **Several things wrong:** the first in the order pounds, ounces (or kg), height is
+  shown. For lb and oz, "Is the unit right?" compares the pounds typed with the kg
+  range (PM, #156c).
+- **Last readings** follow the temperature form: the same age rule, and the year for an
+  entry from an earlier year (PM, #156c).
+- **Titles** "Weight and height" and "Edit weight and height"; toasts "Weight and height
+  logged", "updated" and "deleted". No text judges the baby's weight or height (PM, #156c).
+- **Delete** on a stale edit screen behaves as on the diaper, bottle and sleep edit
+  screens today: only Save checks for a newer change (PM, #156c).
 - Two taps: Growth, Save. Typing isn't a tap (N-03).
 
 **How a stored value reads** (PM, #156b; Timeline and last readings): pounds as above,

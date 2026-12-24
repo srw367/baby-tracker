@@ -7,6 +7,7 @@ import { logEdit } from './log-edit';
 import { logFeed } from './log-feed';
 import { logFeedEntry } from './log-feed-run';
 import { logFeedPast } from './log-feed-past';
+import { logGrowth } from './log-growth';
 import { logSleep } from './log-sleep';
 import { logSleepPast } from './log-sleep-past';
 import { logSleepEntry } from './log-sleep-run';
@@ -29,6 +30,7 @@ export const log: Screen = (root, ctx, route) => {
   }
   if (route.kind === 'solids') return logSolids(root, ctx, route);
   if (route.kind === 'medicine' || route.kind === 'temperature') return logCare(root, ctx, route);
-  // 'growth' and 'outing' records can exist (a backup); their screens are #156c and #157.
+  if (route.kind === 'growth') return route.id ? logEdit(root, ctx, route) : logGrowth(root, ctx, route);
+  // 'outing' records can exist (a backup); their screens are #157.
   return placeholder(root, ctx, route);
 };

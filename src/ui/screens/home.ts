@@ -102,7 +102,7 @@ export const home: Screen = (root, ctx) => {
   root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, h('section', { class: 'more', 'aria-label': 'Catch up' }, catchUpBtn), timers);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
-  for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const]) {
+  for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const, { kind: 'growth', label: 'Growth' } as const]) {
     const b = h('button', { type: 'button', class: 'btn btn-quick', 'data-log-kind': q.kind, 'data-nav': '' }, q.label);
     b.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: q.kind }));
     quick.append(b);

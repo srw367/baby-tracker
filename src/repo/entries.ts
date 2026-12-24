@@ -21,6 +21,7 @@ import type {
   EntryRecord,
   FeedEntry,
   GrowthDetails,
+  GrowthEntry,
   IanaZone,
   OutingDetails,
   LocationRef,
@@ -151,6 +152,8 @@ export interface EntryRepository {
   /** Empties the undo slot (after an import, and by Phase 2 after a sync pull). */
   forgetUndo(): void;
   latestByKind(kind: EntryKind): Promise<Entry | undefined>;
+  /** The newest live, valid growth entry up to `at` that has this measurement (design outings-and-growth.md 3). */
+  latestGrowth(measure: 'weight' | 'height', at: UtcMs): Promise<GrowthEntry | undefined>;
   getCare<K extends CareKind>(kind: K, id: Uuid): Promise<CareRecord<K> | undefined>;
   latestCare<K extends CareKind>(kind: K, at: UtcMs, opts?: { after?: UtcMs; productId?: Uuid }): Promise<CareRecord<K> | undefined>;
   listProducts(): Promise<Product[]>;
@@ -706,6 +709,17 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .filter((r) => r.deleted === 0)
         .first();
       return rec ? toEntry(rec) : undefined;
+    },
+
+    async latestGrowth(measure, at) {
+      const rec = await db.entries
+        .where('[kind+start]')
+        .between(['growth', -Infinity], ['growth', at], true, true)
+        .reverse()
+        .filter((r) => r.deleted === 0 && r.kind === 'growth' && validateEntry(toEntry(r), { now: at, mode: 'import' }).length === 0 &&
+          (r.details as GrowthDetails)[measure] !== null)
+        .first();
+      return rec ? (toEntry(rec) as GrowthEntry) : undefined;
     },
 
     getCare: (kind, id) => getCare(db, kind, id),

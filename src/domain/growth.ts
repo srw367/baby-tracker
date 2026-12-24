@@ -27,13 +27,18 @@ export function isHeight(q: unknown): q is Height {
 /** At most `decimals`, trailing zeros dropped. toFixed, because scaling a very large value would overflow. */
 const decimal = (x: number, decimals: number): string => String(Number(x.toFixed(decimals)));
 
+/** A weight as pounds and ounces to 0.1. Rounded to tenths of an ounce first and split after, so there is never "16 oz". */
+export function poundsOunces(w: Weight): { lb: number; oz: number } {
+  const tenths = Math.round(pounds(w) * TENTHS_PER_LB);
+  return { lb: Math.floor(tenths / TENTHS_PER_LB), oz: (tenths % TENTHS_PER_LB) / 10 };
+}
+
 /** "12 lb 8 oz" or "5.67 kg"; null for a weight that can't be shown. */
 export function weightText(q: unknown, units: 'us' | 'metric'): string | null {
   if (!isWeight(q)) return null;
   if (units === 'metric') return `${decimal(q.unit === 'kg' ? q.value : q.value * LB_TO_KG, 2)} kg`;
-  // Rounded to tenths of an ounce first and split after, so there is never "16 oz".
-  const tenths = Math.round(pounds(q) * TENTHS_PER_LB);
-  return `${Math.floor(tenths / TENTHS_PER_LB)} lb ${(tenths % TENTHS_PER_LB) / 10} oz`;
+  const { lb, oz } = poundsOunces(q);
+  return `${lb} lb ${oz} oz`;
 }
 
 /** "23.5 in" or "59.7 cm"; null for a height that can't be shown. */
