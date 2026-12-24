@@ -17,6 +17,8 @@ export interface OpenDbOptions {
   awaitPersistence?: boolean;
   /** Told the step under way, so a boot timeout can say where it stopped (#75, design pwa-shell.md 9.5). */
   onStep?: (step: OpenStep) => void;
+  /** Told the number of records written so far while an upgrade runs (design data-model-and-storage.md 7.4.2). */
+  onProgress?: (recordsDone: number) => void;
   /**
    * Told once if, after openDb has resolved, Dexie fails to open the database again (the browser had closed the connection).
    * Nothing can be saved from then on (design data-model-and-storage.md 7.4.2).
@@ -35,6 +37,22 @@ export type StorageLike = { persist(): Promise<boolean> };
 // open, so compare the floor (design 7.3.1).
 const isNewer = (nativeVersion: number) => Math.floor(nativeVersion / 10) > SCHEMA_VERSION;
 const newerDatabase = () => new Dexie.VersionError('Database is newer than this app'); // no data in the message
+
+/** Storage full, however Dexie wrapped it: itself, `inner`, `cause` or one of a ModifyError's `failures`. */
+function isStorageFull(error: unknown, depth = 0): boolean {
+  if (typeof error !== 'object' || error === null || depth > 8) return false;
+  const { name, inner, cause, failures } = error as { name?: unknown; inner?: unknown; cause?: unknown; failures?: unknown };
+  if (name === 'QuotaExceededError') return true;
+  const within = [inner, cause, ...(Array.isArray(failures) ? failures : [])];
+  return within.some((e) => isStorageFull(e, depth + 1));
+}
+
+/** What a failed upgrade is called; the transaction has rolled back (design 7.4.2). */
+function upgradeFailure(error: unknown): unknown {
+  if (isStorageFull(error)) return new Dexie.QuotaExceededError('Out of storage during the data upgrade', error as Error);
+  if ((error as { name?: unknown } | null)?.name === 'UpgradeError') return error;
+  return new Dexie.UpgradeError('The data upgrade failed', error as Error);
+}
 
 /**
  * The stored native version; 0 = no database. The open asks for no version, so it can't upgrade or block; it waits behind
@@ -127,11 +145,25 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
     }
     return false;
   });
+  // 'upgrade' is told once, by whichever comes first: the blocker leaving, or the first version's upgrade when nothing
+  // blocked. A listener that fails can't stop the upgrade (design 7.4.2).
+  let upgrading = false;
+  const tellUpgrade = () => {
+    if (upgrading) return;
+    upgrading = true;
+    try {
+      opts.onStep?.('upgrade');
+    } catch {
+      // Only the screen is lost.
+    }
+  };
+  db.upgradeReport = { upgrading: tellUpgrade, progress: (done) => opts.onProgress?.(done) };
+
   // Another connection at an older version holds up the upgrade. Recorded, not thrown: it may yet close itself.
   // No return value: false would stop Dexie's event chain.
   db.on('blocked', (ev: IDBVersionChangeEvent) => {
     opts.onStep?.('blocked');
-    ev.target?.addEventListener('upgradeneeded', () => opts.onStep?.('upgrade')); // the blocker has gone
+    ev.target?.addEventListener('upgradeneeded', tellUpgrade); // the blocker has gone
   });
 
   // Dexie reopens a newer database at its installed version when the stores are compatible, so refuse it on every open,
@@ -143,7 +175,13 @@ export async function openDb(opts: OpenDbOptions = {}): Promise<AppDb> {
   // Dexie, which retries some of them itself.
   const stored = factory ? await readNativeVersion(factory, name).catch(() => 0) : 0;
   if (isNewer(stored)) throw newerDatabase();
-  await db.open();
+  try {
+    await db.open();
+  } catch (e) {
+    throw upgrading && (e as { name?: unknown } | null)?.name !== 'VersionError' ? upgradeFailure(e) : e;
+  } finally {
+    db.upgradeReport = undefined; // a reopen has no screen to tell
+  }
   opts.onStep?.('check');
   if (!(await isSeeded(db))) {
     opts.onStep?.('seed');
