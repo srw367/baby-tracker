@@ -7,7 +7,7 @@ import { own, rebuildSetting } from '../domain/rebuild';
 import type { Baby, IanaZone, LocationRef, PlaceRecord, SharedSettingRecord, Uuid } from '../domain/types';
 import { pickMatch, placeKey, usablePlaces } from '../domain/places';
 import { hasVisibleChar, normalizePlaceName } from '../domain/text';
-import { validatePlace } from '../domain/validate';
+import { validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
 import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
@@ -81,7 +81,8 @@ function cleanLocation(loc: unknown): LocationRef {
 }
 
 export function createSettingsRepository(db: AppDb, deps: Deps): SettingsRepository {
-  async function putSetting(key: string, value: unknown): Promise<void> {
+  /** `rev` is kept as it is; `dropRev` answers for a stored one that is no server revision, which is not carried on. */
+  async function putSetting(key: string, value: unknown, dropRev?: (rev: unknown) => boolean): Promise<void> {
     const t = deps.now();
     await db.transaction('rw', db.sharedSettings, async () => {
       const existing = await db.sharedSettings.get(key);
@@ -90,7 +91,7 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
         value,
         schemaVersion: SCHEMA_VERSION,
         updatedAt: t,
-        rev: existing?.rev ?? null,
+        rev: dropRev?.(existing?.rev) ? null : (existing?.rev ?? null),
         dirty: 1,
         localSeq: (existing?.localSeq ?? 0) + 1,
       };
@@ -121,27 +122,31 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     };
   }
 
-  /** The stored 'baby' value as the export and the import read it (extra keys dropped); null when there is no record. */
-  async function storedBaby(): Promise<{ value: unknown } | null> {
+  /** The stored 'baby' record, read and checked whole as the export and the import do (extra keys dropped). */
+  async function storedBaby(): Promise<{ state: 'none' } | { state: 'unreadable' } | { state: 'saved'; value: Baby }> {
     const rec = await db.sharedSettings.get('baby');
-    return rec ? { value: own(rebuildSetting(rec), 'value') } : null;
+    if (!rec) return { state: 'none' };
+    const clean = rebuildSetting(rec) as Record<string, unknown>;
+    if (validateSharedSetting(clean, { now: 0, mode: 'import' }).length > 0) return { state: 'unreadable' };
+    const value = own(clean, 'value');
+    return isBaby(value) ? { state: 'saved', value } : { state: 'none' };
   }
 
   return {
     async getBaby() {
-      const value = (await storedBaby())?.value;
-      return isBaby(value) ? value : null;
+      const stored = await storedBaby();
+      return stored.state === 'saved' ? stored.value : null;
     },
 
     async getBabyState() {
-      const stored = await storedBaby();
-      if (stored === null || stored.value === null) return 'none';
-      return isBaby(stored.value) ? 'saved' : 'unreadable';
+      return (await storedBaby()).state;
     },
 
     async setBaby(value) {
       if (value !== null && !isBaby(value)) fail('value', 'bad-value');
-      await putSetting('baby', value === null ? null : { birthDate: value.birthDate, sex: value.sex });
+      // Clear has to work on a damaged record too: a rev that is no server revision would keep it unreadable.
+      const badRev = (rev: unknown) => !(Number.isSafeInteger(rev) && (rev as number) > 0);
+      await putSetting('baby', value === null ? null : { birthDate: value.birthDate, sex: value.sex }, badRev);
     },
 
     async getDeviceId() {

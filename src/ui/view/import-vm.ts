@@ -214,6 +214,7 @@ export function settingChangeParts(c: SettingChange): { label: string; value: st
     case 'tempLocation':
       return c.to === null ? { label: 'Temporary default place → none', value: null } : { label: 'Temporary default place → ', value: c.to };
     case 'baby':
+      if (c.to === null) return { label: "Baby's birth date and sex that can't be read will be removed", value: null };
       return { label: "Baby's birth date and sex will be added: ", value: `${dateText(c.to.birthDate)}, ${c.to.sex}` };
     case 'parentNames':
       return { label: `${plural(c.count, 'parent name is', 'parent names are')} added`, value: null };

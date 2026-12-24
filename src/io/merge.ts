@@ -42,7 +42,7 @@ export type SettingChange =
   | { what: 'homeZone'; to: string }
   | { what: 'homeName'; to: string }
   | { what: 'tempLocation'; to: string | null }
-  | { what: 'baby'; to: Baby }
+  | { what: 'baby'; to: Baby | null } // null: an unreadable value on the phone is removed
   | { what: 'parentNames'; count: number };
 
 export interface ImportSummary {
@@ -335,6 +335,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
       else if (w.rec.key === 'tempLocation') tempChange.push({ what: 'tempLocation', to: w.rec.value === null ? null : String(own(w.rec.value, 'name')) });
       // Added, or replacing one that can't be read: both values are shown, so a wrong file is noticed (decision 324).
       else if (w.rec.key === 'baby' && isBaby(w.rec.value)) babyChange.push({ what: 'baby', to: w.rec.value });
+      else if (w.rec.key === 'baby' && w.local !== null && !w.local.valid) babyChange.push({ what: 'baby', to: null });
       else if (String(w.rec.key).startsWith('parentName:')) parentNames += 1;
     }
   }
