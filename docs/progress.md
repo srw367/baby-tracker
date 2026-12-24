@@ -153,7 +153,7 @@ As of 2026-12-24, 01:00 UTC. GitHub Issues are the task list; this is the summar
 | #153 typed input kept when another tab upgrades | Merged as version 0.2.0 (PR #181). Must be live one deploy before storage version 4 |
 | #163, #172, #178 unreliable tests | Fixed (PR #169, #174, #179); #173 holds the small rest |
 | #175 slow CI | Browser tests in four parallel jobs (PR #176), each stopped after 30 minutes (#180, PR #183) |
-| Phase 3: #156 weight and height, #157 outings, #158 time outside | Designed (`outings-and-growth.md`). Storage version 4 (#156b) is being built on a branch |
+| Phase 3: #156 weight and height, #157 outings, #158 time outside | Designed (`outings-and-growth.md`). Storage version 4 and the weight and height form (#156) are built on a branch; reviews and the parents' own test come before the release |
 | #21, #42, #44, #46, #52, #76 | Phase 2 |
 | #50, #55 | Phase 3 |
 | #177 leaving Settings drops typed text | Open, Sev 3 |

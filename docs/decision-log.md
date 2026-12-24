@@ -353,3 +353,8 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 345 | 2026-12-24 | Only the title, message and advice of the updating screen are announced to screen readers, not the count. | PM | #112 |
 | 346 | 2026-12-24 | A failure just after an upgrade was stored may still say the data could not be updated. Accepted: it is rare, nothing is lost and Try again opens the app. | PM | #112 |
 | 347 | 2026-12-24 | #156b is built on a branch while #112 goes live. It is not merged before the conditions in outings-and-growth.md 2.1 are met, including the parents' own test. | PM | #156 |
+| 348 | 2026-12-24 | #186 was a real bug: Settings moved its choices under a tap. The first fix failed its review (Settings could stay blank) and was corrected before the merge (PR #188). Similar cases on other screens are #189. | PM | #186, #189, F-13 |
+| 349 | 2026-12-24 | #190 was only the test: the double-tap rule ignored its second tap, as ADR 0050 intends (PR #191). | PM | #190, F-04 |
+| 350 | 2026-12-24 | Open points of storage version 4 settled by the PM and written in outings-and-growth.md: an unreadable birth date and sex can be cleared, how weights and heights are shown, and that #156b and #156c go out in one merge. | PM | #156, F-10, S-07 |
+| 351 | 2026-12-24 | The weight and height release is app version 0.3.0. After it, problems are fixed forward: the version before it can't open the upgraded data. | PM | #156, N-07, ADR 0014 |
+| 352 | 2026-12-24 | Browser test runs in two worktrees must not share port 4173: a run whose log says the port is in use has tested the other copy and doesn't count. | PM | - |
