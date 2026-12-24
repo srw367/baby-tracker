@@ -140,7 +140,11 @@ export class AppDb extends Dexie {
       } catch (e) {
         // Dexie rejects open() with whatever was thrown, which a plain Error would hide from the boot error screen.
         // Rethrown as Dexie's UpgradeError (fixed text: no record content), the transaction aborts and the data stays as it was.
-        throw new Dexie.UpgradeError(`The data upgrade to version ${SCHEMA_VERSION} failed`, e as Error);
+        // A browser that aborts with writes still queued leaves Dexie to fail on something else, and only the transaction says
+        // why. Nothing but storage full is taken from it, so no other failure is ever named that.
+        const abort = tx.idbtrans.error;
+        const cause = abort?.name === 'QuotaExceededError' ? abort : e;
+        throw new Dexie.UpgradeError(`The data upgrade to version ${SCHEMA_VERSION} failed`, cause as Error);
       }
     };
 

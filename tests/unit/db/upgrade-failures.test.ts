@@ -41,6 +41,22 @@ const CASES: { what: string; kind: string; arrange(records: number): void }[] = 
     kind: 'quota',
     arrange: (records) => void watchUpgradeWrites((n) => (n === records ? (tx) => tx._abort('QuotaExceededError') : undefined)),
   },
+  // With writes still queued, what Dexie meets next hides the reason; only the transaction still says it.
+  {
+    what: 'storage full as an abort while writes are queued',
+    kind: 'quota',
+    arrange: () => void watchUpgradeWrites((n) => (n === 100 ? (tx) => tx._abort('QuotaExceededError') : undefined)),
+  },
+  {
+    what: 'storage full as an abort while the last writes are queued',
+    kind: 'quota',
+    arrange: (records) => void watchUpgradeWrites((n) => (n === records - 2 ? (tx) => tx._abort('QuotaExceededError') : undefined)),
+  },
+  {
+    what: 'another reason as an abort while writes are queued',
+    kind: 'db-upgrade-failed',
+    arrange: () => void watchUpgradeWrites((n) => (n === 100 ? (tx) => tx._abort('UnknownError') : undefined)),
+  },
   {
     what: 'an abort with no cause',
     kind: 'db-upgrade-failed',
