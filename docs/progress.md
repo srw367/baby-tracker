@@ -121,10 +121,13 @@ task list; this file is the running status and the usage budget.
 | 2026-12-23 ~05:38 UTC | 39% | 1% (new week) | 49% | #135, #138, #139 merged; #137 fix in review |
 | 2026-12-23 ~07:08 UTC | 48% (resets 07:10) | 3% | 55% | #140 and #142 in their last review |
 | 2026-12-23 ~07:23 UTC | 1% (resets 12:10) | 3% | 57% | #140, #142 merged; #143 started |
+| 2026-12-23 ~17:46 UTC | 17% | 23% | - | Phase 3 under way; #57, #149, #112 part 1 done |
+| 2026-12-23 ~19:18 UTC | 44% | 28% | - | #85 Android backup built and reviewed |
+| 2026-12-23 ~20:55 UTC | 55% | 30% | - | #85 live, #169 merged; #153 design started, PO away |
 
 ## Status
 
-As of 2026-12-23. GitHub Issues are the task list; this is the summary.
+As of 2026-12-24, 01:00 UTC. GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
@@ -132,24 +135,30 @@ As of 2026-12-23. GitHub Issues are the task list; this is the summary.
 | Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |
 | #101 flaky browser tests, #113 dropped taps | Merged (PR #115, #119) and deployed |
 | #75 app won't open while another tab holds the database | Merged (PR #114) and deployed; Android check D-09.44 on #77 |
-| #85 share sheet fails (Android) | Diagnostic shipped; waiting on the Android retry |
+| #85 JSON backup on Android | Fixed (shared as .txt, PR #170) and live. iPhone check passed; the Android check and picking the test files are left |
 | #98 solids chips follow-ups | Merged (PR #122), tests and docs only |
 | #111 export details off screen | Merged (PR #118) and deployed |
 | #126, #128, #129 errors by the button, timer screens, typed places | Merged (PR #127, #130) and deployed |
 | #121, #131, #132 small leftovers | Merged (PR #136) |
 | #134 stronger tests, old notes | Merged (PR #139) |
 | #137, #141 timers stopped or switched by a double tap | Merged (PR #140, #142) and deployed |
-| #143 other double taps that save something unseen | Reviewed (PR #146); merges when CI is green |
+| #143 other double taps that save something unseen | Merged (PR #146) and deployed |
 | #144 deploy order | Merged (PR #145), proven on its first run |
 | #147 quick-tap follow-ups | Open, Sev 3 |
 | #108 bottom nav once not fixed | Watching; not reproduced |
 | #77 iPhone device checks | Waiting on the PO |
-| #21, #42, #44, #46, #52, #76, #112 | Phase 2 (#112 before the next schema version) |
-| #50, #55, #57 | Phase 3 |
+| #57 feed sides, #112 part 1, #156a | Merged (PR #165, #168, #166) and deployed |
+| #153 typed input kept when another tab upgrades | Merged as version 0.2.0 (PR #181). Must be live one deploy before storage version 4 |
+| #163, #172, #178 unreliable tests | Fixed (PR #169, #174, #179); #173 holds the small rest |
+| #175 slow CI | Browser tests in four parallel jobs (PR #176); #180 for slow package downloads |
+| Phase 3: #156 weight and height, #157 outings, #158 time outside | Designed (`outings-and-growth.md`). Next: #112 part 2, then storage version 4 |
+| #21, #42, #44, #46, #52, #76 | Phase 2 |
+| #50, #55 | Phase 3 |
+| #177 leaving Settings drops typed text | Open, Sev 3 |
 
 ## Blocked / needs the product owner
 
-- #85: retry JSON and CSV export on the Android phone and report the code shown in brackets.
+- #85: the Android backup check (D-09.M4), and whether each phone can pick a `.json` and a `.txt` file.
 - #77: the remaining iPhone and Android device checks.
 
 ## Questions for the PO on return

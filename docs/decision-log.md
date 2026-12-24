@@ -339,3 +339,10 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 331 | 2026-12-23 | No daily rationing of usage until the free reset. | PO | - |
 | 332 | 2026-12-23 | The JSON backup is shared as .txt except on Apple devices, because Chrome on Android refuses .json. The PO confirmed that the Android share sheet can save on the phone, so decision 248 (no download) stands. | PM | #85, ADR 0055 |
 | 333 | 2026-12-23 | Results of checks by hand are kept in a table in vv-plan.md, which the PO's requirements tracker reads. No requirement or matrix row changed. | PO | vv-plan.md |
+| 334 | 2026-12-23 | Pull requests that change no app code merge as soon as they are green, without waiting for the publish before; the last one's run must publish. #161 concerns only app changes. | PM | #161, PRs #174, #176, #179 |
+| 335 | 2026-12-23 | The browser tests run in four parallel CI jobs on the dist that was scanned and is published. Merge only when `test` and all four `e2e` checks are green. | PM | #175 |
+| 336 | 2026-12-23 | #178 (tests only) verified by Sonnet/medium instead of Opus/high, as for #162. | PM | #178 |
+| 337 | 2026-12-23 | When another tab upgrades the data, the old tab finishes what is in progress, closes for good and keeps typed input or a refusal on screen; Reload asks only if something was typed. | PM | #153, ADR 0056 |
+| 338 | 2026-12-23 | Leaving Settings by the nav bar or Back is not part of #153. | PM | #177 |
+| 339 | 2026-12-23 | The Sev 3 findings of the #153 reviews were fixed before the merge, because the build can't be corrected once it is the old tab. | PM | #153 |
+| 340 | 2026-12-24 | #153 merged as app version 0.2.0 (PR #181) after both reviews and their re-checks passed. It must be live one deploy before storage version 4. | PM | #153, #156 |
