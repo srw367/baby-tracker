@@ -47,7 +47,10 @@ function isStorageFull(error: unknown, depth = 0): boolean {
   return within.some((e) => isStorageFull(e, depth + 1));
 }
 
-/** What a failed upgrade is called; the transaction has rolled back (design 7.4.2). */
+/**
+ * What a failed open that ran an upgrade is called (design 7.4.2). Nearly always the transaction has rolled back; a failure
+ * after the commit gets the same name.
+ */
 function upgradeFailure(error: unknown): unknown {
   if (isStorageFull(error)) return new Dexie.QuotaExceededError('Out of storage during the data upgrade', error as Error);
   if ((error as { name?: unknown } | null)?.name === 'UpgradeError') return error;
