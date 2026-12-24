@@ -29,5 +29,6 @@ export const log: Screen = (root, ctx, route) => {
   }
   if (route.kind === 'solids') return logSolids(root, ctx, route);
   if (route.kind === 'medicine' || route.kind === 'temperature') return logCare(root, ctx, route);
+  // 'growth' and 'outing' records can exist (a backup); their screens are #156c and #157.
   return placeholder(root, ctx, route);
 };

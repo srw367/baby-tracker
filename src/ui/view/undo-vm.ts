@@ -20,7 +20,7 @@ export function undoFailureText(err: unknown, o: { batch?: boolean } = {}): stri
     if (err.reason === 'undo-changed') return o.batch ? UNDO_BATCH_CHANGED_TEXT : UNDO_CHANGED_TEXT;
     if (err.reason === 'timer-running') {
       // Only the kind word is taken from the message; nothing else of it is shown.
-      const kind = /^A (sleep|feed) timer/.exec(err.message)?.[1] ?? 'sleep';
+      const kind = /^A (sleep|feed|outing) timer/.exec(err.message)?.[1] ?? 'sleep';
       return `Another ${kind} timer is running, so Undo was not applied.`;
     }
   }

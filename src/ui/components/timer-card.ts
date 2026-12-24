@@ -13,7 +13,7 @@ import { BURST_WAIT_MS, keepingPlaces, READ_WAIT_MS, underFinger, waitToBeRead, 
 import type { Wait } from './wait-to-read';
 import { formatRoute } from '../router';
 import { askRatingAtStop, toRating } from '../view/sleep-vm';
-import { buildTimerCard, sideText } from '../view/timer-vm';
+import { buildTimerCard, outingWord, sideText } from '../view/timer-vm';
 import type { TimerCardVm } from '../view/timer-vm';
 
 export const OVER_LIMIT_TEXT = 'Running over 24 h. Set the end time.';
@@ -123,7 +123,7 @@ export function createTimerCard(ctx: Pick<AppContext, 'entries' | 'nav' | 'toast
       try {
         const stopped = await ctx.entries.stopTimer(e.id);
         const { entry } = stopped;
-        const noun = entry.kind === 'sleep' ? 'Sleep' : 'Breast feed';
+        const noun = entry.kind === 'sleep' ? 'Sleep' : entry.kind === 'outing' ? outingWord(entry.details.type) : 'Breast feed';
         offerUndo(ctx, stopped, {
           parts: [`${noun} stopped · ${formatElapsed(durationMs(entry, entry.end ?? 0))}`],
           action: { label: 'Edit', run: () => ctx.nav.go(route), opensScreen: true },

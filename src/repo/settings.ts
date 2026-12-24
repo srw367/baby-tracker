@@ -1,8 +1,10 @@
 // Settings repository (design 2.5, 6.3): device meta, shared settings and places.
 // Shared settings and places follow the entry write rules: updatedAt = now(),
 // dirty = 1, localSeq + 1, `rev` untouched, never a hard delete.
+import { isBaby } from '../domain/baby';
 import { DEFAULT_HOME_ZONE, PLACE_NAME_MAX } from '../domain/limits';
-import type { IanaZone, LocationRef, PlaceRecord, SharedSettingRecord, Uuid } from '../domain/types';
+import { own, rebuildSetting } from '../domain/rebuild';
+import type { Baby, IanaZone, LocationRef, PlaceRecord, SharedSettingRecord, Uuid } from '../domain/types';
 import { pickMatch, placeKey, usablePlaces } from '../domain/places';
 import { hasVisibleChar, normalizePlaceName } from '../domain/text';
 import { validatePlace } from '../domain/validate';
@@ -14,10 +16,19 @@ import type { Deps } from './deps';
 import { parseTempLocation, readTempLocation, resolveDefaultLocation } from './locations';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 
+/** What is stored under 'baby': nothing (or cleared), a readable value, or one the app can't read. */
+export type BabyState = 'none' | 'saved' | 'unreadable';
+
 export interface SettingsRepository {
   getDeviceId(): Promise<Uuid>;
   getHomeZone(): Promise<IanaZone>;
   setHomeZone(zone: IanaZone): Promise<void>;
+  /** The baby's birth date and sex (design outings-and-growth.md 2.3); null when not stored, cleared or unreadable. */
+  getBaby(): Promise<Baby | null>;
+  /** Says whether something is stored without handing out either value: Settings offers Clear for both kinds. */
+  getBabyState(): Promise<BabyState>;
+  /** `null` clears: stored as a null value, the record is kept (D-05). */
+  setBaby(value: Baby | null): Promise<void>;
   getUnits(): Promise<'us' | 'metric'>;
   setUnits(units: 'us' | 'metric'): Promise<void>;
   getTempLocation(): Promise<LocationRef | null>;
@@ -110,7 +121,29 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
     };
   }
 
+  /** The stored 'baby' value as the export and the import read it (extra keys dropped); null when there is no record. */
+  async function storedBaby(): Promise<{ value: unknown } | null> {
+    const rec = await db.sharedSettings.get('baby');
+    return rec ? { value: own(rebuildSetting(rec), 'value') } : null;
+  }
+
   return {
+    async getBaby() {
+      const value = (await storedBaby())?.value;
+      return isBaby(value) ? value : null;
+    },
+
+    async getBabyState() {
+      const stored = await storedBaby();
+      if (stored === null || stored.value === null) return 'none';
+      return isBaby(stored.value) ? 'saved' : 'unreadable';
+    },
+
+    async setBaby(value) {
+      if (value !== null && !isBaby(value)) fail('value', 'bad-value');
+      await putSetting('baby', value === null ? null : { birthDate: value.birthDate, sex: value.sex });
+    },
+
     async getDeviceId() {
       const rec = await db.deviceMeta.get('deviceId');
       if (!rec) throw new NotFoundError('deviceId');

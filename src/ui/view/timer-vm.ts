@@ -2,13 +2,13 @@
 // times and the `now` passed in, never from a wall clock or from memory (D-10, TZ-02, TZ-04).
 import { MAX_INTERVAL_MS } from '../../domain/limits';
 import { durationMs } from '../../domain/time-rules';
-import type { BreastSegment, Entry, Side, UtcMs, Uuid } from '../../domain/types';
+import type { BreastSegment, Entry, OutingType, Side, UtcMs, Uuid } from '../../domain/types';
 import { validateEntry } from '../../domain/validate';
 
 export interface TimerCardVm {
   id: Uuid;
-  kind: 'sleep' | 'feed';
-  title: string; // 'Night sleep', 'Nap', 'Breast · Right'
+  kind: 'sleep' | 'feed' | 'outing';
+  title: string; // 'Night sleep', 'Nap', 'Breast · Right', 'Walk'
   elapsedMs: number; // now - start, never negative
   sides?: { left: number; right: number; current: Side }; // breast only
   switchLabel?: string; // 'Switch to Left'
@@ -18,6 +18,7 @@ export interface TimerCardVm {
 const SIDE_TEXT: Record<Side, string> = { left: 'Left', right: 'Right' };
 export const otherSide = (s: Side): Side => (s === 'left' ? 'right' : 'left');
 export const sideText = (s: Side): string => SIDE_TEXT[s];
+export const outingWord = (t: OutingType): string => (t === 'walk' ? 'Walk' : 'Outing');
 
 /** A running, not deleted entry that passes validateEntry (structure only). A tampered or damaged record is not a timer:
  *  no screen draws it, so it cannot crash one (#30, F-04.23). */
@@ -55,5 +56,6 @@ export function buildTimerCard(e: Entry, now: UtcMs): TimerCardVm {
   if (e.kind === 'sleep') {
     return { ...base, kind: 'sleep', title: e.details.type === 'night' ? 'Night sleep' : 'Nap' };
   }
+  if (e.kind === 'outing') return { ...base, kind: 'outing', title: outingWord(e.details.type) };
   return { ...base, kind: 'feed', title: 'Bottle' };
 }

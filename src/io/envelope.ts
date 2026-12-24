@@ -33,7 +33,9 @@ export interface Snapshot {
   sharedSettings: unknown[];
 }
 
-export type EntryCounts<T> = Record<Exclude<EntryKind, 'medicine' | 'temperature'>, T> & Partial<Record<'medicine' | 'temperature', T>>;
+/** Kinds added after version 2: a count is there only when the kind occurs. */
+type LaterKind = 'medicine' | 'temperature' | 'growth' | 'outing';
+export type EntryCounts<T> = Record<Exclude<EntryKind, LaterKind>, T> & Partial<Record<LaterKind, T>>;
 
 export interface ExportCounts {
   entries: EntryCounts<number>;

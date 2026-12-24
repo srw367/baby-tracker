@@ -6,7 +6,7 @@ export type DayKey = string; // 'YYYY-MM-DD', a calendar day in the HOME zone
 export type Flag = 0 | 1; // IndexedDB cannot index booleans
 export type Uuid = string; // lowercase RFC 4122 v4
 
-export const ENTRY_KINDS = ['diaper', 'feed', 'sleep', 'solids', 'medicine', 'temperature'] as const;
+export const ENTRY_KINDS = ['diaper', 'feed', 'sleep', 'solids', 'medicine', 'temperature', 'growth', 'outing'] as const;
 export type EntryKind = typeof ENTRY_KINDS[number];
 export type Side = 'left' | 'right';
 
@@ -110,7 +110,27 @@ export interface TemperatureEntry extends EntryCommon {
   details: TemperatureDetails;
 }
 
-export type Entry = DiaperEntry | FeedEntry | SleepEntry | SolidsEntry | MedicineEntry | TemperatureEntry;
+// Weight and height (ADR 0051): a point in time; one entry holds a weight, a height or both.
+export type Weight = { value: number; unit: 'lb' | 'kg' }; // 12 lb 8 oz is { value: 12.5, unit: 'lb' }
+export type Height = { value: number; unit: 'in' | 'cm' };
+export type GrowthDetails = { weight: Weight | null; height: Height | null }; // at least one
+export interface GrowthEntry extends EntryCommon {
+  kind: 'growth';
+  details: GrowthDetails;
+}
+
+// Outings (ADR 0052): an interval with a timer, like sleep.
+export type OutingType = 'outing' | 'walk'; // 'walk' covers hikes
+export type OutingDetails = { type: OutingType };
+export interface OutingEntry extends EntryCommon {
+  kind: 'outing';
+  details: OutingDetails;
+}
+
+/** The shared setting 'baby' (design outings-and-growth.md 2.3), reserved for Phase 4. The date is 'YYYY-MM-DD'. */
+export type Baby = { birthDate: string; sex: 'female' | 'male' };
+
+export type Entry = DiaperEntry | FeedEntry | SleepEntry | SolidsEntry | MedicineEntry | TemperatureEntry | GrowthEntry | OutingEntry;
 
 // Stored record = synced shape + local-only state (design 2.3, ADR 0009).
 export interface LocalState {

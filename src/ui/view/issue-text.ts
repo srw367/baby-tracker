@@ -45,6 +45,12 @@ const TEXT: Record<string, string> = {
   'details.segments.end/before-start': AFTER_SWITCH,
 };
 
+/** Texts that differ for an outing, which is a timer like sleep (design outings-and-growth.md 7.4). */
+const OUTING_TEXT: Record<string, string> = {
+  'start/required': 'Set when the outing started.',
+  'details.type/bad-value': 'Choose outing or walk.',
+};
+
 export const ENTRY_GONE_TEXT = {
   deleted: 'This entry was deleted.',
   'wrong-kind': "This entry can't be edited on this screen.",
@@ -62,5 +68,5 @@ export function issueText(issue: Issue, ctx: { unit?: 'oz' | 'ml'; kind?: EntryK
     if (ctx.kind === 'solids') return ctx.unit === 'ml' ? 'Between 3 and 500 ml.' : 'Between 0.1 and 16 oz.';
     return ctx.unit === 'ml' ? 'Between 5 and 1,000 ml.' : 'Between 0.5 and 32 oz.';
   }
-  return TEXT[key] ?? 'Please check this field.';
+  return (ctx.kind === 'outing' ? OUTING_TEXT[key] : undefined) ?? TEXT[key] ?? 'Please check this field.';
 }

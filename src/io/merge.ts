@@ -2,10 +2,11 @@
 // (design 6). Pure; never throws. Nothing here uses a clock or `rev` to decide which copy wins (D-04): only facts that
 // do not depend on either. The plan also holds the exact records to write; applyImport takes them from a plan it made
 // again inside the write transaction, never from the one the screen showed.
+import { isBaby } from '../domain/baby';
 import { own, rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebuild';
 import { isDistinctMedicineLabel, medicineLabelKey, MEDICINE_PRODUCT_PREFIX } from '../domain/medicine-label';
 import { parseTempLocation } from '../domain/temp-location';
-import type { Entry, EntryKind, UtcMs, Uuid } from '../domain/types';
+import type { Baby, Entry, EntryKind, UtcMs, Uuid } from '../domain/types';
 import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
 import { KNOWN_KINDS, refuse } from './envelope';
@@ -41,6 +42,7 @@ export type SettingChange =
   | { what: 'homeZone'; to: string }
   | { what: 'homeName'; to: string }
   | { what: 'tempLocation'; to: string | null }
+  | { what: 'baby'; to: Baby }
   | { what: 'parentNames'; count: number };
 
 export interface ImportSummary {
@@ -314,6 +316,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   const homeZoneChange: SettingChange[] = [];
   const homeNameChange: SettingChange[] = [];
   const tempChange: SettingChange[] = [];
+  const babyChange: SettingChange[] = [];
   for (const w of written) {
     const kind = kindOf(w.rec) ?? 'diaper';
     const counts = w.table === 'entries' ? (entries[kind] ??= zeroCounts()) : w.table === 'places' ? places : settings;
@@ -330,10 +333,12 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
     } else if (w.table === 'sharedSettings') {
       if (w.rec.key === 'homeZone') homeZoneChange.push({ what: 'homeZone', to: String(w.rec.value) });
       else if (w.rec.key === 'tempLocation') tempChange.push({ what: 'tempLocation', to: w.rec.value === null ? null : String(own(w.rec.value, 'name')) });
+      // Added, or replacing one that can't be read: both values are shown, so a wrong file is noticed (decision 324).
+      else if (w.rec.key === 'baby' && isBaby(w.rec.value)) babyChange.push({ what: 'baby', to: w.rec.value });
       else if (String(w.rec.key).startsWith('parentName:')) parentNames += 1;
     }
   }
-  settingChanges.push(...homeZoneChange, ...homeNameChange, ...tempChange);
+  settingChanges.push(...homeZoneChange, ...homeNameChange, ...tempChange, ...babyChange);
   if (parentNames > 0) settingChanges.push({ what: 'parentNames', count: parentNames });
 
   const meta = checked.meta;

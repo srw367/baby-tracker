@@ -14,6 +14,7 @@ const COLUMNS = [
   'left_min', 'right_min', 'feeding_min', 'segments', 'rating', 'settle_min',
   'food', 'liking', 'reaction', 'mixed_with', 'created_by', 'created_by_name', 'created_at_utc', 'updated_at_utc',
   'medicine_name', 'dose_value', 'dose_unit', 'temperature_entry_id', 'temperature_value', 'temperature_unit', 'temperature_method',
+  'weight_value', 'weight_unit', 'height_value', 'height_unit',
 ] as const;
 type Column = (typeof COLUMNS)[number];
 
@@ -95,6 +96,19 @@ function row(e: Entry, homeZone: IanaZone, names: Map<string, string>): Record<C
   } else if (e.kind === 'temperature') {
     r.temperature_unit = e.details.reading.unit === 'c' ? '°C' : '°F';
     r.temperature_method = e.details.method ?? '';
+  } else if (e.kind === 'growth') {
+    const { weight, height } = e.details;
+    if (weight !== null) {
+      r.weight_value = String(weight.value);
+      r.weight_unit = weight.unit;
+    }
+    if (height !== null) {
+      r.height_value = String(height.value);
+      r.height_unit = height.unit;
+    }
+  } else if (e.kind === 'outing') {
+    r.subtype = e.details.type;
+    if (ended) r.duration_min = mins(e.end! - e.start);
   } else if (d.method === 'bottle') {
     const a = d.amount as { value: number; unit: string };
     r.subtype = 'bottle';

@@ -20,7 +20,9 @@ import type {
   EntryKind,
   EntryRecord,
   FeedEntry,
+  GrowthDetails,
   IanaZone,
+  OutingDetails,
   LocationRef,
   SleepEntry,
   SolidsDetails,
@@ -55,6 +57,8 @@ export type DetailsInput =
   | MedicineDetails
   | TemperatureDetails
   | SleepEntry['details']
+  | GrowthDetails
+  | OutingDetails
   | BottleFeed
   | { method: 'breast'; segments: SegmentInput[] };
 
@@ -373,7 +377,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
   }
 
   async function startTimer(
-    kind: 'sleep' | 'feed',
+    kind: 'sleep' | 'feed' | 'outing',
     makeDetails: (t: UtcMs, z: IanaZone) => unknown,
     input: TimerInput | undefined,
   ): Promise<WriteResult> {
