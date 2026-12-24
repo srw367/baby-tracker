@@ -145,6 +145,23 @@ async function pauseClock(page: Page) {
 const sections = (page: Page) => page.locator('main > section');
 const shown = (page: Page) => page.locator('main > section:visible');
 const SECTIONS = 5; // Location, Units, Home time zone, This phone's name, Data
+// Moves the stopped clock on 1 ms at each try until `done` holds. A read that ends late leaves a timer behind (liveQuery
+// delivers on one), so one single run of the clock can miss it. At 20 ms a try, a poll's 5 s hold at most 251 tries, so
+// the two calls a test makes at most stay well short of the app's 1 s limit, however slow the machine is.
+async function stepUntil(page: Page, done: () => Promise<boolean>, rethrown?: string) {
+  await expect
+    .poll(
+      async () => {
+        // The app rethrows a reported error from a timer, which the stopped clock hands to runFor.
+        await page.clock.runFor(1).catch((e: Error) => {
+          if (rethrown === undefined || !e.message.includes(rethrown)) throw e;
+        });
+        return done();
+      },
+      { intervals: [20] },
+    )
+    .toBe(true);
+}
 
 test('F-13.15 no section is shown before the Location list has painted, so the Units choice cannot move under a tap (#186)', async ({ page, context, baseURL }) => {
   await fixClock(context);
@@ -153,16 +170,14 @@ test('F-13.15 no section is shown before the Location list has painted, so the U
   await pauseClock(page);
   await goTo(page, '#/settings');
   await expect(sections(page)).toHaveCount(SECTIONS);
-  await page.clock.runFor(500);
   // The unit and the zone are read; only the places are still out.
-  await expect(page.locator('.units-group')).toHaveAttribute('data-ready', 'true');
-  await expect(page.locator('main .zone-now')).not.toBeEmpty();
+  await stepUntil(page, async () => (await page.locator('.units-group[data-ready="true"]').count()) === 1 && (await page.locator('main .zone-now').textContent()) !== '');
   await expect(page.locator('main .places > li')).toHaveCount(0);
   await expect(shown(page)).toHaveCount(0);
-  await page.clock.resume();
   await release();
-  await expect(page.locator('main .places > li')).not.toHaveCount(0);
-  await expect(shown(page)).toHaveCount(SECTIONS);
+  await stepUntil(page, async () => (await page.locator('main .places > li').count()) > 0);
+  await expect(shown(page)).toHaveCount(SECTIONS); // with the list, not 1 s later by the time limit
+  await page.clock.resume();
   await radio(page, METRIC).check();
   await expect(radio(page, METRIC)).toBeChecked();
 });
@@ -189,11 +204,9 @@ for (const [id, how, mode] of [
     }, mode);
     await goTo(page, '#/settings');
     await expect(sections(page)).toHaveCount(SECTIONS);
-    // Short of the time limit. The app rethrows a reported error from a timer, which the stopped clock hands to runFor.
-    await page.clock.runFor(500).catch((e: Error) => {
-      if (mode !== 'UnknownError' || !e.message.includes(mode)) throw e;
-    });
-    await expect(shown(page)).toHaveCount(SECTIONS);
+    // Short of the time limit: the clock is stopped, so it is not the limit that shows them.
+    await stepUntil(page, async () => (await shown(page).count()) === SECTIONS, mode === 'UnknownError' ? mode : undefined);
+    await page.clock.resume(); // the stored unit can arrive at any time, on a timer
     await expect(radio(page, METRIC)).toBeEnabled();
     await expect(btn(page, 'Export backup (JSON)')).toBeVisible();
     await expect(page.locator('main .places > li')).toHaveCount(0);
