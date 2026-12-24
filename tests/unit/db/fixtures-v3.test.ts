@@ -1,6 +1,10 @@
 // The frozen v3 fixtures (tests/fixtures/schema/v3.ts and exports/v3-sample.json), made before version 4
 // (outings-and-growth.md 2.1 condition 9). When a later schema version ships, these must still pass with that version's
-// code: a migration from v3 must keep every field. Only N-07.47 names the current schema. Synthetic data only.
+// code: a migration from v3 must keep every field. Only N-07.47 names the current schema, and it also pins the frozen
+// files themselves by hash. Synthetic data only.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Dexie from 'dexie';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { describe, expect, test } from 'vitest';
@@ -70,13 +74,29 @@ async function expectLiterals(get: (id: string) => Promise<Entry | undefined> | 
   expect((await at(5)).comment).toBe('M\u00fcde, caf\u00e9\nzweite Zeile \u00b7 \u5348\u7761');
 }
 
-describe('N-07.47 the current schema equals the frozen v3 snapshot', () => {
-  test('N-07.47 version, tables, keys and indexes are those of the snapshot', async () => {
+// SHA-256 of each frozen version 3 file, with CRLF read as LF so that a Windows checkout gives the same hash. A change here
+// means a frozen file was edited: restore the file, don't update the hash (data-model-and-storage.md 7.4.5 rule 6).
+const FROZEN = [
+  ['schema/v3.ts', '0159c1389100336724175a515b276241012a45f34d1bd33ff9502acff17fb2ff'],
+  ['exports/v3-sample.json', '5f5cfc5328804f626b8ccb9b50084c97b6ddf6c9be700f6ab37c4207f88b2c35'],
+  ['exports/v3-temp-cleared.json', '26ffb9784031dfd45688f974757438ce94e6d3f333d2f4f182837ffd63eef535'],
+  ['exports/v3-temp-typed.json', '0dc5916d84db05f0c443b43e378ca9520e6b6bfd1b5fe1e4694775ac315f9486'],
+] as const;
+
+describe('N-07.47 the frozen version 3 files are unchanged', () => {
+  test.each(FROZEN)('N-07.47 control: %s has its frozen hash', (path, hash) => {
+    const text = readFileSync(join(__dirname, '..', '..', 'fixtures', path), 'utf8').replace(/\r\n/g, '\n');
+    expect(createHash('sha256').update(text).digest('hex')).toBe(hash);
+  });
+});
+
+describe('N-07.47 version 4 keeps the tables of the frozen v3 snapshot', () => {
+  test('N-07.47 the version is 4, and tables, keys and indexes are those of the snapshot', async () => {
     const h = await openHarness();
     const snapshot = new Dexie('v3-snapshot', { indexedDB: new IDBFactory() as unknown as globalThis.IDBFactory, IDBKeyRange });
     snapshot.version(V3_VERSION).stores(V3_STORES);
     await snapshot.open();
-    expect(SCHEMA_VERSION).toBe(V3_VERSION);
+    expect(SCHEMA_VERSION).toBe(4);
     expect(schemaOf(h.db)).toEqual(schemaOf(snapshot));
     snapshot.close();
     h.db.close();

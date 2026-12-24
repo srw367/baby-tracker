@@ -6,7 +6,8 @@ import { classifyBootError } from '../../../src/ui/boot-error';
 import { rawDump, rawPut } from '../../fixtures/backup-harness';
 import { createV1Database } from '../../fixtures/schema/v1';
 import { createV2Database } from '../../fixtures/schema/v2';
-import { stampV3 } from '../../fixtures/phase-1b';
+import { stampCurrent } from '../../fixtures/phase-1b';
+import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 
 const fault = vi.hoisted(() => ({ attempted: 0, failAt: 0 }));
 vi.mock('../../../src/db/migrations/v003', async (importOriginal) => {
@@ -39,10 +40,10 @@ async function nativeVersion(factory: IDBFactory, name: string) {
 test.each([
   { version: 1, create: createV1Database },
   { version: 2, create: createV2Database },
-])('N-07 D-07 upgrades the frozen v$version database to v3 with a stamp-only change', async ({ create }) => {
+])('N-07 D-07 upgrades the frozen v$version database to the current version with a stamp-only change', async ({ create }) => {
   fault.failAt = 0;
   const factory = new IDBFactory();
-  const name = 'upgrade-to-v3';
+  const name = 'upgrade-to-current';
   await create(factory, name);
   const starter = await rawDump(factory, name);
   await rawPut(factory, name, 'entries', { ...starter.entries[0], extraSyntheticData: { preserved: true } });
@@ -51,11 +52,11 @@ test.each([
   const db = new AppDb(name, { indexedDB: factory as unknown as globalThis.IDBFactory, IDBKeyRange });
   await db.open();
   db.close();
-  expect(await nativeVersion(factory, name)).toBe(30);
+  expect(await nativeVersion(factory, name)).toBe(SCHEMA_VERSION * 10);
   expect(await rawDump(factory, name)).toEqual({
-    entries: before.entries.map(stampV3),
-    places: before.places.map(stampV3),
-    sharedSettings: before.sharedSettings.map(stampV3),
+    entries: before.entries.map(stampCurrent),
+    places: before.places.map(stampCurrent),
+    sharedSettings: before.sharedSettings.map(stampCurrent),
     deviceMeta: before.deviceMeta,
   });
 });

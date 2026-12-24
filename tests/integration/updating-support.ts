@@ -79,10 +79,10 @@ export function v1History(n: number): Records {
 }
 
 /**
- * Leaves the database as version 1 or 2 of the app stored it, with no connection open. Written from a blank page outside the
+ * Leaves the database as version 1, 2 or 3 of the app stored it (the three share their stores and indexes), with no connection open. Written from a blank page outside the
  * service worker's scope, which `page` is left on.
  */
-export async function storedAt(context: BrowserContext, baseURL: string | undefined, page: Page, version: 1 | 2, records: Records) {
+export async function storedAt(context: BrowserContext, baseURL: string | undefined, page: Page, version: 1 | 2 | 3, records: Records) {
   await blankPage(context, baseURL, page);
   await page.evaluate(
     ([name, native, data]) =>

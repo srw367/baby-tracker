@@ -1,6 +1,7 @@
 // #133 Settings > Home time zone (D-11). WebKit, iPhone profile, against `vite preview` of the production build.
 // Synthetic data only. T = 2027-01-16T03:00Z = 10:00 PM Eastern on 15 January.
 import { test, expect, devices, type Page } from '@playwright/test';
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { stored } from '../fixtures/export-builders';
 import { temperature } from '../fixtures/phase-1b';
 import {
@@ -18,7 +19,7 @@ const card = (page: Page, name: string) => main(page).getByRole('region', { name
 const setting = async (page: Page) =>
   (await getAll<{ key: string; value: unknown; localSeq: number }>(page, 'sharedSettings')).find((s) => s.key === 'homeZone')!;
 const putZone = (page: Page, value: string) =>
-  putRaw(page, 'sharedSettings', stored({ key: 'homeZone', value, schemaVersion: 3, updatedAt: T, rev: null }));
+  putRaw(page, 'sharedSettings', stored({ key: 'homeZone', value, schemaVersion: SCHEMA_VERSION, updatedAt: T, rev: null }));
 
 async function choose(page: Page, zone: string) {
   await goTo(page, '#/settings');

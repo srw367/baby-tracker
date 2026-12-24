@@ -2,6 +2,7 @@
 // rows of the test table. It runs in the WebKit project and in the Chromium (Android phone) project, so no device is set
 // here. The "other tab" is a blank page of the same origin that asks for the next schema version. Synthetic data only.
 // The V rows are in tests/unit. N-07.73 is manual.
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { eid, stored } from '../fixtures/export-builders';
 import { medicine, product, PRODUCT_LABEL, temperature } from '../fixtures/phase-1b';
@@ -1451,7 +1452,7 @@ test("N-07.81 F-10 F-21 (b) Home with both care tiles, then a refused reopen: th
     await seedReading(page);
     await RUNNING.sleep.seed(page);
     // A temporary default place: its "Clear" on Home writes, so it is what meets the closed connection.
-    await putRaw(page, 'sharedSettings', { key: 'tempLocation', value: { placeId: null, name: 'Test room' }, schemaVersion: 3, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
+    await putRaw(page, 'sharedSettings', { key: 'tempLocation', value: { placeId: null, name: 'Test room' }, schemaVersion: SCHEMA_VERSION, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
   });
   await expect(shown(page, 'Last medicine')).toHaveCount(1);
   await expect(shown(page, 'Last temperature')).toHaveCount(1);

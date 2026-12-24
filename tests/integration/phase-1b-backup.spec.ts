@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { csvRecords } from '../fixtures/csv-parse';
 import { eid, stored, tomb } from '../fixtures/export-builders';
 import { AFTER_HOME_MIDNIGHT, LOCAL_OFFSET, OFFSET, medicine, offsetBackup, phase1bFile, temperature } from '../fixtures/phase-1b';
@@ -84,7 +85,7 @@ test('D-09 D-10 D-11 legacy fixed-offset home zone works in Home, Timeline and b
   await expect.poll(async () => (await sharedFiles(page)).length).toBe(1);
   const body = (await sharedFiles(page))[0]!.text;
   expect(JSON.parse(body)).toMatchObject({
-    schemaVersion: 3,
+    schemaVersion: SCHEMA_VERSION,
     entries: expect.arrayContaining([expect.objectContaining({ id: eid(719), start: AFTER_HOME_MIDNIGHT, startZone: LOCAL_OFFSET })]),
     sharedSettings: expect.arrayContaining([expect.objectContaining({ key: 'homeZone', value: OFFSET })]),
   });
