@@ -957,7 +957,6 @@ test('F-06.16 a feed chooser with a typed comment + Back asks "Discard this entr
   await fixClock(context);
   await open(page, baseURL);
   await home(page).click();
-  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await page.getByRole('textbox', { name: /comment/i }).fill('typed');
   await page.getByRole('button', { name: /back/i }).click();

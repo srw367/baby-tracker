@@ -3821,7 +3821,7 @@ now also expects `outsideMs: 0` on an empty day.
 | S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 an outing whose details are damaged is left out and does not stop the totals | passing |
 | S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 a walk that started 11:30 PM yesterday and a running one are both found for today: 30 + 30 = 60 min | passing |
 | S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 in the stored day a deleted outing, one with an unknown type and a stopped one without an end are left out | passing |
-| S-13 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 without outings the card says None yet, on one line, after Diapers and before the quick buttons | passing |
+| S-13 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 without outings the card says None yet, on one line, after the Catch up button | passing |
 | S-13 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 the card is always there: the quick buttons sit in the same place with None yet and with a time | passing |
 | S-13 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 overlapping outings count once; a deleted one and a damaged one are left out | passing |
 | S-13, F-04 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 F-04 starting, each minute and stopping update the card without a reload, offline | passing |
@@ -3829,3 +3829,11 @@ now also expects `outsideMs: 0` on an empty day.
 | S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 at home midnight, with Home open, only the new day's part of a running walk is shown | passing |
 | S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 at home midnight, with Home open, yesterday's outing is gone: None yet | passing |
 | S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 the card adds up the Eastern day, not the phone day | passing |
+| S-13, N-01 | 3 | `tests/integration/time-outside.spec.ts` | S-13.24 N-01.36 the card moves no quick button, with and without outings and a running timer ({…}x{…}) | passing |
+| N-01, N-03 | 3 | `tests/integration/time-outside.spec.ts` | N-01.37 N-03.11 Sleep is wholly on screen above the nav when Home opens ({…}x{…}) | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.30 F-16.45 running outing: the button under Location does not move when the places land, and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.31 F-16.46 running outing: when the places read %s, the button under Location is %s and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.32 F-16.47 running outing: places that arrive after the time limit move nothing | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.33 F-16.48 past outing form: the button under Location does not move when the places land, and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.34 F-16.49 past outing form: when the places read %s, the button under Location is %s and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.35 F-16.50 past outing form: places that arrive after the time limit move nothing | passing |

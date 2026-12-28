@@ -2,7 +2,8 @@
 // The arithmetic is in tests/unit/domain/time-outside.test.ts; here is what only the screen can show. Synthetic data only.
 //
 // Names the implementer must match (design 6 gives the words):
-//  - Home: a region named "Outside today", after the Diapers card and before "Quick log", one line: the text
+//  - Home: a region named "Outside today", the last card: after the Catch up button (PM, so that the quick buttons
+//    stay where they are without it). One line: the text
 //    "Outside today" and then the value alone, "None yet" or "<h> h <m> min" / "<m> min".
 // No value is asserted for a whole number of hours or for under one minute: the design gives no wording for them.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
@@ -33,17 +34,15 @@ const outingScreen = async (page: Page, id: string) => {
   await expect(btn(page, 'Save')).toBeVisible();
 };
 
-test('S-13.23 without outings the card says None yet, on one line, after Diapers and before the quick buttons', async ({ page, context, baseURL }) => {
+test('S-13.23 without outings the card says None yet, on one line, after the Catch up button', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
   await shows(page, 'None yet');
   const label = (await card(page).getByText('Outside today', { exact: true }).boundingBox())!;
   const value = (await card(page).getByText('None yet', { exact: true }).boundingBox())!;
   expect(Math.abs(label.y + label.height / 2 - (value.y + value.height / 2))).toBeLessThanOrEqual(6);
-  const diapers = (await page.getByRole('region', { name: 'Diapers' }).boundingBox())!;
+  const catchUp = (await btn(page, 'Catch up').boundingBox())!;
   const outside = (await card(page).boundingBox())!;
-  const quick = (await page.getByRole('region', { name: 'Quick log' }).boundingBox())!;
-  expect(outside.y).toBeGreaterThanOrEqual(diapers.y + diapers.height - 0.5);
-  expect(quick.y).toBeGreaterThanOrEqual(outside.y + outside.height - 0.5);
+  expect(outside.y).toBeGreaterThanOrEqual(catchUp.y + catchUp.height - 0.5);
 });
 
 test('S-13.23 the card is always there: the quick buttons sit in the same place with None yet and with a time', async ({ page, context, baseURL }) => {
@@ -56,6 +55,55 @@ test('S-13.23 the card is always there: the quick buttons sit in the same place 
   expect((await card(page).boundingBox())!.height).toBeCloseTo(before.card.height, 0);
   expect((await button.boundingBox())!.y).toBeCloseTo(before.button.y, 0);
 });
+
+/** Where every quick button lies in the page, scrolled or not. */
+const spots = (page: Page) =>
+  page.locator('.quick [data-log-kind]').evaluateAll((all) =>
+    all.map((el) => {
+      const r = el.getBoundingClientRect();
+      return [el.getAttribute('data-log-kind'), r.x, r.y + window.scrollY, r.width, r.height];
+    }),
+  );
+/** The spots with the card on the page, then with it taken out: equal when the card moves no button. */
+async function cardMovesNothing(page: Page) {
+  await expect(card(page)).toBeVisible();
+  const withCard = await spots(page);
+  expect(withCard).toHaveLength(8);
+  const box = page.locator('.outside-card'); // hidden, it has no role to be found by
+  await box.evaluate((el) => ((el as HTMLElement).style.display = 'none'));
+  expect(await spots(page)).toEqual(withCard);
+  await box.evaluate((el) => ((el as HTMLElement).style.display = ''));
+}
+
+for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]] as const) {
+  test(`S-13.24 N-01.36 the card moves no quick button, with and without outings and a running timer (${width}x${height})`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width, height });
+    await start(page, context, baseURL);
+    await shows(page, 'None yet');
+    await cardMovesNothing(page);
+    const empty = await spots(page);
+
+    await seed(page, walk(1, T - 3 * HOUR, T - 100 * MIN));
+    await shows(page, '1 h 20 min');
+    await cardMovesNothing(page);
+    expect(await spots(page)).toEqual(empty);
+
+    await seed(page, stored({ ...fOuting(2, 'walk'), start: T - 10 * MIN, end: null, endZone: null, running: 1 }));
+    await expect(timers(page)).toContainText('Walk');
+    await cardMovesNothing(page);
+  });
+}
+
+for (const [width, height] of [[390, 664], [390, 844]] as const) {
+  test(`N-01.37 N-03.11 Sleep is wholly on screen above the nav when Home opens (${width}x${height})`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width, height });
+    await start(page, context, baseURL);
+    await shows(page, 'None yet');
+    const sleep = (await page.getByRole('region', { name: 'Quick log' }).getByRole('button', { name: 'Sleep', exact: true }).boundingBox())!;
+    const nav = (await page.locator('.nav').boundingBox())!;
+    expect(sleep.y + sleep.height).toBeLessThanOrEqual(nav.y + 0.5);
+  });
+}
 
 test('S-13.23 overlapping outings count once; a deleted one and a damaged one are left out', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
