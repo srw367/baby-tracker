@@ -1,7 +1,7 @@
 import { test, expect, devices, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   ID_DIAPER, ID_FEED, ID_SLEEP, HOUR, MIN, T, addCommentBtn, addPlaces, btn, commentBox, entryOf, fixClock, goTo, group, main,
-  ofKind, open, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, stopBtn, toast,
+  ofKind, open, patchRaw, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, stopBtn, toast,
 } from './support';
 
 // #189: content that loads a moment late must not move a control under a finger. F-16 location chips, F-18 recent foods,
@@ -71,8 +71,8 @@ const release = async (page: Page) => {
  * Opens `hash` with `which` held and the clock stopped. Returns once the read is out and `part`, the part of the screen
  * under test, is in the page. It may still be hidden.
  */
-async function openWithHeld(page: Page, which: Late, hash: string, part: Locator) {
-  await lateRead(page, which, 'hold');
+async function openWithHeld(page: Page, which: Late, hash: string, part: Locator, how: 'hold' | 'never' = 'hold') {
+  await lateRead(page, which, how);
   await page.clock.pauseAt(T + HOUR);
   await goTo(page, hash);
   await expect
@@ -332,3 +332,62 @@ test('F-18.41 F-07.58 editing solids: recent foods that arrive after the time li
   await expect(main(page).getByRole('button', { name: FOODS[0], exact: true })).toHaveCount(0);
   await expect(foodBox(page)).toHaveValue('Pear');
 });
+
+// ---------------------------------------------------------------- the double-tap guard: a hidden control was not seen (#189, ADR 0050)
+const pageNow = (page: Page) => page.evaluate(() => Date.now());
+/** The id of Daycare, which `places` has added. */
+const daycareRef = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ placeId: string; name: string }>((resolve, reject) => {
+        const open = indexedDB.open('baby-tracker');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('places').objectStore('places').getAll();
+          all.onsuccess = () => {
+            const p = (all.result as Array<{ id: string; name: string }>).find((x) => x.name === 'Daycare')!;
+            open.result.close();
+            resolve({ placeId: p.id, name: p.name });
+          };
+        };
+      }),
+  );
+
+// The list is still out when the time limit shows the controls where they were laid out: nothing moves, so only their
+// having been hidden can tell the second tap of a double tap that the parent never saw them.
+const UNSEEN = [
+  { id: 'F-07.59 F-18.42', name: 'Delete', check: async (page: Page) => expect((await entryOf(page, ID_SOLIDS)).deleted).toBe(0), done: async (page: Page) => expect.poll(async () => (await entryOf(page, ID_SOLIDS)).deleted).toBe(1) },
+  { id: 'F-07.60 F-18.43', name: 'Save', check: async (page: Page) => expect((await entryOf(page, ID_SOLIDS)).details).toMatchObject({ food: 'Pear' }), done: async (page: Page) => expect.poll(async () => (await entryOf(page, ID_SOLIDS)).details).toMatchObject({ food: 'Rice' }) },
+] as const;
+for (const u of UNSEEN) {
+  test(`${u.id} editing solids: a double tap where ${u.name} is still hidden does nothing when ${u.name} shows between the taps`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await seedSolids(page, { id: ID_SOLIDS, start: T - HOUR, food: 'Pear' });
+    // Already rated, so that Save has nothing to refuse.
+    await patchRaw(page, ID_SOLIDS, { details: { food: 'Pear', liking: 3, reaction: 'none', amount: { value: 3, unit: 'scale' }, mixedWith: null } });
+    // 'never', not 'hold': a held read keeps a transaction open on the entries, and a write could then not happen at all.
+    await openWithHeld(page, 'foods', `#/log/solids/${ID_SOLIDS}`, builtGroup(page, /like/i), 'never');
+    await foodBox(page).fill('Rice');
+    const control = main(page).getByRole('button', { name: u.name, exact: true, includeHidden: true });
+    await expect(control).toBeHidden();
+    await centred(control);
+    const box = await boxOf(control);
+    const aim = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.clock.runFor(900); // short of the 1 s limit
+    await expect(control).toBeHidden();
+    await tapAt(page, aim);
+    await page.clock.runFor(150); // the limit passes; the second tap is 150 ms after the first
+    await expect(control).toBeVisible();
+    expect(await boxOf(control)).toEqual(box);
+    await tapAt(page, aim);
+    await page.clock.runFor(100);
+    await page.waitForTimeout(300); // time for a write that should not happen
+    await u.check(page);
+    // Once the burst is over the same tap works.
+    await page.clock.runFor(500);
+    await tapAt(page, aim);
+    await page.clock.resume();
+    await u.done(page);
+  });
+}
