@@ -56,6 +56,8 @@ async function openStale(page: Page, baseURL: string | undefined, other: Page) {
   await f.newer(other);
   await expect(newestLine(page)).toHaveText(f.newest);
   await expect(field(page)).toHaveValue(f.copied);
+  // #208: the news holds Save for 800 ms. What follows is the check at save time, so it is let through first.
+  await expect(btn(page, f.save)).not.toHaveAttribute('aria-disabled', 'true');
 }
 
 for (const times of [2, 5]) {

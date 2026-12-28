@@ -9,7 +9,8 @@ export interface FormFrame {
   el: HTMLElement;
   /** Append the fields and the kind-specific part here. */
   body: HTMLElement;
-  showError(message: string): void;
+  /** `inPlace`: a message that comes by itself is not scrolled to (#208). */
+  showError(message: string, inPlace?: boolean): void;
   /**
    * After a refused Save (#126): repeats the first field message on screen in the error line, so the reason is by the
    * button, and follows it until it goes. The repeat is not an alert: the field's own message is the announcement.
@@ -101,11 +102,11 @@ export function createFormFrame(
   return {
     el: h('div', { class: 'form-frame' }, h('div', { class: 'form-head' }, back, heading), bar.el, body, error),
     body,
-    showError(message) {
+    showError(message, inPlace) {
       unfollow();
       if (message && spot?.isConnected) lineAt(spot);
       put(message);
-      if (message) reveal();
+      if (message && !inPlace) reveal();
     },
     repeatFieldError() {
       const messages = fieldErrors();

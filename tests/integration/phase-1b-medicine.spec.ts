@@ -400,6 +400,8 @@ async function tapAtBottom(page: Page, button: Locator) {
 
 /** The first Save after a newer dose is refused and clears the pair; only the parent can fill it again. */
 async function refusedThenSaved(page: Page, at: number) {
+  // #208: the news holds Save for 800 ms. What follows is the check at save time, so it is let through first.
+  await expect(saveDose(page)).not.toHaveAttribute('aria-disabled', 'true');
   await tapAtBottom(page, saveDose(page));
   await expect(refused(page)).toBeVisible();
   await expect(dose(page)).toHaveValue('');

@@ -2,7 +2,7 @@
 // Synthetic entries only. The home zone is Eastern unless a test says otherwise.
 import { describe, expect, test } from 'vitest';
 import type { Entry } from '../../../src/domain/types';
-import { careAgedTimeText, careDayTitle, careLastReadingText, careRowTimeText, careRefusedText, careSourceLines, isNewerCare } from '../../../src/ui/view/care-time-vm';
+import { careAgedTimeText, careDayTitle, careLastReadingText, careRowTimeText, careRefusedText, careSourceLines, isNewerCare, withoutAges } from '../../../src/ui/view/care-time-vm';
 
 const NY = 'America/New_York';
 const LA = 'America/Los_Angeles';
@@ -199,4 +199,14 @@ describe('D-11 home times are labelled when the phone is in another zone (#121)'
     const fallBack = { ...e, start: Date.parse('2027-11-07T05:30:00Z') };
     expect(careRowTimeText(fallBack, NY, 'America/Los_Angeles')).toBe('1:30 AM EDT');
   });
+});
+
+test('F-21.58 a line without its age changes only when what it states does (#208)', () => {
+  const base: Entry = { start: Date.parse('2027-01-15T23:00:00Z'), startZone: 'America/New_York', end: null, endZone: null, running: 0 } as Entry;
+  const line = (start: number, age: number) => withoutAges(careAgedTimeText({ ...base, start }, 'America/New_York', start + age));
+  const minute = 60_000;
+  for (const age of [0, 9 * minute, 69 * minute, 70 * minute, 47 * 60 * minute, 49 * 60 * minute]) {
+    expect(line(base.start, age)).toBe('Jan 15, 6:00 PM · ');
+  }
+  expect(line(base.start + minute, 0)).toBe('Jan 15, 6:01 PM · ');
 });

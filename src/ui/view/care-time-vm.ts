@@ -37,6 +37,9 @@ export function careAgedTimeText(e: Timed, homeZone: IanaZone, now: UtcMs, phone
   return `${careDateTimeText(e, homeZone, now, phoneZone)} · ${ageText(e.start, now)}`;
 }
 
+/** The same lines with their ages left out: what is left changes only when what they state does (#208). */
+export const withoutAges = (text: string): string => text.replace(/(?:\d+ h )?\d+ min ago|\d+ days ago/g, '');
+
 type Sourced = Timed & Pick<Entry, 'id' | 'createdAt'>;
 
 /** Whether `a` comes after `b` in the history lookup's order: event time, then creation time, then ID. */

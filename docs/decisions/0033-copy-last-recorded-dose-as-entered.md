@@ -39,18 +39,19 @@ A temperature reading and method are no longer copied. A new temperature form st
 
 ## Amendment, 2026-12-28 (#208, PM delegated)
 
-A copied dose is never saved unless it was on the screen long enough to read. On a new medicine form, at its first opening and after a change of medicine or time, the history read has 1 s:
+A copied dose is never saved unless it was on the screen long enough to read. On a new medicine form:
 
-- **After 1 s** nothing is filled in, and nothing on or above **Save** changes. The last dose is only stated at the very end of the form, where it moves nothing; tapping the medicine reads and fills as before. A failure that late is said there too. At the first opening the form is drawn after 1 s without the dose, so a read that never ends does not keep the parent out. A dose already on the form from before a time change stays, and the save-time check still judges it.
-- **From 400 ms to 1 s** the dose is filled in and **Save** comes with it, so a tap already on its way could land. **Save** takes no press until it could be read (ADR 0050's wait, 800 ms).
-- **Under 400 ms**, the usual case, nothing changes.
+- What the form says about the last dose always stands in its place above **Save**, and is updated there at once, whatever its height. The app does not scroll for it.
+- When a change that comes by itself (a time tick, another tab, a late read) moves **Save**, or states something new about a dose above it, **Save** takes no press for 800 ms (ADR 0050's wait). So do the controls below those lines that such a move can bring under a finger and that change something: **Clear linked reading**, the temperature picker and the Optional group. A tick that only changes an age and moves nothing costs no wait.
+- A history read of over 1 s, at the first opening or after a change of medicine or time, fills in nothing. The dose is stated above **Save**. "Not filled in" and "Tap the medicine to fill it in" are said only while the form holds no dose and no unit. A dose copied before a change of time stays, and the save-time check still judges it. The first opening shows the form after 1 s, also when the read fails or never ends; a failure that late is said above **Save** without scrolling.
+- A read of 400 ms to 1 s fills in as before, and **Save** takes no press for 800 ms.
+- **Under 400 ms**, the usual case, the dose and **Save** come up together and **Save** works at once: only the double-tap guard of ADR 0050 applies. This is about the read the parent asked for (opening, medicine or time). A change that comes by itself costs the wait however quickly it was read.
 
-Considered: filling in at any time and making **Save** wait (rejected: the lines above **Save** would need reserved space, or would move it under the finger). The price of the choice: a phone that always needs over 1 s never prefills, and the parent types the dose.
+A dose the parent typed always stays. The save-time check, the temperature form and editing are unchanged.
 
-## Amendment, 2026-12-28 (#208 review, PM delegated)
+Considered and rejected:
 
-**"Long enough to read", exactly.** It holds for a read of 400 ms or more. Under 400 ms the dose and **Save** come up together and **Save** works at once: only the double-tap guard of ADR 0050 applies. No code change.
+- **Holding Save in place by scrolling the page.** The medicines moved, and a tap chose the wrong one.
+- **Making a changed line invisible in its place and saying it at the end of the form.** Another tab's dose from a minute ago was then below the fold while a typed dose was saved, which is less safe than doing nothing; and an age going from "1 h 9 min" to "1 h 10 min" could blank the line.
 
-**A change that comes by itself** (a tick, another tab, a late read) moves no control on the medicine form and never scrolls it. A line is rewritten in place only if it keeps its height. Otherwise it is made invisible, keeping its space, so that nothing out of date is read, and its new text goes in the note at the end of the form. The parent's next own action that repaints the form puts it in its place. The note never gets shorter, so the page under the controls does not either. Screen readers are told once that the note is there. The note says "Not filled in" and "Tap the medicine to fill it in" only while the form shows no dose and no picked unit; otherwise it only states the last dose. The save-time check is unchanged.
-
-Considered: scrolling the page to hold **Save** (rejected: it moved the medicines and the dose field). The price: a newer dose from another tab can be said below the fold until the parent's next action; **Save** still refuses a stale copy.
+The price: **Save** and what is below it can move by themselves, and then wait 800 ms. A phone that always needs over 1 s never prefills, and there the offer to tap the medicine fails too: the parent types the dose. While a read is still out after 1 s, nothing on the form says it is loading, and a typed dose can be saved before the last one is stated.

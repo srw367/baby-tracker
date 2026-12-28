@@ -1,14 +1,18 @@
-// #208: a copied dose is never saved unless it was on the screen long enough to read (F-21). The history read is held
-// from outside the app and released after a set time on the stopped page clock. Real taps. Made-up data only.
-import { test, expect, devices, type Page } from '@playwright/test';
+// #208: a copied dose is never saved unless it was on the screen long enough to read (F-21, ADR 0033). What the form
+// says about the last dose stands above Save; when that changes by itself, or Save moves, Save waits (ADR 0050).
+// The history read is held from outside the app and released after a set time on the stopped page clock. Real taps.
+// Made-up data only.
+import { test, expect, devices, type Locator, type Page } from '@playwright/test';
 import { btn, fixClock, goTo, HOUR, main, MIN, ofKind, open, putRaw, setNow, T } from './support';
-import { eid, stored } from '../fixtures/export-builders';
-import { medicine, product, PRODUCT_LABEL } from '../fixtures/phase-1b';
+import { eid, fPlace, stored } from '../fixtures/export-builders';
+import { medicine, product, PRODUCT_LABEL, temperature } from '../fixtures/phase-1b';
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
 const SECOND = eid(720);
 const SECOND_LABEL = 'Sample syrup';
+const SIZES = [{ width: 320, height: 568 }, { width: 390, height: 664 }, { width: 390, height: 844 }];
+const at = (size: { width: number; height: number }) => `${size.width}x${size.height}`;
 type How = 'hold' | 'never' | 'fail';
 type Gate = { held: number; release?: boolean };
 
@@ -53,33 +57,69 @@ async function land(page: Page) {
 
 const save = (page: Page) => main(page).getByRole('button', { name: 'Save dose given', exact: true, includeHidden: true });
 const dose = (page: Page) => main(page).getByRole('textbox', { name: 'Dose' });
-const note = (page: Page) => main(page).getByText(/^Not filled in/);
-/** The note when the form shows a dose already: the last one is only stated. */
-const bare = (page: Page, name: string, amount: string) => main(page).getByText(new RegExp(`^${name} ${amount.replace('.', '\\.')} · .*recorded dose`));
+const chip = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true });
+/** The line that states a dose without having filled it in, or the copied dose's own line. */
+const lastLine = (page: Page) => main(page).getByText(/recorded dose( before this time)? · /).filter({ hasNotText: /^Newest/ });
+const newestLine = (page: Page) => main(page).getByText(/^Newest recorded dose/);
+const offer = (page: Page) => main(page).getByText(/Not filled in|Tap the medicine to fill/);
+const alert = (page: Page) => main(page).getByRole('alert').filter({ hasText: /\S/ });
+const notFilled = (name: string, amount: string, when: string, age: string) =>
+  new RegExp(`^Not filled in, it loaded too late: ${name} ${amount.replace('.', '\\.')}\\. Last recorded dose · Jan 15, ${when} · ${age} \\d+ min ago\\. Tap the medicine to fill it in\\.$`);
+const stated = (name: string, amount: string) => new RegExp(`^${name} ${amount.replace('.', '\\.')} · Last recorded dose`);
+
+const waits = (el: Locator) => expect(el).toHaveAttribute('aria-disabled', 'true');
+const works = (el: Locator) => expect(el).not.toHaveAttribute('aria-disabled', 'true');
 const count = async (page: Page) => (await ofKind(page, 'medicine')).length;
 const added = async (page: Page) => (await ofKind(page, 'medicine')).filter((r) => r.start >= T);
 /** A press from code: no finger, no scrolling, so the positions taken before it stand. */
 const press = (page: Page, name: string) => btn(page, name).evaluate((el) => (el as HTMLElement).click());
-const boxOf = async (page: Page) => (await save(page).boundingBox())!;
+const boxOf = async (el: Locator) => (await el.boundingBox())!;
 type Box = Awaited<ReturnType<typeof boxOf>>;
-const tapAt = (page: Page, box: Box, spot: 'centre' | 'bottom') =>
+const tapBox = (page: Page, box: Box, spot: 'centre' | 'bottom' = 'centre') =>
   page.touchscreen.tap(box.x + box.width / 2, spot === 'centre' ? box.y + box.height / 2 : box.y + box.height - 2);
+const toCentre = (el: Locator) => el.evaluate((n) => n.scrollIntoView({ block: 'center' }));
+/** The parent brings it on screen and taps it. */
+async function tap(page: Page, el: Locator) {
+  await toCentre(el);
+  await tapBox(page, await boxOf(el));
+}
+/** Where the medicines, the dose field and its units are, and the scroll: nothing that comes by itself may move these. */
+const above = (page: Page) =>
+  page.evaluate(() => ({
+    scroll: window.scrollY,
+    at: Array.from(document.querySelectorAll<HTMLElement>('main [aria-label="Medicine"] button, main [aria-label="Dose"], main [aria-label="Dose unit"] button'))
+      .map((el) => `${el.textContent} ${Math.round(el.getBoundingClientRect().x)},${Math.round(el.getBoundingClientRect().y)}`),
+  }));
+async function isAboveSave(page: Page, line: Locator) {
+  await expect(line).toBeVisible();
+  const [l, s] = [await boxOf(line), await boxOf(save(page))];
+  expect(l.y + l.height, 'the line stands above Save').toBeLessThanOrEqual(s.y + 1);
+}
 
-async function seed(page: Page, baseURL: string | undefined) {
+const secondDose = (n: number, value: number, unit: string, start: number, over: Record<string, unknown> = {}) =>
+  stored(medicine(n, { medicineName: SECOND_LABEL, medicineProductId: SECOND, dose: { value, unit } }, { start, doseHistoryConfirmed: 1, ...over }));
+const firstDose = (n: number, value: number, unit: string, start: number) =>
+  stored(medicine(n, { dose: { value, unit } }, { start, doseHistoryConfirmed: 1 }));
+async function products(page: Page, baseURL: string | undefined) {
   await open(page, baseURL);
   await putRaw(page, 'sharedSettings', stored(product()));
   await putRaw(page, 'sharedSettings', stored(product(SECOND, SECOND_LABEL)));
-  await putRaw(page, 'entries', stored(medicine(711, {}, { start: T - HOUR, doseHistoryConfirmed: 1 })));
-  const second = { medicineName: SECOND_LABEL, medicineProductId: SECOND, dose: { value: 2.5, unit: 'ml' } };
-  await putRaw(page, 'entries', stored(medicine(721, second, { start: T - 5 * HOUR, doseHistoryConfirmed: 1 })));
+}
+async function seed(page: Page, baseURL: string | undefined) {
+  await products(page, baseURL);
+  await putRaw(page, 'entries', firstDose(711, 1.375, 'ml', T - HOUR));
+  await putRaw(page, 'entries', secondDose(721, 2.5, 'ml', T - 5 * HOUR));
 }
 /** A new form with the first medicine's dose copied, Save in the middle of the screen. */
-async function copiedForm(page: Page, baseURL: string | undefined) {
-  await seed(page, baseURL);
+async function copiedForm(page: Page, baseURL: string | undefined, value = '1.375') {
   await btn(page, 'Meds').click();
-  await expect(dose(page)).toHaveValue('1.375');
-  await save(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await expect(save(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(dose(page)).toHaveValue(value);
+  await toCentre(save(page));
+  await works(save(page));
+}
+async function seededForm(page: Page, baseURL: string | undefined) {
+  await seed(page, baseURL);
+  await copiedForm(page, baseURL);
 }
 /** The second medicine chosen; its read is out for `delay` ms. */
 async function chooseSecond(page: Page, delay: number, how: How = 'hold') {
@@ -89,101 +129,14 @@ async function chooseSecond(page: Page, delay: number, how: How = 'hold') {
   await expect.poll(() => held(page)).toBeGreaterThan(0);
   if (delay) await page.clock.runFor(delay);
 }
-
-const SIZES = [{ width: 320, height: 568 }, { width: 390, height: 664 }];
-for (const size of SIZES) {
-  for (const delay of [0, 400, 990, 1010, 3000]) {
-    for (const where of ['old', 'new'] as const) {
-      for (const spot of ['centre', 'bottom'] as const) {
-        test(`F-21.42 medicine ${size.width}x${size.height}, read ${delay} ms late: a tap on the ${spot} of Save's ${where} place saves nothing unseen`, async ({ page, context, baseURL }) => {
-          await page.setViewportSize(size);
-          await fixClock(context);
-          await copiedForm(page, baseURL);
-          const before = await boxOf(page);
-          await chooseSecond(page, delay);
-          // Past the limit Save is back before the read lands: the parent aims at it there.
-          const offered = delay > 1000 ? await boxOf(page) : before;
-          await land(page);
-          const after = await boxOf(page);
-          await tapAt(page, where === 'old' ? offered : after, spot);
-          await page.waitForTimeout(500);
-
-          if (delay > 1000) {
-            expect(after, 'Save moved when the slow read landed').toEqual(offered);
-            expect(await count(page)).toBe(2);
-            await expect(dose(page)).toHaveValue('');
-          } else if (delay >= 400) {
-            expect(await count(page), 'a dose just filled in was saved').toBe(2);
-            await expect(dose(page)).toHaveValue('2.5');
-            await page.clock.runFor(900);
-            await save(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-            await tapAt(page, await boxOf(page), 'centre');
-            await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 2.5, unit: 'ml' } });
-          } else {
-            // A quick read is as before: what is saved, if anything, is what is shown.
-            if (where === 'new') await expect.poll(() => count(page)).toBe(3);
-            for (const row of await added(page)) expect(row.details).toMatchObject({ dose: { value: 2.5, unit: 'ml' } });
-          }
-        });
-      }
-    }
-  }
-}
-
-test('F-21.43 medicine: a dose read after the limit is stated below the form, and tapping the medicine fills it in', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await copiedForm(page, baseURL);
-  await chooseSecond(page, 3000);
-  await land(page);
-  await expect(dose(page)).toHaveValue('');
-  await expect(note(page)).toHaveText(new RegExp(`^Not filled in, it loaded too late: ${SECOND_LABEL} 2\\.5 mL\\. Last recorded dose · Jan 15, 5:00 PM · 5 h [01] min ago\\. Tap the medicine to fill it in\\.$`));
-  await page.clock.resume();
-  await btn(page, SECOND_LABEL).click();
-  await expect(dose(page)).toHaveValue('2.5');
-  await expect(note(page)).toBeHidden();
-  await btn(page, 'Save dose given').click();
-  await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 2.5, unit: 'ml' } });
-});
-
-test('F-21.44 medicine: a dose typed after the limit stays when the read lands, and saves', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await copiedForm(page, baseURL);
-  await chooseSecond(page, 1500);
-  await dose(page).fill('3.5');
-  await press(page, 'mg');
-  await land(page);
-  await expect(dose(page)).toHaveValue('3.5');
-  await page.clock.resume();
-  await btn(page, 'Save dose given').click();
-  await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 3.5, unit: 'mg' } });
-});
-
-test('F-21.45 medicine: a read that fails after the limit does not move Save', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await copiedForm(page, baseURL);
-  await chooseSecond(page, 1500, 'fail');
-  const offered = await boxOf(page);
-  await land(page);
-  await expect(main(page)).toContainText('Could not load the previous entry.');
-  expect(await boxOf(page)).toEqual(offered);
-});
-
-test('F-21.46 medicine: a time change whose read is late leaves the shown dose as it is', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await copiedForm(page, baseURL);
+/** The time chip "15 min ago"; its read is out for `delay` ms. */
+async function earlier(page: Page, delay: number) {
   await lateRead(page);
   await page.clock.pauseAt(T + MIN);
   await main(page).getByRole('group', { name: 'Time', exact: true }).getByRole('button', { name: /15/ }).evaluate((el) => (el as HTMLElement).click());
   await expect.poll(() => held(page)).toBeGreaterThan(0);
-  await page.clock.runFor(1500);
-  const offered = await boxOf(page);
-  await land(page);
-  await expect(bare(page, PRODUCT_LABEL, '1.375 mL')).toBeVisible();
-  await expect(main(page)).not.toContainText(/Not filled in|Tap the medicine to fill/);
-  await expect(dose(page)).toHaveValue('1.375');
-  expect(await boxOf(page)).toEqual(offered);
-});
-
+  await page.clock.runFor(delay);
+}
 /** The first opening of the form, with the history read held for `delay` ms. */
 async function openLate(page: Page, baseURL: string | undefined, delay: number, how: How = 'hold') {
   await seed(page, baseURL);
@@ -200,226 +153,518 @@ async function openLate(page: Page, baseURL: string | undefined, delay: number, 
     .toBeGreaterThan(0);
   await page.clock.runFor(delay);
 }
-
-test('F-21.47 medicine: opened with a read of 990 ms, the dose shown cannot be saved at once', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await openLate(page, baseURL, 980); // with the clock steps taken while the read starts, just under the limit
-  await land(page);
-  await expect(dose(page)).toHaveValue('1.375');
-  await save(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await tapAt(page, await boxOf(page), 'centre');
-  await page.waitForTimeout(500);
-  expect(await count(page)).toBe(2);
-  await page.clock.runFor(900);
-  await tapAt(page, await boxOf(page), 'centre');
-  await expect.poll(() => count(page)).toBe(3);
-});
-
-for (const delay of [1010, 3000]) {
-  test(`F-21.48 medicine: opened with a read of ${delay} ms, the form is there after 1 s and nothing is filled in or moved`, async ({ page, context, baseURL }) => {
-    await fixClock(context);
-    await openLate(page, baseURL, delay);
-    await expect(save(page)).toBeVisible();
-    await save(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const offered = await boxOf(page);
-    await land(page);
-    await expect(note(page)).toBeVisible();
-    await expect(dose(page)).toHaveValue('');
-    expect(await boxOf(page)).toEqual(offered);
-    await expect(btn(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'false');
-  });
+/** Another tab of the app. Opened before the clock is stopped: it needs its timers to start. */
+async function otherTab(page: Page, baseURL: string | undefined) {
+  const other = await page.context().newPage();
+  await open(other, baseURL);
+  return other;
 }
 
-test('F-21.49 medicine: opened with a read that never ends, a typed dose saves', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await openLate(page, baseURL, 1100, 'never');
-  await expect(save(page)).toBeVisible();
-  await press(page, SECOND_LABEL);
-  await dose(page).fill('3.5');
-  await press(page, 'mL');
-  await page.clock.runFor(1100);
-  await page.clock.resume();
-  await btn(page, 'Save dose given').click();
-  await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 3.5, unit: 'ml' } });
-});
+// ---------------------------------------------------------------- how long the read took
 
 for (const size of SIZES) {
-  test(`F-21.50 medicine ${size.width}x${size.height}: a line another tab adds above Save does not move it`, async ({ page, context, baseURL }) => {
-    await page.setViewportSize(size);
-    await fixClock(context);
-    await copiedForm(page, baseURL);
-    const before = await boxOf(page);
-    const other = await context.newPage();
-    await open(other, baseURL);
-    await putRaw(other, 'entries', stored(medicine(713, {}, { start: T - MIN, doseHistoryConfirmed: 1 })));
-    await expect(main(page).getByText(/^Newest recorded dose/)).toBeAttached();
-    expect(await boxOf(page)).toEqual(before);
-  });
-}
-
-// ---- a change that comes by itself moves no control and never scrolls the page
-
-/** Where every control and the Optional heading are, and the scroll: all of it must stand. */
-const layout = (page: Page) =>
-  page.evaluate(() => ({
-    scroll: window.scrollY,
-    at: Array.from(document.querySelectorAll<HTMLElement>('main button, main input, main h3, main h4, main legend, main .optional-group > *:first-child'))
-      .filter((el) => el.getClientRects().length > 0)
-      .map((el) => `${(el.textContent || el.getAttribute('aria-label') || '').replace(/\d+:\d+/, 'h:mm')} ${Math.round(el.getBoundingClientRect().x)},${Math.round(el.getBoundingClientRect().y)}`),
-  }));
-const newestShown = (page: Page) => main(page).getByText(/^Newest recorded dose/).filter({ visible: true });
-const chip = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true });
-const optional = (page: Page) => main(page).getByText('Optional', { exact: true });
-
-const TARGETS = {
-  medicine: (page: Page) => chip(page, SECOND_LABEL),
-  'dose field': dose,
-  Save: save,
-  'Optional heading': optional,
-};
-/** `later`: a dose's time passes and a tick brings it. `tab`: another tab saves one. */
-const ARRIVALS = ['tick', 'tab'] as const;
-
-for (const size of [...SIZES, { width: 390, height: 844 }]) {
-  for (const arrival of ARRIVALS) {
-    for (const [target, locate] of Object.entries(TARGETS)) {
-      test(`F-21.51 medicine ${size.width}x${size.height}: a tap on the ${target} just as a ${arrival} brings a dose goes where it was aimed`, async ({ page, context, baseURL }) => {
+  for (const delay of [0, 390, 410, 990, 1010, 3000]) {
+    for (const where of ['old', 'new'] as const) {
+      test(`F-21.42 medicine ${at(size)}, read ${delay} ms late: a tap on Save's ${where} place saves nothing unseen`, async ({ page, context, baseURL }) => {
         await page.setViewportSize(size);
         await fixClock(context);
-        await seed(page, baseURL);
-        const newer = stored(medicine(713, { dose: { value: 6.125, unit: 'mg' } }, { start: arrival === 'tick' ? T + 5 * MIN : T - MIN, doseHistoryConfirmed: 1 }));
-        if (arrival === 'tick') await putRaw(page, 'entries', newer);
-        await btn(page, 'Meds').click();
-        await expect(dose(page)).toHaveValue('1.375');
-        const el = locate(page);
-        await el.evaluate((n) => n.scrollIntoView({ block: 'center' }));
-        const box = (await el.boundingBox())!;
-        const before = await layout(page);
+        await seededForm(page, baseURL);
+        const before = await boxOf(save(page));
+        await chooseSecond(page, delay);
+        // Past the limit Save is back before the read lands: the parent aims at it there.
+        const offered = delay > 1000 ? await boxOf(save(page)) : before;
+        const stood = await above(page);
+        await land(page);
+        expect(await above(page), 'the medicines or the dose field moved').toEqual(stood);
+        if (delay > 1000) {
+          await expect(dose(page)).toHaveValue('');
+          await isAboveSave(page, lastLine(page));
+        } else await expect(dose(page)).toHaveValue('2.5');
+        await (delay < 400 ? works : waits)(save(page));
+        if (where === 'new') await toCentre(save(page));
+        await tapBox(page, where === 'new' ? await boxOf(save(page)) : offered, 'bottom');
+        await page.waitForTimeout(400);
 
-        if (arrival === 'tick') await setNow(context, T + 10 * MIN);
-        else {
-          const other = await context.newPage();
-          await open(other, baseURL);
-          await putRaw(other, 'entries', newer);
+        if (delay < 400) {
+          // As before: what is saved, if anything, is what is shown.
+          if (where === 'new') await expect.poll(() => count(page)).toBe(3);
+          for (const row of await added(page)) expect(row.details).toMatchObject({ dose: { value: 2.5, unit: 'ml' } });
+          return;
         }
-        await expect(newestShown(page)).toHaveCount(1);
-        expect(await layout(page), 'a control moved, or the page scrolled').toEqual(before);
-        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-        await page.waitForTimeout(500);
-
-        if (target === 'medicine') {
-          await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
-          await expect(dose(page)).toHaveValue('2.5');
-          expect(await count(page)).toBe(3);
-        } else if (target === 'dose field') {
-          await expect(dose(page)).toBeFocused();
-          await expect(dose(page)).toBeInViewport();
-          expect(await count(page)).toBe(3);
-        } else if (target === 'Save') {
-          // The copy is stale: the check at save time refuses it.
-          await expect(main(page).getByRole('alert')).toContainText('A newer dose was recorded');
-          expect(await count(page)).toBe(3);
-        } else {
-          await expect(dose(page)).toHaveValue('1.375');
-          await expect(chip(page, PRODUCT_LABEL)).toHaveAttribute('aria-pressed', 'true');
-          expect(await count(page)).toBe(3);
-        }
+        expect(await count(page), 'a dose was stored before it could be read').toBe(2);
+        await page.clock.runFor(900);
+        await works(save(page));
+        if (delay > 1000) return;
+        await tap(page, save(page));
+        await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 2.5, unit: 'ml' } });
       });
     }
   }
 }
 
-for (const size of [...SIZES, { width: 390, height: 797 }, { width: 390, height: 844 }]) {
-  test(`F-21.52 medicine ${size.width}x${size.height}: after a late opening, the tick that states the newest dose moves nothing`, async ({ page, context, baseURL }) => {
+// ---------------------------------------------------------------- past the limit: stated above Save, never filled in
+
+for (const size of SIZES) {
+  test(`F-21.43 medicine ${at(size)}: a dose read after the limit is stated above Save, and tapping the medicine fills it in`, async ({ page, context, baseURL }) => {
     await page.setViewportSize(size);
     await fixClock(context);
-    await openLate(page, baseURL, 1500);
+    await seededForm(page, baseURL);
+    await chooseSecond(page, 3000);
     await land(page);
-    await expect(note(page)).toBeAttached();
-    await chip(page, SECOND_LABEL).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const box = (await chip(page, SECOND_LABEL).boundingBox())!;
-    const before = await layout(page);
-    await page.clock.runFor(61_000);
-    await expect(newestShown(page)).toHaveCount(1);
-    expect(await layout(page), 'a control moved, or the page scrolled').toEqual(before);
+    await expect(lastLine(page)).toHaveText(notFilled(SECOND_LABEL, '2.5 mL', '5:00 PM', '5 h'));
+    await isAboveSave(page, lastLine(page));
+    await expect(lastLine(page)).toBeInViewport();
+    await expect(dose(page)).toHaveValue('');
     await page.clock.resume();
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
+    await tap(page, chip(page, SECOND_LABEL));
     await expect(dose(page)).toHaveValue('2.5');
+    await expect(offer(page)).toHaveCount(0);
+    await works(save(page));
+    await page.waitForTimeout(500);
+    await tap(page, save(page));
+    await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 2.5, unit: 'ml' } });
   });
 }
 
-test('F-21.53 medicine: a line that a tick could not place is put in its place by the parent\'s next action', async ({ page, context, baseURL }) => {
+test('F-21.44 medicine: a dose typed after the statement stays, the statement stays without its offer, and it saves', async ({ page, context, baseURL }) => {
   await fixClock(context);
-  await copiedForm(page, baseURL);
-  const other = await context.newPage();
-  await open(other, baseURL);
-  await putRaw(other, 'entries', stored(medicine(713, {}, { start: T - MIN, doseHistoryConfirmed: 1 })));
-  await expect(newestShown(page)).toHaveCount(1);
-  await btn(page, 'mL').click();
-  await expect(newestShown(page)).toHaveCount(1);
-  const [line, button] = [(await newestShown(page).boundingBox())!, await boxOf(page)];
-  expect(line.y, 'the newest dose is said above Save').toBeLessThan(button.y);
-});
-
-test('F-21.54 medicine: typing after a late read leaves a note that only states the last dose', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await copiedForm(page, baseURL);
+  await seededForm(page, baseURL);
   await chooseSecond(page, 1500);
   await land(page);
-  await expect(note(page)).toBeVisible();
   await dose(page).fill('3.5');
-  await expect(bare(page, SECOND_LABEL, '2.5 mL')).toBeVisible();
-  await expect(main(page)).not.toContainText(/Not filled in|Tap the medicine to fill/);
-  await page.clock.resume();
-  await chip(page, SECOND_LABEL).click();
+  await expect(offer(page)).toHaveCount(0);
+  await expect(lastLine(page)).toHaveText(stated(SECOND_LABEL, '2.5 mL'));
+  await press(page, 'mg');
   await expect(dose(page)).toHaveValue('3.5');
+  await page.clock.runFor(900);
+  await tap(page, save(page));
+  await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 3.5, unit: 'mg' } });
 });
 
-test('F-21.55 medicine: the late note follows a newer dose of the same medicine', async ({ page, context, baseURL }) => {
+test('F-21.44 medicine: with only a unit picked, tapping the medicine would not fill, so nothing says it would', async ({ page, context, baseURL }) => {
   await fixClock(context);
-  await copiedForm(page, baseURL);
+  await seededForm(page, baseURL);
   await chooseSecond(page, 1500);
   await land(page);
-  await expect(note(page)).toContainText('2.5 mL');
-  await page.clock.resume();
-  const other = await context.newPage();
-  await open(other, baseURL);
-  const second = { medicineName: SECOND_LABEL, medicineProductId: SECOND, dose: { value: 6.125, unit: 'mg' } };
-  await putRaw(other, 'entries', stored(medicine(713, second, { start: T - MIN, doseHistoryConfirmed: 1 })));
-  await expect(note(page)).toContainText('6.125 mg');
-  await expect(note(page)).not.toContainText('2.5 mL');
+  await press(page, 'mg');
+  await expect(offer(page)).toHaveCount(0);
+  await expect(lastLine(page)).toHaveText(stated(SECOND_LABEL, '2.5 mL'));
 });
 
-test('F-21.56 medicine: the late note is announced once, not again as its age changes', async ({ page, context, baseURL }) => {
+test('F-21.44 medicine: a dose typed while the read is out stays, the last dose is stated above Save, and it saves', async ({ page, context, baseURL }) => {
   await fixClock(context);
-  await copiedForm(page, baseURL);
+  await seededForm(page, baseURL);
   await chooseSecond(page, 1500);
+  await dose(page).fill('3.5');
+  await press(page, 'mL');
   await land(page);
-  const said = main(page).getByRole('status').filter({ hasText: 'at the end of the form' });
-  await expect(said).toHaveCount(1);
-  const first = await said.textContent();
-  const shown = await note(page).textContent();
-  await setNow(context, T + 30 * MIN);
-  await page.clock.runFor(1100);
-  await expect(note(page)).not.toHaveText(shown!);
-  await expect(said).toHaveCount(1);
-  expect(await said.textContent()).toBe(first);
+  await page.clock.runFor(1100); // the next tick states it
+  await expect(newestLine(page)).toContainText(`${SECOND_LABEL} · Jan 15, 5:00 PM`);
+  await isAboveSave(page, newestLine(page));
+  await expect(offer(page)).toHaveCount(0);
+  await expect(dose(page)).toHaveValue('3.5');
+  await page.clock.runFor(900);
+  await tap(page, save(page));
+  await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 3.5, unit: 'ml' } });
 });
 
 for (const size of SIZES) {
-  test(`F-21.57 medicine ${size.width}x${size.height}: the late note is not scrolled to, and can be scrolled clear of the nav`, async ({ page, context, baseURL }) => {
+  test(`F-21.45 medicine ${at(size)}: a read that fails after the limit is said above Save, without scrolling, and Save waits`, async ({ page, context, baseURL }) => {
     await page.setViewportSize(size);
     await fixClock(context);
-    await copiedForm(page, baseURL);
-    await chooseSecond(page, 1500);
-    const scroll = await page.evaluate(() => window.scrollY);
+    await seededForm(page, baseURL);
+    await chooseSecond(page, 1500, 'fail');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const stood = await above(page);
     await land(page);
-    await expect(note(page)).toBeAttached();
-    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const [n, nav] = [(await note(page).boundingBox())!, (await page.locator('.nav').boundingBox())!];
-    expect(n.y).toBeGreaterThanOrEqual(0);
-    expect(n.y + n.height).toBeLessThanOrEqual(nav.y);
+    await expect(alert(page)).toHaveText('Could not load the previous entry.');
+    await isAboveSave(page, alert(page));
+    expect(await above(page), 'the app scrolled, or a medicine moved').toEqual(stood);
+    await waits(save(page));
+    await tap(page, save(page));
+    await page.waitForTimeout(300);
+    await expect(alert(page)).toHaveText('Could not load the previous entry.'); // the tap did nothing
+    expect(await count(page)).toBe(2);
+  });
+}
+
+// ---------------------------------------------------------------- a change of time
+
+test('F-21.46 medicine: a late read after a time change that finds the same dose changes nothing, and Save works', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  await earlier(page, 1500);
+  const offered = await boxOf(save(page));
+  await land(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  await expect(lastLine(page)).toHaveText(/^Last recorded dose · Jan 15, 9:00 PM · /);
+  await expect(offer(page)).toHaveCount(0);
+  expect(await boxOf(save(page))).toEqual(offered);
+  await works(save(page));
+});
+
+test('F-21.46 medicine: a late read after a time change states the other dose, leaves the field, and Save waits and still refuses it', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seed(page, baseURL);
+  await putRaw(page, 'entries', firstDose(713, 6.125, 'mg', T - 5 * MIN));
+  await copiedForm(page, baseURL, '6.125');
+  await earlier(page, 1500);
+  await land(page);
+  await expect(dose(page)).toHaveValue('6.125');
+  await expect(lastLine(page)).toHaveText(stated(PRODUCT_LABEL, '1.375 mL'));
+  await expect(lastLine(page)).toContainText('before this time · Jan 15, 9:00 PM');
+  await expect(newestLine(page)).toContainText(`${PRODUCT_LABEL} · Jan 15, 9:55 PM`);
+  await isAboveSave(page, lastLine(page));
+  await expect(offer(page)).toHaveCount(0);
+  await waits(save(page));
+  await page.clock.runFor(900);
+  await tap(page, save(page));
+  await expect(alert(page)).toContainText('The dose history changed');
+  expect(await count(page)).toBe(3);
+});
+
+test('F-21.46 medicine: a time change read after 600 ms fills in, and Save waits', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seed(page, baseURL);
+  await putRaw(page, 'entries', firstDose(713, 6.125, 'mg', T - 5 * MIN));
+  await copiedForm(page, baseURL, '6.125');
+  await earlier(page, 600);
+  await land(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  await waits(save(page));
+});
+
+// ---------------------------------------------------------------- the first opening
+
+for (const delay of [300, 980]) {
+  test(`F-21.47 medicine: opened with a read of ${delay} ms, the dose is filled in and Save ${delay < 400 ? 'works at once' : 'waits'}`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await openLate(page, baseURL, delay); // with the clock steps taken while the read starts
+    await land(page);
+    await expect(dose(page)).toHaveValue('1.375');
+    await (delay < 400 ? works : waits)(save(page));
+    await tap(page, save(page));
+    await page.waitForTimeout(500);
+    if (delay < 400) return void (await expect.poll(() => count(page)).toBe(3));
+    expect(await count(page)).toBe(2);
+    await page.clock.runFor(900);
+    await tap(page, save(page));
+    await expect.poll(() => count(page)).toBe(3);
+  });
+}
+
+for (const size of SIZES) {
+  for (const delay of [1010, 3000]) {
+    test(`F-21.48 medicine ${at(size)}: opened with a read of ${delay} ms, the form is there after 1 s; the dose is stated above Save, not filled in`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize(size);
+      await fixClock(context);
+      await openLate(page, baseURL, delay);
+      await expect(save(page)).toBeVisible();
+      await toCentre(save(page));
+      const offered = await boxOf(save(page));
+      const stood = await above(page);
+      await land(page);
+      await expect(lastLine(page)).toHaveText(notFilled(PRODUCT_LABEL, '1.375 mL', '9:00 PM', '1 h'));
+      await isAboveSave(page, lastLine(page));
+      expect(await above(page)).toEqual(stood);
+      await expect(dose(page)).toHaveValue('');
+      await expect(main(page).locator('[aria-label="Medicine"] [aria-pressed="true"]')).toHaveCount(0);
+      await waits(save(page));
+      await tapBox(page, offered);
+      await page.waitForTimeout(400);
+      expect(await count(page)).toBe(2);
+    });
+  }
+}
+
+for (const how of ['never', 'fail'] as const) {
+  test(`F-21.49 medicine: opened with a read that ${how === 'never' ? 'never ends' : 'fails late'}, the form is there after 1 s and a typed dose saves`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await openLate(page, baseURL, 1100, how);
+    await expect(save(page)).toBeVisible();
+    if (how === 'fail') {
+      await land(page);
+      await expect(alert(page)).toHaveText('Could not load the previous entry.');
+    }
+    await press(page, SECOND_LABEL);
+    await dose(page).fill('3.5');
+    await press(page, 'mL');
+    await page.clock.runFor(1100);
+    await page.clock.resume();
+    await page.waitForTimeout(900);
+    await tap(page, save(page));
+    await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 3.5, unit: 'ml' } });
+  });
+}
+
+// ---------------------------------------------------------------- changes that come by themselves
+
+for (const size of SIZES) {
+  for (const [name, start, when] of [['newer', T - MIN, '9:59 PM'], ['backdated', T - 30 * MIN, '9:30 PM']] as const) {
+    test(`F-21.50 medicine ${at(size)}: another tab's ${name} dose while one is typed is said above Save, and Save waits`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize(size);
+      await fixClock(context);
+      await seededForm(page, baseURL);
+      await dose(page).fill('3.5');
+      await toCentre(save(page));
+      const other = await otherTab(page, baseURL);
+      await page.clock.pauseAt(T + MIN);
+      const stood = await above(page);
+      await putRaw(other, 'entries', firstDose(713, 6.125, 'mg', start));
+      await page.clock.runFor(1100);
+      await expect(newestLine(page)).toContainText(`Jan 15, ${when}`);
+      await isAboveSave(page, newestLine(page));
+      await expect(newestLine(page)).toBeInViewport();
+      expect(await above(page)).toEqual(stood);
+      await expect(dose(page)).toHaveValue('3.5');
+      await waits(save(page));
+      await page.clock.runFor(500);
+      await tapBox(page, await boxOf(save(page)));
+      await page.waitForTimeout(300);
+      expect(await count(page)).toBe(3);
+      await page.clock.runFor(900);
+      await works(save(page));
+      await tapBox(page, await boxOf(save(page)));
+      await expect.poll(async () => (await added(page)).find((r) => r.id !== eid(713))?.details).toMatchObject({ dose: { value: 3.5, unit: 'ml' } });
+    });
+  }
+}
+
+const TARGETS = {
+  medicine: (page: Page) => chip(page, SECOND_LABEL),
+  'dose field': dose,
+  Save: save,
+  'Optional heading': (page: Page) => main(page).getByText('Optional', { exact: true }),
+};
+
+for (const size of SIZES) {
+  /** `tick`: a dose's time passes and a tick brings it. `tab`: another tab saves one. */
+  for (const arrival of ['tick', 'tab'] as const) {
+    for (const [target, locate] of Object.entries(TARGETS)) {
+      test(`F-21.51 medicine ${at(size)}: a tap aimed at the ${target} as a ${arrival} brings a dose stores nothing`, async ({ page, context, baseURL }) => {
+        await page.setViewportSize(size);
+        await fixClock(context);
+        await seed(page, baseURL);
+        const newer = firstDose(713, 6.125, 'mg', arrival === 'tick' ? T + 5 * MIN : T - MIN);
+        if (arrival === 'tick') await putRaw(page, 'entries', newer);
+        await copiedForm(page, baseURL);
+        const other = await otherTab(page, baseURL);
+        const el = locate(page);
+        await toCentre(el);
+        await page.clock.pauseAt(T + MIN);
+        const box = await boxOf(el);
+        const stood = await above(page);
+        if (arrival === 'tick') await setNow(context, T + 10 * MIN);
+        else await putRaw(other, 'entries', newer);
+        await page.clock.runFor(1100);
+        await expect(newestLine(page)).toBeVisible();
+        expect(await above(page), 'a medicine or the dose field moved, or the page scrolled').toEqual(stood);
+        await waits(save(page));
+        await tapBox(page, box);
+        await page.waitForTimeout(400);
+
+        expect(await count(page)).toBe(3);
+        if (target === 'medicine') {
+          await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
+          await expect(dose(page)).toHaveValue('2.5');
+        } else if (target === 'dose field') await expect(dose(page)).toBeFocused();
+        else await expect(dose(page)).toHaveValue('1.375');
+      });
+    }
+  }
+}
+
+test('F-21.52 medicine: a tick that only changes the minutes does not make Save wait', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  await page.clock.pauseAt(T + MIN);
+  const offered = await boxOf(save(page));
+  await setNow(context, T + 2 * MIN);
+  await page.clock.runFor(1100);
+  await expect(lastLine(page)).toContainText('1 h 2 min ago');
+  expect(await boxOf(save(page))).toEqual(offered);
+  await works(save(page));
+  await tapBox(page, offered);
+  await expect.poll(() => count(page)).toBe(3);
+});
+
+test('F-21.52 medicine: another tab\'s dose older than the last one changes nothing, and Save does not wait', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  const other = await otherTab(page, baseURL);
+  await page.clock.pauseAt(T + MIN);
+  await putRaw(other, 'entries', firstDose(713, 6.125, 'mg', T - 3 * HOUR));
+  await page.clock.runFor(1100);
+  await page.waitForTimeout(300);
+  await works(save(page));
+});
+
+test('F-21.53 medicine: a tick that moves Save makes it wait', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  // One letter a line, so that one more digit in the age is one more line: "1 h" becomes "10 h".
+  await main(page).locator('.form-body > p.muted').evaluateAll((lines) => {
+    for (const line of lines as HTMLElement[]) Object.assign(line.style, { width: '1ch', wordBreak: 'break-all', fontFamily: 'monospace' });
+  });
+  await toCentre(save(page));
+  await works(save(page));
+  const offered = await boxOf(save(page));
+  await setNow(context, T + 9 * HOUR);
+  await page.waitForTimeout(1200);
+  expect((await boxOf(save(page))).y).toBeGreaterThan(offered.y);
+  await waits(save(page));
+});
+
+// ---------------------------------------------------------------- other controls that such a move brings under a finger
+
+const READING = /98\.7|°F/;
+const OTHERS = {
+  '"Clear linked reading"': {
+    open: async () => {},
+    el: (page: Page) => chip(page, 'Clear linked reading'),
+    ignored: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeVisible(),
+    done: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeHidden(),
+  },
+  'a temperature in the picker': {
+    open: async (page: Page) => {
+      await press(page, 'Clear linked reading');
+      await press(page, 'Link a temperature');
+    },
+    el: (page: Page) => main(page).locator('.temperature-picker-reading').filter({ hasText: READING }),
+    ignored: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeHidden(),
+    done: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeVisible(),
+  },
+  'a location': {
+    open: async () => {},
+    el: (page: Page) => chip(page, 'Sample room'),
+    ignored: (page: Page) => expect(chip(page, 'Sample room')).toHaveAttribute('aria-pressed', 'false'),
+    done: (page: Page) => expect(chip(page, 'Sample room')).toHaveAttribute('aria-pressed', 'true'),
+  },
+};
+
+for (const [name, o] of Object.entries(OTHERS)) {
+  test(`F-21.54 medicine: ${name} waits as Save does when a dose arrives`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await seed(page, baseURL);
+    await putRaw(page, 'places', stored(fPlace(eid(730), 'Sample room')));
+    await putRaw(page, 'entries', stored(temperature(712, {}, { start: T - 2 * HOUR })));
+    await copiedForm(page, baseURL);
+    await btn(page, 'Link a temperature').click();
+    await main(page).locator('.temperature-picker-reading').click();
+    await expect(main(page).getByText(/^Linked: /)).toBeVisible();
+    await o.open(page);
+    await expect(o.el(page)).toBeVisible();
+    const other = await otherTab(page, baseURL);
+    await page.clock.pauseAt(T + MIN);
+    await page.waitForTimeout(500);
+    await putRaw(other, 'entries', firstDose(713, 6.125, 'mg', T - MIN));
+    await page.clock.runFor(1100);
+    await expect(newestLine(page)).toBeVisible();
+    await tap(page, o.el(page));
+    await page.waitForTimeout(300);
+    await o.ignored(page);
+    await page.clock.runFor(900);
+    await tap(page, o.el(page));
+    await o.done(page);
+  });
+}
+
+// ---------------------------------------------------------------- the statement stays true
+
+test('F-21.55 medicine: the statement of a dose not filled in follows the history', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  await chooseSecond(page, 1500);
+  await land(page);
+  await page.clock.resume();
+  const other = await otherTab(page, baseURL);
+  await putRaw(other, 'entries', secondDose(713, 6.125, 'mg', T - MIN));
+  await expect(lastLine(page)).toContainText(`${SECOND_LABEL} 6.125 mg. Last recorded dose`);
+  await expect(main(page)).not.toContainText('2.5 mL');
+  await putRaw(other, 'entries', secondDose(713, 6.125, 'mg', T - MIN, { deleted: 1 }));
+  await expect(lastLine(page)).toContainText(`${SECOND_LABEL} 2.5 mL. Last recorded dose`);
+  await putRaw(other, 'entries', secondDose(721, 2.5, 'ml', T - 5 * HOUR, { deleted: 1 }));
+  await expect(lastLine(page)).toHaveCount(0);
+  await expect(offer(page)).toHaveCount(0);
+});
+
+test('F-21.55 medicine: after a late opening, a newer dose of another medicine is named as its own', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await openLate(page, baseURL, 1500);
+  await land(page);
+  await page.clock.resume();
+  const other = await otherTab(page, baseURL);
+  await putRaw(other, 'entries', secondDose(713, 6.125, 'mg', T - MIN));
+  await expect(newestLine(page)).toContainText(`${SECOND_LABEL} · Jan 15, 9:59 PM`);
+  await expect(lastLine(page)).toContainText(`${PRODUCT_LABEL} 1.375 mL. Earlier recorded dose · Jan 15, 9:00 PM`);
+});
+
+test('F-21.55 medicine: another medicine chosen for a typed dose drops the statement about the first', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await openLate(page, baseURL, 1500);
+  await land(page);
+  await dose(page).fill('3.5');
+  await expect(lastLine(page)).toHaveText(stated(PRODUCT_LABEL, '1.375 mL'));
+  await page.clock.resume();
+  await tap(page, chip(page, SECOND_LABEL));
+  await expect(newestLine(page)).toContainText(`${SECOND_LABEL} · Jan 15, 5:00 PM`);
+  await expect(lastLine(page)).toHaveCount(0);
+  await expect(dose(page)).toHaveValue('3.5');
+});
+
+// ---------------------------------------------------------------- the check at save time, meanwhile
+
+test('F-21.56 medicine: a save refused before the tick has said why keeps Save under the finger and stores nothing', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  const other = await otherTab(page, baseURL);
+  await page.clock.pauseAt(T + MIN);
+  await putRaw(other, 'entries', firstDose(713, 6.125, 'mg', T - MIN));
+  const box = await boxOf(save(page));
+  await tapBox(page, box);
+  await expect(alert(page)).toContainText('A newer dose was recorded');
+  expect(Math.abs((await boxOf(save(page))).y - box.y)).toBeLessThanOrEqual(1);
+  await page.clock.runFor(1100);
+  await tapBox(page, box);
+  await page.waitForTimeout(400);
+  expect(await count(page)).toBe(3);
+  await expect(dose(page)).toHaveValue('');
+});
+
+test('F-21.56 medicine: a save refused while a late read is out stores nothing, and the read fills nothing', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seed(page, baseURL);
+  await putRaw(page, 'entries', firstDose(713, 6.125, 'mg', T - 5 * MIN));
+  await copiedForm(page, baseURL, '6.125');
+  await earlier(page, 1100);
+  await tap(page, save(page)); // the check waits its turn behind the read
+  await land(page);
+  await expect(alert(page)).toContainText('The dose history changed');
+  await expect(dose(page)).toHaveValue('');
+  await page.clock.runFor(900);
+  await tap(page, save(page));
+  await page.waitForTimeout(400);
+  expect(await count(page)).toBe(3);
+});
+
+// ---------------------------------------------------------------- the parent's own choice with a typed dose
+
+for (const delay of [0, 600]) {
+  test(`F-21.57 medicine: a medicine chosen for a typed dose, read after ${delay} ms: Save ${delay ? 'waits' : 'works at once'}`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await products(page, baseURL);
+    await btn(page, 'Meds').click();
+    await dose(page).fill('3.5');
+    await page.clock.pauseAt(T + MIN);
+    await page.waitForTimeout(300);
+    await putRaw(page, 'entries', secondDose(721, 2.5, 'ml', T - 5 * HOUR));
+    await lateRead(page);
+    await press(page, SECOND_LABEL);
+    await expect.poll(() => held(page)).toBeGreaterThan(0);
+    if (delay) await page.clock.runFor(delay);
+    await land(page);
+    await expect(newestLine(page)).toBeVisible();
+    await expect(dose(page)).toHaveValue('3.5');
+    await (delay ? waits : works)(save(page));
   });
 }
