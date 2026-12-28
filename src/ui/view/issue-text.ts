@@ -16,6 +16,7 @@ const TEXT: Record<string, string> = {
   'start/required': 'Set when the sleep started.',
   'start/too-old': 'Use Past feed for older feeds.',
   'start/too-old-sleep': 'Use Past sleep for older sleeps.',
+  'start/too-old-outing': 'Use Past outing for older outings.',
   'details.settleMinutes/bad-value': 'Enter whole minutes, 0 to 240.',
   'start/not-set': 'Set when the feed started.',
   'details.segments/required': 'Add at least one side.',

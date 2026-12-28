@@ -69,6 +69,8 @@ async function startOuting(page: Page, name: 'Outing' | 'Walk / hike') {
 }
 /** Two presses at one spot while the store is held, so the second meets the screen before the first write has ended. */
 async function doubleTapHeld(page: Page, name: string) {
+  // The mouse presses a point of the viewport: a button below the fold (Save on these forms) is brought into view first.
+  await btn(page, name).evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const held = await hold(page, ['entries'], 'readwrite');
   const b = (await btn(page, name).boundingBox())!;
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
@@ -143,6 +145,32 @@ test.describe('F-14.2 two taps start an outing', () => {
     await btn(page, 'Open').click();
     await expect(page).toHaveURL(new RegExp(`#/log/outing/${ID}$`));
     await expect(stopAndSave(page)).toBeVisible();
+  });
+
+  test('F-14.5 a start refused because a walk runs already (another tab) shows its card instead of the two types', async ({ page, context, baseURL }) => {
+    await start(page, context, baseURL);
+    await goTo(page, '#/log/outing');
+    await expect(btn(page, 'Outing')).toBeVisible();
+    await putRaw(page, 'entries', running()); // written past the app's own store: the screen has not seen it
+    await pastBurst(page);
+    await btn(page, 'Outing').click();
+    await expect(main(page).getByText('An outing is already running since 9:30 PM.', { exact: true })).toBeVisible();
+    await expect(btn(page, 'Stop')).toBeVisible();
+    await expect(btn(page, 'Open')).toBeVisible();
+    await expect(btn(page, 'Outing')).toHaveCount(0);
+    await expect(btn(page, 'Walk / hike')).toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: /Stop it and start/ })).toHaveCount(0);
+    expect(await getAll(page, 'entries')).toHaveLength(1);
+  });
+
+  test('F-14.2 F-06 a start over 24 h old on the chooser is refused and nothing is saved', async ({ page, context, baseURL }) => {
+    await start(page, context, baseURL);
+    await goTo(page, '#/log/outing');
+    await setTime(page, 'Time', '2027-01-14T21:00');
+    await pastBurst(page);
+    await btn(page, 'Walk / hike').click();
+    await expect(main(page).getByText('Use Past outing for older outings.').first()).toBeVisible();
+    expect(await getAll(page, 'entries')).toEqual([]);
   });
 
   test('F-14.2 a double tap on Walk / hike starts exactly one walk, and it keeps running', async ({ page, context, baseURL }) => {
@@ -271,7 +299,7 @@ test.describe('F-14.4 a past outing', () => {
     await btn(page, /^Past outing/).click();
     await expect(page).toHaveURL(/#\/log\/outing\/past$/);
     for (const name of ['Outing', 'Walk / hike'] as const) await expect(typeBtn(page, name)).toHaveAttribute('aria-pressed', 'false');
-    await expect(group(page, 'End').getByRole('button', { name: 'Now', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(group(page, 'End').getByRole('button', { name: /^Now/ })).toHaveAttribute('aria-pressed', 'true');
     await pastBurst(page);
     await save(page).click();
     await expect(main(page).getByText('Set when the outing started.').first()).toBeVisible();
