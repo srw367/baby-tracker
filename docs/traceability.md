@@ -1800,7 +1800,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 the boundary: usage + file size = 100 MB exactly is allowed; one byte more is over-budget | passing |
 | N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 %s: the check is skipped and the import proceeds | passing |
 | N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 estimate is called once, before any transaction opens in applyImport (and never by the dry run) | passing |
-| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone over a live local entry: stored = the file's record, rev null, dirty 1, localSeq + 1; it leaves listByDay | passing |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone over a live local entry: stored = this phone's record with deleted 1, rev null, dirty 1, localSeq + 1; it leaves listByDay | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a local tombstone against a live file copy: skipped, still deleted, bytes unchanged | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 both deleted (other fields differ): unchanged, local bytes stay | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a new tombstone is inserted deleted, and does not show in the day list | passing |
@@ -3572,3 +3572,36 @@ unchanged names.
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.55 medicine: the late note follows a newer dose of the same medicine | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.56 medicine: the late note is announced once, not again as its age changes | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.57 medicine %sx%s: the late note is not scrolled to, and can be scrolled clear of the nav | passing (#208) |
+
+## #202 A deletion in an imported file keeps this phone's values
+
+D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.test.ts`) now expect this phone's record with `deleted: 1`.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 a corrected %s deleted by a file is stored with this phone's values and deleted 1; a second import writes nothing | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 the local-only dose confirmation stays with the deleted record, as with a delete on this phone | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 both directions settle and then write nothing (%s) | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-21 a file that deletes only the linked temperature: the reading keeps this phone's value and the dose is untouched | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-21 a file that deletes only the dose: it keeps its link to the reading, which is untouched | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 an entry already deleted here stays byte-equal and is neither counted nor named | passing (#202) |
+| D-09, F-04 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-04 a file that deletes a running entry is still refused and nothing is written | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 a correction after the preview refuses the import; a new preview applies and keeps the correction | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 a place deleted by the file takes the file's record, as before | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.95 F-21 a damaged medicine entry on this phone takes the file's record and is named with the file's values | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.95 F-21 deletedMedicine holds only the medicine entries being deleted, with this phone's values, newest first | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 name, dose, date and time in the home zone, and this phone | passing (#202) |
+| D-09, F-09 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 the other phone, and a parent name as user text | passing (#202) |
+| D-09, D-11 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 D-11 the date and time follow the home zone, and an entry logged in another zone shows its local time too | passing (#202) |
+| D-09, D-10 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 D-10 a clock time that happens twice says which | passing (#202) |
+| D-09, N-10 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 N-10 at most 50 lines, then how many more; the newest 50 are the ones shown | passing (#202) |
+| D-09, D-05, F-21 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 two medicines and a diaper: both medicines are named with dose and time in both steps, and keep this phone's values | passing (#202) |
+| D-09, F-09, D-11 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 F-09 D-11 parent names, the home time zone, and an entry logged in another zone | passing (#202) |
+| D-09, P-09 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 P-09 a name with HTML shows as text, and a damaged medicine entry is named with the file's values | passing (#202) |
+| D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 51 medicines on a small screen: 50 named and one more, the confirmation is reached and pressed, and nothing moves under a finger | passing (#202) |
+| D-09 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 the year shows when the date is not in the current year, by the home zone | passing (#202) |
+| D-09, D-11 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 D-11 with the phone outside the home zone, the home time names its zone | passing (#202) |
+| D-09 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.37 with nothing new it still says 0 new before deletions and updates | passing (#202) |
+| D-09 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 a failed read of this phone's names says so, shows nothing to confirm and changes nothing | passing (#202) |
+| D-09, N-10 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-10 names are read only for the 50 entries shown | passing (#202) |
+| D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 a second tap 450 ms later, with "Delete and import" under the finger, deletes nothing | passing (#202) |
