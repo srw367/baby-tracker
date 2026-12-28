@@ -172,11 +172,11 @@ describe('P-09.S5 protocol-relative splits', () => {
   });
 });
 
-// ---- Decisions 55, 267 / N-04.13: 125 kB gzip budget on precached JS + CSS ----
+// ---- N-04.13: 130 kB gzip budget on precached JS + CSS (decisions 55, 267; raised from 125 kB with PO approval) ----
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
-describe('N-04.13 bundle size budget (125 kB gzip, decisions 55 and 267)', () => {
+describe('N-04.13 bundle size budget (130 kB gzip, PO approved)', () => {
   function runFiles(files: Record<string, string>) {
     const dir = mkdtempSync(join(tmpdir(), 'bundle-'));
     try {
@@ -192,19 +192,23 @@ describe('N-04.13 bundle size budget (125 kB gzip, decisions 55 and 267)', () =>
   const blob = (bytes: number) => randomBytes(bytes).toString('base64');
   const gz = (s: string) => gzipSync(s).length;
 
-  it('N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~130 kB over)', () => {
-    expect(gz(blob(80_000))).toBeLessThan(125_000);
-    expect(gz(blob(140_000))).toBeGreaterThan(125_000);
+  it('N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~140 kB over)', () => {
+    expect(gz(blob(80_000))).toBeLessThan(130_000);
+    expect(gz(blob(140_000))).toBeGreaterThan(130_000);
   });
   it('N-04.13 passes below the budget and prints the gzip size', () => {
     const r = runFiles({ 'app.js': blob(80_000) });
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/gzip/i);
   });
-  it('N-04.13 fails above 125 kB gzip of JS', () => {
+  it('N-04.13 passes at about 127 kB gzip, under 130 kB', () => {
+    expect(gz(blob(127_000))).toBeGreaterThan(125_000);
+    expect(runFiles({ 'app.js': blob(127_000) }).status).toBe(0);
+  });
+  it('N-04.13 fails above 130 kB gzip of JS', () => {
     const r = runFiles({ 'app.js': blob(140_000) });
     expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/budget|125/i);
+    expect(r.stderr).toMatch(/budget|130/i);
   });
   it('N-04.13 JS and CSS are summed: 70 kB + 70 kB gzip-ish fails although each is under', () => {
     const r = runFiles({ 'app.js': blob(70_000), 'app.css': blob(70_000) });
