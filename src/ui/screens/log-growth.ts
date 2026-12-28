@@ -42,8 +42,13 @@ export const logGrowth: Screen = (root, ctx) => {
         // Once nothing can be read again, no age goes on counting from data that may be out of date (design 7.4.8).
         const text = entry && !ctx.stopped() ? lastGrowthText(m, entry, setting, homeZone, ctx.now(), ctx.zone()) : '';
         const line = lines[i]!;
-        if (line.textContent !== text) line.textContent = text;
-        line.hidden = !text;
+        if (line.textContent !== text) {
+          // A line that is taken away or gets shorter keeps its room, so nothing below it comes up (#189).
+          const { height } = line.getBoundingClientRect();
+          if (height > 0) line.style.minHeight = `${height}px`;
+          line.textContent = text;
+        }
+        line.hidden = !text && !line.style.minHeight;
       });
     };
     // Time passes and other tabs write while the form is open: the lines are read again, never the boxes.
@@ -113,7 +118,12 @@ export const logGrowth: Screen = (root, ctx) => {
     }
     save.addEventListener('click', () => void write());
 
-    frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...boxes.els, ...lines, save, fields.optionalEl);
+    // A reading there at the start is said above Save. The first one to arrive later is said at the end of the form, where
+    // it moves no control (#189).
+    frame.body.append(
+      ...(fields.timeEl ? [fields.timeEl] : []), ...boxes.els, ...lines.filter((_, i) => first[i]), save, fields.optionalEl,
+      ...lines.filter((_, i) => !first[i]),
+    );
     root.append(frame.el);
     frame.errorAbove(save);
     paint();

@@ -318,6 +318,43 @@ test.describe('F-10.7 the last readings', () => {
     await expect(box(page, 'lb')).toHaveValue('13');
   });
 
+  const WEIGHT_ONLY = { weight: { value: 12.5, unit: 'lb' }, height: null };
+  const HEIGHT_ONLY = { weight: null, height: { value: 23.5, unit: 'in' } };
+  const saveTop = async (page: Page) => (await save(page).boundingBox())!.y;
+  for (const [width, height] of [[320, 568], [390, 664]] as const) {
+    test(`F-10.7 first readings saved while the form is open move neither Save nor the boxes (${width}x${height})`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width, height });
+      await newForm(page, context, baseURL);
+      const before = [await saveTop(page), (await box(page, 'lb').boundingBox())!.y];
+      await putRaw(page, 'entries', growth(WEIGHT_ONLY, at(weightAt), 1));
+      await putRaw(page, 'entries', growth(HEIGHT_ONLY, at(heightAt), 2));
+      await expect(lastLines(page)).toHaveText([WEIGHT, HEIGHT]);
+      expect([await saveTop(page), (await box(page, 'lb').boundingBox())!.y]).toEqual(before);
+    });
+  }
+
+  test('F-10.7 with a weight line shown, a first height reading saved meanwhile does not move Save', async ({ page, context, baseURL }) => {
+    await start(page, context, baseURL);
+    await putRaw(page, 'entries', growth(WEIGHT_ONLY, at(weightAt), 1));
+    await btn(page, 'Growth').click();
+    await expect(lastLines(page)).toHaveText([WEIGHT]);
+    const before = await saveTop(page);
+    await putRaw(page, 'entries', growth(HEIGHT_ONLY, at(heightAt), 2));
+    await expect(lastLines(page)).toHaveText([WEIGHT, HEIGHT]);
+    expect(await saveTop(page)).toBe(before);
+  });
+
+  test('F-10.7 a shown reading deleted meanwhile is no longer said, and Save does not move', async ({ page, context, baseURL }) => {
+    await start(page, context, baseURL);
+    await putRaw(page, 'entries', growth(WEIGHT_ONLY, at(weightAt), 1));
+    await btn(page, 'Growth').click();
+    await expect(lastLines(page)).toHaveText([WEIGHT]);
+    const before = await saveTop(page);
+    await patchRaw(page, eid(1), { deleted: 1 });
+    await expect(lastLines(page)).toHaveCount(0);
+    expect(await saveTop(page)).toBe(before);
+  });
+
   test.describe('on a phone in another zone than home', () => {
     test.use({ timezoneId: 'America/Chicago' });
     test('F-10.7 D-11 the last reading is dated and timed in the home zone, which the line names', async ({ page, context, baseURL }) => {
