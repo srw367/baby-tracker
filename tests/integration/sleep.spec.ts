@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { expectNewToast, expectTime, open, setTime, writeUnseen } from './support';
+import { FORM_CONTROLS, expectNewToast, expectTime, measureControls, open, setTime, writeUnseen } from './support';
 
 // #8 log sleep (F-02, F-04, F-15, F-17, TZ-02 / D-10; design entry-logging-ui 5.1, 5.3, 6.4, 6.5, 10; decision 100).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -1277,14 +1277,10 @@ const askCard = (page: Page) => page.locator('section[aria-label="Put-down quest
 async function scanAskCard(page: Page, where: string) {
   const card = askCard(page);
   await expect(card, where).toBeVisible();
-  const c = card.locator('button:visible, input:visible, textarea:visible');
-  const n = await c.count();
-  expect(n, `${where}: five rating buttons and Skip`).toBeGreaterThanOrEqual(6);
-  for (let i = 0; i < n; i++) {
-    const el = c.nth(i);
-    const label = (await el.textContent())?.trim() || (await el.getAttribute('aria-label')) || (await el.evaluate((e) => e.tagName));
-    expect((await el.boundingBox())!.height, `${where}: control "${label}"`).toBeGreaterThanOrEqual(60);
-  }
+  const within = 'section[aria-label="Put-down question"]';
+  const controls = (await measureControls(page, `${within} button, ${within} input, ${within} textarea`)).filter((c) => c.shown);
+  expect(controls.length, `${where}: five rating buttons and Skip`).toBeGreaterThanOrEqual(6);
+  for (const c of controls) expect(c.height, `${where}: control "${c.label}"`).toBeGreaterThanOrEqual(60);
 }
 /** Start a night, Skip, stop it from the running screen: the second-ask card is showing afterwards. */
 async function reachSecondAsk(page: Page, context: BrowserContext) {
@@ -1306,16 +1302,10 @@ test('N-01.3 every button, chip, input and textarea on the sleep chooser, runnin
     expect((await btn(page, name).boundingBox())!.height, name).toBeGreaterThanOrEqual(72);
   }
   expect((await btn(page, /^Past sleep/).boundingBox())!.height, 'Past sleep').toBeGreaterThanOrEqual(60);
-  const controls = 'main button:visible, main input:visible:not([type="checkbox"]), main textarea:visible, main select:visible';
   const scan = async (where: string) => {
-    const c = page.locator(controls);
-    const n = await c.count();
-    expect(n, where).toBeGreaterThanOrEqual(6);
-    for (let i = 0; i < n; i++) {
-      const el = c.nth(i);
-      const label = (await el.textContent())?.trim() || (await el.getAttribute('aria-label')) || (await el.evaluate((e) => e.tagName));
-      expect((await el.boundingBox())!.height, `${where}: control "${label}"`).toBeGreaterThanOrEqual(60);
-    }
+    const controls = (await measureControls(page, FORM_CONTROLS)).filter((c) => c.shown);
+    expect(controls.length, where).toBeGreaterThanOrEqual(6);
+    for (const c of controls) expect(c.height, `${where}: control "${c.label}"`).toBeGreaterThanOrEqual(60);
   };
   await scan('chooser');
   await goTo(page, '#/log/sleep/past');

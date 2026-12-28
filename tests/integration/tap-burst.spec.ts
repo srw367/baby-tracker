@@ -175,7 +175,7 @@ test.describe('the findings', () => {
       await boot(page, context, baseURL, env);
       await seedBreast(page, { start: T - HOUR });
       if (card) await page.reload();
-      else await goTo(page, `#/log/feed/${ID_FEED}`);
+      else await goToReady(page, `#/log/feed/${ID_FEED}`); // Home's card has a Switch of its own (#173)
       const sw = btn(page, 'Switch to Right');
       await expect(sw).toBeVisible();
       const p = await at(sw);
@@ -412,7 +412,7 @@ test.describe('the sweep', () => {
   test('N-09 a double tap on Undo does not reach the Stop that the toast covered', async ({ page, context, baseURL }) => {
     await boot(page, context, baseURL, { viewport: LARGE, wide: false });
     await seedBreast(page, { start: T - HOUR });
-    await goTo(page, `#/log/feed/${ID_FEED}`);
+    await goToReady(page, `#/log/feed/${ID_FEED}`);
     await expect(btn(page, 'Switch to Right')).toBeVisible();
     await pause(page);
     await btn(page, 'Switch to Right').click();
