@@ -12,6 +12,7 @@ import type { Screen } from '../context';
 import { clear, h } from '../dom';
 import { clearTempDefault } from '../temp-default';
 import { lastExportedText } from '../view/export-vm';
+import { matchPlace } from '../view/places-vm';
 import { issueText, TEMP_DEFAULT_TEXT } from '../view/issue-text';
 
 interface Data {
@@ -31,6 +32,14 @@ export const settings: Screen = (root, ctx) => {
   let renaming: { id: string; original: string; text: string; error: string } | null = null;
   let confirming: string | null = null;
   let rowError: { id: string; text: string } | null = null;
+  // Text whose write is under way: leaving then asks nothing (#177). A failed write puts it back to null.
+  const sending: { rename: string | null; add: string | null; name: string | null } = { rename: null, add: null, name: null };
+
+  // Leaving asks nothing while a write is under way, so a write that fails after that is said where the parent now is (#177).
+  let left = false;
+  const sayIfLeft = (what: string, e: unknown) => {
+    if (left) ctx.toast.show({ parts: [e instanceof ValidationError ? `${what} ${errorText(e)}` : what] });
+  };
 
   const discardBar = createConfirmBar('Discard what you typed?');
   root.append(discardBar.el); // at the top of the screen
@@ -131,8 +140,9 @@ export const settings: Screen = (root, ctx) => {
   nameForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
     void (async () => {
+      const text = nameInput.value.trim();
+      sending.name = text;
       try {
-        const text = nameInput.value.trim();
         await ctx.settings.setParentName(await ctx.settings.getDeviceId(), text === '' ? null : text);
         nameDirty = false;
         nameError.hidden = true;
@@ -140,7 +150,9 @@ export const settings: Screen = (root, ctx) => {
       } catch (e) {
         nameError.textContent = errorText(e);
         nameError.hidden = false;
+        sayIfLeft("This phone's name was not saved.", e);
       }
+      sending.name = null;
     })();
   });
   const stopName = ctx.live.watch(
@@ -192,13 +204,16 @@ export const settings: Screen = (root, ctx) => {
   addForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
     void (async () => {
+      sending.add = addInput.value;
       try {
         await ctx.settings.addPlace(addInput.value);
         addInput.value = '';
         setAddError('');
       } catch (e) {
         setAddError(errorText(e));
+        sayIfLeft('The new place was not added.', e);
       }
+      sending.add = null;
     })();
   });
   addInput.addEventListener('input', () => setAddError(''));
@@ -213,17 +228,34 @@ export const settings: Screen = (root, ctx) => {
     nameError.hidden = true;
     paint();
   };
-  // One registration for the three text fields: an upgrade elsewhere or an app update must not drop what was typed.
+  // Keep editing gives the focus back to the text field that last had it (#177).
+  let lastField: HTMLInputElement | undefined;
+  root.addEventListener('focusin', (ev) => {
+    if (ev.target instanceof HTMLInputElement && ev.target.type === 'text') lastField = ev.target;
+  });
+  const refocus = () => {
+    // The rename box is a new element after a repaint of the list.
+    (lastField?.isConnected ? lastField : list.querySelector('input'))?.focus();
+  };
+
+  // One registration for the three text fields: leaving, an upgrade elsewhere or an app update must not drop what was typed.
+  const typed = (skip: Partial<typeof sending>): boolean => {
+    const name = nameInput.value.trim();
+    return (
+      (renaming !== null && renaming.text !== renaming.original && renaming.text !== skip.rename) ||
+      // A name that matches a stored place can't be added again, so nothing is lost with it.
+      (addInput.value !== '' && addInput.value !== skip.add && !matchPlace(data?.places ?? [], addInput.value)) ||
+      (nameDirty && name !== storedName && name !== skip.name)
+    );
+  };
   const unregister = ctx.forms.register(
-    () =>
-      (renaming !== null && renaming.text !== renaming.original) ||
-      addInput.value !== '' ||
-      (nameDirty && nameInput.value.trim() !== storedName),
+    () => typed(sending),
     (proceed) =>
       discardBar.ask(() => {
         discard();
         proceed();
-      }),
+      }, refocus),
+    () => typed({}), // an app update's own reload still waits for a write under way (#153)
   );
 
   const run = async (fn: () => Promise<void>, onError: (t: string) => void) => {
@@ -252,15 +284,24 @@ export const settings: Screen = (root, ctx) => {
       const input = h('input', { type: 'text', class: 'input', 'aria-label': 'New name', maxlength: String(PLACE_NAME_MAX), autocomplete: 'off', enterkeyhint: 'done' });
       input.value = r.text;
       input.addEventListener('input', () => (r.text = input.value));
-      const save = () =>
+      const save = () => {
+        sending.rename = r.text;
         void run(
           async () => {
-            await ctx.settings.renamePlace(p.id, r.text);
+            await ctx.settings.renamePlace(p.id, r.text).catch((e: unknown) => {
+              sayIfLeft('The new place name was not saved.', e);
+              throw e;
+            });
+            sending.rename = null;
             renaming = null;
             paint();
           },
-          (t) => (r.error = t),
+          (t) => {
+            sending.rename = null;
+            r.error = t;
+          },
         );
+      };
       input.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter') {
           ev.preventDefault();
@@ -393,6 +434,7 @@ export const settings: Screen = (root, ctx) => {
   );
 
   return () => {
+    left = true;
     clearTimeout(showLimit);
     stopWatch();
     stopLast();

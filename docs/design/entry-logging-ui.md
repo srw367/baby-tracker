@@ -655,7 +655,9 @@ interface FormGuard {
   `proceed` on Discard.
 - The update banner never shows on `log` routes and an update never applies
   while `anyDirty()` (existing policy, U5). Settings registers its three text
-  inputs with a `confirmLeave`, asked by Reload only (#153, data-model §7.4.8).
+  inputs with a `confirmLeave`, asked by Reload (#153, data-model §7.4.8) and, since
+  #177, on `hashchange` from Settings (nav bar, Back, the import link). Keep editing
+  returns the focus to the field that last had it.
 - Running-entry screens save each change at once (§5.3), so they are never dirty
   while the database is open. Once nothing can be saved any more, they are dirty
   while they hold input that isn't stored; an app update's reload asks for that input

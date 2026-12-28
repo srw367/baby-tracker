@@ -133,7 +133,7 @@ export function createApp(
       location.hash = shownHash;
       return;
     }
-    if ((current.name === 'log' || current.name === 'catch-up') && target !== shownHash) {
+    if ((current.name === 'log' || current.name === 'catch-up' || current.name === 'settings') && target !== shownHash) {
       // Discard replaces the form's entry too, so Back never reopens it (#99).
       const proceed = () => replaceWith(target || '#/');
       if (!ctx.forms.guardLeave(proceed)) {
