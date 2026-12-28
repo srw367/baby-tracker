@@ -26,6 +26,8 @@ npm run check:bundle
 
 `check:bundle` fails if the built output references any external URL.
 
+`npm run build:trial` makes the clearly marked test build in `dist-trial/`, for trying a change with made-up data only: the name "Baby TEST", another icon colour, a "TEST" line on every screen and backups named `TEST-…`. `npm run test:e2e:trial` runs its browser tests (not part of CI). CI never publishes `dist-trial/`. See ADR 0062.
+
 ## Installing and updating on the iPhone
 
 - Open the site in Safari, tap Share, then "Add to Home Screen".

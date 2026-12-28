@@ -147,6 +147,12 @@ CI keeps building once, scanning that build and deploying exactly it
 (decision 46). `npm run typecheck` runs `tsc -p tsconfig.json` and
 `tsc -p tsconfig.sw.json`.
 
+**Test build (#193, ADR 0062).** `npm run build:trial` builds the same source into
+`dist-trial/` with `vite.trial.config.ts` and `vite.trial.sw.config.ts`. The marks
+are all in `trial/`: the name, the manifest id, the icons, a line above `#app`
+with its own stylesheet, and the `TEST-` backup names. Base path, storage, worker,
+CSP and version are the release's. CI publishes `dist/` only.
+
 ### 4.2 Precache manifest [N-04, ADR 0013]
 
 ```ts
