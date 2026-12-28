@@ -1,6 +1,6 @@
 # Design: the same event logged on both phones (D-12, #184)
 
-Status: proposed, 2026-12-28, third version after two security reviews. Nothing here is built.
+Status: accepted, 2026-12-28, third version after two security reviews. §6.5 is live (#202); the rest is not built.
 D-12 belongs to Phase 2. One small part must be in the **first version 4 build that goes on any
 phone, the parents' trial included**. §6 describes it completely.
 
@@ -662,7 +662,9 @@ test-engineer may renumber cases that collide with another branch.
 | 2 | 7: z hides a contradiction | Not when z has a `pair:two` with either. Row 24 |
 | 2 | 8: `nextId` | Gone. Two copies are asked about, with their doses. Rows 9, 25 |
 
-## 12. Open questions for the PO
+## 12. Questions for the PO
+
+Answered on 2026-12-28: **yes to all four** (decisions 368 to 371).
 
 1. **Hold the trial build until §6 is in, the import fix included?** Recommended: yes. Otherwise
    both phones need another storage update later, and a correction made during the trial can be

@@ -1,7 +1,7 @@
 # 0059. Removing one of a pair is a plain delete, and the app asks when both are gone
 
 - Date: 2026-12-28
-- Status: proposed
+- Status: accepted
 - Requirements: D-12, D-04, D-05, D-09, F-07, F-09, F-21, N-09
 - Issue: #184. Design: `docs/design/same-event.md` §2.3, §5
 
