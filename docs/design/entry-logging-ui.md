@@ -217,6 +217,16 @@ asserts `not-trimmed`).
   `aria-pressed="true"`. Each chip's name is a `<bdi>` element (§9). The view
   model takes raw records and filters them with `usablePlaces` itself, so a
   bad record cannot throw in `placeKey` or in rendering.
+- Late list (#189, `components/late-list.ts`): until the saved places are read,
+  the chips and everything below the field stay laid out but hidden, so nothing
+  moves under a finger; a failed read or 1 s shows them. A first list that
+  comes after that is not painted (it still serves name matching) until the
+  parent changes the place, the places change or the screen is opened again. A
+  change of place then shows every chip, so the place just left is one tap away;
+  the chips are new elements, so a quick second tap is ignored (ADR 0050). What
+  follows the whole Optional group (Delete on medicine and temperature) is
+  hidden too, by a class on the group: `:has()` needs Chrome 105 and the minimum
+  is 92 (ADR 0005).
 - Initial selection = `settings.getDefaultLocation()` read when the screen
   mounts [F-16, F-19].
 - One tap on a chip selects it; nothing else is needed [F-16 "one tap"].
@@ -538,8 +548,9 @@ editor must check that the wording still fits when it reuses the key.
     screen (Left or Right opening the running feed, Nap opening the rating), a
     question or confirmation that came up (the put-down question, Delete's),
     a label that changed ("Switch to Right" to "Switch to Left"), a control that
-    moved, or one the toast covered until Undo was tapped. 400 ms with no press,
-    or a tap elsewhere, ends the burst.
+    moved, or one the toast covered until Undo was tapped. A control that was
+    laid out but hidden when the burst began (below a late list, #189) counts
+    as not there. 400 ms with no press, or a tap elsewhere, ends the burst.
   - Controls are buttons, labels, checkboxes and radios. Nothing changes its
     look. Links, and buttons that only open a screen (`data-nav`: Home's quick
     buttons, timeline rows and day arrows, Back, Open, a toast's Edit), are not

@@ -3484,6 +3484,27 @@ unchanged names.
 | N-07, D-07, F-22 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.82 D-07 F-22 a catch-up Save refused with a message inside a row, then another tab upgrades: the screen and message stay; one tap reloads | passing |
 | N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.44 D-07 Settings kept by typed text and scrolled to the bottom: the notice is wholly in view, and the question Reload asks can be reached | passing |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09 Export backup (JSON) from the built app carries the version in package.json | passing |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.48 F-16.31 running sleep: a tap for "Add a comment" while the places load does not save another place | passing (#189) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.49 F-16.32 running breast feed: a tap for "Add a comment" while the places load does not save another place | passing (#189) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.50 F-16.33 running sleep: a tap for "+ New" while the places load opens New place and saves no other place | passing (#189) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.51 F-16.34 running breast feed: a tap for "+ New" while the places load opens New place and saves no other place | passing (#189) |
+| F-16, F-07 | 1 | `tests/integration/late-content.spec.ts` | F-16.35 F-07.56 editing a diaper: a tap for "Add a comment" while the places load does not change the place that Save stores | passing (#189) |
+| F-18 | 1 | `tests/integration/late-content.spec.ts` | F-18.37 Solids: a tap for the liking while the recent foods load rates it and keeps the typed food | passing (#189) |
+| F-18, F-07 | 1 | `tests/integration/late-content.spec.ts` | F-18.38 F-07.57 editing solids: a tap for the liking while the recent foods load keeps the food that Save stores | passing (#189) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.52 F-16.36 running sleep: when the places read %s, Stop is still there and stops the timer | passing (guard) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.53 F-16.37 running breast feed: when the places read %s, Stop is still there and stops the timer | passing (guard) |
+| F-18 | 1 | `tests/integration/late-content.spec.ts` | F-18.39 Solids: when the recent foods read %s, the form can still be filled and saved | passing (guard) |
+| F-18, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-18.40 F-16.38 editing solids: when the places read %s, Save is still there and saves | passing (guard) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-16.39 F-04.54 running sleep: places that arrive after the time limit move nothing; a place added then shows | passing (#189) |
+| F-18, F-07 | 1 | `tests/integration/late-content.spec.ts` | F-18.41 F-07.58 editing solids: recent foods that arrive after the time limit are left out and move nothing | passing (#189) |
+| F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.59 F-18.42 editing solids: a double tap where Delete is still hidden does nothing when Delete shows between the taps | passing (#189) |
+| F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.60 F-18.43 editing solids: a double tap where Save is still hidden does nothing when Save shows between the taps | passing (#189) |
+| F-16, F-04 | 1 | `tests/integration/late-content.spec.ts` | F-16.40 F-04.55 running sleep: after late places, a tap on another place shows every place; a quick second tap changes nothing | passing (#189) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.56 F-16.41 running sleep: when the places read %s, "+ New" is shown at once | passing (#189) |
+| F-18 | 1 | `tests/integration/late-content.spec.ts` | F-18.44 Solids: when the recent foods read %s, the liking is shown at once | passing (#189) |
+| F-07, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-07.61 F-16.42 editing medicine: Delete is hidden while the places are out and shown once they are in | passing (#189) |
+| F-07, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-07.62 F-16.43 editing temperature: Delete is hidden while the places are out and shown once they are in | passing (#189) |
+| F-07, F-16 | 1 | `tests/unit/inspection/styles-support.test.ts` | F-07.63 F-16.44 no style sheet uses :has(), which needs Chrome 105 | passing (#189) |
 
 ## #156b Version 4: weight, height, outings and the baby setting, storage only
 

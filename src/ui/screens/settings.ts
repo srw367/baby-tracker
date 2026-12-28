@@ -7,15 +7,13 @@ import type { BabyState } from '../../repo/settings';
 import { createConfirmBar } from '../components/confirm-bar';
 import { createExportPanel } from '../components/export-panel';
 import { createHomeZoneField } from '../components/home-zone-field';
+import { SHOW_LIMIT_MS } from '../components/late-list';
 import { renderTempStatus } from '../components/temp-location-banner';
 import type { Screen } from '../context';
 import { clear, h } from '../dom';
 import { clearTempDefault } from '../temp-default';
 import { lastExportedText } from '../view/export-vm';
 import { issueText, TEMP_DEFAULT_TEXT } from '../view/issue-text';
-
-/** The longest the sections stay hidden while the places are read. */
-const SHOW_LIMIT_MS = 1000;
 
 interface Data {
   places: PlaceRecord[];

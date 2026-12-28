@@ -409,6 +409,10 @@ moves Location and Comment to the bottom. The solids form follows it:
 - The stored name is the normalised text as typed. "banana" and "Banana" are
   two spellings of one food: the chips show only the newest spelling, and
   S-17 (Phase 4) groups by `foodKey`. Food names are not renamed or merged.
+- Late list (#189, `components/late-list.ts`): until the recent foods are read,
+  everything below the Food box is hidden (Save too); a failed read or 1 s shows
+  it, and a first list that comes after that is not shown until the screen is
+  opened again or the solids change.
 - With no solids logged yet, there are no chips and no placeholder text.
 
 ### 6.4 Liking, amount, reaction, mixed with

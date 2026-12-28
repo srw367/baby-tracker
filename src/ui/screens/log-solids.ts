@@ -9,6 +9,7 @@ import { formatClock } from '../../time/format';
 import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
+import { watchLateList } from '../components/late-list';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
 import { returnRoute } from '../return-route';
@@ -177,7 +178,9 @@ export const logSolids: Screen = (root, ctx, route) => {
       showErr(foodError, '');
       paintChips();
     });
-    const unwatch = ctx.live.watch(() => ctx.entries.recentFoods(), renderChips, () => {});
+    const foodField = h('div', { class: 'field' }, h('label', { class: 'field-label', for: foodId }, 'Food'), foodInput, foodError, chipsEl);
+    // The chips and everything below them stay hidden until the recent foods are read (#189).
+    const unwatch = watchLateList(ctx.live, foodField, () => ctx.entries.recentFoods(), renderChips);
 
     // Liking: five buttons, required, a tap selects (no toggle off).
     const likingError = errorP();
@@ -240,7 +243,7 @@ export const logSolids: Screen = (root, ctx, route) => {
     const actions = h('div', { class: 'actions' }, save);
     frame.body.append(
       ...(fields.timeEl ? [fields.timeEl] : []),
-      h('div', { class: 'field' }, h('label', { class: 'field-label', for: foodId }, 'Food'), foodInput, foodError, chipsEl),
+      foodField,
       h('div', { class: 'field' }, h('div', { class: 'field-label' }, LIKING_QUESTION), liking.row, liking.ends, likingError),
       h(
         'div',
