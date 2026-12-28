@@ -593,7 +593,7 @@ test.describe('F-10.8 the edit screen', () => {
 
 test.describe('N-01.35 the Home button', () => {
   for (const [width, height] of [[320, 568], [375, 667], [390, 664]] as const) {
-    test(`N-01.35 Growth is at least 72 px tall, one line, a row of its own and reachable above the nav (${width}x${height})`, async ({ page, context, baseURL }) => {
+    test(`N-01.35 Growth is at least 72 px tall, one line, half of the bottom row and reachable above the nav (${width}x${height})`, async ({ page, context, baseURL }) => {
       await page.setViewportSize({ width, height });
       await start(page, context, baseURL);
       const quick = main(page).getByRole('region', { name: 'Quick log' });
@@ -609,10 +609,10 @@ test.describe('N-01.35 the Home button', () => {
         range.selectNodeContents(el);
         return new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
       }), 'lines of text').toBe(1);
-      // Until #157 adds Outing beside it, the single button takes the full row (design 6), below the other buttons.
+      // Growth shares the bottom row with Outing (#157, design 6): half the width, below the other buttons.
       const diaper = (await quick.getByRole('button', { name: 'Diaper', exact: true }).boundingBox())!;
       const temp = (await quick.getByRole('button', { name: 'Temp', exact: true }).boundingBox())!;
-      expect(b.width).toBeCloseTo(diaper.width, 0);
+      expect(b.width).toBeLessThan(diaper.width / 2);
       expect(b.y).toBeGreaterThanOrEqual(temp.y + temp.height);
     });
   }

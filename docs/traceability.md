@@ -3696,7 +3696,7 @@ rows are #157; "Outside today" is #158.
 | F-10, F-07 | 3 | `tests/integration/growth.spec.ts` | F-10 F-07 a quick double tap on Save changes the entry once | passing |
 | F-07, N-09 | 3 | `tests/integration/growth.spec.ts` | F-07 N-09 Delete keeps the record as deleted, and Undo brings it back | passing |
 | F-07 | 3 | `tests/integration/growth.spec.ts` | F-07 opening the edit screen of {…} says so and changes nothing | passing |
-| N-01 | 3 | `tests/integration/growth.spec.ts` | N-01.35 Growth is at least 72 px tall, one line, a row of its own and reachable above the nav ({…}x{…}) | passing |
+| N-01 | 3 | `tests/integration/growth.spec.ts` | N-01.35 Growth is at least 72 px tall, one line, half of the bottom row and reachable above the nav ({…}x{…}) | not passing until #157 |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10 Time, Weight, Height (length), last readings, Save, then Optional | passing |
 | N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.56 N-07.58 a weight: kept when another tab upgrades; Save then fails twice and stores nothing | passing |
 | N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 a weight: Reload asks; Keep editing keeps it; Discard reloads exactly once | passing |
@@ -3704,3 +3704,56 @@ rows are #157; "Outside today" is #158.
 | N-07, F-10 | 3 | `tests/integration/upgrade-tab.spec.ts` | N-07.57 a height: Reload asks; Keep editing keeps it; Discard reloads exactly once | passing |
 | S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 unreadable for a damaged record with {…}; getBaby gives null and setBaby(null) removes it | passing |
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 {…} on the phone replaced by the file's "none" is said, without the values | passing |
+
+## #157 Log an outing or a walk
+
+Tests written first. Design `docs/design/outings-and-growth.md` 4, 6 (Outing button), 7.1 and 9.2. Already covered under
+#156b (not repeated): F-14.1 validation and past outings, F-14.5 Undo and import, F-14.8, .9, .10, F-11.51, D-10.30 for
+stored timers, N-09.30 except Undo of a start, and F-14.7 card titles.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-14 | 3 | `tests/unit/repo/outing-timer.test.ts` | F-14.2 startOuting({…}) stores a running entry with now, the zone, Home and no comment | not passing yet |
+| F-14, F-06, F-08 | 3 | `tests/unit/repo/outing-timer.test.ts` | F-14.2 F-06 F-08 startOuting takes an earlier start, a place and a comment | not passing yet |
+| F-14, F-04 | 3 | `tests/unit/repo/outing-timer.test.ts` | F-14.2 F-04 the running outing is still there, and counting, after the app is closed | not passing yet |
+| F-14 | 3 | `tests/unit/repo/outing-timer.test.ts` | F-14.1 startOuting refuses an unknown type and writes nothing | not passing yet |
+| F-14 | 3 | `tests/unit/repo/outing-timer.test.ts` | F-14.5 while a walk runs, starting a second one ({…}) is refused and nothing changes | not passing yet |
+| F-14 | 3 | `tests/unit/repo/outing-timer.test.ts` | F-14.6 an outing runs beside a sleep and a feed, and stopping it leaves them running | not passing yet |
+| D-10 | 3 | `tests/unit/repo/outing-timer.test.ts` | D-10.30 startOuting in New York, stop in Chicago: both zones are kept and the length is from UTC | not passing yet |
+| N-09 | 3 | `tests/unit/repo/outing-timer.test.ts` | N-09.30 Undo of startOuting deletes the outing and keeps the record | not passing yet |
+| F-14, N-03 | 3 | `tests/integration/outings.spec.ts` | F-14.2 N-03.10 Home, Outing, {…}: two taps store a running {…} at once, with now, Home and the phone zone | not passing yet |
+| F-14, F-04 | 3 | `tests/integration/outings.spec.ts` | F-14.2 F-04 the walk survives a reload: Home counts from the stored start | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.2 an outing starts and stops with the phone offline | not passing yet |
+| F-14, F-06 | 3 | `tests/integration/outings.spec.ts` | F-14.2 F-06 the -15 min chip on the chooser starts the outing then | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.2 with a walk running the chooser shows its card (Stop, Open) instead of the two types | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.2 a double tap on Walk / hike starts exactly one walk, and it keeps running | not passing yet |
+| F-14, F-06, F-08, F-16 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-06 F-08 F-16 change type, start, place and comment, Stop: the Timeline row shows them | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.3 Location stands above Stop on the running screen | not passing yet |
+| F-14, F-06 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-06 an Ended time before the start is refused and the walk keeps running | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.3 a change made elsewhere meanwhile does not make Stop fail | not passing yet |
+| F-14, F-08 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-08 Stop tapped while a comment write is under way still stops, and both are kept | not passing yet |
+| F-14, F-16 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-16 Stop tapped while a place write is under way still stops, and both are kept | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.3 a double tap on Stop stops once | not passing yet |
+| F-14, F-07, N-09 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-07 N-09 Delete on a running walk asks first, and Undo brings it back running | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.4 the chooser opens the past form: no type chosen, End on Now, and start and type are required | not passing yet |
+| F-14, F-06 | 3 | `tests/integration/outings.spec.ts` | F-14.4 F-06 Start, End at Now and a type, Save: one stopped outing with both zones | not passing yet |
+| F-14, D-10 | 3 | `tests/integration/outings.spec.ts` | F-14.4 D-10 a past outing over home midnight keeps its UTC times and shows 1h 15m | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.4 {…} is refused and nothing is saved | not passing yet |
+| F-14, F-16 | 3 | `tests/integration/outings.spec.ts` | F-14.4 F-16 a typed new place is saved with the outing | not passing yet |
+| F-14, F-16, F-08 | 3 | `tests/integration/outings.spec.ts` | F-14.4 F-16 F-08 a saved place and a comment are stored | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.4 Location stands above Save on the past form | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.4 a double tap on Save stores exactly one past outing | not passing yet |
+| F-07, N-09 | 3 | `tests/integration/outings.spec.ts` | F-07 N-09 the Timeline row opens it; type, end, place and comment save as one change that one Undo takes back | not passing yet |
+| F-07, D-10 | 3 | `tests/integration/outings.spec.ts` | F-07 D-10 an edit keeps the zone of each end | not passing yet |
+| F-07 | 3 | `tests/integration/outings.spec.ts` | F-07 {…} is refused on the edit screen | not passing yet |
+| F-07 | 3 | `tests/integration/outings.spec.ts` | F-07 a double tap on Save changes the outing once | not passing yet |
+| F-07 | 3 | `tests/integration/outings.spec.ts` | F-07 Save on a stale edit screen changes nothing and says so | not passing yet |
+| F-07 | 3 | `tests/integration/outings.spec.ts` | F-07 Delete on a stale edit screen deletes nothing and says so | not passing yet |
+| F-07, N-09 | 3 | `tests/integration/outings.spec.ts` | F-07 N-09 Delete keeps the record as deleted, and Undo brings it back | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.6 outing, nap and feed run together; stopping each leaves the others running; the nap is not flagged | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.7 an outing started on screen is titled Outing on Home, and its Stop toast says Outing | not passing yet |
+| F-14 | 3 | `tests/integration/outings.spec.ts` | F-14.7 after 24 h the card asks for the end time, and the running screen takes it | not passing yet |
+| F-16 | 3 | `tests/integration/outings.spec.ts` | F-16.30 the default is Home, and the Timeline row does not say it | not passing yet |
+| F-16, F-19 | 3 | `tests/integration/outings.spec.ts` | F-16.30 F-19 the temporary default is the place of a new outing | not passing yet |
+| F-16 | 3 | `tests/integration/outings.spec.ts` | F-16.30 a place picked for an outing does not change the default for other entries | not passing yet |
+| N-01 | 3 | `tests/integration/outings.spec.ts` | N-01.35 Outing and Growth are at least 72 px tall, side by side, one line each and reachable above the nav ({…}) | not passing yet |
