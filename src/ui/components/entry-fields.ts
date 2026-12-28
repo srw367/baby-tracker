@@ -15,6 +15,8 @@ export interface EntryFields {
   timeEl: HTMLElement | undefined;
   /** The "Optional" group (#34): `before` (e.g. Time to put down), Location, then Comment, placed last. */
   optionalEl: HTMLElement;
+  /** Location, when it is a main field (`mainLocation`): the form places it above Stop or Save, not in Optional. */
+  locationEl: HTMLElement | undefined;
   initial: FormState;
   state(): FormState;
   /**
@@ -35,7 +37,7 @@ export interface EntryFields {
 
 export function createEntryFields(
   ctx: Pick<AppContext, 'ticker' | 'now' | 'live' | 'settings'>,
-  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void; showTime?: boolean; timeLabel?: string; optionalBefore?: HTMLElement[] },
+  o: { defaultLocation: LocationRef; zone: IanaZone; homeZone: IanaZone; initial?: FormState; onChange?(): void; showTime?: boolean; timeLabel?: string; optionalBefore?: HTMLElement[]; mainLocation?: boolean },
 ): EntryFields {
   const initial = o.initial ?? initialFormState(o.defaultLocation);
   let state: FormState = structuredClone(initial);
@@ -73,7 +75,8 @@ export function createEntryFields(
 
   return {
     timeEl: time?.el,
-    optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el),
+    optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), ...(o.mainLocation ? [] : [location.el]), comment.el),
+    locationEl: o.mainLocation ? location.el : undefined,
     initial,
     state: () => state,
     blockOnInvalid: () => (time?.focusInvalid(true) ?? false) || location.blockOnPending(),

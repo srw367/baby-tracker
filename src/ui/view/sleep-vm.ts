@@ -55,8 +55,8 @@ export function stepSettle(text: string, dir: 1 | -1): string {
 }
 
 /** A timer may start in the past, but not before the 24 h limit: older sleeps go through "Past sleep". */
-export function checkSleepStart(at: UtcMs | undefined, now: UtcMs): Issue[] {
-  return at !== undefined && at < now - MAX_INTERVAL_MS ? [{ field: 'start', code: 'too-old-sleep' }] : [];
+export function checkSleepStart(at: UtcMs | undefined, now: UtcMs, code: 'too-old-sleep' | 'too-old-outing' = 'too-old-sleep'): Issue[] {
+  return at !== undefined && at < now - MAX_INTERVAL_MS ? [{ field: 'start', code }] : [];
 }
 
 function endIssues(end: UtcMs, start: UtcMs, now: UtcMs): Issue[] {
@@ -71,8 +71,13 @@ export const checkSleepEnd = (end: UtcMs | undefined, start: UtcMs, now: UtcMs):
 
 /** The checks the parent can fix on the past-sleep form. validateEntry stays the authority. */
 export function checkPastSleep(i: { type: SleepType | null; start: UtcMs | undefined; end: UtcMs | undefined }, now: UtcMs): Issue[] {
+  return checkPastInterval({ hasType: i.type === 'nap' || i.type === 'night', start: i.start, end: i.end }, now);
+}
+
+/** The same for any past timer entry (a sleep, an outing); an undefined end is the save moment. */
+export function checkPastInterval(i: { hasType: boolean; start: UtcMs | undefined; end: UtcMs | undefined }, now: UtcMs): Issue[] {
   const issues: Issue[] = [];
-  if (i.type !== 'nap' && i.type !== 'night') issues.push({ field: 'details.type', code: 'bad-value' });
+  if (!i.hasType) issues.push({ field: 'details.type', code: 'bad-value' });
   if (i.start === undefined) {
     issues.push({ field: 'start', code: 'required' });
     const end = i.end ?? now;
@@ -91,14 +96,19 @@ export function buildPastSleepInput(
   now: UtcMs,
   location: LocationRef,
 ): NewEntryInput {
+  return buildPastInput('sleep', { type: d.type, rating: d.rating, settleMinutes: d.settleMinutes }, state, end, now, location);
+}
+
+/** The input of any past timer entry; `state.time` is the start, and an End on "Now" is the save moment. */
+export function buildPastInput(
+  kind: 'sleep' | 'outing',
+  details: NewEntryInput['details'],
+  state: FormState,
+  end: TimeChoice,
+  now: UtcMs,
+  location: LocationRef,
+): NewEntryInput {
   const start = resolveTime(state.time);
-  if (start === undefined) throw new Error('A past sleep needs a start time');
-  return {
-    kind: 'sleep',
-    details: { type: d.type, rating: d.rating, settleMinutes: d.settleMinutes },
-    start,
-    end: resolveTime(end) ?? now,
-    location,
-    comment: normalizeComment(state.comment),
-  };
+  if (start === undefined) throw new Error(`A past ${kind} needs a start time`);
+  return { kind, details, start, end: resolveTime(end) ?? now, location, comment: normalizeComment(state.comment) };
 }
