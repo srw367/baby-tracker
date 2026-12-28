@@ -116,8 +116,10 @@ export function createLocationField(
     if (state.choice.kind === 'new') {
       chips.append(makeChip(true, h('bdi', {}, normalizePlaceName(state.choice.name)), ' (new)'));
     }
+    // A running screen stores a typed name and stays: its "(new)" chip is that place's only chip, so nothing moves (#196).
+    const typed = state.choice.kind === 'new' ? matchPlace(places, state.choice.name)?.id : undefined;
     const list = buildPlaceChips({ places, selected: sel ?? defaultRef, defaultLocation: defaultRef });
-    for (const c of list) {
+    for (const c of list.filter((x) => x.placeId !== typed)) {
       const selected = sel !== null && c.selected;
       const b = makeChip(selected, h('bdi', {}, c.name));
       b.addEventListener('click', () => choose({ placeId: c.placeId, name: c.name }));
