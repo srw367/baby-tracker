@@ -9,9 +9,12 @@
     "test:tz": "node scripts/test-tz.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
     "build": "vite build && vite build -c vite.sw.config.ts",
+    "build:trial": "vite build -c vite.trial.config.ts && vite build -c vite.trial.sw.config.ts",
+    "preview:trial": "vite preview -c vite.trial.config.ts",
     "preview": "vite preview",
     "check:bundle": "node scripts/check-bundle.mjs dist",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:trial": "playwright test -c playwright.trial.config.ts"
   },
   "dependencies": {
     "dexie": "^4.4.7"

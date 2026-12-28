@@ -3589,3 +3589,19 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | D-09 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 a failed read of this phone's names says so, shows nothing to confirm and changes nothing | passing (#202) |
 | D-09, N-10 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-10 names are read only for the 50 entries shown | passing (#202) |
 | D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 a second tap 450 ms later, with "Delete and import" under the finger, deletes nothing | passing (#202) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the release build carries no trace of the test marks | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the trial has the same files, plus one stylesheet for its line | passing (#193) |
+| D-07 | 3 | `tests/unit/build/trial-build.test.ts` | D-07 the trial script differs only in the backup file name, so storage code is the release code | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 index.html differs only in the title, the home-screen name, the line, its stylesheet and the script hash | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the manifest differs only in id, name and short_name | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 every icon has another colour, at the same size | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line keeps the top safe area and has a dark palette | passing (#193) |
+| D-07 | 3 | `tests/unit/build/trial-build.test.ts` | D-07 the trial worker precaches exactly the trial files, and is otherwise the release worker | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 CI publishes dist only, and dist-trial is git-ignored | passing (#193) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line is on Home, a log form, the timeline, Settings and a running timer, and covers nothing (320, 390) | passing (#193; local only) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the nav and Save stay reachable (320, 390) | passing (#193; local only) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line stays when the app shows its stopped notice, and they do not overlap | passing (#193; local only) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line is readable in light / dark mode and needs no looser policy | passing (#193; local only) |
+| D-07 | 3 | `tests/trial/marks.spec.ts` | D-07 the test build works offline | passing (#193; local only) |
+| N-07, D-09 | 3 | `tests/trial/marks.spec.ts` | N-07 D-09 backups of the test build are named TEST- | passing (#193; local only) |
+| N-07, D-07 | 3 | `tests/trial/update.spec.ts` | N-07 D-07 a second test build takes over from the first and keeps the entries | passing (#193; local only) |
