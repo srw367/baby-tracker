@@ -1,9 +1,9 @@
 // #208: a copied dose is never saved unless it was on the screen long enough to read (F-21). The history read is held
 // from outside the app and released after a set time on the stopped page clock. Real taps. Made-up data only.
 import { test, expect, devices, type Page } from '@playwright/test';
-import { btn, fixClock, goTo, HOUR, main, MIN, ofKind, open, putRaw, T } from './support';
+import { btn, fixClock, goTo, HOUR, main, MIN, ofKind, open, putRaw, setNow, T } from './support';
 import { eid, stored } from '../fixtures/export-builders';
-import { medicine, product } from '../fixtures/phase-1b';
+import { medicine, product, PRODUCT_LABEL } from '../fixtures/phase-1b';
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
@@ -54,6 +54,8 @@ async function land(page: Page) {
 const save = (page: Page) => main(page).getByRole('button', { name: 'Save dose given', exact: true, includeHidden: true });
 const dose = (page: Page) => main(page).getByRole('textbox', { name: 'Dose' });
 const note = (page: Page) => main(page).getByText(/^Not filled in/);
+/** The note when the form shows a dose already: the last one is only stated. */
+const bare = (page: Page, name: string, amount: string) => main(page).getByText(new RegExp(`^${name} ${amount.replace('.', '\\.')} · .*recorded dose`));
 const count = async (page: Page) => (await ofKind(page, 'medicine')).length;
 const added = async (page: Page) => (await ofKind(page, 'medicine')).filter((r) => r.start >= T);
 /** A press from code: no finger, no scrolling, so the positions taken before it stand. */
@@ -176,7 +178,8 @@ test('F-21.46 medicine: a time change whose read is late leaves the shown dose a
   await page.clock.runFor(1500);
   const offered = await boxOf(page);
   await land(page);
-  await expect(note(page)).toBeVisible();
+  await expect(bare(page, PRODUCT_LABEL, '1.375 mL')).toBeVisible();
+  await expect(main(page)).not.toContainText(/Not filled in|Tap the medicine to fill/);
   await expect(dose(page)).toHaveValue('1.375');
   expect(await boxOf(page)).toEqual(offered);
 });
@@ -222,8 +225,7 @@ for (const delay of [1010, 3000]) {
     await land(page);
     await expect(note(page)).toBeVisible();
     await expect(dose(page)).toHaveValue('');
-    // A tick may have stated the newest dose above Save by now: within 2 px, as scrolling lands on whole pixels.
-    expect(Math.abs((await boxOf(page)).y - offered.y)).toBeLessThanOrEqual(2);
+    expect(await boxOf(page)).toEqual(offered);
     await expect(btn(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'false');
   });
 }
@@ -251,7 +253,173 @@ for (const size of SIZES) {
     await open(other, baseURL);
     await putRaw(other, 'entries', stored(medicine(713, {}, { start: T - MIN, doseHistoryConfirmed: 1 })));
     await expect(main(page).getByText(/^Newest recorded dose/)).toBeAttached();
-    // Within 2 px: scrolling lands on whole pixels.
-    expect(Math.abs((await boxOf(page)).y - before.y)).toBeLessThanOrEqual(2);
+    expect(await boxOf(page)).toEqual(before);
+  });
+}
+
+// ---- a change that comes by itself moves no control and never scrolls the page
+
+/** Where every control and the Optional heading are, and the scroll: all of it must stand. */
+const layout = (page: Page) =>
+  page.evaluate(() => ({
+    scroll: window.scrollY,
+    at: Array.from(document.querySelectorAll<HTMLElement>('main button, main input, main h3, main h4, main legend, main .optional-group > *:first-child'))
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => `${(el.textContent || el.getAttribute('aria-label') || '').replace(/\d+:\d+/, 'h:mm')} ${Math.round(el.getBoundingClientRect().x)},${Math.round(el.getBoundingClientRect().y)}`),
+  }));
+const newestShown = (page: Page) => main(page).getByText(/^Newest recorded dose/).filter({ visible: true });
+const chip = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true });
+const optional = (page: Page) => main(page).getByText('Optional', { exact: true });
+
+const TARGETS = {
+  medicine: (page: Page) => chip(page, SECOND_LABEL),
+  'dose field': dose,
+  Save: save,
+  'Optional heading': optional,
+};
+/** `later`: a dose's time passes and a tick brings it. `tab`: another tab saves one. */
+const ARRIVALS = ['tick', 'tab'] as const;
+
+for (const size of [...SIZES, { width: 390, height: 844 }]) {
+  for (const arrival of ARRIVALS) {
+    for (const [target, locate] of Object.entries(TARGETS)) {
+      test(`F-21.51 medicine ${size.width}x${size.height}: a tap on the ${target} just as a ${arrival} brings a dose goes where it was aimed`, async ({ page, context, baseURL }) => {
+        await page.setViewportSize(size);
+        await fixClock(context);
+        await seed(page, baseURL);
+        const newer = stored(medicine(713, { dose: { value: 6.125, unit: 'mg' } }, { start: arrival === 'tick' ? T + 5 * MIN : T - MIN, doseHistoryConfirmed: 1 }));
+        if (arrival === 'tick') await putRaw(page, 'entries', newer);
+        await btn(page, 'Meds').click();
+        await expect(dose(page)).toHaveValue('1.375');
+        const el = locate(page);
+        await el.evaluate((n) => n.scrollIntoView({ block: 'center' }));
+        const box = (await el.boundingBox())!;
+        const before = await layout(page);
+
+        if (arrival === 'tick') await setNow(context, T + 10 * MIN);
+        else {
+          const other = await context.newPage();
+          await open(other, baseURL);
+          await putRaw(other, 'entries', newer);
+        }
+        await expect(newestShown(page)).toHaveCount(1);
+        expect(await layout(page), 'a control moved, or the page scrolled').toEqual(before);
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(500);
+
+        if (target === 'medicine') {
+          await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
+          await expect(dose(page)).toHaveValue('2.5');
+          expect(await count(page)).toBe(3);
+        } else if (target === 'dose field') {
+          await expect(dose(page)).toBeFocused();
+          await expect(dose(page)).toBeInViewport();
+          expect(await count(page)).toBe(3);
+        } else if (target === 'Save') {
+          // The copy is stale: the check at save time refuses it.
+          await expect(main(page).getByRole('alert')).toContainText('A newer dose was recorded');
+          expect(await count(page)).toBe(3);
+        } else {
+          await expect(dose(page)).toHaveValue('1.375');
+          await expect(chip(page, PRODUCT_LABEL)).toHaveAttribute('aria-pressed', 'true');
+          expect(await count(page)).toBe(3);
+        }
+      });
+    }
+  }
+}
+
+for (const size of [...SIZES, { width: 390, height: 797 }, { width: 390, height: 844 }]) {
+  test(`F-21.52 medicine ${size.width}x${size.height}: after a late opening, the tick that states the newest dose moves nothing`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize(size);
+    await fixClock(context);
+    await openLate(page, baseURL, 1500);
+    await land(page);
+    await expect(note(page)).toBeAttached();
+    await chip(page, SECOND_LABEL).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = (await chip(page, SECOND_LABEL).boundingBox())!;
+    const before = await layout(page);
+    await page.clock.runFor(61_000);
+    await expect(newestShown(page)).toHaveCount(1);
+    expect(await layout(page), 'a control moved, or the page scrolled').toEqual(before);
+    await page.clock.resume();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
+    await expect(dose(page)).toHaveValue('2.5');
+  });
+}
+
+test('F-21.53 medicine: a line that a tick could not place is put in its place by the parent\'s next action', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await copiedForm(page, baseURL);
+  const other = await context.newPage();
+  await open(other, baseURL);
+  await putRaw(other, 'entries', stored(medicine(713, {}, { start: T - MIN, doseHistoryConfirmed: 1 })));
+  await expect(newestShown(page)).toHaveCount(1);
+  await btn(page, 'mL').click();
+  await expect(newestShown(page)).toHaveCount(1);
+  const [line, button] = [(await newestShown(page).boundingBox())!, await boxOf(page)];
+  expect(line.y, 'the newest dose is said above Save').toBeLessThan(button.y);
+});
+
+test('F-21.54 medicine: typing after a late read leaves a note that only states the last dose', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await copiedForm(page, baseURL);
+  await chooseSecond(page, 1500);
+  await land(page);
+  await expect(note(page)).toBeVisible();
+  await dose(page).fill('3.5');
+  await expect(bare(page, SECOND_LABEL, '2.5 mL')).toBeVisible();
+  await expect(main(page)).not.toContainText(/Not filled in|Tap the medicine to fill/);
+  await page.clock.resume();
+  await chip(page, SECOND_LABEL).click();
+  await expect(dose(page)).toHaveValue('3.5');
+});
+
+test('F-21.55 medicine: the late note follows a newer dose of the same medicine', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await copiedForm(page, baseURL);
+  await chooseSecond(page, 1500);
+  await land(page);
+  await expect(note(page)).toContainText('2.5 mL');
+  await page.clock.resume();
+  const other = await context.newPage();
+  await open(other, baseURL);
+  const second = { medicineName: SECOND_LABEL, medicineProductId: SECOND, dose: { value: 6.125, unit: 'mg' } };
+  await putRaw(other, 'entries', stored(medicine(713, second, { start: T - MIN, doseHistoryConfirmed: 1 })));
+  await expect(note(page)).toContainText('6.125 mg');
+  await expect(note(page)).not.toContainText('2.5 mL');
+});
+
+test('F-21.56 medicine: the late note is announced once, not again as its age changes', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await copiedForm(page, baseURL);
+  await chooseSecond(page, 1500);
+  await land(page);
+  const said = main(page).getByRole('status').filter({ hasText: 'at the end of the form' });
+  await expect(said).toHaveCount(1);
+  const first = await said.textContent();
+  const shown = await note(page).textContent();
+  await setNow(context, T + 30 * MIN);
+  await page.clock.runFor(1100);
+  await expect(note(page)).not.toHaveText(shown!);
+  await expect(said).toHaveCount(1);
+  expect(await said.textContent()).toBe(first);
+});
+
+for (const size of SIZES) {
+  test(`F-21.57 medicine ${size.width}x${size.height}: the late note is not scrolled to, and can be scrolled clear of the nav`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize(size);
+    await fixClock(context);
+    await copiedForm(page, baseURL);
+    await chooseSecond(page, 1500);
+    const scroll = await page.evaluate(() => window.scrollY);
+    await land(page);
+    await expect(note(page)).toBeAttached();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [n, nav] = [(await note(page).boundingBox())!, (await page.locator('.nav').boundingBox())!];
+    expect(n.y).toBeGreaterThanOrEqual(0);
+    expect(n.y + n.height).toBeLessThanOrEqual(nav.y);
   });
 }

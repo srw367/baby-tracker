@@ -45,6 +45,12 @@ A copied dose is never saved unless it was on the screen long enough to read. On
 - **From 400 ms to 1 s** the dose is filled in and **Save** comes with it, so a tap already on its way could land. **Save** takes no press until it could be read (ADR 0050's wait, 800 ms).
 - **Under 400 ms**, the usual case, nothing changes.
 
-A time tick or another tab that changes a line above an on-screen **Save** leaves **Save** where it is.
-
 Considered: filling in at any time and making **Save** wait (rejected: the lines above **Save** would need reserved space, or would move it under the finger). The price of the choice: a phone that always needs over 1 s never prefills, and the parent types the dose.
+
+## Amendment, 2026-12-28 (#208 review, PM delegated)
+
+**"Long enough to read", exactly.** It holds for a read of 400 ms or more. Under 400 ms the dose and **Save** come up together and **Save** works at once: only the double-tap guard of ADR 0050 applies. No code change.
+
+**A change that comes by itself** (a tick, another tab, a late read) moves no control on the medicine form and never scrolls it. A line is rewritten in place only if it keeps its height. Otherwise it is made invisible, keeping its space, so that nothing out of date is read, and its new text goes in the note at the end of the form. The parent's next own action that repaints the form puts it in its place. The note never gets shorter, so the page under the controls does not either. Screen readers are told once that the note is there. The note says "Not filled in" and "Tap the medicine to fill it in" only while the form shows no dose and no picked unit; otherwise it only states the last dose. The save-time check is unchanged.
+
+Considered: scrolling the page to hold **Save** (rejected: it moved the medicines and the dose field). The price: a newer dose from another tab can be said below the fold until the parent's next action; **Save** still refuses a stale copy.

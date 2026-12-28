@@ -114,10 +114,14 @@ export const logCare: Screen = (root, ctx, route) => {
     const sourceText = h('p', { class: 'muted' });
     const newestText = h('p', { class: 'muted' });
     newestText.hidden = true;
-    // #208: what a read slower than SHOW_LIMIT_MS brought. It is not filled in, only said at the end of the form.
-    let late: { dose: CareRecord<'medicine'>; upToNow: CareRecord<'medicine'> | undefined } | string | undefined;
-    const lateText = h('p', { class: 'muted', role: 'status' });
-    lateText.hidden = true;
+    // #208: the note at the end of the form says what could not be put in its place without moving a control: what a
+    // read slower than SHOW_LIMIT_MS brought, and the lines a tick or another tab changed the height of.
+    let late: { dose: CareRecord<'medicine'>; upToNow: CareRecord<'medicine'>; fills: boolean } | string | undefined;
+    const unplaced = new Map<HTMLElement, string>();
+    const note = h('div', { class: 'late-note' });
+    note.hidden = true;
+    const announced = h('p', { class: 'sr-only', role: 'status' }); // the note is said once, when it appears
+    let drawn = false;
     // The wait's listener goes first, so a waiting Save takes no press.
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action btn-wait' },
       kind === 'medicine' ? 'Save dose given' : 'Save reading taken');
@@ -154,6 +158,7 @@ export const logCare: Screen = (root, ctx, route) => {
     }) : [];
     const paint = () => {
       if (disposed) return;
+      drawn = true;
       if (kind === 'medicine') {
         selectedLabel.textContent = product?.label ?? '';
         productChoices.replaceChildren(...[...PRESETS, ...products].map((p) => {
@@ -168,7 +173,7 @@ export const logCare: Screen = (root, ctx, route) => {
             product = p;
             allMedicine = false;
             if (keep) {
-              if (!same) { unavailable = ''; newest = undefined; untilRead(recheck()); }
+              if (!same) { unavailable = ''; newest = undefined; untilRead(recheck(true)); }
               paint();
               return;
             }
@@ -199,16 +204,42 @@ export const logCare: Screen = (root, ctx, route) => {
         for (const { value, button } of methodChoices) button.setAttribute('aria-pressed', String(method === value));
       }
       paintSource();
+      paintLink();
     };
     const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
-    function paintSource() {
+    // A change that comes by itself (a tick, another tab, a late read) is `quiet`: it moves nothing and never scrolls.
+    // A line that keeps its height is rewritten in place. Any other is taken out of sight, still filling its space, and
+    // its new text goes in the note until the parent's next action repaints the form.
+    function setLine(line: HTMLElement, text: string, quiet: boolean) {
+      if (quiet && !sameHeight(line, text)) {
+        line.style.visibility = 'hidden'; // what it says is out of date
+        if (text) unplaced.set(line, text); else unplaced.delete(line);
+        return;
+      }
+      unplaced.delete(line);
+      line.style.visibility = '';
+      setText(line, text);
+      line.hidden = !text && line !== sourceText;
+    }
+    /** Measured on a copy outside the flow, so nothing moves even for a moment. */
+    function sameHeight(line: HTMLElement, text: string): boolean {
+      if (!text || !line.offsetHeight) return !text === !line.offsetHeight;
+      const probe = h('p', { class: line.className }, text);
+      probe.style.cssText = `position:absolute;visibility:hidden;width:${line.getBoundingClientRect().width}px`;
+      line.after(probe);
+      const height = probe.offsetHeight;
+      probe.remove();
+      return height === line.offsetHeight;
+    }
+    function paintSource(quiet = false) {
       // Nothing refreshes these lines once stopped, and their age would keep counting from data the other tab may have
       // replaced (design 7.4.8). A copied dose still on the form says it was not typed here.
       if (ctx.stopped()) {
-        setText(sourceText, medSource ? COPIED_DOSE : '');
-        setText(newestText, '');
-        newestText.hidden = true;
-        lateText.hidden = true;
+        late = undefined;
+        unplaced.clear();
+        setLine(sourceText, medSource ? COPIED_DOSE : '', false);
+        setLine(newestText, '', false);
+        paintNote();
         return;
       }
       // A temperature copies nothing (PO decision 315): the newest recorded reading is stated, never filled in.
@@ -223,25 +254,31 @@ export const logCare: Screen = (root, ctx, route) => {
         // Nothing copied: the newest recorded dose is still stated as a fact (#116).
         lines.newest = careNewestText(newest.details.medicineName, newest, homeZone, ctx.now(), ctx.zone());
       }
-      setText(sourceText, lines.source);
-      setText(newestText, lines.newest);
-      newestText.hidden = !lines.newest;
-      paintLate();
+      setLine(sourceText, lines.source, quiet);
+      setLine(newestText, lines.newest, quiet);
+      paintNote();
     }
-    function paintLate() {
-      let text = '';
-      if (typeof late === 'string') text = late;
-      else if (late) {
-        const { dose, upToNow } = late;
-        const { source } = careSourceLines({
-          source: dose, newest: newest && upToNow && isNewerCare(newest, upToNow) ? newest : upToNow,
-          at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone(),
-        });
-        const { value, unit } = dose.details.dose;
-        text = `Not filled in, it loaded too late: ${dose.details.medicineName} ${value} ${unit === 'ml' ? 'mL' : unit}. ${source}. Tap the medicine to fill it in.`;
-      }
-      setText(lateText, text);
-      lateText.hidden = !text;
+    function lateLine(): string {
+      if (!late || typeof late === 'string') return late ?? '';
+      const { dose, upToNow, fills } = late;
+      const { source } = careSourceLines({
+        source: dose, newest: newest && isNewerCare(newest, upToNow) ? newest : upToNow,
+        at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone(),
+      });
+      const { value, unit } = dose.details.dose;
+      const said = `${dose.details.medicineName} ${value} ${unit === 'ml' ? 'mL' : unit}`;
+      // With a dose or a picked unit on the form, tapping the medicine keeps it: the last one is only stated.
+      return fills && !unitPicked && !numeric.value
+        ? `Not filled in, it loaded too late: ${said}. ${source}. Tap the medicine to fill it in.` : `${said} · ${source}`;
+    }
+    function paintNote() {
+      // It never gets shorter: at the bottom of the page that would move what is above it, and after a refused save the
+      // page could not be scrolled far enough to leave Save under the finger (#121).
+      if (!note.hidden) note.style.minHeight = `${note.offsetHeight}px`;
+      const texts = [lateLine(), ...unplaced.values()].filter(Boolean);
+      note.replaceChildren(...texts.map((text) => h('p', { class: 'muted' }, text)));
+      note.hidden = !texts.length && !note.style.minHeight;
+      setText(announced, texts.length ? 'A note about the last dose is at the end of the form.' : '');
     }
     function hasOwnDose() {
       return unitPicked || numericIsManual && numeric.value !== '';
@@ -271,8 +308,9 @@ export const logCare: Screen = (root, ctx, route) => {
       const gen = ++generation;
       const at = eventTime();
       const began = performance.now();
-      const waited = () => performance.now() - began;
-      late = undefined;
+      // Too late to fill: Save is back by now, or the form was first drawn without the dose.
+      const tooLate = () => performance.now() - began >= SHOW_LIMIT_MS || (choose && drawn);
+      if (late !== undefined) { late = undefined; paintNote(); }
       try {
         if (kind === 'medicine') {
           if (numericIsManual) return;
@@ -285,10 +323,10 @@ export const logCare: Screen = (root, ctx, route) => {
           const usable = !!latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id);
           const upToNow = usable ? await ctx.entries.latestCare('medicine', ctx.now(), { productId: latest!.details.medicineProductId! }) : undefined;
           if (disposed || gen !== generation) return;
-          // #208: Save is back by now, so nothing on or above it changes.
-          if (waited() >= SHOW_LIMIT_MS) {
-            late = latest && (usable ? { dose: latest, upToNow } : unusable(latest, choices));
-            paintLate();
+          // #208: so nothing on the form changes.
+          if (tooLate()) {
+            late = latest && (usable ? { dose: latest, upToNow: upToNow ?? latest, fills: true } : unusable(latest, choices));
+            paintNote();
             return;
           }
           products = choices;
@@ -296,7 +334,7 @@ export const logCare: Screen = (root, ctx, route) => {
           newest = upToNow;
           if (latest && usable) {
             // It comes up with Save, late enough for a tap to be on its way: Save waits until it could be read.
-            if (waited() >= BURST_WAIT_MS) readWait.again();
+            if (performance.now() - began >= BURST_WAIT_MS) readWait.again();
             product = { id: latest.details.medicineProductId, label: latest.details.medicineName };
             medSource = latest;
             doseUnit = latest.details.dose.unit;
@@ -313,32 +351,36 @@ export const logCare: Screen = (root, ctx, route) => {
       } catch {
         if (disposed || gen !== generation) return;
         const failed = 'Could not load the previous entry.';
-        if (kind === 'medicine' && waited() >= SHOW_LIMIT_MS) { late = failed; paintLate(); }
+        if (kind === 'medicine' && tooLate()) { late = failed; paintNote(); }
         else frame.showError(failed);
       }
     }
     const unusable = (latest: CareRecord<'medicine'>, choices: Product[]) => needsConfirmation(latest, choices)
       ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE;
-    // #208: a line above Save that changes by itself (a tick, another tab) does not move a Save that is on screen.
-    function inPlace(change: () => void) {
-      const was = save.getBoundingClientRect();
-      change();
-      if (kind !== 'medicine' || was.bottom <= 0 || was.top >= window.innerHeight) return;
-      if (Math.abs(save.getBoundingClientRect().top - was.top) > 1) keepSave(was.top);
-    }
     // Time passes and other tabs write while the form is open (#116). This rereads for the text only: a value
     // on screen changes by the parent's own action alone, and the save-time check refuses a stale copy.
     let rechecking = false;
-    async function recheck(): Promise<void> {
+    async function recheck(own = false): Promise<void> {
       if (editing || rechecking) return;
       rechecking = true;
       const gen = generation;
+      const began = performance.now();
       const productId = medSource?.details.medicineProductId ?? product?.id;
       try {
         const latest = await ctx.entries.latestCare(kind, ctx.now(), productId ? { productId } : {});
         if (disposed || gen !== generation) return;
+        if (late && typeof late !== 'string') {
+          // The note stays true: the dose it states may have been changed or deleted.
+          const of = { productId: late.dose.details.medicineProductId! };
+          const [dose, upToNow, choices] = await Promise.all([
+            ctx.entries.latestCare('medicine', eventTime(), of), ctx.entries.latestCare('medicine', ctx.now(), of), ctx.entries.listProducts(),
+          ]);
+          if (disposed || gen !== generation) return;
+          late = dose && { dose, upToNow: upToNow ?? dose, fills: eligibleDose(dose, choices) };
+        }
         newest = latest;
-        inPlace(paintSource);
+        // What the parent's own choice asked for goes in its place, unless it came too late.
+        paintSource(!own || performance.now() - began >= SHOW_LIMIT_MS);
       } catch { /* The next tick tries again. */ } finally { rechecking = false; }
     }
     // A dose save refused because the history changed takes the copied dose off the form and never refills it: a
@@ -441,13 +483,13 @@ export const logCare: Screen = (root, ctx, route) => {
     const clearLink = action('Clear linked reading', () => {
       linkId = null; checkedLink = linked = undefined; dirty = true; paintLink();
     });
-    function paintLink() {
+    function paintLink(quiet = false) {
       // Its age too would keep counting from data that may have been replaced (design 7.4.8).
       const gone = ctx.stopped();
-      setText(linkSummary, gone ? '' : linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${aged(linked)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
-        : linkId ? 'Linked reading unavailable' : '');
-      linkSummary.hidden = gone || !linkId;
+      setLine(linkSummary, gone ? '' : linked ? `Linked: ${readingText(linked.details.reading, linkedUnit)} · ${aged(linked)}${linked.details.method ? ` · ${linked.details.method}` : ''}`
+        : linkId ? 'Linked reading unavailable' : '', quiet && !gone);
       clearLink.hidden = !linkId;
+      paintNote();
     }
     const pick = action('Link a temperature', () => {
       if (linkPanel.hidden) void linkOnDay(dayKeyOf(eventTime(), homeZone));
@@ -636,11 +678,9 @@ export const logCare: Screen = (root, ctx, route) => {
     if (disposed) { fields.dispose(); frame.release(); return; }
     paint();
     const stopTick = ctx.ticker.onTick(() => {
-      inPlace(() => {
-        paintSource();
-        paintLink();
-        if (!linkPanel.hidden) paintPickerDay();
-      });
+      paintSource(true);
+      paintLink(true);
+      if (!linkPanel.hidden) paintPickerDay();
       void recheck();
     });
     // "Dose given" has its own line: "Add medicine" is beside it otherwise (#121).
@@ -649,7 +689,7 @@ export const logCare: Screen = (root, ctx, route) => {
       : h('label', {}, 'Reading', numeric, unitLabel);
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
       ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
-      : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []), lateText);
+      : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []), ...(kind === 'medicine' ? [note, announced] : []));
     root.append(frame.el);
     frame.errorAbove(save);
     cleanup = () => { stopTick(); readWait.dispose(); fields.dispose(); frame.release(); };

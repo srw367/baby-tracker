@@ -3565,3 +3565,10 @@ unchanged names.
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.48 medicine: opened with a read of %s ms, the form is there after 1 s and nothing is filled in or moved | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.49 medicine: opened with a read that never ends, a typed dose saves | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.50 medicine %sx%s: a line another tab adds above Save does not move it | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.51 medicine %sx%s: a tap on the %s just as a %s brings a dose goes where it was aimed | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.52 medicine %sx%s: after a late opening, the tick that states the newest dose moves nothing | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.53 medicine: a line that a tick could not place is put in its place by the parent's next action | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.54 medicine: typing after a late read leaves a note that only states the last dose | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.55 medicine: the late note follows a newer dose of the same medicine | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.56 medicine: the late note is announced once, not again as its age changes | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.57 medicine %sx%s: the late note is not scrolled to, and can be scrolled clear of the nav | passing (#208) |
