@@ -17,7 +17,7 @@ import {
   DAY, DEVICE_ID, JAN1, NOW, NY, eid, fDiaper, fHomeZone, fPairs, fSetting, fSleep, makeFile, pairKey, stored, text, tomb,
   type Rec,
 } from '../../fixtures/export-builders';
-import { BABY, fBaby } from '../../fixtures/growth-outing';
+import { BABY, fBaby, fGrowth, fOuting } from '../../fixtures/growth-outing';
 import { createV3Database, v3Sample } from '../../fixtures/schema/v3';
 
 // ---------------------------------------------------------------- helpers
@@ -71,9 +71,8 @@ const backupOf = async (h: BackupHarness) =>
     unreadable?: unknown[];
   };
 const answersLines = (plan: ImportPlan) =>
-  plan.summary.settingChanges.filter((c) => (c as { what: string }).what === 'pairAnswers');
-/** `pairAnswers` is not in SettingChange yet. ENGINEER: once it is, remove this cast. */
-const answers = (count: number) => ({ what: 'pairAnswers', count }) as unknown as SettingChange;
+  plan.summary.settingChanges.filter((c) => c.what === 'pairAnswers');
+const answers = (count: number): SettingChange => ({ what: 'pairAnswers', count });
 const rejectedForSpace = { issues: [{ field: 'medicineName', code: 'storage-limit' }] };
 const addMedicine = (h: BackupHarness, name: string, n: number) => addProduct(h.db, name, eid(n), NOW);
 
@@ -129,6 +128,22 @@ describe('N-07.122 older data and this version', () => {
     expect(plan.summary.entries.diaper!.new).toBeGreaterThan(0);
     expect(answersLines(plan)).toEqual([]);
     for (const rec of EIGHT) expect(await row(h, rec.key as string)).toEqual(stored(rec, 3));
+  });
+
+  test('N-07.122 a version 3 file that holds pair records is accepted and migrated, like a version 3 file that holds growth, outing or baby records', async () => {
+    const asV3 = (r: Rec): Rec => ({ ...r, schemaVersion: 3 });
+    const f = makeFile({
+      schemaVersion: 3,
+      entries: [fGrowth(1), fOuting(2)].map(asV3),
+      places: [],
+      sharedSettings: [fBaby(), ...fPairs(4)].map(asV3),
+    });
+    const h = await openBackupHarness({ now: NOW });
+    const plan = await importOk(h, f);
+    expect(plan.summary.settings.new).toBe(5);
+    expect(answersLines(plan)).toEqual([answers(4)]);
+    expect((await rawDump(h.factory, h.name)).entries.map((e) => [e.kind, e.schemaVersion])).toEqual([['growth', 4], ['outing', 4]]);
+    for (const rec of fPairs(4)) expect(await row(h, rec.key as string)).toEqual(stored(rec));
   });
 
   test('N-07.122 nothing in version 4 writes a pair record: logging, deleting, undoing, settings and an import leave none', async () => {

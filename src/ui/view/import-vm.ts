@@ -260,5 +260,7 @@ export function settingChangeParts(c: SettingChange): { label: string; value: st
       return { label: "Baby's birth date and sex will be added: ", value: `${dateText(c.to.birthDate)}, ${c.to.sex}` };
     case 'parentNames':
       return { label: `${plural(c.count, 'parent name is', 'parent names are')} added`, value: null };
+    case 'pairAnswers':
+      return { label: `${plural(c.count, 'answer about an event logged twice is', 'answers about events logged twice are')} added`, value: null };
   }
 }

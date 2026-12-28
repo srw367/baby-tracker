@@ -7,7 +7,7 @@ import { own, rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebui
 import { isDistinctMedicineLabel, medicineLabelKey, MEDICINE_PRODUCT_PREFIX } from '../domain/medicine-label';
 import { parseTempLocation } from '../domain/temp-location';
 import type { Baby, Entry, EntryKind, MedicineEntry, UtcMs, Uuid } from '../domain/types';
-import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
+import { PAIR_PREFIX, validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
 import { KNOWN_KINDS, refuse } from './envelope';
 import type { CheckedFile, EntryCounts, FileMeta, PlaceExport, RecordProblem, Refusal, SettingExport, Table } from './envelope';
@@ -22,7 +22,8 @@ export type Reason =
   | 'local-unreadable' // why 'updated'
   | 'local-differs'
   | 'local-deleted'
-  | 'temp-default'; // why 'skipped'
+  | 'temp-default'
+  | 'pair-limit'; // why 'skipped'
 
 export interface PlannedOutcome {
   table: Table;
@@ -43,7 +44,8 @@ export type SettingChange =
   | { what: 'homeName'; to: string }
   | { what: 'tempLocation'; to: string | null }
   | { what: 'baby'; to: Baby | null } // null: an unreadable value on the phone is removed
-  | { what: 'parentNames'; count: number };
+  | { what: 'parentNames'; count: number }
+  | { what: 'pairAnswers'; count: number };
 
 export interface ImportSummary {
   file: FileMeta & { fromThisPhone: boolean };
@@ -75,7 +77,8 @@ export interface LocalSnapshot {
   sharedSettings: Map<string, unknown>;
   runningLocal: unknown[];
   medicineProducts?: unknown[];
-  counts: { entries: number; places: number; sharedSettings: number };
+  /** `sharedSettings` counts the settings other than `pair:` records; `pairSettings` those records (missing means 0). */
+  counts: { entries: number; places: number; sharedSettings: number; pairSettings?: number };
 }
 
 export type PlanResult = { ok: true; plan: ImportPlan } | { ok: false; refusal: Refusal };
@@ -160,6 +163,7 @@ function readLocal(table: Table, raw: unknown): Local {
 /** The synced fields as canonical JSON, `rev` ignored (D-04). Only called for validated records. */
 const canon = (rec: Rec): string => JSON.stringify({ ...rec, rev: null });
 const isDeleted = (table: Table, rec: Rec): boolean => table !== 'sharedSettings' && rec.deleted === 1;
+const isPair = (table: Table, id: string): boolean => table === 'sharedSettings' && id.startsWith(PAIR_PREFIX);
 const isLiveRunning = (rec: Rec): boolean => rec.running === 1 && rec.deleted === 0;
 /** Row 5 for an entry: deleted as in the file (D-05), but with this phone's own values, so a correction made here is
  *  not lost. The local-only dose confirmation stays with it, as with a delete on this phone. */
@@ -189,6 +193,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   const replacements: string[] = [];
   const conflicts: RecordProblem[] = [];
   let conflictCount = 0;
+  let pairCount = locals.counts.pairSettings ?? 0; // on the phone, plus those accepted from this file
   const written: Array<{ table: Table; index: number; rec: Rec; local: Local | null; outcome: Outcome; reason?: Reason }> = [];
 
   for (const [table, list] of lists) {
@@ -196,7 +201,12 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
     list.forEach((rec, index) => {
       const id = rec[idField] as string;
       const decide = (): { outcome: Outcome; reason?: Reason; deleted?: 1; local: Local | null } => {
-        if (!maps[table].has(id)) return { outcome: 'new', local: null };
+        if (!maps[table].has(id)) {
+          if (!isPair(table, id)) return { outcome: 'new', local: null };
+          if (pairCount >= limits.PAIR_SETTINGS_MAX) return { outcome: 'skipped', reason: 'pair-limit', local: null };
+          pairCount += 1;
+          return { outcome: 'new', local: null };
+        }
         const local = readLocal(table, maps[table].get(id));
         if (!local.valid) {
           // Row 3: a damaged local record takes the file's copy, and stays deleted if it was deleted (D-05).
@@ -205,6 +215,8 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
           return { outcome: 'updated', reason: 'local-unreadable', ...(wasDeleted ? { deleted: 1 as const } : {}), local };
         }
         const lrec = local.rebuilt!;
+        // An answer is its value: when it was given doesn't matter, and this phone's stays.
+        if (isPair(table, id)) return lrec.value === rec.value ? { outcome: 'unchanged', local } : { outcome: 'skipped', reason: 'local-differs', local };
         const wrongKind = table === 'entries' && lrec.kind !== rec.kind;
         const wrongProduct = table === 'sharedSettings' && id.startsWith(MEDICINE_PRODUCT_PREFIX) && lrec.value !== rec.value;
         if (wrongKind || wrongProduct) {
@@ -305,7 +317,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   for (const ids of runningAfter.values()) if (ids.size > 1) return { ok: false, refusal: refuse('running-conflict') };
 
   // Check 3: totals on the phone after the merge (N-10).
-  const added = (t: Table) => outcomes.filter((o) => o.table === t && o.outcome === 'new').length;
+  const added = (t: Table) => outcomes.filter((o) => o.table === t && o.outcome === 'new' && !isPair(t, o.id)).length;
   if (
     locals.counts.entries + added('entries') > limits.TOTAL_ENTRIES_MAX ||
     locals.counts.places + added('places') > limits.TOTAL_PLACES_MAX ||
@@ -324,6 +336,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   let newDeleted = 0;
   let keptLocal = 0;
   let parentNames = 0;
+  let pairAnswers = 0;
   const settingChanges: SettingChange[] = [];
   const homeZoneChange: SettingChange[] = [];
   const homeNameChange: SettingChange[] = [];
@@ -351,10 +364,12 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
       else if (w.rec.key === 'baby' && isBaby(w.rec.value)) babyChange.push({ what: 'baby', to: w.rec.value });
       else if (w.rec.key === 'baby' && w.local !== null && !w.local.valid) babyChange.push({ what: 'baby', to: null });
       else if (String(w.rec.key).startsWith('parentName:')) parentNames += 1;
+      else if (String(w.rec.key).startsWith(PAIR_PREFIX) && w.rec.value === true) pairAnswers += 1;
     }
   }
   settingChanges.push(...homeZoneChange, ...homeNameChange, ...tempChange, ...babyChange);
   if (parentNames > 0) settingChanges.push({ what: 'parentNames', count: parentNames });
+  if (pairAnswers > 0) settingChanges.push({ what: 'pairAnswers', count: pairAnswers });
 
   const meta = checked.meta;
   const result: ImportPlan = {

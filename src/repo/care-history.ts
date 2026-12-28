@@ -3,7 +3,7 @@ import { isDistinctMedicineLabel, medicineLabelKey, MEDICINE_PRODUCT_PREFIX, PRE
 import { SCHEMA_VERSION } from '../domain/schema-version';
 import { normalizePlaceName } from '../domain/text';
 import type { EntryRecord, MedicineEntry, TemperatureEntry, UtcMs, Uuid } from '../domain/types';
-import { validateEntry, validateSharedSetting } from '../domain/validate';
+import { PAIR_PREFIX, validateEntry, validateSharedSetting } from '../domain/validate';
 import { DEFAULT_LIMITS } from '../io/limits';
 import { ConflictError, ValidationError } from './errors';
 
@@ -31,14 +31,16 @@ export async function addProduct(db: AppDb, name: string, id: Uuid, now: UtcMs):
     if ((await listProducts(db)).some((p) => medicineLabelKey(p.label) === labelKey)) {
       throw new ValidationError([{ field: 'medicineName', code: 'duplicate-product-label' }]);
     }
-    const count = await db.sharedSettings.count();
+    const count = (await db.sharedSettings.count()) - (await db.sharedSettings.where('key').startsWith(PAIR_PREFIX).count());
     if (count >= MAX_PRODUCT_SETTINGS) throw new ValidationError([{ field: 'medicineName', code: 'storage-limit' }]);
     await db.sharedSettings.add(record);
     return { id, label };
   });
 }
 
-const MAX_PRODUCT_SETTINGS = Math.min(DEFAULT_LIMITS.IMPORT_MAX_SETTINGS, DEFAULT_LIMITS.TOTAL_SETTINGS_MAX);
+// Room is left below the limit for the settings written without a check (a parent name, the temporary place, the baby), so
+// this phone's own backup can always be imported (same-event.md 6.2).
+const MAX_PRODUCT_SETTINGS = DEFAULT_LIMITS.TOTAL_SETTINGS_MAX - 50;
 
 export function matchesProduct(entry: MedicineEntry, products: readonly Product[]): boolean {
   const { medicineProductId, medicineName } = entry.details;

@@ -270,6 +270,8 @@ interface SharedSetting<K extends string, V> {
 //   'parentName:<uuid>'  → string, display name for a deviceId           [F-09]
 //   'baby'               → { birthDate, sex } | null, not seeded (version 4,
 //                          outings-and-growth.md §2.3)                    [S-07]
+//   'pair:…'             → true | null, four key forms, reserved in version 4; nothing writes
+//                          them yet (same-event.md §6.1)                   [D-12]
 ```
 
 **`places`** (saved places, synced) [F-16, F-19]:

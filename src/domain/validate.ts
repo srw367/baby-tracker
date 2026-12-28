@@ -431,6 +431,17 @@ export function validatePlace(place: PlaceRecord | Omit<PlaceRecord, 'dirty' | '
 
 const PARENT_KEY = /^parentName:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/** Keys of the answers about two look-alike entries (D-12, same-event.md 6.1). Nothing writes them yet. */
+export const PAIR_PREFIX = 'pair:';
+
+function isPairKey(key: string): boolean {
+  const [, kind, a, b, ...rest] = key.split(':');
+  if (rest.length > 0 || !isUuid(a)) return false;
+  if (kind === 'gone') return b === undefined;
+  if (!isUuid(b) || a === b) return false;
+  return kind === 'one' || kind === 'back' || (kind === 'two' && a < b);
+}
+
 /** A shared setting (design 5.5). Only the keys this app writes are known; keys are compared with ===, never used as property names. */
 export function validateSharedSetting(
   setting: SharedSettingRecord | Omit<SharedSettingRecord, 'dirty' | 'localSeq'> | Record<string, unknown>,
@@ -452,6 +463,9 @@ export function validateSharedSetting(
     if (s.value !== null) checkName(issues, 'value', s.value, PLACE_NAME_MAX);
   } else if (typeof key === 'string' && key.startsWith(MEDICINE_PRODUCT_PREFIX) && isUuid(key.slice(MEDICINE_PRODUCT_PREFIX.length))) {
     checkName(issues, 'value', s.value, PLACE_NAME_MAX);
+  } else if (typeof key === 'string' && key.startsWith(PAIR_PREFIX) && isPairKey(key)) {
+    // null = taken back by an Undo
+    if (s.value !== true && s.value !== null) issues.push({ field: 'value', code: 'bad-value' });
   } else {
     issues.push({ field: 'key', code: 'unknown-key' });
   }

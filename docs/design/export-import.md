@@ -482,11 +482,12 @@ v1 app is refused cleanly at the version, not on its first solids record
 export const IMPORT_MAX_BYTES      = 25 * 1024 * 1024;  // 25 MiB; 2 years ≈ 7 MB
 export const IMPORT_MAX_ENTRIES    = 60_000;            // in the file; 4 × the 2-year estimate (S-08)
 export const IMPORT_MAX_PLACES     = 1_000;
-export const IMPORT_MAX_SETTINGS   = 1_000;             // homeZone, tempLocation, parentName:* only
+export const IMPORT_MAX_SETTINGS   = 6_000;             // all settings in a file (same-event.md §6.2)
 export const IMPORT_MAX_UNREADABLE = 10_000;
 export const TOTAL_ENTRIES_MAX     = 60_000;            // on the phone after the merge
 export const TOTAL_PLACES_MAX      = 1_000;
-export const TOTAL_SETTINGS_MAX    = 1_000;
+export const TOTAL_SETTINGS_MAX    = 1_000;             // all settings except `pair:` records
+export const PAIR_SETTINGS_MAX     = 5_000;             // `pair:` records on the phone, `null` ones included
 export const STORAGE_BUDGET_BYTES  = 100 * 1000 * 1000; // N-10
 export const IMPORT_FUTURE_MAX_MS  = 24 * 3_600_000;    // plan-time "not after now + 1 day" (§5.6)
 export const PROBLEMS_SHOWN_MAX    = 50;
@@ -497,7 +498,9 @@ Checks:
 - File size, before reading (§5.2 step 1).
 - Record counts in the file (§5.2 step 5).
 - Totals after the merge (§5.6): stored count + new records per table above
-  `TOTAL_*_MAX` → `storage-limit`.
+  `TOTAL_*_MAX` → `storage-limit`. `pair:` records are counted apart: beyond
+  `PAIR_SETTINGS_MAX` the import skips them (`pair-limit`) and takes the rest of
+  the file (same-event.md §6.3).
 - Storage estimate, before the write transaction (§5.7 step 1):
   `usage + fileSize > STORAGE_BUDGET_BYTES` → `over-budget` ("This would
   use more storage than the app allows on the phone."). `usage` comes from
@@ -588,10 +591,11 @@ unless stated; data-model §5.1 updated):
 
   | Field | Rule (code) |
   | --- | --- |
-  | `key` | `homeZone`, `tempLocation`, or `parentName:` + a lowercase UUID v4 (`unknown-key`) |
+  | `key` | `homeZone`, `tempLocation`, or `parentName:` + a lowercase UUID v4 (`unknown-key`). Also `baby` (outings-and-growth.md §2.3), `medicineProduct:` + a UUID v4, and the four `pair:` keys (same-event.md §6.1) |
   | `value` (homeZone) | `isValidZone` (`bad-zone`) |
   | `value` (tempLocation) | `null`, or exactly `{ placeId, name }` that `parseTempLocation` accepts (`bad-value`) |
   | `value` (parentName) | a place-name-rule string: normalised, 1–80 chars, a visible character (`not-normalized`, `length`, `no-visible`) |
+  | `value` (`pair:`) | `true` or `null` (`bad-value`) |
   | `schemaVersion` | equals `SCHEMA_VERSION` after migration (`mismatch`) |
   | `updatedAt` | safe integer from `EARLIEST_TIME_MS` to `LATEST_TIME_MS` |
   | `rev` | as above (`bad-rev`) |
@@ -651,7 +655,9 @@ type SettingChange =
   | { what: 'parentNames'; count: number }
   // added, or replaces an unreadable one; null when the file has none and an unreadable one is removed
   // (outings-and-growth.md 2.3)
-  | { what: 'baby'; to: Baby | null };
+  | { what: 'baby'; to: Baby | null }
+  // `pair:` records that are new or repaired and `true`; last, and left out at 0 (same-event.md §6.4)
+  | { what: 'pairAnswers'; count: number };
 type PlanResult = { ok: true; plan: ImportPlan } | { ok: false; refusal: Refusal };
 ```
 
@@ -672,7 +678,8 @@ After the outcomes are known (§6), these checks can refuse the import:
      kind (`sleep`, `feed`) would exist (this phone runs sleep A, the file has
      a different running sleep B).
 3. **Totals**: stored count + new records above `TOTAL_ENTRIES_MAX`,
-   `TOTAL_PLACES_MAX` or `TOTAL_SETTINGS_MAX` → `storage-limit` [N-10].
+   `TOTAL_PLACES_MAX` or `TOTAL_SETTINGS_MAX` (`pair:` records not counted) →
+   `storage-limit` [N-10].
 
 ### 5.7 Apply (all or nothing)
 
@@ -752,6 +759,10 @@ canonical JSON of the synced fields.
 | 6 | tombstone | tombstone, other fields differ | **unchanged** | deleted either way; keep local bytes |
 | 7 | seed, untouched: place `home` or setting `homeZone` with `localSeq = 1` and `rev = null` | differs | **updated** (`seed`) | the value `openDb` seeded on a fresh phone is not a parent's choice; without this a restore keeps "Home"/Eastern instead of the backup's values (D-09 round trip) |
 | 8 | anything else (differs) | differs | **skipped** (`local-differs`): this phone's copy is kept | no clock-free signal says the file is newer; the phone's copy is what the parents see and may hold edits made after the backup |
+
+A `pair:` setting that the phone has and can read is compared by its value only: the same value is **unchanged** whatever
+its `updatedAt`, another value is **skipped** (`local-differs`). A new one beyond `PAIR_SETTINGS_MAX` is **skipped**
+(`pair-limit`) (same-event.md §6.3).
 
 Rows are tried in order; the first match wins. Then §5.6's checks run: any
 `updated` over a running entry on this phone refuses the whole import.
@@ -996,6 +1007,9 @@ commits or aborts as a whole).
 
 - Column headings: New, Updated, Already here ("Here"), Kept this phone's
   ("Kept").
+- The last line of "Settings that will change:" can be `1 answer about an event
+  logged twice is added` or `12 answers about events logged twice are added`
+  (same-event.md §6.4).
 - The Import button names what it does: "Import 9 new"; with deletions
   "Import 9 new, delete 2"; with other updates "Import 9 new, update 1". With
   nothing new it still says so ("Import 0 new, delete 2"), as the result line

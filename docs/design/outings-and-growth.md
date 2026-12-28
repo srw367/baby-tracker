@@ -84,7 +84,8 @@ still import. A version 3 app refuses a version 4 database and a version 4 file.
 
 Both kinds and the `baby` setting (§2.3) go into the first version 4 release, even if
 their screens arrive in later deploys. Otherwise the second one would need a
-version 5. No room is reserved for pumping (PO, 2026-12-23).
+version 5. The same holds for the `pair:` settings that D-12 reserves
+(same-event.md §6). No room is reserved for pumping (PO, 2026-12-23).
 
 **Conditions before any version 4 code is merged to `main`** (a merge deploys).
 Conditions 1, 4, 5 and 6 are data-model-and-storage.md §7.4.5 rule 7 in full.
