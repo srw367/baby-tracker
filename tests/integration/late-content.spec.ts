@@ -313,9 +313,9 @@ test('F-16.39 F-04.54 running sleep: places that arrive after the time limit mov
   await newPlaceChip(page).click();
   await main(page).getByRole('textbox', { name: 'New place' }).fill('Treehouse');
   await btn(page, 'Use').click();
-  // A running screen keeps the typed name as its own pressed chip; the list, with the new place in it, now shows too.
+  // A running screen keeps the typed name as that place's only chip, pressed (#196); the rest of the list now shows too.
   await expect(placeChip(page, 'Treehouse (new)')).toHaveAttribute('aria-pressed', 'true');
-  await expect(placeChip(page, 'Treehouse')).toBeVisible();
+  await expect(placeChip(page, 'Treehouse')).toHaveCount(0);
   await expect(placeChip(page, PLACES.at(-1)!)).toBeVisible();
   expect((await entryOf(page, ID_SLEEP)).location.name).toBe('Treehouse');
 });

@@ -35,6 +35,12 @@ export const settings: Screen = (root, ctx) => {
   // Text whose write is under way: leaving then asks nothing (#177). A failed write puts it back to null.
   const sending: { rename: string | null; add: string | null; name: string | null } = { rename: null, add: null, name: null };
 
+  // Leaving asks nothing while a write is under way, so a write that fails after that is said where the parent now is (#177).
+  let left = false;
+  const sayIfLeft = (what: string, e: unknown) => {
+    if (left) ctx.toast.show({ parts: [e instanceof ValidationError ? `${what} ${errorText(e)}` : what] });
+  };
+
   const discardBar = createConfirmBar('Discard what you typed?');
   root.append(discardBar.el); // at the top of the screen
   const status = h('div', { class: 'status' });
@@ -144,6 +150,7 @@ export const settings: Screen = (root, ctx) => {
       } catch (e) {
         nameError.textContent = errorText(e);
         nameError.hidden = false;
+        sayIfLeft("This phone's name was not saved.", e);
       }
       sending.name = null;
     })();
@@ -204,6 +211,7 @@ export const settings: Screen = (root, ctx) => {
         setAddError('');
       } catch (e) {
         setAddError(errorText(e));
+        sayIfLeft('The new place was not added.', e);
       }
       sending.add = null;
     })();
@@ -280,7 +288,10 @@ export const settings: Screen = (root, ctx) => {
         sending.rename = r.text;
         void run(
           async () => {
-            await ctx.settings.renamePlace(p.id, r.text);
+            await ctx.settings.renamePlace(p.id, r.text).catch((e: unknown) => {
+              sayIfLeft('The new place name was not saved.', e);
+              throw e;
+            });
             sending.rename = null;
             renaming = null;
             paint();
@@ -423,6 +434,7 @@ export const settings: Screen = (root, ctx) => {
   );
 
   return () => {
+    left = true;
     clearTimeout(showLimit);
     stopWatch();
     stopLast();

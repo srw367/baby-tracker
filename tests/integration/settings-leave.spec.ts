@@ -165,3 +165,51 @@ test('F-16.52 F-09.15 Save or Add tapped and Settings left before the write is d
   await saveAndLeave(main(page).locator('section[aria-labelledby="name-h"]').getByRole('button', { name: 'Save' }));
   await expect(nameBox(page)).toHaveValue('Test phone');
 });
+
+const LOST = [
+  {
+    id: 'F-16.53',
+    what: 'a place rename',
+    said: 'The new place name was not saved.',
+    type: async (page: Page) => {
+      await rename(page);
+      await newNameBox(page).fill('Test home');
+    },
+    button: (page: Page) => homeRow(page).getByRole('button', { name: 'Save' }),
+  },
+  {
+    id: 'F-16.54',
+    what: 'Add place',
+    said: 'The new place was not added.',
+    type: (page: Page) => addBox(page).fill('Test room'),
+    button: (page: Page) => main(page).getByRole('button', { name: 'Add', exact: true }),
+  },
+  {
+    id: 'F-09.16',
+    what: "this phone's name",
+    said: "This phone's name was not saved.",
+    type: (page: Page) => nameBox(page).fill('Test phone'),
+    button: (page: Page) => main(page).locator('section[aria-labelledby="name-h"]').getByRole('button', { name: 'Save' }),
+  },
+];
+
+for (const f of LOST) {
+  test(`${f.id} ${f.what}: Settings left while the write is under way and the write fails: the screen reached says so`, async ({ page, baseURL }) => {
+    await toSettings(page, baseURL);
+    await f.type(page);
+    await page.evaluate(() => {
+      for (const method of ['add', 'put'] as const) {
+        IDBObjectStore.prototype[method] = () => {
+          throw new DOMException('test', 'UnknownError');
+        };
+      }
+    });
+    await f.button(page).evaluate((b: HTMLButtonElement) => {
+      b.click();
+      location.hash = '#/';
+    });
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(question(page)).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: f.said })).toBeVisible();
+  });
+}

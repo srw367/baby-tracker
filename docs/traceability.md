@@ -3492,7 +3492,7 @@ unchanged names.
 | F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.53 F-16.37 running breast feed: when the places read %s, Stop is still there and stops the timer | passing (guard) |
 | F-18 | 1 | `tests/integration/late-content.spec.ts` | F-18.39 Solids: when the recent foods read %s, the form can still be filled and saved | passing (guard) |
 | F-18, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-18.40 F-16.38 editing solids: when the places read %s, Save is still there and saves | passing (guard) |
-| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-16.39 F-04.54 running sleep: places that arrive after the time limit move nothing; a place added then shows | failing since #196: it expects a second chip for the typed place; PM to decide |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-16.39 F-04.54 running sleep: places that arrive after the time limit move nothing; a place added then shows | passing (#189; one chip for the typed place since #196) |
 | F-18, F-07 | 1 | `tests/integration/late-content.spec.ts` | F-18.41 F-07.58 editing solids: recent foods that arrive after the time limit are left out and move nothing | passing (#189) |
 | F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.59 F-18.42 editing solids: a double tap where Delete is still hidden does nothing when Delete shows between the taps | passing (#189) |
 | F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.60 F-18.43 editing solids: a double tap where Save is still hidden does nothing when Save shows between the taps | passing (#189) |
@@ -3514,6 +3514,9 @@ unchanged names.
 | F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.50 F-09.13 control: nothing typed, or text equal to what is stored: leaving asks nothing | passing (#177) |
 | F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.51 F-09.14 each field saved first, then leaving asks nothing; the stored name typed again asks nothing | passing (#177) |
 | F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.52 F-09.15 Save or Add tapped and Settings left before the write is done: no question, and it is stored | passing (#177) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.53 a place rename: Settings left while the write is under way and the write fails: the screen reached says so | passing (#177) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.54 Add place: Settings left while the write is under way and the write fails: the screen reached says so | passing (#177) |
+| F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-09.16 this phone's name: Settings left while the write is under way and the write fails: the screen reached says so | passing (#177) |
 
 ## #196 One chip for a place typed on a running screen
 
