@@ -36,7 +36,8 @@ Option 4, in `src/ui/components/wait-to-read.ts`.
   (`visibility: hidden`, as below a late list, #189) was not there.
 - A control that stops a timer, when it comes up or moves, also takes no press for
   **800 ms**, the time to read which timer it is, and until 400 ms after the last
-  press.
+  press. Since 2026-12-28 this also holds for the last confirmation of an import that
+  deletes entries (#202), because it can't be undone.
 
 How to mark a new button:
 
