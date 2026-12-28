@@ -217,6 +217,11 @@ asserts `not-trimmed`).
   `aria-pressed="true"`. Each chip's name is a `<bdi>` element (§9). The view
   model takes raw records and filters them with `usablePlaces` itself, so a
   bad record cannot throw in `placeKey` or in rendering.
+- Late list (#189, `components/late-list.ts`): until the saved places are read,
+  the chips and everything below the field stay laid out but hidden, so nothing
+  moves under a finger; a failed read or 1 s shows them. A first list that
+  comes after that is not painted (it still serves name matching) until the
+  screen is opened again or the places change.
 - Initial selection = `settings.getDefaultLocation()` read when the screen
   mounts [F-16, F-19].
 - One tap on a chip selects it; nothing else is needed [F-16 "one tap"].
