@@ -1,0 +1,266 @@
+import { test, expect, devices, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  ID_DIAPER, ID_FEED, ID_SLEEP, HOUR, MIN, T, addCommentBtn, addPlaces, btn, commentBox, entryOf, fixClock, goTo, group, main,
+  ofKind, open, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, stopBtn, toast,
+} from './support';
+
+// #189: content that loads a moment late must not move a control under a finger. F-16 location chips, F-18 recent foods,
+// F-04 running timers, F-07 editing. WebKit, iPhone profile. Made-up data only.
+//
+// The late read is made late from outside the app: the IndexedDB request for it is held, then released by the test.
+//  - 'places' is the list behind the location chips (getAll on the places store).
+//  - 'foods' is the list behind the recent-food chips (getAll on the [kind+start] index).
+// Each held test also checks that the read was really held, so it cannot pass because the app now reads another way.
+//
+// The page clock is stopped while a read is held, so an app that waits for the list, with a time limit, cannot reach its limit.
+// The assertion does not say how to fix it: a control the parent can see and tap while the read is out must not move when
+// the list lands. A control that is only shown once the list is in passes too.
+test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
+
+type Late = 'places' | 'foods';
+type How = 'hold' | 'never' | 'UnknownError' | 'AbortError' | 'abort';
+type Gate = { held: number; release?: boolean };
+
+/** From now on in this document, the named read is held, never answers, or fails. */
+async function lateRead(page: Page, which: Late, how: How) {
+  await page.evaluate(
+    ([which, how]) => {
+      const gate: Gate = { held: 0 };
+      (window as unknown as { gate: Gate }).gate = gate;
+      const proto = (which === 'places' ? IDBObjectStore.prototype : IDBIndex.prototype) as unknown as Record<string, (...a: unknown[]) => IDBRequest>;
+      const name = which === 'places' ? 'places' : '[kind+start]';
+      const getAll = proto.getAll!;
+      proto.getAll = function (this: IDBObjectStore | IDBIndex, ...args: unknown[]) {
+        if (this.name !== name) return getAll.apply(this, args);
+        gate.held++;
+        if (how === 'UnknownError' || how === 'AbortError') throw new DOMException('test', how);
+        const request = getAll.apply(this, args);
+        const store = 'objectStore' in this ? this.objectStore : this;
+        if (how === 'abort') {
+          store.transaction.abort();
+          return request;
+        }
+        // The app's handler is kept here and called only when the test says so.
+        let handler: ((e: Event) => void) | null = null;
+        Object.defineProperty(request, 'onsuccess', { configurable: true, get: () => handler, set: (f) => (handler = f) });
+        if (how === 'hold') {
+          request.addEventListener('success', (ev) => {
+            const spin = () => {
+              store.count().onsuccess = () => {
+                if (gate.release) handler?.call(request, ev);
+                else spin();
+              };
+            };
+            spin();
+          });
+        }
+        return request;
+      };
+    },
+    [which, how] as const,
+  );
+}
+const held = (page: Page) => page.evaluate(() => (window as unknown as { gate: Gate }).gate.held);
+const release = async (page: Page) => {
+  await page.evaluate(() => void ((window as unknown as { gate: Gate }).gate.release = true));
+  await page.clock.resume();
+};
+
+/**
+ * Opens `hash` with `which` held and the clock stopped. Returns once the read is out and `part`, the part of the screen
+ * under test, is in the page. It may still be hidden.
+ */
+async function openWithHeld(page: Page, which: Late, hash: string, part: Locator) {
+  await lateRead(page, which, 'hold');
+  await page.clock.pauseAt(T + HOUR);
+  await goTo(page, hash);
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1); // liveQuery delivers on a timer
+      return (await held(page)) > 0 && (await part.count()) === 1;
+    })
+    .toBe(true);
+}
+
+const centred = (el: Locator) => el.evaluate((n) => n.scrollIntoView({ block: 'center' }));
+async function boxOf(el: Locator) {
+  const b = await el.boundingBox();
+  expect(b, 'control has a box').not.toBeNull();
+  return b!;
+}
+
+/**
+ * The parent looks at `control` and aims; then the late list lands (`landed` waits for it to be on screen). Returns the
+ * spot aimed at. When the control is not offered before the list is in, the parent aims once it is.
+ * Fails (softly, so that the tap's effect is checked too) if a control that could be tapped has moved.
+ */
+async function aimThenLand(page: Page, control: Locator, landed: () => Promise<unknown>) {
+  const offered = (await control.isVisible()) && (await control.isEnabled());
+  if (offered) await centred(control);
+  const early = offered ? await boxOf(control) : undefined;
+  await release(page);
+  await landed();
+  await expect(control).toBeVisible();
+  await expect(control).toBeEnabled();
+  if (!early) await centred(control);
+  const late = await boxOf(control);
+  const aim = early ?? late;
+  expect.soft(Math.abs(late.y - aim.y), 'px the control moved down or up when the list landed').toBeLessThanOrEqual(1);
+  expect.soft(Math.abs(late.x - aim.x), 'px the control moved sideways when the list landed').toBeLessThanOrEqual(1);
+  return { x: aim.x + aim.width / 2, y: aim.y + aim.height / 2 };
+}
+const tapAt = (page: Page, p: { x: number; y: number }) => page.touchscreen.tap(p.x, p.y);
+
+const builtGroup = (page: Page, name: string | RegExp) => main(page).getByRole('group', { name, includeHidden: true });
+
+// ---------------------------------------------------------------- location chips (F-16)
+const PLACES = ['Daycare', 'Grandma’s house', 'Library playroom', 'Aunt May’s flat', 'Park pavilion', 'Neighbour’s yard'];
+const HOME = { placeId: 'home', name: 'Home' };
+const newPlaceChip = (page: Page) => group(page, 'Location').getByRole('button', { name: '+ New', exact: true });
+const placeChip = (page: Page, name: string) => group(page, 'Location').getByRole('button', { name, exact: true });
+const placesLanded = (page: Page) => () => expect(placeChip(page, PLACES.at(-1)!)).toBeAttached();
+
+async function places(page: Page, context: BrowserContext, baseURL: string | undefined) {
+  await fixClock(context);
+  await addPlaces(page, baseURL, '#/', ...PLACES);
+}
+
+const RUNNING = [
+  { kind: 'sleep', comment: 'F-04.48 F-16.31', plus: 'F-04.50 F-16.33', unread: 'F-04.52 F-16.36', id: ID_SLEEP, seed: (page: Page) => seedSleep(page, { start: T - HOUR, location: HOME }) },
+  { kind: 'breast feed', comment: 'F-04.49 F-16.32', plus: 'F-04.51 F-16.34', unread: 'F-04.53 F-16.37', id: ID_FEED, seed: (page: Page) => seedBreast(page, { start: T - 10 * MIN, location: HOME }) },
+] as const;
+const hashOf = (r: (typeof RUNNING)[number]) => `#/log/${r.id === ID_SLEEP ? 'sleep' : 'feed'}/${r.id}`;
+
+for (const r of RUNNING) {
+  test(`${r.comment} running ${r.kind}: a tap for "Add a comment" while the places load does not save another place`, async ({ page, context, baseURL }) => {
+    await places(page, context, baseURL);
+    await r.seed(page);
+    await openWithHeld(page, 'places', hashOf(r), builtGroup(page, 'Location'));
+    await tapAt(page, await aimThenLand(page, addCommentBtn(page), placesLanded(page)));
+    await expect.soft(commentBox(page)).toBeVisible();
+    // A place chip saves at once; the chip shows what was chosen.
+    await expect.soft(main(page).locator('.chips button[aria-pressed="true"]', { hasText: 'Home' })).toBeVisible();
+    expect((await entryOf(page, r.id)).location).toEqual(HOME);
+  });
+}
+
+for (const r of RUNNING) {
+  test(`${r.plus} running ${r.kind}: a tap for "+ New" while the places load opens New place and saves no other place`, async ({ page, context, baseURL }) => {
+    await places(page, context, baseURL);
+    await r.seed(page);
+    await openWithHeld(page, 'places', hashOf(r), builtGroup(page, 'Location'));
+    await tapAt(page, await aimThenLand(page, newPlaceChip(page), placesLanded(page)));
+    await expect.soft(main(page).getByRole('textbox', { name: 'New place' })).toBeVisible();
+    expect((await entryOf(page, r.id)).location).toEqual(HOME);
+  });
+}
+
+test('F-16.35 F-07.56 editing a diaper: a tap for "Add a comment" while the places load does not change the place that Save stores', async ({ page, context, baseURL }) => {
+  await places(page, context, baseURL);
+  await seedDiaper(page, { start: T - HOUR });
+  await openWithHeld(page, 'places', `#/log/diaper/${ID_DIAPER}`, builtGroup(page, 'Location'));
+  await tapAt(page, await aimThenLand(page, addCommentBtn(page), placesLanded(page)));
+  await expect.soft(commentBox(page)).toBeVisible();
+  await saveBtn(page).click();
+  await expect(toast(page)).toBeVisible();
+  expect((await entryOf(page, ID_DIAPER)).location).toEqual(HOME);
+});
+
+// ---------------------------------------------------------------- solids: recent-food chips (F-18)
+const FOODS = ['Sweet potato mash', 'Banana slices', 'Oatmeal cereal', 'Ripe avocado', 'Peach puree', 'Green peas'];
+const ID_SOLIDS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const foodBox = (page: Page) => main(page).getByRole('textbox', { name: /food/i });
+const liking = (page: Page, n: number) => group(page, /like/i).getByRole('button', { name: String(n), exact: true });
+const amount = (page: Page, n: number) => group(page, /eat/i).getByRole('button', { name: String(n), exact: true });
+const foodsLanded = (page: Page) => () => expect(group(page, /recent foods/i).getByRole('button', { name: FOODS[0], exact: true })).toBeVisible();
+const seedFoods = async (page: Page) => {
+  for (const [i, food] of FOODS.entries()) await seedSolids(page, { id: `cccccccc-cccc-4ccc-8ccc-ccccccccccc${i}`, start: T - (i + 2) * HOUR, food });
+};
+
+test('F-18.37 Solids: a tap for the liking while the recent foods load rates it and keeps the typed food', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedFoods(page);
+  await openWithHeld(page, 'foods', '#/log/solids', builtGroup(page, /like/i));
+  if (await foodBox(page).isVisible()) await foodBox(page).fill('Rice');
+  const aim = await aimThenLand(page, liking(page, 4), foodsLanded(page));
+  if ((await foodBox(page).inputValue()) === '') await foodBox(page).fill('Rice');
+  await tapAt(page, aim);
+  await expect.soft(foodBox(page)).toHaveValue('Rice');
+  await expect.soft(liking(page, 4)).toHaveAttribute('aria-pressed', 'true');
+  await amount(page, 3).click();
+  await saveBtn(page).click();
+  // Refused ("Choose how much baby liked it.") if the tap did not reach the liking.
+  await expect(toast(page)).toContainText('Solids logged');
+  const saved = (await ofKind(page, 'solids')).filter((e) => e.start >= T);
+  expect(saved.map((e) => [e.details.food, e.details.liking])).toEqual([['Rice', 4]]);
+});
+
+test('F-18.38 F-07.57 editing solids: a tap for the liking while the recent foods load keeps the food that Save stores', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedFoods(page);
+  await seedSolids(page, { id: ID_SOLIDS, start: T - HOUR, food: 'Pear' });
+  await openWithHeld(page, 'foods', `#/log/solids/${ID_SOLIDS}`, builtGroup(page, /like/i));
+  await tapAt(page, await aimThenLand(page, liking(page, 4), foodsLanded(page)));
+  await expect.soft(foodBox(page)).toHaveValue('Pear');
+  await saveBtn(page).click();
+  // Refused ("Choose how much baby liked it.") if the tap did not reach the liking.
+  await expect(toast(page)).toContainText('Solids updated');
+  expect((await entryOf(page, ID_SOLIDS)).details).toMatchObject({ food: 'Pear', liking: 4 });
+});
+
+// ---------------------------------------------------------------- the late read fails or never lands: the screen stays usable
+// liveQuery reports no AbortError to its error callback, so each way of failing is tried (#186).
+const BROKEN = [
+  ['fails', 'UnknownError'],
+  ['throws AbortError', 'AbortError'],
+  ['has its transaction aborted', 'abort'],
+  ['never ends', 'never'],
+] as const;
+const broken = async (page: Page, which: Late, how: How, hash: string) => {
+  await lateRead(page, which, how);
+  await goTo(page, hash);
+  await expect.poll(() => held(page), { message: 'the read was reached' }).toBeGreaterThan(0);
+};
+
+for (const r of RUNNING) {
+  for (const [says, how] of BROKEN) {
+    test(`${r.unread} running ${r.kind}: when the places read ${says}, Stop is still there and stops the timer`, async ({ page, context, baseURL }) => {
+      await places(page, context, baseURL);
+      await r.seed(page);
+      await broken(page, 'places', how, hashOf(r));
+      await stopBtn(page).click(); // waits until it is visible and enabled
+      await expect.poll(async () => (await entryOf(page, r.id)).running).toBe(0);
+      expect((await entryOf(page, r.id)).location).toEqual(HOME);
+    });
+  }
+}
+
+for (const [says, how] of BROKEN) {
+  test(`F-18.39 Solids: when the recent foods read ${says}, the form can still be filled and saved`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await seedFoods(page);
+    await broken(page, 'foods', how, '#/log/solids');
+    await foodBox(page).fill('Rice');
+    await liking(page, 4).click();
+    await amount(page, 3).click();
+    await saveBtn(page).click();
+    await expect(toast(page)).toContainText('Solids logged');
+    expect((await ofKind(page, 'solids')).filter((e) => e.details.food === 'Rice')).toHaveLength(1);
+  });
+
+  test(`F-18.40 F-16.38 editing solids: when the places read ${says}, Save is still there and saves`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await addPlaces(page, baseURL, '#/', 'Daycare');
+    await seedSolids(page, { id: ID_SOLIDS, start: T - HOUR, food: 'Pear' });
+    await broken(page, 'places', how, `#/log/solids/${ID_SOLIDS}`);
+    await btn(page, 'S').click();
+    await liking(page, 2).click();
+    await saveBtn(page).click();
+    await expect(toast(page)).toContainText('Solids updated');
+    expect((await entryOf(page, ID_SOLIDS)).details).toMatchObject({ liking: 2, reaction: 's' });
+    expect((await entryOf(page, ID_SOLIDS)).location).toEqual(HOME);
+  });
+}
