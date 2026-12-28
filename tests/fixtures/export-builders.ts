@@ -156,6 +156,19 @@ export function fSetting(key: string, value: unknown, over: Rec = {}): Rec {
 }
 export const fHomeZone = (zone: string = NY, over: Rec = {}): Rec => fSetting('homeZone', zone, over);
 
+/**
+ * D-12 pair records (same-event.md 6.1). pairKey(i) walks the four kinds: i % 4 = two, one, back, gone. The two ids are
+ * eid(500000 + 2i) and the next one, so the first sorts before the second. They belong to no entry.
+ */
+export function pairKey(i: number): string {
+  const a = eid(500_000 + 2 * i);
+  const b = eid(500_001 + 2 * i);
+  return [`pair:two:${a}:${b}`, `pair:one:${a}:${b}`, `pair:back:${a}:${b}`, `pair:gone:${a}`][i % 4]!;
+}
+/** `n` pair records, numbered from `from`. */
+export const fPairs = (n: number, from = 0, value: true | null = true): Rec[] =>
+  Array.from({ length: n }, (_, i) => fSetting(pairKey(from + i), value));
+
 export interface FileOver {
   [k: string]: unknown;
 }
@@ -193,11 +206,12 @@ export const DEFAULT_LIMITS = {
   IMPORT_MAX_BYTES: 25 * 1024 * 1024,
   IMPORT_MAX_ENTRIES: 60_000,
   IMPORT_MAX_PLACES: 1_000,
-  IMPORT_MAX_SETTINGS: 1_000,
+  IMPORT_MAX_SETTINGS: 6_000,
   IMPORT_MAX_UNREADABLE: 10_000,
   TOTAL_ENTRIES_MAX: 60_000,
   TOTAL_PLACES_MAX: 1_000,
   TOTAL_SETTINGS_MAX: 1_000,
+  PAIR_SETTINGS_MAX: 5_000,
   STORAGE_BUDGET_BYTES: 100 * 1000 * 1000,
   IMPORT_FUTURE_MAX_MS: 24 * HOUR,
   PROBLEMS_SHOWN_MAX: 50,

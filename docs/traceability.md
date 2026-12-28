@@ -1717,8 +1717,8 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/json-safe.test.ts` | D-09.12 the result of a mixed record is stable through JSON.stringify and JSON.parse | passing |
 | P-09 | 1 | `tests/unit/io/json-safe.test.ts` | P-09.S19 a record with an own "__proto__" key does not pollute and the copy keeps the Object prototype | passing |
 | N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 IMPORT_MAX_BYTES is 25 MiB | passing |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 record caps in a file: 60,000 entries, 1,000 places, 1,000 settings, 10,000 unreadable | passing |
-| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 totals on the phone after the merge: 60,000 entries, 1,000 places, 1,000 settings | passing |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 record caps in a file: 60,000 entries, 1,000 places, 6,000 settings, 10,000 unreadable | pending (#184) |
+| N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 totals on the phone after the merge: 60,000 entries, 1,000 places, 1,000 settings other than pair records, 5,000 pair records | pending (#184) |
 | N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the storage budget is N-10's 100 MB (decimal: 100 * 1000 * 1000) | passing |
 | N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 the plan-time future allowance is exactly one day | passing |
 | N-10 | 1 | `tests/unit/io/limits.test.ts` | N-10.2 at most 50 problems are listed | passing |
@@ -3950,3 +3950,59 @@ F-16.67 to .72, and S-13.24 (time outside) is S-13.29.
 | D-09, F-04, F-14 | 3 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-04 a file that deletes a running outing is refused and nothing is written | passing |
 | D-09, N-07 | 3 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 N-07 a version 3 backup, as a 0.2.0 phone wrote it: its deletions keep this phone's values, and the new kinds stay as they are | passing |
 | F-14, F-16 | 3 | `tests/integration/new-place-chip.spec.ts` | F-14.36 F-16.73 running outing: a place typed with "+ New" is one pressed chip once stored, and nothing moves | passing |
+
+## #184 D-12: what storage version 4 reserves (same-event.md 6.1 to 6.4)
+
+Written before the code. `%i` and `%s` stand for the cases of a `test.each`. "pending (guard)" passes already, because it protects behaviour that must not change.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-10 | 3 | `tests/unit/io/limits.test.ts` | N-10.2 a phone at both setting limits still fits the file cap: 1,000 + 5,000 = IMPORT_MAX_SETTINGS | pending |
+| N-07, D-09 | 3 | `tests/unit/domain/pair-keys.test.ts` | N-07.120 %s: true is valid | pending |
+| N-07, D-09 | 3 | `tests/unit/domain/pair-keys.test.ts` | N-07.120 %s: null (after an Undo) is valid | pending |
+| N-07, D-09 | 3 | `tests/unit/domain/pair-keys.test.ts` | N-07.121 %s is unknown-key | pending (guard) |
+| N-07, D-09 | 3 | `tests/unit/domain/pair-keys.test.ts` | N-07.121 a bad key with a bad value is reported for the key only | pending (guard) |
+| N-07, D-09 | 3 | `tests/unit/domain/pair-keys.test.ts` | N-07.121 %s on a good key is bad-value, for all four kinds | pending |
+| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 JSON export and import on an empty phone keep all four kinds, null ones too | pending |
+| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 the spreadsheet has no trace of them: the same text, and nothing counted as unreadable | pending |
+| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 the version 3 to 4 upgrade writes no pair record | pending (guard) |
+| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 an upgraded phone takes a file with pair records and backs them up | pending |
+| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 a version 3 backup (0.2.0) imports as before onto a phone with pair records: they are untouched and no answers line shows | pending (guard) |
+| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 nothing in version 4 writes a pair record: logging, deleting, undoing, settings and an import leave none | pending (guard) |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.10 949 others and 5,000 pair records: the medicine is added | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.10 950 others and 5,000 pair records: storage-limit, nothing added | pending (guard) |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.10 the boundary without pair records: with 949 it is added, and then with 950 the next is refused | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.10 949 others, one medicine, then a parent name and units: the phone's own backup still imports | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.11 on an empty phone: all 6,000 settings arrive as they were | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.11 on itself: everything is unchanged and nothing is written | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 4,999 on the phone, 3 new in the file with an entry: 1 new, 2 pair-limit, the entry is stored, nothing is "kept" | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 file order decides which ones fit | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 the boundary: %i on the phone and one more in the file is %s, leaving %i | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 null records on the phone count: 5,000 of them leave no room | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 a null record from the file takes the last place like any other | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 records the phone already has use up no room | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 a file of %i pair records alone passes the limit and still brings in its entries (%i skipped) | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 the phone changed between preview and import: refused as changed, nothing written; a new preview applies | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 one of the file's own records arriving between preview and import: refused as changed | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.12 an unrelated pair record far below the limit does not make the preview stale | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.13 1,000 other settings in a file are accepted on an empty phone | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.13 1,001 other settings in a file: storage-limit, nothing written | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.13 a file of 6,000 settings (5,000 pair records and 1,000 others) is read and planned | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.13 %s: too-many-records, nothing written | pending (guard) |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.13 pair records on the phone take no room from other settings: at 5,000 of them one more setting comes in | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.13 other settings take no room from pair records: at 1,000 others a pair record comes in | pending |
+| N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.13 a phone at 1,000 others refuses one more, pair records included in the same file or not | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.90 %s: the same value with another updatedAt is unchanged and the stored row is untouched | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.90 %s: null here and true in the file, or the reverse: skipped, this phone's value stays | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.90 at 5,000 pair records a record the phone has is still unchanged, not pair-limit | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.90 the same key twice in one file (%s) is refused as a duplicate | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.90 one and back with the ids swapped are other keys, not duplicates | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.91 %s | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.91 also at 5,000 pair records | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 the text for %i | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 counted: new and repaired records with true. Not counted: null, unchanged and kept ones | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 records skipped at the limit are not counted | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 the line comes last in the settings that will change | pending |
+| D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 no line at 0: only null, unchanged and kept records | pending |
+| D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 the preview shows the line last, offline; the import succeeds and no other screen shows the records | pending |
+| D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 a file that only adds one answer: the singular line, and the import succeeds | pending |
