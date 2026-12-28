@@ -27,7 +27,7 @@ export const PENDING_PLACE_TEXT = 'Tap Use to add this place, or clear the name.
 
 export function createLocationField(
   ctx: Pick<AppContext, 'live' | 'settings'>,
-  o: { defaultLocation: LocationRef; initial: LocationFieldState; onChange(s: LocationFieldState): void },
+  o: { defaultLocation: LocationRef; initial: LocationFieldState; onChange(s: LocationFieldState): void; around?: HTMLElement },
 ): LocationField {
   let state = o.initial;
   let places: unknown[] = []; // the list the chips are painted from
@@ -175,6 +175,7 @@ export function createLocationField(
       paint();
     },
     (v) => (known = v),
+    o.around,
   );
   paint();
 

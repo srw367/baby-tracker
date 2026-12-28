@@ -117,7 +117,7 @@ p.error-anchor { margin-bottom: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 /* #189: while a list is read (late-list.ts), its chips and all below them keep their place but are not there to use. */
 .list-pending > .chips, .list-pending > .check-row, .list-pending > .field-error,
-.list-pending ~ *, .optional-group:has(> .list-pending) ~ * { visibility: hidden; }
+.list-pending ~ *, .list-pending-around ~ * { visibility: hidden; }
 .chip {
   min-height: var(--tap-min);
   padding: 0 16px;

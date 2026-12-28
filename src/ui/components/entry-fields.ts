@@ -55,7 +55,10 @@ export function createEntryFields(
             changed();
           },
         });
+  // Made first: what follows the whole group (Delete on medicine and temperature) is hidden with the location list (#189).
+  const optionalEl = h('div', { class: 'optional-group' });
   const location = createLocationField(ctx, {
+    around: optionalEl,
     defaultLocation: o.defaultLocation,
     initial: initial.location,
     onChange: (l) => {
@@ -71,9 +74,11 @@ export function createEntryFields(
     },
   });
 
+  optionalEl.append(h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el);
+
   return {
     timeEl: time?.el,
-    optionalEl: h('div', { class: 'optional-group' }, h('p', { class: 'optional-heading' }, 'Optional'), ...(o.optionalBefore ?? []), location.el, comment.el),
+    optionalEl,
     initial,
     state: () => state,
     blockOnInvalid: () => (time?.focusInvalid(true) ?? false) || location.blockOnPending(),
