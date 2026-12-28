@@ -153,3 +153,27 @@ describe('F-13.8 convertVolume', () => {
     expect(a).toEqual({ value: 4, unit: 'oz' });
   });
 });
+
+// #50 item 1: numbers below 1e-6 or from 1e21 print in exponent form, which must never turn into NaN.
+describe('F-13.23 numbers that print in exponent form', () => {
+  test.each([
+    ['fToC(32.0000001)', fToC, 32.0000001, 0], // 0.0000001 / 1.8 = 5.6e-8
+    ['fToC(31.9999999)', fToC, 31.9999999, 0],
+    ['ozToMl(1e-8)', ozToMl, 1e-8, 0], // 3.0e-7
+    ['ozToMl(-1e-8)', ozToMl, -1e-8, 0],
+    ['mlToOz(1e-8)', mlToOz, 1e-8, 0],
+    ['lbToKg(1e-8)', lbToKg, 1e-8, 0],
+    ['kgToLb(-1e-8)', kgToLb, -1e-8, 0],
+  ] as const)('F-13.23 %s is 0, not NaN and not -0', (_name, f, input, expected) => {
+    expect(Object.is(f(input), expected)).toBe(true);
+  });
+  test('F-13.23 lbToKg(1e22) and lbToKg(-1e22) keep their size', () => {
+    expect(lbToKg(1e22) / 4.5359237e21).toBeCloseTo(1, 12); // 1e22 * 0.45359237
+    expect(lbToKg(-1e22) / -4.5359237e21).toBeCloseTo(1, 12);
+  });
+  test('F-13.23 the other conversions are finite for 1e22 too', () => {
+    for (const f of [ozToMl, mlToOz, lbToKg, kgToLb, fToC, cToF]) {
+      for (const n of [1e22, -1e22]) expect(Number.isFinite(f(n)), `${f.name}(${n})`).toBe(true);
+    }
+  });
+});
