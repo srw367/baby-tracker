@@ -14,7 +14,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { eid, stored, type Rec } from '../fixtures/export-builders';
 import { fOuting, fRunningOuting } from '../fixtures/growth-outing';
 import { expectBy } from './by-button';
-import { hold } from './second-tab-support';
+import { abortNextWrites, hold } from './second-tab-support';
 import {
   CHIP_15, CHIP_30, HOUR, ID_FEED, ID_SLEEP, MIN, T, UUID, addPlaces, btn, commentBox, entryOf, expectBefore, fixClock,
   getAll, goTo, group, main, ofKind, open, openComment, patchRaw, putRaw, seedBreast, seedSleep, setNow, setTime,
@@ -289,6 +289,62 @@ test.describe('F-14.3 while the outing runs', () => {
     await undoBtn(page).click();
     await expect.poll(async () => (await entryOf(page, ID)).deleted).toBe(0);
     expect((await entryOf(page, ID)).running).toBe(1);
+  });
+});
+
+test.describe('F-07 the delete message names the type as stored now', () => {
+  for (const [from, to, said] of [['Outing', 'Walk / hike', 'Walk deleted'], ['Walk / hike', 'Outing', 'Outing deleted']] as const) {
+    test(`F-07 F-14 start ${from}, change to ${to}, Delete: "${said}"`, async ({ page, context, baseURL }) => {
+      await start(page, context, baseURL);
+      await startOuting(page, from);
+      await typeBtn(page, to).click();
+      await expect.poll(async () => (await only(page)).details.type).toBe(to === 'Outing' ? 'outing' : 'walk');
+      await pastBurst(page);
+      await btn(page, 'Delete').click();
+      await expect(main(page).getByText('Delete this running timer?')).toBeVisible();
+      await pastBurst(page);
+      await btn(page, 'Delete').click();
+      await expect(toast(page)).toContainText(said);
+    });
+  }
+
+  test('F-07 F-14 on the edit screen a type tapped but not saved is not the one the delete message names', async ({ page, context, baseURL }) => {
+    await screenOf(page, context, baseURL, done('walk'));
+    await typeBtn(page, 'Outing').click();
+    await pastBurst(page);
+    await btn(page, 'Delete').click();
+    await expect(toast(page)).toContainText('Walk deleted');
+  });
+});
+
+test.describe('F-14.3 what is typed when Stop is tapped', () => {
+  // A tap on Stop leaves the box first (hold-press.ts), so a blur write goes ahead of the stop. When that one fails, only
+  // Stop's own flush saves what was typed.
+  test('F-14.3 F-08 type a comment, tap Stop at once: the comment is stored', async ({ page, context, baseURL }) => {
+    await screenOf(page, context, baseURL, running());
+    await (await openComment(page)).fill('typed last');
+    await stopAndSave(page).click();
+    await expect.poll(async () => (await entryOf(page, ID)).running).toBe(0);
+    expect((await entryOf(page, ID)).comment).toBe('typed last');
+  });
+
+  test('F-14.3 F-08 the comment write of that tap fails: Stop writes it again, stores it and stops', async ({ page, context, baseURL }) => {
+    await screenOf(page, context, baseURL, running());
+    await (await openComment(page)).fill('typed last');
+    await abortNextWrites(page, 'entries');
+    await stopAndSave(page).click();
+    await expect.poll(async () => (await entryOf(page, ID)).running).toBe(0);
+    expect((await entryOf(page, ID)).comment).toBe('typed last');
+  });
+
+  test('F-14.3 F-16 type a new place, Use, Stop at once: the place is stored', async ({ page, context, baseURL }) => {
+    await screenOf(page, context, baseURL, running());
+    await btn(page, '+ New').click();
+    await main(page).getByRole('textbox', { name: 'New place' }).fill('Test library');
+    await btn(page, 'Use').click();
+    await stopAndSave(page).click();
+    await expect.poll(async () => (await entryOf(page, ID)).running).toBe(0);
+    expect((await entryOf(page, ID)).location.name).toBe('Test library');
   });
 });
 

@@ -114,7 +114,7 @@ function runOuting(root: HTMLElement, ctx: AppContext, first: OutingEntry, toEdi
       ...stop.els,
       createRunningDelete(ctx, {
         id,
-        deleted: `${outingWord(entry.details.type)} deleted`,
+        deleted: (gone) => `${outingWord((gone as OutingEntry).details.type)} deleted`, // the type as stored now
         writes,
         flush: () => flushAll('retry'),
         frame,
