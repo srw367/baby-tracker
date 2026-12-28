@@ -1,8 +1,10 @@
 import { test, expect, devices, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   ID_DIAPER, ID_FEED, ID_SLEEP, HOUR, MIN, T, addCommentBtn, addPlaces, btn, commentBox, entryOf, fixClock, goTo, group, main,
-  ofKind, open, patchRaw, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, stopBtn, toast,
+  ofKind, open, patchRaw, putRaw, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, stopBtn, toast,
 } from './support';
+import { eid, stored } from '../fixtures/export-builders';
+import { medicine, product, temperature } from '../fixtures/phase-1b';
 
 // #189: content that loads a moment late must not move a control under a finger. F-16 location chips, F-18 recent foods,
 // F-04 running timers, F-07 editing. WebKit, iPhone profile. Made-up data only.
@@ -427,3 +429,59 @@ test('F-16.40 F-04.55 running sleep: after late places, a tap on another place s
   await expect.poll(stored).toBe('Daycare');
   await expect(main(page).getByRole('checkbox', { name: 'Use for all new entries until I clear it' })).toBeVisible();
 });
+
+// ---------------------------------------------------------------- a failed read shows the controls at once, not at the limit (#189)
+/** Fails the read with the clock stopped, then expects `control` short of the 1 s limit: a poll's steps add at most 251 ms. */
+async function shownAtOnce(page: Page, which: Late, how: How, hash: string, control: Locator) {
+  await lateRead(page, which, how);
+  await page.clock.pauseAt(T + HOUR);
+  await goTo(page, hash);
+  await expect
+    .poll(
+      async () => {
+        // The app rethrows a reported error from a timer, which the stopped clock hands to runFor.
+        await page.clock.runFor(1).catch((e: Error) => {
+          if (how !== 'UnknownError' || !e.message.includes(how)) throw e;
+        });
+        return (await held(page)) > 0 && (await control.isVisible());
+      },
+      { intervals: [20] },
+    )
+    .toBe(true);
+}
+
+for (const [says, how] of BROKEN.filter(([, how]) => how !== 'never')) {
+  test(`F-04.56 F-16.41 running sleep: when the places read ${says}, "+ New" is shown at once`, async ({ page, context, baseURL }) => {
+    await places(page, context, baseURL);
+    await seedSleep(page, { start: T - HOUR, location: HOME });
+    await shownAtOnce(page, 'places', how, `#/log/sleep/${ID_SLEEP}`, newPlaceChip(page));
+    await expect(addCommentBtn(page)).toBeVisible();
+  });
+
+  test(`F-18.44 Solids: when the recent foods read ${says}, the liking is shown at once`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL);
+    await seedFoods(page);
+    await shownAtOnce(page, 'foods', how, '#/log/solids', liking(page, 4));
+  });
+}
+
+// ---------------------------------------------------------------- Delete below the location field (medicine, temperature)
+const CARE = [
+  { id: 'F-07.61 F-16.42', kind: 'medicine', record: () => medicine(711) },
+  { id: 'F-07.62 F-16.43', kind: 'temperature', record: () => temperature(712) },
+] as const;
+for (const c of CARE) {
+  test(`${c.id} editing ${c.kind}: Delete is hidden while the places are out and shown once they are in`, async ({ page, context, baseURL }) => {
+    await places(page, context, baseURL);
+    await putRaw(page, 'sharedSettings', stored(product()));
+    const rec = c.record();
+    await putRaw(page, 'entries', stored(rec));
+    const del = main(page).getByRole('button', { name: 'Delete', exact: true, includeHidden: true });
+    await openWithHeld(page, 'places', `#/log/${c.kind}/${eid(c.kind === 'medicine' ? 711 : 712)}`, del);
+    await expect(del).toBeHidden();
+    await release(page);
+    await placesLanded(page)();
+    await expect(del).toBeVisible();
+  });
+}
