@@ -1,7 +1,7 @@
 # 0058. When two entries look like one event
 
 - Date: 2026-12-28
-- Status: proposed
+- Status: accepted
 - Requirements: D-12, D-03, D-10, F-21, F-22
 - Issue: #184. Design: `docs/design/same-event.md` §2
 
