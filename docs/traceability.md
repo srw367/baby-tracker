@@ -605,7 +605,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~140 kB over) | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 130 kB gzip of JS | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 127 kB gzip, under 130 kB | passing (limit 130 kB, PO approved) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 127 kB gzip, under 130 kB | passing (limit 130 kB, decision 370) |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts | passing |

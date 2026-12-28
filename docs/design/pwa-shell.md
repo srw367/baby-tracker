@@ -180,7 +180,7 @@ repo/*` brings in the repositories, so Dexie's code is in the entry chunk.
   `apache.org/licenses/`), those two would also be reported; they need the same
   treatment and the PM should record it under decision 50.
 - Size budget (new, to guard N-04): `check-bundle` also prints the gzip size
-  of the precached JS + CSS and fails above **130 kB gzip** (100 kB by decision 55, 125 kB by decision 267, then 130 kB with PO approval). Dexie 4
+  of the precached JS + CSS and fails above **130 kB gzip** (100 kB by decision 55, 125 kB by decision 267, 130 kB by decision 370). Dexie 4
   is roughly a third of that.
 
 ---
@@ -961,4 +961,4 @@ No requirement changes.
   from this account during Phase 1 (recommended; Phase 2 moves to the Pi), or
   move this repo to a separate account. No requirement change, but it is a
   condition on ADR 0001. Confirm.
-- Q4. A 130 kB gzip size budget (decisions 55, 267; then PO approval) for JS + CSS in Phase 1 (§4.3). Acceptable?
+- Q4. A 130 kB gzip size budget (decisions 55, 267, 370) for JS + CSS in Phase 1 (§4.3). Acceptable?

@@ -550,7 +550,7 @@ entries on a phone, to be measured.
 
 **Size:** about 3.8 kB gzip: rule 1.0, repository 0.8, screen and texts 1.4, entry points 0.6.
 It was 3.5; the new cases add 0.3. This is an estimate, not a measurement. The version 4 branch
-measures 125.4 kB of the 130 kB limit (approved by the PO): about 4.6 kB is left.
+measures 125.4 kB of the 130 kB limit (decision 370): about 4.6 kB is left.
 
 **Privacy** [P-01, P-09]. No network, no new dependency. A `pair:` record holds random ids only.
 Names, foods, places and comments are text nodes in `<bdi>`.
@@ -672,6 +672,6 @@ Answered on 2026-12-28: **yes to all four** (decisions 368 to 371).
 2. **Now and then the app asks about something you deleted on purpose** (list in §5.5).
    Recommended: accept it. It is one tap, and the price for never losing a dose unseen.
 3. **App size limit from 125 to 130 kB** when this is built? Recommended: yes, if the app still
-   opens within 2 seconds. **Approved by the PO**; the limit is raised on the version 4 branch.
+   opens within 2 seconds. Raised on the version 4 branch (decision 370).
 4. **The same medicine on both phones within an hour is asked about.** Recommended: yes, and
    look at it again after two weeks of use.

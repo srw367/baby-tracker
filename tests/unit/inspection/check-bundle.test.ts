@@ -172,11 +172,11 @@ describe('P-09.S5 protocol-relative splits', () => {
   });
 });
 
-// ---- N-04.13: 130 kB gzip budget on precached JS + CSS (decisions 55, 267; raised from 125 kB with PO approval) ----
+// ---- N-04.13: 130 kB gzip budget on precached JS + CSS (decisions 55, 267, 370) ----
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
-describe('N-04.13 bundle size budget (130 kB gzip, PO approved)', () => {
+describe('N-04.13 bundle size budget (130 kB gzip, decisions 55, 267 and 370)', () => {
   function runFiles(files: Record<string, string>) {
     const dir = mkdtempSync(join(tmpdir(), 'bundle-'));
     try {
