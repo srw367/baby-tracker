@@ -130,11 +130,13 @@ async function chooseSecond(page: Page, delay: number, how: How = 'hold') {
   await expect.poll(() => held(page)).toBeGreaterThan(0);
   if (delay) await page.clock.runFor(delay);
 }
+const timeChip = (page: Page, name: RegExp) =>
+  main(page).getByRole('group', { name: 'Time', exact: true }).getByRole('button', { name }).evaluate((el) => (el as HTMLElement).click());
 /** The time chip "15 min ago"; its read is out for `delay` ms. */
-async function earlier(page: Page, delay: number) {
-  await lateRead(page);
+async function earlier(page: Page, delay: number, how: How = 'hold') {
+  await lateRead(page, how);
   await page.clock.pauseAt(T + MIN);
-  await main(page).getByRole('group', { name: 'Time', exact: true }).getByRole('button', { name: /15/ }).evaluate((el) => (el as HTMLElement).click());
+  await timeChip(page, /15/);
   await expect.poll(() => held(page)).toBeGreaterThan(0);
   await page.clock.runFor(delay);
 }
@@ -310,8 +312,8 @@ test('F-21.46 medicine: a late read after a time change states the other dose, l
   await earlier(page, 1500);
   await land(page);
   await expect(dose(page)).toHaveValue('6.125');
-  await expect(lastLine(page)).toHaveText(stated(PRODUCT_LABEL, '1.375 mL'));
-  await expect(lastLine(page)).toContainText('before this time · Jan 15, 9:00 PM');
+  await expect(lastLine(page)).toContainText(`Dose filled in from Jan 15, 9:55 PM`);
+  await expect(lastLine(page)).toContainText(`${PRODUCT_LABEL} 1.375 mL · Last recorded dose before this time · Jan 15, 9:00 PM`);
   await expect(newestLine(page)).toContainText(`${PRODUCT_LABEL} · Jan 15, 9:55 PM`);
   await isAboveSave(page, lastLine(page));
   await expect(offer(page)).toHaveCount(0);
@@ -723,11 +725,11 @@ test('F-21.59 medicine: a medicine chosen with a read of over 1 s says it is loa
   await waits(save(page));
 });
 
-test('F-21.59 medicine: a time changed with a read of over 1 s says it is loading, and the copied dose says it was not typed', async ({ page, context, baseURL }) => {
+test('F-21.59 medicine: a time changed with a read of over 1 s says it is loading beside the copied dose\'s own line', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await seededForm(page, baseURL);
   await earlier(page, 1100);
-  await expect(loading(page)).toContainText('Dose filled in from an earlier entry');
+  await expect(loading(page)).toHaveText(/^Last recorded dose · Jan 15, 9:00 PM · .+ ago\. Loading the last dose…$/);
   await expect(dose(page)).toHaveValue('1.375');
   await land(page);
   await expect(loading(page)).toHaveCount(0);
@@ -869,6 +871,34 @@ test('F-21.64 medicine: at the bottom of the page, a dose deleted elsewhere move
   await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
 });
 
+// ---------------------------------------------------------------- a failure is where Save is pressed
+
+for (const size of SIZES) {
+  test(`F-21.67 medicine ${at(size)}: when Save can be pressed after a failed read, the failure is on the screen above it`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize(size);
+    await fixClock(context);
+    await seededForm(page, baseURL);
+    await chooseSecond(page, 1500, 'fail');
+    await land(page);
+    await page.clock.runFor(900);
+    await works(save(page));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await save(page).evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
+    const failed = main(page).getByText('Could not load the previous entry.');
+    await expect(failed).toBeInViewport();
+    await isAboveSave(page, failed);
+  });
+}
+
+test('F-21.67 medicine: a failed read after a time change keeps the copied dose\'s date beside the failure', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  await earlier(page, 1500, 'fail');
+  await land(page);
+  await expect(dose(page)).toHaveValue('1.375');
+  await expect(main(page).getByText(/Could not load the previous entry\./)).toHaveText(/^Last recorded dose · Jan 15, 9:00 PM · .+ ago\. Could not load the previous entry\.$/);
+});
+
 // ---------------------------------------------------------------- never less than main says
 // For each way to ask for the last dose: what main's form says at the moment its Save can be pressed (the dose's time, as
 // `says`). Whenever Save can be pressed here, the lines above it say that too, or that the dose is still loading.
@@ -881,6 +911,8 @@ interface Ask {
   /** Typed as soon as there is a form to type in. */
   types?: boolean;
   says: string[];
+  /** A copied dose by its amount: while the field holds it, the lines carry its date, loading or not. */
+  dates?: Record<string, string>;
 }
 const COMPARE: Record<string, Ask> = {
   'the first opening': { act: (page, baseURL) => openLate(page, baseURL, 0), says: ['9:00 PM'] },
@@ -908,6 +940,47 @@ const COMPARE: Record<string, Ask> = {
       await earlier(page, 0);
     },
     says: ['9:00 PM', '9:55 PM'],
+    dates: { '6.125': '9:55 PM', '1.375': '9:00 PM' },
+  },
+  'a later time than the copied dose': {
+    act: async (page, baseURL) => {
+      await seed(page, baseURL);
+      await putRaw(page, 'entries', firstDose(713, 6.125, 'mg', T - 5 * MIN));
+      await copiedForm(page, baseURL, '6.125');
+      await timeChip(page, /15/);
+      await expect(dose(page)).toHaveValue('1.375');
+      await lateRead(page);
+      await page.clock.pauseAt(T + MIN);
+      await timeChip(page, /^Now/);
+    },
+    says: ['9:55 PM'],
+    dates: { '6.125': '9:55 PM', '1.375': '9:00 PM' },
+  },
+  'an earlier time than the copied dose, which is not the newest': {
+    act: async (page, baseURL) => {
+      await seed(page, baseURL);
+      await putRaw(page, 'entries', firstDose(714, 3.5, 'ml', T - 30 * MIN));
+      await putRaw(page, 'entries', firstDose(713, 6.125, 'mg', T - 5 * MIN));
+      await copiedForm(page, baseURL, '6.125');
+      await timeChip(page, /15/);
+      await expect(dose(page)).toHaveValue('3.5');
+      await lateRead(page);
+      await page.clock.pauseAt(T + MIN);
+      await timeChip(page, /1 h/);
+    },
+    says: ['9:00 PM', '9:55 PM'],
+    dates: { '6.125': '9:55 PM', '3.5': '9:30 PM', '1.375': '9:00 PM' },
+  },
+  'a time whose last dose cannot be copied': {
+    act: async (page, baseURL) => {
+      await products(page, baseURL);
+      await putRaw(page, 'entries', stored(medicine(711, {}, { start: T - HOUR })));
+      await putRaw(page, 'entries', firstDose(713, 6.125, 'mg', T - 5 * MIN));
+      await copiedForm(page, baseURL, '6.125');
+      await earlier(page, 0);
+    },
+    says: ['Medicine history unavailable'],
+    dates: { '6.125': '9:55 PM' },
   },
   'another time, with a typed dose': {
     act: async (page, baseURL) => {
@@ -936,14 +1009,16 @@ const COMPARE: Record<string, Ask> = {
   },
 };
 
-/** Where Save can be pressed, what the lines above it hold. */
-async function compared(page: Page, says: string[], answered: boolean) {
+/** Where Save can be pressed, what the lines above it hold; and at any time, the date of a copied dose. */
+async function compared(page: Page, { says, dates }: Ask, answered: boolean) {
   const seen = await page.evaluate(() => {
     const button = Array.from(document.querySelectorAll<HTMLButtonElement>('main button')).find((el) => el.textContent === 'Save dose given');
     const pressable = !!button && getComputedStyle(button).visibility !== 'hidden' && !button.disabled && button.getAttribute('aria-disabled') !== 'true';
     const lines = Array.from(document.querySelectorAll<HTMLElement>('main .form-body > p.muted')).map((el) => el.innerText).join('\n');
-    return { pressable, lines };
+    return { pressable, lines, value: document.querySelector<HTMLInputElement>('main [aria-label="Dose"]')?.value ?? '' };
   });
+  const date = dates?.[seen.value];
+  if (date) expect(seen.lines, `the copied ${seen.value} without its date`).toContain(date);
   if (!seen.pressable || (!answered && seen.lines.includes(LOADING))) return;
   for (const fact of says) expect(seen.lines, `Save can be pressed ${answered ? 'after' : 'before'} the answer`).toContain(fact);
 }
@@ -958,21 +1033,21 @@ for (const [name, ask] of Object.entries(COMPARE)) {
       };
       if (delay > 1000) {
         await page.clock.runFor(1010);
-        await compared(page, ask.says, false);
+        await compared(page, ask, false);
         await type();
-        await compared(page, ask.says, false);
+        await compared(page, ask, false);
         await page.clock.runFor(delay - 1010);
         await land(page);
       } else {
         if (delay) await page.clock.runFor(delay);
-        await compared(page, ask.says, false);
+        await compared(page, ask, false);
         await land(page);
         await type();
       }
-      await compared(page, ask.says, true);
+      await compared(page, ask, true);
       await page.clock.runFor(900);
       await works(save(page));
-      await compared(page, ask.says, true);
+      await compared(page, ask, true);
     });
   }
 }

@@ -3583,7 +3583,7 @@ unchanged names.
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.57 medicine: a medicine chosen for a typed dose, read after %s ms: Save %s | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.58 medicine: opened with a read of %s ms, %s typed meanwhile: it says it is loading, then states the last dose and Save waits | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.59 medicine: a medicine chosen with a read of over 1 s says it is loading from 1 s, and not before | passing (#208) |
-| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.59 medicine: a time changed with a read of over 1 s says it is loading, and the copied dose says it was not typed | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.59 medicine: a time changed with a read of over 1 s says it is loading beside the copied dose's own line | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.60 medicine: with nothing recorded, loading and nothing look different, and Save waits when the answer comes | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.61 medicine: with a read that never ends it keeps saying it is loading, and a typed dose saves | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.61 medicine: beside a read that never ends, what a tick finds is stated | passing (#208) |
@@ -3591,6 +3591,8 @@ unchanged names.
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.62 medicine: a medicine chosen for a typed dose while a tick is reading gets its own answer at once | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.63 medicine: a product added for a typed dose takes the other medicine's line away | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.64 medicine: at the bottom of the page, a dose deleted elsewhere moves the medicines, and they wait and look so | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.67 medicine %s: when Save can be pressed after a failed read, the failure is on the screen above it | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.67 medicine: a failed read after a time change keeps the copied dose's date beside the failure | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.65 medicine, %s, read %s ms: whenever Save can be pressed the form says no less than main's | passing (#208) |
 
 ## #202 A deletion in an imported file keeps this phone's values

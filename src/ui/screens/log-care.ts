@@ -220,7 +220,8 @@ export const logCare: Screen = (root, ctx, route) => {
         return;
       }
       let lines = { source: unavailable, newest: '' };
-      if (late) {
+      // The dose stated may be the very one already copied: then the copy's own lines say it.
+      if (late && !(late.id === medSource?.id && late.localSeq === medSource.localSeq)) {
         // #208: stated, not filled in. Tapping the medicine fills it only while the form holds no dose or unit.
         const { medicineName, dose } = late.details;
         const said = `${medicineName} ${dose.value} ${dose.unit === 'ml' ? 'mL' : 'mg'}`;
@@ -230,15 +231,17 @@ export const logCare: Screen = (root, ctx, route) => {
         if (newest?.kind === 'medicine' && isNewerCare(newest, late)) {
           lines.newest = careNewestText(newest.details.medicineName, newest, homeZone, ctx.now(), ctx.zone());
         }
+        // A copied dose still on the form is never without its date.
+        if (medSource) lines.source = `Dose filled in from ${aged(medSource)}. ${lines.source}`;
       } else if (medSource) {
         lines = careSourceLines({ source: medSource, name: medSource.details.medicineName, newest, at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone() });
+        if (unavailable) lines.source = `${lines.source}. ${unavailable}`;
       } else if (newest?.kind === 'medicine') {
         // Nothing copied: the newest recorded dose is still stated as a fact (#116).
         lines.newest = careNewestText(newest.details.medicineName, newest, homeZone, ctx.now(), ctx.zone());
       }
-      // #208: a question without an answer says so, and never looks like nothing recorded. A copied dose may then be
-      // for another time: it is only said not to have been typed.
-      if (unanswered) lines.source = [unanswered === LOADING && medSource ? COPIED_DOSE : lines.source, unanswered].filter(Boolean).join('. ');
+      // #208: a question without an answer says so, and never looks like nothing recorded. A copy keeps its line.
+      if (unanswered) lines.source = [lines.source, unanswered].filter(Boolean).join('. ');
       if (unanswered === FAILED) sourceText.setAttribute('role', 'alert');
       else sourceText.removeAttribute('role');
       setText(sourceText, lines.source);
@@ -314,7 +317,7 @@ export const logCare: Screen = (root, ctx, route) => {
           // Nothing is filled in past the limit, over what the parent has typed or picked, or for a medicine not chosen.
           if (tooLate || numericIsManual || gen !== generation || (!choose && !id)) {
             state(() => {
-              late = usable && !(latest!.id === medSource?.id && latest!.localSeq === medSource.localSeq) ? latest : undefined;
+              late = usable ? latest : undefined;
               slow = tooLate;
               if (usable) newest = upToNow;
               unavailable = none;
