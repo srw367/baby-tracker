@@ -1,7 +1,7 @@
 # 0061. Look-alikes are worked out when read, within fixed bounds, and settled one at a time
 
 - Date: 2026-12-28
-- Status: proposed
+- Status: accepted
 - Requirements: D-12, N-01, N-04, N-09, N-10, S-13, F-21
 - Issue: #184. Design: `docs/design/same-event.md` §3, §4, §8
 

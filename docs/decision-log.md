@@ -373,3 +373,8 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 365 | 2026-12-28 | An import whose file deletes an entry keeps this phone's own values on the deleted entry and names each medicine. Before, the file's record replaced a correction for good. | PM | #202, D-09, F-21 |
 | 366 | 2026-12-28 | Home shows its quick-log buttons once the first read is in, or after 1 s, so they never jump: about 20 to 30 ms later than before, measured on a PC. | PM | #189, N-01, N-04 |
 | 367 | 2026-12-28 | Test data uses neutral names only, never one taken from a path or the environment. A first name reached a public test branch; the branch was replaced and deleted. | PM | #202, P-09 |
+| 368 | 2026-12-28 | The parents' trial of 0.3.0 waits until D-12's storage part (`same-event.md` §6) and the import fix #202 are in it. | PO | #184, #193, N-07 |
+| 369 | 2026-12-28 | D-12 may now and then ask about something that was deleted on purpose (§5.5), so that a dose is never lost unseen. | PO | #184, D-12, ADR 0059 |
+| 370 | 2026-12-28 | The size limit for precached JS and CSS goes from 125 kB to 130 kB gzip (replaces the number in 267), as long as the app still opens within 2 seconds. It changes on the 0.3.0 branch. | PO | N-04, #184 |
+| 371 | 2026-12-28 | D-12 asks about the same medicine logged on both phones within an hour. To be looked at again after two weeks of use. | PO | #184, D-12, F-21, ADR 0058 |
+| 372 | 2026-12-28 | ADRs 0058 to 0061 accepted with 368 to 371. | PM | #184 |
