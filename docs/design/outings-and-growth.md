@@ -655,9 +655,9 @@ P-09.S31 are not reused.
 | S-13.21 | V | Across home midnight: each day gets its part. A running one counts to now, and only today's part |
 | S-13.22 | V | Home-zone day with the phone in another zone; 23 h and 25 h days; deleted entries ignored |
 | S-13.23 | P | The line updates on start, each minute, on stop, edit, delete and at midnight; "None yet" without outings |
-| S-13.24, N-01.36 | P | At 320 x 568, 375 x 667, 390 x 664 and 390 x 844 the card moves no quick button, with and without outings and a running timer |
+| S-13.29, N-01.36 | P | At 320 x 568, 375 x 667, 390 x 664 and 390 x 844 the card moves no quick button, with and without outings and a running timer |
 | N-01.37, N-03.11 | P | At 390 x 664 and 390 x 844, Sleep is wholly on screen above the nav when Home opens |
-| F-14.30 to .35, F-16.45 to .50 | P | Running outing and past form: Location is above Stop or Save, so both wait for the places (#189). They do not move when the places land, are shown at once on a failed read and at 1 s on a read that never ends, and work; places later than that move nothing |
+| F-14.30 to .35, F-16.67 to .73, F-14.36 | P | Running outing and past form: Location is above Stop or Save, so both wait for the places (#189). They do not move when the places land, are shown at once on a failed read and at 1 s on a read that never ends, and work; places later than that move nothing |
 | N-01.35 | P | At 320, 375 and 390 px: Outing and Growth are at least 72 px tall, side by side, one line each, and can be reached above the nav |
 | N-03.10 | P | Two taps: Outing, Walk; and Growth, Save |
 

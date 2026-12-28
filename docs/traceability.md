@@ -602,9 +602,10 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~130 kB over) | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~140 kB over) | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 125 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 130 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 127 kB gzip, under 130 kB | passing (limit 130 kB, PO approved) |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts | passing |
@@ -2286,9 +2287,9 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.17 when the places read throws AbortError, every section is shown at once (#186) | passing (#186) |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.18 when the places read has its transaction aborted, every section is shown at once (#186) | passing (#186) |
 | F-13 | 1 | `tests/integration/units.spec.ts` | F-13.19 when the places read never ends, every section is shown after 1 second (#186) | passing (#186) |
-| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.21 a stored birth date: the Baby section is hidden and shown with the others; shown once the Location list has painted (#186, S-07) | passing (#156) |
-| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.22 a stored birth date: the Baby section is hidden and shown with the others; shown once the 1 second limit has passed (#186, S-07) | passing (#156) |
-| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.23 a stored birth date: the Baby section is hidden and shown with the others; shown once the places read has failed (#186, S-07) | passing (#156) |
+| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.24 a stored birth date: the Baby section is hidden and shown with the others; shown once the Location list has painted (#186, S-07) | passing (#156) |
+| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.25 a stored birth date: the Baby section is hidden and shown with the others; shown once the 1 second limit has passed (#186, S-07) | passing (#156) |
+| F-13, S-07 | 1 | `tests/integration/units.spec.ts` | F-13.26 a stored birth date: the Baby section is hidden and shown with the others; shown once the places read has failed (#186, S-07) | passing (#156) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.41 a diaper, a bottle, a breast feed, a sleep and a solids entry: export JSON, import that file on a fresh phone, the counts and kinds match | passing (#56) |
 | N-09 | 1 | `tests/integration/running-writes.spec.ts` | N-09.26 running feed screen: Switch shows "Switched to Right" with an Undo; Undo puts the feed back on Left | passing (#58) |
 | N-09 | 1 | `tests/integration/units.spec.ts` | N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo | passing (#58) |
@@ -3829,14 +3830,14 @@ now also expects `outsideMs: 0` on an empty day.
 | S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 at home midnight, with Home open, only the new day's part of a running walk is shown | passing |
 | S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 at home midnight, with Home open, yesterday's outing is gone: None yet | passing |
 | S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 the card adds up the Eastern day, not the phone day | passing |
-| S-13, N-01 | 3 | `tests/integration/time-outside.spec.ts` | S-13.24 N-01.36 the card moves no quick button, with and without outings and a running timer ({…}x{…}) | passing |
+| S-13, N-01 | 3 | `tests/integration/time-outside.spec.ts` | S-13.29 N-01.36 the card moves no quick button, with and without outings and a running timer ({…}x{…}) | passing |
 | N-01, N-03 | 3 | `tests/integration/time-outside.spec.ts` | N-01.37 N-03.11 Sleep is wholly on screen above the nav when Home opens ({…}x{…}) | passing |
-| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.30 F-16.45 running outing: the button under Location does not move when the places land, and works | passing |
-| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.31 F-16.46 running outing: when the places read %s, the button under Location is %s and works | passing |
-| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.32 F-16.47 running outing: places that arrive after the time limit move nothing | passing |
-| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.33 F-16.48 past outing form: the button under Location does not move when the places land, and works | passing |
-| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.34 F-16.49 past outing form: when the places read %s, the button under Location is %s and works | passing |
-| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.35 F-16.50 past outing form: places that arrive after the time limit move nothing | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.30 F-16.67 running outing: the button under Location does not move when the places land, and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.31 F-16.68 running outing: when the places read %s, the button under Location is %s and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.32 F-16.69 running outing: places that arrive after the time limit move nothing | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.33 F-16.70 past outing form: the button under Location does not move when the places land, and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.34 F-16.71 past outing form: when the places read %s, the button under Location is %s and works | passing |
+| F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.35 F-16.72 past outing form: places that arrive after the time limit move nothing | passing |
 | S-13, P-09 | 3 | `tests/unit/domain/time-outside-validation.test.ts` | S-13.23 P-09 five ticks over three outings validate three times | passing |
 | S-13, P-09 | 3 | `tests/unit/domain/time-outside-validation.test.ts` | S-13.23 an invalid outing counts for nothing on every tick and is judged once | passing |
 | S-13, P-09 | 3 | `tests/unit/domain/time-outside-validation.test.ts` | S-13.23 an entry changed by the next data load is judged again, both ways | passing |
@@ -3935,3 +3936,17 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | D-09 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 a failed read of this phone's names says so, shows nothing to confirm and changes nothing | passing (#202) |
 | D-09, N-10 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-10 names are read only for the 50 entries shown | passing (#202) |
 | D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 a second tap 450 ms later, with "Delete and import" under the finger, deletes nothing | passing (#202) |
+
+## #157 and #158 on top of main: main's rules for the new kinds
+
+Main's #202 and #196 rules, checked for weight, height and outings. All of these passed as merged; no production code changed for them.
+Case numbers both sides had used were moved on the version 4 branch: F-13.21 to .23 are now F-13.24 to .26, F-16.45 to .50 are
+F-16.67 to .72, and S-13.24 (time outside) is S-13.29.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09, D-05, F-10, F-14 | 3 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 a corrected {weight and height, outing} deleted by a file is stored with this phone's values and deleted 1; a second import writes nothing | passing |
+| D-09, D-05, F-10, F-14 | 3 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 D-09.95 they are counted and said by kind, and none is listed as medicine | passing |
+| D-09, F-04, F-14 | 3 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-04 a file that deletes a running outing is refused and nothing is written | passing |
+| D-09, N-07 | 3 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 N-07 a version 3 backup, as a 0.2.0 phone wrote it: its deletions keep this phone's values, and the new kinds stay as they are | passing |
+| F-14, F-16 | 3 | `tests/integration/new-place-chip.spec.ts` | F-14.36 F-16.73 running outing: a place typed with "+ New" is one pressed chip once stored, and nothing moves | passing |

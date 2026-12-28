@@ -76,7 +76,7 @@ async function cardMovesNothing(page: Page) {
 }
 
 for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]] as const) {
-  test(`S-13.24 N-01.36 the card moves no quick button, with and without outings and a running timer (${width}x${height})`, async ({ page, context, baseURL }) => {
+  test(`S-13.29 N-01.36 the card moves no quick button, with and without outings and a running timer (${width}x${height})`, async ({ page, context, baseURL }) => {
     await page.setViewportSize({ width, height });
     await start(page, context, baseURL);
     await shows(page, 'None yet');

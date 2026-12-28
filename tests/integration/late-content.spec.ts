@@ -494,7 +494,7 @@ for (const c of CARE) {
 // Everything below the location field waits for the places, so Stop and Save must be back at the limit, or at once on a
 // failed read.
 const RUNNING_OUTING = {
-  what: 'running outing', ids: { moves: 'F-14.30 F-16.45', broken: 'F-14.31 F-16.46', late: 'F-14.32 F-16.47' },
+  what: 'running outing', ids: { moves: 'F-14.30 F-16.67', broken: 'F-14.31 F-16.68', late: 'F-14.32 F-16.69' },
   button: (page: Page) => btn(page, 'Stop and save'),
   hidden: (page: Page) => main(page).getByRole('button', { name: 'Stop and save', includeHidden: true }),
   hash: `#/log/outing/${eid(1)}`,
@@ -506,7 +506,7 @@ const RUNNING_OUTING = {
   },
 };
 const PAST_OUTING = {
-  what: 'past outing form', ids: { moves: 'F-14.33 F-16.48', broken: 'F-14.34 F-16.49', late: 'F-14.35 F-16.50' },
+  what: 'past outing form', ids: { moves: 'F-14.33 F-16.70', broken: 'F-14.34 F-16.71', late: 'F-14.35 F-16.72' },
   button: saveBtn,
   hidden: (page: Page) => main(page).getByRole('button', { name: 'Save', exact: true, includeHidden: true }),
   hash: '#/log/outing/past',

@@ -231,9 +231,9 @@ test('F-13.19 when the places read never ends, every section is shown after 1 se
 
 // The Baby section is at the foot, in its own box: shown by itself it would jump down when the others appear.
 for (const [id, route] of [
-  ['F-13.21', 'the Location list has painted'],
-  ['F-13.22', 'the 1 second limit has passed'],
-  ['F-13.23', 'the places read has failed'],
+  ['F-13.24', 'the Location list has painted'],
+  ['F-13.25', 'the 1 second limit has passed'],
+  ['F-13.26', 'the places read has failed'],
 ] as const) {
   test(`${id} a stored birth date: the Baby section is hidden and shown with the others; shown once ${route} (#186, S-07)`, async ({ page, context, baseURL }) => {
     await fixClock(context);
@@ -242,7 +242,7 @@ for (const [id, route] of [
       key: 'baby', value: { birthDate: '2026-03-04', sex: 'female' }, schemaVersion: 4,
       updatedAt: T - HOUR, rev: null, dirty: 1, localSeq: 1,
     });
-    const fails = id === 'F-13.23';
+    const fails = id === 'F-13.26';
     const release = fails ? undefined : await holdPlaces(page);
     await pauseClock(page);
     if (fails) {
@@ -259,7 +259,7 @@ for (const [id, route] of [
     if (!fails) {
       await expect(babySection(page)).toBeHidden();
       await expect(shown(page)).toHaveCount(0);
-      if (id === 'F-13.21') {
+      if (id === 'F-13.24') {
         await release!();
         await stepUntil(page, async () => (await page.locator('main .places > li').count()) > 0);
       } else await page.clock.runFor(1000);

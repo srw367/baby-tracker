@@ -1,4 +1,7 @@
 import { test, expect, devices, type Page } from '@playwright/test';
+import { eid, stored } from '../fixtures/export-builders';
+import { fRunningOuting } from '../fixtures/growth-outing';
+import { putRaw } from './transfer-support';
 import { ID_FEED, ID_SLEEP, HOUR, MIN, T, btn, entryOf, fixClock, group, main, open, seedBreast, seedSleep } from './support';
 
 // #196 (F-16): on a running timer's screen a place typed with "+ New" is one chip once it is stored, and storing it
@@ -25,6 +28,7 @@ const layout = (page: Page, tap?: string) =>
 const RUNNING = [
   { id: 'F-16.45 F-04.57', kind: 'sleep', entry: ID_SLEEP, seed: (page: Page) => seedSleep(page, { start: T - HOUR }) },
   { id: 'F-16.46 F-04.58', kind: 'feed', entry: ID_FEED, seed: (page: Page) => seedBreast(page, { start: T - 10 * MIN }) },
+  { id: 'F-14.36 F-16.73', kind: 'outing', entry: eid(1), seed: (page: Page) => putRaw(page, 'entries', stored(fRunningOuting(1, 'walk', { start: T - HOUR }))) },
 ] as const;
 
 for (const r of RUNNING) {
