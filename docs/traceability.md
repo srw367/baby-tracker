@@ -4037,5 +4037,3 @@ The tests were written before the code. `%i` and `%s` stand for the cases of a `
 | D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 no line at 0: only null, unchanged and kept records | passing (#184) |
 | D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 the preview shows the line last, offline; the import succeeds and no other screen shows the records | passing (#184) |
 | D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 a file that only adds one answer: the singular line, and the import succeeds | passing (#184) |
-
-
