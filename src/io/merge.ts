@@ -5,7 +5,7 @@
 import { own, rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebuild';
 import { isDistinctMedicineLabel, medicineLabelKey, MEDICINE_PRODUCT_PREFIX } from '../domain/medicine-label';
 import { parseTempLocation } from '../domain/temp-location';
-import type { Entry, EntryKind, UtcMs, Uuid } from '../domain/types';
+import type { Entry, EntryKind, MedicineEntry, UtcMs, Uuid } from '../domain/types';
 import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
 import { KNOWN_KINDS, refuse } from './envelope';
@@ -51,6 +51,8 @@ export interface ImportSummary {
   newDeleted: number;
   willDelete: { entries: EntryCounts<number>; places: number; total: number };
   settingChanges: SettingChange[];
+  /** The medicine entries among willDelete, with this phone's values (a damaged one: the file's), newest first (F-21). */
+  deletedMedicine: MedicineEntry[];
   keptLocal: number;
   unreadableInFile: number;
   changesExisting: boolean;
@@ -157,6 +159,14 @@ function readLocal(table: Table, raw: unknown): Local {
 const canon = (rec: Rec): string => JSON.stringify({ ...rec, rev: null });
 const isDeleted = (table: Table, rec: Rec): boolean => table !== 'sharedSettings' && rec.deleted === 1;
 const isLiveRunning = (rec: Rec): boolean => rec.running === 1 && rec.deleted === 0;
+/** Row 5 for an entry: deleted as in the file (D-05), but with this phone's own values, so a correction made here is
+ *  not lost. The local-only dose confirmation stays with it, as with a delete on this phone. */
+const deletedHere = (local: Local): Rec => ({
+  ...local.rebuilt,
+  deleted: 1,
+  ...(own(local.raw, 'doseHistoryConfirmed') === 1 ? { doseHistoryConfirmed: 1 } : {}),
+});
+const newestFirst = (a: Entry, b: Entry): number => b.start - a.start || b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const nextSeq = (raw: unknown): number => {
   const seq = own(raw, 'localSeq');
   return typeof seq === 'number' && Number.isSafeInteger(seq) && Number.isSafeInteger(seq + 1) ? seq + 1 : 1;
@@ -221,7 +231,8 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
         writes.push({ table, mode: 'add', record: { ...rec, rev: null, dirty: 1, localSeq: 1 } });
       } else if (d.outcome === 'updated') {
         replacements.push(snapshotForReplacement(d.local?.raw));
-        writes.push({ table, mode: 'put', record: { ...rec, ...(d.deleted ? { deleted: 1 } : {}), rev: null, dirty: 1, localSeq: nextSeq(d.local?.raw) } });
+        const next = table === 'entries' && d.reason === 'tombstone' ? deletedHere(d.local!) : { ...rec, ...(d.deleted ? { deleted: 1 } : {}) };
+        writes.push({ table, mode: 'put', record: { ...next, rev: null, dirty: 1, localSeq: nextSeq(d.local?.raw) } });
       }
       written.push({ table, index, rec, local: d.local, outcome: d.outcome, ...(d.reason ? { reason: d.reason } : {}) });
     });
@@ -307,6 +318,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   const settings = zeroCounts();
   const willEntries = zeroKinds(() => 0);
   let willPlaces = 0;
+  const deletedMedicine: MedicineEntry[] = [];
   let newDeleted = 0;
   let keptLocal = 0;
   let parentNames = 0;
@@ -321,8 +333,10 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
     if (w.reason === 'local-differs') keptLocal += 1;
     if (w.outcome === 'new' && isDeleted(w.table, w.rec)) newDeleted += 1;
     if (w.outcome === 'updated' && isDeleted(w.table, w.rec) && own(w.local?.raw, 'deleted') !== 1) {
-      if (w.table === 'entries') willEntries[kind] = (willEntries[kind] ?? 0) + 1;
-      else willPlaces += 1;
+      if (w.table === 'entries') {
+        willEntries[kind] = (willEntries[kind] ?? 0) + 1;
+        if (kind === 'medicine') deletedMedicine.push((w.local?.valid ? w.local.rebuilt : w.rec) as unknown as MedicineEntry);
+      } else willPlaces += 1;
     }
     if (w.outcome !== 'new' && w.outcome !== 'updated') continue;
     if (w.table === 'places' && w.rec.id === 'home') {
@@ -351,6 +365,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
       newDeleted,
       willDelete: { entries: willEntries, places: willPlaces, total: KNOWN_KINDS.reduce((total, kind) => total + (willEntries[kind] ?? 0), willPlaces) },
       settingChanges,
+      deletedMedicine: deletedMedicine.sort(newestFirst),
       keptLocal,
       unreadableInFile: checked.unreadableInFile,
       changesExisting: outcomes.some((o) => o.outcome === 'updated'),

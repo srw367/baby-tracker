@@ -25,11 +25,16 @@ export function careRowTimeText(e: Timed, homeZone: IanaZone, phoneZone: IanaZon
   return local === null ? clock : `${clock} ${local}`;
 }
 
-/** The same with the home-zone date (the year when it is not the current one) and the age. */
-export function careAgedTimeText(e: Timed, homeZone: IanaZone, now: UtcMs, phoneZone: IanaZone = homeZone): string {
+/** The same with the home-zone date (the year when it is not the current one). */
+export function careDateTimeText(e: Timed, homeZone: IanaZone, now: UtcMs, phoneZone: IanaZone = homeZone): string {
   const thisYear = dayKeyOf(e.start, homeZone).slice(0, 4) === dayKeyOf(now, homeZone).slice(0, 4);
   const date = formatInZone(e.start, homeZone, { month: 'short', day: 'numeric', ...(!thisYear && { year: 'numeric' as const }) }, 'en-US');
-  return `${date}, ${careRowTimeText(e, homeZone, phoneZone)} · ${ageText(e.start, now)}`;
+  return `${date}, ${careRowTimeText(e, homeZone, phoneZone)}`;
+}
+
+/** The same with the age. */
+export function careAgedTimeText(e: Timed, homeZone: IanaZone, now: UtcMs, phoneZone: IanaZone = homeZone): string {
+  return `${careDateTimeText(e, homeZone, now, phoneZone)} · ${ageText(e.start, now)}`;
 }
 
 type Sourced = Timed & Pick<Entry, 'id' | 'createdAt'>;

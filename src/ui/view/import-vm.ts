@@ -1,13 +1,18 @@
 // Pure view-model of the import screen (design export-import 8.2, 8.3): the states and every text the screen shows.
 // Only app text and numbers come out of here. A value from a file (a zone, a place name) is returned as data for the
 // screen to put in a <bdi> text node; nothing from a record that failed a check is ever returned.
+import { doseText } from '../../domain/care-measurements';
+import type { IanaZone, UtcMs, Uuid } from '../../domain/types';
 import type { CheckedFile, RecordProblem, Refusal, RefusalReason } from '../../io/envelope';
 import type { ImportPlan, ImportSummary, SettingChange } from '../../io/merge';
+import { careDateTimeText } from './care-time-vm';
+import { parentLabel } from './timeline-vm';
 
 export type ImportState =
   | { kind: 'pick' }
   | { kind: 'checking' }
   | { kind: 'refused'; refusal: Refusal; failedWrite: boolean }
+  | { kind: 'phone-read-failed' } // the file is fine: this phone's own names or zone could not be read
   | { kind: 'summary'; checked: CheckedFile; plan: ImportPlan; size: number }
   | { kind: 'confirm-delete'; checked: CheckedFile; plan: ImportPlan; size: number }
   | { kind: 'importing' }
@@ -22,6 +27,7 @@ export const TEXT = {
   nothingImported: 'Nothing was imported.',
   already: 'Everything in this file is already on this phone.',
   cantUndo: "This can't be undone.",
+  phoneReadFailed: "Couldn't read this phone's data. Nothing was changed. Try again.",
   fromThisPhone: 'Backup from this phone',
   fromOtherPhone: 'Backup from another phone',
   settingsWillChange: 'Settings that will change:',
@@ -152,10 +158,10 @@ export function importLabel(plan: ImportPlan): string {
   const parts: string[] = [];
   const n = totalNew(s);
   const upd = otherUpdates(plan);
-  if (n > 0 || (s.willDelete.total === 0 && upd === 0)) parts.push(`${n} new`);
+  if (n === 0 && s.willDelete.total === 0 && upd === 0) return 'Import settings'; // only defaults change
+  parts.push(`${n} new`); // said even when 0, as the result line does
   if (s.willDelete.total > 0) parts.push(`delete ${s.willDelete.total}`);
   if (upd > 0) parts.push(`update ${upd}`);
-  if (n === 0 && s.willDelete.total === 0 && upd === 0) return 'Import settings'; // only defaults change
   return `Import ${parts.join(', ')}`;
 }
 
@@ -186,6 +192,42 @@ const noun = (s: ImportSummary) => (s.willDelete.places === 0 ? (s.willDelete.to
 export const deletionWarning = (s: ImportSummary): string =>
   `${s.willDelete.total} ${noun(s)} on this phone will be deleted, as in the file:`;
 export const deletionQuestion = (s: ImportSummary): string => `Delete ${s.willDelete.total} ${noun(s)} on this phone?`;
+
+/** What this phone knows, for the lines that name a medicine entry. */
+export interface PhoneContext {
+  homeZone: IanaZone;
+  phoneZone: IanaZone;
+  now: UtcMs;
+  deviceId: Uuid;
+  names: ReadonlyMap<Uuid, string>;
+}
+
+export const DELETED_MEDICINE_SHOWN_MAX = 50;
+
+export interface DeletedMedicineLine {
+  id: Uuid;
+  name: string; // user text: a <bdi>
+  dose: string;
+  when: string;
+  who: string | { user: string }; // { user } = a parent name: a <bdi>
+}
+
+/** One line for each medicine entry the import deletes, at most 50, in the summary's order (newest first). */
+export function deletedMedicineLines(s: ImportSummary, c: PhoneContext): DeletedMedicineLine[] {
+  return s.deletedMedicine.slice(0, DELETED_MEDICINE_SHOWN_MAX).map((e) => ({
+    id: e.id,
+    name: e.details.medicineName,
+    dose: doseText(e.details.dose),
+    // As on the medicine form: the year when not this one, zone labels, and the local time for another zone (D-11).
+    when: careDateTimeText(e, c.homeZone, c.now, c.phoneZone),
+    who: parentLabel(e.createdBy, c.deviceId, c.names),
+  }));
+}
+
+export function moreDeletedMedicineText(s: ImportSummary): string | null {
+  const more = s.deletedMedicine.length - DELETED_MEDICINE_SHOWN_MAX;
+  return more > 0 ? `and ${plural(more, 'more medicine entry', 'more medicine entries')}` : null;
+}
 
 export const deletedInFileText = (s: ImportSummary): string | null =>
   s.newDeleted > 0 ? `The file has ${plural(s.newDeleted, 'deleted entry', 'deleted entries')}; they stay deleted.` : null;

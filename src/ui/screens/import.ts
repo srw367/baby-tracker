@@ -6,6 +6,8 @@ import { checkImportText } from '../../io/import-check';
 import type { Refusal } from '../../io/envelope';
 import type { ImportSummary } from '../../io/merge';
 import { createExportPanel } from '../components/export-panel';
+import { READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
+import type { Wait } from '../components/wait-to-read';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { readPickedFile } from '../files';
@@ -17,6 +19,8 @@ export const importScreen: Screen = (root, ctx) => {
   let state: ImportState = { kind: 'pick' };
   let token = 0; // a newer pick, a Cancel or leaving the screen makes an older answer stale
   let homeZone = 'America/New_York';
+  let phone: vm.PhoneContext = { homeZone, phoneZone: homeZone, now: 0, deviceId: '', names: new Map() }; // read before a summary that needs it is shown
+  let confirmWait: Wait | undefined; // of the drawn "Delete and import"
   let gone = false;
 
   const input = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', 'aria-label': 'Backup file' });
@@ -68,7 +72,28 @@ export const importScreen: Screen = (root, ctx) => {
     const planned = await ctx.backup.planImport(checked.checked);
     if (mine !== token) return;
     if (!planned.ok) return refused(planned.refusal);
+    // Read before the summary is drawn, so that no line arrives late and moves a button (#189).
+    if (planned.plan.summary.deletedMedicine.length > 0) {
+      try {
+        const read = await readPhone(planned.plan.summary);
+        if (mine !== token) return;
+        phone = read;
+      } catch {
+        if (mine === token) set({ kind: 'phone-read-failed' });
+        return;
+      }
+    }
     set({ kind: 'summary', checked: checked.checked, plan: planned.plan, size: read.size });
+  }
+
+  async function readPhone(sum: ImportSummary): Promise<vm.PhoneContext> {
+    const [zone, deviceId] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getDeviceId()]);
+    const names = new Map<string, string>();
+    for (const id of new Set(sum.deletedMedicine.slice(0, vm.DELETED_MEDICINE_SHOWN_MAX).map((e) => e.createdBy))) {
+      const name = await ctx.settings.getParentName(id);
+      if (name !== null) names.set(id, name);
+    }
+    return { homeZone: zone, phoneZone: ctx.zone(), now: ctx.now(), deviceId, names };
   }
 
   input.addEventListener('change', () => {
@@ -90,6 +115,18 @@ export const importScreen: Screen = (root, ctx) => {
 
   function bdi(value: string) {
     return h('bdi', {}, value);
+  }
+
+  /** The medicine entries an import deletes, by name (F-21). Names are text nodes in <bdi> (P-09). */
+  function deletedMedicine(sum: ImportSummary): HTMLElement[] {
+    const lines = vm.deletedMedicineLines(sum, phone);
+    if (lines.length === 0) return [];
+    const list = h('ul', { class: 'deleted-medicine' });
+    for (const l of lines) {
+      list.append(h('li', {}, bdi(l.name), ` · ${l.dose} · ${l.when} · `, typeof l.who === 'string' ? l.who : bdi(l.who.user)));
+    }
+    const more = vm.moreDeletedMedicineText(sum);
+    return more === null ? [list] : [list, para(more)];
   }
 
   function renderRefused(s: Extract<ImportState, { kind: 'refused' }>) {
@@ -155,7 +192,7 @@ export const importScreen: Screen = (root, ctx) => {
 
     if (sum.willDelete.total > 0) {
       body.append(
-        h('div', { class: 'deletion-block', role: 'alert' }, h('p', {}, vm.deletionWarning(sum)), h('p', {}, vm.deletionBreakdown(sum)), h('p', {}, vm.TEXT.cantUndo)),
+        h('div', { class: 'deletion-block', role: 'alert' }, h('p', {}, vm.deletionWarning(sum)), h('p', {}, vm.deletionBreakdown(sum)), ...deletedMedicine(sum), h('p', {}, vm.TEXT.cantUndo)),
       );
     }
 
@@ -167,22 +204,33 @@ export const importScreen: Screen = (root, ctx) => {
       return;
     }
     if (vm.offerExportFirst(s.plan)) body.append(button('Export this phone first', () => panel.open('json')));
-    const go = () => (sum.willDelete.total > 0 ? set({ ...s, kind: 'confirm-delete' }) : void runImport(s));
+    const go = () => {
+      if (sum.willDelete.total === 0) return void runImport(s);
+      set({ ...s, kind: 'confirm-delete' });
+      // The list can be long: the last confirmation is read from its question down.
+      body.querySelector('.status-title')?.scrollIntoView({ block: 'nearest' });
+    };
     body.append(h('div', { class: 'btn-pair' }, button(vm.importLabel(s.plan), go, true), button('Cancel', toPick)));
   }
 
   function renderConfirm(s: Extract<ImportState, { kind: 'confirm-delete' }>) {
     const sum = s.plan.summary;
+    // Irreversible, and it can come up under the finger: no press until it could have been read (ADR 0050).
+    const confirm = h('button', { type: 'button', class: 'btn btn-primary btn-wait' }, 'Delete and import');
+    confirmWait = waitToBeRead(confirm, READ_WAIT_MS);
+    confirm.addEventListener('click', () => void runImport(s));
     body.append(
       para(vm.deletionQuestion(sum), 'status-title'),
       para(vm.deletionBreakdown(sum)),
+      ...deletedMedicine(sum),
       para(vm.TEXT.cantUndo),
-      h('div', { class: 'btn-pair' }, button('Delete and import', () => void runImport(s), true), button('Back', () => set({ ...s, kind: 'summary' }))),
+      h('div', { class: 'btn-pair' }, confirm, button('Back', () => set({ ...s, kind: 'summary' }))),
     );
   }
 
   function paint() {
     // The export panel element is moved into the summary only; elsewhere it is detached.
+    confirmWait?.dispose();
     body.replaceChildren();
     switch (state.kind) {
       case 'pick':
@@ -196,6 +244,9 @@ export const importScreen: Screen = (root, ctx) => {
         break;
       case 'refused':
         renderRefused(state);
+        break;
+      case 'phone-read-failed':
+        body.append(para(vm.TEXT.phoneReadFailed, 'status-title'), button('Check again', toPick, true));
         break;
       case 'summary':
         renderSummary(state);
@@ -222,6 +273,7 @@ export const importScreen: Screen = (root, ctx) => {
   return () => {
     gone = true;
     token += 1;
+    confirmWait?.dispose();
     panel.destroy();
     unregister();
   };
