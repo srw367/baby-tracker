@@ -36,3 +36,15 @@ Choosing a product no longer always clears the pair. Tapping the medicine alread
 ## Amendment, 2026-12-23 (PO decision 315, #149)
 
 A temperature reading and method are no longer copied. A new temperature form starts with an empty reading and no method, so the 2026-12-22 amendment's clearing of them no longer applies: a temperature save has nothing copied to refuse when the history changes. The medicine rules above are unchanged.
+
+## Amendment, 2026-12-28 (#208, PM delegated)
+
+A copied dose is never saved unless it was on the screen long enough to read. On a new medicine form, at its first opening and after a change of medicine or time, the history read has 1 s:
+
+- **After 1 s** nothing is filled in, and nothing on or above **Save** changes. The last dose is only stated at the very end of the form, where it moves nothing; tapping the medicine reads and fills as before. A failure that late is said there too. At the first opening the form is drawn after 1 s without the dose, so a read that never ends does not keep the parent out. A dose already on the form from before a time change stays, and the save-time check still judges it.
+- **From 400 ms to 1 s** the dose is filled in and **Save** comes with it, so a tap already on its way could land. **Save** takes no press until it could be read (ADR 0050's wait, 800 ms).
+- **Under 400 ms**, the usual case, nothing changes.
+
+A time tick or another tab that changes a line above an on-screen **Save** leaves **Save** where it is.
+
+Considered: filling in at any time and making **Save** wait (rejected: the lines above **Save** would need reserved space, or would move it under the finger). The price of the choice: a phone that always needs over 1 s never prefills, and the parent types the dose.

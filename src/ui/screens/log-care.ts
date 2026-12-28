@@ -11,6 +11,7 @@ import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { SHOW_LIMIT_MS } from '../components/late-list';
+import { BURST_WAIT_MS, READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { returnRoute } from '../return-route';
@@ -113,6 +114,14 @@ export const logCare: Screen = (root, ctx, route) => {
     const sourceText = h('p', { class: 'muted' });
     const newestText = h('p', { class: 'muted' });
     newestText.hidden = true;
+    // #208: what a read slower than SHOW_LIMIT_MS brought. It is not filled in, only said at the end of the form.
+    let late: { dose: CareRecord<'medicine'>; upToNow: CareRecord<'medicine'> | undefined } | string | undefined;
+    const lateText = h('p', { class: 'muted', role: 'status' });
+    lateText.hidden = true;
+    // The wait's listener goes first, so a waiting Save takes no press.
+    const save = h('button', { type: 'button', class: 'btn btn-primary btn-action btn-wait' },
+      kind === 'medicine' ? 'Save dose given' : 'Save reading taken');
+    const readWait = waitToBeRead(save, READ_WAIT_MS, { idle: true });
     // Every refusal is said right above Save (frame.errorAbove, #116, #123). The reopen message stays.
     const dropError = () => { if (!requiresReopen) frame.showError(''); };
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
@@ -199,6 +208,7 @@ export const logCare: Screen = (root, ctx, route) => {
         setText(sourceText, medSource ? COPIED_DOSE : '');
         setText(newestText, '');
         newestText.hidden = true;
+        lateText.hidden = true;
         return;
       }
       // A temperature copies nothing (PO decision 315): the newest recorded reading is stated, never filled in.
@@ -216,6 +226,22 @@ export const logCare: Screen = (root, ctx, route) => {
       setText(sourceText, lines.source);
       setText(newestText, lines.newest);
       newestText.hidden = !lines.newest;
+      paintLate();
+    }
+    function paintLate() {
+      let text = '';
+      if (typeof late === 'string') text = late;
+      else if (late) {
+        const { dose, upToNow } = late;
+        const { source } = careSourceLines({
+          source: dose, newest: newest && upToNow && isNewerCare(newest, upToNow) ? newest : upToNow,
+          at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone(),
+        });
+        const { value, unit } = dose.details.dose;
+        text = `Not filled in, it loaded too late: ${dose.details.medicineName} ${value} ${unit === 'ml' ? 'mL' : unit}. ${source}. Tap the medicine to fill it in.`;
+      }
+      setText(lateText, text);
+      lateText.hidden = !text;
     }
     function hasOwnDose() {
       return unitPicked || numericIsManual && numeric.value !== '';
@@ -244,6 +270,9 @@ export const logCare: Screen = (root, ctx, route) => {
     async function refresh(choose: boolean): Promise<void> {
       const gen = ++generation;
       const at = eventTime();
+      const began = performance.now();
+      const waited = () => performance.now() - began;
+      late = undefined;
       try {
         if (kind === 'medicine') {
           if (numericIsManual) return;
@@ -256,17 +285,24 @@ export const logCare: Screen = (root, ctx, route) => {
           const usable = !!latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id);
           const upToNow = usable ? await ctx.entries.latestCare('medicine', ctx.now(), { productId: latest!.details.medicineProductId! }) : undefined;
           if (disposed || gen !== generation) return;
+          // #208: Save is back by now, so nothing on or above it changes.
+          if (waited() >= SHOW_LIMIT_MS) {
+            late = latest && (usable ? { dose: latest, upToNow } : unusable(latest, choices));
+            paintLate();
+            return;
+          }
           products = choices;
           clearDose();
           newest = upToNow;
           if (latest && usable) {
+            // It comes up with Save, late enough for a tap to be on its way: Save waits until it could be read.
+            if (waited() >= BURST_WAIT_MS) readWait.again();
             product = { id: latest.details.medicineProductId, label: latest.details.medicineName };
             medSource = latest;
             doseUnit = latest.details.dose.unit;
             numeric.value = String(latest.details.dose.value);
           } else if (latest) {
-            unavailable = needsConfirmation(latest, choices)
-              ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE;
+            unavailable = unusable(latest, choices);
           }
         } else {
           const latest = await ctx.entries.latestCare('temperature', ctx.now());
@@ -275,8 +311,20 @@ export const logCare: Screen = (root, ctx, route) => {
         }
         paint();
       } catch {
-        if (!disposed && gen === generation) frame.showError('Could not load the previous entry.');
+        if (disposed || gen !== generation) return;
+        const failed = 'Could not load the previous entry.';
+        if (kind === 'medicine' && waited() >= SHOW_LIMIT_MS) { late = failed; paintLate(); }
+        else frame.showError(failed);
       }
+    }
+    const unusable = (latest: CareRecord<'medicine'>, choices: Product[]) => needsConfirmation(latest, choices)
+      ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE;
+    // #208: a line above Save that changes by itself (a tick, another tab) does not move a Save that is on screen.
+    function inPlace(change: () => void) {
+      const was = save.getBoundingClientRect();
+      change();
+      if (kind !== 'medicine' || was.bottom <= 0 || was.top >= window.innerHeight) return;
+      if (Math.abs(save.getBoundingClientRect().top - was.top) > 1) keepSave(was.top);
     }
     // Time passes and other tabs write while the form is open (#116). This rereads for the text only: a value
     // on screen changes by the parent's own action alone, and the save-time check refuses a stale copy.
@@ -290,7 +338,7 @@ export const logCare: Screen = (root, ctx, route) => {
         const latest = await ctx.entries.latestCare(kind, ctx.now(), productId ? { productId } : {});
         if (disposed || gen !== generation) return;
         newest = latest;
-        paintSource();
+        inPlace(paintSource);
       } catch { /* The next tick tries again. */ } finally { rechecking = false; }
     }
     // A dose save refused because the history changed takes the copied dose off the form and never refills it: a
@@ -503,7 +551,7 @@ export const logCare: Screen = (root, ctx, route) => {
       } finally { busy = false; save.disabled = requiresReopen; }
     } }) : undefined;
 
-    const save = action(kind === 'medicine' ? 'Save dose given' : 'Save reading taken', () => void write(), 'btn btn-primary btn-action');
+    save.addEventListener('click', () => void write());
     async function write() {
       if (busy || held || requiresReopen) return;
       const tapped = save.getBoundingClientRect().top;
@@ -580,13 +628,19 @@ export const logCare: Screen = (root, ctx, route) => {
         } else frame.showError(SAVE_FAILED);
       } finally { busy = false; save.disabled = requiresReopen || held; remove?.setDisabled(requiresReopen); }
     }
-    if (!editing) await refresh(true);
+    if (!editing) {
+      const first = refresh(true);
+      // #208: a dose history that is slow, or never answers, keeps the form away for SHOW_LIMIT_MS at most.
+      await (kind === 'medicine' ? Promise.race([first, new Promise<void>((done) => setTimeout(done, SHOW_LIMIT_MS))]) : first);
+    }
     if (disposed) { fields.dispose(); frame.release(); return; }
     paint();
     const stopTick = ctx.ticker.onTick(() => {
-      paintSource();
-      paintLink();
-      if (!linkPanel.hidden) paintPickerDay();
+      inPlace(() => {
+        paintSource();
+        paintLink();
+        if (!linkPanel.hidden) paintPickerDay();
+      });
       void recheck();
     });
     // "Dose given" has its own line: "Add medicine" is beside it otherwise (#121).
@@ -595,10 +649,10 @@ export const logCare: Screen = (root, ctx, route) => {
       : h('label', {}, 'Reading', numeric, unitLabel);
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
       ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
-      : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
+      : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []), lateText);
     root.append(frame.el);
     frame.errorAbove(save);
-    cleanup = () => { stopTick(); fields.dispose(); frame.release(); };
+    cleanup = () => { stopTick(); readWait.dispose(); fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
     if (!disposed) root.append(h('p', { role: 'alert' }, 'Could not open this form.'));

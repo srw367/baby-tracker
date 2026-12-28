@@ -3556,3 +3556,12 @@ unchanged names.
 | F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.65 an emptied rename: nothing is asked | passing (#199) |
 | F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.22 a stored name cleared is a change | passing (#199) |
 | F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.66 a rename changed by more than blanks is a change; the same text being saved is not | passing (#199) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.42 medicine %sx%s, read %s ms late: a tap on the %s of Save's %s place saves nothing unseen | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.43 medicine: a dose read after the limit is stated below the form, and tapping the medicine fills it in | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.44 medicine: a dose typed after the limit stays when the read lands, and saves | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.45 medicine: a read that fails after the limit does not move Save | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.46 medicine: a time change whose read is late leaves the shown dose as it is | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.47 medicine: opened with a read of 990 ms, the dose shown cannot be saved at once | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.48 medicine: opened with a read of %s ms, the form is there after 1 s and nothing is filled in or moved | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.49 medicine: opened with a read that never ends, a typed dose saves | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.50 medicine %sx%s: a line another tab adds above Save does not move it | passing (#208) |
