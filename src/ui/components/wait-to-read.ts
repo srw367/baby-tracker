@@ -66,7 +66,12 @@ let toast: DOMRect | undefined; // what the toast covered then
 let repeat = false; // the press now down is another tap of the same burst, and its click is still to come
 
 function look(): void {
-  seen = new Map(Array.from(document.querySelectorAll<HTMLElement>(CONTROLS), (el) => [identity(el), { words: words(el), at: el.getBoundingClientRect() }]));
+  seen = new Map();
+  for (const el of document.querySelectorAll<HTMLElement>(CONTROLS)) {
+    const at = el.getBoundingClientRect();
+    // Laid out but hidden (a late list, #189) was not seen. Asked after the box, so the styles are already worked out.
+    if (getComputedStyle(el).visibility !== 'hidden') seen.set(identity(el), { words: words(el), at });
+  }
   toast = document.querySelector('.toast:not([hidden])')?.getBoundingClientRect();
 }
 

@@ -4,7 +4,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   FEED_URL, HOUR, ID_FEED, ID_SLEEP, MIN, SLEEP_URL, T,
-  allEntries, backBtn, boxOf, btn, commentBox, deleteRaw, entryOf, goTo, main, open, openComment, patchRaw, seedBreast, seedSleep, segsOf, timers, toast, type Box,
+  addCommentBtn, allEntries, backBtn, boxOf, btn, commentBox, deleteRaw, entryOf, goTo, main, open, openComment, patchRaw, seedBreast, seedSleep, segsOf, timers, toast, type Box,
 } from './support';
 
 test.use({ timezoneId: 'America/New_York' });
@@ -383,6 +383,13 @@ test.describe('timer card', () => {
     await patchRaw(other, ID_SLEEP, { running: 0, end: T - 20 * MIN, endZone: 'America/New_York' });
     await seed(other, 'sleep', NEW_ID, NEW_START);
     await goTo(other, `#/log/sleep/${NEW_ID}`);
+    // The clock is stopped for both tabs, and the comment box shows only once the places are read, which takes a timer (#189).
+    await expect
+      .poll(async () => {
+        await run(other, 1);
+        return addCommentBtn(other).or(commentBox(other)).isVisible();
+      })
+      .toBe(true);
     await (await openComment(other)).fill('theirs');
     await commentBox(other).blur();
     await expect.poll(async () => (await entryOf(other, NEW_ID)).comment).toBe('theirs');

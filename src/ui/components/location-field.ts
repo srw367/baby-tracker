@@ -8,6 +8,7 @@ import { clear, h } from '../dom';
 import { choiceFromRef } from '../view/entry-form-vm';
 import type { LocationFieldState } from '../view/entry-form-vm';
 import { buildPlaceChips, matchPlace } from '../view/places-vm';
+import { watchLateList } from './late-list';
 
 export interface LocationField {
   el: HTMLElement;
@@ -26,10 +27,11 @@ export const PENDING_PLACE_TEXT = 'Tap Use to add this place, or clear the name.
 
 export function createLocationField(
   ctx: Pick<AppContext, 'live' | 'settings'>,
-  o: { defaultLocation: LocationRef; initial: LocationFieldState; onChange(s: LocationFieldState): void },
+  o: { defaultLocation: LocationRef; initial: LocationFieldState; onChange(s: LocationFieldState): void; around?: HTMLElement },
 ): LocationField {
   let state = o.initial;
-  let places: unknown[] = [];
+  let places: unknown[] = []; // the list the chips are painted from
+  let known: unknown[] = []; // the newest list read; differs only when it came too late to be painted
   let adding = false;
   const chips = h('div', { class: 'chips' });
   // The typed-name input exists only while "+ New" is open, so a stopped breast feed's edit screen has no text input.
@@ -92,6 +94,9 @@ export function createLocationField(
   };
 
   const set = (next: LocationFieldState) => {
+    // The parent has changed the place: a list that came too late to be painted is shown now, so the place just left
+    // is one tap away. Chips are new elements, so a quick second tap is ignored on all of them (ADR 0050).
+    if (next.choice !== state.choice) places = known;
     state = next;
     paint();
     o.onChange(state);
@@ -136,7 +141,7 @@ export function createLocationField(
     // A saved place that no longer exists can never become the temporary default (F-19.13).
     const c = state.choice;
     const removed =
-      c.kind === 'saved' && c.placeId !== 'home' && !places.some((p) => (p as { id?: unknown } | null)?.id === c.placeId);
+      c.kind === 'saved' && c.placeId !== 'home' && !known.some((p) => (p as { id?: unknown } | null)?.id === c.placeId);
     const differs = !sameAsDefault() && !removed;
     defaultRow.hidden = !differs;
     if (differs) {
@@ -153,24 +158,29 @@ export function createLocationField(
       paint();
       return;
     }
-    const match = matchPlace(places, name);
+    const match = matchPlace(known, name);
     if (match) choose({ placeId: match.id, name: match.name });
     else set({ choice: { kind: 'new', name }, makeDefault: false });
   }
   box.addEventListener('change', () => set({ ...state, makeDefault: box.checked }));
 
-  const stop = ctx.live.watch(
+  const el = h('div', { class: 'field', role: 'group', 'aria-label': 'Location' }, h('div', { class: 'field-label' }, 'Location'), chips, addRow, defaultRow, error);
+  // The chips and what is below them stay hidden until the places are read (#189).
+  const stop = watchLateList(
+    ctx.live,
+    el,
     () => ctx.settings.listPlaces(),
     (v) => {
-      places = v;
+      places = known = v;
       paint();
     },
-    () => {},
+    (v) => (known = v),
+    o.around,
   );
   paint();
 
   return {
-    el: h('div', { class: 'field', role: 'group', 'aria-label': 'Location' }, h('div', { class: 'field-label' }, 'Location'), chips, addRow, defaultRow, error),
+    el,
     state: () => state,
     setState(next) {
       adding = false;

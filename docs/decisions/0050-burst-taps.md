@@ -32,7 +32,8 @@ Option 4, in `src/ui/components/wait-to-read.ts`.
 - A burst is a run of presses, each less than **400 ms** after the last and within
   **24 px** of it on each axis.
 - A later press of a burst is ignored when its control was not at that spot, saying
-  the same words, when the burst began.
+  the same words, when the burst began. A control that was laid out but hidden then
+  (`visibility: hidden`, as below a late list, #189) was not there.
 - A control that stops a timer, when it comes up or moves, also takes no press for
   **800 ms**, the time to read which timer it is, and until 400 ms after the last
   press.
