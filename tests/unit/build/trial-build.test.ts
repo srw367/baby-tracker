@@ -3,9 +3,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
+import { build, mergeConfig } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 // @ts-expect-error untyped .mjs script
 import { computeManifest, listDist } from '../../../scripts/precache-manifest.mjs';
+import { trialConfig } from '../../../vite.trial.config';
 import { buildApp } from '../../support/build-app';
 
 const root = mkdtempSync(join(tmpdir(), 'bt-trial-'));
@@ -69,13 +71,16 @@ describe('N-07 D-07 the test build (#193)', () => {
     expect(t.replace('TEST-baby-tracker-', 'baby-tracker-')).toBe(r);
   });
 
-  test('N-07 index.html differs only in the title, the home-screen name, the line, its stylesheet and the script hash', () => {
+  test('N-07 index.html differs only in the title, the home-screen name, the loading heading, the line, its stylesheet and the script hash', () => {
     let t = text(trial, 'index.html');
     const css = only(trial, /^assets\/trial-.*\.css$/);
     expect(t).toContain('<title>Baby TEST</title>');
     expect(t).toContain('<meta name="apple-mobile-web-app-title" content="Baby TEST" />');
     const line = '<div class="trial-line">TEST · made-up data only</div>';
     const link = `<link rel="stylesheet" href="/baby-tracker/${css}">`;
+    const heading = '<h1 class="skeleton-title">Baby TEST</h1>';
+    expect(t.split(heading)).toHaveLength(2);
+    expect(t).not.toContain('Baby Tracker');
     expect(t.split(line)).toHaveLength(2);
     expect(t.split(link)).toHaveLength(2);
     expect(t.indexOf(line), 'above #app, not inside it').toBeLessThan(t.indexOf('<div id="app"'));
@@ -86,6 +91,7 @@ describe('N-07 D-07 the test build (#193)', () => {
       .replace(new RegExp(`\\s*<link rel="stylesheet" href="/baby-tracker/${css}">`), '')
       .replace('<title>Baby TEST</title>', '<title>Baby Tracker</title>')
       .replace('content="Baby TEST"', 'content="Baby"')
+      .replace(heading, '<h1 class="skeleton-title">Baby Tracker</h1>')
       .replace(only(trial, /^assets\/index-.*\.js$/), only(release, /^assets\/index-.*\.js$/));
     // Whitespace between tags is where the two insertions were.
     const squash = (s: string) => s.replace(/>\s+</g, '><');
@@ -120,6 +126,47 @@ describe('N-07 D-07 the test build (#193)', () => {
     expect(css).toMatch(/prefers-color-scheme:\s*dark/);
     expect(css).not.toMatch(/url\(|@import/);
   });
+
+  test('N-07 the line stays sticky at the top, above the app, padded for the safe area and never hidden', () => {
+    const rules = (files: Files, path: RegExp) =>
+      [...text(files, only(files, path)).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+        selector: m[1]!.trim(),
+        props: new Map(
+          m[2]!.split(';').filter((d) => d.includes(':')).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]),
+        ),
+      }));
+    const css = rules(trial, /^assets\/trial-.*\.css$/);
+    const [main, ...others] = css.filter((r) => r.selector.includes('.trial-line'));
+    const appTop = Math.max(...rules(release, /^assets\/index-.*\.css$/).map((r) => Number(r.props.get('z-index') ?? 0)));
+
+    expect(main!.props.get('position')).toBe('sticky');
+    expect(main!.props.get('top')).toMatch(/^0(px)?$/);
+    expect(Number(main!.props.get('z-index'))).toBeGreaterThan(appTop);
+    expect(main!.props.get('padding')).toMatch(/^env\(safe-area-inset-top\)/);
+    expect(main!.props.get('height')).toBe('var(--trial-h)');
+    const height = css.flatMap((r) => r.props.get('--trial-h') ?? []);
+    expect(height).toHaveLength(1);
+    expect(height[0]).toMatch(/^calc\(env\(safe-area-inset-top\)\s*\+\s*[2-9]\dpx\)$/);
+    // No later rule (the dark palette) moves or hides it, and no rule of its own does.
+    for (const r of others) expect([...r.props.keys()].sort(), r.selector).toEqual(['background', 'color']);
+    for (const p of ['display', 'visibility', 'opacity', 'transform', 'clip', 'clip-path', 'margin', 'margin-top']) {
+      expect(main!.props.has(p), p).toBe(false);
+    }
+    for (const r of [main!, ...others]) {
+      expect(r.props.get('color'), r.selector).not.toBe(r.props.get('background'));
+      expect(r.props.get('color'), r.selector).not.toMatch(/transparent/);
+    }
+  });
+
+  test('N-07 a mark that cannot be made fails the build with its own error', async () => {
+    const moved = {
+      name: 'moved-source',
+      enforce: 'pre' as const,
+      transform: (code: string, id: string) => (id.endsWith('file-names.ts') ? code.replace('`baby-tracker-', '`backup-') : null),
+    };
+    const config = mergeConfig(trialConfig(join(root, 'broken')), { plugins: [moved] });
+    await expect(build({ ...config, configFile: false, logLevel: 'silent' })).rejects.toThrow(/test build: expected one/);
+  }, 60_000);
 
   test('D-07 the trial worker precaches exactly the trial files, and is otherwise the release worker', () => {
     const list = (files: Files) => {

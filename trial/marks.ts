@@ -25,6 +25,7 @@ export function trialMarks(): Plugin {
   let outDir = '';
   let base = '/';
   let named = false; // the backup file name was marked
+  let written = false; // the bundle is on disk
 
   return {
     name: 'bt-trial-marks',
@@ -47,12 +48,17 @@ export function trialMarks(): Plugin {
       handler(html) {
         let out = once(html, '<title>Baby Tracker</title>', `<title>${NAME}</title>`);
         out = once(out, 'name="apple-mobile-web-app-title" content="Baby"', `name="apple-mobile-web-app-title" content="${NAME}"`);
+        out = once(out, '<h1 class="skeleton-title">Baby Tracker</h1>', `<h1 class="skeleton-title">${NAME}</h1>`);
         out = once(out, '<div id="app"', `<div class="trial-line">${LINE}</div>\n    <div id="app"`);
         return once(out, '</head>', `  <link rel="stylesheet" href="${base}${cssFile}">\n  </head>`);
       },
     },
+    writeBundle() {
+      written = true;
+    },
     // After Vite has copied public/: the manifest and the icons are written over.
     closeBundle() {
+      if (!written) return; // a failed build also gets here: its own error is the one to show
       const manifest = join(outDir, 'manifest.webmanifest');
       const m = JSON.parse(readFileSync(manifest, 'utf8')) as Record<string, unknown>;
       writeFileSync(manifest, JSON.stringify({ ...m, id: './trial', name: NAME, short_name: NAME }, null, 2) + '\n');

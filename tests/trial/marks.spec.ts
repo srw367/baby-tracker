@@ -80,6 +80,7 @@ for (const size of [
       await page.getByRole('group', { name: /how much did baby like/i }).getByRole('button', { name: '4' }).click();
       await page.getByRole('group', { name: /how much did baby eat/i }).last().getByRole('button', { name: '3' }).click();
       const save = page.getByRole('button', { name: 'Save', exact: true });
+      await page.waitForTimeout(500); // as above: Save comes into view after the tap on "3"
       await save.click(); // fails if the line or anything else is in the way
       await expect(page).toHaveURL(/#\/$|\/$/);
     });

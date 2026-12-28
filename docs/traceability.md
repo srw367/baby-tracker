@@ -3592,7 +3592,7 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the release build carries no trace of the test marks | passing (#193) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the trial has the same files, plus one stylesheet for its line | passing (#193) |
 | D-07 | 3 | `tests/unit/build/trial-build.test.ts` | D-07 the trial script differs only in the backup file name, so storage code is the release code | passing (#193) |
-| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 index.html differs only in the title, the home-screen name, the line, its stylesheet and the script hash | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 index.html differs only in the title, the home-screen name, the loading heading, the line, its stylesheet and the script hash | passing (#193) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the manifest differs only in id, name and short_name | passing (#193) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 every icon has another colour, at the same size | passing (#193) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line keeps the top safe area and has a dark palette | passing (#193) |
@@ -3605,3 +3605,5 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | D-07 | 3 | `tests/trial/marks.spec.ts` | D-07 the test build works offline | passing (#193; local only) |
 | N-07, D-09 | 3 | `tests/trial/marks.spec.ts` | N-07 D-09 backups of the test build are named TEST- | passing (#193; local only) |
 | N-07, D-07 | 3 | `tests/trial/update.spec.ts` | N-07 D-07 a second test build takes over from the first and keeps the entries | passing (#193; local only) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line stays sticky at the top, above the app, padded for the safe area and never hidden | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 a mark that cannot be made fails the build with its own error | passing (#193) |
