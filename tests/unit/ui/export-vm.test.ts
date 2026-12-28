@@ -3,12 +3,14 @@
 // Snapshot = an upgraded v1 phone (records migrated to schema 2, dirty/localSeq kept) plus v2-only records. Synthetic data.
 import { describe, expect, test } from 'vitest';
 import { migrateRecord } from '../../../src/db/migrations';
+import { ENTRY_KINDS, type EntryKind } from '../../../src/domain/types';
 import { checkImportText } from '../../../src/io/import-check';
 import { TEXT, detailLine, hintText, jsonNoteText, prepareExport, savedText } from '../../../src/ui/view/export-vm';
 import {
   DEVICE_ID, EXPORTED_AT, NY, eid, fBottle, fBreast, fDiaper, fHome, fHomeZone, fPlace, fRunningBreast, fRunningSleep, fSetting, fSleep,
   fSolids, stored, tomb, PLACE_ID, type Rec,
 } from '../../fixtures/export-builders';
+import { medicine, temperature } from '../../fixtures/phase-1b';
 
 const env = { now: EXPORTED_AT, deviceId: DEVICE_ID, homeZone: NY, appVersion: '0.4.0', platform: 'apple' as const };
 /** A v1 record as an old phone held it, then run through the v1 -> v2 upgrade (what Dexie's upgrade does). */
@@ -160,5 +162,41 @@ describe('D-09.57 the export texts per platform (#85)', () => {
 
   test('D-09.57 the CSV note about deleted entries is unchanged', () => {
     expect(TEXT.csvNote).toBe('Deleted entries are only in the JSON backup.');
+  });
+});
+
+// #55: the kinds come from ENTRY_KINDS. A new kind fails the typecheck here until it has a sample, and fails these tests
+// until it is counted and summed.
+const SAMPLE: Record<EntryKind, (n: number) => Rec> = {
+  diaper: fDiaper,
+  feed: fBottle,
+  sleep: fSleep,
+  solids: fSolids,
+  medicine: (n) => medicine(n),
+  temperature: (n) => temperature(n),
+};
+const oneOf = (kinds: readonly EntryKind[]) => ({
+  entries: kinds.map((k, i) => stored(SAMPLE[k](i + 1))),
+  places: [stored(fHome())],
+  sharedSettings: [stored(fHomeZone())],
+});
+
+describe('D-09.96 every entry kind is in the export counts and in their sum (#55)', () => {
+  test.each(ENTRY_KINDS)('D-09.96 %s alone: counted once, and the JSON and CSV are made saying 1 entry', (kind) => {
+    for (const format of ['json', 'csv'] as const) {
+      const r = prepareExport(format, oneOf([kind]), env);
+      if (!r.ok) throw new Error(`${format} export failed: ${r.reason}`);
+      expect(r.prepared.counts.entries[kind]).toBe(1);
+      expect(detailLine(r.prepared)).toMatch(/ 1 entry( |$)/);
+    }
+  });
+
+  test('D-09.96 one of each kind: the sum is the number of kinds', () => {
+    for (const format of ['json', 'csv'] as const) {
+      const r = prepareExport(format, oneOf(ENTRY_KINDS), env);
+      if (!r.ok) throw new Error(`${format} export failed: ${r.reason}`);
+      for (const kind of ENTRY_KINDS) expect(r.prepared.counts.entries[kind], kind).toBe(1);
+      expect(detailLine(r.prepared)).toContain(`${ENTRY_KINDS.length} entries`);
+    }
   });
 });

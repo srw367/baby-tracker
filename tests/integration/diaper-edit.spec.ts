@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { expectTime, open, setTime } from './support';
+import { FORM_CONTROLS, expectTime, measureControls, open, setTime } from './support';
 
 // #26 verifier findings on #6: the edit screen (design 4.8), dark mode (5.4) and touch targets (N-01).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -135,15 +135,9 @@ test('N-01.1 on the edit screen every button, chip, input and textarea is at lea
   await goTo(page, `#/log/diaper/${first.id}`);
   await expect(page.getByText('Edit diaper')).toBeVisible();
   await page.getByRole('button', { name: 'Add a comment' }).click();
-  const controls = page.locator('main button:visible, main input:visible:not([type="checkbox"]), main textarea:visible, main select:visible');
-  const n = await controls.count();
-  expect(n).toBeGreaterThanOrEqual(10); // 3 type + 6 time + location chips + comment + Save
-  for (let i = 0; i < n; i++) {
-    const el = controls.nth(i);
-    const box = await el.boundingBox();
-    const label = (await el.textContent())?.trim() || (await el.getAttribute('aria-label')) || (await el.evaluate((e) => e.tagName));
-    expect(box!.height, `control "${label}"`).toBeGreaterThanOrEqual(60);
-  }
+  const controls = (await measureControls(page, FORM_CONTROLS)).filter((c) => c.shown);
+  expect(controls.length).toBeGreaterThanOrEqual(10); // 3 type + 6 time + location chips + comment + Save
+  for (const c of controls) expect(c.height, `control "${c.label}"`).toBeGreaterThanOrEqual(60);
 });
 
 test.describe('N-01.2 dark mode scan', () => {

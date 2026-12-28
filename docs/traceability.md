@@ -3589,3 +3589,13 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | D-09 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 a failed read of this phone's names says so, shows nothing to confirm and changes nothing | passing (#202) |
 | D-09, N-10 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-10 names are read only for the 50 entries shown | passing (#202) |
 | D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 a second tap 450 ms later, with "Delete and import" under the finger, deletes nothing | passing (#202) |
+
+#50 item 1 and #55: unit tests that pin behaviour already on main.
+
+| Req | Phase | File | Test | Status |
+| --- | --- | --- | --- | --- |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 %s is 0, not NaN and not -0 | passing (#50) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 lbToKg(1e22) and lbToKg(-1e22) keep their size | passing (#50) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 the other conversions are finite for 1e22 too | passing (#50) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.96 %s alone: counted once, and the JSON and CSV are made saying 1 entry | passing (#55) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.96 one of each kind: the sum is the number of kinds | passing (#55) |
