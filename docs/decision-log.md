@@ -367,3 +367,4 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 359 | 2026-12-28 | #157 gaps in the design: a Delete of an entry that has changed meanwhile is refused; starting an outing shows no Undo message, as for sleep; an outing over 24 hours is refused with "Use Past outing for older outings."; a refused second start shows the running card. | PM | #157, F-14 |
 | 360 | 2026-12-28 | #158: the time outside reads "None yet" for nothing, "0 min" and up as soon as there is some, hours as for sleep, and is blank until it has been read. | PM | #158, S-13 |
 | 361 | 2026-12-28 | The "Outside today" card is the last one on Home, after Catch up. Above the quick-log buttons it pushed Sleep partly off a small screen. | PM | #158, S-13, N-01 |
+| 362 | 2026-12-28 | D-12 is a Must (the PM had proposed Should), built in Phase 2 with sync. | PO | #184, D-12 |

@@ -164,7 +164,6 @@ As of 2026-12-28, 15:30 UTC. GitHub Issues are the task list; this is the summar
 ## Blocked / needs the product owner
 
 - #193: a private host for the parents' test build. The development PC can't serve it; the Pi is proposed.
-- #184: confirm D-12 as Should, in Phase 2.
 - #77: the remaining iPhone and Android device checks.
 
 ## Questions for the PO on return
