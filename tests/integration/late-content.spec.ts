@@ -19,7 +19,7 @@ test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
 type Late = 'places' | 'foods';
 type How = 'hold' | 'never' | 'UnknownError' | 'AbortError' | 'abort';
-type Gate = { held: number; release?: boolean };
+type Gate = { held: number; release?: boolean; landed?: boolean };
 
 /** From now on in this document, the named read is held, never answers, or fails. */
 async function lateRead(page: Page, which: Late, how: How) {
@@ -47,8 +47,9 @@ async function lateRead(page: Page, which: Late, how: How) {
           request.addEventListener('success', (ev) => {
             const spin = () => {
               store.count().onsuccess = () => {
-                if (gate.release) handler?.call(request, ev);
-                else spin();
+                if (!gate.release) return spin();
+                handler?.call(request, ev);
+                gate.landed = true;
               };
             };
             spin();
@@ -264,3 +265,70 @@ for (const [says, how] of BROKEN) {
     expect((await entryOf(page, ID_SOLIDS)).location).toEqual(HOME);
   });
 }
+
+// ---------------------------------------------------------------- a list later than the time limit is left out (#189)
+/** Lets the time limit pass with the read still held: the controls are then in use without the list. */
+async function passLimit(page: Page, control: Locator) {
+  await expect(control).toBeHidden();
+  await page.clock.runFor(1100);
+  await expect(control).toBeVisible();
+}
+/** The held list lands now; the pause gives the app time to paint it, if it were going to. */
+async function landLate(page: Page) {
+  await release(page);
+  await page.waitForFunction(() => (window as unknown as { gate: Gate }).gate.landed);
+  await page.waitForTimeout(300);
+}
+
+test('F-16.39 F-04.54 running sleep: places that arrive after the time limit move nothing; a place added then shows', async ({ page, context, baseURL }) => {
+  await places(page, context, baseURL);
+  const daycare = await page.evaluate(
+    () =>
+      new Promise<{ placeId: string; name: string }>((resolve, reject) => {
+        const open = indexedDB.open('baby-tracker');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('places').objectStore('places').getAll();
+          all.onsuccess = () => {
+            const p = (all.result as Array<{ id: string; name: string }>).find((x) => x.name === 'Daycare')!;
+            open.result.close();
+            resolve({ placeId: p.id, name: p.name });
+          };
+        };
+      }),
+  );
+  await seedSleep(page, { start: T - HOUR, location: daycare });
+  await openWithHeld(page, 'places', `#/log/sleep/${ID_SLEEP}`, builtGroup(page, 'Location'));
+  await passLimit(page, newPlaceChip(page));
+  await expect(placeChip(page, 'Daycare')).toHaveAttribute('aria-pressed', 'true');
+  await centred(addCommentBtn(page));
+  const before = await boxOf(addCommentBtn(page));
+  await landLate(page);
+  expect(await boxOf(addCommentBtn(page))).toEqual(before);
+  await expect(placeChip(page, PLACES.at(-1)!)).toHaveCount(0);
+  await expect(placeChip(page, 'Daycare')).toHaveAttribute('aria-pressed', 'true');
+
+  await newPlaceChip(page).click();
+  await main(page).getByRole('textbox', { name: 'New place' }).fill('Treehouse');
+  await btn(page, 'Use').click();
+  // A running screen keeps the typed name as its own pressed chip; the list, with the new place in it, now shows too.
+  await expect(placeChip(page, 'Treehouse (new)')).toHaveAttribute('aria-pressed', 'true');
+  await expect(placeChip(page, 'Treehouse')).toBeVisible();
+  await expect(placeChip(page, PLACES.at(-1)!)).toBeVisible();
+  expect((await entryOf(page, ID_SLEEP)).location.name).toBe('Treehouse');
+});
+
+test('F-18.41 F-07.58 editing solids: recent foods that arrive after the time limit are left out and move nothing', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedFoods(page);
+  await seedSolids(page, { id: ID_SOLIDS, start: T - HOUR, food: 'Pear' });
+  await openWithHeld(page, 'foods', `#/log/solids/${ID_SOLIDS}`, builtGroup(page, /like/i));
+  await passLimit(page, liking(page, 4));
+  await centred(liking(page, 4));
+  const before = await boxOf(liking(page, 4));
+  await landLate(page);
+  expect(await boxOf(liking(page, 4))).toEqual(before);
+  await expect(main(page).getByRole('button', { name: FOODS[0], exact: true })).toHaveCount(0);
+  await expect(foodBox(page)).toHaveValue('Pear');
+});
