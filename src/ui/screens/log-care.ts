@@ -11,6 +11,7 @@ import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { SHOW_LIMIT_MS } from '../components/late-list';
+import { BURST_WAIT_MS, READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { returnRoute } from '../return-route';
@@ -244,6 +245,7 @@ export const logCare: Screen = (root, ctx, route) => {
     async function refresh(choose: boolean): Promise<void> {
       const gen = ++generation;
       const at = eventTime();
+      const began = performance.now();
       try {
         if (kind === 'medicine') {
           if (numericIsManual) return;
@@ -268,6 +270,8 @@ export const logCare: Screen = (root, ctx, route) => {
             unavailable = needsConfirmation(latest, choices)
               ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE;
           }
+          // #208: it came late, and what it puts above Save moves Save under a finger. Not on the first opening.
+          if (latest && save.isConnected && performance.now() - began >= BURST_WAIT_MS) saveWait.again();
         } else {
           const latest = await ctx.entries.latestCare('temperature', ctx.now());
           if (disposed || gen !== generation) return;
@@ -503,7 +507,9 @@ export const logCare: Screen = (root, ctx, route) => {
       } finally { busy = false; save.disabled = requiresReopen; }
     } }) : undefined;
 
-    const save = action(kind === 'medicine' ? 'Save dose given' : 'Save reading taken', () => void write(), 'btn btn-primary btn-action');
+    const save = h('button', { type: 'button', class: 'btn btn-primary btn-action btn-wait' }, kind === 'medicine' ? 'Save dose given' : 'Save reading taken');
+    const saveWait = waitToBeRead(save, READ_WAIT_MS, { idle: true }); // before the listener that saves
+    save.addEventListener('click', () => void write());
     async function write() {
       if (busy || held || requiresReopen) return;
       const tapped = save.getBoundingClientRect().top;
@@ -598,7 +604,7 @@ export const logCare: Screen = (root, ctx, route) => {
       : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
     frame.errorAbove(save);
-    cleanup = () => { stopTick(); fields.dispose(); frame.release(); };
+    cleanup = () => { stopTick(); saveWait.dispose(); fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
     if (!disposed) root.append(h('p', { role: 'alert' }, 'Could not open this form.'));

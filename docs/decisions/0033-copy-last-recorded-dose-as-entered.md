@@ -36,3 +36,9 @@ Choosing a product no longer always clears the pair. Tapping the medicine alread
 ## Amendment, 2026-12-23 (PO decision 315, #149)
 
 A temperature reading and method are no longer copied. A new temperature form starts with an empty reading and no method, so the 2026-12-22 amendment's clearing of them no longer applies: a temperature save has nothing copied to refuse when the history changes. The medicine rules above are unchanged.
+
+## Amendment, 2026-12-28 (#208)
+
+After a change of medicine or time, Save is hidden for at most 1 s while the last dose is read (#189). A slower read then filled in the dose and moved Save under a finger, so a tap could save a dose nobody had seen. Added: when that read puts a dose, or a statement about a last dose, on the form 400 ms or more after it began, Save takes no press for 800 ms (ADR 0050). Nothing else changes.
+
+A larger redesign was tried four times and rejected, because each version hid or delayed something the form otherwise shows. What remains as before: a first opening of the form waits for the read, and a tick or another tab may still move Save, with the dose already in view.
