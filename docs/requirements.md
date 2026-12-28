@@ -1,6 +1,6 @@
 # Baby Tracker — Requirements
 
-Baseline as of 2026-12-09. 70 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21, F-22 wording changed by PO 2026-12-21). Verification for each is in
+Baseline as of 2026-12-09. 71 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21, F-22 wording changed by PO 2026-12-21, D-12 added 2026-12-28). Verification for each is in
 `docs/vv-plan.md`; phase assignment is in `docs/build-plan.md`.
 
 ## Purpose and scope
@@ -95,6 +95,7 @@ reach it; the server is the source of truth.
 | D-09 | Export all data to CSV/JSON; import a JSON export | Should |
 | D-10 | Every time is stored in UTC together with the time zone of the phone that logged it; durations are computed from UTC, so they stay correct across time zone changes and daylight saving switches | Must |
 | D-11 | The timeline and all stats use one home time zone (Eastern, changeable in settings) on both phones, wherever the phones are; an entry logged in another zone also shows its local time | Must |
+| D-12 | When entries logged on different phones look like the same event (same kind, at about the same time), after an import or a sync, the app flags them and lets a parent keep both or remove one. It never removes or merges entries by itself | Should |
 
 ## Privacy, security and backup
 

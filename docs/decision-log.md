@@ -360,3 +360,6 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 352 | 2026-12-24 | Browser test runs in two worktrees must not share port 4173: a run whose log says the port is in use has tested the other copy and doesn't count. | PM | - |
 | 353 | 2026-12-24 | Delete on a weight or height edit screen is refused when the entry changed since, as on a breast feed. | PM | #156, F-07 |
 | 354 | 2026-12-24 | The weight and height release passed both reviews, their re-checks and CI (3511646). It waits on its branch for the conditions of outings-and-growth.md 2.1, the parents' own test among them. | PM | #156, #193 |
+| 355 | 2026-12-28 | PO approved D-12 as worded in #184: flag entries from two phones that look like the same event; a parent keeps both or removes one. 71 requirements. Priority Should and Phase 2 are the PM's proposal, to be confirmed by the PO. Design first; nothing is built yet. | PO | #184, D-12 |
+| 356 | 2026-12-28 | PO approved the plan to the end of the week's budget: risky cases of #189, then outings (#157) and time outside (#158) on a branch on top of 0.3.0, then #177. Version 0.3.0 stays unreleased until the parents' trial. | PO | #189, #157, #158, #177 |
+| 357 | 2026-12-28 | The trial build can't be hosted from the development PC. Another private host is being checked with the PO. | PO/PM | #193 |
