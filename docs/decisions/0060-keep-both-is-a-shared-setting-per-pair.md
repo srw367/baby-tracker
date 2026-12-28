@@ -1,7 +1,7 @@
 # 0060. Each answer about a pair is its own shared setting, reserved in version 4
 
 - Date: 2026-12-28
-- Status: proposed
+- Status: accepted
 - Requirements: D-12, D-04, D-09, N-07, N-09, N-10
 - Issue: #184. Design: `docs/design/same-event.md` §5.1, §6
 

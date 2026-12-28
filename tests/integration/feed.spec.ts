@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type BrowserContext, type Page } from '@playwright/test';
-import { expectTime, open, setTime, writeUnseen } from './support';
+import { FORM_CONTROLS, expectTime, measureControls, open, setTime, writeUnseen } from './support';
 
 // #7 log a feed (F-01 no solids, F-04, F-06, F-08; design entry-logging-ui 5.1, 6.2, 6.3, 6.5, 10).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -981,16 +981,10 @@ test('N-01.1 every button, chip, input and textarea on the feed chooser, running
   for (const name of [/^Bottle/, /^Past feed/] as const) {
     expect((await btn(page, name).boundingBox())!.height, String(name)).toBeGreaterThanOrEqual(60);
   }
-  const controls = 'main button:visible, main input:visible:not([type="checkbox"]), main textarea:visible, main select:visible';
   const scan = async (where: string) => {
-    const c = page.locator(controls);
-    const n = await c.count();
-    expect(n, where).toBeGreaterThanOrEqual(6);
-    for (let i = 0; i < n; i++) {
-      const el = c.nth(i);
-      const label = (await el.textContent())?.trim() || (await el.getAttribute('aria-label')) || (await el.evaluate((e) => e.tagName));
-      expect((await el.boundingBox())!.height, `${where}: control "${label}"`).toBeGreaterThanOrEqual(60);
-    }
+    const controls = (await measureControls(page, FORM_CONTROLS)).filter((c) => c.shown);
+    expect(controls.length, where).toBeGreaterThanOrEqual(6);
+    for (const c of controls) expect(c.height, `${where}: control "${c.label}"`).toBeGreaterThanOrEqual(60);
   };
   await scan('chooser');
   await goTo(page, '#/log/feed/bottle');
