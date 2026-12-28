@@ -94,6 +94,9 @@ export function createLocationField(
   };
 
   const set = (next: LocationFieldState) => {
+    // The parent has changed the place: a list that came too late to be painted is shown now, so the place just left
+    // is one tap away. Chips are new elements, so a quick second tap is ignored on all of them (ADR 0050).
+    if (next.choice !== state.choice) places = known;
     state = next;
     paint();
     o.onChange(state);

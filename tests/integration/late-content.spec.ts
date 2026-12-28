@@ -391,3 +391,39 @@ for (const u of UNSEEN) {
     await u.done(page);
   });
 }
+
+// ---------------------------------------------------------------- places later than the limit: a change of place shows them all
+test('F-16.40 F-04.55 running sleep: after late places, a tap on another place shows every place; a quick second tap changes nothing', async ({ page, context, baseURL }) => {
+  await places(page, context, baseURL);
+  const daycare = await daycareRef(page);
+  await seedSleep(page, { start: T - HOUR, location: daycare });
+  await openWithHeld(page, 'places', `#/log/sleep/${ID_SLEEP}`, builtGroup(page, 'Location'));
+  await passLimit(page, newPlaceChip(page));
+  await landLate(page);
+  await expect(placeChip(page, PLACES.at(-1)!)).toHaveCount(0);
+  await centred(placeChip(page, 'Home'));
+  const home = await boxOf(placeChip(page, 'Home'));
+  const aim = { x: home.x + home.width / 2, y: home.y + home.height / 2 };
+  const stored = async () => (await entryOf(page, ID_SLEEP)).location.name;
+
+  await page.clock.pauseAt((await pageNow(page)) + 1000);
+  await tapAt(page, aim);
+  await expect.soft(placeChip(page, 'Daycare'), 'the place just left is still one tap away').toBeVisible({ timeout: 1000 });
+  await expect(placeChip(page, PLACES.at(-1)!)).toBeVisible({ timeout: 1000 });
+  // Another chip now lies where Home was tapped: without the guard the second tap would choose it.
+  const under = await page.evaluate((p) => document.elementFromPoint(p.x, p.y)?.closest('button')?.textContent, aim);
+  expect(under, 'a different chip is under the finger').toBeTruthy();
+  expect(under).not.toBe('Home');
+  await page.clock.runFor(150);
+  await tapAt(page, aim);
+  await page.clock.runFor(100);
+  await page.clock.resume();
+  await expect.poll(stored).toBe('Home');
+  await page.waitForTimeout(300);
+  expect(await stored()).toBe('Home');
+  await expect(placeChip(page, 'Home')).toHaveAttribute('aria-pressed', 'true');
+  // One tap undoes the mis-tap, and a saved place other than the default can be kept.
+  await placeChip(page, 'Daycare').click();
+  await expect.poll(stored).toBe('Daycare');
+  await expect(main(page).getByRole('checkbox', { name: 'Use for all new entries until I clear it' })).toBeVisible();
+});
