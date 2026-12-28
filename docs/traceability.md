@@ -3837,3 +3837,14 @@ now also expects `outsideMs: 0` on an empty day.
 | F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.33 F-16.48 past outing form: the button under Location does not move when the places land, and works | passing |
 | F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.34 F-16.49 past outing form: when the places read %s, the button under Location is %s and works | passing |
 | F-14, F-16 | 3 | `tests/integration/late-content.spec.ts` | F-14.35 F-16.50 past outing form: places that arrive after the time limit move nothing | passing |
+| S-13, P-09 | 3 | `tests/unit/domain/time-outside-validation.test.ts` | S-13.23 P-09 five ticks over three outings validate three times | passing |
+| S-13, P-09 | 3 | `tests/unit/domain/time-outside-validation.test.ts` | S-13.23 an invalid outing counts for nothing on every tick and is judged once | passing |
+| S-13, P-09 | 3 | `tests/unit/domain/time-outside-validation.test.ts` | S-13.23 an entry changed by the next data load is judged again, both ways | passing |
+| F-07, F-14 | 3 | `tests/integration/outings.spec.ts` | F-07 F-14 start %s, change to %s, Delete: "%s" | passing |
+| F-07, F-14 | 3 | `tests/integration/outings.spec.ts` | F-07 F-14 on the edit screen a type tapped but not saved is not the one the delete message names | passing |
+| F-14, F-08 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-08 type a comment, tap Stop at once: the comment is stored | passing |
+| F-14, F-08 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-08 the comment write of that tap fails: Stop writes it again, stores it and stops | passing |
+| F-14, F-16 | 3 | `tests/integration/outings.spec.ts` | F-14.3 F-16 type a new place, Use, Stop at once: the place is stored | passing |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 first readings saved while the form is open move neither Save nor the boxes ({…}x{…}) | passing |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 with a weight line shown, a first height reading saved meanwhile does not move Save | passing |
+| F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 a shown reading deleted meanwhile is no longer said, and Save does not move | passing |

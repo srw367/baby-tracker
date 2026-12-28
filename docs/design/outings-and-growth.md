@@ -167,6 +167,10 @@ Comment), as on the other forms (decision 114).
   `Last weight · Dec 3, 10:00 AM · 20 days ago · 12 lb 8 oz`, and the same for height.
   They are found separately, since the last weight and last height can be in different
   entries. An edit shows neither.
+- **A reading that arrives while the form is open** (another tab) moves no control
+  (#189). A measure with no reading when the form opened is said at the end of the form,
+  below Optional; one said above Save keeps its room if its line goes or gets shorter.
+  A newer reading that makes a shown line wrap once more still moves what is below it.
 - **Pounds and ounces.** Ounces may have decimals, from 0 to below 16. With ounces, the
   pounds must be a whole number. With ounces empty, decimal pounds are accepted, since
   some scales show them. Stored value: `lb + oz / 16`.
@@ -258,6 +262,8 @@ Decided while building #157 (PM):
   time." A stay of several days is a temporary default location, not an outing.
 - **Zones.** Start keeps the zone of the phone at Start, end the zone at Stop. The
   length comes from UTC. Edits keep each end's zone.
+- **The delete message** names the type stored when the entry is deleted: "Walk deleted" for one started as an
+  Outing and changed to Walk / hike.
 - **Undo** of a start deletes the outing, Undo of a stop makes it run again, as today.
 - **The running screen's writes** (Stop, type, place, comment, Delete) send no
   `ifLocalSeq`, so a change made meanwhile never makes them fail. Nothing writes to an
@@ -320,7 +326,8 @@ What the line shows (PM, #158):
 
 - No time at all reads "None yet". Anything above 0 ms shows the time, "0 min" in the first minute.
 - Whole hours read as sleep does, "1 h 0 min", from the same formatter.
-- Invalid or damaged entries are left out, as in the other totals.
+- Invalid or damaged entries are left out, as in the other totals. Home repaints every second, so each outing is
+  validated once per data load, not per tick; a changed entry arrives as a new object and is judged again (P-09).
 - The value is blank, with its space kept, until the day has been read, as on the night card.
 
 So a walk from 11:30 PM to 12:30 AM gives 30 minutes to each day, and two overlapping
