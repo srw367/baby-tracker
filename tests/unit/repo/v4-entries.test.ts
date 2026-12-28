@@ -289,7 +289,8 @@ describe('F-22 S-13 catch-up and the daily totals are not extended to the new ki
   test('S-13 control: growth and outing entries count as no sleep, feed or diaper', () => {
     const day = dayBounds('2027-01-15', NY);
     const totals = summarizeDay([fGrowth(1), fOuting(2), fRunningOuting(3)] as never, day, NOW, 'us');
-    expect(totals).toEqual(summarizeDay([], day, NOW, 'us'));
+    // Time outside is the one total they add to (#158): the stopped outing's 45 min and the running one's 30 min.
+    expect(totals).toEqual({ ...summarizeDay([], day, NOW, 'us'), outsideMs: 75 * MIN });
   });
 });
 

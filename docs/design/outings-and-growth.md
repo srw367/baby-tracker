@@ -314,6 +314,13 @@ A running outing also has its timer card on top, like the other timers.
 2. Cut each to the home-zone day, and to now. A running one ends now.
 3. Merge those that overlap, then add up.
 
+What the line shows (PM, #158):
+
+- No time at all reads "None yet". Anything above 0 ms shows the time, "0 min" in the first minute.
+- Whole hours read as sleep does, "1 h 0 min", from the same formatter.
+- Invalid or damaged entries are left out, as in the other totals.
+- The value is blank, with its space kept, until the day has been read, as on the night card.
+
 So a walk from 11:30 PM to 12:30 AM gives 30 minutes to each day, and two overlapping
 outings are not counted twice. Phase 4 uses the same function per day for S-09. The day
 length is 23 or 25 h on daylight-saving days (`dayBounds`). `listByDay` already returns

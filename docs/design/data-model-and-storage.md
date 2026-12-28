@@ -656,6 +656,7 @@ summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'us' | 'metric'): 
   bottleVolume: { value: number; unit: 'oz' | 'ml' };  // bottles started in the day, in display unit
   breastMs: { left: number; right: number };  // Σ overlap of each segment with the day, open segment up to now
   diapers: { total: number; wet: number; dirty: number };  // 'both' counts in wet and dirty (Q14)
+  outsideMs: number;          // outings and walks, cut to the day and to now, overlaps counted once
 }
 ```
 
@@ -666,8 +667,9 @@ Solids entries are ignored by every field of `summarizeDay`: `feedCount`
 counts `kind: 'feed'` only and `bottleVolume` bottles only (ADR 0024,
 `solids.md` §7.1, pending PO question Q1 there).
 
-Time outside (also on the S-13 card list) needs outings, which are Phase 3; the
-card is hidden in Phase 1 (Q8, resolved).
+Time outside (also on the S-13 card list) is `outsideMs`, added in Phase 3 with
+outings (#158, `outings-and-growth.md` §6; hidden in Phase 1, Q8). Only valid,
+live outings count; a running one ends now.
 
 ### 5.4 Units [F-13]
 

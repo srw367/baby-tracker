@@ -99,13 +99,6 @@ test('S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz
   await expect(page.getByText('Diapers · 1')).toBeVisible();
 });
 
-test('S-13.9 the time-outside card is absent in Phase 1; the Naps, Feeds and Diapers cards are shown', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await open(page, baseURL);
-  for (const t of ['Naps today · 0', 'Feeds · 0', 'Diapers · 0']) await expect(page.getByText(t)).toBeVisible();
-  await expect(page.getByText(/time outside/i)).toHaveCount(0);
-});
-
 // Fixture (EST, UTC-5), now = 2027-01-15T20:00Z = 15:00 EST. Last night window = [14 Jan 18:00, 15 Jan 12:00) = [23:00Z, 17:00Z).
 //   night sleeps 01:00-04:00Z (3 h), 06:00-09:30Z (3 h 30), 10:30-12:20Z (1 h 50) = 8 h 20 m, woke 2x, longest 3 h 30, first 8:00 PM.
 //   naps today 17:30-18:30Z (1 h) and 19:00-19:30Z (30 min) = 2 naps; Awake = since 19:30Z = 30 min.
