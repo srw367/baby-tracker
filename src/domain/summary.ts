@@ -43,6 +43,15 @@ function round2(x: number): number {
   return x < 0 && r !== 0 ? -r : r;
 }
 
+// Home asks again every second with the same entries, and validating one costs time zone look-ups. So an outing is judged
+// once per object: every data load makes new objects, and an entry is never changed in place. Import mode reads no clock.
+const judged = new WeakMap<Entry, boolean>();
+function isValidOuting(e: Entry, now: UtcMs): boolean {
+  let valid = judged.get(e);
+  if (valid === undefined) judged.set(e, (valid = validateEntry(e, { now, mode: 'import' }).length === 0));
+  return valid;
+}
+
 /**
  * Totals for one home-zone day. Deleted entries are ignored by every field; solids count as feeds but add no volume or breast time.
  * Sleep and breast segments count their overlap with the day (running ones up to `now`);
@@ -90,7 +99,7 @@ export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'u
       out.solids.count += 1;
       if (out.solids.lastStart === null || e.start > out.solids.lastStart) out.solids.lastStart = e.start;
     } else if (e.kind === 'outing') {
-      if (validateEntry(e, { now, mode: 'import' }).length === 0) outings.push({ start: e.start, end: Math.min(e.end ?? now, now) });
+      if (isValidOuting(e, now)) outings.push({ start: e.start, end: Math.min(e.end ?? now, now) });
     } else if (e.kind === 'feed') {
       if (startsInDay(e.start)) {
         out.feedCount += 1;
