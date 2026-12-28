@@ -625,6 +625,7 @@ interface ImportSummary {
   willDelete: { entries: Record<EntryKind, number>; places: number; total: number };
                                          // live records on this phone that the file marks deleted
   settingChanges: SettingChange[];       // validated values only, shown in <bdi> (§8.3)
+  deletedMedicine: Entry[];              // medicine entries among willDelete: this phone's values, newest first (#202)
   keptLocal: number;                     // skipped because this phone's copy differs
   unreadableInFile: number;
   changesExisting: boolean;              // any 'updated' outcome (deletion, seed, repair)
@@ -675,7 +676,9 @@ After the outcomes are known (§6), these checks can refuse the import:
    repository never writes a record it has not validated).
 5. `new` → `bulkAdd({ ...record, rev: null, dirty: 1, localSeq: 1 })`. `add`,
    not `put`, so an id that appeared meanwhile fails instead of overwriting.
-6. `updated` → `bulkPut({ ...fileRecord, rev: null, dirty: 1, localSeq: next })`,
+6. `updated` → `bulkPut({ ...fileRecord, rev: null, dirty: 1, localSeq: next })`
+   (an entry deleted by §6 row 5: this phone's record with `deleted: 1` in
+   place of `fileRecord`),
    `next = local.localSeq + 1` when that is a safe integer, else 1; for the
    `local-unreadable` case with a raw own `deleted === 1`, also `deleted: 1`
    (§6 row 3).
@@ -729,7 +732,7 @@ canonical JSON of the synced fields.
 | 2 | equal | equal | **unchanged** | — |
 | 3 | unreadable (fails validation) | valid | **updated** (`local-unreadable`) with the file's copy. If the raw local record has an own `deleted === 1`, the stored result keeps `deleted = 1`; if that result would be invalid (a `home` place) → **skipped** (`local-deleted`) | recovery from a good backup, without bringing back something that was deleted (D-05) |
 | 4 | tombstone | live | **skipped** (`local-deleted`) | D-05: a delete does not reappear |
-| 5 | live | tombstone | **updated** (`tombstone`): the file's tombstone replaces it. Exception: a place that is this phone's temporary default → **skipped** (`temp-default`), as `removePlace` refuses it (F-19) | D-05: deletes propagate |
+| 5 | live | tombstone | **updated** (`tombstone`). An entry: **this phone's record** is kept and marked `deleted: 1` (`rev null`, `dirty 1`, `localSeq` + 1), so a correction made on this phone is not overwritten (#202); medicine entries are named (§8.2). A place: the file's tombstone replaces it. Exception: a place that is this phone's temporary default → **skipped** (`temp-default`), as `removePlace` refuses it (F-19) | D-05: deletes propagate, and lose no values |
 | 6 | tombstone | tombstone, other fields differ | **unchanged** | deleted either way; keep local bytes |
 | 7 | seed, untouched: place `home` or setting `homeZone` with `localSeq = 1` and `rev = null` | differs | **updated** (`seed`) | the value `openDb` seeded on a fresh phone is not a parent's choice; without this a restore keeps "Home"/Eastern instead of the backup's values (D-09 round trip) |
 | 8 | anything else (differs) | differs | **skipped** (`local-differs`): this phone's copy is kept | no clock-free signal says the file is newer; the phone's copy is what the parents see and may hold edits made after the backup |
@@ -749,7 +752,8 @@ Typical cases:
   are untouched; entries edited since are row 8 (kept); entries deleted since
   stay deleted (row 4); nothing is lost.
 - Importing a newer file that deleted entries: row 5; the summary shows the
-  deletions per kind and asks twice (§8.2).
+  deletions per kind, names the medicine entries, and asks twice (§8.2). The
+  two phones' deleted copies may differ; row 6 leaves each as it is.
 
 Places with a different id but the same name (ADR 0021 matching) are both
 kept: entries link to places by id, and merging ids would rewrite entries.
@@ -976,13 +980,32 @@ commits or aborts as a whole).
 
 - Column headings: New, Updated, Already here ("Here"), Kept this phone's
   ("Kept").
-- The Import button names what it does: "Import 9 new entries"; with
-  deletions "Import 9 new, delete 2"; with only other updates "Import 9 new,
-  update 1". It is hidden when `nothingToDo`.
+- The Import button names what it does: "Import 9 new"; with deletions
+  "Import 9 new, delete 2"; with other updates "Import 9 new, update 1". With
+  nothing new it still says so ("Import 0 new, delete 2"), as the result line
+  does; only untouched defaults changing reads "Import settings". It is hidden
+  when `nothingToDo`.
 - **Deletions** (`willDelete.total > 0`): a separate warning block with the
   counts per kind (and places), "This can't be undone.", and a second
   confirmation step before the write. The second step's button is "Delete and
   import".
+- **Deleted medicine** (#202, D-05, F-21): under the counts, in the warning
+  and again in the second step, one line for each medicine entry to be
+  deleted, newest first: `Tylenol · 2.5 mL · Dec 28, 3:02 AM · This phone`.
+  The values are this phone's (a damaged entry: the file's). Date and time are
+  written as on the medicine form: home zone, the year when it is not the
+  current one, the home zone's label when the phone is in another zone, and the
+  local time too for an entry logged in another zone (D-11). The last part is
+  the parent name, else "This phone" or "Other phone". At most 50, then "and 3
+  more medicine entries". The medicine and parent names are text nodes in
+  `<bdi>`. If this phone's zone or names can't be read, the screen says
+  "Couldn't read this phone's data. Nothing was changed. Try again." and offers
+  "Check again". A damaged medicine entry here whose file record is of another
+  kind is counted under that kind and not named: nothing from a record that
+  failed a check is shown (§8.3).
+- **"Delete and import"** takes no press for 800 ms after it comes up
+  (`waitToBeRead`, ADR 0050): it can come up under the finger, and it can't be
+  undone. The second step opens scrolled to its question.
 - **"Export this phone first"** is shown whenever the import changes
   existing data other than untouched seed defaults (any deletion, or any update
   that is not a seed replacement, such as a repair of a damaged record; decision
@@ -1267,11 +1290,12 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | --- | --- |
 | D-09.2 | (existing, clarified) Export, wipe (new factory, `openDb` seeds Home and the home zone), import: entries, places and settings deep-equal the originals, including a renamed Home, home zone `America/Chicago` and a temporary default (the frozen `v1-sample.json` too) |
 | D-09.3 | (revised) Existing ids: an identical record → `unchanged`, the stored record (with `updatedAt`, `dirty`, `localSeq`) byte-equal afterwards; a record whose comment differs → `skipped` (`local-differs`), local copy kept byte-equal, even when the file's `updatedAt` is far later (clocks are not used, D-04) |
-| D-09.21 | Tombstones [D-05]: file tombstone over a live local entry → `updated` (`tombstone`): stored record equals the file's with `rev null`, `dirty 1`, `localSeq` + 1, and it leaves `listByDay`; local tombstone vs live file copy → `skipped` (`local-deleted`), still deleted; both deleted → `unchanged`; a new tombstone is inserted deleted; a file tombstone for the place that is this phone's temporary default → `skipped` (`temp-default`); `willDelete` counts per kind are right |
+| D-09.21 | Tombstones [D-05]: file tombstone over a live local entry → `updated` (`tombstone`): stored record equals this phone's with `deleted 1`, `rev null`, `dirty 1`, `localSeq` + 1 (#202), and it leaves `listByDay`; local tombstone vs live file copy → `skipped` (`local-deleted`), still deleted; both deleted → `unchanged`; a new tombstone is inserted deleted; a file tombstone for the place that is this phone's temporary default → `skipped` (`temp-default`); `willDelete` counts per kind are right |
 | D-09.22 | `rev` is never kept [D-04]: a crafted file tombstone with `rev: 5` over a live local entry → `updated`, stored with `rev: null`, and `restore(id)` afterwards succeeds and makes it live again; new records with `rev: 7` are stored with `rev: null`; a file copy that differs from the local one only in `rev` is `unchanged`; `rev` never changes an outcome (file rev 5 vs local rev null, comment differs → `skipped`) |
 | D-09.23 | Seeds: a fresh database (Home "Home", home zone New York, both `localSeq 1`, `rev null`) and a file with Home "Casa" and Chicago → both `updated` (`seed`) and `settingChanges` lists both; after the parent renamed Home on the phone (`localSeq 2`) → `skipped` and the phone's name stays |
 | D-09.24 | Local unreadable: a stored entry with the file's id but `details: null` → `updated` (`local-unreadable`) and afterwards it is the file's valid record |
 | D-09.38 | Damaged local tombstone stays deleted [D-05]: a stored entry with the file's id, `details: null` and own `deleted: 1`, against a valid live file copy → `updated` (`local-unreadable`) and stored deleted (`deleted 1`, not in `listByDay`); the same with `deleted` only on the prototype (not own) → stored live; a damaged `home` place with own `deleted: 1` → `skipped` (`local-deleted`) |
+| D-09.94 | Deletion keeps this phone's values (#202) [D-05]: a corrected entry of each kind deleted by a file is stored with this phone's values and `deleted: 1`; a second import writes nothing; imports in both directions settle; an entry already deleted here, a running entry and a stale preview behave as before; places and damaged records as before |
 | D-09.25 | Running timers [F-04]: this phone runs sleep A, the file has a different running sleep B → `running-conflict`, nothing written; a file tombstone for running sleep A → `running-conflict`; a file copy of A with another comment → `skipped` (`local-differs`, no change, no refusal); a file copy of running A that is unreadable locally is handled by row 3 (a damaged record is not a running timer); the same running sleep on both sides → `unchanged`; a running feed in the file while a sleep runs here → imported |
 | D-09.36 | Future times at plan time: with `now` fixed, a file entry whose `start` (or `end`, a segment time, `createdAt`, `updatedAt`) is `now + 1 day + 1 ms` → `future-time` with a problem for that record; `now + 1 day` exactly → accepted; nothing written |
 | N-10.2 | Totals after the merge: with `TOTAL_ENTRIES_MAX` injected as 10, 8 stored + 3 new → `storage-limit`, nothing written; 7 + 3 → imported; the same for places and settings with their caps. The default constants (25 MiB, 60,000, 1,000, 1,000, 100 MB, 1 day) are pinned by a test with a comment pointing to data-model §4.4 |
@@ -1292,6 +1316,7 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.33 | Dry run in the UI: choose a file, see the summary, Cancel → raw IndexedDB unchanged; choosing the same file after importing it shows "Everything in this file is already on this phone." and no Import button (backup gate evidence) |
 | D-09.34 | Refusals in the UI: a newer file, a damaged file (bad record), a non-export JSON, a file over 25 MB, a file with a time too far ahead and a running-timer conflict each show their reason text and "Nothing was changed"; raw IndexedDB unchanged; touch targets ≥ 60 px on both screens; dark mode tokens apply (N-01, N-02) |
 | D-09.37 | Deletions and safeguards: a file that deletes 1 feed and 1 sleep shows the deletion block ("Feeds 1 · Sleep 1", "This can't be undone.") and the button "Import N new, delete 2"; tapping it shows the second step; Back returns to the summary with nothing written; "Delete and import" writes; "Export this phone first" is shown when the plan has any update or deletion and hidden when it only adds, and tapping it opens the export panel without writing data; a file that only adds shows no deletion block and no second step; a seed change shows "Home time zone → America/Chicago" and "Home is renamed → Casa"; a valid file renaming Home to `<img src=x onerror=alert(1)>` shows that literal text inside a `<bdi>`, with no `img` element |
+| D-09.95 | Deleted medicine is named (#202) [F-21, P-09]: in the warning and the second step, with name, dose, date, time and whose phone, newest first; 50 and "and N more"; a name with HTML shows as text; a damaged medicine entry is named with the file's values; on a small screen the confirm button is reached, at least 60 px, and not tapped by a double tap. (V) for the text, (P) for the screen |
 | P-09.S21 | File text never reaches the page: a file whose invalid records hold `<img src=x onerror=alert(1)>` and the sentinel `ZZSENTINEL` in a comment, a name, an unknown record key, an unknown setting key, a duplicate setting key, `kind`, `appVersion` and a 200,000-deep value; a second file that is invalid JSON containing the sentinel; both picked with the sentinel and the `img` text in the **file name**: the problem list and summary are app text and numbers only, each variable part in a `<bdi>`; every `RecordProblem.field` is from the fixed list and contains neither the sentinel nor `<`; no `img` element, no dialog, no `securitypolicyviolation`; no `console` message, page error or `Error` message contains the sentinel |
 | P-09.S22 | No network: during an export (the share path) and an import, every request is same-origin and none is made by the page; no `securitypolicyviolation`. (I) `src/io/` and `src/ui/files.ts` contain no `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, URL literal or `console.`; `src/io/` imports no Dexie and no DOM |
 | P-09.S23 | (V, CI) Fixture guard: `.gitignore` has no `!tests/fixtures/**` line, only named exceptions for synthetic fixtures (§14); every committed `*.json` under `tests/fixtures/exports/` uses only synthetic ids (each UUID in it is either one repeated hex character apart from the version and variant digits, e.g. `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, or the counter form `^[0-9]{8}-0000-4000-8000-[0-9]{12}$`); no file under `tests/` is named like an export (`baby-tracker-*.json`, `baby-tracker-*.txt`, `*.csv`) unless listed as an exception; `.gitignore` has `baby-tracker-*.txt` and `*baby-tracker-[0-9]*` (#85). The name check covers **all tracked files**, not only `tests/`, and flags `baby-tracker-2026-12-10-0930` with `.txt`, ` (1).txt`, `.json.txt`, `.txt.zip` or no ending, and the same after "Copy of "; the synthetic-id check covers every file in `tests/fixtures/exports/`, whatever its ending |

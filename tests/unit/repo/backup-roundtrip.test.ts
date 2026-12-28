@@ -241,8 +241,8 @@ describe('D-09.10 the dry run writes nothing; apply writes exactly the plan', ()
     expect(JSON.stringify(now(eid(1)))).toBe(JSON.stringify(was(eid(1))));
     expect(JSON.stringify(now(eid(3)))).toBe(JSON.stringify(was(eid(3))));
     expect(now(eid(3)).comment).toBe('phone');
-    // updated: the file's tombstone, rev null, dirty 1, localSeq + 1
-    expect(now(eid(2))).toEqual({ ...tomb(fSleep(2)), rev: null, dirty: 1, localSeq: 2 });
+    // updated: deleted as in the file, with this phone's values (design 6 row 5, #202); rev null, dirty 1, localSeq + 1
+    expect(now(eid(2))).toEqual({ ...fSleep(2), deleted: 1, rev: null, dirty: 1, localSeq: 2 });
     // new: as in the file (a tombstone stays a tombstone), rev null, dirty 1, localSeq 1
     expect(now(eid(4))).toEqual({ ...fDiaper(4), rev: null, dirty: 1, localSeq: 1 });
     expect(now(eid(5))).toEqual({ ...fSleep(5), rev: null, dirty: 1, localSeq: 1 });
