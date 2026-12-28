@@ -3607,3 +3607,13 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | N-07, D-07 | 3 | `tests/trial/update.spec.ts` | N-07 D-07 a second test build takes over from the first and keeps the entries | passing (#193; local only) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line stays sticky at the top, above the app, padded for the safe area and never hidden | passing (#193) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 a mark that cannot be made fails the build with its own error | passing (#193) |
+
+#50 item 1 and #55: unit tests that pin behaviour already on main.
+
+| Req | Phase | File | Test | Status |
+| --- | --- | --- | --- | --- |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 %s is 0, not NaN and not -0 | passing (#50) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 lbToKg(1e22) and lbToKg(-1e22) keep their size | passing (#50) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 the other conversions are finite for 1e22 too | passing (#50) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.96 %s alone: counted once, and the JSON and CSV are made saying 1 entry | passing (#55) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.96 one of each kind: the sum is the number of kinds | passing (#55) |

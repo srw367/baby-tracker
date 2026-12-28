@@ -2,7 +2,7 @@ import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Page } from '@playwright/test';
 import {
   CHIP_15, COULDNT_LOAD, HOUR, MIN, NY, T, allEntries, backBtn, boxOf, btn, darkScan, entryOf, expectNewToast, fixClock, getAll, goTo, group, main, ofKind,
-  open, openComment, putRaw, saveBtn, seedDiaper, toast, type Stored,
+  open, openComment, putRaw, saveBtn, seedDiaper, toast, type Stored, measureControls,
 } from './support';
 
 // #33 log solids (F-01 solids part, F-18; docs/design/solids.md 6, 13). WebKit, iPhone profile, `vite preview` of the production build.
@@ -419,15 +419,11 @@ test('F-18.32 every control is at least 60 px tall; the five 1-5 buttons share o
   await fixClock(context);
   await page.emulateMedia({ colorScheme: 'dark' });
   await open(page, baseURL, '#/log/solids');
-  const controls = main(page).locator('button, input, textarea, select');
-  const n = await controls.count();
-  expect(n).toBeGreaterThan(15);
-  for (let i = 0; i < n; i += 1) {
-    const c = controls.nth(i);
-    if (!(await c.isVisible())) continue;
-    const b = (await c.boundingBox())!;
-    expect(b.height, `control ${i} ${await c.innerText().catch(() => '')}`).toBeGreaterThanOrEqual(60);
-  }
+  const controls = await measureControls(page, 'main button, main input, main textarea, main select');
+  expect(controls.length).toBeGreaterThan(15);
+  controls.forEach((c, i) => {
+    if (c.shown) expect(c.height, `control ${i} ${c.label}`).toBeGreaterThanOrEqual(60);
+  });
   for (const g of [/like/i, /eat/i]) {
     const ys = new Set<number>();
     for (let k = 1; k <= 5; k += 1) ys.add(Math.round((await group(page, g).getByRole('button', { name: String(k), exact: true }).boundingBox())!.y));

@@ -452,6 +452,23 @@ export async function boxOf(loc: Locator, label: string): Promise<Box> {
   if (!b) throw new Error(`${label} has no box`);
   return b;
 }
+/**
+ * Every element `selector` matches, with whether it is shown and how tall it is, found and measured in one step inside the
+ * page (#173, as #207). A count followed by one `boundingBox` for each can meet a repaint that replaced the chips.
+ */
+export const measureControls = (page: Page, selector: string) =>
+  page.evaluate(
+    (selector) =>
+      [...document.querySelectorAll(selector)].map((el) => {
+        const r = el.getBoundingClientRect();
+        const shown = r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+        return { shown, height: r.height, label: el.textContent?.trim() || el.getAttribute('aria-label') || el.tagName };
+      }),
+    selector,
+  );
+/** The form controls of `main` for `measureControls`, without checkboxes. */
+export const FORM_CONTROLS = 'main button, main input:not([type="checkbox"]), main textarea, main select';
+
 /** True when `a` comes before `b` in document order. */
 export async function domBefore(a: Locator, b: Locator): Promise<boolean> {
   const ha = await a.first().elementHandle({ timeout: 10_000 });

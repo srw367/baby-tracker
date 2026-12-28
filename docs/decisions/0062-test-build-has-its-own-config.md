@@ -1,7 +1,7 @@
 # 0062. The test build has its own config, not a flag in the app
 
 - Date: 2026-12-28
-- Status: proposed
+- Status: accepted
 - Requirements: N-07, D-07
 
 ## Context
