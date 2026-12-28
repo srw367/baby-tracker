@@ -245,8 +245,9 @@ keepBoth(pair)             same check;  pair:two = true
 bringBack(question, id)    check that the entry is as shown and has no live copy; else 'entry-changed'
                            add a copy with a new random id;  pair:back = true
                            case "kept as two": also pair:two for the copy and the other entry
-leaveDeleted(question)     pair:gone = true for every deleted entry shown, the "Also deleted" line
-                           included, and for their deleted copies
+leaveDeleted(question)     pair:gone = true for the deleted entries shown as cards only. An entry on the
+                           "Also deleted" line is not marked: it was not offered, so it is asked about next.
+                           Deleted copies of the marked entries are marked too
 ```
 
 Each is one rw transaction with one Undo:
@@ -337,10 +338,11 @@ says that an import names a medicine entry, sync needs the notice of §7, point 
 
 ### 5.5 Not covered
 
-None of these concerns medicine, because of point 3 above. All are rare.
+Except for the first row, none of these concerns medicine, because of point 3 above. All are rare.
 
-| Case, for other kinds | What happens |
+| Case, for other kinds (the first row: every kind) | What happens |
 | --- | --- |
+| Both keep both. Later each deletes a different one and taps Leave deleted: both gone, no question | Very rare. Each deletion was chosen, and an import names a deleted medicine (§6.5) |
 | The two don't look alike (wet and dirty), and each parent deletes their own | Gone. An import says how many entries it deletes, a sync says nothing |
 | One phone logged an event twice, and each parent deletes a different one | As above |
 | A moves an entry to another time, and B deletes it with an ordinary Delete | As above |
@@ -395,7 +397,8 @@ in the file.
 | `IMPORT_MAX_SETTINGS` | 1,000 | 6,000: all settings in a file |
 
 - `addProduct` (`repo/care-history.ts`) refuses with `storage-limit` when the settings other than
-  `pair:` number 1,000 or more.
+  `pair:` number 950 or more (security review: a full 1,000 plus one more setting, such as a
+  parent name, would make the phone's own backup too large to import).
 - A file with 1,001 to 6,000 other settings is now refused with `storage-limit` instead of
   `too-many-records`. The parent sees the same text.
 
@@ -449,7 +452,7 @@ overwritten there is lost for good, and rows 1, 19, 23 and 27 count on it.
 | --- | --- | --- |
 | Entry live here, deleted in the file | The file's record | **This phone's record** with `deleted: 1`, `rev: null`, `dirty: 1`, `localSeq` + 1 |
 | Outcome, reason, `willDelete` | `updated`, `tombstone` | the same |
-| Places, damaged records | | as today |
+| Places, damaged records | | as today. A damaged medicine entry is still named in `deletedMedicine`, with the file's values |
 | Medicine entries among them | Only counted | Also named: new `ImportSummary.deletedMedicine: Entry[]`, this phone's values, newest first |
 
 Text: under the breakdown in the deletion warning, and again in the "Delete …?" step, one line
@@ -469,7 +472,7 @@ upwards are free there.
 | N-07.120 | V | Each key of §6.1 with `true` and `null` is valid; `one` and `back` in both orders |
 | N-07.121 | V | `unknown-key`: `two` with the ids equal or in the wrong order, `one` and `back` with equal ids, a missing, third or bad id, upper case, `gone` with two ids, `pair:`, `pair:other:U`. `bad-value`: `false`, `1`, `"true"`, an object, no value |
 | N-07.122 | V | JSON export and import on an empty phone keeps all four, `null` too. The CSV has no trace of them |
-| N-10.10 | V | 5,000 pair records and 999 others: a medicine can be added. With 1,000 others: `storage-limit` |
+| N-10.10 | V | 5,000 pair records and 949 others: a medicine can be added. With 950 others: `storage-limit`. With 949 others, one medicine, then a parent name and units: the own backup still imports |
 | N-10.11 | V | A phone with 5,000 pair records and 1,000 others: its own backup imports on an empty phone, and on itself with everything `unchanged` |
 | N-10.12 | V | 4,999 on the phone, 3 new in the file with an entry: 1 `new`, 2 `pair-limit`, the entry is stored, `keptLocal` 0. The preview still matches when it is applied |
 | N-10.13 | V | 1,001 other settings in a file: `storage-limit`, nothing written. 6,001 settings: `too-many-records` |
@@ -478,7 +481,7 @@ upwards are free there.
 | D-09.92 | V | The count and both texts of §6.4: `null`, `unchanged` and skipped records aren't counted; no line at 0 |
 | D-09.93 | P | The preview shows the line, and the import succeeds |
 | D-09.94 | V | §6.5: a corrected entry deleted by a file is stored with this phone's values and `deleted: 1`; a second import changes nothing; the other phone's import of it changes nothing |
-| D-09.95 | P | §6.5: two medicine entries and a diaper are deleted: both medicines are named with dose and time in both steps. A name with HTML shows as text |
+| D-09.95 | P | §6.5: two medicine entries and a diaper are deleted: both medicines are named with dose and time in both steps. A name with HTML shows as text. A damaged medicine entry on the phone is named with the file's values |
 
 Existing tests that change: `limits.test.ts` N-10.2 (`IMPORT_MAX_SETTINGS`, the new constant),
 `tests/fixtures/export-builders.ts` (both limits), and, with §6.5, `backup-merge.test.ts` D-09.21
