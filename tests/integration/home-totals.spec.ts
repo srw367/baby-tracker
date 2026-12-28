@@ -1,4 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { btn, expectNewToast, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
 
 // #10 / #23 / #65 Home: right now (F-05), last night and today's totals (S-13, ADR 0030), home-zone day (D-11).
@@ -56,6 +57,7 @@ test('S-13.7 logging a diaper, a bottle and a nap updates the cards at once, wit
   await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true)); // lost on a reload
 
   await btn(page, 'Diaper').click();
+  await page.clock.runFor(BURST_WAIT_MS); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
   await btn(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);
   await goTo(page, '#/');

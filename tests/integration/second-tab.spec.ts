@@ -3,6 +3,7 @@
 // Tests about a waiting write open B first and take the hold afterwards, then control the 5 s with the page clock.
 // SELECTOR ASSUMPTIONS (design 9.5 gives wording and roles): the notice is role "alertdialog" named "Not saved yet"; the
 // failure toast is role "status"; the boot screen shows title, help, "db-timeout (check)" style code line and "Try again".
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { expect, devices, type Page } from '@playwright/test';
 import { stored } from '../fixtures/export-builders';
 import { medicine, product, temperature } from '../fixtures/phase-1b';
@@ -74,6 +75,7 @@ async function bothOpen(page: Page, holder: Page, baseURL: string | undefined) {
 async function openDiaper(page: Page) {
   await quickLog(page, 'diaper').click();
   await expect(btn(page, 'Wet')).toBeVisible();
+  await page.clock.runFor(BURST_WAIT_MS); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
 }
 
 /** Pauses the clock, taps `save` and passes the 5 s. */

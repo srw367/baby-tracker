@@ -268,6 +268,7 @@ test('F-19.10 (#24 item 3) after the banner Clear, a new diaper gets Home, not t
   await page.locator('#app > *:not(main)').getByRole('button', { name: 'Clear' }).click();
   await expect(page.locator('#app > *:not(main)').getByText(STATUS)).toHaveCount(0);
   await page.getByRole('button', { name: 'Diaper' }).click();
+  await page.waitForTimeout(450); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
   await expect(chip(page, 'Home')).toHaveAttribute('aria-pressed', 'true');
   await type(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);

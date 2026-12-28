@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { eid, stored } from '../fixtures/export-builders';
 import { medicine, phase1bFile, product, PRODUCT_LABEL, READING_ID, temperature } from '../fixtures/phase-1b';
 import {
@@ -28,6 +29,7 @@ async function atHome(page: Page) {
 async function openMedicine(page: Page) {
   await atHome(page);
   await btn(page, 'Meds').click();
+  await page.clock.runFor(BURST_WAIT_MS); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
   await expect(dose(page)).toBeVisible();
 }
 
