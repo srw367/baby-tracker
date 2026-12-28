@@ -17,6 +17,7 @@ export const importScreen: Screen = (root, ctx) => {
   let state: ImportState = { kind: 'pick' };
   let token = 0; // a newer pick, a Cancel or leaving the screen makes an older answer stale
   let homeZone = 'America/New_York';
+  let phone: vm.PhoneContext = { homeZone, deviceId: '', names: new Map() }; // read before a summary that needs it is shown
   let gone = false;
 
   const input = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', 'aria-label': 'Backup file' });
@@ -68,7 +69,28 @@ export const importScreen: Screen = (root, ctx) => {
     const planned = await ctx.backup.planImport(checked.checked);
     if (mine !== token) return;
     if (!planned.ok) return refused(planned.refusal);
+    // Read before the summary is drawn, so that no line arrives late and moves a button (#189).
+    if (planned.plan.summary.deletedMedicine.length > 0) {
+      try {
+        const read = await readPhone(planned.plan.summary);
+        if (mine !== token) return;
+        phone = read;
+      } catch {
+        if (mine === token) refused({ reason: 'write-failed', problems: [], problemCount: 0 });
+        return;
+      }
+    }
     set({ kind: 'summary', checked: checked.checked, plan: planned.plan, size: read.size });
+  }
+
+  async function readPhone(sum: ImportSummary): Promise<vm.PhoneContext> {
+    const [zone, deviceId] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getDeviceId()]);
+    const names = new Map<string, string>();
+    for (const id of new Set(sum.deletedMedicine.map((e) => e.createdBy))) {
+      const name = await ctx.settings.getParentName(id);
+      if (name !== null) names.set(id, name);
+    }
+    return { homeZone: zone, deviceId, names };
   }
 
   input.addEventListener('change', () => {
@@ -90,6 +112,18 @@ export const importScreen: Screen = (root, ctx) => {
 
   function bdi(value: string) {
     return h('bdi', {}, value);
+  }
+
+  /** The medicine entries an import deletes, by name (F-21). Names are text nodes in <bdi> (P-09). */
+  function deletedMedicine(sum: ImportSummary): HTMLElement[] {
+    const lines = vm.deletedMedicineLines(sum, phone);
+    if (lines.length === 0) return [];
+    const list = h('ul', { class: 'deleted-medicine' });
+    for (const l of lines) {
+      list.append(h('li', {}, bdi(l.name), ` · ${l.dose} · ${l.when} · `, typeof l.who === 'string' ? l.who : bdi(l.who.user)));
+    }
+    const more = vm.moreDeletedMedicineText(sum);
+    return more === null ? [list] : [list, para(more)];
   }
 
   function renderRefused(s: Extract<ImportState, { kind: 'refused' }>) {
@@ -155,7 +189,7 @@ export const importScreen: Screen = (root, ctx) => {
 
     if (sum.willDelete.total > 0) {
       body.append(
-        h('div', { class: 'deletion-block', role: 'alert' }, h('p', {}, vm.deletionWarning(sum)), h('p', {}, vm.deletionBreakdown(sum)), h('p', {}, vm.TEXT.cantUndo)),
+        h('div', { class: 'deletion-block', role: 'alert' }, h('p', {}, vm.deletionWarning(sum)), h('p', {}, vm.deletionBreakdown(sum)), ...deletedMedicine(sum), h('p', {}, vm.TEXT.cantUndo)),
       );
     }
 
@@ -167,7 +201,12 @@ export const importScreen: Screen = (root, ctx) => {
       return;
     }
     if (vm.offerExportFirst(s.plan)) body.append(button('Export this phone first', () => panel.open('json')));
-    const go = () => (sum.willDelete.total > 0 ? set({ ...s, kind: 'confirm-delete' }) : void runImport(s));
+    const go = () => {
+      if (sum.willDelete.total === 0) return void runImport(s);
+      set({ ...s, kind: 'confirm-delete' });
+      // The list can be long: the last confirmation is read from its question down.
+      body.querySelector('.status-title')?.scrollIntoView({ block: 'nearest' });
+    };
     body.append(h('div', { class: 'btn-pair' }, button(vm.importLabel(s.plan), go, true), button('Cancel', toPick)));
   }
 
@@ -176,6 +215,7 @@ export const importScreen: Screen = (root, ctx) => {
     body.append(
       para(vm.deletionQuestion(sum), 'status-title'),
       para(vm.deletionBreakdown(sum)),
+      ...deletedMedicine(sum),
       para(vm.TEXT.cantUndo),
       h('div', { class: 'btn-pair' }, button('Delete and import', () => void runImport(s), true), button('Back', () => set({ ...s, kind: 'summary' }))),
     );

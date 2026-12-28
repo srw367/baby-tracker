@@ -1,8 +1,12 @@
 // Pure view-model of the import screen (design export-import 8.2, 8.3): the states and every text the screen shows.
 // Only app text and numbers come out of here. A value from a file (a zone, a place name) is returned as data for the
 // screen to put in a <bdi> text node; nothing from a record that failed a check is ever returned.
+import { doseText } from '../../domain/care-measurements';
+import type { IanaZone, Uuid } from '../../domain/types';
 import type { CheckedFile, RecordProblem, Refusal, RefusalReason } from '../../io/envelope';
 import type { ImportPlan, ImportSummary, SettingChange } from '../../io/merge';
+import { formatInZone } from '../../time/format';
+import { clockLabel, localTimeText, parentLabel } from './timeline-vm';
 
 export type ImportState =
   | { kind: 'pick' }
@@ -186,6 +190,43 @@ const noun = (s: ImportSummary) => (s.willDelete.places === 0 ? (s.willDelete.to
 export const deletionWarning = (s: ImportSummary): string =>
   `${s.willDelete.total} ${noun(s)} on this phone will be deleted, as in the file:`;
 export const deletionQuestion = (s: ImportSummary): string => `Delete ${s.willDelete.total} ${noun(s)} on this phone?`;
+
+/** What this phone knows, for the lines that name a medicine entry. */
+export interface PhoneContext {
+  homeZone: IanaZone;
+  deviceId: Uuid;
+  names: ReadonlyMap<Uuid, string>;
+}
+
+export const DELETED_MEDICINE_SHOWN_MAX = 50;
+
+export interface DeletedMedicineLine {
+  id: Uuid;
+  name: string; // user text: a <bdi>
+  dose: string;
+  when: string;
+  who: string | { user: string }; // { user } = a parent name: a <bdi>
+}
+
+/** One line for each medicine entry the import deletes, at most 50, in the summary's order (newest first). */
+export function deletedMedicineLines(s: ImportSummary, c: PhoneContext): DeletedMedicineLine[] {
+  return s.deletedMedicine.slice(0, DELETED_MEDICINE_SHOWN_MAX).map((e) => {
+    const day = formatInZone(e.start, c.homeZone, { month: 'short', day: 'numeric' }, 'en-US');
+    const local = localTimeText(e, c); // D-11: an entry logged in another zone shows its local time too
+    return {
+      id: e.id,
+      name: e.details.medicineName,
+      dose: doseText(e.details.dose),
+      when: `${day}, ${clockLabel(e.start, c.homeZone)}${local === null ? '' : ` ${local}`}`,
+      who: parentLabel(e.createdBy, c.deviceId, c.names),
+    };
+  });
+}
+
+export function moreDeletedMedicineText(s: ImportSummary): string | null {
+  const more = s.deletedMedicine.length - DELETED_MEDICINE_SHOWN_MAX;
+  return more > 0 ? `and ${plural(more, 'more medicine entry', 'more medicine entries')}` : null;
+}
 
 export const deletedInFileText = (s: ImportSummary): string | null =>
   s.newDeleted > 0 ? `The file has ${plural(s.newDeleted, 'deleted entry', 'deleted entries')}; they stay deleted.` : null;

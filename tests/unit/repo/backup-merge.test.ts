@@ -54,12 +54,12 @@ const bytes = (r: unknown) => JSON.stringify(r);
 const DAY_OF_SLEEP = '2027-01-15'; // fSleep(...) is 7-9 PM EST on 15 Jan 2027
 
 describe('D-09.21 tombstones [D-05]', () => {
-  test('D-09.21 a file tombstone over a live local entry: stored = the file\'s record, rev null, dirty 1, localSeq + 1; it leaves listByDay', async () => {
+  test('D-09.21 a file tombstone over a live local entry: stored = this phone\'s record with deleted 1, rev null, dirty 1, localSeq + 1; it leaves listByDay', async () => {
     const h = await openBackupHarness({ now: NOW });
     await putEntry(h, stored(fSleep(1), 4));
     expect((await listDay(h, DAY_OF_SLEEP)).map((e) => e.id)).toEqual([eid(1)]);
     await importOk(h, makeFile({ entries: [tomb(fSleep(1))] }));
-    expect(await getEntry(h, eid(1))).toEqual({ ...tomb(fSleep(1)), rev: null, dirty: 1, localSeq: 5 });
+    expect(await getEntry(h, eid(1))).toEqual({ ...fSleep(1), deleted: 1, rev: null, dirty: 1, localSeq: 5 });
     expect(await listDay(h, DAY_OF_SLEEP)).toEqual([]);
     expect(await h.entries.get(eid(1))).toBeUndefined();
   });
