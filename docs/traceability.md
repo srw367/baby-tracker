@@ -3494,3 +3494,11 @@ unchanged names.
 | F-18, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-18.40 F-16.38 editing solids: when the places read %s, Save is still there and saves | passing (guard) |
 | F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-16.39 F-04.54 running sleep: places that arrive after the time limit move nothing; a place added then shows | passing (#189) |
 | F-18, F-07 | 1 | `tests/integration/late-content.spec.ts` | F-18.41 F-07.58 editing solids: recent foods that arrive after the time limit are left out and move nothing | passing (#189) |
+| F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.59 F-18.42 editing solids: a double tap where Delete is still hidden does nothing when Delete shows between the taps | passing (#189) |
+| F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.60 F-18.43 editing solids: a double tap where Save is still hidden does nothing when Save shows between the taps | passing (#189) |
+| F-16, F-04 | 1 | `tests/integration/late-content.spec.ts` | F-16.40 F-04.55 running sleep: after late places, a tap on another place shows every place; a quick second tap changes nothing | passing (#189) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.56 F-16.41 running sleep: when the places read %s, "+ New" is shown at once | passing (#189) |
+| F-18 | 1 | `tests/integration/late-content.spec.ts` | F-18.44 Solids: when the recent foods read %s, the liking is shown at once | passing (#189) |
+| F-07, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-07.61 F-16.42 editing medicine: Delete is hidden while the places are out and shown once they are in | passing (#189) |
+| F-07, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-07.62 F-16.43 editing temperature: Delete is hidden while the places are out and shown once they are in | passing (#189) |
+| F-07, F-16 | 1 | `tests/unit/inspection/styles-support.test.ts` | F-07.63 F-16.44 no style sheet uses :has(), which needs Chrome 105 | passing (#189) |
