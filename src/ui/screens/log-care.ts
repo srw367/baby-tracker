@@ -30,6 +30,8 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 // Only changed text is written: the age is repainted by the ticker while the form is open (#116).
 const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
 const UNAVAILABLE = 'Medicine history unavailable for this product.';
+const LOADING = 'Loading the last dose…';
+const FAILED = 'Could not load the previous entry.';
 const action = (name: string, run: () => void, cls = 'btn') => {
   const b = h('button', { type: 'button', class: cls }, name);
   b.addEventListener('click', run);
@@ -70,7 +72,13 @@ export const logCare: Screen = (root, ctx, route) => {
     if (disposed) return;
     let checkedLink: CareRecord<'temperature'> | undefined;
     let medSource: CareRecord<'medicine'> | undefined;
-    let late: CareRecord<'medicine'> | undefined; // #208: the last dose, read too late to be filled in: only stated
+    // #208: what is asked about the last dose (at the opening, for another medicine or time) is always answered in the line.
+    let late: CareRecord<'medicine'> | undefined; // the last dose, stated and not filled in
+    let slow = false; // late came past the limit: only then is tapping the medicine offered
+    let asked = 0; // counts the questions: an answer to an earlier one is dropped
+    let pending = false; // the last question has no answer yet
+    let answered = false; // some question has had one
+    let unanswered = ''; // said for the last question instead of an answer: LOADING or FAILED
     let newest: CareRecord | undefined; // of the source's medicine, or of all readings, up to now (#116)
     let allMedicine = true;
     let numericIsManual = false;
@@ -102,10 +110,11 @@ export const logCare: Screen = (root, ctx, route) => {
         const at = resolveTime(fields.state().time);
         if (!editing && at !== lastAt) {
           lastAt = at;
-          allMedicine = false;
+          // #208: while the first opening is unanswered, a new time asks its question again.
+          allMedicine = !answered && !product;
           dropError();
           release();
-          untilRead(refresh(false));
+          untilRead(refresh(allMedicine));
         }
       },
     });
@@ -161,11 +170,13 @@ export const logCare: Screen = (root, ctx, route) => {
             product = p;
             allMedicine = false;
             if (keep) {
-              if (!same) { unavailable = ''; newest = late = undefined; generation += 1; untilRead(recheck(true)); }
+              if (!same) { unavailable = unanswered = ''; newest = late = undefined; }
               paint();
+              if (!same) untilRead(refresh(false));
               return;
             }
             numericIsManual = false;
+            unanswered = '';
             clearDose();
             paint();
             if (!editing) untilRead(refresh(false));
@@ -214,7 +225,7 @@ export const logCare: Screen = (root, ctx, route) => {
         const { medicineName, dose } = late.details;
         const said = `${medicineName} ${dose.value} ${dose.unit === 'ml' ? 'mL' : 'mg'}`;
         const { source } = careSourceLines({ source: late, newest, at: eventTime(), homeZone, now: ctx.now(), phoneZone: ctx.zone() });
-        lines.source = numeric.value || doseUnit ? `${said} · ${source}`
+        lines.source = !slow || numeric.value || doseUnit ? `${said} · ${source}`
           : `Not filled in, it loaded too late: ${said}. ${source}. Tap the medicine to fill it in.`;
         if (newest?.kind === 'medicine' && isNewerCare(newest, late)) {
           lines.newest = careNewestText(newest.details.medicineName, newest, homeZone, ctx.now(), ctx.zone());
@@ -225,6 +236,11 @@ export const logCare: Screen = (root, ctx, route) => {
         // Nothing copied: the newest recorded dose is still stated as a fact (#116).
         lines.newest = careNewestText(newest.details.medicineName, newest, homeZone, ctx.now(), ctx.zone());
       }
+      // #208: a question without an answer says so, and never looks like nothing recorded. A copied dose may then be
+      // for another time: it is only said not to have been typed.
+      if (unanswered) lines.source = [unanswered === LOADING && medSource ? COPIED_DOSE : lines.source, unanswered].filter(Boolean).join('. ');
+      if (unanswered === FAILED) sourceText.setAttribute('role', 'alert');
+      else sourceText.removeAttribute('role');
       setText(sourceText, lines.source);
       setText(newestText, lines.newest);
       newestText.hidden = !lines.newest;
@@ -255,33 +271,57 @@ export const logCare: Screen = (root, ctx, route) => {
 
     async function refresh(choose: boolean): Promise<void> {
       const gen = ++generation;
+      const mine = ++asked;
       const at = eventTime();
       const began = performance.now();
-      // #208: Save is there to tap by then (at the first opening the form is, without the dose): nothing is filled in.
-      const tooLate = () => kind === 'medicine' && (performance.now() - began >= SHOW_LIMIT_MS || (choose && save.isConnected));
+      pending = kind === 'medicine';
+      unanswered = '';
+      // #208: past the limit the form, or Save, is there to use: the line says the dose is still loading.
+      const limit = pending ? setTimeout(() => {
+        if (disposed || mine !== asked || !pending) return;
+        unanswered = LOADING;
+        late = undefined;
+        unavailable = '';
+        paintSource();
+      }, SHOW_LIMIT_MS) : undefined;
+      const settle = () => {
+        clearTimeout(limit);
+        pending = false;
+        answered = true;
+        unanswered = '';
+      };
+      // An answer that only states comes by itself, unless the parent's own question was answered quickly.
+      const state = (say: () => void) => {
+        settle();
+        const show = () => { say(); paintSource(); };
+        if (performance.now() - began < BURST_WAIT_MS) show();
+        else byItself(show);
+      };
       try {
         if (kind === 'medicine') {
-          if (numericIsManual) return;
           const id = product?.id;
           const [latest, choices] = await Promise.all([
-            allMedicine ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
+            allMedicine || !id ? ctx.entries.latestCare('medicine', at) : ctx.entries.latestCare('medicine', at, { productId: id }),
             ctx.entries.listProducts(),
           ]);
-          if (disposed || gen !== generation) return;
-          const usable = !!latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id);
+          if (disposed || mine !== asked) return;
+          const usable = !!latest && eligibleDose(latest, choices);
           const upToNow = usable ? await ctx.entries.latestCare('medicine', ctx.now(), { productId: latest!.details.medicineProductId! }) : undefined;
-          if (disposed || gen !== generation) return;
+          if (disposed || mine !== asked) return;
           const none = latest && !usable ? needsConfirmation(latest, choices)
             ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE : '';
-          if (tooLate()) {
-            byItself(() => {
+          const tooLate = unanswered !== '' || performance.now() - began >= SHOW_LIMIT_MS;
+          // Nothing is filled in past the limit, over what the parent has typed or picked, or for a medicine not chosen.
+          if (tooLate || numericIsManual || gen !== generation || (!choose && !id)) {
+            state(() => {
               late = usable && !(latest!.id === medSource?.id && latest!.localSeq === medSource.localSeq) ? latest : undefined;
+              slow = tooLate;
               if (usable) newest = upToNow;
               unavailable = none;
-              paintSource();
             });
             return;
           }
+          settle();
           products = choices;
           clearDose();
           newest = upToNow;
@@ -301,20 +341,19 @@ export const logCare: Screen = (root, ctx, route) => {
         }
         paint();
       } catch {
-        if (disposed || gen !== generation) return;
-        const failed = 'Could not load the previous entry.';
-        if (tooLate()) byItself(() => frame.showError(failed, true));
-        else frame.showError(failed);
+        if (disposed || mine !== asked) return;
+        if (kind === 'medicine') state(() => { unanswered = FAILED; late = undefined; unavailable = ''; });
+        else if (gen === generation) frame.showError(FAILED);
       }
     }
     // Time passes and other tabs write while the form is open (#116). This rereads for the text only: a value
     // on screen changes by the parent's own action alone, and the save-time check refuses a stale copy.
     let rechecking = false;
-    async function recheck(own = false): Promise<void> {
-      if (editing || rechecking) return;
+    async function recheck(): Promise<void> {
+      // A question just asked will state it all; one that has said "loading" leaves room for what a tick finds.
+      if (editing || rechecking || (pending && !unanswered)) return;
       rechecking = true;
       const gen = generation;
-      const began = performance.now();
       const productId = medSource?.details.medicineProductId ?? product?.id;
       try {
         const latest = await ctx.entries.latestCare(kind, ctx.now(), productId ? { productId } : {});
@@ -328,10 +367,7 @@ export const logCare: Screen = (root, ctx, route) => {
           if (disposed || gen !== generation) return;
           stated = dose && eligibleDose(dose, choices) ? dose : undefined;
         }
-        const show = () => { late = stated; newest = latest; paintSource(); };
-        // What the parent's own choice asked for, answered quickly, is no surprise.
-        if (own && performance.now() - began < BURST_WAIT_MS) show();
-        else byItself(show);
+        byItself(() => { late = stated; newest = latest; paintSource(); });
       } catch { /* The next tick tries again. */ } finally { rechecking = false; }
     }
     // A dose save refused because the history changed takes the copied dose off the form and never refills it: a
@@ -408,14 +444,17 @@ export const logCare: Screen = (root, ctx, route) => {
       release();
       try {
         const previous = product;
-        product = await ctx.entries.addProduct(productLabel.value);
+        const added = await ctx.entries.addProduct(productLabel.value);
         picked = true;
         products = await ctx.entries.listProducts();
-        generation += 1;
+        product = added; // after both, so that an earlier question answered meanwhile does not put its medicine back
         allMedicine = false;
         // A first choice keeps what was typed; a change of medicine does not carry it over.
         if (previous || !hasOwnDose()) { numericIsManual = false; clearDose(); }
+        newest = late = undefined; // what was said was of another medicine
+        unavailable = unanswered = '';
         stopAdd();
+        untilRead(refresh(false));
       } catch (error) {
         productError.textContent = error instanceof ValidationError ? 'Use a visible, distinguishable product label. This label may already be used or reserved.' : 'Could not save the product.';
       } finally { submitProduct.disabled = false; }
@@ -437,10 +476,19 @@ export const logCare: Screen = (root, ctx, route) => {
     // be read (ADR 0050). A wait's listener goes before the control's own.
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action btn-wait' },
       kind === 'medicine' ? 'Save dose given' : 'Save reading taken');
-    const waits = [save, clearLink, linkPanel, fields.optionalEl].map((el) => waitToBeRead(el, READ_WAIT_MS, { idle: true }));
-    const waitAll = () => waits.forEach((w) => w.again());
+    const waiting = (el: HTMLElement) => {
+      el.classList.add('btn-wait'); // dimmed while it takes no press
+      return waitToBeRead(el, READ_WAIT_MS, { idle: true });
+    };
+    const below = [save, clearLink, linkPanel, fields.optionalEl].map(waiting);
+    // At the page's bottom a shorter line moves what is above it.
+    const over = [...(fields.timeEl ? [fields.timeEl] : []), productChoices, doseUnits].map(waiting);
+    const waitAll = () => below.forEach((w) => w.again());
     const guarded = kind === 'medicine' && !editing;
-    const unwatch = guarded ? watchPlace({ key: 'care-save', el: save, moved: waitAll }) : undefined;
+    const unwatch = guarded ? [
+      watchPlace({ key: 'care-save', el: save, moved: waitAll }),
+      watchPlace({ key: 'care-medicines', el: productChoices, moved: () => over.forEach((w) => w.again()) }),
+    ] : [];
     function byItself(change: () => void) {
       const stating = () => withoutAges(`${sourceText.textContent}\n${newestText.textContent}`);
       const before = stating();
@@ -658,7 +706,7 @@ export const logCare: Screen = (root, ctx, route) => {
       : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
     frame.errorAbove(save);
-    cleanup = () => { stopTick(); unwatch?.(); waits.forEach((w) => w.dispose()); fields.dispose(); frame.release(); };
+    cleanup = () => { stopTick(); unwatch.forEach((off) => off()); [...below, ...over].forEach((w) => w.dispose()); fields.dispose(); frame.release(); };
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
     if (!disposed) root.append(h('p', { role: 'alert' }, 'Could not open this form.'));

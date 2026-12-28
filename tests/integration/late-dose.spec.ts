@@ -14,7 +14,7 @@ const SECOND_LABEL = 'Sample syrup';
 const SIZES = [{ width: 320, height: 568 }, { width: 390, height: 664 }, { width: 390, height: 844 }];
 const at = (size: { width: number; height: number }) => `${size.width}x${size.height}`;
 type How = 'hold' | 'never' | 'fail';
-type Gate = { held: number; release?: boolean };
+type Gate = { held: number; release?: boolean; pass?: boolean };
 
 /** Every history read from now on is held until released, never answers, or fails once released. */
 async function lateRead(page: Page, how: How = 'hold') {
@@ -24,7 +24,7 @@ async function lateRead(page: Page, how: How = 'hold') {
     const orig = IDBIndex.prototype.openCursor;
     IDBIndex.prototype.openCursor = function (this: IDBIndex, ...args: Parameters<typeof orig>) {
       const request = orig.apply(this, args);
-      if (this.name !== '[kind+start]') return request;
+      if (this.name !== '[kind+start]' || gate.pass) return request;
       gate.held++;
       const store = this.objectStore;
       let handler: ((e: Event) => void) | null = null;
@@ -61,6 +61,7 @@ const chip = (page: Page, name: string) => main(page).getByRole('button', { name
 /** The line that states a dose without having filled it in, or the copied dose's own line. */
 const lastLine = (page: Page) => main(page).getByText(/recorded dose( before this time)? · /).filter({ hasNotText: /^Newest/ });
 const newestLine = (page: Page) => main(page).getByText(/^Newest recorded dose/);
+const loading = (page: Page) => main(page).getByText(/Loading the last dose…/);
 const offer = (page: Page) => main(page).getByText(/Not filled in|Tap the medicine to fill/);
 const alert = (page: Page) => main(page).getByRole('alert').filter({ hasText: /\S/ });
 const notFilled = (name: string, amount: string, when: string, age: string) =>
@@ -258,9 +259,9 @@ test('F-21.44 medicine: a dose typed while the read is out stays, the last dose 
   await dose(page).fill('3.5');
   await press(page, 'mL');
   await land(page);
-  await page.clock.runFor(1100); // the next tick states it
-  await expect(newestLine(page)).toContainText(`${SECOND_LABEL} · Jan 15, 5:00 PM`);
-  await isAboveSave(page, newestLine(page));
+  await expect(lastLine(page)).toHaveText(stated(SECOND_LABEL, '2.5 mL'));
+  await isAboveSave(page, lastLine(page));
+  await waits(save(page));
   await expect(offer(page)).toHaveCount(0);
   await expect(dose(page)).toHaveValue('3.5');
   await page.clock.runFor(900);
@@ -290,17 +291,15 @@ for (const size of SIZES) {
 
 // ---------------------------------------------------------------- a change of time
 
-test('F-21.46 medicine: a late read after a time change that finds the same dose changes nothing, and Save works', async ({ page, context, baseURL }) => {
+test('F-21.46 medicine: a late read after a time change that finds the same dose keeps it, and Save waits for the answer', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await seededForm(page, baseURL);
   await earlier(page, 1500);
-  const offered = await boxOf(save(page));
   await land(page);
   await expect(dose(page)).toHaveValue('1.375');
   await expect(lastLine(page)).toHaveText(/^Last recorded dose · Jan 15, 9:00 PM · /);
   await expect(offer(page)).toHaveCount(0);
-  expect(await boxOf(save(page))).toEqual(offered);
-  await works(save(page));
+  await waits(save(page));
 });
 
 test('F-21.46 medicine: a late read after a time change states the other dose, leaves the field, and Save waits and still refuses it', async ({ page, context, baseURL }) => {
@@ -522,6 +521,7 @@ const OTHERS = {
   '"Clear linked reading"': {
     open: async () => {},
     el: (page: Page) => chip(page, 'Clear linked reading'),
+    dimmed: (page: Page) => chip(page, 'Clear linked reading'),
     ignored: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeVisible(),
     done: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeHidden(),
   },
@@ -531,12 +531,14 @@ const OTHERS = {
       await press(page, 'Link a temperature');
     },
     el: (page: Page) => main(page).locator('.temperature-picker-reading').filter({ hasText: READING }),
+    dimmed: (page: Page) => main(page).locator('.temperature-picker'),
     ignored: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeHidden(),
     done: (page: Page) => expect(main(page).getByText(/^Linked: /)).toBeVisible(),
   },
   'a location': {
     open: async () => {},
     el: (page: Page) => chip(page, 'Sample room'),
+    dimmed: (page: Page) => main(page).locator('.optional-group'),
     ignored: (page: Page) => expect(chip(page, 'Sample room')).toHaveAttribute('aria-pressed', 'false'),
     done: (page: Page) => expect(chip(page, 'Sample room')).toHaveAttribute('aria-pressed', 'true'),
   },
@@ -560,6 +562,7 @@ for (const [name, o] of Object.entries(OTHERS)) {
     await putRaw(other, 'entries', firstDose(713, 6.125, 'mg', T - MIN));
     await page.clock.runFor(1100);
     await expect(newestLine(page)).toBeVisible();
+    await expect(o.dimmed(page)).toHaveCSS('opacity', '0.5');
     await tap(page, o.el(page));
     await page.waitForTimeout(300);
     await o.ignored(page);
@@ -607,8 +610,8 @@ test('F-21.55 medicine: another medicine chosen for a typed dose drops the state
   await expect(lastLine(page)).toHaveText(stated(PRODUCT_LABEL, '1.375 mL'));
   await page.clock.resume();
   await tap(page, chip(page, SECOND_LABEL));
-  await expect(newestLine(page)).toContainText(`${SECOND_LABEL} · Jan 15, 5:00 PM`);
-  await expect(lastLine(page)).toHaveCount(0);
+  await expect(lastLine(page)).toHaveText(stated(SECOND_LABEL, '2.5 mL'));
+  await expect(main(page)).not.toContainText('1.375');
   await expect(dose(page)).toHaveValue('3.5');
 });
 
@@ -663,8 +666,313 @@ for (const delay of [0, 600]) {
     await expect.poll(() => held(page)).toBeGreaterThan(0);
     if (delay) await page.clock.runFor(delay);
     await land(page);
-    await expect(newestLine(page)).toBeVisible();
+    await expect(lastLine(page)).toHaveText(stated(SECOND_LABEL, '2.5 mL'));
     await expect(dose(page)).toHaveValue('3.5');
     await (delay ? waits : works)(save(page));
   });
+}
+
+// ---------------------------------------------------------------- a read that is still out says so, and is always stated
+
+const LOADING = 'Loading the last dose…';
+const TYPED = {
+  'an amount': { medicine: false, unit: false, says: [PRODUCT_LABEL, '1.375 mL', '9:00 PM'] },
+  'an amount and unit': { medicine: false, unit: true, says: [PRODUCT_LABEL, '1.375 mL', '9:00 PM'] },
+  'medicine, amount and unit': { medicine: true, unit: true, says: [SECOND_LABEL, '2.5 mL', '5:00 PM'] },
+};
+
+for (const delay of [1100, 3000]) {
+  for (const [what, o] of Object.entries(TYPED)) {
+    test(`F-21.58 medicine: opened with a read of ${delay} ms, ${what} typed meanwhile: it says it is loading, then states the last dose and Save waits`, async ({ page, context, baseURL }) => {
+      await fixClock(context);
+      await openLate(page, baseURL, 1010);
+      await expect(loading(page)).toHaveText(LOADING);
+      await isAboveSave(page, loading(page));
+      if (o.medicine) await press(page, SECOND_LABEL);
+      await dose(page).fill('3.5');
+      if (o.unit) await press(page, 'mL');
+      // A medicine chosen meanwhile is asked about anew: its answer, too, is let come late enough to be news.
+      await page.clock.runFor(o.medicine ? Math.max(600, delay - 1010) : delay - 1010);
+      await land(page);
+      await expect(lastLine(page)).toHaveText(stated(o.says[0]!, o.says[1]!));
+      await expect(lastLine(page)).toContainText(o.says[2]!);
+      await isAboveSave(page, lastLine(page));
+      await expect(loading(page)).toHaveCount(0);
+      await expect(offer(page)).toHaveCount(0);
+      await expect(dose(page)).toHaveValue('3.5');
+      await waits(save(page));
+      await tap(page, save(page));
+      await page.waitForTimeout(300);
+      expect(await count(page)).toBe(2);
+    });
+  }
+}
+
+test('F-21.59 medicine: a medicine chosen with a read of over 1 s says it is loading from 1 s, and not before', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  await chooseSecond(page, 990);
+  await expect(loading(page)).toHaveCount(0);
+  await page.clock.runFor(20);
+  await expect(loading(page)).toHaveText(LOADING);
+  await isAboveSave(page, loading(page));
+  await expect(offer(page)).toHaveCount(0);
+  await land(page);
+  await expect(loading(page)).toHaveCount(0);
+  await expect(lastLine(page)).toHaveText(notFilled(SECOND_LABEL, '2.5 mL', '5:00 PM', '5 h'));
+  await waits(save(page));
+});
+
+test('F-21.59 medicine: a time changed with a read of over 1 s says it is loading, and the copied dose says it was not typed', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  await earlier(page, 1100);
+  await expect(loading(page)).toContainText('Dose filled in from an earlier entry');
+  await expect(dose(page)).toHaveValue('1.375');
+  await land(page);
+  await expect(loading(page)).toHaveCount(0);
+  await expect(lastLine(page)).toHaveText(/^Last recorded dose · Jan 15, 9:00 PM · /);
+  await waits(save(page));
+});
+
+test('F-21.60 medicine: with nothing recorded, loading and nothing look different, and Save waits when the answer comes', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await products(page, baseURL);
+  await goTo(page, '#/settings');
+  await expect(btn(page, 'Export backup (JSON)')).toBeVisible();
+  await lateRead(page);
+  await page.clock.pauseAt(T + MIN);
+  await goTo(page, '#/log/medicine');
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1);
+      return held(page);
+    })
+    .toBeGreaterThan(0);
+  await page.clock.runFor(1100);
+  await expect(loading(page)).toHaveText(LOADING);
+  await land(page);
+  await expect(loading(page)).toHaveCount(0);
+  await expect(main(page)).not.toContainText('recorded dose');
+  await waits(save(page));
+  await page.clock.runFor(900);
+  await works(save(page));
+});
+
+test('F-21.61 medicine: with a read that never ends it keeps saying it is loading, and a typed dose saves', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await openLate(page, baseURL, 1100, 'never');
+  await press(page, SECOND_LABEL);
+  await dose(page).fill('3.5');
+  await press(page, 'mL');
+  await page.clock.runFor(30_000);
+  await expect(loading(page)).toHaveText(LOADING);
+  await page.clock.resume();
+  await page.waitForTimeout(900);
+  await tap(page, save(page));
+  await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 3.5, unit: 'ml' } });
+});
+
+test('F-21.61 medicine: beside a read that never ends, what a tick finds is stated', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await openLate(page, baseURL, 500, 'never');
+  await page.evaluate(() => void ((window as unknown as { gate: Gate }).gate.pass = true)); // later reads answer
+  await page.clock.runFor(2100); // the form is drawn at 1 s and ticks from the next second
+  await expect(newestLine(page)).toContainText(`${PRODUCT_LABEL} · Jan 15, 9:00 PM`);
+  await expect(loading(page)).toHaveText(LOADING);
+});
+
+for (const delay of [0, 600, 1500]) {
+  test(`F-21.61 medicine: a read that fails after ${delay} ms stays said in the line, also after tapping the medicine again, and a typed dose saves`, async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await seededForm(page, baseURL);
+    await chooseSecond(page, delay, 'fail');
+    await dose(page).fill('3.5');
+    await press(page, 'mL');
+    await page.evaluate(() => void ((window as unknown as { gate: Gate }).gate.pass = true));
+    await land(page);
+    const failed = main(page).getByText('Could not load the previous entry.');
+    await expect(failed).toBeVisible();
+    await isAboveSave(page, failed);
+    await expect(loading(page)).toHaveCount(0);
+    await press(page, SECOND_LABEL);
+    await expect(failed).toBeVisible();
+    await page.clock.runFor(1100); // a tick then states the newest dose beside it, and that is news
+    await expect(newestLine(page)).toBeVisible();
+    await page.clock.runFor(900);
+    await expect(failed).toBeVisible();
+    await tap(page, save(page));
+    await expect.poll(async () => (await added(page))[0]?.details).toMatchObject({ dose: { value: 3.5, unit: 'ml' } });
+  });
+}
+
+test('F-21.62 medicine: a medicine chosen for a typed dose while a tick is reading gets its own answer at once', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await products(page, baseURL);
+  await btn(page, 'Meds').click();
+  await dose(page).fill('3.5');
+  await page.clock.pauseAt(T + MIN);
+  await page.waitForTimeout(300);
+  await lateRead(page);
+  await putRaw(page, 'entries', secondDose(721, 2.5, 'ml', T - 5 * HOUR));
+  await page.clock.runFor(1100);
+  await expect.poll(() => held(page)).toBeGreaterThan(0); // the tick's read, which stays out
+  await page.evaluate(() => void ((window as unknown as { gate: Gate }).gate.pass = true));
+  await press(page, SECOND_LABEL);
+  await expect(lastLine(page)).toHaveText(stated(SECOND_LABEL, '2.5 mL'));
+  await expect(dose(page)).toHaveValue('3.5');
+  await works(save(page));
+});
+
+test('F-21.63 medicine: a product added for a typed dose takes the other medicine\'s line away', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await openLate(page, baseURL, 1500);
+  await land(page);
+  await dose(page).fill('3.5');
+  await expect(lastLine(page)).toHaveText(stated(PRODUCT_LABEL, '1.375 mL'));
+  await page.clock.resume();
+  await tap(page, btn(page, 'Add medicine'));
+  await main(page).getByRole('textbox', { name: 'Product name' }).fill('Sample drops');
+  await main(page).getByRole('checkbox', { name: /I confirm this label/ }).check();
+  await tap(page, btn(page, 'Add product'));
+  await expect(chip(page, 'Sample drops')).toHaveAttribute('aria-pressed', 'true');
+  await expect(main(page)).not.toContainText('recorded dose');
+  await expect(dose(page)).toHaveValue('3.5');
+});
+
+// ---------------------------------------------------------------- at the bottom of the page a shorter line moves the medicines
+
+test('F-21.64 medicine: at the bottom of the page, a dose deleted elsewhere moves the medicines, and they wait and look so', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixClock(context);
+  await seededForm(page, baseURL);
+  const other = await otherTab(page, baseURL);
+  await page.clock.pauseAt(T + MIN);
+  await putRaw(other, 'entries', firstDose(713, 6.125, 'mg', T - MIN));
+  await page.clock.runFor(1100);
+  await expect(newestLine(page)).toBeVisible();
+  await page.clock.runFor(900);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const before = await boxOf(chip(page, SECOND_LABEL));
+  await putRaw(other, 'entries', stored(medicine(713, {}, { start: T - MIN, doseHistoryConfirmed: 1, deleted: 1 })));
+  await page.clock.runFor(1100);
+  await expect(newestLine(page)).toBeHidden();
+  const after = await boxOf(chip(page, SECOND_LABEL));
+  expect(after.y, 'the medicines moved down').toBeGreaterThan(before.y + 10);
+  await expect(main(page).getByRole('group', { name: 'Medicine' })).toHaveCSS('opacity', '0.5');
+  await expect(main(page).getByRole('group', { name: 'Dose unit' })).toHaveCSS('opacity', '0.5');
+  await tapBox(page, after);
+  await page.waitForTimeout(300);
+  await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'false');
+  await page.clock.runFor(900);
+  await tapBox(page, after);
+  await expect(chip(page, SECOND_LABEL)).toHaveAttribute('aria-pressed', 'true');
+});
+
+// ---------------------------------------------------------------- never less than main says
+// For each way to ask for the last dose: what main's form says at the moment its Save can be pressed (the dose's time, as
+// `says`). Whenever Save can be pressed here, the lines above it say that too, or that the dose is still loading.
+// Run with main's log-care.ts in place, every row of 700 ms and under passes but those beside a tick's read, where
+// main's Save could be pressed with nothing said. So the dose named in `says` is what main states.
+
+interface Ask {
+  /** Sets up, holds the reads and does the action on the stopped clock, with no time passed yet. */
+  act(page: Page, baseURL: string | undefined): Promise<void>;
+  /** Typed as soon as there is a form to type in. */
+  types?: boolean;
+  says: string[];
+}
+const COMPARE: Record<string, Ask> = {
+  'the first opening': { act: (page, baseURL) => openLate(page, baseURL, 0), says: ['9:00 PM'] },
+  'the first opening, typed at once': { act: (page, baseURL) => openLate(page, baseURL, 0), types: true, says: ['9:00 PM'] },
+  'another medicine': {
+    act: async (page, baseURL) => {
+      await seededForm(page, baseURL);
+      await chooseSecond(page, 0);
+    },
+    says: ['5:00 PM'],
+  },
+  'another medicine, typed at once': {
+    act: async (page, baseURL) => {
+      await seededForm(page, baseURL);
+      await chooseSecond(page, 0);
+    },
+    types: true,
+    says: ['5:00 PM'],
+  },
+  'another time': {
+    act: async (page, baseURL) => {
+      await seed(page, baseURL);
+      await putRaw(page, 'entries', firstDose(713, 6.125, 'mg', T - 5 * MIN));
+      await copiedForm(page, baseURL, '6.125');
+      await earlier(page, 0);
+    },
+    says: ['9:00 PM', '9:55 PM'],
+  },
+  'another time, with a typed dose': {
+    act: async (page, baseURL) => {
+      await seededForm(page, baseURL);
+      await dose(page).fill('3.5');
+      await lateRead(page);
+      await page.clock.pauseAt(T + MIN);
+      await main(page).getByRole('group', { name: 'Time', exact: true }).getByRole('button', { name: /15/ }).evaluate((el) => (el as HTMLElement).click());
+    },
+    says: ['9:00 PM'],
+  },
+  'a medicine chosen for a typed dose while a tick is reading': {
+    act: async (page, baseURL) => {
+      await products(page, baseURL);
+      await btn(page, 'Meds').click();
+      await dose(page).fill('3.5');
+      await page.clock.pauseAt(T + MIN);
+      await page.waitForTimeout(300);
+      await lateRead(page);
+      await putRaw(page, 'entries', secondDose(721, 2.5, 'ml', T - 5 * HOUR));
+      await page.clock.runFor(1100);
+      await expect.poll(() => held(page)).toBeGreaterThan(0);
+      await press(page, SECOND_LABEL);
+    },
+    says: ['5:00 PM'],
+  },
+};
+
+/** Where Save can be pressed, what the lines above it hold. */
+async function compared(page: Page, says: string[], answered: boolean) {
+  const seen = await page.evaluate(() => {
+    const button = Array.from(document.querySelectorAll<HTMLButtonElement>('main button')).find((el) => el.textContent === 'Save dose given');
+    const pressable = !!button && getComputedStyle(button).visibility !== 'hidden' && !button.disabled && button.getAttribute('aria-disabled') !== 'true';
+    const lines = Array.from(document.querySelectorAll<HTMLElement>('main .form-body > p.muted')).map((el) => el.innerText).join('\n');
+    return { pressable, lines };
+  });
+  if (!seen.pressable || (!answered && seen.lines.includes(LOADING))) return;
+  for (const fact of says) expect(seen.lines, `Save can be pressed ${answered ? 'after' : 'before'} the answer`).toContain(fact);
+}
+
+for (const [name, ask] of Object.entries(COMPARE)) {
+  for (const delay of [0, 300, 700, 1100, 3000]) {
+    test(`F-21.65 medicine, ${name}, read ${delay} ms: whenever Save can be pressed the form says no less than main's`, async ({ page, context, baseURL }) => {
+      await fixClock(context);
+      await ask.act(page, baseURL);
+      const type = async () => {
+        if (ask.types) await dose(page).fill('3.5');
+      };
+      if (delay > 1000) {
+        await page.clock.runFor(1010);
+        await compared(page, ask.says, false);
+        await type();
+        await compared(page, ask.says, false);
+        await page.clock.runFor(delay - 1010);
+        await land(page);
+      } else {
+        if (delay) await page.clock.runFor(delay);
+        await compared(page, ask.says, false);
+        await land(page);
+        await type();
+      }
+      await compared(page, ask.says, true);
+      await page.clock.runFor(900);
+      await works(save(page));
+      await compared(page, ask.says, true);
+    });
+  }
 }

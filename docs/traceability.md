@@ -3556,14 +3556,14 @@ unchanged names.
 | F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.65 an emptied rename: nothing is asked | passing (#199) |
 | F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.22 a stored name cleared is a change | passing (#199) |
 | F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.66 a rename changed by more than blanks is a change; the same text being saved is not | passing (#199) |
-| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.58 a line without its age changes only when what it states does (#208) | passing (#208) |
+| F-21 | 1b | `tests/unit/ui/care-time-vm.test.ts` | F-21.66 a line without its age changes only when what it states does (#208) | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.42 medicine %s, read %s ms late: a tap on Save's %s place saves nothing unseen | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.43 medicine %s: a dose read after the limit is stated above Save, and tapping the medicine fills it in | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.44 medicine: a dose typed after the statement stays, the statement stays without its offer, and it saves | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.44 medicine: with only a unit picked, tapping the medicine would not fill, so nothing says it would | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.44 medicine: a dose typed while the read is out stays, the last dose is stated above Save, and it saves | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.45 medicine %s: a read that fails after the limit is said above Save, without scrolling, and Save waits | passing (#208) |
-| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.46 medicine: a late read after a time change that finds the same dose changes nothing, and Save works | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.46 medicine: a late read after a time change that finds the same dose keeps it, and Save waits for the answer | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.46 medicine: a late read after a time change states the other dose, leaves the field, and Save waits and still refuses it | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.46 medicine: a time change read after 600 ms fills in, and Save waits | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.47 medicine: opened with a read of %s ms, the dose is filled in and Save %s | passing (#208) |
@@ -3581,6 +3581,17 @@ unchanged names.
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.56 medicine: a save refused before the tick has said why keeps Save under the finger and stores nothing | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.56 medicine: a save refused while a late read is out stores nothing, and the read fills nothing | passing (#208) |
 | F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.57 medicine: a medicine chosen for a typed dose, read after %s ms: Save %s | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.58 medicine: opened with a read of %s ms, %s typed meanwhile: it says it is loading, then states the last dose and Save waits | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.59 medicine: a medicine chosen with a read of over 1 s says it is loading from 1 s, and not before | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.59 medicine: a time changed with a read of over 1 s says it is loading, and the copied dose says it was not typed | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.60 medicine: with nothing recorded, loading and nothing look different, and Save waits when the answer comes | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.61 medicine: with a read that never ends it keeps saying it is loading, and a typed dose saves | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.61 medicine: beside a read that never ends, what a tick finds is stated | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.61 medicine: a read that fails after %s ms stays said in the line, also after tapping the medicine again, and a typed dose saves | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.62 medicine: a medicine chosen for a typed dose while a tick is reading gets its own answer at once | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.63 medicine: a product added for a typed dose takes the other medicine's line away | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.64 medicine: at the bottom of the page, a dose deleted elsewhere moves the medicines, and they wait and look so | passing (#208) |
+| F-21 | 1b | `tests/integration/late-dose.spec.ts` | F-21.65 medicine, %s, read %s ms: whenever Save can be pressed the form says no less than main's | passing (#208) |
 
 ## #202 A deletion in an imported file keeps this phone's values
 

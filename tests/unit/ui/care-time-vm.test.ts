@@ -201,7 +201,7 @@ describe('D-11 home times are labelled when the phone is in another zone (#121)'
   });
 });
 
-test('F-21.58 a line without its age changes only when what it states does (#208)', () => {
+test('F-21.66 a line without its age changes only when what it states does (#208)', () => {
   const base: Entry = { start: Date.parse('2027-01-15T23:00:00Z'), startZone: 'America/New_York', end: null, endZone: null, running: 0 } as Entry;
   const line = (start: number, age: number) => withoutAges(careAgedTimeText({ ...base, start }, 'America/New_York', start + age));
   const minute = 60_000;
