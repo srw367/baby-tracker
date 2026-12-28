@@ -254,6 +254,7 @@ test('D-09.40 a phone with a solids entry next to a diaper and a nap: Export bac
   await expect(main(page).getByText(TXT.makeFailed)).toHaveCount(0);
   await expect(main(page).getByText(/3 entries/)).toBeVisible();
   await saveFileButton(page).click();
+  await expect.poll(async () => (await sharedFiles(page)).length).toBe(1);
   const shared = (await sharedFiles(page))[0]!;
   const file = JSON.parse(shared.text) as { entries: Array<{ kind: string }> };
   expect(file.entries.map((e) => e.kind).sort()).toEqual(['diaper', 'sleep', 'solids']);

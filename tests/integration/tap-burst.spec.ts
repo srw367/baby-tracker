@@ -6,7 +6,7 @@ import {
   HOUR, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
   addPlaces, allEntries, boxOf, btn, deleteRaw, entryOf, getAll, goTo, goToReady, main, ofKind, open, patchRaw, ratingBtn, seedBottle, seedBreast, seedSleep, segsOf, skipBtn, sleepDetails, timers, toast, undoBtn, type Box,
 } from './support';
-import { installShareStub, sharedFiles } from './transfer-support';
+import { TXT, installShareStub, sharedFiles } from './transfer-support';
 
 test.use({ timezoneId: 'America/New_York' });
 test.describe.configure({ mode: 'parallel' }); // many short independent tests
@@ -531,6 +531,12 @@ test.describe('the sweep', () => {
     expect(on(p, await boxOf(save, 'Save file'))).toBe(true);
     await settle(page);
     expect(await sharedFiles(page)).toHaveLength(0);
+    // A share is asynchronous: a deliberate Save must then give exactly one file, so no tap of the burst had shared one.
+    await run(page, 500);
+    await save.click();
+    await run(page, 500);
+    await until(page, () => main(page).getByText(TXT.checkHint).isVisible());
+    expect(await sharedFiles(page)).toHaveLength(1);
   });
 });
 
