@@ -188,6 +188,7 @@ test('F-07.33 a dirty Feed chooser + "Bottle…" asks "Discard this entry?"; Can
   await open(page, baseURL);
   await btn(page, 'Feed').click();
   await expect.poll(() => hashOf(page)).toBe('#/log/feed');
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await page.getByRole('textbox', { name: /comment/i }).fill('typed');
   await btn(page, /^Bottle/).click();

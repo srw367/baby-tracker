@@ -144,6 +144,7 @@ const comment = (page: Page) => page.getByRole('textbox', { name: /comment/i });
 /** Home -> Sleep -> Nap or Night: exactly two taps. Waits for the running screen. */
 async function startSleep(page: Page, type: 'Nap' | 'Night') {
   await homeSleep(page).click(); // tap 1
+  await page.waitForTimeout(450); // a parent's pause: at once, on the same spot, is a double tap (#143)
   await btn(page, type).click(); // tap 2
   await expect(page).toHaveURL(UUID_URL);
 }
