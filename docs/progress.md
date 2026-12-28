@@ -129,7 +129,7 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-24, 01:00 UTC. GitHub Issues are the task list; this is the summary.
+As of 2026-12-28, 18:15 UTC. GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
@@ -153,15 +153,19 @@ As of 2026-12-24, 01:00 UTC. GitHub Issues are the task list; this is the summar
 | #153 typed input kept when another tab upgrades | Merged as version 0.2.0 (PR #181). Must be live one deploy before storage version 4 |
 | #163, #172, #178 unreliable tests | Fixed (PR #169, #174, #179); #173 holds the small rest |
 | #175 slow CI | Browser tests in four parallel jobs (PR #176), each stopped after 30 minutes (#180, PR #183) |
-| Phase 3: #156 weight and height, #157 outings, #158 time outside | Designed (`outings-and-growth.md`). Storage version 4 and the weight and height form (#156) are built and reviewed on a branch (version 0.3.0). The parents' own test comes before the release (#193) |
+| Phase 3: #156 weight and height | Built and reviewed on a branch (version 0.3.0, storage version 4). Not released: the parents' own test comes first (#193) |
+| Phase 3: #157 outings, #158 time outside | Built and reviewed on top of 0.3.0, same condition |
+| #189 late content moving controls, #199 typed text in Settings | Merged (PR #195, #204) and deployed. #208 (medicine, slow read) in progress; #209 holds the small rest |
+| #184 D-12, same event logged on both phones | Designed (`same-event.md`). The PO's choices are open; one part belongs in storage version 4 |
 | #21, #42, #44, #46, #52, #76 | Phase 2 |
 | #50, #55 | Phase 3 |
-| #177 leaving Settings drops typed text | Open, Sev 3 |
+| #177 leaving Settings drops typed text, #196 new place shown twice | Merged (PR #198) and deployed |
+| #202 import overwrites a correction | Reviewed, about to be merged (PR #210) |
 
 ## Blocked / needs the product owner
 
-- #193: may the test build be served privately to both phones, and how.
-- #184: the wording of a proposed requirement, D-12: flag the same event logged on both phones.
+- #193: a private host for the parents' test build. The development PC can't serve it; the Pi is proposed.
+- #184: four choices about D-12: hold the trial for its storage part, an extra question after deliberate deletions, a size limit of 130 kB, and the one-hour window for medicine.
 - #77: the remaining iPhone and Android device checks.
 
 ## Questions for the PO on return

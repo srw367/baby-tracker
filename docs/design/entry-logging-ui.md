@@ -227,6 +227,10 @@ asserts `not-trimmed`).
   follows the whole Optional group (Delete on medicine and temperature) is
   hidden too, by a class on the group: `:has()` needs Chrome 105 and the minimum
   is 92 (ADR 0005).
+- The same rule elsewhere (#189): Settings keeps room for "Last exported" and
+  the zone's time line; Home hides its buttons until its first read
+  (shell-layout-and-polish.md §4); the medicine form hides Save while it reads
+  the last dose (medicine-and-temperature.md §5.1).
 - Initial selection = `settings.getDefaultLocation()` read when the screen
   mounts [F-16, F-19].
 - One tap on a chip selects it; nothing else is needed [F-16 "one tap"].
@@ -655,7 +659,9 @@ interface FormGuard {
   `proceed` on Discard.
 - The update banner never shows on `log` routes and an update never applies
   while `anyDirty()` (existing policy, U5). Settings registers its three text
-  inputs with a `confirmLeave`, asked by Reload only (#153, data-model §7.4.8).
+  inputs with a `confirmLeave`, asked by Reload (#153, data-model §7.4.8) and, since
+  #177, on `hashchange` from Settings (nav bar, Back, the import link). Keep editing
+  returns the focus to the field that last had it.
 - Running-entry screens save each change at once (§5.3), so they are never dirty
   while the database is open. Once nothing can be saved any more, they are dirty
   while they hold input that isn't stored; an app update's reload asks for that input

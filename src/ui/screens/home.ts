@@ -3,6 +3,7 @@
 import type { Entry, IanaZone, MedicineEntry, TemperatureEntry, Uuid } from '../../domain/types';
 import { readingText } from '../../domain/care-measurements';
 import { addDays, dayKeyOf } from '../../time/days';
+import { SHOW_LIMIT_MS } from '../components/late-list';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
 import { keepingPlaces } from '../components/wait-to-read';
@@ -102,7 +103,26 @@ export const home: Screen = (root, ctx) => {
   // Direct Catch up button (F-22, #87, #104).
   const catchUpBtn = h('button', { type: 'button', class: 'btn btn-catch-up', 'data-nav': '' }, 'Catch up');
   catchUpBtn.addEventListener('click', () => ctx.nav.go({ name: 'catch-up' }));
-  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, h('section', { class: 'more', 'aria-label': 'Catch up' }, catchUpBtn), outsideCard, timers);
+  const more = h('section', { class: 'more', 'aria-label': 'Catch up' }, catchUpBtn);
+  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, more, outsideCard, timers);
+
+  // #189: the first read brings the timer cards and care tiles, which push the buttons down. Until it has, has failed or
+  // SHOW_LIMIT_MS has passed, the buttons keep their room but are not there. After that Home is in use (ADR 0050).
+  let inUse = false;
+  const show = () => {
+    quick.style.visibility = more.style.visibility = '';
+  };
+  quick.style.visibility = more.style.visibility = 'hidden';
+  // In the query, not the error callback: liveQuery never calls that for AbortError or DatabaseClosedError.
+  const shownOnFailure = (query: () => Promise<HomeData>) => () =>
+    query().catch((e: unknown) => {
+      show();
+      throw e;
+    });
+  const showLimit = setTimeout(() => {
+    inUse = true;
+    show();
+  }, SHOW_LIMIT_MS);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
   for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const, { kind: 'outing', label: 'Outing' } as const, { kind: 'growth', label: 'Growth' } as const]) {
@@ -199,7 +219,7 @@ export const home: Screen = (root, ctx) => {
     running.forEach((e, i) => {
       let card = cards.get(e.id);
       // A card that comes up after the first paint waits to be read (#137), as does the rebuild of one still waiting.
-      let arrived = !first && !card;
+      let arrived = inUse && !card;
       if (card && !card.update(e, now)) {
         arrived = card.waiting();
         card.el.remove();
@@ -226,7 +246,7 @@ export const home: Screen = (root, ctx) => {
     stopWatch();
     watchedDay = dayKey;
     stopWatch = ctx.live.watch<HomeData>(
-      async () => {
+      shownOnFailure(async () => {
         const [homeZone, unit] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
         const now = ctx.now();
         const key = dayKeyOf(now, homeZone);
@@ -243,13 +263,16 @@ export const home: Screen = (root, ctx) => {
         const seen = new Set(dayEntries.map((e) => e.id));
         const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];
         return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper }, medicine, temperature };
-      },
+      }),
       (v) => {
         data = v;
         watchedDay = v.dayKey;
         paint(ctx.now());
         if (first) {
           first = false;
+          inUse = true;
+          clearTimeout(showLimit);
+          show();
           for (const c of cards.values()) c.opened();
           root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
         }
@@ -271,6 +294,7 @@ export const home: Screen = (root, ctx) => {
   document.addEventListener('visibilitychange', onResume);
   return () => {
     document.removeEventListener('visibilitychange', onResume);
+    clearTimeout(showLimit);
     clearExpiry();
     stopWatch();
     stopTick();

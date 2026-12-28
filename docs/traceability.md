@@ -1800,7 +1800,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 the boundary: usage + file size = 100 MB exactly is allowed; one byte more is over-budget | passing |
 | N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 %s: the check is skipped and the import proceeds | passing |
 | N-10 | 1 | `tests/unit/repo/backup-apply.test.ts` | N-10.3 estimate is called once, before any transaction opens in applyImport (and never by the dry run) | passing |
-| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone over a live local entry: stored = the file's record, rev null, dirty 1, localSeq + 1; it leaves listByDay | passing |
+| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a file tombstone over a live local entry: stored = this phone's record with deleted 1, rev null, dirty 1, localSeq + 1; it leaves listByDay | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a local tombstone against a live file copy: skipped, still deleted, bytes unchanged | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 both deleted (other fields differ): unchanged, local bytes stay | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.21 a new tombstone is inserted deleted, and does not show in the day list | passing |
@@ -3495,7 +3495,7 @@ unchanged names.
 | F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-04.53 F-16.37 running breast feed: when the places read %s, Stop is still there and stops the timer | passing (guard) |
 | F-18 | 1 | `tests/integration/late-content.spec.ts` | F-18.39 Solids: when the recent foods read %s, the form can still be filled and saved | passing (guard) |
 | F-18, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-18.40 F-16.38 editing solids: when the places read %s, Save is still there and saves | passing (guard) |
-| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-16.39 F-04.54 running sleep: places that arrive after the time limit move nothing; a place added then shows | passing (#189) |
+| F-04, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-16.39 F-04.54 running sleep: places that arrive after the time limit move nothing; a place added then shows | passing (#189; one chip for the typed place since #196) |
 | F-18, F-07 | 1 | `tests/integration/late-content.spec.ts` | F-18.41 F-07.58 editing solids: recent foods that arrive after the time limit are left out and move nothing | passing (#189) |
 | F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.59 F-18.42 editing solids: a double tap where Delete is still hidden does nothing when Delete shows between the taps | passing (#189) |
 | F-07, F-18 | 1 | `tests/integration/late-content.spec.ts` | F-07.60 F-18.43 editing solids: a double tap where Save is still hidden does nothing when Save shows between the taps | passing (#189) |
@@ -3848,3 +3848,90 @@ now also expects `outsideMs: 0` on an empty day.
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 first readings saved while the form is open move neither Save nor the boxes ({…}x{…}) | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 with a weight line shown, a first height reading saved meanwhile does not move Save | passing |
 | F-10 | 3 | `tests/integration/growth.spec.ts` | F-10.7 a shown reading deleted meanwhile is no longer said, and Save does not move | passing |
+
+## #177 Leaving Settings with typed text
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.47 a place being renamed: leaving by {the nav bar, Back} asks; Keep editing keeps the text and focus; Discard leaves and drops it | passing (#177) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.48 a name typed in Add place: leaving by {the nav bar, Back} asks; Keep editing keeps the text and focus; Discard leaves and drops it | passing (#177) |
+| F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-09.11 this phone's name: leaving by {the nav bar, Back} asks; Keep editing keeps the text and focus; Discard leaves and drops it | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.49 F-09.12 the "Import a backup…" link leaves Settings too: it asks, and Discard goes to the import screen | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.50 F-09.13 control: nothing typed, or text equal to what is stored: leaving asks nothing | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.51 F-09.14 each field saved first, then leaving asks nothing; the stored name typed again asks nothing | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.52 F-09.15 Save or Add tapped and Settings left before the write is done: no question, and it is stored | passing (#177) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.53 a place rename: Settings left while the write is under way and the write fails: the screen reached says so | passing (#177) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.54 Add place: Settings left while the write is under way and the write fails: the screen reached says so | passing (#177) |
+| F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-09.16 this phone's name: Settings left while the write is under way and the write fails: the screen reached says so | passing (#177) |
+
+## #196 One chip for a place typed on a running screen
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-16, F-04 | 1 | `tests/integration/new-place-chip.spec.ts` | F-16.45 F-04.57 running sleep: a place typed with "+ New" is one pressed chip once stored, and nothing moves | passing (#196) |
+| F-16, F-04 | 1 | `tests/integration/new-place-chip.spec.ts` | F-16.46 F-04.58 running feed: a place typed with "+ New" is one pressed chip once stored, and nothing moves | passing (#196) |
+
+## #189 (the rest) Late content, and #199 Settings typed text
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-13 | 1 | `tests/integration/late-rest.spec.ts` | F-13.21 Settings: "Last exported" arriving late does not move the export buttons | passing (#189) |
+| F-13 | 1 | `tests/integration/late-rest.spec.ts` | F-13.22 Settings: the time zone and its time arriving late move neither the list of zones nor what is below | passing (#189) |
+| F-21 | 1b | `tests/integration/late-rest.spec.ts` | F-21.39 medicine: choosing another medicine, the lines about its last dose do not move Save under a finger | passing (#189) |
+| F-21 | 1b | `tests/integration/late-rest.spec.ts` | F-21.40 medicine: when that read never ends, Save is back after 1 s | passing (#189) |
+| F-21 | 1b | `tests/integration/late-rest.spec.ts` | F-21.41 medicine: when that read fails (%s), Save is shown at once | passing (#189) |
+| S-13, F-04 | 1 | `tests/integration/late-rest.spec.ts` | S-13.24 F-04.59 Home opening: a running timer card never moves a quick-log button that can be seen | passing (#189) |
+| S-13, S-18 | 1 | `tests/integration/late-rest.spec.ts` | S-13.25 S-18.1 Home opening: the medicine and temperature tiles never moves a quick-log button that can be seen | passing (#189) |
+| S-13 | 1 | `tests/integration/late-rest.spec.ts` | S-13.26 Home: when the read never ends, the buttons are there after 1 s and work | passing (#189) |
+| S-13 | 1 | `tests/integration/late-rest.spec.ts` | S-13.27 Home: when the read fails (%s), the buttons are shown at once | passing (#189) |
+| S-13, F-04 | 1 | `tests/integration/late-rest.spec.ts` | S-13.28 F-04.60 Home: a timer card that arrives after the 1 s limit takes no press until it could be read | passing (#189) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.55 a new place name typed while the rename is saved stays in the box | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.56 a name typed in Add place while the last one is saved stays in the box | passing (#199) |
+| F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-09.17 this phone's name typed while it is saved stays in the box and is still asked about | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.57 Rename on another place while a changed rename is open asks first | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.58 Remove on another place while a changed rename is open asks first | passing (#199) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.59 F-09.18 blanks only, a trailing space or an emptied rename: nothing is asked | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.60 leaving Settings leaves no focusin listener behind on the page | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.61 a rename: leaving asks nothing, and an app update does not reload | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.62 a new place: leaving asks nothing, and an app update does not reload | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.19 this phone's name: leaving asks nothing, and an app update does not reload | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.20 control: nothing typed: an app update reloads | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.63 blanks in Add place: nothing is asked | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.21 blanks as this phone's name, with none stored: nothing is asked | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.64 a trailing space in a rename: nothing is asked | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.65 an emptied rename: nothing is asked | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.22 a stored name cleared is a change | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.66 a rename changed by more than blanks is a change; the same text being saved is not | passing (#199) |
+
+## #202 A deletion in an imported file keeps this phone's values
+
+D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.test.ts`) now expect this phone's record with `deleted: 1`.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 a corrected %s deleted by a file is stored with this phone's values and deleted 1; a second import writes nothing | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 the local-only dose confirmation stays with the deleted record, as with a delete on this phone | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 both directions settle and then write nothing (%s) | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-21 a file that deletes only the linked temperature: the reading keeps this phone's value and the dose is untouched | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-21 a file that deletes only the dose: it keeps its link to the reading, which is untouched | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 an entry already deleted here stays byte-equal and is neither counted nor named | passing (#202) |
+| D-09, F-04 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 F-04 a file that deletes a running entry is still refused and nothing is written | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 a correction after the preview refuses the import; a new preview applies and keeps the correction | passing (#202) |
+| D-09, D-05 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.94 a place deleted by the file takes the file's record, as before | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.95 F-21 a damaged medicine entry on this phone takes the file's record and is named with the file's values | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/repo/import-deletion.test.ts` | D-09.95 F-21 deletedMedicine holds only the medicine entries being deleted, with this phone's values, newest first | passing (#202) |
+| D-09, F-21 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 name, dose, date and time in the home zone, and this phone | passing (#202) |
+| D-09, F-09 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 the other phone, and a parent name as user text | passing (#202) |
+| D-09, D-11 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 D-11 the date and time follow the home zone, and an entry logged in another zone shows its local time too | passing (#202) |
+| D-09, D-10 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 D-10 a clock time that happens twice says which | passing (#202) |
+| D-09, N-10 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 N-10 at most 50 lines, then how many more; the newest 50 are the ones shown | passing (#202) |
+| D-09, D-05, F-21 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 two medicines and a diaper: both medicines are named with dose and time in both steps, and keep this phone's values | passing (#202) |
+| D-09, F-09, D-11 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 F-09 D-11 parent names, the home time zone, and an entry logged in another zone | passing (#202) |
+| D-09, P-09 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 P-09 a name with HTML shows as text, and a damaged medicine entry is named with the file's values | passing (#202) |
+| D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 51 medicines on a small screen: 50 named and one more, the confirmation is reached and pressed, and nothing moves under a finger | passing (#202) |
+| D-09 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 the year shows when the date is not in the current year, by the home zone | passing (#202) |
+| D-09, D-11 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.95 D-11 with the phone outside the home zone, the home time names its zone | passing (#202) |
+| D-09 | 1 | `tests/unit/ui/import-deletion-vm.test.ts` | D-09.37 with nothing new it still says 0 new before deletions and updates | passing (#202) |
+| D-09 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 a failed read of this phone's names says so, shows nothing to confirm and changes nothing | passing (#202) |
+| D-09, N-10 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-10 names are read only for the 50 entries shown | passing (#202) |
+| D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 a second tap 450 ms later, with "Delete and import" under the finger, deletes nothing | passing (#202) |

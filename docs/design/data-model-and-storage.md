@@ -1693,6 +1693,10 @@ newly opened tab does (§7.4.4).
   *Discard what you typed?* Buttons: **Discard**, **Keep editing**. "Discard this entry?"
   would be wrong there: it could be read as deleting the timer.
 - **Nothing typed or changed:** no question, also after a refused Stop or Save.
+- **Settings, what counts as typed (#199).** Blanks alone, a trailing space and an emptied
+  rename box hold nothing, so nothing is asked (a stored phone name cleared is a change).
+  Rename or Remove on another place while a changed rename is open asks the same question.
+  Text typed while its own save is under way stays in the box, unsaved.
 
 ##### Sequence
 

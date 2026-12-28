@@ -10,6 +10,7 @@ import { addDays, dayKeyOf } from '../../time/days';
 import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
+import { SHOW_LIMIT_MS } from '../components/late-list';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { returnRoute } from '../return-route';
@@ -102,7 +103,7 @@ export const logCare: Screen = (root, ctx, route) => {
           allMedicine = false;
           dropError();
           release();
-          void refresh(false);
+          untilRead(refresh(false));
         }
       },
     });
@@ -158,14 +159,14 @@ export const logCare: Screen = (root, ctx, route) => {
             product = p;
             allMedicine = false;
             if (keep) {
-              if (!same) { unavailable = ''; newest = undefined; void recheck(); }
+              if (!same) { unavailable = ''; newest = undefined; untilRead(recheck()); }
               paint();
               return;
             }
             numericIsManual = false;
             clearDose();
             paint();
-            if (!editing) void refresh(false);
+            if (!editing) untilRead(refresh(false));
           }, 'chip');
           b.setAttribute('aria-pressed', String(p.id === product?.id && p.label === product.label));
           return b;
@@ -226,6 +227,18 @@ export const logCare: Screen = (root, ctx, route) => {
       newest = undefined;
       numeric.value = '';
       doseUnit = undefined;
+    }
+
+    // #189: what a read says about the last dose goes above Save. After the parent's own change of medicine or time, Save
+    // and all below it are not there to tap until it is read, the read has failed or SHOW_LIMIT_MS has passed.
+    let awaited = 0;
+    function untilRead(read: Promise<void>): void {
+      if (kind !== 'medicine') return; // a temperature's line was read before the form was drawn
+      const mine = ++awaited;
+      const show = () => { if (mine === awaited) sourceText.classList.remove('list-pending'); };
+      sourceText.classList.add('list-pending');
+      const limit = setTimeout(show, SHOW_LIMIT_MS);
+      void read.then(() => { clearTimeout(limit); show(); });
     }
 
     async function refresh(choose: boolean): Promise<void> {
