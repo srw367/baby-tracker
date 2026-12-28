@@ -3759,3 +3759,53 @@ stored timers, N-09.30 except Undo of a start, and F-14.7 card titles.
 | F-16, F-19 | 3 | `tests/integration/outings.spec.ts` | F-16.30 F-19 the temporary default is the place of a new outing | passing |
 | F-16 | 3 | `tests/integration/outings.spec.ts` | F-16.30 a place picked for an outing does not change the default for other entries | passing |
 | N-01 | 3 | `tests/integration/outings.spec.ts` | N-01.35 Outing and Growth are at least 72 px tall, side by side, one line each and reachable above the nav ({…}) | passing |
+
+## #158 Time outside so far today on Home
+
+Tests written first. Design `docs/design/outings-and-growth.md` 6 and 9.4. S-13.1 in `tests/unit/domain/summary.test.ts`
+now also expects `outsideMs: 0` on an empty day.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-13 | 3 | `tests/unit/domain/summary.test.ts` | S-13.1 no entries: every field is zero, the volume is in the user unit | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 no entries: 0 | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 an outing of 40 min and a walk of 25 min make 65 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 two overlapping, 14:00-15:00 and 14:30-15:30, make 90 min, not 120 | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 one inside another, 14:30-15:00 inside 14:00-16:00, makes 120 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 two that touch at 14:30 make 60 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 the same hour logged on both phones counts once: 60 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 a long one covering a short one and reaching a later one: 14:00-18:00, 15:00-15:30, 17:00-19:00 make 300 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 a chain given out of order, 16:00-17:00, 14:00-14:45, 14:30-16:15, is one stretch 14:00-17:00 = 180 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.20 sleeps and diapers add nothing to time outside, and an outing changes no other total | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 a walk from 11:30 PM to 12:30 AM gives 30 min to the first day | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 and 30 min to the second day | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 two overlapping across midnight, 11:30-12:30 and 11:45-12:15, still give 30 min to each day | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 one that ends exactly at midnight gives the next day nothing | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 a running outing counts to now: started 9:30 PM, at 10:00 PM it is 30 min, at 10:15 PM 45 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 a running outing from 11 PM yesterday gives today only its part: 00:00 to 1:00 AM = 60 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 the same running outing gives yesterday its hour only, however late it is now | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 a running outing and a stopped one that overlap count once: 8:00-9:30 PM and running since 9:00 PM, at 10 PM = 120 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 an outing is cut to now: one stored as ending 30 min after now counts only to now (60 min) | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 an outing wholly after now adds nothing, and never a negative amount | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 an outing that lies wholly on the day before or the day after is not counted | failing (awaits #158) |
+| S-13, D-11 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-11 outings logged in Chicago are placed by the home day: 10:30-11:30 PM CST on the 14th is 30 min on each day | failing (awaits #158) |
+| S-13, D-11 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-11 with a Kolkata home day [14T18:30Z, 15T18:30Z), an outing logged in New York at 18:00Z-19:00Z counts 30 min | failing (awaits #158) |
+| S-13, D-10 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-10 start in New York, stop in Chicago: the length is from UTC, 60 min | failing (awaits #158) |
+| S-13, D-10 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-10 spring forward (23 h day, 14 Mar 2027): 1:30 AM EST to 3:30 AM EDT (06:30Z-07:30Z) is 60 min | failing (awaits #158) |
+| S-13, D-10 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-10 the 23 h day ends at 04:00Z: a walk 03:30Z-04:30Z (11:30 PM-12:30 AM EDT) gives 30 min to each side | failing (awaits #158) |
+| S-13, D-10 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-10 a running outing over the whole 23 h day counts 23 h | failing (awaits #158) |
+| S-13, D-10 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-10 fall back (25 h day, 7 Nov 2027): 1:30 AM EDT to 1:30 AM EST (05:30Z-06:30Z) is 60 min | failing (awaits #158) |
+| S-13, D-10 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-10 the 25 h day ends at 05:00Z: a walk 04:30Z-05:30Z (11:30 PM-12:30 AM EST) gives 30 min to each side | failing (awaits #158) |
+| S-13, D-10 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 D-10 a running outing over the whole 25 h day counts 25 h | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 deleted outings, stopped or running, are ignored, also where they would widen a live one | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 an outing whose details are damaged is left out and does not stop the totals | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.21 a walk that started 11:30 PM yesterday and a running one are both found for today: 30 + 30 = 60 min | failing (awaits #158) |
+| S-13 | 3 | `tests/unit/domain/time-outside.test.ts` | S-13.22 in the stored day a deleted outing, one with an unknown type and a stopped one without an end are left out | failing (awaits #158) |
+| S-13 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 without outings the card says None yet, on one line, after Diapers and before the quick buttons | failing (awaits #158) |
+| S-13 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 the card is always there: the quick buttons sit in the same place with None yet and with a time | failing (awaits #158) |
+| S-13 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 overlapping outings count once; a deleted one and a damaged one are left out | failing (awaits #158) |
+| S-13, F-04 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 F-04 starting, each minute and stopping update the card without a reload, offline | failing (awaits #158) |
+| S-13, F-07 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 F-07 editing the end of an outing and deleting it update the card | failing (awaits #158) |
+| S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 at home midnight, with Home open, only the new day's part of a running walk is shown | failing (awaits #158) |
+| S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 at home midnight, with Home open, yesterday's outing is gone: None yet | failing (awaits #158) |
+| S-13, D-11 | 3 | `tests/integration/time-outside.spec.ts` | S-13.23 D-11 the card adds up the Eastern day, not the phone day | failing (awaits #158) |
