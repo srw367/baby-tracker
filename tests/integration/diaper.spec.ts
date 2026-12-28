@@ -1,6 +1,6 @@
 import { test, expect, devices, type Page } from '@playwright/test';
 import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
-import { expectNewToast, open, setTime } from './support';
+import { FORM_CONTROLS, expectNewToast, measureControls, open, setTime } from './support';
 
 // #6 diaper and the shared entry form (F-03, F-06, F-08, F-16, F-19, N-01, N-03) plus the #24 follow-ups.
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -392,15 +392,9 @@ test('N-01.1 every button, chip, input and textarea on the diaper form and its t
   await page.getByRole('button', { name: 'Diaper' }).click();
   await page.getByRole('button', { name: 'Add a comment' }).click();
   await chip(page, '+ New').click();
-  const controls = page.locator('main button:visible, main input:visible:not([type="checkbox"]), main textarea:visible, main select:visible');
-  const n = await controls.count();
-  expect(n).toBeGreaterThanOrEqual(10); // 3 type + 6 time (5 chips + picker) + comment + location chips ...
-  for (let i = 0; i < n; i++) {
-    const el = controls.nth(i);
-    const box = await el.boundingBox();
-    const label = (await el.textContent())?.trim() || (await el.getAttribute('aria-label')) || (await el.evaluate((e) => e.tagName));
-    expect(box!.height, `control "${label}"`).toBeGreaterThanOrEqual(60);
-  }
+  const controls = (await measureControls(page, FORM_CONTROLS)).filter((c) => c.shown);
+  expect(controls.length).toBeGreaterThanOrEqual(10); // 3 type + 6 time (5 chips + picker) + comment + location chips ...
+  for (const c of controls) expect(c.height, `control "${c.label}"`).toBeGreaterThanOrEqual(60);
   for (const t of ['Wet', 'Dirty', 'Both'] as const) {
     expect((await type(page, t).boundingBox())!.height, t).toBeGreaterThanOrEqual(72);
   }

@@ -44,12 +44,19 @@ export function encodePng(size, rgba) {
   ]);
 }
 
-const BG = [0x1a, 0x1a, 0x1a];
-const MOON = [0xd9, 0xa3, 0x5f];
+export const BG = [0x1a, 0x1a, 0x1a];
+export const MOON = [0xd9, 0xa3, 0x5f];
 const SS = 4;
 
-/** opts: { rounded: corner radius as a fraction of size (0 = full bleed), glyph: moon scale } */
-export function drawIcon(size, { rounded, glyph }) {
+export const ICONS = [
+  ['icon-192.png', 192, { rounded: 0.22, glyph: 1 }],
+  ['icon-512.png', 512, { rounded: 0.22, glyph: 1 }],
+  ['icon-maskable-512.png', 512, { rounded: 0, glyph: 0.8 }], // glyph inside the central 80 %
+  ['apple-touch-icon-180.png', 180, { rounded: 0, glyph: 0.9 }], // opaque: iOS draws transparency black
+];
+
+/** opts: { rounded: corner radius as a fraction of size (0 = full bleed), glyph: moon scale, bg and moon: RGB (the test build's colours) } */
+export function drawIcon(size, { rounded, glyph, bg: back = BG, moon: front = MOON }) {
   const px = new Uint8Array(size * size * 4);
   const inShape = (x, y) => {
     if (!rounded) return true;
@@ -78,7 +85,7 @@ export function drawIcon(size, { rounded, glyph }) {
       }
       const o = (j * size + i) * 4;
       const m = bg ? moon / bg : 0;
-      for (let c = 0; c < 3; c++) px[o + c] = Math.round(BG[c] * (1 - m) + MOON[c] * m);
+      for (let c = 0; c < 3; c++) px[o + c] = Math.round(back[c] * (1 - m) + front[c] * m);
       px[o + 3] = Math.round((255 * bg) / (SS * SS));
     }
   }
@@ -88,14 +95,8 @@ export function drawIcon(size, { rounded, glyph }) {
 function main() {
   const out = resolve(dirname(fileURLToPath(import.meta.url)), '../public/icons');
   mkdirSync(out, { recursive: true });
-  const files = [
-    ['icon-192.png', 192, { rounded: 0.22, glyph: 1 }],
-    ['icon-512.png', 512, { rounded: 0.22, glyph: 1 }],
-    ['icon-maskable-512.png', 512, { rounded: 0, glyph: 0.8 }], // glyph inside the central 80 %
-    ['apple-touch-icon-180.png', 180, { rounded: 0, glyph: 0.9 }], // opaque: iOS draws transparency black
-  ];
-  for (const [name, size, o] of files) writeFileSync(join(out, name), encodePng(size, drawIcon(size, o)));
-  console.log(`make-icons: wrote ${files.length} PNGs to ${out}`);
+  for (const [name, size, o] of ICONS) writeFileSync(join(out, name), encodePng(size, drawIcon(size, o)));
+  console.log(`make-icons: wrote ${ICONS.length} PNGs to ${out}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

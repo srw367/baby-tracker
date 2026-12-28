@@ -3937,6 +3937,36 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | D-09, N-10 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-10 names are read only for the 50 entries shown | passing (#202) |
 | D-09, N-01 | 1 | `tests/integration/import-deletion.spec.ts` | D-09.95 N-01 a second tap 450 ms later, with "Delete and import" under the finger, deletes nothing | passing (#202) |
 
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the release build carries no trace of the test marks | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the trial has the same files, plus one stylesheet for its line | passing (#193) |
+| D-07 | 3 | `tests/unit/build/trial-build.test.ts` | D-07 the trial script differs only in the backup file name, so storage code is the release code | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 index.html differs only in the title, the home-screen name, the loading heading, the line, its stylesheet and the script hash | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the manifest differs only in id, name and short_name | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 every icon has another colour, at the same size | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line keeps the top safe area and has a dark palette | passing (#193) |
+| D-07 | 3 | `tests/unit/build/trial-build.test.ts` | D-07 the trial worker precaches exactly the trial files, and is otherwise the release worker | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 CI publishes dist only, and dist-trial is git-ignored | passing (#193) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line is on Home, a log form, the timeline, Settings and a running timer, and covers nothing (320, 390) | passing (#193; local only) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the nav and Save stay reachable (320, 390) | passing (#193; local only) |
+| N-07, F-10, F-14 | 3 | `tests/trial/marks.spec.ts` | N-07 the line covers nothing on weight and height, outings, baby details and Outside today (320x568, 384x854, 390x844) | passing (#157, #158; local only) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line stays when the app shows its stopped notice, and they do not overlap | passing (#193; local only) |
+| N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line is readable in light / dark mode and needs no looser policy | passing (#193; local only) |
+| D-07 | 3 | `tests/trial/marks.spec.ts` | D-07 the test build works offline | passing (#193; local only) |
+| N-07, D-09 | 3 | `tests/trial/marks.spec.ts` | N-07 D-09 backups of the test build are named TEST- | passing (#193; local only) |
+| N-07, D-07 | 3 | `tests/trial/update.spec.ts` | N-07 D-07 a second test build takes over from the first and keeps the entries | passing (#193; local only) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line stays sticky at the top, above the app, padded for the safe area and never hidden | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 a mark that cannot be made fails the build with its own error | passing (#193) |
+
+#50 item 1 and #55: unit tests that pin behaviour already on main.
+
+| Req | Phase | File | Test | Status |
+| --- | --- | --- | --- | --- |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 %s is 0, not NaN and not -0 | passing (#50) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 lbToKg(1e22) and lbToKg(-1e22) keep their size | passing (#50) |
+| F-13 | 1 | `tests/unit/domain/units.test.ts` | F-13.23 the other conversions are finite for 1e22 too | passing (#50) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.96 %s alone: counted once, and the JSON and CSV are made saying 1 entry | passing (#55) |
+| D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.96 one of each kind: the sum is the number of kinds | passing (#55) |
+
 ## #157 and #158 on top of main: main's rules for the new kinds
 
 Main's #202 and #196 rules, checked for weight, height and outings. All of these passed as merged; no production code changed for them.
@@ -4007,3 +4037,5 @@ The tests were written before the code. `%i` and `%s` stand for the cases of a `
 | D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 no line at 0: only null, unchanged and kept records | passing (#184) |
 | D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 the preview shows the line last, offline; the import succeeds and no other screen shows the records | passing (#184) |
 | D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 a file that only adds one answer: the singular line, and the import succeeds | passing (#184) |
+
+

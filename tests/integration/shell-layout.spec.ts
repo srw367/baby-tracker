@@ -309,19 +309,26 @@ test.describe('N-01.16 / N-01.17 the nav after a focused field goes away, and th
   // #101: the nav returns 150 ms after a text field loses focus. If a press is in progress where it lands, the release
   // hits the nav, no click fires and the tap is silently dropped (the cause of the F-18.21 / F-18.24 CI flakes).
   test('N-01.23 a press that starts on a form button still counts when the nav comes back during it', async ({ page, context, baseURL }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
+    // Short, so that the amount buttons lie below the fold and can be scrolled to where the nav will be, whatever is above
+    // them. #173: the case does not rest on the recent food's chips being there; a list that is read late leaves them out.
+    await page.setViewportSize({ width: 390, height: 560 });
     await fixClock(context);
     await open(page, baseURL);
-    await seedSolids(page, { start: T - HOUR }); // a recent food: its chip row puts the amount buttons at the bottom edge
+    await seedSolids(page, { start: T - HOUR }); // a recent food, so the screen has a list that arrives after it is painted
     await open(page, baseURL, '#/log/solids');
-    const navTop = (await boxOf(nav(page), 'nav')).y;
+    const navBox = await boxOf(nav(page), 'nav');
     await main(page).getByRole('textbox', { name: /food/i }).fill('Peas');
     await expect(nav(page)).toBeHidden();
     const five = main(page).getByRole('group', { name: /eat/i }).getByRole('button', { name: '5', exact: true }).first();
-    await five.scrollIntoViewIfNeeded();
+    await boxOf(five, 'amount 5'); // shown: a button that waits for the list has no press to lose
+    await five.evaluate((el, at) => {
+      const r = el.getBoundingClientRect();
+      window.scrollBy(0, r.y + r.height / 2 - at);
+    }, navBox.y + navBox.height / 2);
     const b = await boxOf(five, 'amount 5');
     const y = b.y + b.height / 2;
-    expect(y, 'the press is where the nav will come back (else this case is vacuous)').toBeGreaterThan(navTop);
+    expect(y, 'the press is where the nav will come back (else this case is vacuous)').toBeGreaterThan(navBox.y);
+    expect(y, 'and on the screen').toBeLessThan(navBox.y + navBox.height);
     await page.mouse.move(b.x + b.width / 2, y);
     await page.mouse.down(); // the field loses focus here
     await page.waitForTimeout(300);
