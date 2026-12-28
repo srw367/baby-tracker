@@ -318,6 +318,9 @@ test('F-16.39 F-04.54 running sleep: places that arrive after the time limit mov
   await expect(placeChip(page, 'Treehouse')).toHaveCount(0);
   await expect(placeChip(page, PLACES.at(-1)!)).toBeVisible();
   expect((await entryOf(page, ID_SLEEP)).location.name).toBe('Treehouse');
+  // The stored place is read back a moment later; without the #196 fix it then comes up as a second chip (#199).
+  await page.waitForTimeout(500);
+  await expect(placeChip(page, 'Treehouse')).toHaveCount(0);
 });
 
 test('F-18.41 F-07.58 editing solids: recent foods that arrive after the time limit are left out and move nothing', async ({ page, context, baseURL }) => {

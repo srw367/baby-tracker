@@ -12,7 +12,8 @@ import type { Screen } from '../context';
 import { clear, h } from '../dom';
 import { clearTempDefault } from '../temp-default';
 import { lastExportedText } from '../view/export-vm';
-import { matchPlace } from '../view/places-vm';
+import { guardSettingsText, renameChanged, sameName } from '../view/settings-vm';
+import type { Sending } from '../view/settings-vm';
 import { issueText, TEMP_DEFAULT_TEXT } from '../view/issue-text';
 
 interface Data {
@@ -33,7 +34,7 @@ export const settings: Screen = (root, ctx) => {
   let confirming: string | null = null;
   let rowError: { id: string; text: string } | null = null;
   // Text whose write is under way: leaving then asks nothing (#177). A failed write puts it back to null.
-  const sending: { rename: string | null; add: string | null; name: string | null } = { rename: null, add: null, name: null };
+  const sending: Sending = { rename: null, add: null, name: null };
 
   // Leaving asks nothing while a write is under way, so a write that fails after that is said where the parent now is (#177).
   let left = false;
@@ -144,9 +145,12 @@ export const settings: Screen = (root, ctx) => {
       sending.name = text;
       try {
         await ctx.settings.setParentName(await ctx.settings.getDeviceId(), text === '' ? null : text);
-        nameDirty = false;
         nameError.hidden = true;
-        nameStatus.textContent = text === '' ? 'Name cleared.' : 'Saved.';
+        // Typed again while it was saved: that stays in the box, unsaved (#199).
+        if (nameInput.value.trim() === text) {
+          nameDirty = false;
+          nameStatus.textContent = text === '' ? 'Name cleared.' : 'Saved.';
+        }
       } catch (e) {
         nameError.textContent = errorText(e);
         nameError.hidden = false;
@@ -204,10 +208,10 @@ export const settings: Screen = (root, ctx) => {
   addForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
     void (async () => {
-      sending.add = addInput.value;
+      const text = (sending.add = addInput.value);
       try {
-        await ctx.settings.addPlace(addInput.value);
-        addInput.value = '';
+        await ctx.settings.addPlace(text);
+        if (sameName(addInput.value, text)) addInput.value = ''; // another name typed meanwhile stays (#199)
         setAddError('');
       } catch (e) {
         setAddError(errorText(e));
@@ -230,33 +234,35 @@ export const settings: Screen = (root, ctx) => {
   };
   // Keep editing gives the focus back to the text field that last had it (#177).
   let lastField: HTMLInputElement | undefined;
-  root.addEventListener('focusin', (ev) => {
+  const noteField = (ev: Event) => {
     if (ev.target instanceof HTMLInputElement && ev.target.type === 'text') lastField = ev.target;
-  });
+  };
+  root.addEventListener('focusin', noteField); // `root` outlives the screen: taken off on leaving (#199)
   const refocus = () => {
     // The rename box is a new element after a repaint of the list.
     (lastField?.isConnected ? lastField : list.querySelector('input'))?.focus();
   };
 
-  // One registration for the three text fields: leaving, an upgrade elsewhere or an app update must not drop what was typed.
-  const typed = (skip: Partial<typeof sending>): boolean => {
-    const name = nameInput.value.trim();
-    return (
-      (renaming !== null && renaming.text !== renaming.original && renaming.text !== skip.rename) ||
-      // A name that matches a stored place can't be added again, so nothing is lost with it.
-      (addInput.value !== '' && addInput.value !== skip.add && !matchPlace(data?.places ?? [], addInput.value)) ||
-      (nameDirty && name !== storedName && name !== skip.name)
-    );
-  };
-  const unregister = ctx.forms.register(
-    () => typed(sending),
+  const unregister = guardSettingsText(
+    ctx.forms,
+    () => ({ rename: renaming, add: addInput.value, name: nameInput.value, nameDirty, storedName, places: data?.places ?? [] }),
+    sending,
     (proceed) =>
       discardBar.ask(() => {
         discard();
         proceed();
       }, refocus),
-    () => typed({}), // an app update's own reload still waits for a write under way (#153)
   );
+
+  // Another row's Rename or Remove closes the open rename: a changed name is asked about first, as on leaving (#199).
+  const leaveRename = (then: () => void) => {
+    const go = () => {
+      then();
+      paint();
+    };
+    if (renaming && renameChanged(renaming, sending.rename)) discardBar.ask(go, () => list.querySelector('input')?.focus());
+    else go();
+  };
 
   const run = async (fn: () => Promise<void>, onError: (t: string) => void) => {
     try {
@@ -285,15 +291,18 @@ export const settings: Screen = (root, ctx) => {
       input.value = r.text;
       input.addEventListener('input', () => (r.text = input.value));
       const save = () => {
-        sending.rename = r.text;
+        const text = (sending.rename = r.text);
         void run(
           async () => {
-            await ctx.settings.renamePlace(p.id, r.text).catch((e: unknown) => {
+            await ctx.settings.renamePlace(p.id, text).catch((e: unknown) => {
               sayIfLeft('The new place name was not saved.', e);
               throw e;
             });
             sending.rename = null;
-            renaming = null;
+            // Typed again while it was saved: the box stays open with it (#199).
+            if (sameName(r.text, text)) {
+              if (renaming === r) renaming = null;
+            } else r.original = text;
             paint();
           },
           (t) => {
@@ -366,21 +375,23 @@ export const settings: Screen = (root, ctx) => {
       );
     }
     actions.append(
-      button('Rename', () => {
-        renaming = { id: p.id, original: p.name, text: p.name, error: '' };
-        confirming = null;
-        paint();
-      }),
+      button('Rename', () =>
+        leaveRename(() => {
+          renaming = { id: p.id, original: p.name, text: p.name, error: '' };
+          confirming = null;
+        }),
+      ),
     );
     if (!isHome) {
       if (isTemp) actions.append(h('span', { class: 'muted' }, 'Clear the default first'));
       else {
         actions.append(
-          button('Remove', () => {
-            confirming = p.id;
-            renaming = null;
-            paint();
-          }),
+          button('Remove', () =>
+            leaveRename(() => {
+              confirming = p.id;
+              renaming = null;
+            }),
+          ),
         );
       }
     }
@@ -394,8 +405,10 @@ export const settings: Screen = (root, ctx) => {
     const { places, temp } = data;
     clear(status);
     if (temp) status.append(renderTempStatus(temp, () => void clearTempDefault(ctx, temp), 'banner-inline'));
+    const typing = list.querySelector('input') === document.activeElement;
     clear(list);
     for (const p of places) list.append(rowFor(p, temp));
+    if (typing) list.querySelector('input')?.focus(); // the rename box is a new element: the keyboard stays (#199)
   }
 
   // The places list paints above most controls, and only after a read. No section is shown until then, or a control would
@@ -435,6 +448,7 @@ export const settings: Screen = (root, ctx) => {
 
   return () => {
     left = true;
+    root.removeEventListener('focusin', noteField);
     clearTimeout(showLimit);
     stopWatch();
     stopLast();

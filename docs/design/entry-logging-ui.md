@@ -227,6 +227,10 @@ asserts `not-trimmed`).
   follows the whole Optional group (Delete on medicine and temperature) is
   hidden too, by a class on the group: `:has()` needs Chrome 105 and the minimum
   is 92 (ADR 0005).
+- The same rule elsewhere (#189): Settings keeps room for "Last exported" and
+  the zone's time line; Home hides its buttons until its first read
+  (shell-layout-and-polish.md §4); the medicine form hides Save while it reads
+  the last dose (medicine-and-temperature.md §5.1).
 - Initial selection = `settings.getDefaultLocation()` read when the screen
   mounts [F-16, F-19].
 - One tap on a chip selects it; nothing else is needed [F-16 "one tap"].

@@ -122,6 +122,15 @@ area at the bottom. Dark mode and colours are untouched.
   new markup. F-05 and S-13 values are unchanged; only spacing changes (§3).
 - The #84 night total, S-13 totals and the #87 More menu are display-only here and
   do not depend on any order or on the date line.
+- Opening (#189): the first read brings the timer cards and care tiles, which
+  push the quick-log buttons down. Until it has arrived, failed or 1 s has
+  passed, the quick-log and Catch up buttons keep their room but are hidden. Data
+  that arrives after the 1 s counts as arriving on a Home already in use: a timer
+  card then waits to be read (ADR 0050). Measured with 5,000 entries, a running
+  sleep and both care tiles: usable buttons went from about 58 ms (then moving
+  257 px at about 78 ms) to about 75-80 ms, still, in desktop WebKit, and from
+  about 100 ms to 125 ms in Chromium with the CPU 4 times slower. Not measured
+  on a phone.
 
 ## 5. Timeline [F-11, D-11]
 

@@ -213,3 +213,127 @@ for (const f of LOST) {
     await expect(page.getByRole('status').filter({ hasText: f.said })).toBeVisible();
   });
 }
+
+// ---------------------------------------------------------------- #199
+/** The tap and the typing happen in one turn, so the write is still under way when the text changes. */
+const typedWhileSaving = async (page: Page, button: Locator, box: Locator, text: string) => {
+  const b = (await button.elementHandle())!;
+  const input = (await box.elementHandle())!;
+  await page.evaluate(
+    ([b, input, value]) => {
+      (b as HTMLButtonElement).click();
+      (input as HTMLInputElement).value = value as string;
+      (input as HTMLInputElement).dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    [b, input, text] as const,
+  );
+};
+
+test('F-16.55 a new place name typed while the rename is saved stays in the box', async ({ page, baseURL }) => {
+  await toSettings(page, baseURL);
+  await rename(page);
+  await newNameBox(page).fill('Test home');
+  await typedWhileSaving(page, homeRow(page).getByRole('button', { name: 'Save' }), newNameBox(page), 'Test house');
+  await expect(main(page).locator('.places bdi').first()).toHaveText('Test home');
+  await expect(newNameBox(page)).toHaveValue('Test house');
+  await homeRow(page).getByRole('button', { name: 'Save' }).click();
+  await expect(homeRow(page)).toContainText('Test house');
+  await expect(newNameBox(page)).toHaveCount(0);
+});
+
+test('F-16.56 a name typed in Add place while the last one is saved stays in the box', async ({ page, baseURL }) => {
+  await toSettings(page, baseURL);
+  await addBox(page).fill('Test room');
+  await typedWhileSaving(page, main(page).getByRole('button', { name: 'Add', exact: true }), addBox(page), 'Test yard');
+  await expect(main(page).locator('.places > li')).toHaveCount(2);
+  await page.waitForTimeout(300);
+  await expect(addBox(page)).toHaveValue('Test yard');
+});
+
+test("F-09.17 this phone's name typed while it is saved stays in the box and is still asked about", async ({ page, baseURL }) => {
+  await toSettings(page, baseURL);
+  await nameBox(page).fill('Test phone');
+  await typedWhileSaving(page, main(page).locator('section[aria-labelledby="name-h"]').getByRole('button', { name: 'Save' }), nameBox(page), 'Test tablet');
+  await page.waitForTimeout(300);
+  await expect(nameBox(page)).toHaveValue('Test tablet');
+  await tapNav(page, 'Home');
+  await expect(question(page)).toBeVisible();
+});
+
+const row = (page: Page, n: number) => main(page).locator('.places > li').nth(n);
+async function twoPlaces(page: Page, baseURL: string | undefined) {
+  await toSettings(page, baseURL);
+  await addBox(page).fill('Test room');
+  await main(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(main(page).locator('.places > li')).toHaveCount(2);
+}
+
+for (const other of [
+  { id: 'F-16.57', action: 'Rename', done: (page: Page) => expect(row(page, 1).getByRole('textbox', { name: 'New name' })).toHaveValue('Test room') },
+  { id: 'F-16.58', action: 'Remove', done: (page: Page) => expect(row(page, 1)).toContainText('Old entries keep the name.') },
+]) {
+  test(`${other.id} ${other.action} on another place while a changed rename is open asks first`, async ({ page, baseURL }) => {
+    await twoPlaces(page, baseURL);
+    await rename(page);
+    await newNameBox(page).fill('Test home');
+    await row(page, 1).getByRole('button', { name: other.action }).click();
+    await expect(question(page)).toBeVisible();
+    await btn(page, 'Keep editing').click();
+    await expect(newNameBox(page)).toHaveValue('Test home');
+    await expect(newNameBox(page)).toBeFocused();
+    await row(page, 1).getByRole('button', { name: other.action }).click();
+    await btn(page, 'Discard').click();
+    await other.done(page);
+    await expect(homeRow(page).getByRole('textbox')).toHaveCount(0);
+    await expect(homeRow(page)).toContainText('Home');
+  });
+}
+
+test('F-16.59 F-09.18 blanks only, a trailing space or an emptied rename: nothing is asked', async ({ page, baseURL }) => {
+  await twoPlaces(page, baseURL);
+  const leavesAtOnce = async () => {
+    await tapNav(page, 'Home');
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(question(page)).toHaveCount(0);
+    await navLink(page, 'Settings').click();
+    await onSettings(page);
+  };
+  await addBox(page).fill(' ');
+  await nameBox(page).fill('  ');
+  await leavesAtOnce();
+  await rename(page);
+  await newNameBox(page).fill('Home ');
+  await leavesAtOnce();
+  await rename(page);
+  await newNameBox(page).fill(' ');
+  await row(page, 1).getByRole('button', { name: 'Rename' }).click();
+  await expect(question(page)).toBeHidden();
+  await newNameBox(page).fill('Test room ');
+  await leavesAtOnce();
+});
+
+test('F-16.60 leaving Settings leaves no focusin listener behind on the page', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    const live = new Set<unknown>();
+    (window as unknown as { focusins: Set<unknown> }).focusins = live;
+    const { addEventListener: add, removeEventListener: remove } = HTMLElement.prototype;
+    HTMLElement.prototype.addEventListener = function (this: HTMLElement, type: string, fn: never, o?: never) {
+      if (type === 'focusin' && this.tagName === 'MAIN') live.add(fn);
+      add.call(this, type, fn, o);
+    } as never;
+    HTMLElement.prototype.removeEventListener = function (this: HTMLElement, type: string, fn: never, o?: never) {
+      if (type === 'focusin' && this.tagName === 'MAIN') live.delete(fn);
+      remove.call(this, type, fn, o);
+    } as never;
+  });
+  const count = () => page.evaluate(() => (window as unknown as { focusins: Set<unknown> }).focusins.size);
+  await open(page, baseURL);
+  const home = await count();
+  for (let i = 0; i < 3; i++) {
+    await navLink(page, 'Settings').click();
+    await onSettings(page);
+    await navLink(page, 'Home').click();
+    await expect(page).toHaveURL(/#\/$/);
+  }
+  expect(await count()).toBe(home);
+});
