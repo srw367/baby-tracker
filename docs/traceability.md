@@ -3502,3 +3502,15 @@ unchanged names.
 | F-07, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-07.61 F-16.42 editing medicine: Delete is hidden while the places are out and shown once they are in | passing (#189) |
 | F-07, F-16 | 1 | `tests/integration/late-content.spec.ts` | F-07.62 F-16.43 editing temperature: Delete is hidden while the places are out and shown once they are in | passing (#189) |
 | F-07, F-16 | 1 | `tests/unit/inspection/styles-support.test.ts` | F-07.63 F-16.44 no style sheet uses :has(), which needs Chrome 105 | passing (#189) |
+
+## #177 Leaving Settings with typed text
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.47 a place being renamed: leaving by {the nav bar, Back} asks; Keep editing keeps the text and focus; Discard leaves and drops it | passing (#177) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.48 a name typed in Add place: leaving by {the nav bar, Back} asks; Keep editing keeps the text and focus; Discard leaves and drops it | passing (#177) |
+| F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-09.11 this phone's name: leaving by {the nav bar, Back} asks; Keep editing keeps the text and focus; Discard leaves and drops it | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.49 F-09.12 the "Import a backup…" link leaves Settings too: it asks, and Discard goes to the import screen | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.50 F-09.13 control: nothing typed, or text equal to what is stored: leaving asks nothing | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.51 F-09.14 each field saved first, then leaving asks nothing; the stored name typed again asks nothing | passing (#177) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.52 F-09.15 Save or Add tapped and Settings left before the write is done: no question, and it is stored | passing (#177) |
