@@ -378,3 +378,6 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 370 | 2026-12-28 | The size limit for precached JS and CSS goes from 125 kB to 130 kB gzip (replaces the number in 267), as long as the app still opens within 2 seconds. It changes on the 0.3.0 branch. | PO | N-04, #184 |
 | 371 | 2026-12-28 | D-12 asks about the same medicine logged on both phones within an hour. To be looked at again after two weeks of use. | PO | #184, D-12, F-21, ADR 0058 |
 | 372 | 2026-12-28 | ADRs 0058 to 0061 accepted with 368 to 371. | PM | #184 |
+| 373 | 2026-12-28 | #208 (a slowly read dose can be saved unseen): the redesign of the medicine form is dropped after four failed reviews (PR #212 closed). Each version hid or delayed something the live form shows. Instead the form stays as it is and Save waits 800 ms after a dose that came in late. | PM | #208, F-21, ADR 0033 |
+| 374 | 2026-12-28 | The parents' trial uses a separate, marked build of the same source (ADR 0062). It keeps the release's path and database name, so it is served only from an address the real app never has, now or later. | PM | #193, N-07, D-07 |
+| 375 | 2026-12-28 | D-12's storage part passed the Opus review and the security review on the 0.3.0 branch (123b656). Skipped answers count under "Kept" in the import preview. | PM | #184, N-07, D-09 |

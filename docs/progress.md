@@ -129,7 +129,7 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-28, 21:50 UTC. GitHub Issues are the task list; this is the summary.
+As of 2026-12-28, 23:35 UTC. GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
@@ -156,7 +156,8 @@ As of 2026-12-28, 21:50 UTC. GitHub Issues are the task list; this is the summar
 | Phase 3: #156 weight and height | Built and reviewed on a branch (version 0.3.0, storage version 4). Not released: the parents' own test comes first (#193) |
 | Phase 3: #157 outings, #158 time outside | Built and reviewed on top of 0.3.0, same condition |
 | #189 late content moving controls, #199 typed text in Settings | Merged (PR #195, #204) and deployed. #208 (medicine, slow read) in progress; #209 holds the small rest |
-| #184 D-12, same event logged on both phones | Designed, the PO's choices are made (368-371). Its storage part is being added to the 0.3.0 branch; the rest comes with sync |
+| #184 D-12, same event logged on both phones | Designed, the PO's choices are made (368-371). Its storage part is built and reviewed on the 0.3.0 branch; the rest comes with sync |
+| #193 marked test build | Merged (PR #215). Hosting it needs the PO's OK |
 | #21, #42, #44, #46, #52, #76 | Phase 2 |
 | #50, #55 | Phase 3 |
 | #177 leaving Settings drops typed text, #196 new place shown twice | Merged (PR #198) and deployed |
