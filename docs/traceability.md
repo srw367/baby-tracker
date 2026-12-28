@@ -3524,3 +3524,35 @@ unchanged names.
 | --- | --- | --- | --- | --- |
 | F-16, F-04 | 1 | `tests/integration/new-place-chip.spec.ts` | F-16.45 F-04.57 running sleep: a place typed with "+ New" is one pressed chip once stored, and nothing moves | passing (#196) |
 | F-16, F-04 | 1 | `tests/integration/new-place-chip.spec.ts` | F-16.46 F-04.58 running feed: a place typed with "+ New" is one pressed chip once stored, and nothing moves | passing (#196) |
+
+## #189 (the rest) Late content, and #199 Settings typed text
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| F-13 | 1 | `tests/integration/late-rest.spec.ts` | F-13.21 Settings: "Last exported" arriving late does not move the export buttons | passing (#189) |
+| F-13 | 1 | `tests/integration/late-rest.spec.ts` | F-13.22 Settings: the time zone and its time arriving late move neither the list of zones nor what is below | passing (#189) |
+| F-21 | 1b | `tests/integration/late-rest.spec.ts` | F-21.39 medicine: choosing another medicine, the lines about its last dose do not move Save under a finger | passing (#189) |
+| F-21 | 1b | `tests/integration/late-rest.spec.ts` | F-21.40 medicine: when that read never ends, Save is back after 1 s | passing (#189) |
+| F-21 | 1b | `tests/integration/late-rest.spec.ts` | F-21.41 medicine: when that read fails (%s), Save is shown at once | passing (#189) |
+| S-13, F-04 | 1 | `tests/integration/late-rest.spec.ts` | S-13.24 F-04.59 Home opening: a running timer card never moves a quick-log button that can be seen | passing (#189) |
+| S-13, S-18 | 1 | `tests/integration/late-rest.spec.ts` | S-13.25 S-18.1 Home opening: the medicine and temperature tiles never moves a quick-log button that can be seen | passing (#189) |
+| S-13 | 1 | `tests/integration/late-rest.spec.ts` | S-13.26 Home: when the read never ends, the buttons are there after 1 s and work | passing (#189) |
+| S-13 | 1 | `tests/integration/late-rest.spec.ts` | S-13.27 Home: when the read fails (%s), the buttons are shown at once | passing (#189) |
+| S-13, F-04 | 1 | `tests/integration/late-rest.spec.ts` | S-13.28 F-04.60 Home: a timer card that arrives after the 1 s limit takes no press until it could be read | passing (#189) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.55 a new place name typed while the rename is saved stays in the box | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.56 a name typed in Add place while the last one is saved stays in the box | passing (#199) |
+| F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-09.17 this phone's name typed while it is saved stays in the box and is still asked about | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.57 Rename on another place while a changed rename is open asks first | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.58 Remove on another place while a changed rename is open asks first | passing (#199) |
+| F-16, F-09 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.59 F-09.18 blanks only, a trailing space or an emptied rename: nothing is asked | passing (#199) |
+| F-16 | 1 | `tests/integration/settings-leave.spec.ts` | F-16.60 leaving Settings leaves no focusin listener behind on the page | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.61 a rename: leaving asks nothing, and an app update does not reload | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.62 a new place: leaving asks nothing, and an app update does not reload | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.19 this phone's name: leaving asks nothing, and an app update does not reload | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.20 control: nothing typed: an app update reloads | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.63 blanks in Add place: nothing is asked | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.21 blanks as this phone's name, with none stored: nothing is asked | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.64 a trailing space in a rename: nothing is asked | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.65 an emptied rename: nothing is asked | passing (#199) |
+| F-09 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-09.22 a stored name cleared is a change | passing (#199) |
+| F-16 | 1 | `tests/unit/ui/settings-vm.test.ts` | F-16.66 a rename changed by more than blanks is a change; the same text being saved is not | passing (#199) |
