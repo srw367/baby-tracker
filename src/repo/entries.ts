@@ -130,6 +130,8 @@ export interface EntryRepository {
   restore(id: Uuid): Promise<WriteResult>;
   startSleep(details: SleepEntry['details'], input?: TimerInput): Promise<WriteResult>;
   startBreastFeed(side: 'left' | 'right', input?: TimerInput): Promise<WriteResult>;
+  /** Refused (ConflictError 'timer-running') while an outing or walk runs, whatever its type (ADR 0052). */
+  startOuting(type: OutingDetails['type'], input?: TimerInput): Promise<WriteResult>;
   switchSide(id: Uuid, at?: UtcMs): Promise<WriteResult>;
   /**
    * Switches to `side` (#137). Already on it: nothing is written, null. No side ends before it started: an `at` before
@@ -388,7 +390,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     const z = deps.zone();
     const begin = input?.start === undefined ? t : input.start; // may be in the past (the "-15 min" chip)
     return tx(async () => {
-      if (await hasRunning(kind)) throw new ConflictError(`A ${kind} timer is already running`);
+      if (await hasRunning(kind)) throw new ConflictError(`A ${kind} timer is already running`, 'timer-running');
       const location =
         input?.location !== undefined ? normalizeLocation(input.location) : await defaultLocation();
       const entry: Rec = {
@@ -651,6 +653,10 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
 
     startSleep(details, input) {
       return startTimer('sleep', () => cleanDetails('sleep', structuredClone(details)), input);
+    },
+
+    startOuting(type, input) {
+      return startTimer('outing', () => ({ type }), input);
     },
 
     startBreastFeed(side, input) {
