@@ -2,8 +2,8 @@
 
 - Date: 2026-12-28
 - Status: proposed
-- Requirements: D-12, D-04, D-05, D-09, F-07, F-09, N-09
-- Issue: #184. Design: `docs/design/same-event.md` §5
+- Requirements: D-12, D-04, D-05, D-09, F-07, F-09, F-21, N-09
+- Issue: #184. Design: `docs/design/same-event.md` §2.3, §5
 
 ## Context
 
@@ -32,9 +32,11 @@ How a deleted entry comes back:
   deletion in a file always wins. After a sync, SYNC-04 forbids it.
 - **B. Let a "brought back" mark beat a deletion.** Changes the import and sync rules for all
   entries.
-- **C. Add an exact copy under a new, random id.** Follows all rules. If both parents bring back
-  the same entry, it counts twice, and both copies have the same author, so it isn't flagged.
-- **D. As C, with an id worked out from the old one.** Both phones make the same record.
+- **C. A copy with an id worked out from the old one.** Both phones make the same record. The
+  second review showed that one parent's Undo then deletes the other parent's copy, that the two
+  can differ in dose, and that a used id blocks the next try.
+- **D. A copy with a new random id, and a record that links it to the original.** If both
+  parents bring back the same entry, two copies exist. The link lets the app ask about them.
 
 ## Decision
 
@@ -42,19 +44,24 @@ Options 4 and D.
 
 - "Keep only one" soft-deletes the other entry and changes nothing in the one that stays.
 - An ordinary Delete stays ordinary.
-- When two look-alikes from different phones are both deleted, the app shows them and asks
-  whether to bring one back. It stops when a parent answers.
-- It asks too when one parent kept both and the other removed one.
-- A copy keeps everything, the author included, except its id, `deleted` and `rev`. The new id
-  is the old one with its last 12 hex digits plus 1, which is still a valid UUIDv4.
+- When two look-alikes are both deleted, the app shows them and asks whether to bring one back.
+  It stops when a parent answers, or when a live entry that a parent chose stands for them and
+  nobody disagreed.
+- It asks too when a deleted entry had been kept as a second event, and when it was removed for
+  an entry it no longer looks like.
+- A copy keeps everything, the author included, except its id, `deleted` and `rev`.
+- A deletion that arrives from the other phone changes `deleted` only. This phone's values stay
+  on the deleted entry, so a correction can be brought back. This is a fix to today's import
+  for all entries (design §6.5) and the rule proposed for sync (§7).
+- An import or sync that deletes a medicine entry names it.
 
 ## Consequences
 
 - A deletion is final in every import and sync, so the order of files doesn't matter and a
   rejected dose can't survive.
 - For a while both entries can be gone. The app says so on Home and after the import.
-- One extra question when a parent deletes both on purpose.
-- An event can still be lost unseen if its two entries don't look alike and each parent deletes
-  their own (design §5.5).
-- An id that isn't random is new in this app. Other than a copy, nothing uses it.
+- A few unneeded questions about deletions made on purpose (design §5.5), one tap each.
+- A deleted entry can hold different values on two phones until there is a sync.
+- Medicine never disappears unseen, even when the two entries don't look alike. For other kinds
+  rare gaps remain (design §5.5).
 - Sync can use the same copy to undo a deletion that is already on the server.

@@ -45,7 +45,10 @@ once.
 - Medicine has the widest window among the everyday kinds, 60 minutes, because a missed pair
   matters most there. The number is about how late a parent logs. It says nothing about dosing
   and is never shown.
-- "Different phones" means a different `createdBy`.
+- "Different phones" means a different `createdBy`. Two **deleted** medicine entries are asked
+  about whoever logged them: one phone may have logged a dose twice, and each parent deleted
+  another one. For other kinds this would mostly add questions after a parent cleans up a
+  double tap, so it stays a stated gap.
 - An entry is in one shown pair at a time, with its nearest look-alike.
 - Running timers wait until they are stopped.
 - The same rule compares deleted entries (ADR 0059).
