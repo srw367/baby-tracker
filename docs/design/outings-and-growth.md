@@ -238,6 +238,15 @@ change, unreadable-time and unfinished-place rules. If one is already running, t
 chooser shows its card (Stop, Open) instead of the two type buttons. It has no "Stop it
 and start new"; the card's own Stop does that.
 
+Decided while building #157 (PM):
+
+- Save and Delete on a stopped outing's edit screen send `ifLocalSeq` and are refused when the entry changed meanwhile, as
+  for growth (decision 353). The running screen's writes send none (4.2).
+- Starting shows no Undo toast, the same as sleep. Undo of a start stays a repository rule (4.2).
+- A start time over 24 h old on the chooser is refused like sleep's: "Use Past outing for older outings."
+- If a start is refused because an outing is already running (another tab), the chooser shows that outing's card in place
+  of the type buttons, with "An outing is already running since 9:30 PM." and no "Stop it and start new".
+
 ### 4.2 Rules
 
 - **One running outing at a time**, checked per kind like the other timers. It runs
