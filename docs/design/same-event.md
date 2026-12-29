@@ -603,7 +603,7 @@ test-engineer may renumber cases that collide with another branch.
 | D-12.30 | V | Undo and log again on one phone, then its twin is removed: no "Deleted" question |
 | D-12.31 | V | "Changed since": the removed one was moved, and the kept one was moved. Not asked when only the dose or the comment changed |
 | D-12.32 | V | `olderToCheck`: set by a full search, on Home at once, 0 after the answers; too high, then corrected by opening the screen |
-| F-21.60 | V | A link to a removed reading shows its look-alike or copy; the medicine entry is byte-equal |
+| F-21.65 | V | A link to a removed reading shows its look-alike or copy; the medicine entry is byte-equal |
 
 ### 9.3 Screens
 
@@ -645,7 +645,7 @@ test-engineer may renumber cases that collide with another branch.
 | D-10, D-11 | §2.1, §4; D-12.6 |
 | F-07, N-09 | §4, §5.1; D-12.21, .22 |
 | F-09 | §5.2: every entry and copy keeps its author; D-12.26 |
-| F-21 | §4.1, §5.4, §5.6; D-12.10, .11, .44, .63, F-21.60, D-09.95 |
+| F-21 | §4.1, §5.4, §5.6; D-12.10, .11, .44, .63, F-21.65, D-09.95 |
 | F-22 | §2.1; F-22.70 |
 | S-13 | §3 |
 | N-01, N-04, N-10 | §4, §6.2, §8; D-12.9, .48, .M2, N-10.10 to .13 |
