@@ -236,3 +236,6 @@ playwright-report/
 baby-tracker-*.json
 baby-tracker-*.txt
 *baby-tracker-[0-9]*
+
+# Server databases hold real entries (Phase 2)
+*.sqlite*

@@ -1,0 +1,36 @@
+"""Made-up records, items and versions for the tests."""
+
+T0 = 1_796_000_000_000  # 2026-11-30, UTC ms
+ENTRY = "00000001-0000-4000-8000-000000000001"
+OTHER = "00000002-0000-4000-8000-000000000002"
+PLACE = "00000003-0000-4000-8000-000000000003"
+AUTHOR = "00000009-0000-4000-8000-000000000009"
+
+
+def entry(**changes):
+    record = {
+        "id": ENTRY, "kind": "diaper", "schemaVersion": 4, "createdBy": AUTHOR, "createdAt": T0, "updatedAt": T0,
+        "deleted": 0, "start": T0, "startZone": "America/New_York", "end": None, "endZone": None, "running": 0,
+        "location": {"placeId": "home", "name": "Home"}, "comment": "", "details": {"type": "wet"},
+    }
+    return {**record, **changes}
+
+
+def place(**changes):
+    record = {"id": PLACE, "name": "Park", "schemaVersion": 4, "createdBy": AUTHOR, "createdAt": T0,
+              "updatedAt": T0, "deleted": 0}
+    return {**record, **changes}
+
+
+def setting(key="homeZone", value="America/New_York", **changes):
+    return {"key": key, "value": value, "schemaVersion": 4, "updatedAt": T0, **changes}
+
+
+def item(record, base=None, seq=1, offer=False, table="entries"):
+    line = {"table": table, "base": base, "seq": seq, "record": record}
+    return {**line, "offer": True} if offer else line
+
+
+def version(rev, record, phone_no="B", seq=1, base=None, was=None, beat=None, dropped=0):
+    return {"rev": rev, "record": record, "phone_no": phone_no, "seq": seq, "base": base, "was": was,
+            "beat": beat, "dropped": dropped}

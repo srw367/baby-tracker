@@ -1,6 +1,6 @@
 # Design: home server, sync and the move to a new address (Phase 2)
 
-Status: proposed, 2026-12-29. Nothing is built. The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
+Status: proposed, 2026-12-29. Only pieces 3 and 4 of §13 are built (#232, #238). The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
 
 ADRs, all proposed: [0065](../decisions/0065-one-server-one-sync-call.md) (server and API),
 [0066](../decisions/0066-the-server-only-adds-versions.md) (storage),
@@ -37,6 +37,9 @@ The repo is public: this text names no host, address, port or other service. The
   its scripts would run at the app's address and read entries and token. The socket stays open when the service stops, crashes or restarts (no start or
   trigger limit). With a damaged database or during a restore the server runs without the database and answers 503.
 - FastAPI's `/docs`, `/redoc` and `/openapi.json` are switched off: the docs pages load scripts from a CDN (P-01).
+- FastAPI can measure requests and export that (OpenTelemetry). All of it is switched off, also against settings in the environment, and no
+  exporter is installed, so nothing is sent (P-01).
+- Only the command line makes a database (`phones add`). The server opens it, checking it first, at the first request that needs it, and keeps it open.
 - **Same path as today,** `/baby-tracker/`; `/` redirects there. **Two builds of one commit:** the Pages build keeps `connect-src 'none'` and has no Connect
   and no sync code, so a setup code can't be typed into a page that GitHub serves. Only the home build has them. Pages is the default.
 - **The app has an address (name and port) of its own, for good.** Phones tie their storage to it. A path on another
@@ -57,7 +60,7 @@ The repo is public: this text names no host, address, port or other service. The
 | Call | Token | Does |
 | --- | --- | --- |
 | `GET /baby-tracker/…` | no | App files. Public code, no data |
-| `GET /baby-tracker/api/health` | no | `{ "ok": true }` and nothing else |
+| `GET /baby-tracker/api/health` | no | `{ "ok": true }` and nothing else; 503 while there is no usable database |
 | `POST /baby-tracker/api/pair` | setup code | Connects a phone once (§6) |
 | `POST /baby-tracker/api/sync` | yes | Sends changes and fetches changes, in one server transaction |
 
@@ -96,16 +99,31 @@ interface SyncReply {
 }
 ```
 
+The token is sent as `Authorization: Bearer <token>`. Fields that the server doesn't know are ignored, in requests, items and records.
+
 For a setting, `id` is its key. The same table and id twice in `push`, an offer without a `base`, or a list over its limit is a 400. The server decides the items one after the other, then builds
 `beaten`, `records` and `totals`, so these include what this request stored. `records` ends before the first one with a higher `schemaVersion` than the request's; then `stop` is `update-app` and `more` is false.
 
-**Limits:** 200 records and 1 MB per request (counted while it is read), 500 records per reply, 16 kB per record. New ids stop at the app's own
-caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches 200 MB, ten times what two years
-need, nothing more is stored, so a phone in a loop can't fill the disk. Both: code `full`.
+**Limits:** 200 records and 1,000,000 bytes per body of `sync`, 1,000 bytes per body of `pair` (both counted while it is read), lists and objects at most 100 deep, 500 records per reply, 16,000 bytes per record (the UTF-8 bytes of its compact
+JSON). New ids stop at the app's own caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches
+200,000,000 bytes, ten times what two years need, nothing more is stored, so a phone in a loop can't fill the disk. Both: code `full`. Only what would
+add something is refused: a new version, or at an id cap a new id. A full database still answers everything else (`same`, `kept`, `beaten`,
+`records`), and a refused record stays unsent on the phone, so nothing is taken and lost silently.
+
+**Against a flood.** A `sync` body is read only after the token is checked. A body has 30 s to arrive (the phone stops waiting then
+too), else it is `bad-request`. Every error reply closes the connection, and the server lets go of the body at once. uvicorn answers
+503 from 32 connections or requests at the same moment (two phones loading the app need about 20); that reply is uvicorn's own,
+without a code, headers or a log line. A connection that never finishes its headers still counts among the 32.
 
 **What the server checks.** Per record: a plain object; table and kind known; id a lower-case UUIDv4 (or `home`, or a known form
 of settings key); `schemaVersion` from 1 to the server's; whole-number times inside 2020–2100; flags 0 or 1; texts are
-strings of sane length; `home` isn't deleted. **It does not check the details of each kind.** The phone that made the record has
+strings of sane length; `home` isn't deleted.
+A setting with a `deleted` field is `bad-record`.
+An item whose `base` (unless null) or `seq` is not a whole number from 0 to 2^53 - 1 is `bad-record` by itself; the others are stored.
+Times run from 2020-01-01 to 2100-01-01 00:00 UTC, both included. A comment has at most 1,000
+characters; a name, also an id or a time zone name in a record, at most 80. A setting's value isn't checked: it is its detail. Every field of the frame must be there, also
+`end`, `endZone` and the location's `placeId` when they are null.
+**It does not check the details of each kind.** The phone that made the record has
 checked it, the phone that receives it checks it again, and a second copy of the rules in Python would sooner or later refuse
 a real entry (ADR 0066). A record that fails is `refused` by itself and stays unsent on the phone; the others are stored.
 
@@ -119,10 +137,18 @@ a real entry (ADR 0066). A record that fails is `refused` by itself and stays un
 | 409 `other-server` | Another database answers | `This is not the server this phone was connected to.` | Sends nothing, stops |
 | 409 `new-number` | The last accepted request isn't among `requestIds` | nothing | §3.3 |
 | 200 `stop: lost-changes` | The server went back in time. All lists are empty and nothing of `push` was looked at | nothing | §5.3 |
-| 413, 400 | Too big, malformed | `Sync problem (code)` | 413: halves the batch |
+| 413, 400 | Too big, malformed, or a body that took over 30 s | `Sync problem (code)` | 413: halves the batch |
+| 404, 405 | No such call or file (`not-found`); GET for POST or the other way round (`bad-request`) | | |
+| 503 `unavailable`, 500 `server-error` | No usable database (app files are still served); a fault in the server | As no answer | Tries again |
 | `refused` | One record | `1 entry can't be sent (code)`, in Settings | Keeps it; tries again at the next start |
 
-The checks run in this order: token, size, shape (all but the content of `record`), `server`, `protocol` and `schemaVersion`, `phoneNo` and `requestIds`, `seen`. **With a 4xx reply to a sync nothing is stored:** the
+The checks run in this order: token, size, shape (all but the content of `record`), `server`, `protocol` and `schemaVersion`, `phoneNo` and `requestIds`, `seen`.
+A body of the wrong shape that has another whole number as `protocol` is answered `server-older` or `app-older`, not `bad-request`: a new
+protocol may have a new shape. `pair` does the same.
+(Before all of these: is there a database.) A `seen` above both the server's clock plus 24 hours and the rev counter is malformed (`bad-request`):
+it would push the counter past what a phone may send back. The counter counts too, or a clock that once ran ahead would lock both phones out.
+Nothing is added to the counter: a phone never sends more than a rev it was given, and a margin there would let a repeated `seen` move the
+counter on without end. **With a 4xx reply to a sync nothing is stored:** the
 transaction is rolled back. That is why `lost-changes` is a 200: the server does save the request's id and its raised counter then (§3.3, §5.3). Codes are fixed words. An error
 never repeats what was sent; FastAPI's own validation reply, which does, is replaced. `appVersion` must match a version pattern. All of `/api/` is `no-store`.
 
@@ -349,6 +375,7 @@ The phones then know changes that the server has lost. Two rules find and repair
 - **A rev number is never used twice.** `rev` = the larger of the last rev + 1 and the *server's* time in ms. So revs always rise, and after a
   restore every new one is above all that were lost. The service starts only after the Pi has set its clock. On `lost-changes` the server also
   raises its counter (the last rev, in `meta`) to the phone's `seen`, if that is higher. Phone clocks play no part (D-04).
+- A `seen` that is not a whole number from 0 to the end of 2099 in ms is an error, and nothing is written: as the counter it could stop every later add. §2 refuses one far in the future too.
 - **Every rev ever given out must exist,** since versions are never removed. If `seen` isn't 0 and isn't the `rev` of any version, the server has lost changes. This also
   catches a power cut in which the SD card dropped a "stored" write.
 
@@ -370,6 +397,10 @@ The phones then know changes that the server has lost. Two rules find and repair
 By keep, an offered deletion always wins. `was` settles the case where a phone with an older copy offers first. Until both phones have synced, the server may lack entries. What neither phone
 ever fetched and the backup lacks is gone, which can only be history on a phone that was lost too.
 
+**`restore` keeps the larger rev counter** (piece 7): that of the backup or that of the database it replaces. So no rev given out since the
+backup is used again, and a phone's `seen` is never above the counter, also if the server's clock once ran ahead. If the old file can't be
+read, `restore` gives the server a new `server` id: the phones then connect again (below).
+
 A database with another `server` id (a TEST database, or a new empty one) gets 409 `other-server` instead. Joining a new one is a
 parent's choice in Settings when connecting: the phone sees another `server` in `PairReply`, asks, and then starts as after `lost-changes`, with a new number.
 
@@ -386,9 +417,10 @@ parent's choice in Settings when connecting: the phone sees another `server` in 
   parents' accounts; everything else the household uses today is listed too, or it stops working; nobody may switch on Funnel (public access). Check: another device or account can't open the app.
 - The app's port is none of 443, 8443 and 10000, the only ones Funnel can publish. The deploy script checks as well that Funnel is off.
 - **Connecting:** the PO runs `phones add iphone` on the Pi. It prints a 10-character code, valid once and for 15 minutes. The parent types it in Settings. A wrong code
-  names no phone, so it counts against **all** open codes; after 5 they are void. The phone receives a random 256-bit token, kept in `deviceMeta`; the server stores only its SHA-256.
+  names no phone, so it counts against **all** open codes; after 5 they are void. Letters may be typed in either case, and a code has none of `0 O 1 I L`. The phone receives a random 256-bit token, kept in `deviceMeta`; the server stores only its SHA-256.
 - Neutral names only (`iphone`, `android`). A new code for a name replaces its old token when used. If the name already has a `deviceId`, the reply returns that one and the phone
-  takes it over, so a reinstalled phone keeps its author. Otherwise the phone's own is stored; one held by another active name is refused.
+  takes it over, so a reinstalled phone keeps its author. Otherwise the phone's own is stored; one held by another active name is refused (`device-in-use`: the code stays valid, and it counts as a try).
+  An id taken from a revoked name belongs to the new name from then on.
 - **Who logged it** is `createdBy` and the parent name, as today. The server accepts entries whose `createdBy` isn't the sender (copies, imports).
 - No password anywhere, and nothing secret in the repo. The identity headers of `tailscale serve` aren't used: a program on the Pi could forge them.
 - Server headers: the CSP plus `frame-ancestors 'none'`, `nosniff`, no CORS. In the home build `connect-src` becomes `'self'` (amends ADR 0018). The worker's `decide()` already
@@ -413,12 +445,15 @@ CREATE TABLE phones (id INTEGER PRIMARY KEY, name TEXT UNIQUE, device_id TEXT, t
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);    -- server id, rev counter
 ```
 
-The current record is the row with the highest `rev` for its key. A trigger refuses UPDATE and DELETE on `versions`. Two years are about 20 MB. A phone name has one
+The current record is the row with the highest `rev` for its key. Triggers refuse UPDATE, DELETE and a replacing INSERT on `versions`. Two years are about 20 MB. A phone name has one
 row in `phones`; connecting again replaces its token. A `phone_no` that belongs to another phone gets `new-number`.
 `last_app` and `last_seen` are written with each accepted request.
 
 **The server's own tables** have a number in `PRAGMA user_version`. A start runs missing steps in one transaction, after a copy of the file. A database newer than the program
-is refused. **Records are not migrated on the server:** they keep the version they were written in, and phones run the existing `migrateRecord` on arrival. So there is
+is refused.
+A start refuses a file that fails `PRAGMA integrity_check` (the error names no data) and a database at number 0 that already has a table.
+The copy, `<name>.before-step-N`, is written under a temporary name, flushed and then renamed.
+**Records are not migrated on the server:** they keep the version they were written in, and phones run the existing `migrateRecord` on arrival. So there is
 no second set of migrations.
 
 **A release is one folder** with the app files and the server, built on the PC from a commit with green CI and copied over SSH. `current` points to it; going back means pointing to the
@@ -441,7 +476,7 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
    copies could push out real ones. TEST also has its own system user and its own folders.
 2. Copy with SQLite's online backup to a temporary name. The server keeps running. Copying the file itself would miss the `-wal` file.
 3. Open the copy read only: `integrity_check`, record counts and highest `rev` not lower than in the last good copy.
-4. Flush, rename to `baby-YYYY-MM-DD.sqlite`, note the time in a status file next to the database (`backupAt`).
+4. Flush, rename to `baby-YYYY-MM-DD.sqlite`, note the time in a status file next to the database (`backupAt`; `null` until this is built).
 5. Only then remove copies beyond the **newest 30**. By count, not by date: after two months without a drive, a date rule would delete all old copies.
 
 **Who can read the copies:** only the service's user. FAT and exFAT drives have no file owners, so the drive is mounted with that user as owner and `umask=077`. Copies on the SD card have mode 0600.
@@ -452,7 +487,8 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 **Restore,** in the README, at most 15 minutes, led by `restore`:
 
 1. The server lets go of the database and answers 503. The socket keeps the port (§1).
-2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`.
+2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`. The rev counter becomes the
+   larger of the backup's and the old file's; if the old file can't be read, the server gets a new `server` id (§5.3).
 3. **`phones list`: revoke again every phone revoked since the backup.** The backup still holds its token as valid. The command waits for this answer.
 4. The server opens the database. Open both phones and wait for `Synced`. They bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be
    connected again.
@@ -500,7 +536,7 @@ Phones then use files only for backups, which also ends the iPhone–Android han
 | Lost or stolen phone | Remove it from the private network, `phones revoke`. The screen lock protects the entries on it | An unlocked phone shows everything (P-08 comes later) |
 | Another service on the Pi | Own system user, folder mode 700, 127.0.0.1 only, port held by the socket unit, token needed, backups readable by that user only, systemd limits on files and memory | A program with root rights can read the file |
 | The server sends data out | systemd blocks every connection except to the Pi itself | |
-| Logs | One line per request: time, phone name, counts, code, duration. No ids, texts, bodies or tokens; uvicorn's own log is off; errors log type and line only, never a traceback | When the phones were used |
+| Logs | One line per request: time, phone name, counts, code, duration (a fault adds the error's type, file and line). No ids, texts, bodies or tokens; the logs of uvicorn and asyncio are off; errors log type, file and line only, never a traceback | When the phones were used |
 | USB drive taken | Entries are readable, tokens aren't usable | §12, question 4 |
 | The network provider | Sees which devices talk and when, never the content | Accepted with the choice of Tailscale |
 | **The server's name becomes public:** certificates are listed in open logs | Give the machine and the network neutral names **before** HTTPS is switched on | The neutral name |
@@ -559,7 +595,7 @@ V = Vitest, Y = pytest, P = Playwright with a real local server, M = on the phon
 | 4 | Server API: sync, pair, limits, app files, headers, logs | D-02, P-01, P-05, P-09, N-05 | Y: codes, order of the checks, 401, wrong codes void all open ones; the size limit stops a body while it streams in; `full`; no traceback and nothing sent in a log or error; odd `appVersion` refused; `no-store` | **Python** |
 | 5 | App: `src/sync/`, `src/repo/sync.ts`, no screens, home build only | D-02, D-04, D-05, D-07 | V: every row of §3.2; a record stored as it came never sets `rev`, `dirty` or `localSeq` and survives the next data upgrade. P, and the simulation below | |
 | 6 | App: connect, header line, Settings, "same phone" question, CSP | D-06, F-09, P-01, P-05, N-01, N-04 | V, P: SYNC-01, D-12.60 to .63; the Pages build has `connect-src 'none'`, no `fetch` and no Connect | Look |
-| 7 | Operations: systemd units, deploy, backup, restore, README; `*.sqlite*` and the host file in `.gitignore` | P-05 to P-07, P-09, N-06, N-08 | Y with a fake drive: missing, full, not mounted, wrong `server` id, damaged copy; file modes; `restore-test` opens no port and leaves no copy; `restore` asks about revoked phones | **Python and scripts** |
+| 7 | Operations: the start command, systemd units, deploy, backup (and `backupAt`), restore (the running server letting go of the database), README; `*.sqlite*` and the host file in `.gitignore` | P-05 to P-07, P-09, N-06, N-08 | Y with a fake drive: missing, full, not mounted, wrong `server` id, damaged copy; file modes; `restore-test` opens no port and leaves no copy; `restore` asks about revoked phones | **Python and scripts** |
 | 8 | On the Pi with TEST data, own user, port, folder and database | P-01 to P-05, N-05, N-06, SYNC-01 to -07, TZ-01, -03, -05, BKP-01, -02 | M, and: port still held when the service is stopped, killed or can't start; no way out for the service; release folder not writable; other users can't read the backups; Funnel off; other devices refused; machine name not yet in certificate logs (look **before** HTTPS is on) | Does it, after the network's settings (§6) |
 | 9 | Rehearsal of §9 with TEST copies | D-07, D-09 | M | Both parents |
 | 10 | The real move; mark the old copy | Phase 2 exit, P-01 | M | Both parents |
