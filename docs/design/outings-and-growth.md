@@ -54,6 +54,9 @@ own properties only, at every level:
 
 Validation (`validateEntry`, the same in every mode):
 
+A bad weight or height is reported as `details.weight` or `details.height` with code
+`bad-value`; both `null` is `details` with code `required` (PM, #156b).
+
 | Field | Rule |
 | --- | --- |
 | `details.weight` | `null`, or unit `lb` or `kg` and a finite value above 0 for which **pounds × 160 is finite**, pounds being `value` or `value / 0.45359237` |
@@ -81,7 +84,8 @@ still import. A version 3 app refuses a version 4 database and a version 4 file.
 
 Both kinds and the `baby` setting (§2.3) go into the first version 4 release, even if
 their screens arrive in later deploys. Otherwise the second one would need a
-version 5. No room is reserved for pumping (PO, 2026-12-23).
+version 5. The same holds for the `pair:` settings that D-12 reserves
+(same-event.md §6). No room is reserved for pumping (PO, 2026-12-23).
 
 **Conditions before any version 4 code is merged to `main`** (a merge deploys).
 Conditions 1, 4, 5 and 6 are data-model-and-storage.md §7.4.5 rule 7 in full.
@@ -140,10 +144,13 @@ type Baby = { birthDate: string /* 'YYYY-MM-DD' */; sex: 'female' | 'male' };
 | --- | --- |
 | `validateSharedSetting` | Key `baby`: `null`, or a plain object with exactly the two own keys, `birthDate` a real calendar date written `YYYY-MM-DD` (four-digit year; 30 February is refused) and `sex` `female` or `male` |
 | `rebuildSetting` | Today it passes object values through unchanged, except `tempLocation`. A `baby` object is rebuilt to `{ birthDate, sex }` from own properties |
-| Repository | `getBaby(): Promise<Baby \| null>`, `null` for anything invalid. `setBaby(value: Baby \| null)` validates, then writes like other settings (`dirty`, `localSeq`). Clearing stores `null`; the record is never removed (D-05) |
-| Settings screen | Only when a value is stored: "Baby's birth date and sex are saved." and **Clear**, which asks "Clear the baby's birth date and sex?". The values aren't shown. Phase 4 adds the fields |
-| Import | The merge rules don't change: the phone's own value, or its clearing, is kept. When the file adds a value (or replaces an unreadable one), the preview shows both values under "Settings that will change", so a wrong file is noticed: "Baby's birth date and sex will be added: Mar 4, 2026, female" (decision 324). The date is written out from the text, never through a time zone. A `null` record gets no line |
+| Repository | `getBaby(): Promise<Baby \| null>`, `null` for anything invalid. `setBaby(value: Baby \| null)` validates, then writes like other settings (`dirty`, `localSeq`). Clearing stores `null`; the record is never removed (D-05). `getBabyState(): Promise<'none' \| 'saved' \| 'unreadable'>` says whether something is stored without handing out either value. A stored record is read and checked whole, as export and import do (extra keys dropped), so a damaged record is "unreadable"; `setBaby` then drops a stored `rev` that is no server revision, so that Clear works on it (security review of #156b) |
+| Settings screen | Only when a value is stored: "Baby's birth date and sex are saved." and **Clear**, which asks "Clear the baby's birth date and sex?" with the buttons **Clear** and **Cancel**, on the right, away from the first Clear (ADR 0050). A stored value that can't be read must still be removable: the line is then "A birth date and sex are stored but can't be read.", with the same Clear (PM, #156b). The values aren't shown. Phase 4 adds the fields |
+| Import | The merge rules don't change: the phone's own value, or its clearing, is kept. When the file adds a value (or replaces an unreadable one), the preview shows both values under "Settings that will change", so a wrong file is noticed: "Baby's birth date and sex will be added: Mar 4, 2026, female" (decision 324). The date is written out from the text, never through a time zone. A `null` record gets no line, except when it replaces an unreadable one: "Baby's birth date and sex that can't be read will be removed" (PM, #156c) |
 | Export | In the JSON backup, not in the CSV |
+
+A birth date in the future is not refused, on import or in the repository; the entry
+form of Phase 4 decides that (PM, #156b).
 
 No birth date or sex appears in a toast, console message or problem text. Clearing
 doesn't reach files that were already exported.
@@ -161,6 +168,10 @@ Comment), as on the other forms (decision 114).
   `Last weight · Dec 3, 10:00 AM · 20 days ago · 12 lb 8 oz`, and the same for height.
   They are found separately, since the last weight and last height can be in different
   entries. An edit shows neither.
+- **A reading that arrives while the form is open** (another tab) moves no control
+  (#189). A measure with no reading when the form opened is said at the end of the form,
+  below Optional; one said above Save keeps its room if its line goes or gets shorter.
+  A newer reading that makes a shown line wrap once more still moves what is below it.
 - **Pounds and ounces.** Ounces may have decimals, from 0 to below 16. With ounces, the
   pounds must be a whole number. With ounces empty, decimal pounds are accepted, since
   some scales show them. Stored value: `lb + oz / 16`.
@@ -185,7 +196,29 @@ Comment), as on the other forms (decision 114).
   temperature form (comma, trailing point).
 - **Edit.** A box the parent doesn't touch keeps its stored number exactly and isn't
   range-checked. Clearing one of two values is allowed; clearing both is refused.
+  A value the entry doesn't have uses the Settings unit. The boxes show the value
+  rounded as it reads (below); a whole-pound weight shows 0 in the oz box (PM, #156c).
+- **Units are fixed when the form opens.** Labels and units stay as they were, also if
+  the setting changes meanwhile (PM, #156c).
+- **Ounces.** An empty oz box counts as 0 when lb is filled. Negative ounces get the
+  same message as ounces of 16 or more (PM, #156c).
+- **Several things wrong:** the first in the order pounds, ounces (or kg), height is
+  shown. For lb and oz, "Is the unit right?" compares the pounds typed with the kg
+  range (PM, #156c).
+- **Last readings** follow the temperature form: the same age rule, and the year for an
+  entry from an earlier year (PM, #156c).
+- **Titles** "Weight and height" and "Edit weight and height"; toasts "Weight and height
+  logged", "updated" and "deleted". No text judges the baby's weight or height (PM, #156c).
+- **Delete** on a stale edit screen is refused, as Save is, and as on a stopped breast
+  feed (§8.5): "The entry changed. Reopen it to review the current values." The diaper,
+  bottle and sleep edit screens don't check on Delete (PM, #156c; this replaces the
+  first decision, that only Save checks).
 - Two taps: Growth, Save. Typing isn't a tap (N-03).
+
+**How a stored value reads** (PM, #156b; Timeline and last readings): pounds as above,
+"12 lb 8 oz", ounces to 0.1 with a trailing ".0" dropped, "12 lb 0 oz" for whole
+pounds, never "16 oz". Kilograms and inches to at most 2 decimals, centimetres to at
+most 1, trailing zeros dropped. Display never changes what is stored.
 
 Shared code: `decimal()` and `numberHint()` move from `log-care.ts` to
 `src/ui/view/number-text.ts`. New pure code: `src/domain/growth.ts` (parse, format,
@@ -210,6 +243,15 @@ change, unreadable-time and unfinished-place rules. If one is already running, t
 chooser shows its card (Stop, Open) instead of the two type buttons. It has no "Stop it
 and start new"; the card's own Stop does that.
 
+Decided while building #157 (PM):
+
+- Save and Delete on a stopped outing's edit screen send `ifLocalSeq` and are refused when the entry changed meanwhile, as
+  for growth (decision 353). The running screen's writes send none (4.2).
+- Starting shows no Undo toast, the same as sleep. Undo of a start stays a repository rule (4.2).
+- A start time over 24 h old on the chooser is refused like sleep's: "Use Past outing for older outings."
+- If a start is refused because an outing is already running (another tab), the chooser shows that outing's card in place
+  of the type buttons, with "An outing is already running since 9:30 PM." and no "Stop it and start new".
+
 ### 4.2 Rules
 
 - **One running outing at a time**, checked per kind like the other timers. It runs
@@ -221,6 +263,8 @@ and start new"; the card's own Stop does that.
   time." A stay of several days is a temporary default location, not an outing.
 - **Zones.** Start keeps the zone of the phone at Start, end the zone at Stop. The
   length comes from UTC. Edits keep each end's zone.
+- **The delete message** names the type stored when the entry is deleted: "Walk deleted" for one started as an
+  Outing and changed to Walk / hike.
 - **Undo** of a start deletes the outing, Undo of a stop makes it run again, as today.
 - **The running screen's writes** (Stop, type, place, comment, Delete) send no
   `ifLocalSeq`, so a change made meanwhile never makes them fail. Nothing writes to an
@@ -267,15 +311,25 @@ for a position. This section number is not reused.
 The 3 × 3 grid in the wireframes would shrink Sleep and Diaper and move every button the
 parents already know. Pumping can take the next row when it is built.
 
-**Time outside.** A one-line card after Diapers: "Outside today" with "1 h 20 min" or
-"None yet". It is always there, so the buttons don't jump when the first outing starts.
-A running outing also has its timer card on top, like the other timers.
+**Time outside.** A one-line card, the last card on Home, after the Catch up button:
+"Outside today" with "1 h 20 min" or "None yet" (PM, #158). Above the quick buttons it
+pushed them about 52 px down, with Sleep partly off a 390 x 664 screen (N-01, N-03). Where
+it is, it moves no button. A running outing also has its timer card on top, like the other
+timers.
 
 `summarizeDay` gets `outsideMs`:
 
 1. Take the day's live outings, of both types.
 2. Cut each to the home-zone day, and to now. A running one ends now.
 3. Merge those that overlap, then add up.
+
+What the line shows (PM, #158):
+
+- No time at all reads "None yet". Anything above 0 ms shows the time, "0 min" in the first minute.
+- Whole hours read as sleep does, "1 h 0 min", from the same formatter.
+- Invalid or damaged entries are left out, as in the other totals. Home repaints every second, so each outing is
+  validated once per data load, not per tick; a changed entry arrives as a new object and is judged again (P-09).
+- The value is blank, with its space kept, until the day has been read, as on the night card.
 
 So a walk from 11:30 PM to 12:30 AM gives 30 minutes to each day, and two overlapping
 outings are not counted twice. Phase 4 uses the same function per day for S-09. The day
@@ -564,7 +618,7 @@ collide with another branch.
 | F-10.6 | P | Growth, type, Save: two taps, entry stored with now, Home and the phone's zone; the toast has Undo |
 | F-10.7 | P | The boxes start empty; the last weight and last height come from two different entries, and a deleted or future one is skipped |
 | F-10.8 | P | Edit the comment only: the stored numbers are identical. Edit a lb entry with Settings on metric: the lb and oz boxes show |
-| F-10.9 | P | An edit from a stale screen saves nothing and says so |
+| F-10.9 | P | Save or Delete from a stale edit screen changes nothing and says so |
 | F-10.10 | V | Create, update and import rebuild `weight` and `height` field by field: exactly `value` and `unit`; extra, inherited and `__proto__` keys don't reach the store; a missing one is refused |
 | F-10.11 | V | 1.7e308 lb, 5e307 kg and 1.7e308 in are refused on write and on import, although finite. The formatters give no `NaN` or `Infinity` for any input |
 | F-13.20 | V | Timeline and last readings show lb/oz or kg and in or cm by the setting; stored values don't change with it |
@@ -602,6 +656,9 @@ P-09.S31 are not reused.
 | S-13.21 | V | Across home midnight: each day gets its part. A running one counts to now, and only today's part |
 | S-13.22 | V | Home-zone day with the phone in another zone; 23 h and 25 h days; deleted entries ignored |
 | S-13.23 | P | The line updates on start, each minute, on stop, edit, delete and at midnight; "None yet" without outings |
+| S-13.29, N-01.36 | P | At 320 x 568, 375 x 667, 390 x 664 and 390 x 844 the card moves no quick button, with and without outings and a running timer |
+| N-01.37, N-03.11 | P | At 390 x 664 and 390 x 844, Sleep is wholly on screen above the nav when Home opens |
+| F-14.30 to .35, F-16.67 to .73, F-14.36 | P | Running outing and past form: Location is above Stop or Save, so both wait for the places (#189). They do not move when the places land, are shown at once on a failed read and at 1 s on a read that never ends, and work; places later than that move nothing |
 | N-01.35 | P | At 320, 375 and 390 px: Outing and Growth are at least 72 px tall, side by side, one line each, and can be reached above the nav |
 | N-03.10 | P | Two taps: Outing, Walk; and Growth, Save |
 
@@ -681,6 +738,10 @@ F-14.M1 to F-14.M4 were GPS checks and are dropped.
 #112 and #153 are under way. Only their merge has to wait. #156b and #156c should go
 out together, so that the one slow opening brings something the parents can use. The
 later tasks need no new version.
+
+#156b and #156c go out together (PM). The growth form and its edit screen are #156c.
+The outing screens are #157; until then the `#/log/outing` routes show the placeholder
+screen.
 
 ### 10.1 Changes needed in other documents
 

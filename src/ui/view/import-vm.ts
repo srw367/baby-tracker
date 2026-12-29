@@ -74,8 +74,8 @@ export function reasonText(reason: RefusalReason, problems: RecordProblem[] = []
 }
 
 const TABLE_LABEL = { entries: 'Entry', places: 'Place', sharedSettings: 'Setting' } as const;
-const KIND_LABEL = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Medicine', temperature: 'Temperature' } as const;
-const SUMMARY_KINDS = [ ['feed', 'Feeds'], ['sleep', 'Sleep'], ['diaper', 'Diapers'], ['solids', 'Solids'], ['medicine', 'Medicine'], ['temperature', 'Temperature'] ] as const;
+const KIND_LABEL = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Medicine', temperature: 'Temperature', growth: 'Growth', outing: 'Outing' } as const;
+const SUMMARY_KINDS = [ ['feed', 'Feeds'], ['sleep', 'Sleep'], ['diaper', 'Diapers'], ['solids', 'Solids'], ['medicine', 'Medicine'], ['temperature', 'Temperature'], ['outing', 'Outings'], ['growth', 'Growth'] ] as const;
 /** Fixed field labels (letters and spaces only). A field that is not here gets no label. */
 const FIELD_LABEL: Record<string, string> = {
   start: 'start time',
@@ -240,6 +240,14 @@ export const keptLocalText = (s: ImportSummary): string | null =>
 export const unreadableInFileText = (s: ImportSummary): string | null =>
   s.unreadableInFile > 0 ? `${plural(s.unreadableInFile, 'record in the file was', 'records in the file were')} marked unreadable by the phone that made it. ${s.unreadableInFile === 1 ? 'It is' : 'They are'} not imported.` : null;
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** 'Mar 4, 2026' from a checked 'YYYY-MM-DD', read as text: a time zone must never move a birth date. */
+function dateText(day: string): string {
+  const [year, month, date] = day.split('-');
+  return `${MONTHS[Number(month) - 1]} ${Number(date)}, ${year}`;
+}
+
 /** One line of "Settings that will change": the app label and the validated value (shown in a <bdi>), or text only. */
 export function settingChangeParts(c: SettingChange): { label: string; value: string | null } {
   switch (c.what) {
@@ -249,7 +257,12 @@ export function settingChangeParts(c: SettingChange): { label: string; value: st
       return { label: 'Home is renamed → ', value: c.to };
     case 'tempLocation':
       return c.to === null ? { label: 'Temporary default place → none', value: null } : { label: 'Temporary default place → ', value: c.to };
+    case 'baby':
+      if (c.to === null) return { label: "Baby's birth date and sex that can't be read will be removed", value: null };
+      return { label: "Baby's birth date and sex will be added: ", value: `${dateText(c.to.birthDate)}, ${c.to.sex}` };
     case 'parentNames':
       return { label: `${plural(c.count, 'parent name is', 'parent names are')} added`, value: null };
+    case 'pairAnswers':
+      return { label: `${plural(c.count, 'answer about an event logged twice is', 'answers about events logged twice are')} added`, value: null };
   }
 }

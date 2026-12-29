@@ -1,7 +1,7 @@
 // Delete on a running screen (#11, F-07, ADR 0026, ADR 0028). The delete goes through the screen's write queue, after
 // every input write that is already queued (the flush comes first, as it does for Stop), so the parent's input is never
 // lost behind it. A running timer asks first (CONFIRM_DELETE). The toast offers Undo bound to this delete.
-import type { Uuid } from '../../domain/types';
+import type { Entry, Uuid } from '../../domain/types';
 import type { WriteResult } from '../../repo/entries';
 import type { AppContext } from '../context';
 import { returnRoute } from '../return-route';
@@ -14,8 +14,8 @@ export function createRunningDelete(
   ctx: Pick<AppContext, 'entries' | 'toast' | 'nav'>,
   o: {
     id: Uuid;
-    /** Toast text, e.g. "Sleep deleted". */
-    deleted: string;
+    /** Toast text, e.g. "Sleep deleted"; a function when it depends on the entry as it was deleted. */
+    deleted: string | ((entry: Entry) => string);
     writes: RunningWrites;
     /** Queues the screen's pending input writes (flush mode 'retry'), synchronously. */
     flush(): Array<Promise<WriteOutcome<unknown>>>;
@@ -46,7 +46,8 @@ export function createRunningDelete(
           }
           o.writes.queue.close(); // only after a successful delete
           o.frame.release();
-          offerUndo(ctx, r.value as WriteResult, { parts: [o.deleted] });
+          const gone = r.value as WriteResult;
+          offerUndo(ctx, gone, { parts: [typeof o.deleted === 'string' ? o.deleted : o.deleted(gone.entry)] });
           ctx.nav.finish(returnRoute(ctx));
           resolve(true);
         });

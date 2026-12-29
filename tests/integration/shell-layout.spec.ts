@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   HOUR,
@@ -510,6 +511,7 @@ test.describe('N-03.3 / N-03.4 taps with the nav present', () => {
       });
       expect(ok, 'quick Diaper centre is hit-testable').toBe(true);
       await quick.click(); // tap 1
+      await page.clock.runFor(BURST_WAIT_MS); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
       await btn(page, 'Wet').click(); // tap 2
       await expect(toast(page)).toContainText(/logged/);
       expect(await ofKind(page, 'diaper')).toHaveLength(1);

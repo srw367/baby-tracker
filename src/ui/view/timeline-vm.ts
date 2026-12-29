@@ -3,6 +3,8 @@
 // user text (food, comment, place, parent name) always travels as { user } so it can be put in a <bdi> (P-09).
 import { currentSide, durationMs, sideMs } from '../../domain/time-rules';
 import { doseText, readingText } from '../../domain/care-measurements';
+import { heightText, weightText } from '../../domain/growth';
+import { ENTRY_KINDS } from '../../domain/types';
 import type { DayKey, Entry, EntryKind, FeedEntry, IanaZone, SleepEntry, UtcMs, Uuid } from '../../domain/types';
 import { validateEntry } from '../../domain/validate';
 import type { DamagedRecord, TimelineDayData } from '../../repo/entries';
@@ -12,8 +14,9 @@ import { fixedOffsetMinutes, offsetMinutes } from '../../time/zones';
 import type { Route } from '../context';
 import { MILK_TEXT } from './bottle-vm';
 import { solidsSummary } from './solids-vm';
+import { outingWord } from './timer-vm';
 
-export type Filter = 'all' | 'feeds' | 'sleep' | 'diapers' | 'medicine' | 'temperature' | 'other';
+export type Filter = 'all' | 'feeds' | 'sleep' | 'diapers' | 'medicine' | 'temperature' | 'outing' | 'growth' | 'other';
 type Part = string | { user: string };
 
 export interface TimelineInput {
@@ -65,7 +68,7 @@ export const NOTHING_LOGGED_TEXT = 'Nothing logged on this day.';
 export const MORE_DAMAGED_TEXT = "and more that can't be read";
 export const DAMAGED_TEXT = "Can't be read";
 
-const KIND_WORD: Record<EntryKind, string> = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Meds', temperature: 'Temp' };
+const KIND_WORD: Record<EntryKind, string> = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Meds', temperature: 'Temp', growth: 'Growth', outing: 'Outing' };
 const CHIPS: Array<{ filter: Exclude<Filter, 'other'>; label: string }> = [
   { filter: 'all', label: 'All' },
   { filter: 'feeds', label: 'Feeds' },
@@ -73,7 +76,11 @@ const CHIPS: Array<{ filter: Exclude<Filter, 'other'>; label: string }> = [
   { filter: 'diapers', label: 'Diapers' },
   { filter: 'medicine', label: KIND_WORD.medicine },
   { filter: 'temperature', label: KIND_WORD.temperature },
+  { filter: 'outing', label: 'Outings' },
+  { filter: 'growth', label: KIND_WORD.growth },
 ];
+/** These chips show only on a day that has the kind (or while chosen). Their filter value is the kind's name. */
+const ONLY_WHEN_PRESENT: readonly Filter[] = ['medicine', 'temperature', 'outing', 'growth'];
 const DIAPER_TITLE = { wet: 'Wet diaper', dirty: 'Dirty diaper', both: 'Wet + dirty diaper' } as const;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -223,6 +230,20 @@ export function rowVm(e: Entry, c: RowCtx): RowVm {
     group = 'temperature';
     title = `${KIND_WORD.temperature}${DOT}${readingText(e.details.reading, c.units === 'metric' ? 'c' : 'f')}`;
     if (e.details.method) lead.push(e.details.method);
+  } else if (e.kind === 'growth') {
+    group = 'growth';
+    const units = c.units ?? 'us';
+    // Only what was measured; a value that can't be shown is left out (F-10.11).
+    title = [KIND_WORD.growth, weightText(e.details.weight, units), heightText(e.details.height, units)].filter((x) => x !== null).join(DOT);
+  } else if (e.kind === 'outing') {
+    group = 'outing';
+    const word = outingWord(e.details.type);
+    if (running) {
+      title = `${word}${DOT}running`;
+      lead.push(`${durationText(durationMs(e, c.now))} so far`);
+    } else {
+      title = `${word}${DOT}${durationText(durationMs(e, c.now))}`;
+    }
   } else {
     group = 'sleep';
     const s: SleepEntry = e;
@@ -263,7 +284,7 @@ export function rowVm(e: Entry, c: RowCtx): RowVm {
 /** Could a stop (end = now, open segment closed) make this record valid? Never throws. */
 export function canStopDamaged(raw: unknown, now: UtcMs, zone: IanaZone): boolean {
   try {
-    if (!isRec(raw) || raw.running !== 1 || (raw.kind !== 'sleep' && raw.kind !== 'feed')) return false;
+    if (!isRec(raw) || raw.running !== 1 || (raw.kind !== 'sleep' && raw.kind !== 'feed' && raw.kind !== 'outing')) return false;
     if (raw.deleted === 1) return false;
     const next: Rec = { ...raw, end: now, endZone: zone, running: 0 };
     const d = raw.details;
@@ -286,7 +307,7 @@ export function damagedRowVm(d: DamagedRecord, homeZone: IanaZone, now: UtcMs, d
   const raw: unknown = d.raw;
   const rec: Rec = isRec(raw) ? raw : {};
   const kind = rec.kind;
-  const known = kind === 'diaper' || kind === 'feed' || kind === 'sleep' || kind === 'solids' || kind === 'medicine' || kind === 'temperature';
+  const known = ENTRY_KINDS.find((k) => k === kind);
   const location = rec.location;
   let time = '—';
   try {
@@ -298,7 +319,7 @@ export function damagedRowVm(d: DamagedRecord, homeZone: IanaZone, now: UtcMs, d
     key: `${typeof d.id}:${String(d.id)}`,
     id: d.id,
     time,
-    kindWord: known ? KIND_WORD[kind] : null,
+    kindWord: known ? KIND_WORD[known] : null,
     texts: [...userText(rec.comment), ...userText(isRec(location) ? location.name : undefined)],
     canDelete: true,
     canStop: canStopDamaged(raw, now, deviceZone),
@@ -380,7 +401,7 @@ export function buildTimelineVm(i: TimelineInput): TimelineVm {
     zoneLabel: homeZoneLabel(i.homeZone, i.now),
     prev: addDays(i.day, -1),
     next: i.day >= today ? null : addDays(i.day, 1),
-    chips: CHIPS.filter(({ filter }) => filter !== 'medicine' && filter !== 'temperature' || filter === i.filter || entries.some((e) => e.kind === filter))
+    chips: CHIPS.filter(({ filter }) => !ONLY_WHEN_PRESENT.includes(filter) || filter === i.filter || entries.some((e) => e.kind === filter))
       .map((x) => ({ ...x, pressed: x.filter === i.filter })),
     damaged,
     moreDamaged: i.data.moreDamaged,

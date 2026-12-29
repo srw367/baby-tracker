@@ -6,8 +6,7 @@ import { formatClock } from '../../time/format';
 import { createConflictBar } from '../components/conflict-bar';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
-import { createTimerCard } from '../components/timer-card';
-import type { TimerCard } from '../components/timer-card';
+import { createRunningBox } from '../components/running-box';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { buildTimerInput, checkCommon, resolveLocation } from '../view/entry-form-vm';
@@ -39,11 +38,11 @@ export const logSleep: Screen = (root, ctx) => {
     let running = runningSleep(running0);
 
     const fields = createEntryFields(ctx, { defaultLocation, zone: ctx.zone(), homeZone });
-    const frame = createFormFrame(ctx, { title: 'Sleep', isDirty: () => fields.isDirty(), refusalShown: () => card?.refused() ?? false });
-    const runningBox = h('div', { class: 'running-box' });
+    const box = createRunningBox(ctx, 'sleep');
+    const frame = createFormFrame(ctx, { title: 'Sleep', isDirty: () => fields.isDirty(), refusalShown: () => box.refused() });
     const actions = h('div', { class: 'actions' });
     const bar = createConflictBar();
-    frame.body.append(runningBox, ...(fields.timeEl ? [fields.timeEl] : []), bar.el, actions, fields.optionalEl);
+    frame.body.append(box.el, ...(fields.timeEl ? [fields.timeEl] : []), bar.el, actions, fields.optionalEl);
     frame.errorAbove(actions);
     root.append(frame.el);
 
@@ -52,33 +51,6 @@ export const logSleep: Screen = (root, ctx) => {
     const setBusy = (v: boolean) => {
       busy = v;
       for (const b of buttons) b.disabled = v;
-    };
-
-    // ---- the running sleep on top
-    let card: TimerCard | undefined;
-    let painted = false; // a card drawn after the first paint comes up on a screen in use (#137)
-    let shownId: string | undefined;
-    const dropCard = () => {
-      card?.dispose();
-      card = undefined;
-    };
-    const paintRunning = (now: number) => {
-      if (!running) {
-        runningBox.replaceChildren();
-        dropCard();
-        shownId = undefined;
-        return;
-      }
-      if (card && card.update(running, now)) return;
-      // Another timer than the one on screen; or this one's card was still waiting to be read.
-      const arrived = painted && (running.id !== shownId || card?.waiting() === true);
-      dropCard();
-      shownId = running.id;
-      const open = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Open');
-      card = createTimerCard(ctx, running, now, arrived, open, ctx.stopped);
-      const id = running.id;
-      open.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: 'sleep', id }));
-      runningBox.replaceChildren(card.el, open);
     };
 
     // ---- a sleep is already running (a stale screen): offer Open it / Stop it and start new
@@ -208,26 +180,25 @@ export const logSleep: Screen = (root, ctx) => {
       actions.replaceChildren(...buttons);
     };
 
-    paintRunning(ctx.now());
-    painted = true;
+    box.paint(running, ctx.now());
     paintActions();
-    (card as TimerCard | undefined)?.opened(); // drawn, so where it lies is known (#141)
+    box.opened();
     const stopRunWatch = ctx.live.watch(
       () => ctx.entries.listRunning(),
       (v) => {
         running = runningSleep(v);
-        paintRunning(ctx.now());
+        box.paint(running, ctx.now());
         paintActions();
       },
       () => {},
     );
-    const stopTick = ctx.ticker.onTick((n) => paintRunning(n));
+    const stopTick = ctx.ticker.onTick((n) => box.paint(running, n));
 
     cleanup = () => {
       stopRunWatch();
       stopTick();
       bar.hide();
-      dropCard();
+      box.dispose();
       fields.dispose();
       frame.release();
     };

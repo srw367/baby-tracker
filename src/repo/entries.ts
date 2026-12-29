@@ -20,7 +20,10 @@ import type {
   EntryKind,
   EntryRecord,
   FeedEntry,
+  GrowthDetails,
+  GrowthEntry,
   IanaZone,
+  OutingDetails,
   LocationRef,
   SleepEntry,
   SolidsDetails,
@@ -55,6 +58,8 @@ export type DetailsInput =
   | MedicineDetails
   | TemperatureDetails
   | SleepEntry['details']
+  | GrowthDetails
+  | OutingDetails
   | BottleFeed
   | { method: 'breast'; segments: SegmentInput[] };
 
@@ -125,6 +130,8 @@ export interface EntryRepository {
   restore(id: Uuid): Promise<WriteResult>;
   startSleep(details: SleepEntry['details'], input?: TimerInput): Promise<WriteResult>;
   startBreastFeed(side: 'left' | 'right', input?: TimerInput): Promise<WriteResult>;
+  /** Refused (ConflictError 'timer-running') while an outing or walk runs, whatever its type (ADR 0052). */
+  startOuting(type: OutingDetails['type'], input?: TimerInput): Promise<WriteResult>;
   switchSide(id: Uuid, at?: UtcMs): Promise<WriteResult>;
   /**
    * Switches to `side` (#137). Already on it: nothing is written, null. No side ends before it started: an `at` before
@@ -147,6 +154,8 @@ export interface EntryRepository {
   /** Empties the undo slot (after an import, and by Phase 2 after a sync pull). */
   forgetUndo(): void;
   latestByKind(kind: EntryKind): Promise<Entry | undefined>;
+  /** The newest live, valid growth entry up to `at` that has this measurement (design outings-and-growth.md 3). */
+  latestGrowth(measure: 'weight' | 'height', at: UtcMs): Promise<GrowthEntry | undefined>;
   getCare<K extends CareKind>(kind: K, id: Uuid): Promise<CareRecord<K> | undefined>;
   latestCare<K extends CareKind>(kind: K, at: UtcMs, opts?: { after?: UtcMs; productId?: Uuid }): Promise<CareRecord<K> | undefined>;
   listProducts(): Promise<Product[]>;
@@ -373,7 +382,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
   }
 
   async function startTimer(
-    kind: 'sleep' | 'feed',
+    kind: 'sleep' | 'feed' | 'outing',
     makeDetails: (t: UtcMs, z: IanaZone) => unknown,
     input: TimerInput | undefined,
   ): Promise<WriteResult> {
@@ -381,7 +390,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     const z = deps.zone();
     const begin = input?.start === undefined ? t : input.start; // may be in the past (the "-15 min" chip)
     return tx(async () => {
-      if (await hasRunning(kind)) throw new ConflictError(`A ${kind} timer is already running`);
+      if (await hasRunning(kind)) throw new ConflictError(`A ${kind} timer is already running`, 'timer-running');
       const location =
         input?.location !== undefined ? normalizeLocation(input.location) : await defaultLocation();
       const entry: Rec = {
@@ -646,6 +655,10 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       return startTimer('sleep', () => cleanDetails('sleep', structuredClone(details)), input);
     },
 
+    startOuting(type, input) {
+      return startTimer('outing', () => ({ type }), input);
+    },
+
     startBreastFeed(side, input) {
       return startTimer(
         'feed',
@@ -702,6 +715,20 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .filter((r) => r.deleted === 0)
         .first();
       return rec ? toEntry(rec) : undefined;
+    },
+
+    async latestGrowth(measure, at) {
+      const match = (r: EntryRecord) => r.deleted === 0 && r.kind === 'growth' &&
+        validateEntry(toEntry(r), { now: at, mode: 'import' }).length === 0 && (r.details as GrowthDetails)[measure] !== null;
+      const index = () => db.entries.where('[kind+start]');
+      return db.transaction('r', db.entries, async () => {
+        const newest = await index().between(['growth', -Infinity], ['growth', at], true, true).reverse().filter(match).first();
+        if (!newest) return undefined;
+        // A start tie is broken by createdAt then id, as in latestCare.
+        const ties = (await index().equals(['growth', newest.start]).toArray()).filter(match);
+        ties.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+        return toEntry(ties[0]!) as GrowthEntry;
+      });
     },
 
     getCare: (kind, id) => getCare(db, kind, id),

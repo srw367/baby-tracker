@@ -7,6 +7,10 @@ import { logEdit } from './log-edit';
 import { logFeed } from './log-feed';
 import { logFeedEntry } from './log-feed-run';
 import { logFeedPast } from './log-feed-past';
+import { logGrowth } from './log-growth';
+import { logOuting } from './log-outing';
+import { logOutingPast } from './log-outing-past';
+import { logOutingEntry } from './log-outing-run';
 import { logSleep } from './log-sleep';
 import { logSleepPast } from './log-sleep-past';
 import { logSleepEntry } from './log-sleep-run';
@@ -29,5 +33,8 @@ export const log: Screen = (root, ctx, route) => {
   }
   if (route.kind === 'solids') return logSolids(root, ctx, route);
   if (route.kind === 'medicine' || route.kind === 'temperature') return logCare(root, ctx, route);
-  return placeholder(root, ctx, route);
+  if (route.kind === 'growth') return route.id ? logEdit(root, ctx, route) : logGrowth(root, ctx, route);
+  if (route.id) return logOutingEntry(root, ctx, route);
+  if (route.variant === 'past') return logOutingPast(root, ctx, route);
+  return logOuting(root, ctx, route);
 };

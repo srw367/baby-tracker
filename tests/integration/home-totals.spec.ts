@@ -1,4 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { btn, expectNewToast, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
 
 // #10 / #23 / #65 Home: right now (F-05), last night and today's totals (S-13, ADR 0030), home-zone day (D-11).
@@ -56,6 +57,7 @@ test('S-13.7 logging a diaper, a bottle and a nap updates the cards at once, wit
   await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true)); // lost on a reload
 
   await btn(page, 'Diaper').click();
+  await page.clock.runFor(BURST_WAIT_MS); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
   await btn(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);
   await goTo(page, '#/');
@@ -97,13 +99,6 @@ test('S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz
   await expect(page.getByText('7 oz')).toBeVisible();
   await expect(page.getByText('Feeds · 2')).toBeVisible();
   await expect(page.getByText('Diapers · 1')).toBeVisible();
-});
-
-test('S-13.9 the time-outside card is absent in Phase 1; the Naps, Feeds and Diapers cards are shown', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await open(page, baseURL);
-  for (const t of ['Naps today · 0', 'Feeds · 0', 'Diapers · 0']) await expect(page.getByText(t)).toBeVisible();
-  await expect(page.getByText(/time outside/i)).toHaveCount(0);
 });
 
 // Fixture (EST, UTC-5), now = 2027-01-15T20:00Z = 15:00 EST. Last night window = [14 Jan 18:00, 15 Jan 12:00) = [23:00Z, 17:00Z).

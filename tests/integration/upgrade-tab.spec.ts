@@ -2,7 +2,9 @@
 // rows of the test table. It runs in the WebKit project and in the Chromium (Android phone) project, so no device is set
 // here. The "other tab" is a blank page of the same origin that asks for the next schema version. Synthetic data only.
 // The V rows are in tests/unit. N-07.73 is manual.
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { devices, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { fGrowth } from '../fixtures/growth-outing';
 import { eid, stored } from '../fixtures/export-builders';
 import { medicine, product, PRODUCT_LABEL, temperature } from '../fixtures/phase-1b';
 import {
@@ -337,6 +339,22 @@ const TYPED: Typed[] = [
       await expect(btn(page, 'Wet')).toHaveAttribute('aria-pressed', 'true');
     },
     save: (page) => btn(page, 'Save all (1)').click(),
+  },
+  {
+    what: 'a weight',
+    hash: '#/log/growth',
+    question: DISCARD_ENTRY,
+    type: (page) => main(page).getByRole('textbox', { name: /\(lb\)/ }).fill('12'),
+    unchanged: (page) => expect(main(page).getByRole('textbox', { name: /\(lb\)/ })).toHaveValue('12'),
+    save: (page) => btn(page, 'Save').click(),
+  },
+  {
+    what: 'a height',
+    hash: '#/log/growth',
+    question: DISCARD_ENTRY,
+    type: (page) => main(page).getByRole('textbox', { name: /\(in\)/ }).fill('23.5'),
+    unchanged: (page) => expect(main(page).getByRole('textbox', { name: /\(in\)/ })).toHaveValue('23.5'),
+    save: (page) => btn(page, 'Save').click(),
   },
   ...SETTINGS_FIELDS,
 ];
@@ -1373,6 +1391,7 @@ const shown = (page: Page, text: string | RegExp) => page.getByText(text).filter
 
 const seedReading = (page: Page) => putRaw(page, 'entries', stored(temperature(712, {}, { start: T - 4 * HOUR })));
 const LINKED_LINE = /Linked: .* ago/;
+const GROWTH_LINE = /^Last (weight|height)/;
 
 test('N-07.81 F-10 F-21 (a) a medicine form kept by a comment: within 2 s of the notice its last-recorded dose and "Linked: … ago" lines are gone, "Clear linked reading" stays', async ({ page, holder, context, baseURL }) => {
   await setup(page, context, baseURL, '', async () => {
@@ -1413,6 +1432,19 @@ test('N-07.81 F-10 (a) a temperature form kept by a comment: within 2 s of the n
   await expect(shown(page, READING_LINE)).toHaveCount(0);
 });
 
+test('N-07.81 F-10 (a) a weight and height form kept by a comment: within 2 s of the notice its last-reading lines are gone', async ({ page, holder, context, baseURL }) => {
+  await setup(page, context, baseURL, '', () => putRaw(page, 'entries', stored(fGrowth(715, {}, { start: T - 4 * HOUR }))));
+  await goToReady(page, '#/log/growth');
+  await expect(shown(page, GROWTH_LINE)).toHaveCount(2);
+  await (await openComment(page)).fill(COMMENT);
+
+  await upgrade(context, baseURL, holder);
+
+  await expectKept(page);
+  await expect(commentBox(page)).toHaveValue(COMMENT);
+  await expect(shown(page, GROWTH_LINE)).toHaveCount(0);
+});
+
 /** Any elapsed time or side total on a card, hidden text left out. */
 const COUNTER = /\d:\d\d/;
 
@@ -1451,7 +1483,7 @@ test("N-07.81 F-10 F-21 (b) Home with both care tiles, then a refused reopen: th
     await seedReading(page);
     await RUNNING.sleep.seed(page);
     // A temporary default place: its "Clear" on Home writes, so it is what meets the closed connection.
-    await putRaw(page, 'sharedSettings', { key: 'tempLocation', value: { placeId: null, name: 'Test room' }, schemaVersion: 3, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
+    await putRaw(page, 'sharedSettings', { key: 'tempLocation', value: { placeId: null, name: 'Test room' }, schemaVersion: SCHEMA_VERSION, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
   });
   await expect(shown(page, 'Last medicine')).toHaveCount(1);
   await expect(shown(page, 'Last temperature')).toHaveCount(1);

@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 import { expect, test } from 'vitest';
 import v1 from '../../fixtures/exports/v1-sample.json';
 import v2 from '../../fixtures/exports/v2-sample.json';
@@ -6,7 +7,7 @@ import { checkImportText } from '../../../src/io/import-check';
 import { createBackupRepository } from '../../../src/repo/backup';
 import { byId, openBackupHarness, rawDump, rawPut, stripLocal } from '../../fixtures/backup-harness';
 import { eid, fDiaper, makeFile, NOW, stored, tomb } from '../../fixtures/export-builders';
-import { medicine, phase1bFile, product, READING_ID, stampV3, temperature } from '../../fixtures/phase-1b';
+import { medicine, phase1bFile, product, READING_ID, stampCurrent, temperature } from '../../fixtures/phase-1b';
 
 function checkedFile(file: unknown) {
   const checked = checkImportText(JSON.stringify(file));
@@ -28,7 +29,7 @@ test.each([v1, v2])('D-09 N-07 restores a released v$schemaVersion backup with a
   await restore(h, file);
   const restored = await rawDump(h.factory, h.name);
   for (const table of ['entries', 'places', 'sharedSettings'] as const) {
-    expect(byId(stripLocal(restored[table]))).toEqual(byId(file[table].map(stampV3)));
+    expect(byId(stripLocal(restored[table]))).toEqual(byId(file[table].map(stampCurrent)));
   }
 });
 
@@ -44,7 +45,7 @@ test('D-09 F-20 F-21 JSON round trip preserves exact v3 pairs, weak links, tombs
   const source = await openBackupHarness({ now: NOW });
   await restore(source, phase1bFile({ entries, sharedSettings: [product(), unused, ambiguous] }));
   const { file } = buildExport(await source.backup.readSnapshot(), { now: NOW, deviceId: source.deviceId, appVersion: '0.4.0' });
-  expect(file.schemaVersion).toBe(3);
+  expect(file.schemaVersion).toBe(SCHEMA_VERSION);
   expect(byId(file.entries.map((entry) => ({ ...entry })))).toEqual(byId(entries));
   expect(file.sharedSettings).toEqual(expect.arrayContaining([product(), unused, ambiguous]));
   expect(JSON.stringify(file)).not.toMatch(/"dirty"|"localSeq"|"deviceMeta"/);

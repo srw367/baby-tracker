@@ -1,6 +1,7 @@
 // Time since last (F-05) and today's totals (S-13). Pure; design data-model-and-storage.md 5.2 and 5.3.
 import type { Entry, IanaZone, UtcMs } from './types';
 import { OZ_TO_ML } from './units';
+import { validateEntry } from './validate';
 import type { Bounds } from '../time/days';
 import { addDays, dayKeyOf, overlapMs } from '../time/days';
 import { fromLocal } from '../time/zones';
@@ -32,6 +33,8 @@ export interface DaySummary {
   bottleVolume: { value: number; unit: 'oz' | 'ml' };
   breastMs: { left: number; right: number };
   diapers: { total: number; wet: number; dirty: number };
+  /** Time in outings and walks within the day, up to now; overlaps count once. */
+  outsideMs: number;
 }
 
 /** Rounds once, half away from zero, to 2 decimals (decimal-exponent shift avoids binary noise). */
@@ -40,11 +43,20 @@ function round2(x: number): number {
   return x < 0 && r !== 0 ? -r : r;
 }
 
+// Home asks again every second with the same entries, and validating one costs time zone look-ups. So an outing is judged
+// once per object: every data load makes new objects, and an entry is never changed in place. Import mode reads no clock.
+const judged = new WeakMap<Entry, boolean>();
+function isValidOuting(e: Entry, now: UtcMs): boolean {
+  let valid = judged.get(e);
+  if (valid === undefined) judged.set(e, (valid = validateEntry(e, { now, mode: 'import' }).length === 0));
+  return valid;
+}
+
 /**
  * Totals for one home-zone day. Deleted entries are ignored by every field; solids count as feeds but add no volume or breast time.
  * Sleep and breast segments count their overlap with the day (running ones up to `now`);
  * feeds, bottle volume and diapers count by start in the day. The bottle sum is converted
- * unrounded and rounded once.
+ * unrounded and rounded once. Outings are cut to the day and to `now`, and merged; invalid ones are left out.
  */
 export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'us' | 'metric'): DaySummary {
   const out: DaySummary = {
@@ -59,8 +71,10 @@ export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'u
     bottleVolume: { value: 0, unit: unit === 'us' ? 'oz' : 'ml' },
     breastMs: { left: 0, right: 0 },
     diapers: { total: 0, wet: 0, dirty: 0 },
+    outsideMs: 0,
   };
   let volume = 0;
+  const outings: Bounds[] = [];
   const startsInDay = (t: UtcMs) => t >= day.start && t < day.end;
   for (const e of entries) {
     if (e.deleted === 1) continue;
@@ -84,6 +98,8 @@ export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'u
       out.feedCount += 1;
       out.solids.count += 1;
       if (out.solids.lastStart === null || e.start > out.solids.lastStart) out.solids.lastStart = e.start;
+    } else if (e.kind === 'outing') {
+      if (isValidOuting(e, now)) outings.push({ start: e.start, end: Math.min(e.end ?? now, now) });
     } else if (e.kind === 'feed') {
       if (startsInDay(e.start)) {
         out.feedCount += 1;
@@ -100,6 +116,11 @@ export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'u
     }
   }
   out.bottleVolume.value = round2(volume);
+  let counted = day.start; // time outside is added up to here
+  for (const o of outings.sort((a, b) => a.start - b.start)) {
+    out.outsideMs += overlapMs(day, { start: Math.max(o.start, counted), end: o.end });
+    counted = Math.max(counted, o.end);
+  }
   return out;
 }
 

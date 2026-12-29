@@ -60,7 +60,7 @@ export interface RunningWrites {
 export function createRunningWrites(
   ctx: Pick<AppContext, 'toast' | 'nav'>,
   o: {
-    kind: 'sleep' | 'feed';
+    kind: 'sleep' | 'feed' | 'outing';
     id: Uuid;
     /** Mounted, and the entry is gone, deleted or no longer a running timer: flush, then show the edit form. */
     onConflict(): void;

@@ -1,12 +1,12 @@
 // Hash routing (ADR 0012). parseRoute/formatRoute are pure.
+import { ENTRY_KINDS } from '../domain/types';
 import type { DayKey, EntryKind, Uuid } from '../domain/types';
 import type { LogVariant, Route } from './context';
 
-const KINDS: readonly EntryKind[] = ['diaper', 'feed', 'sleep', 'solids', 'medicine', 'temperature'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HOME: Route = { name: 'home' };
 /** The only variant routes (design 8.1). */
-const VARIANTS: Partial<Record<EntryKind, readonly LogVariant[]>> = { feed: ['bottle', 'past'], sleep: ['past'] };
+const VARIANTS: Partial<Record<EntryKind, readonly LogVariant[]>> = { feed: ['bottle', 'past'], sleep: ['past'], outing: ['past'] };
 
 function validDay(s: string): s is DayKey {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -28,7 +28,7 @@ export function parseRoute(hash: string): Route {
   if (head === 'settings' && parts.length === 1) return { name: 'settings' };
   if (head === 'catch-up' && parts.length === 1) return { name: 'catch-up' };
   if (head === 'settings' && parts.length === 2 && a === 'import') return { name: 'import' };
-  if (head === 'log' && a !== undefined && (KINDS as readonly string[]).includes(a)) {
+  if (head === 'log' && a !== undefined && (ENTRY_KINDS as readonly string[]).includes(a)) {
     const kind = a as EntryKind;
     if (parts.length === 2) return { name: 'log', kind };
     if (parts.length === 3 && b !== undefined) {

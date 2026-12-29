@@ -52,9 +52,11 @@ How to mark a new button:
 ## Consequences
 
 - A deliberate second tap on the same spot less than 400 ms after the first is
-  ignored when the control there is new. With some screen and font sizes Home's
-  Diaper and the Diaper screen's buttons share a spot (320x568, wide text), as do
-  Home's Sleep and Nap (390x664, very wide text).
+  ignored when the control there is new. With some screen and font sizes, and some
+  scroll positions, a Home button and the next screen's button share a spot: with
+  Home scrolled to the end, Diaper and Wet (375x667 and 390x664); mid-scroll, Sleep
+  and Night (390x844). At 320x568 with Home scrolled to the end, Diaper and Wet no
+  longer meet.
 - Forgetting a mark costs one ignored quick tap, not an unseen change.
 - Automated tests tap faster than a person, so a test that taps a new control on
   the spot just tapped pauses 400 ms first.

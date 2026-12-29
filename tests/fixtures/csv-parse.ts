@@ -86,6 +86,10 @@ export const PHASE_1B_CSV_COLUMNS = [
   'medicine_name', 'dose_value', 'dose_unit', 'temperature_entry_id',
   'temperature_value', 'temperature_unit', 'temperature_method',
 ] as const;
-export const CSV_COLUMNS = SCHEMA_VERSION >= 3
-  ? [...LEGACY_CSV_COLUMNS, ...PHASE_1B_CSV_COLUMNS]
-  : [...LEGACY_CSV_COLUMNS];
+/** Version 4 appends weight and height (outings-and-growth.md 7.3). */
+export const VERSION_4_CSV_COLUMNS = ['weight_value', 'weight_unit', 'height_value', 'height_unit'] as const;
+export const CSV_COLUMNS = [
+  ...LEGACY_CSV_COLUMNS,
+  ...(SCHEMA_VERSION >= 3 ? PHASE_1B_CSV_COLUMNS : []),
+  ...(SCHEMA_VERSION >= 4 ? VERSION_4_CSV_COLUMNS : []),
+];

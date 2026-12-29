@@ -321,9 +321,8 @@ describe('F-22.26 / F-22.27 / F-22.28 Undo refusals', () => {
   });
 });
 
-describe('F-22.29 no schema change (N-07, D-09)', () => {
-  test('F-22.29 SCHEMA_VERSION is still 3; a batch record has exactly the keys of a plain create; the JSON export of a batch imports cleanly', async () => {
-    expect(SCHEMA_VERSION).toBe(3);
+describe('F-22.29 a batch record is an ordinary record (N-07, D-09)', () => {
+  test('F-22.29 a batch record has exactly the keys of a plain create; the JSON export of a batch imports cleanly', async () => {
     const h = await openBackupHarness({ now: NOW, zone: NY });
     const plain = await h.entries.create({ kind: 'diaper', details: { type: 'wet' }, start: NOW - 2 * HOUR });
     const plainKeys = Object.keys((await h.db.entries.get(plain.entry.id))!).sort();

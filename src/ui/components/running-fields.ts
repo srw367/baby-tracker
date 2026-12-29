@@ -52,6 +52,8 @@ export function createRunningFields(
     writes: RunningWrites;
     /** Controls shown first in the Optional group (Time to put down). */
     optionalBefore?: HTMLElement[];
+    /** Location is a main field (an outing, F-14). */
+    mainLocation?: boolean;
   },
 ): RunningFields {
   const initial: FormState = {
@@ -193,6 +195,7 @@ export function createRunningFields(
     showTime: false,
     onChange: onLocationChange,
     ...(o.optionalBefore ? { optionalBefore: o.optionalBefore } : {}),
+    ...(o.mainLocation ? { mainLocation: true } : {}),
   });
   fields.optionalEl.addEventListener('focusout', () => void flush());
 

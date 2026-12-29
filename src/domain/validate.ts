@@ -2,6 +2,8 @@
 // The input is `unknown`-shaped on purpose: imports and edits can hand us
 // anything, and validation must report issues rather than throw.
 import { isNamedZone, isValidZone } from '../time/zones';
+import { isBaby } from './baby';
+import { isHeight, isWeight } from './growth';
 import {
   BOTTLE_MAX,
   BOTTLE_MIN,
@@ -198,11 +200,40 @@ export function validateEntry(entry: Entry, ctx: ValidationContext): Issue[] {
       if (e.running !== 0) issues.push({ field: 'running', code: 'not-a-timer' });
       break;
     }
+    case 'growth': {
+      validateGrowth(issues, details);
+      if (e.end !== null) issues.push({ field: 'end', code: 'must-be-null' });
+      if (e.running !== 0) issues.push({ field: 'running', code: 'not-a-timer' });
+      break;
+    }
+    case 'outing': {
+      if (!isRec(details) || (details.type !== 'outing' && details.type !== 'walk')) {
+        issues.push({ field: 'details.type', code: 'bad-value' });
+      }
+      validateTimerEnd(issues, e);
+      break;
+    }
     default:
       break;
   }
 
   return issues;
+}
+
+/** Weight and height (design outings-and-growth.md 2). The form's limits are not applied here: a stored or imported value
+ *  outside them stays readable (F-10.5). */
+function validateGrowth(issues: Issue[], details: unknown): void {
+  if (!isRec(details)) {
+    issues.push({ field: 'details', code: 'not-object' });
+    return;
+  }
+  const { weight, height } = details;
+  if (weight === null && height === null) {
+    issues.push({ field: 'details', code: 'required' });
+    return;
+  }
+  if (weight !== null && !isWeight(weight)) issues.push({ field: 'details.weight', code: 'bad-value' });
+  if (height !== null && !isHeight(height)) issues.push({ field: 'details.height', code: 'bad-value' });
 }
 
 /** A stored stamp (createdAt, updatedAt): same bounds as checkTime, no "future" rule (design 5.5). */
@@ -400,6 +431,17 @@ export function validatePlace(place: PlaceRecord | Omit<PlaceRecord, 'dirty' | '
 
 const PARENT_KEY = /^parentName:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/** Keys of the answers about two look-alike entries (D-12, same-event.md 6.1). Nothing writes them yet. */
+export const PAIR_PREFIX = 'pair:';
+
+function isPairKey(key: string): boolean {
+  const [, kind, a, b, ...rest] = key.split(':');
+  if (rest.length > 0 || !isUuid(a)) return false;
+  if (kind === 'gone') return b === undefined;
+  if (!isUuid(b) || a === b) return false;
+  return kind === 'one' || kind === 'back' || (kind === 'two' && a < b);
+}
+
 /** A shared setting (design 5.5). Only the keys this app writes are known; keys are compared with ===, never used as property names. */
 export function validateSharedSetting(
   setting: SharedSettingRecord | Omit<SharedSettingRecord, 'dirty' | 'localSeq'> | Record<string, unknown>,
@@ -414,11 +456,16 @@ export function validateSharedSetting(
     if (typeof s.value !== 'string' || !isValidZone(s.value)) issues.push({ field: 'value', code: 'bad-zone' });
   } else if (key === 'tempLocation') {
     if (s.value !== null && parseTempLocation(s.value) === null) issues.push({ field: 'value', code: 'bad-value' });
+  } else if (key === 'baby') {
+    if (s.value !== null && !isBaby(s.value)) issues.push({ field: 'value', code: 'bad-value' });
   } else if (typeof key === 'string' && PARENT_KEY.test(key)) {
     // null = the name was cleared (#11, F-09.10): a normal synced write, accepted for parentName:* keys only.
     if (s.value !== null) checkName(issues, 'value', s.value, PLACE_NAME_MAX);
   } else if (typeof key === 'string' && key.startsWith(MEDICINE_PRODUCT_PREFIX) && isUuid(key.slice(MEDICINE_PRODUCT_PREFIX.length))) {
     checkName(issues, 'value', s.value, PLACE_NAME_MAX);
+  } else if (typeof key === 'string' && key.startsWith(PAIR_PREFIX) && isPairKey(key)) {
+    // null = taken back by an Undo
+    if (s.value !== true && s.value !== null) issues.push({ field: 'value', code: 'bad-value' });
   } else {
     issues.push({ field: 'key', code: 'unknown-key' });
   }

@@ -2,7 +2,7 @@
 // Diaper, bottle, breast feed and sleep (#6, #7, #8); #11 adds Delete, Undo and segment editing.
 // Times are read and written in the entry's own zone (Q6). A stopped breast feed's sides are edited too (#57, ADR 0054).
 import { checkSides, sidesPatch } from '../../domain/feed-sides';
-import type { DiaperEntry, Entry, FeedEntry, SleepEntry } from '../../domain/types';
+import type { DiaperEntry, Entry, FeedEntry, GrowthEntry, OutingEntry, OutingType, SleepEntry } from '../../domain/types';
 import type { IanaZone, UtcMs } from '../../domain/types';
 import { createTimeField } from '../components/time-field';
 import type { TimeChoice } from '../view/time-vm';
@@ -17,6 +17,7 @@ import { createEntryFields } from '../components/entry-fields';
 import { createFeedSidesEditor } from '../components/feed-sides-editor';
 import { holdPress } from '../components/hold-press';
 import { createFormFrame } from '../components/form-frame';
+import { createGrowthBoxes } from '../components/growth-boxes';
 import { createRatingField } from '../components/rating';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
@@ -27,10 +28,13 @@ import { checkBottle, parseAmount, stepAmount, volumeInput } from '../view/bottl
 import type { Milk, VolumeUnit } from '../view/bottle-vm';
 import { checkCommon, choiceFromRef, editBlock, resolveLocation } from '../view/entry-form-vm';
 import type { DiaperType, FormState } from '../view/entry-form-vm';
+import { checkGrowth, growthBoxes, growthUnits } from '../view/growth-vm';
 import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
+import { OUTING_TYPES } from '../view/outing-vm';
 import { parseSettle, stepSettle, toRating } from '../view/sleep-vm';
 import type { Rating, SleepType } from '../view/sleep-vm';
 import { resolveTime } from '../view/time-vm';
+import { outingWord } from '../view/timer-vm';
 import { applyMakeDefault, DIAPER_LABEL, SAVE_FAILED } from './log-diaper';
 
 const DELETE_FAILED = "Couldn't delete this entry. Try again.";
@@ -49,6 +53,10 @@ interface Part {
   isDirty(): boolean;
   /** Client checks; shows its own messages and returns the issues (empty = fine). */
   check(): Issue[];
+  /** Why the kind's own values can't be saved, said by Save once the other checks pass; '' when they can. */
+  refusal?(): string;
+  /** Save and Delete are refused when the entry changed since the screen opened. */
+  guardsSave?: boolean;
   /** The details patch, when the kind-specific values changed. */
   details(): EntryPatch['details'] | undefined;
   /** A sleep sends only the detail fields that changed, through updateSleepDetails (design 4.8, #35). */
@@ -63,10 +71,7 @@ interface Part {
   blocked?(): boolean;
   /** A breast feed (#57): the Start or another field changed. */
   timeChanged?(start: TimeChoice): void;
-  /**
-   * A breast feed: the start, end or details patch, instead of the fields above. Its save and delete are refused when
-   * the entry changed since the screen opened.
-   */
+  /** A breast feed: the start, end or details patch, instead of the fields above. */
   times?(): EntryPatch;
   /** Presses on any button leave a focused box inside the click, so a message coming or going loses no tap (#126). */
   holdPresses?: boolean;
@@ -185,6 +190,7 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppCo
       return issues;
     },
     times: () => sidesPatch(stored, working) ?? {},
+    guardsSave: true,
     blocked: () => (end.parts.blocked?.() ?? false) || editor.focusPending(),
     details: () => undefined,
     show: () => {},
@@ -195,8 +201,8 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppCo
   };
 }
 
-/** The End control of a stopped entry (sleep F-07.19, breast feed ADR 0042): its parts for the Part, in the entry's own zone. */
-function endControl(e: SleepEntry | FeedEntry, ctx: AppContext, homeZone: IanaZone, onChange?: (c: TimeChoice) => void) {
+/** The End control of a stopped entry (sleep F-07.19, outing F-14, breast feed ADR 0042): its parts for the Part, in the entry's own zone. */
+function endControl(e: SleepEntry | FeedEntry | OutingEntry, ctx: AppContext, homeZone: IanaZone, onChange?: (c: TimeChoice) => void) {
   let endChoice: TimeChoice | undefined = e.end === null ? undefined : { mode: 'at', at: e.end, via: 'picker' };
   const changedTo = (c: TimeChoice) => {
     endChoice = c;
@@ -308,11 +314,73 @@ function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
   };
 }
 
-function partFor(e: Entry, ctx: AppContext, homeZone: IanaZone): Part {
+/** A stopped outing or walk (design outings-and-growth.md 4.1). Location stays in Optional here. */
+function outingPart(e: OutingEntry, ctx: AppContext, homeZone: IanaZone): Part {
+  const { endChanged, parts: endParts, holdsText: endHoldsText } = endControl(e, ctx, homeZone);
+  let type: OutingType = e.details.type;
+  const toggles = OUTING_TYPES.map(([t, text]) => ({ t, b: h('button', { type: 'button', class: 'chip', 'aria-pressed': String(t === type) }, text) }));
+  for (const { t, b } of toggles) {
+    b.addEventListener('click', () => {
+      type = t;
+      for (const x of toggles) x.b.setAttribute('aria-pressed', String(x.t === type));
+    });
+  }
+  return {
+    ...endParts,
+    title: 'Edit outing',
+    get updated() {
+      return `${outingWord(type)} updated`;
+    },
+    deleted: `${outingWord(e.details.type)} deleted`,
+    showTime: true,
+    timeLabel: 'Start',
+    els: [h('div', { class: 'field', role: 'group', 'aria-label': 'Type' }, h('div', { class: 'chips' }, ...toggles.map((x) => x.b)))],
+    isDirty: () => type !== e.details.type || endChanged() !== undefined || endHoldsText(),
+    check: () => [],
+    details: () => (type !== e.details.type ? { type } : undefined),
+    show: () => {},
+    guardsSave: true,
+  };
+}
+
+/** Weight and height (design outings-and-growth.md 3). The units are those of the entry, fixed when the form opens. */
+function growthPart(e: GrowthEntry, setting: 'us' | 'metric'): Part {
+  const stored = e.details;
+  const units = growthUnits(setting, stored);
+  const initial = growthBoxes(stored);
+  const boxes = createGrowthBoxes(units, initial);
+  const check = () => checkGrowth(boxes.values(), units, stored);
+  // A box left alone gives the stored number back, so only a real change differs.
+  const changed = (a: GrowthEntry['details']) =>
+    (['weight', 'height'] as const).some((m) => a[m]?.value !== stored[m]?.value || a[m]?.unit !== stored[m]?.unit);
+  return {
+    title: 'Edit weight and height',
+    updated: 'Weight and height updated',
+    deleted: 'Weight and height deleted',
+    showTime: true,
+    els: boxes.els,
+    isDirty: () => JSON.stringify(boxes.values()) !== JSON.stringify(initial),
+    check: () => [],
+    refusal() {
+      const r = check();
+      return 'error' in r ? r.error : '';
+    },
+    details() {
+      const r = check();
+      return 'details' in r && changed(r.details) ? r.details : undefined;
+    },
+    show: () => {},
+    guardsSave: true,
+  };
+}
+
+function partFor(e: Entry, ctx: AppContext, homeZone: IanaZone, units: 'us' | 'metric'): Part {
   if (e.kind === 'diaper') return diaperPart(e);
   if (e.kind === 'feed' && e.details.method === 'bottle') return bottlePart(e as FeedEntry & { details: { method: 'bottle' } });
   if (e.kind === 'feed') return breastPart(e as FeedEntry & { details: { method: 'breast' } }, ctx, homeZone);
   if (e.kind === 'sleep') return sleepPart(e, ctx, homeZone);
+  if (e.kind === 'growth') return growthPart(e, units);
+  if (e.kind === 'outing') return outingPart(e, ctx, homeZone);
   throw new Error('This kind has its own edit screen'); // solids: screens/log-solids.ts
 }
 
@@ -329,8 +397,9 @@ export const logEdit: Screen = (root, ctx, route) => {
   };
 
   void (async () => {
-    // A feed is read with its localSeq: a save of a breast feed is refused if it changed since (ADR 0038, 0054).
-    const read = id && route.name === 'log' && route.kind === 'feed' ? await ctx.entries.getForEdit('feed', id) : undefined;
+    // A feed, a growth entry and an outing are read with their localSeq: Save and Delete of a breast feed, a growth entry
+    // or an outing are refused if the entry changed since (ADR 0038, 0054).
+    const read = id && route.name === 'log' && (route.kind === 'feed' || route.kind === 'growth' || route.kind === 'outing') ? await ctx.entries.getForEdit(route.kind, id) : undefined;
     const e: Entry | undefined = read?.entry ?? (id ? await ctx.entries.get(id) : undefined);
     if (disposed) return;
     if (!e) return missing('deleted');
@@ -338,10 +407,10 @@ export const logEdit: Screen = (root, ctx, route) => {
     const block = route.name === 'log' ? editBlock(e, route.kind) : 'wrong-kind';
     if (block === 'wrong-kind') return missing('wrong-kind');
     if (block === 'unreadable') return missing('load-error');
-    const [fallback, homeZone] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone()]);
+    const [fallback, homeZone, units] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
     if (disposed) return;
-    if (e.kind === 'feed' && e.details.method === 'breast' && !read) return missing('load-error'); // no localSeq to check
-    const part = partFor(e, ctx, homeZone);
+    const part = partFor(e, ctx, homeZone, units);
+    if (part.guardsSave && !read) return missing('load-error'); // no localSeq to check
 
     const initial: FormState = {
       time: { mode: 'at', at: e.start, via: 'picker' },
@@ -356,7 +425,8 @@ export const logEdit: Screen = (root, ctx, route) => {
       running: false,
       onDelete: async () => {
         try {
-          const r = await ctx.entries.softDelete(e.id, part.times ? read!.localSeq : undefined);
+          // The delete checks for a newer change wherever Save does (ADR 0054).
+          const r = await ctx.entries.softDelete(e.id, part.guardsSave ? read!.localSeq : undefined);
           frame.release(); // gone: nothing left to discard
           offerUndo(ctx, r, { parts: [part.deleted] });
           ctx.nav.finish(returnRoute(ctx));
@@ -399,6 +469,11 @@ export const logEdit: Screen = (root, ctx, route) => {
             return;
           }
           fields.showIssues([]);
+          const refused = part.refusal?.();
+          if (refused) {
+            frame.showError(refused);
+            return;
+          }
           const patch: EntryPatch = { ...part.times?.() };
           const details = part.details();
           if (details) patch.details = details;
@@ -417,7 +492,7 @@ export const logEdit: Screen = (root, ctx, route) => {
           const sleepPatch = part.sleepPatch?.();
           let result: WriteResult | undefined;
           if (sleepPatch) result = await ctx.entries.updateSleepDetails(e.id, sleepPatch);
-          const guard = part.times ? { ifLocalSeq: read!.localSeq } : result ? { joinUndo: result.undo } : undefined;
+          const guard = part.guardsSave ? { ifLocalSeq: read!.localSeq } : result ? { joinUndo: result.undo } : undefined;
           if (Object.keys(patch).length > 0) result = await ctx.entries.update(e.id, patch, guard);
           saved = true;
           frame.release();
