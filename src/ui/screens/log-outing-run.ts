@@ -147,6 +147,7 @@ function runOuting(root: HTMLElement, ctx: AppContext, first: OutingEntry, toEdi
           entry = next;
           paint(ctx.now());
           typeChips.repaint(next.details.type);
+          running.refresh(next);
         },
         tick: paint,
         flush: () => flushAll(),

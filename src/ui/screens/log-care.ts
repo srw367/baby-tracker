@@ -521,7 +521,7 @@ export const logCare: Screen = (root, ctx, route) => {
         return;
       }
       const state = fields.state();
-      const issues = checkCommon(state, ctx.now());
+      const issues = checkCommon(state, ctx.now(), editing?.start);
       const rest = fields.showIssues(issues);
       if (issues.length > 0) {
         // The field's own message may be off screen: it is said by Save too.

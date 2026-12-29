@@ -10,7 +10,7 @@ import type { AppContext } from '../context';
 import { checkSleepEnd } from '../view/sleep-vm';
 import { normalizeComment } from '../../domain/text';
 import type { Issue } from '../../domain/validate';
-import type { EntryPatch, WriteResult } from '../../repo/entries';
+import type { EntryPatch } from '../../repo/entries';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
@@ -55,12 +55,10 @@ interface Part {
   check(): Issue[];
   /** Why the kind's own values can't be saved, said by Save once the other checks pass; '' when they can. */
   refusal?(): string;
-  /** Save and Delete are refused when the entry changed since the screen opened. */
-  guardsSave?: boolean;
+  /** Not opened without a localSeq to check Save and Delete against (ADR 0038, 0054). */
+  needsSeq?: boolean;
   /** The details patch, when the kind-specific values changed. */
   details(): EntryPatch['details'] | undefined;
-  /** A sleep sends only the detail fields that changed, through updateSleepDetails (design 4.8, #35). */
-  sleepPatch?(): Partial<{ type: SleepType; rating: Rating | null; settleMinutes: number | null }> | undefined;
   /** Shows a repository issue under the kind's own fields; true when it did. */
   show(issues: Issue[]): void;
   /** A stopped sleep has an End control (F-07.19): its element, the changed end (undefined = unchanged), a check and cleanup. */
@@ -190,7 +188,7 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppCo
       return issues;
     },
     times: () => sidesPatch(stored, working) ?? {},
-    guardsSave: true,
+    needsSeq: true,
     blocked: () => (end.parts.blocked?.() ?? false) || editor.focusPending(),
     details: () => undefined,
     show: () => {},
@@ -300,15 +298,15 @@ function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
       show(issues);
       return issues;
     },
-    details: () => undefined,
-    sleepPatch() {
+    details() {
       const r = parseSettle(settleText);
       if ('issue' in r) return undefined;
       const part: Partial<{ type: SleepType; rating: Rating | null; settleMinutes: number | null }> = {};
       if (type !== e.details.type) part.type = type;
       if (rating !== initialRating) part.rating = rating;
       if (settleText.trim() !== initialText) part.settleMinutes = r.minutes;
-      return Object.keys(part).length > 0 ? part : undefined;
+      // Whole details in the one guarded write: nothing changed them since the form read them.
+      return Object.keys(part).length > 0 ? { ...e.details, ...part } : undefined;
     },
     show,
   };
@@ -339,7 +337,7 @@ function outingPart(e: OutingEntry, ctx: AppContext, homeZone: IanaZone): Part {
     check: () => [],
     details: () => (type !== e.details.type ? { type } : undefined),
     show: () => {},
-    guardsSave: true,
+    needsSeq: true,
   };
 }
 
@@ -370,7 +368,7 @@ function growthPart(e: GrowthEntry, setting: 'us' | 'metric'): Part {
       return 'details' in r && changed(r.details) ? r.details : undefined;
     },
     show: () => {},
-    guardsSave: true,
+    needsSeq: true,
   };
 }
 
@@ -397,9 +395,9 @@ export const logEdit: Screen = (root, ctx, route) => {
   };
 
   void (async () => {
-    // A feed, a growth entry and an outing are read with their localSeq: Save and Delete of a breast feed, a growth entry
-    // or an outing are refused if the entry changed since (ADR 0038, 0054).
-    const read = id && route.name === 'log' && (route.kind === 'feed' || route.kind === 'growth' || route.kind === 'outing') ? await ctx.entries.getForEdit(route.kind, id) : undefined;
+    // Read with its localSeq: Save and Delete are refused if the entry changed since (ADR 0038, 0054). A damaged localSeq
+    // leaves nothing to check against (#192); a part that `needsSeq` then does not open.
+    const read = id && route.name === 'log' ? await ctx.entries.getForEdit(route.kind, id) : undefined;
     const e: Entry | undefined = read?.entry ?? (id ? await ctx.entries.get(id) : undefined);
     if (disposed) return;
     if (!e) return missing('deleted');
@@ -410,7 +408,7 @@ export const logEdit: Screen = (root, ctx, route) => {
     const [fallback, homeZone, units] = await Promise.all([ctx.settings.getDefaultLocation(), ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
     if (disposed) return;
     const part = partFor(e, ctx, homeZone, units);
-    if (part.guardsSave && !read) return missing('load-error'); // no localSeq to check
+    if (part.needsSeq && !read) return missing('load-error'); // no localSeq to check
 
     const initial: FormState = {
       time: { mode: 'at', at: e.start, via: 'picker' },
@@ -425,8 +423,8 @@ export const logEdit: Screen = (root, ctx, route) => {
       running: false,
       onDelete: async () => {
         try {
-          // The delete checks for a newer change wherever Save does (ADR 0054).
-          const r = await ctx.entries.softDelete(e.id, part.guardsSave ? read!.localSeq : undefined);
+          // The delete checks for a newer change as Save does (ADR 0054).
+          const r = await ctx.entries.softDelete(e.id, read?.localSeq);
           frame.release(); // gone: nothing left to discard
           offerUndo(ctx, r, { parts: [part.deleted] });
           ctx.nav.finish(returnRoute(ctx));
@@ -463,7 +461,7 @@ export const logEdit: Screen = (root, ctx, route) => {
       void (async () => {
         try {
           const state = fields.state();
-          const issues = [...part.check(), ...checkCommon(state, ctx.now()), ...(part.checkEnd?.(resolveTime(state.time) ?? e.start) ?? [])];
+          const issues = [...part.check(), ...checkCommon(state, ctx.now(), e.start), ...(part.checkEnd?.(resolveTime(state.time) ?? e.start) ?? [])];
           if (issues.length > 0) {
             showRest(issues);
             return;
@@ -486,14 +484,7 @@ export const logEdit: Screen = (root, ctx, route) => {
           if (loc.placeId !== e.location.placeId || loc.name !== e.location.name) patch.location = loc;
           const comment = normalizeComment(state.comment);
           if (comment !== e.comment) patch.comment = comment;
-          // Sleep details go field by field (merged in the repository transaction), then the common fields; if the
-          // first call fails the second is not made.
-          // One Undo reverts the whole save: the second write joins the token of the first (ADR 0028).
-          const sleepPatch = part.sleepPatch?.();
-          let result: WriteResult | undefined;
-          if (sleepPatch) result = await ctx.entries.updateSleepDetails(e.id, sleepPatch);
-          const guard = part.guardsSave ? { ifLocalSeq: read!.localSeq } : result ? { joinUndo: result.undo } : undefined;
-          if (Object.keys(patch).length > 0) result = await ctx.entries.update(e.id, patch, guard);
+          const result = Object.keys(patch).length > 0 ? await ctx.entries.update(e.id, patch, read ? { ifLocalSeq: read.localSeq } : {}) : undefined;
           saved = true;
           frame.release();
           try {

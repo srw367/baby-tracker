@@ -9,6 +9,7 @@ import { parseTempLocation } from '../domain/temp-location';
 import type { Baby, Entry, EntryKind, MedicineEntry, UtcMs, Uuid } from '../domain/types';
 import { PAIR_PREFIX, validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
+import { nextSeq } from '../domain/write-rules';
 import { KNOWN_KINDS, refuse } from './envelope';
 import type { CheckedFile, EntryCounts, FileMeta, PlaceExport, RecordProblem, Refusal, SettingExport, Table } from './envelope';
 import { resolveLimits } from './limits';
@@ -173,10 +174,6 @@ const deletedHere = (local: Local): Rec => ({
   ...(own(local.raw, 'doseHistoryConfirmed') === 1 ? { doseHistoryConfirmed: 1 } : {}),
 });
 const newestFirst = (a: Entry, b: Entry): number => b.start - a.start || b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const nextSeq = (raw: unknown): number => {
-  const seq = own(raw, 'localSeq');
-  return typeof seq === 'number' && Number.isSafeInteger(seq) && Number.isSafeInteger(seq + 1) ? seq + 1 : 1;
-};
 
 function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; deviceId: Uuid; limits?: Partial<ImportLimits> }): PlanResult {
   const limits = resolveLimits(ctx.limits);
@@ -246,7 +243,9 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
       } else if (d.outcome === 'updated') {
         replacements.push(snapshotForReplacement(d.local?.raw));
         const next = table === 'entries' && d.reason === 'tombstone' ? deletedHere(d.local!) : { ...rec, ...(d.deleted ? { deleted: 1 } : {}) };
-        writes.push({ table, mode: 'put', record: { ...next, rev: null, dirty: 1, localSeq: nextSeq(d.local?.raw) } });
+        // The phone's rev stays, so a server can tell what this phone had seen; a damaged row's is not trusted (#230).
+        const rev = d.local?.valid ? d.local.rebuilt!.rev : null;
+        writes.push({ table, mode: 'put', record: { ...next, rev, dirty: 1, localSeq: nextSeq(own(d.local?.raw, 'localSeq')) } });
       }
       written.push({ table, index, rec, local: d.local, outcome: d.outcome, ...(d.reason ? { reason: d.reason } : {}) });
     });

@@ -74,6 +74,7 @@ export function createRunningStop(
     busy = true;
     stopBtn.disabled = true;
     // The end is the one on screen at this tap, and the box is locked until the stop is done or refused (#132).
+    const tapped = endChoice.mode === 'now';
     const at = resolveTime(endChoice) ?? ctx.now();
     ended.setDisabled(true);
     const flushed = o.flush(); // queued here, synchronously, before the stop
@@ -87,7 +88,8 @@ export function createRunningStop(
         if (o.started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
         // Read again: a start changed just before this tap may not have reached the screen yet (#132).
         const start = (await ctx.entries.get(o.id))?.start ?? o.start();
-        const issues = checkSleepEnd(at, start, ctx.now());
+        // A start ahead of this clock (the other phone's): the Stop tap ends it there (stopTimer does that).
+        const issues = tapped && start > ctx.now() ? [] : checkSleepEnd(at, start, ctx.now());
         if (issues.length > 0) {
           ended.showError(issueText(issues[0]!));
           return REFUSED;

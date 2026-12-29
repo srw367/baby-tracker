@@ -74,8 +74,10 @@ export function checkSides(sides: Sides, stored: Sides, now: UtcMs): Issue[] {
   });
   const start = sides[0]?.start;
   const end = sides[sides.length - 1]?.end ?? undefined;
-  if (start !== undefined && start > now + FUTURE_TOLERANCE_MS) issues.push({ field: 'start', code: 'future' });
-  if (end !== undefined && end > now + FUTURE_TOLERANCE_MS) issues.push({ field: 'end', code: 'future' });
+  // Only a time this save changes: the stored ones may lie ahead of this clock (#230).
+  const future = (at: UtcMs) => at > now + FUTURE_TOLERANCE_MS && !stored.some((o) => o?.start === at || o?.end === at);
+  if (start !== undefined && future(start)) issues.push({ field: 'start', code: 'future' });
+  if (end !== undefined && future(end)) issues.push({ field: 'end', code: 'future' });
   if (start !== undefined && end !== undefined && end - start > MAX_INTERVAL_MS) issues.push({ field: 'end', code: 'too-long' });
   return issues;
 }

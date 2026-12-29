@@ -1366,7 +1366,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask patches one field: another page saved settle 30 and Nap meanwhile; tapping 4 stores rating 4 and keeps settle 30 and nap; a double tap is one write | passing (already holds; pins the rule for #34/#35) |
 | F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask on a sleep that was soft-deleted meanwhile (ConflictError): tapping 4 closes the card, shows "This sleep was deleted." and writes nothing | passing |
 | F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.12 the second ask on a sleep that is gone from the store (NotFoundError): tapping 4 closes the card, shows "This sleep was deleted." and writes nothing | passing |
-| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.13 the edit form of a stopped night (rating 2) changes only the type to Nap while another page set the rating to 4: stored type nap and rating 4; settle and comment unchanged | passing |
+| F-15 | 1 | `tests/integration/running-writes.spec.ts` | F-15.13 the edit form of a stopped night (rating 2) changes only the type to Nap while another page set the rating to 4: stored type nap and rating 4; settle and comment unchanged | failing since #230: the form now refuses a changed entry (F-07.73); PM to decide |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running sleep: a settle typed (save pending), the entry is soft-deleted by a raw write and Back is clicked in the same task: Home stays on screen, one toast "A change to the running timer wasn't saved." with Open, no edit form over Home; Open goes to the running route | passing |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running sleep with no conflict: a settle typed then Back (same task) is stored and nothing is shown | passing (already holds; pins the rule for #34/#35) |
 | F-04 | 1 | `tests/integration/running-writes.spec.ts` | F-04.34 running feed: a comment typed (not blurred), the entry soft-deleted by a raw write and Back clicked in the same task: Home stays, one toast with Open, no edit form over Home | passing |
@@ -4082,60 +4082,60 @@ D-09.22 above still holds for new records and for phone rows with no rev; D-09.1
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| F-04, D-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.61 D-04 a %s that started 40 min ahead of this clock stops %s: end = start | failing until #230 |
-| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.61 a start only 3 min ahead (inside the 5 min allowance) also stops, at the start | failing until #230 |
-| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.62 a breast feed that started ahead: Stop closes the open side at its start, and the entry mirrors it | failing until #230 |
-| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.62 only the current side started ahead: Stop ends that side at its start, and the earlier side is kept | failing until #230 |
-| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.63 a feed that started ahead: %s ends the left side and starts the right at the left's start | failing until #230 |
-| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.63 only the current side started ahead: a switch ends it at its start | failing until #230 |
-| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.63 switch, switch again and Stop on a feed that started ahead: every side has zero length, nothing is refused | failing until #230 |
+| F-04, D-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.61 D-04 a %s that started 40 min ahead of this clock stops %s: end = start | passing |
+| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.61 a start only 3 min ahead (inside the 5 min allowance) also stops, at the start | passing |
+| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.62 a breast feed that started ahead: Stop closes the open side at its start, and the entry mirrors it | passing |
+| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.62 only the current side started ahead: Stop ends that side at its start, and the earlier side is kept | passing |
+| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.63 a feed that started ahead: %s ends the left side and starts the right at the left's start | passing |
+| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.63 only the current side started ahead: a switch ends it at its start | passing |
+| F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.63 switch, switch again and Stop on a feed that started ahead: every side has zero length, nothing is refused | passing |
 | F-04, D-10 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.64 D-10 a sleep over the spring-forward night (11 PM EST to 7 AM EDT) stops at now: 7 h | passing (pins existing behaviour) |
 | F-04 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-04.64 a switch and a Stop use the tap time and updatedAt is now | passing (pins existing behaviour) |
-| F-07, F-08 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.64 F-08 %s: a comment is saved, updatedAt = createdAt, and no stored time moves | failing until #230 |
-| F-07, D-05 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.64 D-05 %s: Delete keeps the record, then restore brings it back; updatedAt = createdAt | failing until #230 |
-| F-07, F-16 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.65 F-16 the location and the details of an entry ahead are saved | failing until #230 |
-| F-07, F-15 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.65 F-15 the put-down rating of a sleep ahead is saved (updateSleepDetails) | failing until #230 |
-| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.66 only createdAt is ahead (start in the past): edit and delete pass, updatedAt = createdAt | failing until #230 |
-| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.66 only the start is ahead (created in the past): updatedAt is now | failing until #230 |
-| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.67 a side of a stopped feed ahead can be changed: the unchanged times are not "in the future" | failing until #230 |
-| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.67 a patch that repeats the stored start and end of a feed ahead, with a comment, is saved | failing until #230 |
+| F-07, F-08 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.64 F-08 %s: a comment is saved, updatedAt = createdAt, and no stored time moves | passing |
+| F-07, D-05 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.64 D-05 %s: Delete keeps the record, then restore brings it back; updatedAt = createdAt | passing |
+| F-07, F-16 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.65 F-16 the location and the details of an entry ahead are saved | passing |
+| F-07, F-15 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.65 F-15 the put-down rating of a sleep ahead is saved (updateSleepDetails) | passing |
+| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.66 only createdAt is ahead (start in the past): edit and delete pass, updatedAt = createdAt | passing |
+| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.66 only the start is ahead (created in the past): updatedAt is now | passing |
+| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.67 a side of a stopped feed ahead can be changed: the unchanged times are not "in the future" | passing |
+| F-07 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-07.67 a patch that repeats the stored start and end of a feed ahead, with a comment, is saved | passing |
 | F-06 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-06.42 %s is refused as "future" and nothing is written | passing (pins existing behaviour) |
-| F-06 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-06.42 a start ahead can be moved to a past time | failing until #230 |
-| F-06 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-06.42 the start of a stopped sleep ahead moves to a past time; its untouched end stays ahead | failing until #230 |
-| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of an edit | failing until #230 |
-| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a delete | failing until #230 |
-| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a Stop starts the timer again | failing until #230 |
-| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a Switch | failing until #230 |
-| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a create made while this clock was later than now is now (clock moved back) | failing until #230 |
-| F-16 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-16.74 can be renamed; updatedAt = createdAt | failing until #230 |
-| F-16, D-05 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-16.74 D-05 can be removed; updatedAt = createdAt | failing until #230 |
+| F-06 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-06.42 a start ahead can be moved to a past time | passing |
+| F-06 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-06.42 the start of a stopped sleep ahead moves to a past time; its untouched end stays ahead | passing |
+| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of an edit | passing |
+| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a delete | passing |
+| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a Stop starts the timer again | passing |
+| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a Switch | passing |
+| N-09 | 2 | `tests/unit/repo/sync-clocks.test.ts` | N-09.31 undo of a create made while this clock was later than now is now (clock moved back) | passing |
+| F-16 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-16.74 can be renamed; updatedAt = createdAt | passing |
+| F-16, D-05 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-16.74 D-05 can be removed; updatedAt = createdAt | passing |
 | D-04 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.3 %s: 7 becomes 8 | passing (pins existing behaviour) |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.4 D-07 %s: %s becomes 1 | failing until #230 (cases that already restart at 1 pass) |
-| D-04, N-09 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.4 N-09 after an edit of a damaged row, Undo still works and raises it to 2 | failing until #230 |
+| D-04, N-09 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.4 N-09 after an edit of a damaged row, Undo still works and raises it to 2 | passing |
 | D-04 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.5 new entry, past batch, import of a new record, new place and new medicine label start at 1 | passing (pins existing behaviour) |
 | D-04, N-09 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.5 N-09 Undo of a create and of a batch raise 1 to 2 | passing (pins existing behaviour) |
-| D-09, D-04 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.107 D-04 a deletion from the file over a synced entry: deleted, rev 7 kept, the file's rev 99 not taken | failing until #230 |
-| D-09, D-04 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.107 D-04 a removed place from the file over a synced place keeps rev 7 | failing until #230 |
+| D-09, D-04 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.107 D-04 a deletion from the file over a synced entry: deleted, rev 7 kept, the file's rev 99 not taken | passing |
+| D-09, D-04 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.107 D-04 a removed place from the file over a synced place keeps rev 7 | passing |
 | D-09 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.108 a phone row with no rev stays null, whatever the file says | passing (pins existing behaviour) |
 | D-09 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.109 content rules are unchanged for synced rows: an unchanged and a differing copy leave the row byte for byte | passing (pins existing behaviour) |
 | D-09 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.110 %s: repaired from the file with rev null | passing (pins existing behaviour) |
 | D-09 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.111 new entries, places and settings from a file with rev 7 are stored with rev null | passing (pins existing behaviour) |
-| F-07, F-08 | 2 | `tests/integration/sync-clocks.spec.ts` | F-07.68 F-08 the edit form of a %s that lies 40 min ahead saves a comment and keeps its times | failing until #230 |
-| F-06 | 2 | `tests/integration/sync-clocks.spec.ts` | F-06.43 on an entry that lies ahead, a parent cannot type another future time; a past time is saved | failing until #230 |
-| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.65 the running screen stops a %s that started 40 min ahead: end = start | failing until #230 |
-| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.66 the Home card stops a %s that started 40 min ahead: end = start | failing until #230 |
-| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.67 Switch on the %s of a feed that started ahead starts the right side at the left's start | failing until #230 |
-| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.68 the comment on the running screen of a sleep that started ahead is saved | failing until #230 |
-| F-07, D-05 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.69 D-05 %s form, the entry %s behind it: Save says so, writes nothing and keeps what the parent chose | failing until #230 |
-| F-07, D-05 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.70 D-05 %s form, the entry changed behind it: Delete deletes nothing and says so | failing until #230 |
+| F-07, F-08 | 2 | `tests/integration/sync-clocks.spec.ts` | F-07.68 F-08 the edit form of a %s that lies 40 min ahead saves a comment and keeps its times | passing |
+| F-06 | 2 | `tests/integration/sync-clocks.spec.ts` | F-06.43 on an entry that lies ahead, a parent cannot type another future time; a past time is saved | passing |
+| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.65 the running screen stops a %s that started 40 min ahead: end = start | passing |
+| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.66 the Home card stops a %s that started 40 min ahead: end = start | passing |
+| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.67 Switch on the %s of a feed that started ahead starts the right side at the left's start | passing |
+| F-04 | 2 | `tests/integration/sync-clocks.spec.ts` | F-04.68 the comment on the running screen of a sleep that started ahead is saved | passing |
+| F-07, D-05 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.69 D-05 %s form, the entry %s behind it: Save says so, writes nothing and keeps what the parent chose | passing |
+| F-07, D-05 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.70 D-05 %s form, the entry changed behind it: Delete deletes nothing and says so | passing |
 | F-07 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.71 %s form, nothing changed behind it: Save stores the change and Delete still works | passing (pins existing behaviour) |
-| F-07, D-07 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.72 D-07 %s form with a stored localSeq that is text still opens and saves, and it restarts at 1 | failing until #230 |
-| F-07, F-15 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.73 F-15 sleep form, %s edited while the entry changed behind it: neither of its two writes is made | failing until #230 |
+| F-07, D-07 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.72 D-07 %s form with a stored localSeq that is text still opens and saves, and it restarts at 1 | passing |
+| F-07, F-15 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.73 F-15 sleep form, %s edited while the entry changed behind it: neither of its two writes is made | passing |
 | F-07, N-09 | 2 | `tests/integration/sync-edit-guard.spec.ts` | F-07.74 N-09 sleep form: rating and comment saved together with no conflict, and one Undo puts both back | passing (pins existing behaviour) |
-| F-08, D-04 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.10 D-04 the running %s shows a comment added elsewhere | failing until #230 |
-| F-16, D-04 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-16.75 D-04 the running %s shows a place changed elsewhere, and the old place can be tapped back | failing until #230 |
-| F-08 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.11 a comment cleared elsewhere is cleared on the running screen | failing until #230 |
-| F-08 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.12 after the screen shows the new comment, typing the old one again saves it | failing until #230 |
+| F-08, D-04 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.10 D-04 the running %s shows a comment added elsewhere | passing |
+| F-16, D-04 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-16.75 D-04 the running %s shows a place changed elsewhere, and the old place can be tapped back | passing |
+| F-08 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.11 a comment cleared elsewhere is cleared on the running screen | passing |
+| F-08 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.12 after the screen shows the new comment, typing the old one again saves it | passing |
 | F-08, D-07 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.13 D-07 leaving or stopping after a change elsewhere never writes the old values back | passing (pins existing behaviour) |
 | F-08, D-07 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.14 D-07 a comment being typed is not replaced, and it is saved on leaving the box | passing (pins existing behaviour) |
 | F-08, D-07 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.15 D-07 a typed comment that failed to save is still waiting: a change elsewhere does not replace it | passing (pins existing behaviour) |
