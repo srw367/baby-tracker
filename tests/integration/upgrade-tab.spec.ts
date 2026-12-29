@@ -3,7 +3,7 @@
 // here. The "other tab" is a blank page of the same origin that asks for the next schema version. Synthetic data only.
 // The V rows are in tests/unit. N-07.73 is manual.
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
-import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { devices, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { fGrowth } from '../fixtures/growth-outing';
 import { eid, stored } from '../fixtures/export-builders';
 import { medicine, product, PRODUCT_LABEL, temperature } from '../fixtures/phase-1b';
@@ -1682,36 +1682,59 @@ async function startShare(page: Page) {
   await page.waitForFunction(() => !!(window as unknown as { __endShare?: unknown }).__endShare);
 }
 
-test('N-07.84 D-09 (a) another tab upgrades while a share is open: no reload, and the panel stays also after the share ends', async ({ page, holder, context, baseURL }) => {
-  await stubOpenShare(page);
-  await setup(page, context, baseURL, '#/settings');
-  await startShare(page);
+// Only Apple devices open a share sheet (ADR 0063), so both projects run these with an iPhone user agent.
+test.describe(() => {
+  test.use({ userAgent: devices['iPhone 13'].userAgent });
 
-  await upgrade(context, baseURL, holder);
-  await expectKept(page);
-  await expect(btn(page, 'Save file')).toBeVisible();
-  const file = main(page).locator('.export-panel .file-name');
-  await expect(file).toBeVisible();
+  test('N-07.84 D-09 (a) another tab upgrades while a share is open: no reload, and the panel stays also after the share ends', async ({ page, holder, context, baseURL }) => {
+    await stubOpenShare(page);
+    await setup(page, context, baseURL, '#/settings');
+    await startShare(page);
 
-  await page.evaluate(() => (window as unknown as { __endShare: () => void }).__endShare());
-  await expectKept(page);
-  await expect(main(page).locator('.export-panel')).not.toBeEmpty();
+    await upgrade(context, baseURL, holder);
+    await expectKept(page);
+    await expect(btn(page, 'Save file')).toBeVisible();
+    const file = main(page).locator('.export-panel .file-name');
+    await expect(file).toBeVisible();
+
+    await page.evaluate(() => (window as unknown as { __endShare: () => void }).__endShare());
+    await expectKept(page);
+    await expect(main(page).locator('.export-panel')).not.toBeEmpty();
+  });
+
+  test("N-07.84 D-07 control: (b) with the database open and a share open, the update banner's Reload applies the update: one reload", async ({ page, baseURL }) => {
+    await stubOpenShare(page);
+    await withUpdate(page, baseURL);
+    await goToReady(page, '#/settings');
+    await startShare(page);
+    await expect(banner(page)).toBeVisible();
+    const loadsNow = await loads(page);
+
+    await bannerReload(page).click();
+
+    await expectLoads(page, loadsNow + 1);
+    await expect(ready(page)).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect(await loads(page), 'exactly one reload').toBe(loadsNow + 1);
+  });
 });
 
-test("N-07.84 D-07 control: (b) with the database open and a share open, the update banner's Reload applies the update: one reload", async ({ page, baseURL }) => {
-  await stubOpenShare(page);
-  await withUpdate(page, baseURL);
-  await goToReady(page, '#/settings');
-  await startShare(page);
-  await expect(banner(page)).toBeVisible();
-  const loadsNow = await loads(page);
+// The other route (ADR 0063): off Apple devices the file is downloaded, and there is no share to wait for.
+test.describe(() => {
+  test.use({ userAgent: devices['Pixel 7'].userAgent });
 
-  await bannerReload(page).click();
+  test('N-07.84 D-09 (c) another tab upgrades after a download: nothing holds the panel, one reload, and the file is whole', async ({ page, holder, context, baseURL }) => {
+    await setup(page, context, baseURL, '#/settings');
+    await btn(page, 'Export backup (JSON)').click();
+    const started = page.waitForEvent('download');
+    await btn(page, 'Save file').click();
+    const download = await started;
+    await expect(main(page).locator('.export-panel')).toContainText('Look in the Download folder');
 
-  await expectLoads(page, loadsNow + 1);
-  await expect(ready(page)).toBeVisible();
-  await page.waitForTimeout(1_000);
-  expect(await loads(page), 'exactly one reload').toBe(loadsNow + 1);
+    await upgrade(context, baseURL, holder);
+    await expectOneReload(page);
+    expect(await download.failure()).toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------- N-07.44: the notice on a long kept page

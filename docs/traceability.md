@@ -3464,6 +3464,7 @@ unchanged names.
 | N-07, F-04, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.85 F-04 D-07 running feed, Stop's write fails, then another tab upgrades. (b) a comment typed afterwards: Reload asks | passing |
 | N-07, D-09 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.84 D-09 (a) another tab upgrades while a share is open: no reload, and the panel stays also after the share ends | passing |
 | N-07, D-07 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.84 D-07 control: (b) with the database open and a share open, the update banner's Reload applies the update: one reload | passing before the change (guard) |
+| N-07, D-09 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.84 D-09 (c) another tab upgrades after a download: nothing holds the panel, one reload, and the file is whole | passing (#222; Android user agent; (a) and (b) use an iPhone one) |
 | N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a place typed without Use: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
 | N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a time to put down still waiting to be saved: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
 | N-07, F-04 | 1 | `tests/integration/upgrade-tab.spec.ts` | N-07.67 F-04 running sleep with a time to put down whose write failed: notice and no reload; Reload and Back ask "Discard what you typed?" | passing |
