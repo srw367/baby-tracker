@@ -5,11 +5,12 @@
 export const IMPORT_MAX_BYTES = 25 * 1024 * 1024; // 25 MiB
 export const IMPORT_MAX_ENTRIES = 60_000; // in the file; 4 x the 2-year estimate (S-08)
 export const IMPORT_MAX_PLACES = 1_000;
-export const IMPORT_MAX_SETTINGS = 1_000; // homeZone, tempLocation, parentName:* only
+export const IMPORT_MAX_SETTINGS = 6_000; // all settings in a file: TOTAL_SETTINGS_MAX + PAIR_SETTINGS_MAX
 export const IMPORT_MAX_UNREADABLE = 10_000;
 export const TOTAL_ENTRIES_MAX = 60_000; // on the phone after the merge
 export const TOTAL_PLACES_MAX = 1_000;
-export const TOTAL_SETTINGS_MAX = 1_000;
+export const TOTAL_SETTINGS_MAX = 1_000; // all settings except `pair:` records
+export const PAIR_SETTINGS_MAX = 5_000; // `pair:` records on the phone, null ones included (same-event.md 6.2)
 export const STORAGE_BUDGET_BYTES = 100 * 1000 * 1000; // N-10
 export const IMPORT_FUTURE_MAX_MS = 24 * 3_600_000; // plan-time "not after now + 1 day" (design 5.6)
 export const PROBLEMS_SHOWN_MAX = 50;
@@ -27,6 +28,7 @@ export interface ImportLimits {
   TOTAL_ENTRIES_MAX: number;
   TOTAL_PLACES_MAX: number;
   TOTAL_SETTINGS_MAX: number;
+  PAIR_SETTINGS_MAX: number;
   STORAGE_BUDGET_BYTES: number;
   IMPORT_FUTURE_MAX_MS: number;
   PROBLEMS_SHOWN_MAX: number;
@@ -41,6 +43,7 @@ export const DEFAULT_LIMITS: ImportLimits = {
   TOTAL_ENTRIES_MAX,
   TOTAL_PLACES_MAX,
   TOTAL_SETTINGS_MAX,
+  PAIR_SETTINGS_MAX,
   STORAGE_BUDGET_BYTES,
   IMPORT_FUTURE_MAX_MS,
   PROBLEMS_SHOWN_MAX,

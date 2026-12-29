@@ -1,4 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { FORM_CONTROLS, expectNewToast, measureControls, open, setTime } from './support';
 
 // #6 diaper and the shared entry form (F-03, F-06, F-08, F-16, F-19, N-01, N-03) plus the #24 follow-ups.
@@ -88,6 +89,7 @@ const type = (page: Page, t: 'Wet' | 'Dirty' | 'Both') => page.locator('main').g
 const toast = (page: Page) => page.getByRole('status');
 
 test('F-03.4 / N-03 Home > Diaper > Wet / Dirty / Both: two taps each; type, Home, empty comment, start within 1 s', async ({ page, baseURL }) => {
+  await page.clock.install(); // time runs as usual; the clock can also be moved on
   await open(page, baseURL);
   const taps: string[] = [];
   for (const t of ['Wet', 'Dirty', 'Both'] as const) {
@@ -95,6 +97,10 @@ test('F-03.4 / N-03 Home > Diaper > Wet / Dirty / Both: two taps each; type, Hom
     await expect(page.getByRole('button', { name: 'Diaper' })).toBeVisible();
     const before = await page.evaluate(() => Date.now());
     await page.getByRole('button', { name: 'Diaper' }).click(); // tap 1
+    // A choice can come up where Diaper was, and tapped at once there it is a double tap, ignored (ADR 0050, #190). The
+    // page's clock is moved past the burst; no time is waited.
+    await expect(type(page, t)).toBeVisible();
+    await page.clock.runFor(BURST_WAIT_MS);
     await expectNewToast(page, () => type(page, t).click(), /logged/); // tap 2
     taps.push(t);
     const after = await page.evaluate(() => Date.now());
@@ -262,6 +268,7 @@ test('F-19.10 (#24 item 3) after the banner Clear, a new diaper gets Home, not t
   await page.locator('#app > *:not(main)').getByRole('button', { name: 'Clear' }).click();
   await expect(page.locator('#app > *:not(main)').getByText(STATUS)).toHaveCount(0);
   await page.getByRole('button', { name: 'Diaper' }).click();
+  await page.waitForTimeout(450); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
   await expect(chip(page, 'Home')).toHaveAttribute('aria-pressed', 'true');
   await type(page, 'Wet').click();
   await expect(toast(page)).toContainText(/logged/);

@@ -97,11 +97,14 @@ export const home: Screen = (root, ctx) => {
   const wetPill = h('span', { class: 'pill pill-wet' });
   const dirtyPill = h('span', { class: 'pill pill-dirty' });
   const diapersCard = h('section', { class: 'stats-card', 'aria-label': 'Diapers' }, diapersTitle, h('div', { class: 'pills' }, wetPill, dirtyPill));
+  // The last card, below the buttons, so that it moves none of them (N-01); the value is blank until the day is read.
+  const outside = h('span', { class: 'card-title' });
+  const outsideCard = h('section', { class: 'stats-card outside-card', 'aria-label': 'Outside today' }, h('h2', { class: 'card-title' }, 'Outside today'), outside);
   // Direct Catch up button (F-22, #87, #104).
   const catchUpBtn = h('button', { type: 'button', class: 'btn btn-catch-up', 'data-nav': '' }, 'Catch up');
   catchUpBtn.addEventListener('click', () => ctx.nav.go({ name: 'catch-up' }));
   const more = h('section', { class: 'more', 'aria-label': 'Catch up' }, catchUpBtn);
-  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, more, timers);
+  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, more, outsideCard, timers);
 
   // #189: the first read brings the timer cards and care tiles, which push the buttons down. Until it has, has failed or
   // SHOW_LIMIT_MS has passed, the buttons keep their room but are not there. After that Home is in use (ADR 0050).
@@ -122,7 +125,7 @@ export const home: Screen = (root, ctx) => {
   }, SHOW_LIMIT_MS);
 
   const vm0 = buildHomeVm({ now: ctx.now(), homeZone: ctx.zone(), running: [] });
-  for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const]) {
+  for (const q of [...vm0.quick, { kind: 'medicine', label: 'Meds' } as const, { kind: 'temperature', label: 'Temp' } as const, { kind: 'outing', label: 'Outing' } as const, { kind: 'growth', label: 'Growth' } as const]) {
     const b = h('button', { type: 'button', class: 'btn btn-quick', 'data-log-kind': q.kind, 'data-nav': '' }, q.label);
     b.addEventListener('click', () => ctx.nav.go({ name: 'log', kind: q.kind }));
     quick.append(b);
@@ -201,6 +204,7 @@ export const home: Screen = (root, ctx) => {
     setText(diapersTitle, `Diapers · ${t.diapers.total}`);
     setText(wetPill, `Wet ${t.diapers.wet}`);
     setText(dirtyPill, `Dirty ${t.diapers.dirty}`);
+    setText(outside, t.outsideMs > 0 ? sleepText(t.outsideMs) : 'None yet');
     keepingPlaces(() => paintCards(running, now)); // a card that another one's going or coming moves waits (#141)
   };
   const paintCards = (running: Entry[], now: number) => {

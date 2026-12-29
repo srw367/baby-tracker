@@ -9,7 +9,7 @@ import type { AppDb } from '../db/schema';
 import { MEDICINE_PRODUCT_PREFIX } from '../domain/medicine-label';
 import { rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebuild';
 import type { Entry, UtcMs } from '../domain/types';
-import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
+import { PAIR_PREFIX, validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import { refuse } from '../io/envelope';
 import type { CheckedFile, Refusal, Snapshot, Table } from '../io/envelope';
 import { isCheckedFile } from '../io/import-check';
@@ -38,7 +38,7 @@ export interface BackupHooks {
 export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks = {}) {
   /** Reads what planMerge needs. Call inside a transaction that covers the three tables. */
   async function readLocals(checked: CheckedFile): Promise<LocalSnapshot> {
-    const [entries, places, settings, running, nEntries, nPlaces, nSettings, medicineProducts] = await Promise.all([
+    const [entries, places, settings, running, nEntries, nPlaces, nSettings, nPairs, medicineProducts] = await Promise.all([
       db.entries.bulkGet(checked.entries.map((e) => e.id)),
       db.places.bulkGet(checked.places.map((p) => p.id)),
       db.sharedSettings.bulkGet([...checked.sharedSettings.map((s) => s.key), 'tempLocation']),
@@ -46,6 +46,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
       db.entries.count(),
       db.places.count(),
       db.sharedSettings.count(),
+      db.sharedSettings.where('key').startsWith(PAIR_PREFIX).count(),
       checked.sharedSettings.some((s) => s.key.startsWith(MEDICINE_PRODUCT_PREFIX))
         ? db.sharedSettings.where('key').startsWith(MEDICINE_PRODUCT_PREFIX).toArray() : [],
     ]);
@@ -62,7 +63,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
       sharedSettings: map([...checked.sharedSettings.map((s) => s.key), 'tempLocation'], settings),
       runningLocal: running,
       medicineProducts,
-      counts: { entries: nEntries, places: nPlaces, sharedSettings: nSettings },
+      counts: { entries: nEntries, places: nPlaces, sharedSettings: nSettings - nPairs, pairSettings: nPairs },
     };
   }
 

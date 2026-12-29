@@ -106,6 +106,7 @@ test('D-01 an entry logged offline is there after an offline reload, and still e
   await page.reload();
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
   await page.getByRole('button', { name: 'Diaper' }).click();
+  await page.waitForTimeout(450); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
   await page.locator('main').getByRole('button', { name: 'Wet', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Wet diaper logged');
   const logged = await allEntries(page);

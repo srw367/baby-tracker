@@ -1,13 +1,15 @@
-// Synthetic v3 wire records, deliberately independent of the current app schema.
+// Synthetic medicine and temperature records (Phase 1b, first stored at v3), stamped with the current version so that they
+// can be put into the current database as they are.
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { eid, fDiaper, fHome, fHomeZone, fSetting, makeFile, NOW, type Rec } from './export-builders';
 
 export const PRODUCT = eid(710);
 export const PRODUCT_LABEL = 'Sample infant 160 mg/5 mL';
 export const READING_ID = eid(712);
-export const stampV3 = (record: Rec): Rec => ({ ...record, schemaVersion: 3 });
+export const stampCurrent = (record: Rec): Rec => ({ ...record, schemaVersion: SCHEMA_VERSION });
 
 export function medicine(n = 711, details: Rec = {}, over: Rec = {}): Rec {
-  return stampV3(fDiaper(n, {
+  return stampCurrent(fDiaper(n, {
     kind: 'medicine',
     details: {
       medicineName: PRODUCT_LABEL,
@@ -21,7 +23,7 @@ export function medicine(n = 711, details: Rec = {}, over: Rec = {}): Rec {
 }
 
 export function temperature(n = 712, details: Rec = {}, over: Rec = {}): Rec {
-  return stampV3(fDiaper(n, {
+  return stampCurrent(fDiaper(n, {
     kind: 'temperature',
     details: { reading: { value: 37.0625, unit: 'c' }, method: 'ear', ...details },
     ...over,
@@ -29,12 +31,12 @@ export function temperature(n = 712, details: Rec = {}, over: Rec = {}): Rec {
 }
 
 export const product = (id = PRODUCT, label = PRODUCT_LABEL) =>
-  stampV3(fSetting(`medicineProduct:${id}`, label));
+  stampCurrent(fSetting(`medicineProduct:${id}`, label));
 
 export const phase1bFile = (over: Rec = {}) => makeFile({
-  schemaVersion: 3,
-  places: [stampV3(fHome())],
-  sharedSettings: [stampV3(fHomeZone()), product()],
+  schemaVersion: SCHEMA_VERSION,
+  places: [stampCurrent(fHome())],
+  sharedSettings: [stampCurrent(fHomeZone()), product()],
   ...over,
 });
 

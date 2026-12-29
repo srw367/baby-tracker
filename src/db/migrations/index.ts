@@ -4,6 +4,7 @@
 import { SCHEMA_VERSION } from '../../domain/schema-version';
 import { migrateV2 } from './v002';
 import { migrateV3 } from './v003';
+import { migrateV4 } from './v004';
 
 export type MigrationTable = 'entries' | 'places' | 'sharedSettings';
 
@@ -14,7 +15,7 @@ export type MigrationStep = (record: Record<string, unknown>, table: MigrationTa
  * Steps keyed by the version they produce: steps[2] migrates v1 to v2 (solids, #33).
  * A new version adds its vNNN.ts import and its entry here.
  */
-const steps: Record<number, MigrationStep> = { 2: migrateV2, 3: migrateV3 };
+const steps: Record<number, MigrationStep> = { 2: migrateV2, 3: migrateV3, 4: migrateV4 };
 
 /**
  * Imports run to SCHEMA_VERSION. Dexie upgrades target their declared version

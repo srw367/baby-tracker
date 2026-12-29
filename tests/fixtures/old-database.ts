@@ -6,12 +6,13 @@ import { vi } from 'vitest';
 import { freshName, type Snapshot } from './newer-database';
 import { V1_STORES, createV1Database } from './schema/v1';
 import { V2_STORES, createV2Database } from './schema/v2';
+import { V3_STORES, createV3Database } from './schema/v3';
 
 export const VERSIONED = ['entries', 'places', 'sharedSettings'] as const;
 export type Extra = Partial<Record<(typeof VERSIONED)[number], Record<string, unknown>[]>>;
 
 /** `n` synthetic diapers as `version` of the app stored them. */
-export const diapers = (n: number, version: 1 | 2) =>
+export const diapers = (n: number, version: 1 | 2 | 3) =>
   Array.from({ length: n }, (_, i) => ({
     id: `9${String(i).padStart(7, '0')}-0000-4000-8000-${String(i).padStart(12, '0')}`,
     kind: 'diaper',
@@ -32,12 +33,12 @@ export const diapers = (n: number, version: 1 | 2) =>
   }));
 
 /** The frozen database of `version` (sample records, with a tombstone and a running timer) plus `extra`. */
-export async function oldDatabase(version: 1 | 2, extra: Extra = {}): Promise<{ factory: IDBFactory; name: string }> {
+export async function oldDatabase(version: 1 | 2 | 3, extra: Extra = {}): Promise<{ factory: IDBFactory; name: string }> {
   const factory = new IDBFactory();
   const name = freshName();
-  await (version === 1 ? createV1Database : createV2Database)(factory, name);
+  await (version === 1 ? createV1Database : version === 2 ? createV2Database : createV3Database)(factory, name);
   const db = new Dexie(name, { indexedDB: factory as unknown as globalThis.IDBFactory, IDBKeyRange });
-  db.version(version).stores(version === 1 ? V1_STORES : V2_STORES);
+  db.version(version).stores(version === 1 ? V1_STORES : version === 2 ? V2_STORES : V3_STORES);
   for (const [store, rows] of Object.entries(extra)) await db.table(store).bulkPut(rows);
   db.close();
   return { factory, name };

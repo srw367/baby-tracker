@@ -167,5 +167,15 @@ export class AppDb extends Dexie {
         deviceMeta: 'key',
       })
       .upgrade(upgradeTo(3));
+
+    // Version 4 (#156b): growth and outing entry kinds and the 'baby' setting; tables and indexes are unchanged.
+    this.version(4)
+      .stores({
+        entries: 'id, start, [kind+start], running, dirty',
+        places: 'id, dirty',
+        sharedSettings: 'key, dirty',
+        deviceMeta: 'key',
+      })
+      .upgrade(upgradeTo(4));
   }
 }

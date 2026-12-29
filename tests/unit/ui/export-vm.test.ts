@@ -12,6 +12,7 @@ import {
   fSolids, stored, tomb, PLACE_ID, type Rec,
 } from '../../fixtures/export-builders';
 import { medicine, temperature } from '../../fixtures/phase-1b';
+import { fGrowth, fOuting } from '../../fixtures/growth-outing';
 
 const env = { now: EXPORTED_AT, deviceId: DEVICE_ID, homeZone: NY, appVersion: '0.4.0', platform: 'apple' as const };
 /** A v1 record as an old phone held it, then run through the v1 -> v2 upgrade (what Dexie's upgrade does). */
@@ -181,6 +182,8 @@ const SAMPLE: Record<EntryKind, (n: number) => Rec> = {
   solids: fSolids,
   medicine: (n) => medicine(n),
   temperature: (n) => temperature(n),
+  growth: (n) => fGrowth(n),
+  outing: (n) => fOuting(n),
 };
 const oneOf = (kinds: readonly EntryKind[]) => ({
   entries: kinds.map((k, i) => stored(SAMPLE[k](i + 1))),

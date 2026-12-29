@@ -1,6 +1,7 @@
 # Design: the same event logged on both phones (D-12, #184)
 
-Status: accepted, 2026-12-28, third version after two security reviews. §6.5 is live (#202); the rest is not built.
+Status: accepted, 2026-12-28, third version after two security reviews. §6.5 is live (#202). §6.1 to §6.4 are built on the
+version 4 branch (#184); the rest is not built.
 D-12 belongs to Phase 2. One small part must be in the **first version 4 build that goes on any
 phone, the parents' trial included**. §6 describes it completely.
 
@@ -388,6 +389,10 @@ In `validateSharedSetting`: a key that starts with `pair:` and isn't one of thes
 `{ field: 'value', code: 'bad-value' }`. The ids don't have to belong to entries on the phone or
 in the file.
 
+A version 3 file with `pair:` records is accepted, as a version 3 file with `growth` or `outing` entries or the `baby`
+setting is: each record is migrated from its own version and then checked against this version's rules. No version 3 app
+writes any of them.
+
 ### 6.2 Limits
 
 | Constant (`io/limits.ts`, also in `ImportLimits` and `DEFAULT_LIMITS`) | Now | New |
@@ -430,6 +435,10 @@ as plain text, and is left out at 0.
 - 1: `1 answer about an event logged twice is added`
 - 12: `12 answers about events logged twice are added`
 
+Pair records are settings everywhere else too: in the preview's `Settings` row (one skipped as `pair-limit` shows under
+"Kept"), in `Import N new` and in the export's `N settings`. The numbers have to match what is in the file. The line above
+is the only text about these records.
+
 **Not needed:** no migration step, no index, no new field on entries, no change to `rebuild.ts`,
 the export or the CSV, no screen.
 
@@ -471,8 +480,8 @@ upwards are free there.
 | --- | --- | --- |
 | N-07.120 | V | Each key of §6.1 with `true` and `null` is valid; `one` and `back` in both orders |
 | N-07.121 | V | `unknown-key`: `two` with the ids equal or in the wrong order, `one` and `back` with equal ids, a missing, third or bad id, upper case, `gone` with two ids, `pair:`, `pair:other:U`. `bad-value`: `false`, `1`, `"true"`, an object, no value |
-| N-07.122 | V | JSON export and import on an empty phone keeps all four, `null` too. The CSV has no trace of them |
-| N-10.10 | V | 5,000 pair records and 949 others: a medicine can be added. With 950 others: `storage-limit`. With 949 others, one medicine, then a parent name and units: the own backup still imports |
+| N-07.122 | V | JSON export and import on an empty phone keeps all four, `null` too. The CSV has no trace of them. A version 3 file with `pair:` records is accepted and migrated, as one with `growth`, `outing` or `baby` records is |
+| N-10.10 | V | 5,000 pair records and 949 others: a medicine can be added. With 950 others: `storage-limit`. With 949 others, one medicine, then a parent name: the own backup still imports (units stay on the phone and aren't a shared setting) |
 | N-10.11 | V | A phone with 5,000 pair records and 1,000 others: its own backup imports on an empty phone, and on itself with everything `unchanged` |
 | N-10.12 | V | 4,999 on the phone, 3 new in the file with an entry: 1 `new`, 2 `pair-limit`, the entry is stored, `keptLocal` 0. The preview still matches when it is applied |
 | N-10.13 | V | 1,001 other settings in a file: `storage-limit`, nothing written. 6,001 settings: `too-many-records` |
@@ -550,7 +559,7 @@ entries on a phone, to be measured.
 
 **Size:** about 3.8 kB gzip: rule 1.0, repository 0.8, screen and texts 1.4, entry points 0.6.
 It was 3.5; the new cases add 0.3. This is an estimate, not a measurement. The version 4 branch
-has under 1 kB left of 125 kB: §6 fits, the feature doesn't.
+measures 125.4 kB of the 130 kB limit (decision 370): about 4.6 kB is left.
 
 **Privacy** [P-01, P-09]. No network, no new dependency. A `pair:` record holds random ids only.
 Names, foods, places and comments are text nodes in `<bdi>`.
@@ -594,7 +603,7 @@ test-engineer may renumber cases that collide with another branch.
 | D-12.30 | V | Undo and log again on one phone, then its twin is removed: no "Deleted" question |
 | D-12.31 | V | "Changed since": the removed one was moved, and the kept one was moved. Not asked when only the dose or the comment changed |
 | D-12.32 | V | `olderToCheck`: set by a full search, on Home at once, 0 after the answers; too high, then corrected by opening the screen |
-| F-21.60 | V | A link to a removed reading shows its look-alike or copy; the medicine entry is byte-equal |
+| F-21.65 | V | A link to a removed reading shows its look-alike or copy; the medicine entry is byte-equal |
 
 ### 9.3 Screens
 
@@ -636,7 +645,7 @@ test-engineer may renumber cases that collide with another branch.
 | D-10, D-11 | §2.1, §4; D-12.6 |
 | F-07, N-09 | §4, §5.1; D-12.21, .22 |
 | F-09 | §5.2: every entry and copy keeps its author; D-12.26 |
-| F-21 | §4.1, §5.4, §5.6; D-12.10, .11, .44, .63, F-21.60, D-09.95 |
+| F-21 | §4.1, §5.4, §5.6; D-12.10, .11, .44, .63, F-21.65, D-09.95 |
 | F-22 | §2.1; F-22.70 |
 | S-13 | §3 |
 | N-01, N-04, N-10 | §4, §6.2, §8; D-12.9, .48, .M2, N-10.10 to .13 |
@@ -672,6 +681,6 @@ Answered on 2026-12-28: **yes to all four** (decisions 368 to 371).
 2. **Now and then the app asks about something you deleted on purpose** (list in §5.5).
    Recommended: accept it. It is one tap, and the price for never losing a dose unseen.
 3. **App size limit from 125 to 130 kB** when this is built? Recommended: yes, if the app still
-   opens within 2 seconds.
+   opens within 2 seconds. Raised on the version 4 branch (decision 370).
 4. **The same medicine on both phones within an hour is asked about.** Recommended: yes, and
    look at it again after two weeks of use.

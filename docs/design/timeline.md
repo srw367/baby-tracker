@@ -231,6 +231,9 @@ changes in one visit, not in the URL. Damaged rows show under every filter.
 Empty result: "Nothing logged on this day." / with a filter: "No feeds on this
 day." (aria-live polite).
 
+Chips Meds, Temp, Outings and Growth (in this order, after Diapers) show only on a day
+that has the kind, or while chosen (outings-and-growth.md §7.1).
+
 ### 5.3 Rows (newest first; damaged group first)
 
 **#68 amendment.** Rows are sorted by start, createdAt, id **descending** (newest
@@ -252,6 +255,9 @@ line.
 | Sleep | "Nap · 1h 35m" / "Night sleep · 9h 10m" | "Rated 4/5", "Settled in 10 min", location, parent, local time |
 | Sleep running | "Night sleep · running" | "1h 12m so far", rating, … |
 | Solids | solids.md §7.2 (`solidsSummary`) | §7.2 parts, then location, parent, local time |
+| Growth | "Growth · 12 lb 8 oz · 23.5 in", only what was measured, in the Settings unit | location, parent, local time |
+| Outing | "Walk · 45m" / "Outing · 1h 5m" | location, parent, local time |
+| Outing running | "Walk · running" | "45m so far", then as above |
 | Damaged | "Can't be read" | known kind word ("Sleep") if `kind` is a known kind; nothing else from the record except §5.5 |
 
 - Location is shown when `placeId !== 'home'` (Home is the default and would be

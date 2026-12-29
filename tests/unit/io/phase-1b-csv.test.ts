@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { buildCsv } from '../../../src/io/export-csv';
 import { checkImportText } from '../../../src/io/import-check';
-import { csvRecords, LEGACY_CSV_COLUMNS, PHASE_1B_CSV_COLUMNS } from '../../fixtures/csv-parse';
+import { csvRecords, CSV_COLUMNS } from '../../fixtures/csv-parse';
 import { eid, NOW, NY, tomb } from '../../fixtures/export-builders';
 import { medicine, product, READING_ID, temperature } from '../../fixtures/phase-1b';
 
@@ -20,7 +20,7 @@ test('D-09 P-09 F-13 CSV appends the v3 columns and preserves signed numbers and
   expect(text.startsWith('\uFEFF')).toBe(true);
   expect(text.split('\r\n')).toHaveLength(5);
   const { header, rows } = csvRecords(text);
-  expect(header).toEqual([...LEGACY_CSV_COLUMNS, ...PHASE_1B_CSV_COLUMNS]);
+  expect(header).toEqual(CSV_COLUMNS);
   expect(rows).toHaveLength(3);
   expect(rows.find((row) => row.id === eid(711))).toMatchObject({
     medicine_name: "'=1+1", comment: "'-2+3", dose_value: '1.375', dose_unit: 'mL',

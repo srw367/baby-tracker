@@ -7,7 +7,6 @@
 // sleep details are patched one field at a time (updateSleepDetails merges inside the repository transaction); the screen
 // repaints from the stored entry; Stop is queued last and only stops when its own flush succeeded.
 import type { Entry, SleepEntry } from '../../domain/types';
-import type { WriteResult } from '../../repo/entries';
 import { createFormFrame } from '../components/form-frame';
 import { createRatingField } from '../components/rating';
 import { createRunningFields } from '../components/running-fields';
@@ -17,51 +16,24 @@ import { createRunningDelete } from '../components/running-delete';
 import type { Settled, WriteOutcome } from '../components/running-writes';
 import { createStepper } from '../components/stepper';
 import { createStartedChange } from '../components/started-change';
+import { createRunningStop } from '../components/running-stop';
+import { createRunningType } from '../components/running-type';
 import { ValidationError } from '../../repo/errors';
-import { createTimeField } from '../components/time-field';
 import type { Screen } from '../context';
 import { formatElapsed, h } from '../dom';
-import { offerUndo } from '../undo';
 import { issueText } from '../view/issue-text';
-import { askRatingAtStop, checkSleepEnd, parseSettle, stepSettle, toRating } from '../view/sleep-vm';
+import { askRatingAtStop, parseSettle, stepSettle, toRating } from '../view/sleep-vm';
 import type { Rating, SleepType } from '../view/sleep-vm';
-import { resolveTime } from '../view/time-vm';
-import type { TimeChoice } from '../view/time-vm';
 import { buildTimerCard } from '../view/timer-vm';
 import { SAVE_FAILED } from './log-diaper';
-import { logEdit } from './log-edit';
 import { runningSleep, sleepTypeText } from './log-sleep';
+import { runningOrEdit, watchRunning } from './running-entry';
 
 export const SETTLE_SAVE_MS = 600;
 const runningTitle = (type: SleepType): string => `${type === 'night' ? 'Night sleep' : 'Nap'} · running`;
 
 /** Dispatcher for `#/log/sleep/<id>`: a running sleep gets the running screen, anything else the edit screen. */
-export const logSleepEntry: Screen = (root, ctx, route) => {
-  let disposed = false;
-  let inner: () => void = () => {};
-  const id = route.name === 'log' ? route.id : undefined;
-  const toEdit = () => {
-    if (disposed) return; // a late running-screen callback must not mount the edit form over another screen (#35)
-    inner();
-    root.replaceChildren();
-    inner = logEdit(root, ctx, route);
-  };
-  void (async () => {
-    let entry;
-    try {
-      entry = id ? await ctx.entries.get(id) : undefined;
-    } catch {
-      entry = undefined; // the edit screen reads it again and shows its own load-error message
-    }
-    if (disposed) return;
-    const running = entry ? runningSleep([entry]) : undefined;
-    inner = running ? runSleep(root, ctx, running, toEdit) : logEdit(root, ctx, route);
-  })();
-  return () => {
-    disposed = true;
-    inner();
-  };
-};
+export const logSleepEntry: Screen = runningOrEdit(runningSleep, runSleep);
 
 function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEntry, toEdit: () => void): () => void {
   let disposed = false;
@@ -87,9 +59,8 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     let rating: Rating | null = toRating(entry.details.rating);
     // Writes of a field queued and not yet settled. Counted down inside the queued closure (onSettled), so a failure sees
     // whether a later write of the same field is still waiting.
-    const inflight = { type: 0, rating: 0, settle: 0 };
+    const inflight = { rating: 0, settle: 0 };
     // What is stored, as far as this screen knows: the last live update, or its own last successful write.
-    let storedType: SleepType = entry.details.type;
     let storedRating: Rating | null = toRating(entry.details.rating);
 
     // What the screen holds and has not stored; set once its controls exist. This screen saves as you go, so Back asks only
@@ -258,12 +229,20 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     flushAll = (mode = 'leave') => [flushSettle(mode), running.flush(mode)].filter((p): p is Promise<WriteOutcome<unknown>> => p !== undefined);
 
     const elapsedEl = h('p', { class: 'timer-big' });
-    const overEl = h('p', { class: 'field-error', 'data-warning': '' }, 'Running over 24 h. Set the end time.');
-    overEl.hidden = true;
-    const stopBtn = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Stop and save');
 
-    // ---- type: Nap | Night. Every handler queues its write synchronously.
-    const typeButtons = (['nap', 'night'] as const).map((t) => ({ t, b: h('button', { type: 'button', class: 'chip', 'aria-pressed': String(t === type) }, sleepTypeText(t)) }));
+    // ---- type: Nap | Night
+    const typeChips = createRunningType<SleepType>({
+      label: 'Sleep type',
+      options: (['nap', 'night'] as const).map((t) => [t, sleepTypeText(t)] as const),
+      initial: type,
+      writes,
+      write: (t) => ctx.entries.updateSleepDetails(id, { type: t }),
+      onShow: (t) => {
+        type = t;
+        frame.setTitle(runningTitle(t));
+        ratingField.setType(t);
+      },
+    });
     const ratingField = createRatingField({
       type,
       rating,
@@ -293,48 +272,43 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         });
       },
     });
-    const showType = () => {
-      for (const x of typeButtons) x.b.setAttribute('aria-pressed', String(x.t === type));
-      frame.setTitle(runningTitle(type));
-      ratingField.setType(type);
-    };
-    for (const { t, b } of typeButtons) {
-      b.addEventListener('click', () => {
-        if (t === type) return;
-        type = t;
-        showType();
-        writes.clearFailure('type'); // the parent edited it; this tap is the newer value
-        inflight.type += 1;
-        void writes.run(() => ctx.entries.updateSleepDetails(id, { type: t }), {
-          input: true,
-          field: 'type',
-          onSettled: (res) => {
-            inflight.type -= 1;
-            if (res.ok) storedType = t;
-            else if (writes.mounted() && inflight.type === 0 && type !== storedType) {
-              type = storedType; // a failed write causes no live update: show what is stored (decision 141)
-              showType();
-            }
-          },
-        });
-      });
-    }
-
     // ---- started: read-only text; Change opens the time control (the zone is kept), Undo puts the start back
     const started = createStartedChange(ctx, { id, start: entry.start, zone: entry.startZone, homeZone, writes });
 
-    // ---- ended
-    let endChoice: TimeChoice = { mode: 'now' };
-    const ended = createTimeField(ctx, { label: 'Ended', zone: ctx.zone(), homeZone, initial: endChoice, onChange: (c) => (endChoice = c) });
+    // ---- ended and stop
+    const stop = createRunningStop(ctx, {
+      kind: 'sleep',
+      id,
+      start: () => entry.start,
+      homeZone,
+      frame,
+      writes,
+      started,
+      fields,
+      flush: () => flushAll('retry'),
+      fail: (e) => sink.fail(e),
+      /** True (reason under the box, box focused) while the time to put down is not a value that would be stored. */
+      blocked: () => {
+        const r = parseSettle(settleBox.value());
+        if (!('issue' in r)) return false;
+        settleBox.showError(issueText(r.issue));
+        settleBox.focus();
+        return true;
+      },
+      setLeaving: () => (leaving = true),
+      noun: (done) => (done.kind === 'sleep' && done.details.type === 'night' ? 'Night sleep' : 'Nap'),
+      // Decision 100: the stop is saved; a night with no rating is asked once more.
+      after: ({ entry: done, undo }) => {
+        if (done.kind === 'sleep' && askRatingAtStop({ type: done.details.type, rating: toRating(done.details.rating) })) ctx.askRating(id, undo);
+      },
+    });
 
     frame.body.append(
-      h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...typeButtons.map((x) => x.b))),
+      typeChips.el,
       elapsedEl,
       started.el,
       ratingField.el,
-      ended.el,
-      overEl,
-      stopBtn,
+      ...stop.els,
       createRunningDelete(ctx, { id, deleted: 'Sleep deleted', writes, flush: () => flushAll('retry'), frame, setLeaving: (v) => (leaving = v) }).el,
       fields.optionalEl, // Delete sits above the Optional group: Comment stays the last field on the screen (N-01.5)
     );
@@ -346,20 +320,16 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       const vm = buildTimerCard(entry, now);
       elapsedEl.textContent = formatElapsed(vm.elapsedMs);
       started.paint(entry.start, entry.startZone);
-      overEl.hidden = !vm.overLimit;
+      stop.paint(vm.overLimit);
     };
     paint(ctx.now());
-    if (buildTimerCard(entry, ctx.now()).overLimit) ended.el.querySelector('input')?.focus();
+    if (buildTimerCard(entry, ctx.now()).overLimit) stop.focusEnd();
 
     /** Repaints type, rating and settle from the stored entry (another tab, the edit form), except what this screen is writing. */
     const repaintDetails = () => {
-      storedType = entry.details.type;
       storedRating = toRating(entry.details.rating);
       if (settleHeld !== undefined && entry.details.settleMinutes === settleHeld) settleHeld = undefined;
-      if (inflight.type === 0 && entry.details.type !== type) {
-        type = entry.details.type;
-        showType();
-      }
+      typeChips.repaint(entry.details.type);
       if (inflight.rating === 0) {
         const stored = toRating(entry.details.rating);
         if (stored !== rating) {
@@ -375,8 +345,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
 
     unsaved = () =>
       running.unsaved() ||
-      endChoice.mode !== 'now' ||
-      ended.holdsText() ||
+      stop.unsaved() ||
       started.unsaved() ||
       // Time to put down: waiting, being written, failed or unreadable.
       settleNext !== undefined ||
@@ -385,111 +354,21 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       settleFinal ||
       'issue' in parseSettle(settleBox.value());
 
-    // ---- stop: queued last, and only when its own flush succeeded
-    /** True (reason under the box, box focused) while the time to put down is not a value that would be stored. */
-    const blockOnSettle = (): boolean => {
-      const r = parseSettle(settleBox.value());
-      if (!('issue' in r)) return false;
-      settleBox.showError(issueText(r.issue));
-      settleBox.focus();
-      return true;
-    };
-    let busy = false;
-    const REFUSED = Symbol('refused');
-    stopBtn.addEventListener('click', () => {
-      if (busy) return;
-      frame.showError('');
-      ended.showError('');
-      // Top to bottom. Nothing is stopped over a time or number the parent typed that would not be stored (#128).
-      if (started.blockStop() || ended.focusInvalid(true) || blockOnSettle()) {
-        frame.repeatFieldError();
-        return;
-      }
-      // A place typed without Use never blocks Stop and is never created: the stop's message says so (#129).
-      const unused = fields.pendingPlace() ? '. New place not added (Use was not tapped).' : '';
-      busy = true;
-      stopBtn.disabled = true;
-      // The end is the one on screen at this tap, and the box is locked until the stop is done or refused (#132).
-      const at = resolveTime(endChoice) ?? ctx.now();
-      ended.setDisabled(true);
-      const flushed = flushAll('retry'); // queued here, synchronously, before the stop
-      const outcome = writes.run(
-        async () => {
-          const results = await Promise.all(flushed);
-          // Never stop over lost input: this flush, and any input write since the last check (a blur's settle, a type tap).
-          // A refusal is shown again where it failed.
-          const lost = writes.takeInputFailure();
-          if (lost || results.some((r) => !r.ok)) return REFUSED;
-          if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
-          // Read again: a start changed just before this tap may not have reached the screen yet (#132).
-          const { start } = (await ctx.entries.get(id)) ?? entry;
-          const issues = checkSleepEnd(at, start, ctx.now());
-          if (issues.length > 0) {
-            ended.showError(issueText(issues[0]!));
-            return REFUSED;
-          }
-          return ctx.entries.stopTimer(id, at);
-        },
-        {
-          onValidation: (e) => {
-            const end = e.issues.find((i) => i.field === 'end');
-            if (end) ended.showError(issueText(end));
-            else sink.fail(e);
-          },
-        },
-      );
-      void outcome.then((o) => {
-        if (!o.ok || o.value === REFUSED) {
-          busy = false;
-          stopBtn.disabled = false;
-          ended.setDisabled(false);
-          frame.repeatFieldError();
-          return;
-        }
-        const stopped = o.value as WriteResult;
-        const done: Entry = stopped.entry;
-        leaving = true;
-        writes.queue.close(); // only after a successful stop
-        frame.release();
-        const length = (done.end ?? done.start) - done.start;
-        offerUndo(ctx, stopped, {
-          parts: [`${done.kind === 'sleep' && done.details.type === 'night' ? 'Night sleep' : 'Nap'} stopped · ${formatElapsed(length)}${unused}`],
-          action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'sleep', id }), opensScreen: true },
-        });
-        // Decision 100: the stop is saved; a night with no rating is asked once more.
-        if (done.kind === 'sleep' && askRatingAtStop({ type: done.details.type, rating: toRating(done.details.rating) })) ctx.askRating(id, stopped.undo);
-        ctx.nav.finish({ name: 'home' });
-      });
-    });
-
-    // ---- the app goes away (iOS can close it without a blur): save what is typed
-    const onPageHide = () => void flushAll();
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flushAll();
-    };
-    window.addEventListener('pagehide', onPageHide);
-    document.addEventListener('visibilitychange', onVisibility);
-
     stops.push(
-      ctx.live.watch(
-        () => ctx.entries.get(id, { includeDeleted: true }),
-        (e) => {
-          if (disposed || leaving) return;
-          const now = e ? runningSleep([e]) : undefined;
-          if (!now) {
-            switchToEdit();
-            return;
-          }
-          entry = now;
+      ...watchRunning(ctx, {
+        id,
+        pick: runningSleep,
+        ignore: () => disposed || leaving,
+        gone: switchToEdit,
+        changed: (next) => {
+          entry = next;
           paint(ctx.now());
           repaintDetails();
         },
-        () => {},
-      ),
-      ctx.ticker.onTick((n) => paint(n)),
-      () => window.removeEventListener('pagehide', onPageHide),
-      () => document.removeEventListener('visibilitychange', onVisibility),
-      () => ended.dispose(),
+        tick: paint,
+        flush: () => flushAll(),
+      }),
+      () => stop.dispose(),
       () => started.dispose(),
       () => fields.dispose(),
       () => frame.release(),

@@ -1,9 +1,10 @@
 import { test, expect, devices, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   ID_DIAPER, ID_FEED, ID_SLEEP, HOUR, MIN, T, addCommentBtn, addPlaces, btn, commentBox, entryOf, fixClock, goTo, group, main,
-  ofKind, open, patchRaw, putRaw, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, stopBtn, toast,
+  ofKind, open, patchRaw, putRaw, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, setTime, stopBtn, toast,
 } from './support';
 import { eid, stored } from '../fixtures/export-builders';
+import { fRunningOuting } from '../fixtures/growth-outing';
 import { medicine, product, temperature } from '../fixtures/phase-1b';
 
 // #189: content that loads a moment late must not move a control under a finger. F-16 location chips, F-18 recent foods,
@@ -486,5 +487,77 @@ for (const c of CARE) {
     await release(page);
     await placesLanded(page)();
     await expect(del).toBeVisible();
+  });
+}
+
+// ---------------------------------------------------------------- outings (#157): Location stands above Stop or Save (F-14)
+// Everything below the location field waits for the places, so Stop and Save must be back at the limit, or at once on a
+// failed read.
+const RUNNING_OUTING = {
+  what: 'running outing', ids: { moves: 'F-14.30 F-16.67', broken: 'F-14.31 F-16.68', late: 'F-14.32 F-16.69' },
+  button: (page: Page) => btn(page, 'Stop and save'),
+  hidden: (page: Page) => main(page).getByRole('button', { name: 'Stop and save', includeHidden: true }),
+  hash: `#/log/outing/${eid(1)}`,
+  seed: (page: Page) => putRaw(page, 'entries', stored(fRunningOuting(1, 'walk', { start: T - HOUR }))),
+  fill: async (_page: Page) => {},
+  done: async (page: Page) => {
+    await expect.poll(async () => (await entryOf(page, eid(1))).running).toBe(0);
+    expect((await entryOf(page, eid(1))).location).toEqual(HOME);
+  },
+};
+const PAST_OUTING = {
+  what: 'past outing form', ids: { moves: 'F-14.33 F-16.70', broken: 'F-14.34 F-16.71', late: 'F-14.35 F-16.72' },
+  button: saveBtn,
+  hidden: (page: Page) => main(page).getByRole('button', { name: 'Save', exact: true, includeHidden: true }),
+  hash: '#/log/outing/past',
+  seed: async (_page: Page) => {},
+  fill: async (page: Page) => {
+    await setTime(page, 'Start', '2027-01-15T20:00');
+    await group(page, 'Type').getByRole('button', { name: 'Walk / hike', exact: true }).click();
+  },
+  done: async (page: Page) => {
+    await expect(toast(page)).toContainText('logged');
+    expect((await ofKind(page, 'outing')).map((e) => e.location)).toEqual([HOME]);
+  },
+};
+
+for (const o of [RUNNING_OUTING, PAST_OUTING]) {
+  const openOuting = async (page: Page, context: BrowserContext, baseURL: string | undefined) => {
+    await places(page, context, baseURL);
+    await o.seed(page);
+  };
+
+  test(`${o.ids.moves} ${o.what}: the button under Location does not move when the places land, and works`, async ({ page, context, baseURL }) => {
+    await openOuting(page, context, baseURL);
+    await openWithHeld(page, 'places', o.hash, builtGroup(page, 'Location'));
+    await o.fill(page);
+    await tapAt(page, await aimThenLand(page, o.button(page), placesLanded(page)));
+    await o.done(page);
+  });
+
+  for (const [says, how] of BROKEN) {
+    const when = how === 'never' ? 'shown at the time limit' : 'shown at once';
+    test(`${o.ids.broken} ${o.what}: when the places read ${says}, the button under Location is ${when} and works`, async ({ page, context, baseURL }) => {
+      await openOuting(page, context, baseURL);
+      if (how === 'never') {
+        await openWithHeld(page, 'places', o.hash, builtGroup(page, 'Location'), 'never');
+        await passLimit(page, o.hidden(page));
+      } else await shownAtOnce(page, 'places', how, o.hash, o.button(page));
+      await page.clock.resume();
+      await o.fill(page);
+      await o.button(page).click();
+      await o.done(page);
+    });
+  }
+
+  test(`${o.ids.late} ${o.what}: places that arrive after the time limit move nothing`, async ({ page, context, baseURL }) => {
+    await openOuting(page, context, baseURL);
+    await openWithHeld(page, 'places', o.hash, builtGroup(page, 'Location'));
+    await passLimit(page, o.hidden(page));
+    await centred(o.button(page));
+    const before = await boxOf(o.button(page));
+    await landLate(page);
+    expect(await boxOf(o.button(page))).toEqual(before);
+    await expect(placeChip(page, PLACES.at(-1)!)).toHaveCount(0);
   });
 }

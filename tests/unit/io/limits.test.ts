@@ -11,17 +11,23 @@ describe('N-10.2 the default constants (design 5.3; data-model 4.4 for the sizes
     expect(L.IMPORT_MAX_BYTES).toBe(26_214_400);
   });
 
-  test('N-10.2 record caps in a file: 60,000 entries, 1,000 places, 1,000 settings, 10,000 unreadable', () => {
+  test('N-10.2 record caps in a file: 60,000 entries, 1,000 places, 6,000 settings, 10,000 unreadable', () => {
     expect(L.IMPORT_MAX_ENTRIES).toBe(60_000);
     expect(L.IMPORT_MAX_PLACES).toBe(1_000);
-    expect(L.IMPORT_MAX_SETTINGS).toBe(1_000);
+    expect(L.IMPORT_MAX_SETTINGS).toBe(6_000);
     expect(L.IMPORT_MAX_UNREADABLE).toBe(10_000);
   });
 
-  test('N-10.2 totals on the phone after the merge: 60,000 entries, 1,000 places, 1,000 settings', () => {
+  test('N-10.2 totals on the phone after the merge: 60,000 entries, 1,000 places, 1,000 settings other than pair records, 5,000 pair records', () => {
     expect(L.TOTAL_ENTRIES_MAX).toBe(60_000);
     expect(L.TOTAL_PLACES_MAX).toBe(1_000);
     expect(L.TOTAL_SETTINGS_MAX).toBe(1_000);
+    expect(L.PAIR_SETTINGS_MAX).toBe(5_000);
+    expect(L.DEFAULT_LIMITS.PAIR_SETTINGS_MAX).toBe(5_000);
+  });
+
+  test('N-10.2 a phone at both setting limits still fits the file cap: 1,000 + 5,000 = IMPORT_MAX_SETTINGS', () => {
+    expect(L.TOTAL_SETTINGS_MAX + L.PAIR_SETTINGS_MAX).toBe(L.IMPORT_MAX_SETTINGS);
   });
 
   test('N-10.2 the storage budget is N-10\'s 100 MB (decimal: 100 * 1000 * 1000)', () => {

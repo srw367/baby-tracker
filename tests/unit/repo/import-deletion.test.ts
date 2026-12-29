@@ -28,6 +28,8 @@ import {
 import { openBackupHarness, rawDump, rawGet, rawPut } from '../../fixtures/backup-harness';
 import type { BackupHarness } from '../../fixtures/backup-harness';
 import { PRODUCT, PRODUCT_LABEL, medicine, product, temperature } from '../../fixtures/phase-1b';
+import { fGrowth, fOuting, fRunningOuting } from '../../fixtures/growth-outing';
+import { deletionBreakdown, deletionWarning, doneText, importLabel } from '../../../src/ui/view/import-vm';
 
 function checkedOf(file: Rec) {
   const res = checkImportText(text(file), { limits: 'none' });
@@ -65,6 +67,8 @@ const CORRECTIONS: Array<[string, Rec, Rec]> = [
   ['solids', fSolids(5), fSolids(5, { details: { food: 'Pear', liking: 2, reaction: 's', amount: { value: 1, unit: 'scale' }, mixedWith: 'nothing' }, updatedAt: NOW })],
   ['medicine', medicine(711), medicine(711, { dose: { value: 3, unit: 'ml' }, temperatureEntryId: LINK }, { start: NOW - HOUR, comment: 'was 3', updatedAt: NOW })],
   ['temperature', temperature(712), temperature(712, { reading: { value: 38.5, unit: 'c' }, method: 'rectal' }, { updatedAt: NOW })],
+  ['weight and height', fGrowth(6), fGrowth(6, { weight: { value: 13, unit: 'lb' }, height: null }, { comment: 'weighed again', updatedAt: NOW })],
+  ['outing', fOuting(7), fOuting(7, 'outing', { start: NOW - 3 * HOUR, comment: 'was the shop', updatedAt: NOW })],
 ];
 
 describe('D-09.94 a deletion in the file keeps this phone\'s own values [D-05]', () => {
@@ -229,5 +233,52 @@ describe('D-09.94 a deletion in the file keeps this phone\'s own values [D-05]',
     expect((plan.summary.deletedMedicine as unknown as Rec[]).map((e) => (e.details as { dose: { value: number } }).dose.value)).toEqual([4.5, 3.5, 2.5, 1.5]);
     expect(plan.summary.willDelete).toMatchObject({ total: 5, entries: { medicine: 4, diaper: 1 } });
     expect(plan.summary.newDeleted).toBe(1);
+  });
+});
+
+describe('D-09.94 the rules of a deletion in the file hold for weight, height and outings [D-05]', () => {
+  test('D-09.94 D-09.95 they are counted and said by kind, and none is listed as medicine', async () => {
+    const h = await openBackupHarness({ now: NOW });
+    for (const e of [fGrowth(1), fOuting(2), fOuting(3, 'outing')]) await putEntry(h, stored(e));
+    const plan = await importOk(h, makeFile({ entries: [tomb(fGrowth(1)), tomb(fOuting(2)), tomb(fOuting(3, 'outing'))] }));
+    expect(plan.summary.willDelete).toMatchObject({ total: 3, entries: { growth: 1, outing: 2 } });
+    expect(deletionWarning(plan.summary)).toBe('3 entries on this phone will be deleted, as in the file:');
+    expect(deletionBreakdown(plan.summary)).toBe('Outings 2 \u00b7 Growth 1');
+    expect(importLabel(plan)).toBe('Import 0 new, delete 3');
+    expect(doneText(plan.summary, 0)).toBe('Imported: 0 new, 3 deleted.');
+    expect(plan.summary.deletedMedicine).toEqual([]);
+  });
+
+  test('D-09.94 F-04 a file that deletes a running outing is refused and nothing is written', async () => {
+    const h = await openBackupHarness({ now: NOW });
+    await putEntry(h, stored(fRunningOuting(1)));
+    await putEntry(h, stored(fGrowth(2)));
+    const before = await dump(h);
+    const { res } = await planOf(h, makeFile({ entries: [tomb(fGrowth(2)), tomb(fRunningOuting(1))] }));
+    expect(res).toMatchObject({ ok: false, refusal: { reason: 'running-conflict' } });
+    expect(await dump(h)).toEqual(before);
+  });
+
+  test('D-09.94 N-07 a version 3 backup, as a 0.2.0 phone wrote it: its deletions keep this phone\'s values, and the new kinds stay as they are', async () => {
+    const h = await openBackupHarness({ now: NOW });
+    const v3 = (r: Rec): Rec => ({ ...r, schemaVersion: 3 });
+    const corrected = fDiaper(1, { details: { type: 'both' }, updatedAt: NOW });
+    const unchanged = fSleep(2);
+    const growth = fGrowth(3);
+    const outing = fOuting(4);
+    for (const e of [corrected, unchanged, growth, outing]) await putEntry(h, stored(e, 2));
+    const file = makeFile({
+      schemaVersion: 3,
+      places: [v3(fHome())],
+      sharedSettings: [],
+      entries: [v3(tomb(fDiaper(1))), v3(unchanged)],
+    });
+    const plan = await importOk(h, file);
+    expect(plan.summary.willDelete).toMatchObject({ total: 1, entries: { diaper: 1 } });
+    expect(await getEntry(h, eid(1))).toEqual(deletedHere(corrected, 3));
+    expect(await getEntry(h, eid(2))).toEqual(stored(unchanged, 2));
+    expect(await getEntry(h, eid(3))).toEqual(stored(growth, 2));
+    expect(await getEntry(h, eid(4))).toEqual(stored(outing, 2));
+    expect((await importOk(h, file)).summary.nothingToDo).toBe(true);
   });
 });

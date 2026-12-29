@@ -1,7 +1,7 @@
 import { test, expect, devices } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { fHome, fHomeZone, fSetting, stored, tomb, type Rec } from '../fixtures/export-builders';
-import { medicine, product, stampV3 } from '../fixtures/phase-1b';
+import { medicine, product, stampCurrent } from '../fixtures/phase-1b';
 import {
   HOUR,
   IMG,
@@ -36,7 +36,7 @@ const DIAPER = '00000001-0000-4000-8000-000000000001';
 
 const confirmButton = (page: Page) => main(page).getByRole('button', { name: 'Delete and import' });
 const lines = (page: Page) => main(page).locator('.deleted-medicine li');
-const fileOf = (entries: Rec[]) => asFile(envelope({ entries, places: [stampV3(fHome())], sharedSettings: [stampV3(fHomeZone())] }));
+const fileOf = (entries: Rec[]) => asFile(envelope({ entries, places: [stampCurrent(fHome())], sharedSettings: [stampCurrent(fHomeZone())] }));
 
 async function seed(page: Page, ...entries: Rec[]) {
   await putRaw(page, 'sharedSettings', stored(product()));
@@ -52,7 +52,7 @@ test.describe('D-09.95 F-21 the medicine entries a file deletes are named', () =
     await start(page, context, baseURL);
     const older = medicine(711, { medicineName: 'Tylenol', medicineProductId: null, dose: { value: 2.5, unit: 'ml' } }, { start: T - 3 * HOUR });
     const newer = medicine(712, { medicineName: 'Motrin', medicineProductId: null, dose: { value: 40, unit: 'mg' } }, { start: T - HOUR, createdBy: OTHER });
-    const diaper = stampV3(fileDiaper(DIAPER, T - 2 * HOUR));
+    const diaper = stampCurrent(fileDiaper(DIAPER, T - 2 * HOUR));
     await seed(page, older, newer, diaper);
     const before = await dumpAll(page);
     await openImport(page, baseURL);
@@ -86,7 +86,7 @@ test.describe('D-09.95 F-21 the medicine entries a file deletes are named', () =
     await seed(page, dose);
     const home = (await dumpAll(page)).sharedSettings.find((s) => s.key === 'homeZone')!;
     await putRaw(page, 'sharedSettings', { ...home, value: 'America/Chicago', localSeq: 2 });
-    await putRaw(page, 'sharedSettings', stored(stampV3(fSetting(`parentName:${OTHER}`, IMG))));
+    await putRaw(page, 'sharedSettings', stored(stampCurrent(fSetting(`parentName:${OTHER}`, IMG))));
     await openImport(page, baseURL);
     await pickFile(page, fileOf([tomb(dose)]));
     await expect(lines(page)).toHaveText([`Sample infant 160 mg/5 mL · 1.375 mL · Jan 15, 8:00 PM CT (6:00 PM PST) · ${IMG}`]);

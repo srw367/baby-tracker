@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import type { Locator, Page } from '@playwright/test';
 import {
   FEED_URL,
@@ -541,6 +542,7 @@ for (const vp of VIEWPORTS) {
       await fixClock(context);
       await open(page, baseURL);
       await homeBtn(page, 'Diaper').click(); // tap 1
+      await page.clock.runFor(BURST_WAIT_MS); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
       await expect(btn(page, 'Wet')).toBeVisible();
       expect(await page.evaluate(() => window.scrollY), 'no scroll after tap 1 (diaper)').toBe(0);
       const w = await boxOf(btn(page, 'Wet'), 'Wet');

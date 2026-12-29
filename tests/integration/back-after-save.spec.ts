@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import type { Page } from '@playwright/test';
 import { ID_DIAPER, ID_SLEEP, MIN, NY, T, allEntries, btn, fixClock, goTo, main, open, openComment, saveBtn, seedDiaper, seedSleep, stopBtn } from './support';
 
@@ -73,6 +74,10 @@ test('N-03.5 Home > Diaper > Wet saves and returns Home; Back does not reopen th
   await expect.poll(() => isHome(hashOf(page))).toBe(true);
   await btn(page, 'Diaper').click();
   await expect.poll(() => hashOf(page)).toBe('#/log/diaper');
+  // Home is longer than the screen, so the test scrolls Diaper up to where Wet then appears: tapped at once on that spot
+  // it is a double tap, ignored (ADR 0050). The page's clock is moved past the burst.
+  await expect(btn(page, 'Wet')).toBeVisible();
+  await page.clock.runFor(BURST_WAIT_MS);
   await btn(page, 'Wet').click();
   await expect.poll(async () => (await allEntries(page)).length).toBe(1);
   await expect.poll(() => isHome(hashOf(page))).toBe(true);

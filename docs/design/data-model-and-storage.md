@@ -75,6 +75,8 @@ server. Field order here is the canonical order for exports.
 
 ```ts
 type EntryKind = 'diaper' | 'feed' | 'sleep' | 'solids';   // Phase 1 (solids: ADR 0024)
+// Later: 'medicine' | 'temperature' (version 3), 'growth' | 'outing' (version 4,
+// outings-and-growth.md §2).
 
 interface LocationRef {                                 // [F-16, F-19]
   placeId: 'home' | Uuid | null;  // saved place id; null = typed, not saved
@@ -90,7 +92,7 @@ interface EntryCommon {
   updatedAt: UtcMs;         // phone clock at last local write; display only, never
                             // used to order or resolve conflicts [D-03, D-04]
   rev: number | null;       // server revision; null until synced; Phase 1 never
-                            // changes it [D-04]
+                            // changes it [D-04; one exception at D-04.1]
   deleted: Flag;            // 1 = tombstone; records are never hard-deleted [D-05]
   start: UtcMs;             // event time (point) or start (interval) [D-10, F-06]
   startZone: IanaZone;      // zone of the phone when start was recorded [D-10]
@@ -177,6 +179,8 @@ sent to the server as data.
 | feed, `bottle` | point with optional end | optional (null = no end recorded) | never (0) (Q2, resolved) | no |
 | sleep | interval | required when `running = 0`; null when running | yes | yes |
 | solids | point (ADR 0024; one time, as bottles, ADR 0023) | always null | never (0) | no |
+| growth | point (ADR 0051) | always null | never (0) | no |
+| outing | interval (ADR 0052) | required when `running = 0`; null when running | yes | yes |
 
 Derived values (computed, never stored):
 
@@ -186,7 +190,7 @@ durationMs(e, now)   = effectiveEnd(e, now) − e.start      // pure UTC subtrac
 isPoint(e)           = e.running === 0 && (e.end === null || e.end === e.start)
 ```
 
-At most one running entry per kind (`sleep`, `feed`) at a time on one phone.
+At most one running entry per kind (`sleep`, `feed`, `outing`) at a time on one phone.
 Starting a second is a `ConflictError`; the UI offers to stop the first.
 
 #### 2.4.1 Breast-feed segments [F-01, F-04, F-05, D-10, ADR 0011]
@@ -264,6 +268,10 @@ interface SharedSetting<K extends string, V> {
 //   'homeZone'           → IanaZone, default 'America/New_York'           [D-11]
 //   'tempLocation'       → LocationRef | null, default null (Home applies) [F-19]
 //   'parentName:<uuid>'  → string, display name for a deviceId           [F-09]
+//   'baby'               → { birthDate, sex } | null, not seeded (version 4,
+//                          outings-and-growth.md §2.3)                    [S-07]
+//   'pair:…'             → true | null, four key forms, reserved in version 4; nothing writes
+//                          them yet (same-event.md §6.1)                   [D-12]
 ```
 
 **`places`** (saved places, synced) [F-16, F-19]:
@@ -650,6 +658,7 @@ summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'us' | 'metric'): 
   bottleVolume: { value: number; unit: 'oz' | 'ml' };  // bottles started in the day, in display unit
   breastMs: { left: number; right: number };  // Σ overlap of each segment with the day, open segment up to now
   diapers: { total: number; wet: number; dirty: number };  // 'both' counts in wet and dirty (Q14)
+  outsideMs: number;          // outings and walks, cut to the day and to now, overlaps counted once
 }
 ```
 
@@ -660,8 +669,9 @@ Solids entries are ignored by every field of `summarizeDay`: `feedCount`
 counts `kind: 'feed'` only and `bottleVolume` bottles only (ADR 0024,
 `solids.md` §7.1, pending PO question Q1 there).
 
-Time outside (also on the S-13 card list) needs outings, which are Phase 3; the
-card is hidden in Phase 1 (Q8, resolved).
+Time outside (also on the S-13 card list) is `outsideMs`, added in Phase 3 with
+outings (#158, `outings-and-growth.md` §6; hidden in Phase 1, Q8). Only valid,
+live outings count; a running one ends now.
 
 ### 5.4 Units [F-13]
 
@@ -1511,6 +1521,10 @@ version read and the check on every open must ship at least one deploy before th
 next schema version. The rest can ship with that version, since the new build is the
 one that runs the upgrade.
 
+**Version 4** (#156b, outings-and-growth.md §2.1): kinds `growth` and `outing` and the
+setting `baby`; stores and indexes are those of version 3. The step `migrations/v004.ts`
+only stamps `schemaVersion: 4`.
+
 #### 7.4.6 Tests
 
 "V", "P" and "M" as in `pwa-shell.md` §11. All data is synthetic. Until version 4
@@ -2130,7 +2144,9 @@ Unit unless marked (I) for integration. Test names should start with the ID.
 - D-05.4 (Inspection) No code under `src/` calls Dexie `delete`, `bulkDelete` or `clear` on a data table.
 
 **D-04 readiness (Phase 1 part)**
-- D-04.1 No Phase 1 write changes `rev`.
+- D-04.1 No Phase 1 write changes `rev`. One exception, from version 4: `setBaby` replaces a stored `rev` that is no
+  server revision (not a positive safe integer) with `null`, so that a damaged `baby` record can be cleared
+  (outings-and-growth.md 2.3).
 - D-04.2 (Inspection) No ordering or conflict logic uses `updatedAt`/`createdAt`.
 
 **D-06 / ADR 0009 pending**

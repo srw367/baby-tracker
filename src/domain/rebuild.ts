@@ -29,6 +29,8 @@ function rebuildSegment(raw: unknown): unknown {
 export function cleanDetails(kind: unknown, d: unknown): unknown {
   if (!isPlain(d)) return d;
   if (kind === 'diaper') return { type: own(d, 'type') };
+  if (kind === 'growth') return { weight: cleanQuantity(own(d, 'weight')), height: cleanQuantity(own(d, 'height')) };
+  if (kind === 'outing') return { type: own(d, 'type') };
   if (kind === 'sleep') {
     return { type: own(d, 'type'), rating: own(d, 'rating'), settleMinutes: own(d, 'settleMinutes') };
   }
@@ -107,12 +109,14 @@ export function rebuildPlace(raw: unknown): unknown {
   };
 }
 
-/** The fixed field list of a shared setting. A tempLocation value is rebuilt to { placeId, name }; other values stay as they are. */
+/** The fixed field list of a shared setting. A tempLocation value is rebuilt to { placeId, name } and a baby value to
+ *  { birthDate, sex }; other values stay as they are. */
 export function rebuildSetting(raw: unknown): unknown {
   if (!isPlain(raw)) return raw;
   const key = own(raw, 'key');
   let value = own(raw, 'value');
   if (key === 'tempLocation' && isPlain(value)) value = { placeId: own(value, 'placeId'), name: own(value, 'name') };
+  if (key === 'baby' && isPlain(value)) value = { birthDate: own(value, 'birthDate'), sex: own(value, 'sex') };
   return {
     key,
     value,

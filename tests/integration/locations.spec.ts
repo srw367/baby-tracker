@@ -130,6 +130,7 @@ test('F-19.9 the banner and default stay after a reload, a closed and reopened p
 
   // #134: an entry logged after home midnight (05:00Z) still gets the temporary place.
   await again.getByRole('button', { name: 'Diaper' }).click();
+  await again.waitForTimeout(450); // Home is longer than the screen: the next tap can land where this one was, and at once that is a double tap (ADR 0050).
   await again.locator('main').getByRole('button', { name: 'Wet', exact: true }).click();
   await expect(again.getByRole('status')).toContainText('Wet diaper logged');
   const [entry, ...more] = await allEntries(again);

@@ -57,6 +57,8 @@ test('N-07 D-07 a second test build takes over from the first and keeps the entr
   await controlled(page);
   expect(await running()).toContain(script('first'));
   await page.getByRole('button', { name: /diaper/i }).click();
+  await expect(page.getByRole('button', { name: 'Wet', exact: true })).toBeVisible();
+  await page.waitForTimeout(500); // Home is longer than the screen: a second tap at once, where the first was, is ignored (ADR 0050)
   await page.getByRole('button', { name: 'Wet', exact: true }).click();
   await expect(page.getByText('Wet diaper logged')).toBeVisible();
 

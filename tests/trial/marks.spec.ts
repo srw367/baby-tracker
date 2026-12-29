@@ -9,14 +9,16 @@ import {
   saveFileButton,
   sharedFiles,
 } from '../integration/transfer-support';
-import { claimed, goToReady, open, seedSleep } from '../integration/support';
+import { claimed, goToReady, open, putRaw, seedSleep } from '../integration/support';
+import { stored } from '../fixtures/export-builders';
+import { fBaby, fGrowth, fOuting, fRunningOuting } from '../fixtures/growth-outing';
 import { closedByBrowser, watchStorage } from '../integration/version-support';
 
 const TEXT = 'TEST · made-up data only';
 const line = (page: Page) => page.getByText(TEXT, { exact: true });
 
 /** The line is at the very top, the app starts below it, and no control of the page is ever left under it. */
-async function expectLineClear(page: Page, where: string) {
+async function expectLineClear(page: Page, where: string, selector = '#app :is(button, a[href], input, textarea, select, summary)') {
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(line(page), where).toBeVisible();
   const at = (await line(page).boundingBox())!;
@@ -24,10 +26,10 @@ async function expectLineClear(page: Page, where: string) {
   expect(at.width, where).toBe(page.viewportSize()!.width);
   const appTop = await page.locator('#app').evaluate((e) => e.getBoundingClientRect().top);
   expect(appTop, where).toBeGreaterThanOrEqual(at.height - 0.5);
-  const hidden = await page.evaluate(async () => {
+  const hidden = await page.evaluate(async (selector) => {
     const out: string[] = [];
     const banner = document.querySelector('.trial-line')!;
-    for (const el of document.querySelectorAll<HTMLElement>('#app :is(button, a[href], input, textarea, select, summary)')) {
+    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
       if (!el.checkVisibility() || el.getBoundingClientRect().height < 2) continue;
       el.scrollIntoView({ block: 'start' }); // the worst case: scrolled to the very top
       const r = el.getBoundingClientRect();
@@ -35,7 +37,7 @@ async function expectLineClear(page: Page, where: string) {
       if (r.top < bottom - 0.5) out.push(`${el.textContent || el.getAttribute('name') || el.tagName} at ${r.top}`);
     }
     return out;
-  });
+  }, selector);
   expect(hidden, where).toEqual([]);
   // The line stays put while the page is scrolled.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -84,6 +86,50 @@ for (const size of [
       await save.click(); // fails if the line or anything else is in the way
       await expect(page).toHaveURL(/#\/$|\/$/);
     });
+  });
+}
+
+// The screens of #157 and #158. Text and cards count here too, not only controls.
+const ALL_CONTENT = '#app :is(button, a[href], input, textarea, select, summary, h1, h2, h3, p, label, legend, li, section)';
+for (const size of [
+  { width: 320, height: 568 },
+  { width: 384, height: 854 },
+  { width: 390, height: 844 },
+]) {
+  test(`N-07 the line covers nothing on weight and height, outings, baby details and Outside today (${size.width}x${size.height})`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize(size);
+    await fixClock(context);
+    await open(page, baseURL);
+    const growth = stored(fGrowth(1));
+    const past = stored(fOuting(2));
+    await putRaw(page, 'entries', growth);
+    await putRaw(page, 'entries', past);
+    await putRaw(page, 'sharedSettings', stored(fBaby()));
+    const clear = (where: string) => expectLineClear(page, where, ALL_CONTENT);
+
+    await open(page, baseURL);
+    await expect(page.getByRole('region', { name: 'Outside today' })).toContainText('45');
+    await clear('Home with Outside today');
+    for (const [hash, shown] of [
+      ['#/log/growth', 'Weight'],
+      [`#/log/growth/${growth.id}`, 'Weight'],
+      ['#/log/outing', 'Walk / hike'],
+      ['#/log/outing/past', 'Save'],
+      [`#/log/outing/${past.id}`, 'Save'],
+      ['#/settings', "Baby's birth date and sex are saved."],
+    ] as const) {
+      await goToReady(page, hash);
+      await expect(page.locator('main').getByText(shown).first(), hash).toBeVisible();
+      await clear(hash);
+    }
+
+    const running = stored(fRunningOuting(3));
+    await putRaw(page, 'entries', running);
+    await open(page, baseURL);
+    await clear('Home with a running outing');
+    await open(page, baseURL, `#/log/outing/${running.id}`);
+    await expect(page.getByRole('button', { name: 'Stop and save' })).toBeVisible();
+    await clear('running outing');
   });
 }
 

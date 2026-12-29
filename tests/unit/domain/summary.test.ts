@@ -49,6 +49,7 @@ describe('S-13.1 an empty day', () => {
       bottleVolume: { value: 0, unit: 'oz' },
       breastMs: { left: 0, right: 0 },
       diapers: { total: 0, wet: 0, dirty: 0 },
+      outsideMs: 0,
     });
     expect(summarizeDay([], JAN15, NOW, 'metric').bottleVolume).toEqual({ value: 0, unit: 'ml' });
   });
