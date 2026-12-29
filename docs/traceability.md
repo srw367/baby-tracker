@@ -4110,7 +4110,7 @@ D-09.22 above still holds for new records and for phone rows with no rev; D-09.1
 | F-16 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-16.74 can be renamed; updatedAt = createdAt | passing |
 | F-16, D-05 | 2 | `tests/unit/repo/sync-clocks.test.ts` | F-16.74 D-05 can be removed; updatedAt = createdAt | passing |
 | D-04 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.3 %s: 7 becomes 8 | passing (pins existing behaviour) |
-| D-04, D-07 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.4 D-07 %s: %s becomes 1 | failing until #230 (cases that already restart at 1 pass) |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.4 D-07 %s: %s becomes 1 | passing |
 | D-04, N-09 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.4 N-09 after an edit of a damaged row, Undo still works and raises it to 2 | passing |
 | D-04 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.5 new entry, past batch, import of a new record, new place and new medicine label start at 1 | passing (pins existing behaviour) |
 | D-04, N-09 | 2 | `tests/unit/repo/sync-next-seq.test.ts` | D-04.5 N-09 Undo of a create and of a batch raise 1 to 2 | passing (pins existing behaviour) |

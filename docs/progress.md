@@ -129,7 +129,7 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-29, 01:30 UTC. GitHub Issues are the task list; this is the summary.
+As of 2026-12-29, 07:00 UTC. Version 0.3.0 is live. Phase 2: design reviewed, piece 1 merged, piece 3 (server core) waits for the PO's review. GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |

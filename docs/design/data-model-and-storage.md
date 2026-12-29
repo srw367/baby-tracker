@@ -890,7 +890,8 @@ UI "Stop" ──▶ repo.stopTimer(id)
        b. rec.deleted === 0 && rec.running === 1, else ConflictError
        c. before = synced fields of rec     (for the undo token)
        d. next = { ...rec, end: t, endZone: z, running: 0,
-                   updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 }
+                   updatedAt: max(t, rec.createdAt), dirty: 1,
+                   localSeq: nextSeq(rec.localSeq) }
        e. issues = validateEntry(next, { now: t, mode: 'user' })
           → ValidationError(issues) aborts the transaction, nothing written
        f. entries.put(next)
@@ -917,7 +918,8 @@ UI "Switch to right" ──▶ repo.switchSide(id)
             { ...open, end: t, endZone: z },
             { side: other(open.side), start: t, startZone: z, end: null, endZone: null }]
           next = { ...rec, details: { method: 'breast', segments: segs },
-                   updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 }
+                   updatedAt: max(t, rec.createdAt), dirty: 1,
+                   localSeq: nextSeq(rec.localSeq) }
           (entry start/end unchanged: still running, end null)
        e. validateEntry(next, { now: t, mode: 'user' }) → abort on issues
        f. entries.put(next)

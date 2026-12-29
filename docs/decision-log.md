@@ -391,3 +391,5 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 383 | 2026-12-29 | Phase 2 work goes before #226. | PO | #226 |
 | 384 | 2026-12-29 | Sync design reviewed: security passed with conditions; the sync rules failed first, then passed with conditions. All cures are in the text. The reviewer's simulation (1.36 million histories without a fault) is kept as the oracle for the server's tests. | PM | sync-and-server.md, ADR 0065-0073 |
 | 385 | 2026-12-29 | Stop and Switch use the start time only when the start lies ahead of this phone's clock; an explicit earlier time is still refused. | PM | #230, F-04 |
+| 386 | 2026-12-29 | The edit form of a stopped sleep refuses to save when the entry changed behind it, like the other edit forms; single fields are no longer merged. | PM | #230, F-15, F-07 |
+| 387 | 2026-12-29 | The server refuses to start on a damaged database and rejects impossible numbers from a phone. Limits: 16,000 bytes per record, 200,000,000 bytes for the database. | PM | #232, D-08 |
