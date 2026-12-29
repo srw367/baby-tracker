@@ -12,9 +12,8 @@
 .btn-primary { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
 .btn-quick { width: 100%; min-height: var(--tap-quick); font-size: 1.2rem; border-color: var(--accent); }
 .quick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-top: var(--sp-2); }
-/* Feed / Solids, Meds / Temp and Outing / Growth each share a row. Sleep and Diaper are full width (N-01). */
+/* Two to a row: Feed / Solids, Sleep / Diaper, Meds / Temp and Outing / Growth (N-01). */
 .quick .btn-quick { min-width: 0; }
-.quick .btn-quick[data-log-kind="sleep"], .quick .btn-quick[data-log-kind="diaper"] { grid-column: 1 / -1; }
 .timers { display: grid; gap: 8px; }
 .card {
   display: flex;
@@ -287,7 +286,17 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .night-seg { position: absolute; top: 0; bottom: 0; background: var(--bar); min-width: 2px; }
 .night-facts { margin: 8px 0 0; font-size: 0.9rem; }
 .naps-row { display: flex; justify-content: space-between; align-items: baseline; margin: var(--sp-2) 0 0; padding-top: 8px; border-top: 1px solid var(--border); }
-.tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+/* Two lines a box: name and count, then the detail. The narrow padding keeps them so at 320 px. */
+.tiles3 .tile { display: flex; flex-wrap: wrap; align-items: baseline; align-content: start; column-gap: 4px; padding: 10px 6px; }
+.tiles3 .muted { flex-basis: 100%; font-size: 0.9rem; }
+@media (max-width: 359px) {
+  .tiles3 { gap: 4px; }
+  .tiles3 .tile { column-gap: 3px; padding: 10px 4px; }
+  .tiles3 .stat-label { font-size: 0.75rem; }
+  .tiles3 .stat-value { font-size: 0.95rem; }
+  .tiles3 .muted { font-size: 0.8rem; }
+}
 .pills { display: flex; gap: 8px; }
 .pills > * { flex: 1; text-align: center; }
 .pill { padding: 8px 16px; border-radius: 999px; border: var(--pill-border); font-weight: 600; }

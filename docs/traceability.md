@@ -2102,6 +2102,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a day with only solids: feedCount 1, solids.count 1, everything else as an empty day | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 solids outside the day (04:59:59.999Z) and deleted solids are not counted | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 breast and bottle counts: 1 bottle, 1 breast (two segments), 2 solids give bottleCount 1, breastCount 1, feedCount 4 | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.30 N-02 each Feeds box has two lines, name with its bold count then the detail, read in that order, at 390 px and at 320 px with room to spare; with larger text nothing overflows | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a 90 min nap and a 150 min nap that crosses midnight (22:00-00:30 EST) count in full: 2 naps, 240 min; a night, a nap from the day before and a deleted nap are left out | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a running nap counts to now: started 20:00Z, now 22:00Z = 1 nap, 120 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 no night sleep in the window: null (also with only naps, only deleted ones, or no entries) | passing |
@@ -2294,7 +2295,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | N-09 | 1 | `tests/integration/running-writes.spec.ts` | N-09.26 running feed screen: Switch shows "Switched to Right" with an Undo; Undo puts the feed back on Left | passing (#58) |
 | N-09 | 1 | `tests/integration/units.spec.ts` | N-09.27 saving the edit form of a bottle with nothing changed says "No changes" and offers no Undo | passing (#58) |
 | F-07 | 1 | `tests/unit/repo/timeline-day.test.ts` | F-07.16 stopTimer and switchSide on {method:"breast", segments: null / "x" / {}}: ConflictError or ValidationError, nothing written | passing |
-| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.11 Home quick log: Feed and Solids share the first row (Feed left), Sleep then Diaper are full width below, at 390 px and at 320 px with no wrapped label or overflow | passing |
+| N-01 | 1 | `tests/integration/diaper.spec.ts` | N-01.11 Home quick log: Feed and Solids share the first row (Feed left), Sleep and Diaper (Sleep left) share the second, at 390 px and at 320 px, also with larger text, with no wrapped label or overflow | passing |
 | N-04 | 1 | `tests/unit/ui/home-vm.test.ts` | N-04.5 empty state: four quick-log buttons in Feed, Solids, Sleep, Diaper order and no timers | passing (order changed by PO, #56/#58 task) |
 
 ## #71 Phase 1b test handoff

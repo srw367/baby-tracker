@@ -504,10 +504,11 @@ test('P-09.S12 a sentinel place and comment never appear in a console message or
   expect(await page.locator('main [role="alert"], main .field-error').allTextContents()).not.toContain('ZZSENTINEL');
 });
 
-test('N-01.11 Home quick log: Feed and Solids share the first row (Feed left), Sleep then Diaper are full width below, at 390 px and at 320 px with no wrapped label or overflow', async ({ page, baseURL }) => {
-  for (const width of [390, 320]) {
+test('N-01.11 Home quick log: Feed and Solids share the first row (Feed left), Sleep and Diaper (Sleep left) share the second, at 390 px and at 320 px, also with larger text, with no wrapped label or overflow', async ({ page, baseURL }) => {
+  for (const [width, font] of [[390, ''], [320, ''], [320, '20px']] as const) {
     await page.setViewportSize({ width, height: 800 });
     await open(page, baseURL);
+    await page.evaluate((f) => (document.body.style.fontSize = f), font);
     const q = page.getByRole('region', { name: 'Quick log' });
     const box = async (name: string) => (await q.getByRole('button', { name, exact: true }).boundingBox())!;
     const [feed, solids, sleep, diaper, grid] = [await box('Feed'), await box('Solids'), await box('Sleep'), await box('Diaper'), (await q.boundingBox())!];
@@ -516,8 +517,10 @@ test('N-01.11 Home quick log: Feed and Solids share the first row (Feed left), S
     expect(Math.abs(feed.width - solids.width)).toBeLessThan(2);
     expect(feed.width).toBeLessThan(grid.width * 0.55);
     expect(sleep.y).toBeGreaterThan(feed.y + feed.height - 1);
-    expect(diaper.y).toBeGreaterThan(sleep.y + sleep.height - 1);
-    for (const b of [sleep, diaper]) expect(b.width).toBeGreaterThan(grid.width - 2);
+    expect(Math.abs(sleep.y - diaper.y), `second row ${width}`).toBeLessThan(1);
+    expect(sleep.x).toBeLessThan(diaper.x);
+    expect(Math.abs(sleep.width - diaper.width)).toBeLessThan(2);
+    expect(sleep.width).toBeLessThan(grid.width * 0.55);
     for (const b of [feed, solids, sleep, diaper]) {
       expect(b.height).toBeGreaterThanOrEqual(72);
       expect(b.x).toBeGreaterThanOrEqual(0);
