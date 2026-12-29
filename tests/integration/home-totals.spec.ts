@@ -152,6 +152,33 @@ test('S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps
   }
 });
 
+test('S-13.30 N-02 each Feeds box has two lines, name with its bold count then the detail, read in that order, at 390 px and at 320 px also with larger text', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  for (let i = 0; i < 12; i++) await seedBreast(page, { id: `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`, start: T - (i + 2) * MIN, end: T - (i + 1) * MIN });
+  await seedBottle(page, { start: T - HOUR });
+  await seedSolids(page, { start: T - HOUR });
+  for (const [width, font] of [[390, ''], [320, ''], [320, '20px']] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.reload();
+    await ready(page);
+    await page.evaluate((f) => (document.body.style.fontSize = f), font);
+    for (const [key, text] of [['breast', /^Breast12\d+ min$/], ['bottle', /^Bottle14 oz$/], ['solids', /^Solids1\d{1,2}:\d\d [AP]M$/]] as const) {
+      const box = page.locator(`[data-feed="${key}"]`);
+      await expect(box).toHaveText(text); // DOM order: name, count, detail
+      const [name, count, detail] = await box.locator(':scope > span').all();
+      const [n, c, d] = [(await name!.boundingBox())!, (await count!.boundingBox())!, (await detail!.boundingBox())!];
+      expect(c.x, `${key} count beside name ${width}`).toBeGreaterThan(n.x + n.width);
+      expect(c.y).toBeLessThan(n.y + n.height);
+      expect(d.y, `${key} detail below ${width}`).toBeGreaterThanOrEqual(c.y + c.height - 1);
+      expect(d.height, `${key} detail on one line ${width}`).toBeLessThan(n.height * 2);
+      expect(Number(await count!.evaluate((e) => getComputedStyle(e).fontWeight))).toBeGreaterThanOrEqual(600);
+      expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test.describe('N-02.9 dark mode', () => {
   test('N-02.9 in dark mode a Right now tile background is rgb(18, 27, 37)', async ({ page, context, baseURL }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
