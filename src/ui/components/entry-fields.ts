@@ -30,6 +30,8 @@ export interface EntryFields {
   isDirty(): boolean;
   /** Shows `next` as the location choice without calling onChange (a running screen after a failed write). */
   setLocation(next: FormState['location']): void;
+  /** Shows `next` as the comment without calling onChange (a running screen after a change elsewhere). */
+  setComment(next: string): void;
   /** Shows each issue under its field; returns the issues that belong to no field here. */
   showIssues(issues: Issue[]): Issue[];
   dispose(): void;
@@ -91,6 +93,10 @@ export function createEntryFields(
     setLocation(next) {
       state = { ...state, location: next };
       location.setState(next);
+    },
+    setComment(next) {
+      state = { ...state, comment: next };
+      comment.setValue(next);
     },
     showIssues(issues) {
       const byField = (f: string) => issues.find((i) => i.field === f);

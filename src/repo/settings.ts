@@ -1,6 +1,6 @@
 // Settings repository (design 2.5, 6.3): device meta, shared settings and places.
-// Shared settings and places follow the entry write rules: updatedAt = now(),
-// dirty = 1, localSeq + 1, `rev` untouched, never a hard delete.
+// Shared settings and places follow the entry write rules (domain/write-rules.ts): updatedAt,
+// dirty = 1, the next localSeq, `rev` untouched, never a hard delete.
 import { isBaby } from '../domain/baby';
 import { DEFAULT_HOME_ZONE, PLACE_NAME_MAX } from '../domain/limits';
 import { own, rebuildSetting } from '../domain/rebuild';
@@ -9,6 +9,7 @@ import { pickMatch, placeKey, usablePlaces } from '../domain/places';
 import { hasVisibleChar, normalizePlaceName } from '../domain/text';
 import { validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
+import { nextSeq, updatedAtFor } from '../domain/write-rules';
 import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
 import { isValidZone } from '../time/zones';
@@ -93,7 +94,7 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
         updatedAt: t,
         rev: dropRev?.(existing?.rev) ? null : (existing?.rev ?? null),
         dirty: 1,
-        localSeq: (existing?.localSeq ?? 0) + 1,
+        localSeq: nextSeq(existing?.localSeq),
       };
       await db.sharedSettings.put(next);
     });
@@ -234,7 +235,7 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
         if (usablePlaces(await db.places.toArray()).some((p) => p.id !== id && placeKey(p.name) === key)) {
           fail('name', 'duplicate');
         }
-        await writePlace({ ...rec, name: clean, updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 });
+        await writePlace({ ...rec, name: clean, updatedAt: updatedAtFor(rec.createdAt, t), dirty: 1, localSeq: nextSeq(rec.localSeq) });
       });
     },
 
@@ -247,7 +248,7 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
         if (rec.deleted === 1) return;
         const temp = parseTempLocation((await db.sharedSettings.get('tempLocation'))?.value);
         if (temp?.placeId === id) throw new ConflictError('temp-default');
-        await writePlace({ ...rec, deleted: 1, updatedAt: t, dirty: 1, localSeq: rec.localSeq + 1 });
+        await writePlace({ ...rec, deleted: 1, updatedAt: updatedAtFor(rec.createdAt, t), dirty: 1, localSeq: nextSeq(rec.localSeq) });
       });
     },
 

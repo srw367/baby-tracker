@@ -37,6 +37,8 @@ export interface RunningFields {
   flush(mode?: FlushMode): Promise<WriteOutcome<unknown>> | undefined;
   /** The comment is not the stored one, a new place is typed without "Use", or once stopped one did not store (#153). */
   unsaved(): boolean;
+  /** Call with the stored entry on every live update: a place or comment changed elsewhere is shown (ADR 0026, rule 11). */
+  refresh(stored: { location: LocationRef; comment: string }): void;
 }
 
 export function createRunningFields(
@@ -76,6 +78,7 @@ export function createRunningFields(
   let commentPending = 0;
   let leaveRetried = false;
   let defaultApplied = false;
+  let locationPending = 0; // location writes queued or running
 
   const fail = (e: unknown) => {
     if (e instanceof ValidationError) {
@@ -158,6 +161,7 @@ export function createRunningFields(
     const key = JSON.stringify(st.location);
     if (key === queuedKey) return;
     queuedKey = key;
+    locationPending += 1;
     void o.writes.run(
       async () => {
         const loc = await resolveLocation(st.location.choice, ctx.settings);
@@ -175,6 +179,7 @@ export function createRunningFields(
         input: true,
         field: 'location',
         onSettled: (r) => {
+          locationPending -= 1;
           if (r.ok) return;
           // A later tap stays the queued one and the field already shows it; otherwise go back to what is stored.
           if (queuedKey === key) {
@@ -205,5 +210,24 @@ export function createRunningFields(
   };
   const unsaved = () => normalizeComment(fields.state().comment) !== savedComment || fields.pendingPlace() || unstoredPlace();
 
-  return { fields, fail, flush, unsaved };
+  // Only a field with no write of its own waiting and nothing typed in it is replaced. The saved value moves with what is
+  // shown, so a later blur or Stop never writes the old one back.
+  const refresh = (stored: { location: LocationRef; comment: string }) => {
+    const { location, comment } = fields.state();
+    if (commentPending === 0 && stored.comment !== savedComment && normalizeComment(comment) === savedComment) {
+      savedComment = commentSeen = stored.comment;
+      commentEdited();
+      fields.setComment(stored.comment);
+    }
+    const moved = stored.location.placeId !== savedLocation.placeId || stored.location.name !== savedLocation.name;
+    if (moved && locationPending === 0 && JSON.stringify(location) === savedKey && !fields.pendingPlace()) {
+      const next: FormState['location'] = { choice: choiceFromRef(stored.location), makeDefault: false };
+      savedLocation = stored.location;
+      savedKey = queuedKey = JSON.stringify(next);
+      defaultApplied = false;
+      fields.setLocation(next);
+    }
+  };
+
+  return { fields, fail, flush, unsaved, refresh };
 }

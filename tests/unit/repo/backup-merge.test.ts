@@ -108,7 +108,7 @@ describe('D-09.21 tombstones [D-05]', () => {
   });
 });
 
-describe('D-09.22 rev is never kept [D-04]', () => {
+describe("D-09.22 the file's rev is never kept [D-04]", () => {
   test('D-09.22 a crafted tombstone with rev 5 over a live entry is stored with rev null, and restore(id) then succeeds', async () => {
     const h = await openBackupHarness({ now: NOW });
     await putEntry(h, stored(fSleep(1)));

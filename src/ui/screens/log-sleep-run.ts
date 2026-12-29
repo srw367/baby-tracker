@@ -364,6 +364,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
           entry = next;
           paint(ctx.now());
           repaintDetails();
+          running.refresh(next);
         },
         tick: paint,
         flush: () => flushAll(),

@@ -730,8 +730,8 @@ interface UndoToken { id: Uuid; before: Entry | null }   // null = the action wa
 interface WriteResult { entry: Entry; undo: UndoToken }
 
 interface EntryRepository {
-  // writes — each one: one Dexie rw transaction, updatedAt = now(), dirty = 1,
-  // localSeq + 1, full validation; throws ValidationError | NotFoundError | ConflictError
+  // writes — each one: one Dexie rw transaction, updatedAt = max(now(), createdAt), dirty = 1,
+  // localSeq = nextSeq(), full validation; throws ValidationError | NotFoundError | ConflictError
   create(input: NewEntryInput): Promise<WriteResult>;                       // F-01–03, F-06
   update(id: Uuid, patch: EntryPatch): Promise<WriteResult>;               // F-07
   softDelete(id: Uuid): Promise<WriteResult>;                              // F-07, D-05
@@ -755,6 +755,14 @@ interface EntryRepository {
 
 Write rules:
 
+- Another phone's clock may be ahead, so a stored entry can lie in this
+  phone's future (sync-and-server.md §4.2, #230). Every write, to places too,
+  sets `updatedAt` to the later of now and `createdAt`. The "not in the future"
+  check looks only at times this write changes: a time the stored entry
+  already holds passes. A Stop or Switch never ends a side that starts ahead
+  of the clock before its start: it uses the start.
+- `localSeq` is `nextSeq(stored)` on every write (`domain/write-rules.ts`): one
+  more than a whole number, else 1 (#192, #46).
 - `create`: fills `id = uuid()`, `createdBy = deviceId`,
   `createdAt = updatedAt = now()`, `rev = null`, `deleted = 0`, `running = 0`,
   `startZone = zone()`, `endZone = end ? zone() : null`, `dirty = 1`,
@@ -773,8 +781,8 @@ Write rules:
   feed, else `ConflictError`. Closes the open segment (`end = at`,
   `endZone = zone()`) and appends `{ side: other side, start: at,
   startZone: zone(), end: null, endZone: null }`; the entry stays running.
-  Validation applies (so `at` cannot be before the open segment's start or in
-  the future, and the segment count cannot pass `SEGMENTS_MAX`).
+  Validation applies (so `at` cannot be before the open segment's start,
+  except as above, or in the future, and the segment count cannot pass `SEGMENTS_MAX`).
 - `stopTimer(id, at = now())`: the entry must be running, else `ConflictError`;
   sets `end = at`, `endZone = zone()`, `running = 0`; for a breast feed it also
   closes the open segment with the same `at` and zone. Validates (so
@@ -869,6 +877,8 @@ applyRemote(records: Entry[]): Promise<void>;
 
 Push sends each dirty record with its current `rev` as the base revision; the
 server assigns the new `rev` (D-04 compares revisions, never `updatedAt`).
+An import keeps the `rev` of a readable record it replaces (§7.1), so the
+push still says what this phone had seen (sync-and-server.md §5.2, #230).
 
 ### 6.5 Flow of a write (example: stop a sleep timer)
 
@@ -995,8 +1005,10 @@ Import (#12 owns the code; these rules are fixed here):
    an untouched seed (`home`, `homeZone`) or an unreadable local record takes
    the file's copy (kept deleted if the damaged local record was deleted);
    otherwise this phone's copy is kept. Replacements get `dirty = 1`,
-   `localSeq + 1`. Every written record gets **`rev = null`** (Phase 1 has no
-   server; `rev` is never used to decide, nor `updatedAt`). An import that
+   `localSeq = nextSeq()`. A new record gets **`rev = null`**, and so does a
+   damaged one that is replaced; a readable record that is replaced keeps the
+   phone's `rev`, never the file's (#230). `rev` is never used to decide, nor
+   `updatedAt`. An import that
    would change a running entry, or leave two timers of one kind running, is
    refused.
 
