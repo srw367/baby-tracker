@@ -2,6 +2,7 @@
 // import. Nothing is written until the parent confirms; leaving at any point before "importing" discards the check.
 // File text never reaches the page: only app text, numbers, and validated values in <bdi> text nodes (design 8.3).
 import { IMPORT_MAX_BYTES } from '../../io/limits';
+import { isForeignTestFile } from '../../io/file-names';
 import { checkImportText } from '../../io/import-check';
 import type { Refusal } from '../../io/envelope';
 import type { ImportSummary } from '../../io/merge';
@@ -63,6 +64,8 @@ export const importScreen: Screen = (root, ctx) => {
   async function choose(file: File) {
     token += 1;
     const mine = token;
+    // By the name alone, before the file is read (#216).
+    if (isForeignTestFile(file.name)) return refused({ reason: 'test-file', problems: [], problemCount: 0 });
     set({ kind: 'checking' });
     const read = await readPickedFile(file, IMPORT_MAX_BYTES);
     if (mine !== token) return;

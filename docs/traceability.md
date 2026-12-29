@@ -3605,7 +3605,7 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line is readable in light / dark mode and needs no looser policy | passing (#193; local only) |
 | D-07 | 3 | `tests/trial/marks.spec.ts` | D-07 the test build works offline | passing (#193; local only) |
 | N-07, D-09 | 3 | `tests/trial/marks.spec.ts` | N-07 D-09 backups of the test build are named TEST- | passing (#193; local only) |
-| N-07, D-07 | 3 | `tests/trial/update.spec.ts` | N-07 D-07 a second test build takes over from the first and keeps the entries | passing (#193; local only) |
+| N-07, D-07 | 3 | `tests/trial/update.spec.ts` | N-07 D-07 D-09.106 a second test build takes over from the first, keeps the entries and imports the backup of the first | passing (#193; local only) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line stays sticky at the top, above the app, padded for the safe area and never hidden | passing (#193) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 a mark that cannot be made fails the build with its own error | passing (#193) |
 
@@ -3644,3 +3644,14 @@ D-09.57 and D-09.58 above now expect the download texts and the download.
 | D-09 | 1 | `tests/integration/android-save.spec.ts` | D-09.100 Save file still shares the JSON backup and the CSV, and nothing is downloaded | passing (pins existing behaviour) |
 | D-09 | 1 | `tests/integration/android-save.spec.ts` | D-09.101 a download that cannot be started: the line with its code, the panel stays ready, lastExportAt is not set | passing |
 | D-09 | 1 | `tests/trial/marks.spec.ts` | D-09.102 N-07 downloaded backups of the test build are named TEST- | passing (local WebKit) |
+
+## #216 The release refuses a backup of the test build
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.103 %s is a file of the test build | passing |
+| D-09 | 1 | `tests/unit/io/file-names.test.ts` | D-09.103 "%s" is not | passing |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.104 %s is refused before it is read, with no summary and nothing stored | passing |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.105 %s still imports | passing |
+| D-09 | 1 | `tests/trial/marks.spec.ts` | D-09.106 the test build imports a TEST- backup | passing (local only) |
+| D-09 | 1 | `tests/trial/update.spec.ts` | N-07 D-07 D-09.106 a second test build takes over from the first, keeps the entries and imports the backup of the first | passing (local only) |

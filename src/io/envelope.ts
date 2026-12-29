@@ -50,6 +50,7 @@ export type RefusalReason =
   | 'empty'
   | 'too-big'
   | 'read-failed'
+  | 'test-file'
   | 'not-json'
   | 'not-export'
   | 'newer'

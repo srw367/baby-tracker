@@ -2,6 +2,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   MIN,
+  T,
+  asFile,
+  envelope,
+  fileDiaper,
+  importButton,
+  main,
+  openImport,
+  pickFile,
   exportCsvButton,
   exportJsonButton,
   fixClock,
@@ -154,6 +162,17 @@ test('N-07 D-09 backups of the test build are named TEST-', async ({ page, conte
     const names = (await sharedFiles(page)).map((f) => f.name);
     expect(names.at(-1)).toMatch(new RegExp(`^TEST-baby-tracker-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.${ext}$`));
   }
+});
+
+// #216: the release refuses a TEST- file by its name; the test build must go on taking its own.
+test('D-09.106 the test build imports a TEST- backup', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/settings');
+  await openImport(page, baseURL);
+  const file = envelope({ entries: [fileDiaper('00000001-0000-4000-8000-000000000001', T - 60 * MIN)] });
+  await pickFile(page, asFile(file, 'TEST-baby-tracker-2027-01-15-2200.json'));
+  await importButton(page).click();
+  await expect(main(page).getByText(/Imported: 1 new/)).toBeVisible();
 });
 
 // #222 (ADR 0063): off Apple devices the file is downloaded, and the download keeps the mark.

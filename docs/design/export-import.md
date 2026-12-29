@@ -364,6 +364,13 @@ Steps 1 to 9 of §5.2 plus the plan, with no write, are the dry run of
 data-model §7.1. The backup gate (`solids.md` §10.1) is: the saved file,
 picked from On My iPhone, passes the dry run.
 
+A backup of the test build (#216, ADR 0062) is refused by its name before the
+file is read: in the release, a name starting with `TEST-`, in any case, gives
+"This file is from the test copy of the app." under "This file can't be
+imported." `isForeignTestFile` (`io/file-names.ts`) asks what this build names
+its own backups, so the test build takes them. A renamed file is not
+recognised.
+
 ### 5.2 Check: envelope and records (pure, `checkImportText`)
 
 ```ts
@@ -1353,6 +1360,10 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.100 | P | iPhone `userAgent`: JSON and CSV are shared, no download link and no download |
 | D-09.101 | P | Android: a download that cannot be started shows its line, stays ready, `lastExportAt` unset |
 | D-09.102 | P | Test build, Android: the downloaded names start with `TEST-` |
+| D-09.103 | V | `isForeignTestFile`, release: a name starting with `TEST-` in any case; not one with it elsewhere (#216) |
+| D-09.104 | P | Release: `TEST-` and `test-` files are refused with the §5.1 text, not read, no summary, nothing stored |
+| D-09.105 | P | Release: a normal backup, and one with `TEST` elsewhere in its name, import |
+| D-09.106 | P | Test build: imports a `TEST-` file, and after an update the backup its earlier version made |
 | D-09.59 | P | Import accepts by content: the `accept` attribute is exactly the §7 value and the intro is exactly the §7.1 text; the same backup picked as `x.txt` (`text/plain`), `x (1).txt`, `x.json.txt`, `x` with an empty type, and `x.json` each reach the same summary. Covers both directions: an `other` file in an iPhone context and an `apple` file in an Android context. A `.csv` and a plain-text `.txt` show "This isn't a backup file from this app." and "Nothing was changed.", with none of the file's text or name on the page and IndexedDB unchanged |
 | D-09.42 | P | (added case) `canShare` false: the panel shows exactly "Local file sharing is unavailable on this device. Nothing was saved. (cannot-share-file-type)" and stays ready; `share` is not called |
 | P-09.S21 | P | (added case) The sentinel files picked as `.txt` with `text/plain`: same result, and no console message or page error holds the sentinel |
