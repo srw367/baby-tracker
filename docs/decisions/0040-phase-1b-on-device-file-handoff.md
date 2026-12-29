@@ -3,6 +3,7 @@
 - Date: 2026-12-14
 - Status: accepted by the PO after independent re-review passed at `aee3fea`
 - Requirements: D-09, P-09
+- Amended by 0063 for non-Apple devices: there "Save file" downloads the file
 
 ## Context
 

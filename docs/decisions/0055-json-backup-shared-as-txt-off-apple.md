@@ -3,6 +3,7 @@
 - Date: 2026-12-23
 - Status: accepted
 - Requirements: D-09, D-07, P-01, P-09
+- Amended by 0063: off Apple devices the file is downloaded, not shared
 
 ## Context
 
