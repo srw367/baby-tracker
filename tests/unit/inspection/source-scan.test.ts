@@ -108,12 +108,26 @@ describe('P-09 no network access in src/', () => {
     },
   );
 
-  test('P-09 (decision 57) fetch( appears only in src/sw/worker.ts', () => {
-    expect(offenders('fetch(').filter((f) => f !== 'sw/worker.ts')).toEqual([]);
+  // Phase 2 (sync-and-server.md section 1): the page has one fetch, src/sync/http.ts, and only the home build takes it
+  // along (tests/unit/build/home-build.test.ts).
+  const PAGE_FETCH = 'sync/http.ts';
+
+  test('P-09 (decision 57) fetch( appears only in src/sw/worker.ts and src/sync/http.ts', () => {
+    expect(offenders('fetch(').filter((f) => f !== 'sw/worker.ts' && f !== PAGE_FETCH)).toEqual([]);
   });
 
-  test('P-09 (decision 57) src/sw/worker.ts exists and is the one file that fetches (same-origin fallback)', () => {
-    expect(offenders('fetch(')).toEqual(['sw/worker.ts']);
+  test('P-09 (decision 57) src/sw/worker.ts exists and is the one file of the worker that fetches (same-origin fallback)', () => {
+    expect(offenders('fetch(').filter((f) => f !== PAGE_FETCH)).toEqual(['sw/worker.ts']);
+  });
+
+  test('P-09 D-02 src/sync/http.ts is where the page fetches', () => {
+    expect(offenders('fetch(')).toContain(PAGE_FETCH);
+  });
+
+  test('D-07 src/sync/ reaches storage only through src/repo/sync.ts: it imports no Dexie and no db module', () => {
+    const sync = contents.filter((c) => c.file.startsWith('sync/'));
+    expect(sync.length).toBeGreaterThan(0);
+    expect(sync.filter((c) => /from\s+['"](dexie|[./]*\/db\/)/.test(c.text)).map((c) => c.file)).toEqual([]);
   });
 
   test.each(['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function'])(
