@@ -160,7 +160,7 @@ def _meta(db: sqlite3.Connection, key: str) -> str:
     return db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()[0]
 
 
-def _last_rev(db: sqlite3.Connection) -> int:
+def last_rev(db: sqlite3.Connection) -> int:
     return int(_meta(db, "rev"))
 
 
@@ -172,6 +172,47 @@ def size_bytes(db: sqlite3.Connection) -> int:
     """The size of the database, the number compared with MAX_DB_BYTES."""
     pages = db.execute("PRAGMA page_count").fetchone()[0]
     return pages * db.execute("PRAGMA page_size").fetchone()[0]
+
+
+def phones(db: sqlite3.Connection) -> list[dict]:
+    """The rows of `phones`, one per name that was ever added, by name."""
+    cursor = db.cursor()
+    cursor.row_factory = sqlite3.Row
+    return [dict(row) for row in cursor.execute("SELECT * FROM phones ORDER BY name")]
+
+
+def set_code(db: sqlite3.Connection, name: str, code_hash: str, code_until: int) -> None:
+    """A new setup code for a name, in place of its old one. A token the name already has stays."""
+    db.execute("INSERT INTO phones (name, code_hash, code_until, tries) VALUES (?, ?, ?, 0)"
+               " ON CONFLICT (name) DO UPDATE"
+               " SET code_hash = excluded.code_hash, code_until = excluded.code_until, tries = 0",
+               (name, code_hash, code_until))
+
+
+def count_try(db: sqlite3.Connection, phone: int, limit: int) -> None:
+    """One failed try against the phone's setup code. At `limit` the code is void."""
+    db.execute("UPDATE phones SET tries = tries + 1 WHERE id = ?", (phone,))
+    db.execute("UPDATE phones SET code_hash = NULL, code_until = NULL WHERE id = ? AND tries >= ?", (phone, limit))
+
+
+def connect_phone(db: sqlite3.Connection, phone: int, device_id: str, token_hash: str) -> None:
+    """Gives the phone its token and uses its code up."""
+    # A device id belongs to one name. Only a revoked name can still have it here.
+    db.execute("UPDATE phones SET device_id = NULL WHERE device_id = ?", (device_id,))
+    db.execute("UPDATE phones SET device_id = ?, token_hash = ?, code_hash = NULL, code_until = NULL, revoked = 0"
+               " WHERE id = ?", (device_id, token_hash, phone))
+
+
+def revoke_phone(db: sqlite3.Connection, name: str) -> bool:
+    """Takes the phone's token and code away. False if the name was never added."""
+    cursor = db.execute("UPDATE phones SET token_hash = NULL, code_hash = NULL, code_until = NULL, revoked = 1"
+                        " WHERE name = ?", (name,))
+    return cursor.rowcount == 1
+
+
+def note_seen(db: sqlite3.Connection, phone: int, app_version: str, now_ms: int) -> None:
+    """The app and the time of the phone's last accepted request."""
+    db.execute("UPDATE phones SET last_app = ?, last_seen = ? WHERE id = ?", (app_version, now_ms, phone))
 
 
 def accept_request(db: sqlite3.Connection, phone_no: str, phone: int, request_ids: list[str]) -> bool:
@@ -195,7 +236,7 @@ def has_lost_changes(db: sqlite3.Connection, seen: int) -> bool:
     if seen == 0 or db.execute("SELECT 1 FROM versions WHERE rev = ?", (seen,)).fetchone():
         return False
     # So that no rev is used twice, even if the server's clock is behind.
-    _set_last_rev(db, max(seen, _last_rev(db)))
+    _set_last_rev(db, max(seen, last_rev(db)))
     return True
 
 
@@ -212,7 +253,7 @@ def add_version(db: sqlite3.Connection, table: str, record_id: str, record: dict
                 base: int | None, phone: int, now_ms: int, was: int | None = None, beat: int | None = None,
                 dropped: int = 0) -> int:
     """Adds one row and returns its rev: the larger of the last rev + 1 and now_ms."""
-    rev = max(_last_rev(db) + 1, now_ms)
+    rev = max(last_rev(db) + 1, now_ms)
     db.execute("INSERT INTO versions (rev, tbl, id, body, phone_no, seq, base, was, beat, dropped, phone, at)"
                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                (rev, table, record_id, to_json(record), phone_no, seq, base, was, beat, dropped, phone, now_ms))
@@ -231,9 +272,9 @@ def push(db: sqlite3.Connection, items: list[dict], phone_no: str, phone: int, n
 
 def _push_one(db: sqlite3.Connection, item: dict, phone_no: str, phone: int, now_ms: int) -> dict:
     table, record = item["table"], item["record"]
-    record_id = _sent_id(table, record)
+    record_id = sent_id(table, record)
 
-    numbers_are_good = _is_count(item["seq"]) and (item["base"] is None or _is_count(item["base"]))
+    numbers_are_good = is_count(item["seq"]) and (item["base"] is None or is_count(item["base"]))
     code = check_record(table, record) if numbers_are_good else "bad-record"
     if code is not None:
         return _refused(db, table, record_id, phone_no, code)
@@ -263,12 +304,12 @@ def _push_one(db: sqlite3.Connection, item: dict, phone_no: str, phone: int, now
     return result
 
 
-def _is_count(value: object) -> bool:
+def is_count(value: object) -> bool:
     # `type(...) is int`: in Python True is an int, and 1.0 == 1.
     return type(value) is int and 0 <= value <= MAX_COUNT
 
 
-def _sent_id(table: str, record: object) -> str | None:
+def sent_id(table: str, record: object) -> str | None:
     """The id to answer with, also for a record that is refused. None if there is none that can be sent back."""
     if not isinstance(record, dict):
         return None
