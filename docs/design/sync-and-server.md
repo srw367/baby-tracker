@@ -1,6 +1,6 @@
 # Design: home server, sync and the move to a new address (Phase 2)
 
-Status: proposed, 2026-12-29. Nothing is built. Needs a security review and the PO's answers (§12).
+Status: proposed, 2026-12-29. Nothing is built. The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
 
 ADRs, all proposed: [0065](../decisions/0065-one-server-one-sync-call.md) (server and API),
 [0066](../decisions/0066-the-server-only-adds-versions.md) (storage),
@@ -32,9 +32,13 @@ The repo is public: this text names no host, address, port or other service. The
 ```
 
 - One Python process, three direct dependencies (FastAPI, uvicorn, pydantic), pinned with hashes. `sqlite3` is built in.
-- It listens on 127.0.0.1 only. `tailscale serve` adds HTTPS. Funnel (public access) stays off, and the deploy script checks it.
+- It listens on 127.0.0.1 only. `tailscale serve` adds HTTPS.
+- **A systemd socket unit holds the port, not the program.** If the port were free while the server is stopped, any program on the Pi could take it, and
+  its scripts would run at the app's address and read entries and token. The socket stays open when the service stops, crashes or restarts (no start or
+  trigger limit). With a damaged database or during a restore the server runs without the database and answers 503.
 - FastAPI's `/docs`, `/redoc` and `/openapi.json` are switched off: the docs pages load scripts from a CDN (P-01).
-- **Same path as today,** `/baby-tracker/`, so GitHub Pages, the PC and the Pi use the same built files. `/` redirects there.
+- **Same path as today,** `/baby-tracker/`; `/` redirects there. **Two builds of one commit:** the Pages build keeps `connect-src 'none'` and has no Connect
+  and no sync code, so a setup code can't be typed into a page that GitHub serves. Only the home build has them. Pages is the default.
 - **The app has an address (name and port) of its own, for good.** Phones tie their storage to it. A path on another
   service's address would share storage with that service. An address that ever served a TEST copy is never used for
   the real app (decision 374), and renaming the Pi later means moving again.
@@ -44,7 +48,7 @@ The repo is public: this text names no host, address, port or other service. The
 | `server/baby_server/store.py` | SQLite: open, table steps, read and add versions. Only file with SQL |
 | `server/baby_server/decide.py` | §4 as one pure function. No I/O |
 | `server/baby_server/api.py` | Two calls, health, limits, app files, headers |
-| `server/baby_server/cli.py` | `phones add/list/revoke`, `check`, `backup`, `restore-test` |
+| `server/baby_server/cli.py` | `phones add/list/revoke`, `check`, `backup`, `restore`, `restore-test` |
 | `src/sync/protocol.ts`, `http.ts`, `engine.ts` | Shapes and reply checks (pure); the only `fetch` in the page; when and what to send |
 | `src/repo/sync.ts` | Read what to send; apply one reply in one transaction. No other sync code touches Dexie |
 
@@ -58,32 +62,46 @@ The repo is public: this text names no host, address, port or other service. The
 | `POST /baby-tracker/api/sync` | yes | Sends changes and fetches changes, in one server transaction |
 
 ```ts
+interface PairRequest { protocol: 1; code: string; deviceId: Uuid }
+interface PairReply { token: string; deviceId: Uuid; server: Uuid }   // §6; 403 `bad-code`, 409 `device-in-use`
+
 interface SyncRequest {
   protocol: 1; schemaVersion: number; appVersion: string;
-  server: Uuid | null;       // the database this phone belongs to; null the first time
+  server: Uuid;              // the database this phone belongs to, from PairReply
+  phoneNo: Uuid;             // §3.3
+  requestIds: Uuid[];        // 1 to 500: the last answered request, all since, and as the last one this request (§3.3)
   since: number;             // fetched up to this rev; 0 = from the start
-  seen: number;              // the highest rev this phone was ever given (§5.3)
+  seen: number;              // the highest rev this phone was given; 0 = none, or after `lost-changes` (§5.3)
+  pull: boolean;             // false while offers are unfinished: no `records`, `since` stays (§5.3)
   push: { table: 'entries' | 'places' | 'sharedSettings';
-          base: number | null;   // the rev this phone's change was made on; null = none known
-          seq: number;           // this row's localSeq: the order of this phone's own edits
-          offer?: true;          // not a change: "do you still have this?" (§5.3)
+          base: number | null;   // the row's rev: what the change was made on; null = none known
+          seq: number;           // the row's localSeq, 1 or more
+          offer?: true;          // not a change: "do you still have this?" (§5.3). Its base is never null
           record: object }[];    // the export shape, without rev, dirty and localSeq
 }
 interface SyncReply {
   server: Uuid; now: UtcMs; appVersion: string; backupAt: UtcMs | null;
-  results: { table; id; outcome: 'stored' | 'same' | 'merged' | 'kept' | 'refused';
-             rev: number | null; code?: string;
-             seq: number;             // the highest seq this phone ever sent for this id
-             record?: object;         // merged, kept: what the server has now
-             lost?: object }[];       // the version that did not win
-  records: { table; rev: number; record: object }[];   // newer than `since`, newest version of each only
-  since: number; more: boolean; stop?: 'update-app';
+  results: { table; id;               // one per item of `push`, in the same order
+             outcome: 'stored' | 'same' | 'merged' | 'kept' | 'refused';
+             rev: number | null;      // of the newest version now; null if refused
+             code?: 'bad-record' | 'too-big' | 'full' | 'newer-stored';   // refused only
+             seq: number;             // the highest seq stored for this id under this phoneNo, or 0
+             record?: object;         // the newest version now, if it doesn't equal what was sent
+             lost?: object }[];       // merged, kept: the sent record, if its values weren't taken
+  beaten: { table; id; rev: number; record: object }[];   // versions this phone's edits replaced (§4.1)
+  records: { table; rev: number; record: object }[];   // newer than `since`, by rev, newest version of each only
+  since: number;                      // the rev of the last one in `records`; as sent if there is none
+  more: boolean; stop?: 'update-app' | 'lost-changes';
   totals: Record<Table, { count: number; sum: number }>;   // §3.4
 }
 ```
 
-**Limits:** 200 records and 1 MB per request, 500 records per reply, 16 kB per record. New ids stop at the app's own
-caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records): code `full`.
+For a setting, `id` is its key. The same table and id twice in `push`, an offer without a `base`, or a list over its limit is a 400. The server decides the items one after the other, then builds
+`beaten`, `records` and `totals`, so these include what this request stored. `records` ends before the first one with a higher `schemaVersion` than the request's; then `stop` is `update-app` and `more` is false.
+
+**Limits:** 200 records and 1 MB per request (counted while it is read), 500 records per reply, 16 kB per record. New ids stop at the app's own
+caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches 200 MB, ten times what two years
+need, nothing more is stored, so a phone in a loop can't fill the disk. Both: code `full`.
 
 **What the server checks.** Per record: a plain object; table and kind known; id a lower-case UUIDv4 (or `home`, or a known form
 of settings key); `schemaVersion` from 1 to the server's; whole-number times inside 2020–2100; flags 0 or 1; texts are
@@ -95,14 +113,18 @@ a real entry (ADR 0066). A record that fails is `refused` by itself and stays un
 | --- | --- | --- | --- |
 | no answer, 30 s, 5xx | Offline, private network off, Pi down | `Not synced since 2:10 PM · 3 waiting` | Tries again (§3.1) |
 | 401 `not-connected` | Token missing, wrong or revoked | `This phone is not connected to the home server.` | Stops until connected again |
-| 409 `server-older` | The phone's data version is newer | `The home server needs an update. Your entries are kept here.` | Tries again later |
+| 409 `server-older` | The phone's data version or `protocol` is newer | `The home server needs an update. Your entries are kept here.` | Tries again later |
+| 409 `app-older` | The server no longer supports this `protocol` (§7) | `Update the app to sync. Your entries are kept here.` | Looks for the update |
 | 200 `stop: update-app` | Records newer than the app can read | `Update the app to see the other phone's entries.` | Its changes were taken; looks for the update |
 | 409 `other-server` | Another database answers | `This is not the server this phone was connected to.` | Sends nothing, stops |
-| 409 `lost-changes` | The server went back in time | nothing | §5.3 |
+| 409 `new-number` | The last accepted request isn't among `requestIds` | nothing | §3.3 |
+| 200 `stop: lost-changes` | The server went back in time. All lists are empty and nothing of `push` was looked at | nothing | §5.3 |
 | 413, 400 | Too big, malformed | `Sync problem (code)` | 413: halves the batch |
 | `refused` | One record | `1 entry can't be sent (code)`, in Settings | Keeps it; tries again at the next start |
 
-Codes are fixed words. An error never repeats what was sent; FastAPI's own validation reply, which does, is replaced.
+The checks run in this order: token, size, shape (all but the content of `record`), `server`, `protocol` and `schemaVersion`, `phoneNo` and `requestIds`, `seen`. **With a 4xx reply to a sync nothing is stored:** the
+transaction is rolled back. That is why `lost-changes` is a 200: the server does save the request's id and its raised counter then (§3.3, §5.3). Codes are fixed words. An error
+never repeats what was sent; FastAPI's own validation reply, which does, is replaced. `appVersion` must match a version pattern. All of `/api/` is `no-store`.
 
 ## 3. How a phone syncs
 
@@ -123,94 +145,137 @@ Home header: `Synced 2 min ago`, with `· 3 waiting` if anything is unsent. Sett
 
 ```
 phone                                                          server (one BEGIN IMMEDIATE transaction)
-read ≤ 200 unsent rows, note each localSeq
+one Dexie transaction: a new request id;
+  read ≤ 200 unsent rows, note each localSeq
       settings, places, then entries; a `pair:` record
       always in one request with the unsent entry it names
-POST sync ───────────────────────────────────────────────────> token, limits, server id, `seen`
-                                                               each record: decide() (§4) -> add a version, or not
-                                                               page of versions newer than `since`
+      nothing unsent: the next offers, if any (§5.3)
+POST sync ───────────────────────────────────────────────────> the checks of §2
+                                                               each record: decide() (§4.1) -> add a version, or not
+                                                               `beaten`; page of versions newer than `since`
 one Dexie transaction <──────────────────────────────────────  COMMIT to disk, then reply
-  results, records, new `since` and `seen`
-repeat while `more`, or something is still unsent
+  beaten, results, records, new `since` and `seen`
+repeat while `more`, or something is unsent or to be offered
 ```
 
-**Applying a reply** (`src/repo/sync.ts`), all or nothing:
+**Applying a reply** (`src/repo/sync.ts`), all or nothing, in this order. A reply is thrown away if its request was given up, or if `phoneNo` has changed since.
 
-| Result | Row unchanged since it was sent | Changed meanwhile |
-| --- | --- | --- |
-| `stored`, `same` | `rev` set, `dirty = 0`, nothing else | `rev` set, still unsent |
-| `merged`, `kept` | Replaced by `record`, `dirty = 0`, `localSeq + 1`; `lost` goes on the list (§4.3) | Nothing: the next round settles it |
-| `refused` | Nothing | Nothing |
+1. Each `beaten` version goes on the list (§4.3).
+2. Each result. "Unchanged" means that the row's `localSeq` is still the `seq` that was sent.
 
-| Fetched record | This phone's row |
-| --- | --- |
-| No row | Added |
-| Unsent change here | Skipped. The change is sent next, and its result brings the final state |
-| Same or higher `rev` | Skipped |
-| Same content | Only `rev` set |
-| Other content | Replaced, `localSeq + 1` |
-| Damaged row here | Replaced, but stays deleted if it was deleted |
+   | Result | Row unchanged | Row changed meanwhile |
+   | --- | --- | --- |
+   | `stored`, `same` | `rev` set, `dirty = 0`. With a `record` (the entry was deleted): replaced by it, `localSeq + 1` | Only if the row is unsent and the result's `rev` is higher than its own (`null` = 0): `rev` set, still unsent |
+   | `merged`, `kept` | Replaced by `record`, `rev` set, `dirty = 0`, `localSeq + 1`; `lost` goes on the list | Nothing: the next round settles it |
+   | `refused` | Nothing | Nothing |
+
+   Then, if `localSeq` is lower than the result's `seq`, or equal to it on a row changed meanwhile: `localSeq = seq + 1`.
+   A `record` with a higher `schemaVersion` than the app's isn't applied: `lost` goes on the list, the row stays as it is and is settled after the update.
+3. Each fetched record, if `pull` was true. First match wins:
+
+   | This phone's row | Action |
+   | --- | --- |
+   | None | Added, `dirty = 0` |
+   | Damaged | Replaced. If it was deleted, it stays deleted and that is unsent. If it held an unsent change, that can't be read: listed as repaired (§4.3) |
+   | Untouched default (§5.1) | Replaced, `dirty = 0`, `localSeq + 1` |
+   | Unsent change | Skipped. The change is sent next, and its result brings the final state |
+   | Same or higher `rev` | Skipped |
+   | Equal (§4.1) | Only `rev` set |
+   | Anything else | Replaced, `localSeq + 1` |
+4. `since` = the reply's, if `pull` was true and `since` still has the value that was sent. `seen` = the highest `rev` in the results and records, if higher.
 
 - Every fetched record goes through the import's steps: rebuild from the fixed field list, `migrateRecord`, validate in import mode.
-  One that fails is **stored as it came**, so nothing is lost: the Timeline shows it as "Can't be read" and a later app may read it.
+  One that fails is **stored as it came**, so nothing is lost: the Timeline shows it as "Can't be read" and a later app may read it. Its own
+  `rev`, `dirty` and `localSeq` are dropped first: only the reply's `rev` counts. The next data upgrade must leave such a row in place.
 - **`localSeq + 1` when the content changes** makes today's checks work across phones: an open edit form says "The entry
-  changed", and Undo refuses. So the pull does *not* empty the Undo slot. That was the plan (ADR 0028), but the first sync, a
+  changed", and Undo refuses. Today only medicine and temperature forms check it. **Every edit form must** (bottle, diaper, solids, sleep and the rest), also in
+  `updateSleepDetails` and in the second write of a sleep save. So the pull does *not* empty the Undo slot. That was the plan (ADR 0028), but the first sync, a
   second after logging, would then have taken Undo away (N-09).
 - `doseHistoryConfirmed` stays only if product, name and dose are unchanged. It is never set by a sync: a dose from the other
   phone is shown as the last dose but not filled in until confirmed here (ADR 0033, §11).
 - Running screens refresh place, comment and details from the live row when nothing typed is waiting (ADR 0026, rule 11).
-- `since` moves only if it still has the value that was sent, so two tabs can't disturb each other.
-- After a result, `localSeq` is raised above the `seq` in the reply if it was lower. That happens only on a phone that was restored to an older day.
-- An unsent row that can't be read is sent only if it is deleted. Settings counts the others.
+- A damaged row is never sent or offered. If it has a `rev`, it is fetched again (§3.4). Settings counts the others.
 
 ### 3.3 Repeats and interruptions [D-04, D-07, SYNC-02, SYNC-05, SYNC-07]
 
 - The server replies only after the commit is on disk (WAL, `synchronous=FULL`).
 - A request is stored whole or not at all, and a reply is applied whole or not at all.
-- **A repeat can't duplicate or undo anything.** Ids come from the phone, so nothing doubles. `seq` tells the server that it has already
-  had this edit, or a later one from the same phone. It then adds nothing and replies with what it has now. Without this, a repeat after a
-  lost reply could overwrite an edit the other parent made in between, and a request held up on the way could overwrite this phone's own newer edit.
+- **A repeat can't duplicate or undo anything.** Ids come from the phone, so nothing doubles. `seq` tells the server that it already has this
+  edit, or a later one from the same phone (§4.1, row 4).
+- **Phone number and request ids** show the server that a phone was restored to an older day, or that a request arrives late:
+  - `phoneNo` is a random UUID that the phone makes each time it is connected. Every request, repeats included, gets a random id, added to the end of the list `requestIds`. Both are in
+    `deviceMeta` (§3.5). The id is saved **before** the request leaves, and the request carries the whole list.
+  - On a 200 that isn't thrown away (§3.2), `lost-changes` included, the phone drops the ids that stand before the answered request's, in the transaction that applies the reply. If that id is no longer in
+    the list, it drops nothing. An error or a missing reply leaves the list as it is.
+  - The server keeps, per `phoneNo`, the id of the last request it accepted (`numbers`, §7). An unknown `phoneNo` is accepted. A known one is accepted only if that id is in the list. Accepting saves
+    the new request's id in the same transaction, also with `lost-changes`. Otherwise the reply is 409 `new-number` and the saved id stays.
+  - So a phone restored to an older day is noticed however often it has tried offline: it can't know the ids of the requests it no longer remembers. A late request is refused
+    and changes nothing, because its list lacks the ids that came after it.
+  - On `new-number` the phone makes a new `phoneNo`, empties the list and sends its unsent rows again at once. Rows, `rev`, `localSeq`, `since`, `seen` and `offerFrom` stay.
+  - **The bound:** with 500 ids in the list (about 20 kB, some 16 hours on screen without an answer) the phone does the same by itself before its next request. That is as safe as `new-number`; at worst a
+    parent sees a notice too many. It never shortens the list in any other way.
+  - **A new number means:** in `decide()` the phone's earlier versions count as another phone's. An edit made on an old state is then a conflict that a parent sees, not
+    an ordinary edit that overwrites silently. Token, name and `deviceId` stay the same, and `beaten` goes by the phone's name, so no notice is lost.
+  - **Connecting again** to the same database makes a new number and empties the list as well. `since`, `seen` and `offerFrom` stay: with `seen = 0` the phone wouldn't notice a restored server, and
+    an entry it had deleted could come back.
+  - Two tabs may overtake each other. That costs a new number and nothing else.
 
 ### 3.4 Checking that nothing is missing [D-07, UN-2]
 
 With nothing unsent and all pages fetched, the phone compares its own `count` and `sum` (of `rev mod 2^31`) per table with `totals`:
-after the first sync, after §5.3, and once a day. A difference starts one full round (`since = 0` and offers, §5.3). If it remains:
-`This phone has 1,203 entries, the server 1,204.` No data is changed by the check.
+after the first sync, after §5.3, and once a day. Untouched defaults (§5.1) don't count. A difference, or a damaged row with a `rev`, starts one full round
+(`since = 0` and offers, §5.3; `seen` stays). If it remains: `This phone has 1,203 entries, the server 1,204.` No data is changed by the check itself.
 
 ### 3.5 Local state
 
-`deviceMeta`, never exported, no storage version needed: `sync` `{ token, server, since, seen, offerFrom, lastSyncAt, backupAt, checkedAt }`,
+`deviceMeta`, never exported, no storage version needed: `sync` `{ token, server, phoneNo, requestIds, since, seen, offerFrom, lastSyncAt, backupAt, checkedAt }`,
 `syncNotices` (§4.3) and `olderToCheck` (same-event.md §3). They replace the reserved names in data-model §2.5.
 
 ## 4. Conflicts [D-04, D-05, D-12, F-04, SYNC-03, SYNC-04, SYNC-06]
 
 ### 4.1 The rule: `decide(item, versions)`
 
-`now` is the newest stored version. "Same" ignores `rev` and `schemaVersion`. Phone clocks are never compared. First match wins:
+`versions` are all stored versions of this table and id, oldest first. Phone clocks are never used for order. Settings have no `deleted` and only entries have `running`: a missing one counts as 0.
 
-| # | Case | Result |
+| Word | Meaning |
+| --- | --- |
+| `now` | The newest version |
+| `mine` | The versions stored under this request's `phoneNo`, offers included |
+| `newer` | The versions with `rev` > `base`; all of them if `base` is null |
+| `baseV` | The version with `rev` = `base`, if the server has it |
+| equal | The same JSON apart from `rev` and `schemaVersion`. Compared as text with sorted keys, because in Python `True == 1` |
+| same values | Equal, also apart from `updatedAt` and `deleted`. Needed because a delete changes `updatedAt` |
+
+Three ways to answer. Each added version gets the item's `phoneNo`, `seq` and `base`:
+
+- **store(beat):** adds the record. If `now` is deleted, the added version is deleted too, but its values are taken (same-event.md §7, point 4). Outcome `stored`.
+- **delete(lost):** adds `now` with `deleted: 1` and nothing else changed. Outcome `merged`. The version is marked `dropped = 1` if there is a `lost`.
+- **keep(lost):** if the record is deleted and `now` isn't, this is **delete(lost)**: a deletion always wins. Otherwise nothing is added, outcome `kept`.
+
+First match wins:
+
+| # | Case | Answer |
 | --- | --- | --- |
-| 1 | Nothing stored for this id | Stored |
-| 2 | Same as `now` | `same` |
-| 3 | An offer | §5.3 |
-| 4 | This phone already sent a higher `seq` for this id, or the same `seq` with the same content | A repeat or a late request: `kept`. `lost` = the record, unless that content is already stored as a version |
-| 5 | `now` has a higher data version than the record | `refused`, `newer-stored`: update the app first |
-| 6 | `seq` is higher than all this phone sent for this id, and every version newer than `base` came from this phone, or there is none | An ordinary edit: stored |
-| 7 | `base` is null and this phone never sent this id | Two histories meet: `kept`, `lost` = the record, unless it equals an older version (§5.1). If the record is deleted: `now` + `deleted: 1` |
-| 8 | The record changes nothing but `deleted` against its `base` | `now` + `deleted: 1`: a deletion brings no values |
-| 9 | The record changes nothing at all against its `base` | `kept`, nothing `lost` |
-| 10 | It says "running" and `now` is stopped | `kept`, `lost` = the record |
-| 11 | Anything else: both changed it | **The later arrival wins**, whole: stored, `lost` = `now` |
+| 1 | No versions | store. For an offer with `was = base` |
+| 2 | The record equals `now` | Nothing added, outcome `same` |
+| 3 | It is an offer | The offer rule, §5.3 |
+| 4 | A repeat: `mine` has a version with `seq` ≥ the item's `seq` **and** `rev` > `base` (any `rev` if `base` is null) | keep(the record). keep(nothing) if any version equals the record, or if `mine` has one with exactly this `seq` and `dropped = 0` |
+| 5 | `now` has a higher `schemaVersion` than the record | Outcome `refused`, code `newer-stored`: update the app first |
+| 6 | An ordinary edit: `newer` is empty, or all of `newer` is in `mine` | store |
+| 7 | Two histories meet: `base` is null and `mine` is empty | Record deleted: delete(the record), or delete(nothing) if any version has the same values. Otherwise: keep(the record), or keep(nothing) if any version equals it |
+| 8 | None of `newer` is in `mine`, `baseV` exists and is live, the record is deleted and has the same values as `baseV` | delete(nothing): a deletion brings no values |
+| 9 | None of `newer` is in `mine`, `baseV` exists, the record has the same values and the same `deleted` as `baseV` | keep(nothing) |
+| 10 | The record is running and `now` isn't | keep(the record) |
+| 11 | Anything else: both changed it | store with `beat` = the `rev` of `now`. **The later arrival wins,** whole |
 
-Rows 8 and 9 need the `base` version; without one on the server, they don't apply. "This phone" is its row in `phones` (§7).
-
-**Always, before storing:** if `now` is deleted, the new version is deleted too. Its values are still taken, so a correction on a deleted
-entry isn't lost (same-event.md §7, point 4).
+**`beaten`** makes sure that a lost reply doesn't lose the notice. After all items are decided, the reply lists, for each version with `rev` > the request's `since`, a `beat` and
+the same phone *name*, the version it beat. So it is repeated until `since` has passed it.
 
 - Row 11 is D-04 as written. "Last" means last to reach the server, as the PO decided (Q9). A phone that was offline for a week can so
-  replace yesterday's edit. That is why `lost` exists.
-- Row 10 stops an old copy from restarting a stopped timer. An Undo of Stop still works, because it falls under row 6.
-- **Places and settings** follow the same table, each setting key by itself. `lost` isn't shown for them. A removed place stays removed.
+  replace yesterday's edit. That is why the beaten version is shown.
+- Row 10 stops an old copy from restarting a stopped timer. An Undo of Stop still works: it falls under row 6.
+- "None of `newer` is in `mine`" in rows 8 and 9: after a lost reply, an Undo looks like "nothing changed" against its old `base`, but it is a real edit.
+- **Places and settings** follow the same table, each setting key by itself; what lost isn't shown for them. A removed place stays removed.
 
 ### 4.2 Running timers [F-04, F-09, TZ-02]
 
@@ -234,10 +299,12 @@ until each is answered.
 | Notice | When | Text | Buttons |
 | --- | --- | --- | --- |
 | Deleted | A sync deletes a **medicine** entry that was live here | `Deleted on the other phone: Tylenol · 2.5 mL · 3:02 AM` | OK, Bring back |
-| Changed on both | `lost` is not empty, any kind | `Both phones changed this entry.` with both versions | Keep as it is, Use the other version |
+| Changed on both | A `lost` or `beaten` version, any kind, whose values differ from the entry's | `Both phones changed this entry.` with both versions | Keep as it is, Use the other version |
+| Repaired | §3.2: a damaged row with an unsent change was replaced | `A damaged entry was replaced by the home server's copy.` | OK |
 
-"Use the other version" is a normal edit; it isn't offered for a running copy of a stopped timer. "Bring back" is D-12's copy. When the list is full, the oldest
-notice that isn't medicine goes; the version is still on the server.
+"Use the other version" is a normal edit; it isn't offered for a running copy of a stopped timer. On a deleted entry the button is "Bring back", D-12's copy. A `beaten` version comes
+several times: its `rev` makes it one notice, and the phone remembers the ones already answered. A `lost` record equal to one already listed for that entry isn't listed again. When the list is full, the oldest notice that isn't medicine goes; the version is
+still on the server.
 
 ### 4.4 Undo of a delete [N-09, D-05, SYNC-04]
 
@@ -256,7 +323,8 @@ Every record on both phones is unsent with `rev = null`. The first phone fills t
 | One deleted | Deleted on both; a medicine entry is named |
 | Different | **Nobody knows which is newer**, and clocks may not decide. The server's stays, the other one is listed under "Changed on both" |
 
-- An untouched default (Home, home time zone with `localSeq = 1` and `rev = null`) isn't sent and doesn't count as waiting.
+- An untouched default (Home, home time zone with `localSeq = 1` and `rev = null`) isn't sent and doesn't count as waiting. **A fetched record replaces it,** although it is marked
+  unsent. Otherwise a home time zone chosen on one phone would never reach the other (D-11).
 - Settings that change on the second phone are listed when the first sync ends, with the import's texts.
 - Two places with one name: both stay stored, lists show one (`pickMatch`). By-place statistics must group by name.
 - **One medicine added on both phones has two ids, so its dose is no longer filled in on either** (ADR 0032). Safe, but noticeable (§11).
@@ -266,10 +334,12 @@ Every record on both phones is unsent with `rev = null`. The first phone fills t
 
 | Situation | What happens |
 | --- | --- |
-| Import on a connected phone | A record the phone has **keeps its `rev`**; a new one gets `null`. Today both get `null`, so the server couldn't tell what the phone knew |
+| Import on a connected phone | A record the phone has **keeps its `rev`**, if the row is readable; a new one gets `null`. Today both get `null`, so the server couldn't tell what the phone knew |
+| The import meets a damaged row | With `rev = null` it takes the file's copy, as today. With any other `rev` **the import skips it** and starts a full round (§3.4): the server's copy may be newer than the file's |
 | Old backup imported on a reinstalled phone | Copies the server has seen are recognised (row 7). Unseen, different ones are listed (row 7). An old backup never replaces a newer edit |
 | Browser storage lost | The app opens empty and says `Not connected to the home server`. Connect again: everything comes back except what was unsent |
-| The whole phone restored to an older day | It has an old `since` and catches up. Unsent changes from that day are recognised as repeats (row 4). A new edit made before it has caught up may be listed instead of stored; nothing is dropped unseen |
+| Token replaced or revoked, storage still there | Connect again: `since` and `seen` stay (§3.3). Unsent rows are sent as usual |
+| The whole phone restored to an older day | It doesn't know the last accepted request, so it gets a new number (§3.3) and then catches up. An edit made before that is decided as a conflict and listed; an edit made afterwards is an ordinary one |
 | `localSeq` isn't a whole number | Every write uses one `nextSeq()`: such a value restarts at 1 instead of growing as text (#192, #46) |
 
 ### 5.3 The server is restored from an older backup [D-04, P-07, BKP-02]
@@ -278,37 +348,50 @@ The phones then know changes that the server has lost. Two rules find and repair
 
 - **A rev number is never used twice.** `rev` = the larger of the last rev + 1 and the *server's* time in ms. So revs always rise, and after a
   restore every new one is above all that were lost. The service starts only after the Pi has set its clock. On `lost-changes` the server also
-  moves its counter above the phone's `seen`. Phone clocks play no part (D-04).
-- **Every rev ever given out must exist,** since versions are never removed. If `seen` isn't in the table, the server has lost changes. This also
+  raises its counter (the last rev, in `meta`) to the phone's `seen`, if that is higher. Phone clocks play no part (D-04).
+- **Every rev ever given out must exist,** since versions are never removed. If `seen` isn't 0 and isn't the `rev` of any version, the server has lost changes. This also
   catches a power cut in which the SD card dropped a "stored" write.
 
-```
-409 lost-changes ─> phone: since = 0, seen = 0, offerFrom = start
-                 ─> sends unsent changes as usual, then every clean row as an offer (position kept in offerFrom)
-server, offer:   nothing stored, or age(now) < base  ─> stored, with was = base      age = was, or else rev
-                 otherwise                           ─> `kept`: the server's is as new or newer
-```
+**The phone, after `lost-changes`:**
 
-`was` settles the case where a phone with an older copy offers first. Until both phones have synced, the server may lack entries. What neither phone ever
-fetched and the backup lacks is gone, which can only be history on a phone that was lost too.
+1. `since = 0`, `seen = 0`, `offerFrom` = start. All further requests carry `pull: false`. `seen` rises again with the results (§3.2), so a second restore is noticed too.
+2. It sends what is unsent, always before offers, also when something new is logged in between.
+3. Then it offers every clean, readable row, in a fixed order. `offerFrom` moves with each reply.
+4. Nothing unsent and nothing left to offer: `offerFrom` is cleared, and this request is the first with `pull: true`. Fetching earlier would replace the very rows that the server lacks.
 
-A database with another `server` id (a TEST database, or a new empty one) is refused by the phone instead. Joining a new one is a parent's choice in Settings.
+**The server, for an offer** (row 3 of §4.1; rows 1 and 2 come first). The *age* of a version is its `was`, or else its `rev`.
+
+| # | Case | Answer |
+| --- | --- | --- |
+| 3a | The age of `now` < `base` | store with `was = base`: the phone's copy is newer |
+| 3b | No version equals the record | keep(the record): a copy the server doesn't know and doesn't take is always listed, never dropped silently |
+| 3c | Otherwise | keep(nothing) |
+
+By keep, an offered deletion always wins. `was` settles the case where a phone with an older copy offers first. Until both phones have synced, the server may lack entries. What neither phone
+ever fetched and the backup lacks is gone, which can only be history on a phone that was lost too.
+
+A database with another `server` id (a TEST database, or a new empty one) gets 409 `other-server` instead. Joining a new one is a
+parent's choice in Settings when connecting: the phone sees another `server` in `PairReply`, asks, and then starts as after `lost-changes`, with a new number.
 
 ## 6. Who may use it [P-02 to P-05, P-09, F-09]
 
 | Layer | Gives | Doesn't give |
 | --- | --- | --- |
 | Private network | Encrypted; no open port at home; an unknown device can't connect | Every device on the network could reach the server, and so can every program on the Pi |
-| Network rule for this one port | Only the two parents' accounts | Protection from other programs on the Pi |
+| Network rules (below) | Only the two parents' accounts reach this port | Protection from other programs on the Pi |
 | **Token per phone** | Both of the above, and one phone can be cut off alone | Protection from someone using an unlocked phone |
 
-- **Connecting:** the PO runs `phones add iphone` on the Pi. It prints a 10-character code, valid once, for 15 minutes, and void after 5 wrong tries. The
-  parent types it in Settings. The phone receives a random 256-bit token, kept in `deviceMeta`; the server stores only its SHA-256.
-- Neutral names only (`iphone`, `android`). A new code for a name replaces its old token when used and returns the same `deviceId`, so a reinstalled phone
-  keeps its author. A `deviceId` held by another active name is refused.
+- **What the PO must set in the network's settings** (before piece 8). A new network lets every device reach every other. Its rules can only allow, never forbid, so one more rule for this
+  port changes nothing: **the default "everything may reach everything" has to be replaced** by a list of what is allowed. In the end: the app's port is reachable only from the two
+  parents' accounts; everything else the household uses today is listed too, or it stops working; nobody may switch on Funnel (public access). Check: another device or account can't open the app.
+- The app's port is none of 443, 8443 and 10000, the only ones Funnel can publish. The deploy script checks as well that Funnel is off.
+- **Connecting:** the PO runs `phones add iphone` on the Pi. It prints a 10-character code, valid once and for 15 minutes. The parent types it in Settings. A wrong code
+  names no phone, so it counts against **all** open codes; after 5 they are void. The phone receives a random 256-bit token, kept in `deviceMeta`; the server stores only its SHA-256.
+- Neutral names only (`iphone`, `android`). A new code for a name replaces its old token when used. If the name already has a `deviceId`, the reply returns that one and the phone
+  takes it over, so a reinstalled phone keeps its author. Otherwise the phone's own is stored; one held by another active name is refused.
 - **Who logged it** is `createdBy` and the parent name, as today. The server accepts entries whose `createdBy` isn't the sender (copies, imports).
 - No password anywhere, and nothing secret in the repo. The identity headers of `tailscale serve` aren't used: a program on the Pi could forge them.
-- Server headers: the CSP plus `frame-ancestors 'none'`, `nosniff`, no CORS. In the app `connect-src` becomes `'self'` (amends ADR 0018). The worker's `decide()` already
+- Server headers: the CSP plus `frame-ancestors 'none'`, `nosniff`, no CORS. In the home build `connect-src` becomes `'self'` (amends ADR 0018). The worker's `decide()` already
   leaves `/api/` alone.
 
 ## 7. Server storage and updates [D-08, N-05 to N-08]
@@ -317,23 +400,29 @@ A database with another `server` id (a TEST database, or a new empty one) is ref
 CREATE TABLE versions (            -- rows are only ever added
   rev INTEGER PRIMARY KEY, tbl TEXT NOT NULL, id TEXT NOT NULL,
   body TEXT NOT NULL,              -- the record as JSON
-  was INTEGER,                     -- offers only: the rev it had before (5.3)
-  phone INTEGER NOT NULL, seq INTEGER NOT NULL,     -- who sent it, and that phone's localSeq
-  at INTEGER NOT NULL);            -- server time
+  phone_no TEXT NOT NULL, seq INTEGER NOT NULL, base INTEGER,    -- as sent
+  was INTEGER,                     -- stored offers only: = base (5.3)
+  beat INTEGER,                    -- row 11 only: the rev it replaced
+  dropped INTEGER NOT NULL,        -- 1: a deletion was taken from the record, its values were not
+  phone INTEGER NOT NULL, at INTEGER NOT NULL);     -- which phone (phones.id), server time
 CREATE INDEX versions_key ON versions (tbl, id, rev);
-CREATE TABLE phones (id INTEGER PRIMARY KEY, name TEXT, device_id TEXT, token_hash TEXT, code_hash TEXT,
+CREATE INDEX versions_beat ON versions (phone, rev) WHERE beat IS NOT NULL;
+CREATE TABLE numbers (phone_no TEXT PRIMARY KEY, phone INTEGER NOT NULL, last_request TEXT NOT NULL);   -- 3.3
+CREATE TABLE phones (id INTEGER PRIMARY KEY, name TEXT UNIQUE, device_id TEXT, token_hash TEXT, code_hash TEXT,
                      code_until INTEGER, tries INTEGER, last_app TEXT, last_seen INTEGER, revoked INTEGER);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);    -- server id, rev counter
 ```
 
-The current record is the row with the highest `rev` for its key. A trigger refuses UPDATE and DELETE on `versions`. Two years are about 20 MB. Each pairing is a new row in `phones`.
+The current record is the row with the highest `rev` for its key. A trigger refuses UPDATE and DELETE on `versions`. Two years are about 20 MB. A phone name has one
+row in `phones`; connecting again replaces its token. A `phone_no` that belongs to another phone gets `new-number`.
+`last_app` and `last_seen` are written with each accepted request.
 
 **The server's own tables** have a number in `PRAGMA user_version`. A start runs missing steps in one transaction, after a copy of the file. A database newer than the program
 is refused. **Records are not migrated on the server:** they keep the version they were written in, and phones run the existing `migrateRecord` on arrival. So there is
 no second set of migrations.
 
 **A release is one folder** with the app files and the server, built on the PC from a commit with green CI and copied over SSH. `current` points to it; going back means pointing to the
-previous folder. GitHub gets no access to the Pi, and the Pi needs no Node.
+previous folder. GitHub gets no access to the Pi, and the Pi needs no Node. The folder belongs to root and the service can't write to it. Host and port come from a file that git ignores.
 
 | Phone | Server | Effect |
 | --- | --- | --- |
@@ -348,19 +437,28 @@ previous folder. GitHub gets no access to the Pi, and the Pi needs no Node.
 
 Every night a systemd timer (`Persistent=true`: a missed night is made up at the next start) runs `backup`:
 
-1. Is the drive there? The folder must be a **mount point** and hold a marker file. Otherwise the copy would land on the SD card unnoticed.
+1. Is it the right drive? The folder must be a **mount point** and hold a marker file with **this database's `server` id**. Otherwise the copy could land on the SD card unnoticed, or TEST
+   copies could push out real ones. TEST also has its own system user and its own folders.
 2. Copy with SQLite's online backup to a temporary name. The server keeps running. Copying the file itself would miss the `-wal` file.
 3. Open the copy read only: `integrity_check`, record counts and highest `rev` not lower than in the last good copy.
 4. Flush, rename to `baby-YYYY-MM-DD.sqlite`, note the time in a status file next to the database (`backupAt`).
 5. Only then remove copies beyond the **newest 30**. By count, not by date: after two months without a drive, a date rule would delete all old copies.
 
+**Who can read the copies:** only the service's user. FAT and exFAT drives have no file owners, so the drive is mounted with that user as owner and `umask=077`. Copies on the SD card have mode 0600.
+
 **No drive, or a failed step:** nothing on the drive is removed, and a copy goes to the SD card (newest 3). When `backupAt` is more than 2 days old, both phones show
 `No backup since Dec 27` on Home. Nobody needs to read a log.
 
-**Restore,** in the README, at most 15 minutes: stop the service; *move* the database and its `-wal` and `-shm` files aside, never delete them; copy the backup in; `check`; start; open both
-phones and wait for `Synced`. The phones bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be connected again.
+**Restore,** in the README, at most 15 minutes, led by `restore`:
 
-**Testing it.** `restore-test` starts a second server on the newest USB copy, in a temporary folder and on another port, and reads every record. It runs weekly. BKP-02 is done by hand twice: on
+1. The server lets go of the database and answers 503. The socket keeps the port (§1).
+2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`.
+3. **`phones list`: revoke again every phone revoked since the backup.** The backup still holds its token as valid. The command waits for this answer.
+4. The server opens the database. Open both phones and wait for `Synced`. They bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be
+   connected again.
+
+**Testing it.** `restore-test` copies the newest USB copy to a temporary folder, reads every record through the server's own code without opening a port, and deletes the copy, also after an error.
+It runs weekly. BKP-02 is done by hand twice: on
 TEST data before the real move, and once in the acceptance week.
 
 ## 9. Moving the real entries [D-07, D-09, P-01, UN-5]
@@ -379,15 +477,18 @@ worked. Old and new app are built from the same commit. No timer is running. One
 | 5 | Old app: export **again**. New app: import that file | `Everything in this file is already on this phone.` This compares every record in full, so it is the proof that nothing is missing | The old app still has everything |
 | 6 | New app: type the setup code, wait for `Synced` | `0 waiting`, and §3.4 agrees | Turn sync off. Before the second phone joins, the server database can be set aside and started afresh |
 | 7 | Log one entry | It is there after closing and opening | |
-| 8 | Second phone: steps 1 to 7 | Then import each phone's file once more: nothing new. Same counts on both. Yesterday looks the same | New app: export; old app: import |
+| 8 | Second phone: steps 1 to 7 | Then import each phone's file once more: nothing new. Same counts on both. Yesterday looks the same | The full way back, below |
 | 9 | Answer "Logged twice?" and "Changed on both" | | Undo |
 
 - **"Yes" in step 3** takes over the old `deviceId`, so old entries still say "This phone" and D-12 doesn't see one phone as two. It is offered only before connecting and while
   the phone has no entries of its own.
-- **From step 5 on, use only the new icon.** The old app keeps working, and an entry logged there by habit isn't lost, but the other parent doesn't see it.
+- **The full way back** (from step 7 on), per phone: export from the new app *and* from the old one, and keep both files. Empty the old app (remove its icon; on Android also clear its site data), add it again, import the
+  new app's file. Importing over the old entries isn't enough: an import adds entries and deletions, but keeps the phone's copy of an entry that was **edited** since.
+- **From step 5 on, use only the new icon.** The old app keeps working, and an entry logged there by habit isn't lost, but the other parent doesn't see it. An edit made there does not
+  come over later, for the same reason.
 - **Old app:** after step 8, GitHub Pages gets a last release of the same version, marked `Old copy · use the new app`, by the build that marks the TEST copy (ADR 0062). It costs the
   real app nothing. The mark names no address. After that `main` no longer deploys to Pages.
-- **At least 30 days later,** per phone: export from the old app, import in the new one (this collects stray entries), then remove the old icon. **On the iPhone that deletes the old entries for
+- **At least 30 days later,** per phone: export from the old app, import in the new one (this collects stray entries; the summary counts entries that differ, to be looked at by hand), then remove the old icon. **On the iPhone that deletes the old entries for
   good.** Then delete the backup files, and last of all switch Pages off.
 
 Phones then use files only for backups, which also ends the iPhone–Android handoff of #76.
@@ -397,8 +498,9 @@ Phones then use files only for backups, which also ends the iPhone–Android han
 | Threat | Answer | What remains |
 | --- | --- | --- |
 | Lost or stolen phone | Remove it from the private network, `phones revoke`. The screen lock protects the entries on it | An unlocked phone shows everything (P-08 comes later) |
-| Another service on the Pi | Own system user, folder mode 700, 127.0.0.1 only, token needed, systemd limits on files and memory | A program with root rights can read the file |
-| Logs | One line per request: time, phone name, counts, code, duration. No ids, texts, bodies or tokens; uvicorn's own log is off; errors log type and line only | When the phones were used |
+| Another service on the Pi | Own system user, folder mode 700, 127.0.0.1 only, port held by the socket unit, token needed, backups readable by that user only, systemd limits on files and memory | A program with root rights can read the file |
+| The server sends data out | systemd blocks every connection except to the Pi itself | |
+| Logs | One line per request: time, phone name, counts, code, duration. No ids, texts, bodies or tokens; uvicorn's own log is off; errors log type and line only, never a traceback | When the phones were used |
 | USB drive taken | Entries are readable, tokens aren't usable | §12, question 4 |
 | The network provider | Sees which devices talk and when, never the content | Accepted with the choice of Tailscale |
 | **The server's name becomes public:** certificates are listed in open logs | Give the machine and the network neutral names **before** HTTPS is switched on | The neutral name |
@@ -451,26 +553,31 @@ V = Vitest, Y = pytest, P = Playwright with a real local server, M = on the phon
 
 | # | Piece | Requirements | Tests | PO reviews |
 | --- | --- | --- | --- | --- |
-| 1 | App, can go to Pages now: the clock fixes of §4.2, `nextSeq()`, import keeps `rev` (#192), running screens follow the live row | F-04, D-04, D-09, N-09 | V, P | |
+| 1 | App, can go to Pages now: the clock fixes of §4.2, `nextSeq()`, import keeps `rev` of readable rows (#192), every edit form checks `localSeq` (§3.2), running screens follow the live row | F-04, F-07, D-04, D-09, N-09 | V, P | |
 | 2 | App, can go to Pages now: D-12 (same-event.md) with the notice list of §4.3 | D-12, F-21 | V, P | Look |
-| 3 | Server core: `store.py`, `decide.py` | D-04, D-05, D-08, SYNC-03, -04, -06 | Y: every row of §4.1 and §5.3; ≥ 90% branches | **Python** |
-| 4 | Server API: sync, pair, limits, app files, headers, logs | D-02, P-01, P-05, P-09, N-05 | Y: codes, limits, 401, nothing sent appears in a log or error | **Python** |
-| 5 | App: `src/sync/`, `src/repo/sync.ts`, no screens, off until connected | D-02, D-04, D-05, D-07 | V, P, and the simulation below | |
-| 6 | App: connect, header line, Settings, "same phone" question, CSP | D-06, F-09, P-05, N-01, N-04 | V, P: SYNC-01, D-12.60 to .63 | Look |
-| 7 | Operations: systemd units, deploy, backup, `restore-test`, README | P-06, P-07, N-06, N-08 | Y with a fake drive: missing, full, not mounted, damaged copy | **Python and scripts** |
-| 8 | On the Pi with TEST data, own port and database | P-02 to P-04, N-05, N-06, SYNC-01 to -07, TZ-01, -03, -05, BKP-01, -02 | M | Does it |
+| 3 | Server core: `store.py`, `decide.py` | D-04, D-05, D-08, SYNC-03, -04, -06 | Y: every row of §4.1 and §5.3; ≥ 90% branches; on random histories `decide()` gives the same outcome, added version and `lost` as the model | **Python** |
+| 4 | Server API: sync, pair, limits, app files, headers, logs | D-02, P-01, P-05, P-09, N-05 | Y: codes, order of the checks, 401, wrong codes void all open ones; the size limit stops a body while it streams in; `full`; no traceback and nothing sent in a log or error; odd `appVersion` refused; `no-store` | **Python** |
+| 5 | App: `src/sync/`, `src/repo/sync.ts`, no screens, home build only | D-02, D-04, D-05, D-07 | V: every row of §3.2; a record stored as it came never sets `rev`, `dirty` or `localSeq` and survives the next data upgrade. P, and the simulation below | |
+| 6 | App: connect, header line, Settings, "same phone" question, CSP | D-06, F-09, P-01, P-05, N-01, N-04 | V, P: SYNC-01, D-12.60 to .63; the Pages build has `connect-src 'none'`, no `fetch` and no Connect | Look |
+| 7 | Operations: systemd units, deploy, backup, restore, README; `*.sqlite*` and the host file in `.gitignore` | P-05 to P-07, P-09, N-06, N-08 | Y with a fake drive: missing, full, not mounted, wrong `server` id, damaged copy; file modes; `restore-test` opens no port and leaves no copy; `restore` asks about revoked phones | **Python and scripts** |
+| 8 | On the Pi with TEST data, own user, port, folder and database | P-01 to P-05, N-05, N-06, SYNC-01 to -07, TZ-01, -03, -05, BKP-01, -02 | M, and: port still held when the service is stopped, killed or can't start; no way out for the service; release folder not writable; other users can't read the backups; Funnel off; other devices refused; machine name not yet in certificate logs (look **before** HTTPS is on) | Does it, after the network's settings (§6) |
 | 9 | Rehearsal of §9 with TEST copies | D-07, D-09 | M | Both parents |
 | 10 | The real move; mark the old copy | Phase 2 exit, P-01 | M | Both parents |
 
 Pieces 3 to 7 change nothing for the parents: the app makes no request until a phone is connected.
 
-**The simulation (piece 5)** is the main evidence for "never lose anything". Two app databases and the real server, thousands of random runs: logs, edits, deletes, undos, timers and imports; lost, repeated and late requests, lost replies, app
+**The model** is the reviewer's small Python program for the rules of §3.2 to §5.3. With them, 1.36 million random histories ran without a fault. It moves to `server/tests/model/` with piece 3, with the options
+`ids keepseen late list` always on. Any change to these rules is tried there first.
+
+**The simulation (piece 5)** is the main evidence for "never lose anything". It covers what the model doesn't: row 5 and data upgrades, limits and refused records, places, clocks, `more`, the bound of 500 ids, joining
+another database, and the real app code. Two app databases and the real server, thousands of random runs: logs, edits, deletes, undos, timers and imports; lost, repeated and late requests, lost replies, app
 closed midway, clocks hours off, the server killed or restored from an older copy, a phone restored. After a quiet end it checks:
 
 1. Both phones and the server hold the same records.
 2. Every edit a parent saved is the current version, a stored version, or on a phone that was wiped before it could send.
 3. Nothing deleted is live, except copies made by Bring back or Undo.
-4. Every `lost` version is in a notice, and every medicine entry deleted by a sync was named.
+4. Every `lost` and `beaten` version is in a notice, and every medicine entry deleted by a sync was named.
 
 **New cases for vv-plan.md** (final ids from the test-engineer): SYNC-08 lost reply, then an edit on the other phone; SYNC-09 first sync with a shared id that differs; SYNC-10 one timer, started and stopped on different phones, one clock 10 min
-fast; SYNC-11 server restored from yesterday, phones reconnect in both orders; SYNC-12 old app against a new server; SYNC-13 old backup imported on a reinstalled phone; SYNC-14 the check of §3.4 finds a removed row; BKP-03 a week without the drive.
+fast; SYNC-11 server restored from yesterday, phones reconnect in both orders; SYNC-12 old app against a new server; SYNC-13 old backup imported on a reinstalled phone; SYNC-14 the check of §3.4 finds a removed row; SYNC-15 a phone restored to
+an older day, edited twice and tried offline several times before it syncs; SYNC-17 server restored twice in a row; SYNC-18 server restored, then a phone connected again; SYNC-16 a home time zone chosen on one phone reaches the other; BKP-03 a week without the drive; BKP-04 a revoked phone stays out after a restore.

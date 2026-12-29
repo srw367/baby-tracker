@@ -21,11 +21,14 @@ can reach the server's local port directly.
 
 ## Decision
 
-Option 4 with the token in the app's storage, plus a network rule that opens this port to the two parents' accounts only. The
-server stores a hash. The code works once, for 15 minutes, and stops after 5 wrong tries.
+Option 4 with the token in the app's storage, plus network rules that open this port to the two parents' accounts only. Rules can only allow, so
+the network's default of allowing everything has to be replaced, not added to. The port is one that Funnel (public access) can't use.
+
+The server stores a hash. The code works once and for 15 minutes. A wrong code names no phone, so it counts against all open codes; after 5 they are void.
 
 ## Consequences
 
+- The PO has to list everything else the household uses on the network, or it stops working.
 - One lost phone can be cut off without touching the other.
 - The token is in a full backup of the phone, but never in the app's export files.
 - Connecting a phone needs the PO at the Pi for a minute. The same is needed after the app's storage is lost.

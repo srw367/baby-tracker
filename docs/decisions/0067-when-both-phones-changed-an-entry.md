@@ -26,9 +26,14 @@ arrive (Q9). Applied without exceptions, this has four bad results:
 
 ## Decision
 
-Option 4. The server finds the exceptions by comparing with the version the edit was based on, and repeats or late requests by the phone's own edit number (`localSeq`), sent
-along for that. `deleted` never goes back to 0.
-A sync that deletes a medicine entry names it on Home.
+Option 4, as the table in §4.1. The server finds the exceptions by comparing with the version the edit was based on, and repeats by the phone's own edit number (`localSeq`). A deletion
+always wins, also in a repeat or an offer, and `deleted` never goes back to 0.
+
+Each request also has a random id, and carries the ids of the last answered request and of all since. If the last request the server accepted isn't among them, the
+phone was restored to an older day, or the request is late. The phone then takes a new phone number, so its edits on the old state count as a conflict and are shown. A plain
+request counter was rejected: a restored phone that keeps trying offline counts past the server's number and isn't noticed.
+
+The server notes which version an edit replaced, and repeats the notice until the phone has fetched past it. A lost reply can't lose it. A sync that deletes a medicine entry names it on Home.
 
 Undo of a delete makes a copy once a phone is connected, because the phone can't know whether the deletion already arrived.
 
@@ -37,5 +42,6 @@ Undo of a delete makes a copy once a phone is connected, because the phone can't
 - Both phones always converge without a question. One tap brings back the other version.
 - Only the later sender is told; the earlier parent sees the new values.
 - D-04 needs an addition to its wording (proposed to the PO).
-- A pull adds 1 to `localSeq` when it changes a record, so open forms and Undo notice it. This replaces the rule in
+- The rules ran through 1.36 million random histories in a model without a fault. The server's code is tested against that model, and any change to the rules is tried there first.
+- A pull adds 1 to `localSeq` when it changes a record, so open forms and Undo notice it. Every edit form has to check it; today only two do. This replaces the rule in
   ADR 0028 that a pull must empty the Undo slot, which would have removed Undo a second after each entry.

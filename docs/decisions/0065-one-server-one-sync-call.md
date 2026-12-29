@@ -26,8 +26,13 @@ For the path: `/` as ADR 0003 planned, or `/baby-tracker/` as today.
 ## Decision
 
 Option 3, with FastAPI, uvicorn and pydantic only. The app files come from the same process and keep the path
-`/baby-tracker/`, so Pages, tests and Pi use identical files. FastAPI's docs pages are off, because they
-load scripts from a CDN.
+`/baby-tracker/`. FastAPI's docs pages are off, because they load scripts from a CDN.
+
+There are two builds of each commit. The Pages build has no sync code and keeps `connect-src 'none'`, so nobody can type a setup code into a
+page that GitHub serves. The home build has both.
+
+A systemd socket unit holds the port. If the program held it, another program on the Pi could take it while the server is stopped and
+serve its own scripts at the app's address.
 
 ## Consequences
 

@@ -25,7 +25,9 @@ changes. An SD card can also lose a write that it had confirmed when the power f
 Option 3. A new revision is the larger of the last one + 1 and the server's time in milliseconds, so new ones are above all
 that a restore lost. A fixed jump at each start was rejected: after a restore it can give out numbers that were already used if
 the server had restarted since the backup. A phone sends the highest revision it was ever given. If the server doesn't have it, the phone offers all its records, and the server takes those that are newer than its own. The old revision
-is stored with an offered record, so two phones can offer in any order.
+is stored with an offered record, so two phones can offer in any order. The phone fetches only after its last offer; otherwise the server's older copies would replace
+the edits it lacks. A deletion always wins. An offered copy that the server doesn't know and doesn't take is always shown to a parent.
+A phone that is connected again keeps its highest revision, or it wouldn't notice the restore.
 
 Once a day the phone also compares counts and a sum of revisions with the server, as a cheap form of option 4.
 
@@ -34,6 +36,7 @@ A database with another id is refused, so TEST data can't mix with real entries.
 ## Consequences
 
 - A restore is complete once both phones have synced.
+- A restore also brings back tokens that were revoked since the backup. The restore command asks for them before the server opens the database.
 - An offer round sends everything once: about 80 requests for two years of entries.
 - Revision numbers are large and have gaps. They are never shown.
 - The Pi's clock must be set before the service starts. If it once ran far ahead, revisions simply go on rising from there.
