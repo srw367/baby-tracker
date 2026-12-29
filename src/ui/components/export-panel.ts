@@ -1,16 +1,17 @@
 // The export panel (design export-import 8.1), shared by Settings and the import screen. Two taps by design: the first
-// prepares the file, the second shares it, because the share sheet only opens straight from a tap.
+// prepares the file, the second saves it (share sheet on Apple devices, download elsewhere, ADR 0063), because both need
+// to start straight from a tap.
 // The panel reads the database; it writes only deviceMeta.lastExportAt, and only after a JSON save.
 import type { AppContext } from '../context';
 import { h } from '../dom';
-import { saveFile, sharePlatform } from '../files';
-import { TEXT, detailLine, hintText, jsonNoteText, savedText, shareFailedText, prepareExport, unreadableWarnings } from '../view/export-vm';
+import { downloadFile, saveFile, sharePlatform } from '../files';
+import { TEXT, detailLine, downloadFailedText, hintText, jsonNoteText, savedText, shareFailedText, prepareExport, unreadableWarnings } from '../view/export-vm';
 import type { ExportKind, PreparedExport } from '../view/export-vm';
 
 type PanelState =
   | { s: 'idle' }
   | { s: 'preparing' }
-  | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'unavailable' | { shareFailed: string } | { unavailable: string } }
+  | { s: 'ready'; p: PreparedExport; note: 'none' | 'not-saved' | 'unavailable' | { failed: string } | { unavailable: string } }
   | { s: 'saving'; p: PreparedExport }
   | { s: 'saved'; kind: ExportKind }
   | { s: 'failed'; reason: string };
@@ -34,7 +35,7 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
   let state: PanelState = { s: 'idle' };
   let token = 0; // a newer open() or a close() makes an older answer stale
   let destroyed = false;
-  const platform = sharePlatform(navigator.userAgent); // used only to pick the file ending and the texts (ADR 0055)
+  const platform = sharePlatform(navigator.userAgent); // picks the file ending, the texts and the save route (ADR 0055, 0063)
   // An upgrade elsewhere must not reload under a share. Only once stopped: a share that never settles would otherwise
   // make the update banner's Reload do nothing (design data-model-and-storage.md 7.4.8).
   const unregister = ctx.forms.register(() => ctx.stopped() && state.s === 'saving', undefined, () => false);
@@ -81,13 +82,14 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
   const save = async (p: PreparedExport) => {
     const mine = token;
     set({ s: 'saving', p });
-    const result = await saveFile(p.blob, p.name);
+    // No await before the download: it has to start inside the tap.
+    const result = platform === 'apple' ? await saveFile(p.blob, p.name) : downloadFile(p.blob, p.name);
     if (mine !== token || destroyed) return;
     if (result === 'cancelled') return set({ s: 'ready', p, note: 'not-saved' });
     if (result === 'unavailable') return set({ s: 'ready', p, note: 'unavailable' });
     // A file type the browser will not share reads as "unavailable" (as before) and now also names its code.
     if (typeof result === 'object' && result.failed === 'cannot-share-file-type') return set({ s: 'ready', p, note: { unavailable: result.failed } });
-    if (typeof result === 'object') return set({ s: 'ready', p, note: { shareFailed: result.failed } });
+    if (typeof result === 'object') return set({ s: 'ready', p, note: { failed: result.failed } });
     await record(p);
     if (mine !== token || destroyed) return;
     set({ s: 'saved', kind: p.kind });
@@ -118,7 +120,9 @@ export function createExportPanel(ctx: AppContext, onChange: () => void): Export
         add(line(hintText(platform)));
         add(line(p.kind === 'json' ? jsonNoteText(platform) : TEXT.csvNote));
         if (ready?.note === 'not-saved') add(line(TEXT.notSaved));
-        if (typeof ready?.note === 'object' && 'shareFailed' in ready.note) add(line(shareFailedText(ready.note.shareFailed), 'field-error'));
+        if (typeof ready?.note === 'object' && 'failed' in ready.note) {
+          add(line((platform === 'apple' ? shareFailedText : downloadFailedText)(ready.note.failed), 'field-error'));
+        }
         if (ready?.note === 'unavailable') add(line(TEXT.shareUnavailable, 'field-error'));
         if (typeof ready?.note === 'object' && 'unavailable' in ready.note) add(line(`${TEXT.shareUnavailable} (${ready.note.unavailable})`, 'field-error'));
         const busy = state.s === 'saving';

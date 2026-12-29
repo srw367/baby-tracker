@@ -3331,9 +3331,9 @@ Design `docs/design/export-import.md` 7.1 and 13.
 | D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 other after sharing, JSON and CSV | passing |
 | D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 no other text says "iPhone", "iCloud" or "Saved" | passing |
 | D-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.57 the CSV note about deleted entries is unchanged | passing (#85, pins existing behaviour) |
-| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 JSON: the .txt name, the Android hint and note before Save, a text/plain File of that name, the "Shared." text, lastExportAt set | passing |
-| D-09, P-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 JSON with share rejecting NotAllowedError: the failure line, share called once, no download, lastExportAt unchanged | passing |
-| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 CSV: the Android hint before Save, a .csv text/csv File, and after sharing the CSV text | passing |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 JSON: the .txt name, the Android hint and note before Save, a download of that name, the after-saving text, lastExportAt set | passing (#222) |
+| D-09, P-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 JSON where sharing would fail with NotAllowedError: share is never called, the file is downloaded | passing (#222) |
+| D-09 | 1 | `tests/integration/export.spec.ts` | D-09.58 CSV: the Android hint before Save, a .csv download, and after it the CSV text | passing (#222) |
 | D-09 | 1 | `tests/integration/export.spec.ts` | D-09.42 canShare false: the panel shows exactly the unavailable line with its code, stays ready, and share is not called | passing (#85, pins existing behaviour) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.59 {iPhone, Android}: the accept attribute and the intro are exactly the design's | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.59 {iPhone, Android}: the same backup as x.txt, x (1).txt, x.json.txt, x with no type and x.json reaches the same summary | passing (#85, pins existing behaviour) |
@@ -4047,3 +4047,19 @@ The tests were written before the code. `%i` and `%s` stand for the cases of a `
 | F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.62 after a refused save, a late dose makes Save wait and then it saves | passing (#208; local WebKit) |
 | F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.63 a slow first opening of the form does not make Save wait | passing (#208; local WebKit) |
 | F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.64 with a typed dose, typing a time and then tapping a {comment, place} loses neither the tap nor the focus | passing (#208; local WebKit) |
+
+## #222 Android: the backup is downloaded (ADR 0063)
+
+D-09.57 and D-09.58 above now expect the download texts and the download.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.97 %s: the blob itself under its name, clicked in the same call and the link removed, never shared | passing |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.97 the object URL is kept for a slow phone and released later, once | passing |
+| D-09, P-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.97 a click that throws: failed with the error name only, the link removed and the URL released | passing |
+| D-09 | 1 | `tests/unit/ui/files.test.ts` | D-09.97 no object URL can be made: failed, and nothing is clicked | passing |
+| D-09, P-09 | 1 | `tests/unit/ui/export-vm.test.ts` | D-09.98 it names a safe code and nothing else | passing |
+| D-09, D-07 | 1 | `tests/integration/android-save.spec.ts` | D-09.99 D-07 Save file downloads the JSON backup and the CSV, and the downloaded backup imports again | passing (local Chromium and WebKit) |
+| D-09 | 1 | `tests/integration/android-save.spec.ts` | D-09.100 Save file still shares the JSON backup and the CSV, and nothing is downloaded | passing (pins existing behaviour) |
+| D-09 | 1 | `tests/integration/android-save.spec.ts` | D-09.101 a download that cannot be started: the line with its code, the panel stays ready, lastExportAt is not set | passing |
+| D-09 | 1 | `tests/trial/marks.spec.ts` | D-09.102 N-07 downloaded backups of the test build are named TEST- | passing (local WebKit) |

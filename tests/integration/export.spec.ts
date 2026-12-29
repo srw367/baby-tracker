@@ -49,6 +49,7 @@ import type { ShareMode } from './transfer-support';
 // The share sheet is stubbed by an init script (transfer-support.ts installShareStub).
 // ADR 0040 failure and cancellation coverage for both formats is in phase-1b-backup.spec.ts.
 // #85 (design 7.1): D-09.58 (an Android userAgent) and the canShare-false case of D-09.42.
+// #222 (ADR 0063): on Android D-09.58 now expects a download, not the share sheet.
 // SELECTOR ASSUMPTIONS: see the header of transfer-support.ts.
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
@@ -141,11 +142,10 @@ test.describe('D-09.58 the export panel on an Android phone (#85)', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
 
   const NAME_TXT = 'baby-tracker-2027-01-15-2200.txt';
-  const HINT =
-    'In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages, notes and AI apps, and any other app that uploads or sends the file.';
+  const HINT = "Save file puts the file in this phone's Download folder. A cloud app that backs up that folder may upload it.";
   const NOTE = 'This private backup contains the full care records. On this phone the file name ends in .txt.';
-  const SHARED_JSON = "Shared. The app can't tell whether the file was saved. Look for it on this phone, then check it with Import a backup.";
-  const SHARED_CSV = "Shared. The app can't tell whether the file was saved. Look for it on your phone.";
+  const SAVED_JSON = "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files), then check it with Import a backup.";
+  const SAVED_CSV = "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files).";
 
   async function ready(page: Page, context: BrowserContext, baseURL: string | undefined, mode: ShareMode) {
     await fixClock(context);
@@ -155,58 +155,54 @@ test.describe('D-09.58 the export panel on an Android phone (#85)', () => {
   }
   const exact = (page: Page, text: string) => main(page).getByText(text, { exact: true });
 
-  test('D-09.58 JSON: the .txt name, the Android hint and note before Save, a text/plain File of that name, the "Shared." text, lastExportAt set', async ({ page, context, baseURL }) => {
+  /** Taps Save file and returns the one download it starts. */
+  async function download(page: Page) {
+    const started = page.waitForEvent('download');
+    await saveFileButton(page).click();
+    const file = await started;
+    return { name: file.suggestedFilename(), text: readFileSync(await file.path(), 'utf8') };
+  }
+
+  test('D-09.58 JSON: the .txt name, the Android hint and note before Save, a download of that name, the after-saving text, lastExportAt set', async ({ page, context, baseURL }) => {
     await ready(page, context, baseURL, 'share');
     await exportJsonButton(page).click();
     await expect(exact(page, NAME_TXT)).toBeVisible();
     await expect(exact(page, HINT)).toBeVisible();
     await expect(exact(page, NOTE)).toBeVisible();
     await expect(main(page).getByText(/iPhone|iCloud/)).toHaveCount(0);
-    expect(await sharedFiles(page)).toHaveLength(0);
 
-    await saveFileButton(page).click();
-    await expect(exact(page, SHARED_JSON)).toBeVisible();
+    const saved = await download(page);
+    await expect(exact(page, SAVED_JSON)).toBeVisible();
     await expect(main(page).getByText(/Saved\./)).toHaveCount(0);
-    const files = await sharedFiles(page);
-    expect(files).toHaveLength(1);
-    expect(files[0]!.name).toBe(NAME_TXT);
-    expect(files[0]!.type).toBe('text/plain');
-    const file = JSON.parse(files[0]!.text) as { format: string; entries: unknown[] };
+    expect(saved.name).toBe(NAME_TXT);
+    const file = JSON.parse(saved.text) as { format: string; entries: unknown[] };
     expect(file.format).toBe('baby-tracker-export');
     expect(file.entries).toHaveLength(2);
+    expect(await sharedFiles(page)).toHaveLength(0);
     await expect(main(page).getByText(LAST_EXPORTED)).toBeVisible();
     expect(await lastExportAt(page)).toBe(T);
   });
 
-  test('D-09.58 JSON with share rejecting NotAllowedError: the failure line, share called once, no download, lastExportAt unchanged', async ({ page, context, baseURL }) => {
-    const downloads: string[] = [];
-    page.on('download', (d) => downloads.push(d.suggestedFilename()));
+  test('D-09.58 JSON where sharing would fail with NotAllowedError: share is never called, the file is downloaded', async ({ page, context, baseURL }) => {
     await ready(page, context, baseURL, 'fail');
     await exportJsonButton(page).click();
-    await saveFileButton(page).click();
-    await expect(exact(page, "Couldn't open the share sheet (NotAllowedError).")).toBeVisible();
-    await expect(saveFileButton(page)).toBeEnabled(); // still ready
-    const files = await sharedFiles(page); // one File per share() call
-    expect(files).toHaveLength(1);
-    expect(files[0]!.name).toBe(NAME_TXT);
-    expect(files[0]!.type).toBe('text/plain');
-    expect(downloads).toEqual([]);
-    expect(await lastExportAt(page)).toBeUndefined();
-    await expect(exact(page, 'Not exported yet')).toBeVisible();
+    expect((await download(page)).name).toBe(NAME_TXT);
+    await expect(exact(page, SAVED_JSON)).toBeVisible();
+    await expect(main(page).getByText(/share sheet/)).toHaveCount(0);
+    expect(await sharedFiles(page)).toHaveLength(0);
   });
 
-  test('D-09.58 CSV: the Android hint before Save, a .csv text/csv File, and after sharing the CSV text', async ({ page, context, baseURL }) => {
+  test('D-09.58 CSV: the Android hint before Save, a .csv download, and after it the CSV text', async ({ page, context, baseURL }) => {
     await ready(page, context, baseURL, 'share');
     await exportCsvButton(page).click();
     await expect(exact(page, NAME_CSV)).toBeVisible();
     await expect(exact(page, HINT)).toBeVisible();
     await expect(exact(page, NOTE)).toHaveCount(0);
-    await saveFileButton(page).click();
-    await expect(exact(page, SHARED_CSV)).toBeVisible();
-    const files = await sharedFiles(page);
-    expect(files).toHaveLength(1);
-    expect(files[0]!.name).toBe(NAME_CSV);
-    expect(files[0]!.type).toBe('text/csv');
+    const saved = await download(page);
+    await expect(exact(page, SAVED_CSV)).toBeVisible();
+    expect(saved.name).toBe(NAME_CSV);
+    expect(saved.text.charCodeAt(0)).toBe(0xfeff);
+    expect(await sharedFiles(page)).toHaveLength(0);
     expect(await lastExportAt(page)).toBeUndefined();
   });
 });

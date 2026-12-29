@@ -201,3 +201,22 @@ test('N-07 D-09 backups of the test build are named TEST-', async ({ page, conte
     expect(names.at(-1)).toMatch(new RegExp(`^TEST-baby-tracker-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.${ext}$`));
   }
 });
+
+// #222 (ADR 0063): off Apple devices the file is downloaded, and the download keeps the mark.
+test.describe('D-09.102 the test build on an Android phone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+
+  test('D-09.102 N-07 downloaded backups of the test build are named TEST-', async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL, '#/settings');
+    for (const [button, ext] of [
+      [exportJsonButton, 'txt'],
+      [exportCsvButton, 'csv'],
+    ] as const) {
+      await button(page).click();
+      const started = page.waitForEvent('download');
+      await saveFileButton(page).click();
+      expect((await started).suggestedFilename()).toMatch(new RegExp(`^TEST-baby-tracker-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.${ext}$`));
+    }
+  });
+});
