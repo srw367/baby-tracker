@@ -148,7 +148,8 @@ interface SolidsEntry extends EntryCommon {             // [F-01 solids, F-18, A
       | { value: number; unit: 'oz' | 'ml' }   // volume as entered [F-13, ADR 0008]
       | { value: number; unit: 'scale' }       // 1–5 whole number
       | null;
-    mixedWith: 'nothing' | 'formula' | 'breast_milk' | 'other' | null;  // null = not recorded
+    mixedWith: 'nothing' | 'formula' | 'breast_milk' | 'other' | null;  // null = not recorded;
+                                        // version 5 adds 'cereal' and lists (solids.md §17.1)
   };
 }
 
@@ -615,7 +616,7 @@ Per-kind rules:
 | feed / bottle | `milk` ∈ breast_milk, formula; `amount.unit` ∈ oz, ml; `amount.value` finite, ≥ `BOTTLE_MIN[unit]`, ≤ `BOTTLE_MAX[unit]`, at most 2 decimals; `running` 0; `end` optional |
 | sleep | `type` ∈ nap, night; `rating` null or integer 1–5; `settleMinutes` null or integer 0–240; not running ⇒ `end` required |
 | feed (any) | `details.method` ∈ breast, bottle (`method: 'solids'` is rejected: solids are their own kind, ADR 0024) |
-| solids | `details.food` follows the place-name rule with `normalizeFoodName` (= `normalizePlaceName`): string, normalised, 1–`FOOD_NAME_MAX` chars, a visible character; `liking` null or whole number 1–5; `reaction` ∈ none, s, m, l (required; the repository fills `none` when the input omits it); `amount` null or `{ value, unit }` with unit `scale` (whole number 1–5) or `oz`/`ml` (finite, `SOLIDS_VOLUME_MIN[unit]`–`SOLIDS_VOLUME_MAX[unit]`, at most 2 decimals); `mixedWith` null or ∈ nothing, formula, breast_milk, other; `end` null; `running` 0. Both modes. Issue codes: `solids.md` §4 |
+| solids | `details.food` follows the place-name rule with `normalizeFoodName` (= `normalizePlaceName`): string, normalised, 1–`FOOD_NAME_MAX` chars, a visible character; `liking` null or whole number 1–5; `reaction` ∈ none, s, m, l (required; the repository fills `none` when the input omits it); `amount` null or `{ value, unit }` with unit `scale` (whole number 1–5) or `oz`/`ml` (finite, `SOLIDS_VOLUME_MIN[unit]`–`SOLIDS_VOLUME_MAX[unit]`, at most 2 decimals); `mixedWith` null or ∈ nothing, formula, breast_milk, other (from version 5 also cereal, or a list: `solids.md` §17.1); `end` null; `running` 0. Both modes. Issue codes: `solids.md` §4 |
 
 `validatePlace` applies the same `name` rule as `location.name` above, in both
 modes. The repository normalises names and comments before validating every
@@ -1524,6 +1525,10 @@ one that runs the upgrade.
 **Version 4** (#156b, outings-and-growth.md §2.1): kinds `growth` and `outing` and the
 setting `baby`; stores and indexes are those of version 3. The step `migrations/v004.ts`
 only stamps `schemaVersion: 4`.
+
+**Version 5** (#226, solids.md §17, ADR 0064, proposed): `mixedWith` of solids may also be
+`cereal` or a list. Old values stay valid and unchanged; stores and indexes are those of
+version 4. The step `migrations/v005.ts` only stamps `schemaVersion: 5`.
 
 #### 7.4.6 Tests
 

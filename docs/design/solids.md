@@ -19,6 +19,9 @@
 - Decisions: ADR 0024 (solids are their own entry kind; schema version 2;
   food name is text on the entry). ADR 0008 (details stored as entered),
   ADR 0019 (time control), ADR 0020 (quick log), ADR 0023 (one time, no end).
+- **Changed by §17 (#226, ADR 0064, proposed):** "Mixed with" has new choices and
+  allows several. §17 replaces what §2.1, §2.2, §4, §6.2, §6.4, §7.2, §8.2, §16 Q6
+  and tests F-18.7, F-18.18 and F-18.24 say about `mixedWith`.
 - Out of scope: the units setting and conversions (#9), the timeline,
   delete and undo (#11), export and import code (#12), stats (S-17, Phase 4).
   This design leaves a hook for each (§3, §7, §8).
@@ -920,3 +923,133 @@ Each has a proposed answer, and this design already follows it.
 | Q5 | N-03 | Solids need a food, a liking and an amount, so they cannot be logged in 2 taps. | **Accept a form with Save:** Home → Solids → recent food → liking → amount → Save = 5 taps (more when typing a new food). Solids are logged in the daytime, not at 3 a.m.; this matches the accepted 3 taps for a new bottle amount (decision 99). |
 | Q6 | F-18 | Mixed with "Other": record what it was? | **No extra field;** use the comment. |
 | Q7 | F-01, F-06 | Record an end time for a solids meal? | **No,** one time only, as for bottles (ADR 0023). An end can be allowed later; existing records would not need to change. |
+
+---
+
+## 17. Several "Mixed with" choices (#226) [F-18, F-07, D-09, N-07, ADR 0064]
+
+Status: proposed. The form offers **Formula, Breast milk and Cereal**, and any number of
+them can be selected. None selected means not recorded.
+
+### 17.1 Stored shape
+
+```ts
+type MixedChoice = 'formula' | 'breast_milk' | 'cereal';   // this is also the fixed order
+type MixedWith =
+  | null                    // not recorded
+  | MixedChoice             // one choice, stored as before
+  | MixedChoice[]           // two or three, in the fixed order, no duplicates
+  | 'nothing' | 'other';    // only in entries saved before this change
+```
+
+| Selected | Stored |
+| --- | --- |
+| none | `null` |
+| Cereal | `'cereal'` |
+| Cereal, then Formula | `['formula', 'cereal']` |
+
+There is one valid form per choice, because the import compares entries as text. An old
+entry with Formula and a new one with only Formula therefore hold the same value.
+
+- **Validation** (both modes): anything outside the type above is
+  `details.mixedWith/bad-value`. That includes a list with fewer than two or more than
+  three items, a wrong order, a duplicate, an unknown code, or `nothing` or `other` in
+  a list.
+- **Form and repository:** a pure helper in `src/domain/` turns a set of choices into
+  the stored form, and the form state always holds that form. The repository doesn't
+  repair a bad value; it refuses it.
+- **Rebuild:** a list is copied into a new plain array and its items are left as they
+  are. Any other value passes through for validation. Nothing is sorted or removed.
+- **A faulty value** is treated as today: an import with one is refused whole; a stored
+  one gives no timeline details and shows the load-error message instead of the form.
+
+### 17.2 Old entries with Nothing or Other
+
+They are never converted. The timeline, CSV and JSON show them as before.
+
+- **Edit form:** the old value appears as a fourth, selected chip, "Nothing" or "Other",
+  only for an entry that holds it. The form for a new entry never shows it.
+- **Saving without a change** writes nothing. **Changing something else** keeps the old
+  value.
+- **Tapping a new choice** deselects the old chip, since the two can't be combined. The
+  old chip stays on screen until the form closes, and tapping it brings the old value
+  back and deselects the others. Tapping it while it is selected clears it (null).
+
+The old value is therefore replaced only by a visible tap, and Undo after the save
+restores it [N-09].
+
+### 17.3 Timeline and CSV
+
+| Stored | Timeline | CSV `mixed_with` |
+| --- | --- | --- |
+| `'cereal'` | With cereal | `cereal` |
+| `['formula', 'cereal']` | With formula and cereal | `formula; cereal` |
+| all three | With formula, breast milk and cereal | `formula; breast_milk; cereal` |
+| `'nothing'`, `'other'` | Not mixed, Mixed with other (as today) | `nothing`, `other` |
+
+The CSV keeps its columns. The separator is the one the `segments` column uses.
+
+### 17.4 Storage version 5
+
+`SCHEMA_VERSION` becomes 5. Stores and indexes don't change, and `migrations/v005.ts`
+only stamps `schemaVersion: 5`. The backup envelope keeps its format and carries
+version 5.
+
+- A 0.3.0 phone refuses a version 5 backup as made by a newer version and writes
+  nothing. A version 5 phone imports backups of versions 1 to 4.
+- A version 5 database can't be opened by 0.3.0, so problems are fixed forward
+  (ADR 0014).
+- Freeze the version 4 schema and a version 4 sample export as fixtures first. They
+  don't exist yet (data-model §7.4.5 rule 6).
+- Phase 2: the server validates `mixedWith` with the rules of §17.1.
+
+**Order of a save:** tap chips → form state in stored form → `create` or `update` →
+rebuild → validate → one transaction, as in §5.2.
+
+### 17.5 Tests
+
+Tests that expect Nothing and Other on a new form (F-18.24 and its neighbours in
+`solids.spec.ts`) change with this. F-18.7 keeps its accepted old values.
+
+| ID | Level | Behaviour |
+| --- | --- | --- |
+| F-18.45 | V | `null`, each of the five codes, and each of the four valid lists pass in both modes. Refused with `details.mixedWith/bad-value`: `[]`, a list of one, a wrong order, a duplicate, four items, `nothing` or `other` in a list, an unknown code, a nested list, an object, a list with a hole |
+| F-18.46 | V | The helper gives the same stored value for every tapping order, a plain code for one choice and `null` for none |
+| F-18.47 | V | Rebuild returns a new array with the same items, and leaves a faulty list faulty |
+| F-18.48 | V | Timeline text for one, two and three choices and for both old values; a faulty list gives `[]` without throwing |
+| F-18.49 | P | A new form shows exactly Formula, Breast milk and Cereal. Selecting Cereal, then Formula stores `['formula', 'cereal']`; deselecting Formula leaves `'cereal'`; deselecting all stores `null` |
+| F-18.50 | P | For an old entry with Nothing, and one with Other: the old chip is selected; Save without a change leaves the record untouched; a changed liking keeps the old value |
+| F-18.51 | P | On such an entry, tapping Cereal deselects the old chip, and tapping the old chip restores it. Saving with Cereal stores `'cereal'`; Undo brings the old value back |
+| D-09.103 | V | CSV cells for one, two and three choices and both old values |
+| D-09.104 | V | An entry with a list survives export, wipe and import unchanged, and importing the same file again reports it as unchanged. A faulty list refuses the file and writes nothing |
+| N-07.123 | V | Version 4 to 5: every record is equal except `schemaVersion`, including solids with each old value, a deleted entry and a running timer. An error halfway leaves everything at version 4 |
+| N-07.124 | V | Backups of versions 1 to 4 import with `mixedWith` unchanged. A version 4 build refuses a version 5 backup and database, and writes nothing |
+| N-07.M6 | M | §17.6 |
+
+N-07.34 (raw records in WebKit) also runs for version 5.
+
+### 17.6 On the phones (N-07.M6)
+
+On an iPhone and an Android phone, on the test host, starting from 0.3.0 with a few made-up
+entries:
+
+1. Log solids with Nothing, Other and Formula, and save a backup.
+2. Update. The entry counts are the same and the three entries read as before.
+3. Edit the comment of the Nothing entry. It still says "Not mixed".
+4. Log solids with Formula and Cereal, and save a new backup. Import it on the other
+   updated phone, and read the entry there.
+5. Import the backup from step 1. Nothing is lost or duplicated.
+
+A phone still on 0.3.0 should refuse the new backup; N-07.124 covers this if none is left.
+Before release, each phone's real backup passes the import check (data-model §7.4.5
+rule 7).
+
+### 17.7 Proposed wording for F-18
+
+For the PO to approve; `docs/requirements.md` is unchanged until then.
+
+> Solid food entries record: food name; how much he liked it (1–5); reaction (None, S, M,
+> L; default None); amount eaten as volume (oz) or a 1–5 scale, whichever is entered;
+> optionally what it was mixed with (Formula, Breast milk, Cereal; one or more; none
+> selected means not recorded). Entries saved earlier with Nothing or Other keep that
+> value.

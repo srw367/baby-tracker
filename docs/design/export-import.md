@@ -224,7 +224,7 @@ reuse (data-model §7.3.3, "Later").
 | 28 | `food` | food name (user text) [F-18] | solids |
 | 29 | `liking` | 1–5 or empty | solids |
 | 30 | `reaction` | `none`, `s`, `m`, `l` | solids |
-| 31 | `mixed_with` | `nothing`, `formula`, `breast_milk`, `other` or empty | solids |
+| 31 | `mixed_with` | `nothing`, `formula`, `breast_milk`, `other` or empty; from version 5 also `cereal`, and several joined by `; ` (solids.md §17.3) | solids |
 | 32 | `created_by` | device UUID [F-09] | all |
 | 33 | `created_by_name` | the `parentName:<createdBy>` setting when set and valid, else empty (user text) [F-09] | all |
 | 34 | `created_at_utc` | ISO UTC | all |
@@ -553,7 +553,7 @@ What changes in `cleanDetails` (it is **not** moved unchanged):
 | --- | --- | --- |
 | diaper, sleep, bottle | `{ …per-kind keys }` read with plain property access | same keys, read with `own()`; `amount` rebuilt to `{ value, unit }` with `own()` |
 | breast feed | returns `d` unchanged (the repository builds segments with `completeSegments` separately) | rebuilds `{ method: 'breast', segments }`: `Array.isArray` check, each segment rebuilt to exactly `{ side, start, startZone, end, endZone }` with `own()`; **no zone filling** |
-| solids (#33) | `{ food, liking, reaction, amount, mixedWith }` | same, with `own()` |
+| solids (#33) | `{ food, liking, reaction, amount, mixedWith }` | same, with `own()`; from version 5 a `mixedWith` list is copied into a new array (solids.md §17.1) |
 
 Existing behaviour for app writes is preserved: the repository still runs
 `completeSegments` (which fills omitted zones from the device or the stored
