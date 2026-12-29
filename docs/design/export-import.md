@@ -43,7 +43,7 @@ Requirement IDs appear in brackets on each design element.
 | 1 | JSON is the backup and round-trip format: one file, compact JSON, the §7.1 envelope with one `schemaVersion` (ADR 0010) plus `schemaVersion` on every record | §2, ADR 0027 | D-09, N-07 |
 | 2 | Export writes every readable record rebuilt in canonical field order, including tombstones and running timers. Records the phone cannot read (including impossible times) go into a separate `unreadable` list in the same file, never into `entries`; the export never fails because of one bad record | §2.3, §4 | D-09, D-05, N-07 |
 | 3 | Import is two steps: a **check** (dry run: parse, version gate, migrate, rebuild, validate, plan the merge; nothing written) that shows a summary, then **Import**, which re-plans inside one Dexie transaction and writes all or nothing. Deletions need a second confirmation | §5, §8.2 | D-09, N-07, D-05 |
-| 4 | Merge rule for an id that already exists: a tombstone wins (D-05); untouched seed records (Home, home zone) and unreadable local records take the file's copy; otherwise **this phone's copy is kept**. Clocks and `rev` are never used to decide; every imported record is stored with `rev = null` (Phase 1 has no server) | §6, ADR 0027 | D-04, D-05, D-09 |
+| 4 | Merge rule for an id that already exists: a tombstone wins (D-05); untouched seed records (Home, home zone) and unreadable local records take the file's copy; otherwise **this phone's copy is kept**. Clocks and `rev` are never used to decide; a file's `rev` is never taken: a new record gets `rev = null`, and a valid record the phone already has keeps the phone's `rev` (#230, §5.7) | §6, ADR 0027 | D-04, D-05, D-09 |
 | 5 | Any import that would change an entry running on this phone, or leave two timers of one kind running, is refused ("Stop the timer first") | §6 | F-04, D-09 |
 | 6 | Times have a fixed upper bound `LATEST_TIME_MS` (2100-01-01) in every validation mode; an import with a time more than one day after the phone's `now()` is refused | §5.5, §5.6 | D-10, D-09 |
 | 7 | CSV is export only: one file, one row per **live** entry (tombstones are only in the JSON), home-zone and UTC times, stored codes and amounts as entered; every cell quoted and formula-neutralised | §3, ADR 0027 | D-09, D-10, D-11, P-09 |
@@ -706,7 +706,8 @@ After the outcomes are known (§6), these checks can refuse the import:
    repository never writes a record it has not validated).
 5. `new` → `bulkAdd({ ...record, rev: null, dirty: 1, localSeq: 1 })`. `add`,
    not `put`, so an id that appeared meanwhile fails instead of overwriting.
-6. `updated` → `bulkPut({ ...fileRecord, rev: null, dirty: 1, localSeq: next })`
+6. `updated` → `bulkPut({ ...fileRecord, rev, dirty: 1, localSeq: next })`, where `rev` is
+   the local record's if that record is valid, else `null` (#230)
    (an entry deleted by §6 row 5: this phone's record with `deleted: 1` in
    place of `fileRecord`),
    `next = local.localSeq + 1` when that is a safe integer, else 1; for the
@@ -729,10 +730,10 @@ Transaction error rules:
 - In each of those cases IndexedDB rolls back the whole transaction: no
   record is written [D-09].
 
-Every imported record is stored with **`rev = null`**, whatever the file
-says: Phase 1 has no server, so a `rev` in a file can only be stale or
-crafted, and a non-null `rev` would make `restore()` refuse (data-model §6.2)
-and confuse Phase 2's sync. Imported records keep the file's `createdBy`,
+**A file's `rev` is never taken**: it can only be stale or crafted. A new
+record is stored with `rev = null`. A record the phone already has, in a valid
+row, keeps the phone's `rev` (#230), so a server can tell what this phone had
+seen; a damaged row's `rev` is not trusted and becomes `null`. Imported records keep the file's `createdBy`,
 `createdAt` and `updatedAt` (display only). `dirty = 1` on every written
 record so Phase 2 pushes them (ADR 0009). `deviceMeta` is never written by an
 import.
@@ -762,7 +763,7 @@ canonical JSON of the synced fields.
 | 2 | equal | equal | **unchanged** | — |
 | 3 | unreadable (fails validation) | valid | **updated** (`local-unreadable`) with the file's copy. If the raw local record has an own `deleted === 1`, the stored result keeps `deleted = 1`; if that result would be invalid (a `home` place) → **skipped** (`local-deleted`) | recovery from a good backup, without bringing back something that was deleted (D-05) |
 | 4 | tombstone | live | **skipped** (`local-deleted`) | D-05: a delete does not reappear |
-| 5 | live | tombstone | **updated** (`tombstone`). An entry: **this phone's record** is kept and marked `deleted: 1` (`rev null`, `dirty 1`, `localSeq` + 1), so a correction made on this phone is not overwritten (#202); medicine entries are named (§8.2). A place: the file's tombstone replaces it. Exception: a place that is this phone's temporary default → **skipped** (`temp-default`), as `removePlace` refuses it (F-19) | D-05: deletes propagate, and lose no values |
+| 5 | live | tombstone | **updated** (`tombstone`). An entry: **this phone's record** is kept and marked `deleted: 1` (the phone's `rev` kept, `dirty 1`, `localSeq` + 1), so a correction made on this phone is not overwritten (#202); medicine entries are named (§8.2). A place: the file's tombstone replaces it. Exception: a place that is this phone's temporary default → **skipped** (`temp-default`), as `removePlace` refuses it (F-19) | D-05: deletes propagate, and lose no values |
 | 6 | tombstone | tombstone, other fields differ | **unchanged** | deleted either way; keep local bytes |
 | 7 | seed, untouched: place `home` or setting `homeZone` with `localSeq = 1` and `rev = null` | differs | **updated** (`seed`) | the value `openDb` seeded on a fresh phone is not a parent's choice; without this a restore keeps "Home"/Eastern instead of the backup's values (D-09 round trip) |
 | 8 | anything else (differs) | differs | **skipped** (`local-differs`): this phone's copy is kept | no clock-free signal says the file is newer; the phone's copy is what the parents see and may hold edits made after the backup |
@@ -1125,12 +1126,10 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
   per-record migration, rebuild, validation, time bounds and the §6 rules,
   and assigns `rev` to every record it accepts. Server-side text rules:
   `solids.md` §9.
-- **`rev` on import (hook for the sync design).** Phase 1 stores every
-  imported record with `rev = null` and never orders by `rev`. Whether a
-  phone-side import should ever keep a file's `rev` — for example "a higher
-  server `rev` wins over a clean local copy" (D-04) — is decided in the
-  Phase 2 sync design, together with `dirty` for such records. Until then a
-  phone import cannot be used to move server revisions between phones.
+- **`rev` on import.** A file's `rev` is never taken or used to order copies.
+  A valid record the phone already has keeps the phone's `rev` (#230, §5.7);
+  everything else is stored with `rev = null`. So a phone import cannot be used
+  to move server revisions between phones.
 
 ---
 
@@ -1163,7 +1162,7 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
 - **Destructive changes are visible.** An import never hard-deletes; the
   only destructive outcome is applying a file's tombstones, which needs a
   warning block and a second confirmation, with "Export this phone first"
-  offered. Imported records carry `rev = null`, so `restore()` still works on
+  offered. New imported records carry `rev = null`, so `restore()` still works on
   them. A running timer is never changed by an import.
 - **Where files go.** On Apple devices the app cannot control the share
   sheet's targets; the screen steers to On My iPhone, and it starts no download
@@ -1262,7 +1261,7 @@ interface BackupRepository {
    revision says which is newer; D-04). Deletions in the file are applied
    (D-05), after a warning and a second confirmation. Is "phone wins,
    deletes win" right, rather than "file wins"? Proposed: yes. The security
-   review agrees, given that imported `rev` is always `null` and deletions
+   review agrees, given that a file's `rev` is never taken and deletions
    are confirmed twice.
 2. **CSV content.** The CSV holds live entries only: deleted entries, places
    and settings are only in the JSON; there are no `rev` or `schema_version`
@@ -1348,7 +1347,7 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.2 | (existing, clarified) Export, wipe (new factory, `openDb` seeds Home and the home zone), import: entries, places and settings deep-equal the originals, including a renamed Home, home zone `America/Chicago` and a temporary default (the frozen `v1-sample.json` too) |
 | D-09.3 | (revised) Existing ids: an identical record → `unchanged`, the stored record (with `updatedAt`, `dirty`, `localSeq`) byte-equal afterwards; a record whose comment differs → `skipped` (`local-differs`), local copy kept byte-equal, even when the file's `updatedAt` is far later (clocks are not used, D-04) |
 | D-09.21 | Tombstones [D-05]: file tombstone over a live local entry → `updated` (`tombstone`): stored record equals this phone's with `deleted 1`, `rev null`, `dirty 1`, `localSeq` + 1 (#202), and it leaves `listByDay`; local tombstone vs live file copy → `skipped` (`local-deleted`), still deleted; both deleted → `unchanged`; a new tombstone is inserted deleted; a file tombstone for the place that is this phone's temporary default → `skipped` (`temp-default`); `willDelete` counts per kind are right |
-| D-09.22 | `rev` is never kept [D-04]: a crafted file tombstone with `rev: 5` over a live local entry → `updated`, stored with `rev: null`, and `restore(id)` afterwards succeeds and makes it live again; new records with `rev: 7` are stored with `rev: null`; a file copy that differs from the local one only in `rev` is `unchanged`; `rev` never changes an outcome (file rev 5 vs local rev null, comment differs → `skipped`) |
+| D-09.22 | A file's `rev` is never kept [D-04]: a crafted file tombstone with `rev: 5` over a live local entry → `updated`, stored with `rev: null`, and `restore(id)` afterwards succeeds and makes it live again; new records with `rev: 7` are stored with `rev: null`; a file copy that differs from the local one only in `rev` is `unchanged`; `rev` never changes an outcome (file rev 5 vs local rev null, comment differs → `skipped`) |
 | D-09.23 | Seeds: a fresh database (Home "Home", home zone New York, both `localSeq 1`, `rev null`) and a file with Home "Casa" and Chicago → both `updated` (`seed`) and `settingChanges` lists both; after the parent renamed Home on the phone (`localSeq 2`) → `skipped` and the phone's name stays |
 | D-09.24 | Local unreadable: a stored entry with the file's id but `details: null` → `updated` (`local-unreadable`) and afterwards it is the file's valid record |
 | D-09.38 | Damaged local tombstone stays deleted [D-05]: a stored entry with the file's id, `details: null` and own `deleted: 1`, against a valid live file copy → `updated` (`local-unreadable`) and stored deleted (`deleted 1`, not in `listByDay`); the same with `deleted` only on the prototype (not own) → stored live; a damaged `home` place with own `deleted: 1` → `skipped` (`local-deleted`) |

@@ -35,7 +35,7 @@ Requirement IDs appear in brackets on each design element.
 | 3 | A typed place becomes a saved place. Names are normalised; duplicates are found by a case- and space-insensitive key; a removed place is never revived | 0021 | F-16, D-05 |
 | 4 | Temporary default: the existing `tempLocation` shared setting; its name is resolved from the place at read time; a place cannot be removed while it is the temporary default; Clear is one tap, with an Undo toast | 0022 | F-19, F-16 |
 | 5 | Screen order (#34, PO decision 114): header → time → main choices → Save/Stop → "Optional" group (time to put down where present, Location, Comment). Nursing Left and Right share one row. Save sits right under the main choices, not at the very bottom and not in a sticky bar (§5.5) | 0025 | N-01, N-02, N-03, F-01, F-06, F-08, F-16 |
-| 6 | Running-screen writes (#35): one write queue per running screen; sleep details are patched field by field and merged inside the repository transaction; Undo of a start change is compare-and-set; the second rating ask patches one field; late results after leaving never navigate; `canEdit` guard (§6.5, §6.6) | 0026 | F-04, F-02, F-15, F-17, D-01 |
+| 6 | Running-screen writes (#35): one write queue per running screen; running-screen sleep details are patched field by field and merged inside the repository transaction (the edit form refuses a changed entry, #230); Undo of a start change is compare-and-set; the second rating ask patches one field; late results after leaving never navigate; `canEdit` guard (§6.5, §6.6) | 0026 | F-04, F-02, F-15, F-17, D-01 |
 | — | No schema change. `SCHEMA_VERSION` stays 1 (§3.5) | ADR 0010 | N-07 |
 
 ---
@@ -671,8 +671,8 @@ interface FormGuard {
 
 `log-edit.ts` renders the same fields with initial values from a stopped
 entry; Save calls `ctx.entries.update(id, patch)` with only the changed
-fields. For a sleep, changed detail fields go one by one through
-`updateSleepDetails` instead of a whole `details` object (§6.6, #35). #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
+fields. A sleep sends its whole `details` in that one `update`; Save refuses an
+entry that changed since the form read it (ADR 0038, ADR 0026 addendum, #230). #6–#8 wire it for the toast's Edit action and for `#/log/<kind>/<id>`
 of a stopped entry: diaper type, bottle fields, sleep type/rating/settle, and
 the common fields. A stopped breast feed shows its side totals; Start and End
 trim the outer sides (ADR 0042), and "Edit sides" moves, adds and removes the
@@ -1229,17 +1229,11 @@ queue, handled in §10 "Decisions for #40":
   The running sleep screen sends only the field the parent changed (a rating
   tap sends `{ rating }`, a type tap `{ type }`, a settle change
   `{ settleMinutes }`).
-- **The stopped-sleep edit form sends only changed detail fields** (security
-  review item 7, adopted now, not in #11). On Save, the edit form compares
-  each of type, rating and settle minutes with the value it loaded and sends
-  only the changed ones through `updateSleepDetails`; the common fields
-  (start, end, location, comment) that changed go through `update` with the
-  same rule (only changed fields, §4.8). Without this, saving a type change
-  would wipe a rating of 4 saved elsewhere since the form opened. The two
-  calls are made in that order; if the first fails, the second is not made.
-  The past forms (`create`) and the bottle and diaper edit forms keep
-  whole-object details: their details are one or two fields the parent sees
-  together.
+- **The stopped-sleep edit form refuses a changed entry** (#230, replaces the
+  field-by-field save of #35). It has the `localSeq` guard of ADR 0038, like
+  the bottle, diaper and solids forms: if the entry changed or was deleted
+  since the form read it, Save writes nothing and says so. Otherwise it sends
+  the whole details with the other changed fields in one `update`.
 - **The second rating ask writes one field too** (#35 item 2, decision 100).
   `rating-ask.ts` (the card shown on Home or the next screen after a Stop of
   an unrated night) no longer reads the entry first. A rating tap is exactly
@@ -1860,7 +1854,7 @@ lower-half check is replaced by N-01.8.
 | F-02.14 | P | No Undo without this visit's own write: page A opens Change on the running sleep and writes nothing; page B changes the start; page A shows no Undo and page B's start stays stored. Same for the running feed |
 | F-02.15 | V | `update(id, { start }, { ifStart })` refusals: `ifStart` given as `null`, `NaN`, `'123'` or `1.5` (own key present) → `ValidationError` `ifStart/bad-value`, nothing written; `{}` as opts behaves as no `ifStart`; on a deleted entry → `ConflictError` with no `reason` (the deleted check comes first, even when `ifStart` differs); on a missing id → `NotFoundError` |
 | F-08.9 | P | Fields below Save are saved: on the bottle form and the past sleep form, a saved place chip and a comment set in the Optional group (below Save) are stored by Save, and a new place name typed there becomes the entry's place |
-| F-15.13 | P | Stopped-sleep edit form patches only what changed: the edit form is open on a stopped night with rating 2; in a second page the rating is set to 4; the edit form changes only the type (Night → Nap) and saves → stored type nap and rating still 4; settle and comment unchanged |
+| F-15.13 | P | Stopped-sleep edit form refuses a changed entry (#230): the edit form is open on a stopped night with rating 2; in a second page the rating is set to 4; the edit form changes the type (Night → Nap) and saves → it says the entry changed, writes nothing, and the stored entry is what the second page saved |
 | P-09.S20 | P | Error and status texts never carry user text: an entry with comment and location name `<img src=x onerror=alert(1)>` (written through the raw IndexedDB API where the UI would normalise it), then trigger the late-write toast (F-04.34 set-up), the refused Undo line (F-02.12 set-up), the "Couldn't load this entry." screen (a damaged copy of the entry) and the after-first-switch message (F-04.26 set-up) → no `img` element anywhere, no dialog, no `securitypolicyviolation`, and none of those four texts contains the comment, the place name or any part of them |
 | F-15.11 | V | Skip store (verifier 118): `markRatingSkipped(id)` then `wasRatingSkipped(id)` is true and false for another id; marking the same id twice keeps one copy and moves it to the end; the 21st id drops the oldest (`RATING_SKIPPED_MAX` 20); a stored value that is not an array, or holds non-UUID items, reads as empty and never throws; a non-UUID id → `ValidationError` `id/bad-uuid`, nothing written; the key is in `deviceMeta`, not `sharedSettings` |
 
@@ -2066,7 +2060,7 @@ where 135 or 141 changed 131, the bullet says so. Alternatives and reasons: ADR 
 | --- | --- |
 | #9 units | `volumeInput(units)` and the bottle labels; #9 adds conversion of a stored amount for display |
 | #10 home | `home-vm.ts` keeps `quick` and `timers`; #10 adds "time since" and totals cards. Note: today's `buildHomeVm` computes `dayKey` and the date line with the **device** zone (`ctx.zone()`); D-11 needs the home zone. #10 should take `homeZone` from `ctx.settings.getHomeZone()` |
-| #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start. The stopped-sleep edit form already sends only changed detail fields through `updateSleepDetails` (§6.6, adopted in #35); #11 **must keep** that rule for every edit it adds and use `ifStart` for any start Undo; its segment editor reuses the `details.segments.*` texts (§4.6). **Damaged records (#35 item 4):** a running record that fails `validateEntry` is ignored by `hasRunning`/`listRunning` (F-04.23, `repo/entries.ts`) and so is invisible today. The #11 timeline must list every non-deleted record of the day, including these, as a row marked "Can't be read" that opens a screen offering Delete (soft, D-05) and, where the shape allows, Stop; it must never hide a stored record. The `canEdit` guard (§6.5) decides which rows get the normal edit form. The "Can't be read" row and its screen show stored text (a comment, a place name, a kind or zone string) only as text nodes, each piece of user text in its own `<bdi>` (§8.2, §9); they never echo raw fields as markup, attributes or in error messages, and show nothing at all for a value that is not a string |
+| #11 timeline, edit, undo | `log-edit.ts` (common fields, simple details); the toast's `action` slot for Undo; breast segment editing; Delete. Every autosave on a running screen replaces the one-level undo slot (data-model §6.2), so "undo" after rating a sleep undoes the rating, not the start. The stopped-sleep edit form refuses an entry that changed since it was read (§6.6, #230); #11 **must keep** that guard for every edit it adds and use `ifStart` for any start Undo; its segment editor reuses the `details.segments.*` texts (§4.6). **Damaged records (#35 item 4):** a running record that fails `validateEntry` is ignored by `hasRunning`/`listRunning` (F-04.23, `repo/entries.ts`) and so is invisible today. The #11 timeline must list every non-deleted record of the day, including these, as a row marked "Can't be read" that opens a screen offering Delete (soft, D-05) and, where the shape allows, Stop; it must never hide a stored record. The `canEdit` guard (§6.5) decides which rows get the normal edit form. The "Can't be read" row and its screen show stored text (a comment, a place name, a kind or zone string) only as text nodes, each piece of user text in its own `<bdi>` (§8.2, §9); they never echo raw fields as markup, attributes or in error messages, and show nothing at all for a value that is not a string |
 | Phase 2 sync (running screens) | **Stale saved values (security design review of #40, decision 141; accepted for Phase 1).** `running-fields.ts` compares a chip tap and a comment with its own `savedLocation` / `savedKey` / `savedComment`, which only this screen's writes update. A change from another tab today, or from the other parent's phone once sync lands, makes them stale: a tap on the place this screen last saved is skipped as "already saved" while another place is stored, and a comment equal to the stale `savedComment` is not written. Phase 2 must either refresh these saved values from the live update when no write of that field is queued from this screen (the same rule as `repaintDetails` for type, rating and settle, §6.6 "The screen shows what is stored"), or adopt the `rev`-based check that ADR 0026 option C defers to Phase 2. The same applies to the held settle value and the location keys introduced in #40 |
 | #33 solids | follows the §5.5 order (time → choices → Save → Optional) and the fit checks N-01.5 to N-01.7 |
 | #12 export | §9 notes |

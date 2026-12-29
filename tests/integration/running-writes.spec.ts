@@ -420,9 +420,9 @@ test('F-15.12 the second ask on a sleep that is gone from the store (NotFoundErr
   expect((await getAll(page, 'entries')).some((e) => (e as { id: string }).id === id), 'nothing was written back').toBe(false);
 });
 
-// ---------------------------------------------------------------- F-15.13 the stopped-sleep edit form patches only what changed
+// ---------------------------------------------------------------- F-15.13 the stopped-sleep edit form refuses a changed entry (#230)
 
-test('F-15.13 the edit form of a stopped night (rating 2) changes only the type to Nap while another page set the rating to 4: stored type nap and rating 4; settle and comment unchanged', async ({ page, context, baseURL }) => {
+test('F-15.13 the edit form of a stopped night (rating 2) changes the type to Nap while another page set the rating to 4: Save says the entry changed and writes nothing; the other page\'s entry stays as saved', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
   const id = '66666666-6666-4666-8666-666666666666';
@@ -439,14 +439,16 @@ test('F-15.13 the edit form of a stopped night (rating 2) changes only the type 
   await expect(toast(b)).toContainText('Sleep updated');
   expect(sleepDetails(await entryOf(b, id)).rating).toBe(4);
 
-  await sleepType(page, 'Nap').click(); // A's form still holds rating 2; it must not send it
+  const theirs = await entryOf(b, id);
+  expect(sleepDetails(theirs)).toEqual({ type: 'night', rating: 4, settleMinutes: 10 });
+  expect(theirs.comment).toBe('kept');
+  expect(theirs.start).toBe(T - 5 * HOUR);
+  expect(theirs.end).toBe(T - 3 * HOUR);
+
+  await sleepType(page, 'Nap').click(); // A's form was read before page B saved
   await saveBtn(page).click();
-  await expect(toast(page)).toContainText('Sleep updated');
-  const e = await entryOf(page, id);
-  expect(sleepDetails(e)).toEqual({ type: 'nap', rating: 4, settleMinutes: 10 });
-  expect(e.comment).toBe('kept');
-  expect(e.start).toBe(T - 5 * HOUR);
-  expect(e.end).toBe(T - 3 * HOUR);
+  await expect(page.getByText('The entry changed. Reopen it to review the current values.', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  expect(await entryOf(page, id)).toEqual(theirs);
 });
 
 // ---------------------------------------------------------------- F-04.34 late results after leaving

@@ -145,6 +145,8 @@ A1, B3, C4, D2, E1, F2.
   hard-delete (D-05).
 - An import cannot move server revisions between phones; Phase 2 decides
   whether a phone import may ever keep a file's `rev`.
+- 2026-12-29 (#230): a record the phone already has, in a valid row, keeps the
+  phone's `rev`; a file's `rev` is still never taken.
 - Two places with the same name can exist after an import (ids differ); the
   parents can remove one in Settings.
 - `data-model-and-storage.md` changes: §5.1 gains `LATEST_TIME_MS` and the
