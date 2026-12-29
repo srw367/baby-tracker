@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, devices } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { eid, stored as onPhone } from '../fixtures/export-builders';
+import { BABY, fBaby, fGrowth, fOuting } from '../fixtures/growth-outing';
 import { claimed } from './support';
 import {
   HOUR,
@@ -19,12 +21,14 @@ import {
   open,
   openImport,
   pickFile,
+  putRaw,
   recordCsp,
   saveFileButton,
   seedDiaper,
   seedSleep,
   sharedFiles,
   watchPage,
+  withoutLocal,
 } from './transfer-support';
 
 // #222 (ADR 0063, D-09, D-07): off Apple devices "Save file" downloads the file. Runs in the Chromium (Android phone)
@@ -83,6 +87,9 @@ test.describe('on an Android phone', () => {
     await recordCsp(page);
     const watch = watchPage(page);
     await seeded(page, baseURL);
+    // Version 4 records: growth, an outing and the baby's details.
+    for (const rec of [fGrowth(1), fOuting(2)]) await putRaw(page, 'entries', onPhone(rec));
+    await putRaw(page, 'sharedSettings', onPhone(fBaby()));
     await claimed(page); // the service worker controls the page: it must not get in the way
     await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
 
@@ -96,6 +103,12 @@ test.describe('on an Android phone', () => {
     expect(file.exportedAt).toBe(T);
     const stored = (await getAll<{ id: string }>(page, 'entries')).map((e) => e.id).sort();
     expect(file.entries.map((e) => e.id).sort()).toEqual(stored);
+    expect(stored).toEqual(expect.arrayContaining([eid(1), eid(2)]));
+    const byId = async (p: Page) => withoutLocal((await getAll<{ id: string }>(p, 'entries')).sort((a, b) => a.id.localeCompare(b.id)));
+    const babyOn = async (p: Page) => withoutLocal((await getAll<{ key: string }>(p, 'sharedSettings')).filter((s) => s.key === 'baby'));
+    const records = await byId(page);
+    const baby = await babyOn(page);
+    expect(baby).toMatchObject([{ value: BABY }]);
 
     await exportCsvButton(page).click();
     const csv = await save(page);
@@ -119,7 +132,9 @@ test.describe('on an Android phone', () => {
       await pickFile(second, { name: json.name, mimeType: 'text/plain', buffer: json.bytes });
       await importButton(second).click();
       await expect(main(second).getByText(/^Imported:/)).toBeVisible();
-      expect((await getAll<{ id: string }>(second, 'entries')).map((e) => e.id).sort()).toEqual(stored);
+      // Every field of every record, growth and outing details included, and the baby's details.
+      expect(await byId(second)).toEqual(records);
+      expect(await babyOn(second)).toEqual(baby);
     } finally {
       await other.close();
     }
