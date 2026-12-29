@@ -317,3 +317,22 @@ def test_D_07_totals_count_each_record_once_with_its_newest_rev(db):
     send(db, A, place(), table="places", now_ms=big + 30)
     assert totals(db) == {"entries": {"count": 2, "sum": 30}, "places": {"count": 1, "sum": 30},
                           "sharedSettings": {"count": 0, "sum": 0}}
+
+
+@pytest.mark.parametrize("name, value", [
+    *[(name, value) for name in ("base", "seq") for value in (-1, 2**53, 2**63, 1.0, True, "1")],
+    ("seq", None),
+])
+def test_D_08_a_base_or_seq_that_is_no_whole_number_refuses_that_item_only(db, name, value):
+    bad = {**item(entry(id=OTHER)), name: value}
+    results = push(db, A, item(entry()), bad, item(entry(id=THIRD)))
+    assert results[1] == {"table": "entries", "id": OTHER, "outcome": "refused", "rev": None, "seq": 0,
+                          "code": "bad-record"}
+    assert [results[0]["outcome"], results[2]["outcome"]] == ["stored", "stored"]
+    assert [count(db, ENTRY), count(db, OTHER), count(db, THIRD)] == [1, 0, 1]
+
+
+@pytest.mark.parametrize("name", ["base", "seq"])
+@pytest.mark.parametrize("value", [0, 2**53 - 1])
+def test_D_08_a_base_or_seq_at_either_end_is_stored(db, name, value):
+    assert push(db, A, {**item(entry()), name: value})[0]["outcome"] == "stored"

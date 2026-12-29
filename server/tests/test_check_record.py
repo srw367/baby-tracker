@@ -73,11 +73,20 @@ def test_D_08_an_unknown_table_kind_id_or_key_is_refused(table, record):
 
 
 @pytest.mark.parametrize("name", ["id", "kind", "schemaVersion", "createdAt", "updatedAt", "deleted", "start",
-                                  "running"])
+                                  "running", "endZone"])
 def test_D_08_an_entry_with_a_frame_field_missing_is_refused(name):
     record = entry()
     del record[name]
     assert check_record("entries", record) == "bad-record"
+
+
+def test_D_08_a_location_without_its_place_id_is_refused():
+    assert check_record("entries", entry(location={"name": "Home"})) == "bad-record"
+
+
+@pytest.mark.parametrize("value", [0, 1, None])
+def test_D_05_a_setting_with_a_deleted_field_is_refused(value):
+    assert check_record("sharedSettings", setting(deleted=value)) == "bad-record"
 
 
 def test_N_07_the_apps_own_data_version_is_accepted():

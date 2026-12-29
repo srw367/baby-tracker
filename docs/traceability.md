@@ -4214,3 +4214,15 @@ pytest, from `server/`: `python -m pip install --require-hashes -r requirements-
 | D-07 | 2 | `server/tests/test_push.py` | `test_D_07_totals_count_each_record_once_with_its_newest_rev` | passing |
 | SYNC-03 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_03_a_history_from_a_review_finding_ends_without_a_fault` | passing |
 | SYNC-02 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_02_random_histories_of_two_phones_end_without_a_fault` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_seen_that_no_rev_can_be_is_an_error_and_writes_nothing` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_highest_seen_allowed_still_lets_later_versions_be_added` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_database_with_an_index_row_missing_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_database_whose_index_disagrees_with_its_table_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_file_that_is_no_sound_database_is_refused_and_not_touched` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_another_programs_database_is_refused_and_not_touched` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_broken_copy_from_an_earlier_start_does_not_block_the_next` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_the_copy_gets_its_name_only_when_it_is_complete_and_on_disk` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_location_without_its_place_id_is_refused` | passing |
+| D-05 | 2 | `server/tests/test_check_record.py` | `test_D_05_a_setting_with_a_deleted_field_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_base_or_seq_that_is_no_whole_number_refuses_that_item_only` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_base_or_seq_at_either_end_is_stored` | passing |

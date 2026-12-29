@@ -4,15 +4,18 @@
 """
 
 import json
+import os
 import sqlite3
 import uuid
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from pathlib import Path
 
-from .decide import check_record, decide, equal, to_json
+from .decide import LAST_TIME, check_record, decide, equal, to_json
 
 MAX_DB_BYTES = 200_000_000  # at this size nothing more is stored (code "full")
 MAX_IDS = {"entries": 60_000, "places": 1_000, "sharedSettings": 1_000, "pair": 5_000}  # new ids (code "full")
+MAX_COUNT = 2**53 - 1  # the largest `base` or `seq`: the largest whole number the app can count to exactly
 
 # Table steps, each a tuple of SQL statements; PRAGMA user_version counts them.
 # A step that has shipped is never edited: a change to the tables is a new step at the end.
@@ -50,6 +53,14 @@ class NewerDatabase(Exception):
     """The database was written by a newer program."""
 
 
+class DamagedDatabase(Exception):
+    """The file is not a sound database."""
+
+
+class ForeignDatabase(Exception):
+    """The database has tables that this program did not make."""
+
+
 def open_store(path) -> sqlite3.Connection:
     """Opens or creates the database and runs missing table steps, after a copy of a file that has data.
 
@@ -66,19 +77,50 @@ def open_store(path) -> sqlite3.Connection:
 
 
 def _prepare(db: sqlite3.Connection, path) -> None:
+    # Everything is checked before anything is written to the file.
+    _check_sound(db)
     version = _user_version(db)
-    if version > len(STEPS):  # before anything is written to the file
+    if version > len(STEPS):
         raise NewerDatabase(f"the database is at step {version}, this program knows {len(STEPS)}")
+    if version == 0 and db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone():
+        raise ForeignDatabase("the database belongs to another program")
     # WAL with FULL: a commit returns only when the data is on disk.
     db.execute("PRAGMA journal_mode = WAL").fetchone()
     db.execute("PRAGMA synchronous = FULL")
     if version == len(STEPS):
         return
     if version > 0:
-        # One name per step, so a server that fails and restarts again and again does not fill the disk.
-        with closing(sqlite3.connect(f"{path}.before-step-{version + 1}")) as copy:
-            db.backup(copy)
+        _copy_before_step(db, path, version + 1)
     _run_steps(db)
+
+
+def _check_sound(db: sqlite3.Connection) -> None:
+    """Reads the whole file, also that every index agrees with its table."""
+    # The error says nothing of what SQLite found, so that no data gets into a log.
+    message = "the database file is damaged: restore it from a backup"
+    try:
+        found = db.execute("PRAGMA integrity_check").fetchall()
+    except sqlite3.OperationalError:  # for instance locked or unreadable, which is not damage
+        raise
+    except sqlite3.DatabaseError:
+        raise DamagedDatabase(message) from None
+    if found != [("ok",)]:
+        raise DamagedDatabase(message)
+
+
+def _copy_before_step(db: sqlite3.Connection, path, step: int) -> None:
+    """Copies the database to `<path>.before-step-<step>`. That name only ever holds a complete copy."""
+    # One name per step, so a server that fails and restarts again and again does not fill the disk.
+    name = f"{path}.before-step-{step}"
+    temporary = f"{name}.tmp"
+    # What an interrupted start left behind, also SQLite's own files, which it would apply to the new copy.
+    for leftover in (temporary, f"{temporary}-journal", f"{temporary}-wal", f"{name}-journal", f"{name}-wal"):
+        Path(leftover).unlink(missing_ok=True)
+    with closing(sqlite3.connect(temporary)) as copy:
+        db.backup(copy)
+    with open(temporary, "rb+") as file:
+        os.fsync(file.fileno())  # on disk before it gets its name
+    os.replace(temporary, name)
 
 
 def _run_steps(db: sqlite3.Connection) -> None:
@@ -147,6 +189,9 @@ def accept_request(db: sqlite3.Connection, phone_no: str, phone: int, request_id
 
 def has_lost_changes(db: sqlite3.Connection, seen: int) -> bool:
     """Section 5.3: seen is not 0 and no version has that rev. Then the rev counter is raised to seen."""
+    # Checked first: a huge number would become the rev counter, and no version could be added after it.
+    if type(seen) is not int or not 0 <= seen <= LAST_TIME:
+        raise ValueError("seen is not a rev")
     if seen == 0 or db.execute("SELECT 1 FROM versions WHERE rev = ?", (seen,)).fetchone():
         return False
     # So that no rev is used twice, even if the server's clock is behind.
@@ -179,7 +224,7 @@ def push(db: sqlite3.Connection, items: list[dict], phone_no: str, phone: int, n
     """Checks, decides and stores the items one after the other. One result per item, in the same order:
     {"table", "id", "outcome", "rev", "seq", and only where they apply "code", "record", "lost"} (section 2).
 
-    The caller has checked the shape of each item (table, base, seq, offer); the record is checked here.
+    The caller has checked the shape of each item (table, offer); `base`, `seq` and the record are checked here.
     """
     return [_push_one(db, item, phone_no, phone, now_ms) for item in items]
 
@@ -188,15 +233,16 @@ def _push_one(db: sqlite3.Connection, item: dict, phone_no: str, phone: int, now
     table, record = item["table"], item["record"]
     record_id = _sent_id(table, record)
 
-    code = check_record(table, record)
+    numbers_are_good = _is_count(item["seq"]) and (item["base"] is None or _is_count(item["base"]))
+    code = check_record(table, record) if numbers_are_good else "bad-record"
     if code is not None:
         return _refused(db, table, record_id, phone_no, code)
 
     history = versions(db, table, record_id)
     answer = decide(item, history, phone_no)
-    add = answer["add"]
     if answer["code"] is not None:
         return _refused(db, table, record_id, phone_no, answer["code"])
+    add = answer["add"]
     # Only adding is refused when full: "same" and "kept" are still answered.
     if add is not None and _is_full(db, table, record_id, is_new=not history):
         return _refused(db, table, record_id, phone_no, "full")
@@ -215,6 +261,11 @@ def _push_one(db: sqlite3.Connection, item: dict, phone_no: str, phone: int, now
     if answer["lost"] is not None:
         result["lost"] = answer["lost"]
     return result
+
+
+def _is_count(value: object) -> bool:
+    # `type(...) is int`: in Python True is an int, and 1.0 == 1.
+    return type(value) is int and 0 <= value <= MAX_COUNT
 
 
 def _sent_id(table: str, record: object) -> str | None:
@@ -249,8 +300,9 @@ def _is_full(db: sqlite3.Connection, table: str, record_id: str, is_new: bool) -
         return False
     # The `pair:` records are settings with a cap of their own.
     is_pair = record_id.startswith("pair:")
-    sql = "SELECT COUNT(DISTINCT id) FROM versions WHERE tbl = ? AND (substr(id, 1, 5) = ?) = ?"
-    count = db.execute(sql, (table, "pair:", is_pair)).fetchone()[0]
+    compare = "=" if is_pair else "!="  # count the pair records, or all the others
+    sql = f"SELECT COUNT(DISTINCT id) FROM versions WHERE tbl = ? AND substr(id, 1, 5) {compare} 'pair:'"
+    count = db.execute(sql, (table,)).fetchone()[0]
     return count >= MAX_IDS["pair" if is_pair else table]
 
 

@@ -86,6 +86,7 @@ def _is_setting(record: dict) -> bool:
     return (
         _matches(record.get("key"), SETTING_KEY)
         and "value" in record
+        and "deleted" not in record  # a setting is never deleted
         and _is_data_version(record.get("schemaVersion"))
         and _is_time(record.get("updatedAt"))
     )

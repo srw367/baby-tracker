@@ -24,7 +24,9 @@ It reads and writes nothing.
   build the rest of the reply.
 - Everything a request does runs inside `with request(db):`. It is saved whole or not at all.
 - A newer program adds its tables with a new entry in `STEPS`. It copies the file first
-  (`<name>.before-step-N`, which holds real entries like the database itself).
+  (`<name>.before-step-N`, which holds real entries like the database itself, as does a
+  `.tmp` left by an interrupted start).
+- A damaged file, or another program's database, is refused at the start and left as it is.
 
 ## Tests
 

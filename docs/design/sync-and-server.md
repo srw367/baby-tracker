@@ -107,7 +107,10 @@ add something is refused: a new version, or at an id cap a new id. A full databa
 
 **What the server checks.** Per record: a plain object; table and kind known; id a lower-case UUIDv4 (or `home`, or a known form
 of settings key); `schemaVersion` from 1 to the server's; whole-number times inside 2020–2100; flags 0 or 1; texts are
-strings of sane length; `home` isn't deleted. Times run from 2020-01-01 to 2100-01-01 00:00 UTC, both included. A comment has at most 1,000
+strings of sane length; `home` isn't deleted.
+A setting with a `deleted` field is `bad-record`.
+An item whose `base` (unless null) or `seq` is not a whole number from 0 to 2^53 - 1 is `bad-record` by itself; the others are stored.
+Times run from 2020-01-01 to 2100-01-01 00:00 UTC, both included. A comment has at most 1,000
 characters; a name, also an id or a time zone name in a record, at most 80. A setting's value isn't checked: it is its detail. Every field of the frame must be there, also
 `end`, `endZone` and the location's `placeId` when they are null.
 **It does not check the details of each kind.** The phone that made the record has
@@ -354,6 +357,7 @@ The phones then know changes that the server has lost. Two rules find and repair
 - **A rev number is never used twice.** `rev` = the larger of the last rev + 1 and the *server's* time in ms. So revs always rise, and after a
   restore every new one is above all that were lost. The service starts only after the Pi has set its clock. On `lost-changes` the server also
   raises its counter (the last rev, in `meta`) to the phone's `seen`, if that is higher. Phone clocks play no part (D-04).
+- A `seen` that is not a whole number from 0 to the end of 2099 in ms is an error, and nothing is written: as the counter it could stop every later add.
 - **Every rev ever given out must exist,** since versions are never removed. If `seen` isn't 0 and isn't the `rev` of any version, the server has lost changes. This also
   catches a power cut in which the SD card dropped a "stored" write.
 
@@ -423,7 +427,10 @@ row in `phones`; connecting again replaces its token. A `phone_no` that belongs 
 `last_app` and `last_seen` are written with each accepted request.
 
 **The server's own tables** have a number in `PRAGMA user_version`. A start runs missing steps in one transaction, after a copy of the file. A database newer than the program
-is refused. **Records are not migrated on the server:** they keep the version they were written in, and phones run the existing `migrateRecord` on arrival. So there is
+is refused.
+A start refuses a file that fails `PRAGMA integrity_check` (the error names no data) and a database at number 0 that already has a table.
+The copy, `<name>.before-step-N`, is written under a temporary name, flushed and then renamed.
+**Records are not migrated on the server:** they keep the version they were written in, and phones run the existing `migrateRecord` on arrival. So there is
 no second set of migrations.
 
 **A release is one folder** with the app files and the server, built on the PC from a commit with green CI and copied over SSH. `current` points to it; going back means pointing to the

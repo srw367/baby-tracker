@@ -1,6 +1,7 @@
 """store.py: versions are only added, revs only rise, a request is stored whole or not at all (5.3, 7)."""
 
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from baby_server import store
+from baby_server.decide import LAST_TIME
 from builders import ENTRY, OTHER, T0, entry
 
 SERVER = Path(__file__).parents[1]
@@ -146,6 +148,21 @@ def test_SYNC_11_a_rev_missing_below_the_newest_is_noticed_and_lowers_nothing(db
     add(db, entry(), T0 + 10)
     assert lost(db, T0 + 5)  # a write that a power cut dropped
     assert add(db, entry(), T0 - HOUR) == T0 + 11
+
+
+@pytest.mark.parametrize("seen", [-1, LAST_TIME + 1, 2**63 - 1, float(T0), float("nan"), True, False, "7", None])
+def test_D_04_a_seen_that_no_rev_can_be_is_an_error_and_writes_nothing(db, seen):
+    add(db, entry(), T0)
+    before = list(db.iterdump())
+    with pytest.raises(ValueError):
+        lost(db, seen)
+    assert list(db.iterdump()) == before
+    assert add(db, entry(), T0 + HOUR) == T0 + HOUR
+
+
+def test_D_04_the_highest_seen_allowed_still_lets_later_versions_be_added(db):
+    assert lost(db, LAST_TIME)
+    assert add(db, entry()) == LAST_TIME + 1
 
 
 def test_D_08_an_error_in_a_request_keeps_nothing(db):
@@ -294,6 +311,116 @@ def test_N_07_a_database_newer_than_the_program_is_refused_and_not_touched(db, p
     with pytest.raises(store.NewerDatabase):
         store.open_store(path)
     assert user_version(path) == newer
+
+
+def change_schema(path, *statements):
+    """Damages a database on purpose, by editing SQLite's own list of tables and indexes."""
+    other = sqlite3.connect(path, autocommit=True)
+    other.execute("PRAGMA writable_schema = ON")
+    for sql in statements:
+        other.execute(sql)
+    other.close()
+
+
+def refused_as_damaged(path):
+    with pytest.raises(store.DamagedDatabase) as error:
+        store.open_store(path)
+    text = str(error.value)
+    assert "damaged" in text
+    assert ENTRY not in text and "made-up words" not in text
+    assert error.value.__cause__ is None
+
+
+def test_D_08_a_database_with_an_index_row_missing_is_refused(db, path):
+    add(db, entry())
+    db.close()
+    keep = read(path, "SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master WHERE name = 'versions_key'")[0]
+    change_schema(path, "DELETE FROM sqlite_master WHERE name = 'versions_key'")
+    other = sqlite3.connect(path, autocommit=True)  # open_store would already refuse the file as it is now
+    add(other, entry(comment="made-up words"))
+    other.close()
+    change_schema(path, "INSERT INTO sqlite_master VALUES ('%s', '%s', '%s', %d, '%s')" % keep)
+    assert ("row 2 missing from index versions_key",) in read(path, "PRAGMA integrity_check")
+    refused_as_damaged(path)
+
+
+def test_D_08_a_database_whose_index_disagrees_with_its_table_is_refused(db, path):
+    add(db, entry(comment="made-up words"))
+    db.close()
+    change_schema(path, "UPDATE sqlite_master SET sql = 'CREATE INDEX versions_key ON versions (tbl, phone_no, rev)'"
+                        " WHERE name = 'versions_key'")
+    refused_as_damaged(path)
+
+
+@pytest.mark.parametrize("damage", [
+    lambda whole: b"made-up words " * 400,  # not a database at all
+    lambda whole: whole[:len(whole) // 2],  # cut off
+], ids=["garbage", "cut-off"])
+def test_D_08_a_file_that_is_no_sound_database_is_refused_and_not_touched(db, path, damage):
+    add(db, entry(comment="made-up words"))
+    db.close()
+    content = damage(path.read_bytes())
+    path.write_bytes(content)
+    refused_as_damaged(path)
+    assert path.read_bytes() == content
+
+
+@pytest.mark.parametrize("table", ["notes", "meta"])
+def test_N_07_another_programs_database_is_refused_and_not_touched(path, table):
+    other = sqlite3.connect(path, autocommit=True)
+    other.execute(f"CREATE TABLE {table} (x)")
+    other.close()
+    content = path.read_bytes()
+    with pytest.raises(store.ForeignDatabase):
+        store.open_store(path)
+    assert path.read_bytes() == content
+
+
+def upgrade(path, monkeypatch):
+    """Opens the database with one table step more. Returns where its copy belongs."""
+    old = user_version(path)
+    monkeypatch.setattr(store, "STEPS", [*store.STEPS, ("CREATE TABLE extra (x)",)])
+    store.open_store(path).close()
+    return path.with_name(f"{path.name}.before-step-{old + 1}")
+
+
+@pytest.mark.parametrize("leftover", ["", ".tmp"])
+@pytest.mark.parametrize("damage", [
+    lambda whole: b"made-up words " * 400,
+    lambda whole: whole[:len(whole) // 2],
+], ids=["garbage", "half-written"])
+def test_N_07_a_broken_copy_from_an_earlier_start_does_not_block_the_next(db, path, monkeypatch, leftover, damage):
+    add(db, entry())
+    db.close()
+    broken = path.with_name(f"{path.name}.before-step-{user_version(path) + 1}{leftover}")
+    broken.write_bytes(damage(path.read_bytes()))
+
+    copy = upgrade(path, monkeypatch)
+
+    assert read(copy, "SELECT id FROM versions") == [(ENTRY,)]
+    assert not copy.with_name(copy.name + ".tmp").exists()
+
+
+def test_N_07_the_copy_gets_its_name_only_when_it_is_complete_and_on_disk(db, path, monkeypatch):
+    add(db, entry())
+    db.close()
+    done = []
+    fsync, replace = os.fsync, os.replace
+
+    def watched_fsync(number):
+        done.append("flushed")
+        fsync(number)
+
+    def watched_replace(source, target):
+        assert not Path(target).exists()
+        assert read(source, "SELECT id FROM versions") == [(ENTRY,)]
+        done.append("renamed")
+        replace(source, target)
+
+    monkeypatch.setattr(os, "fsync", watched_fsync)
+    monkeypatch.setattr(os, "replace", watched_replace)
+    upgrade(path, monkeypatch)
+    assert done == ["flushed", "renamed"]
 
 
 def second_connection(path, work):
