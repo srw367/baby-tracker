@@ -21,6 +21,9 @@ Phases 3 and 4 is checked again after sync is in. If Phase 3 needs a new storage
 version, #112 part 1 must be live at least one deploy earlier (ADR 0049), and both
 parents test the update first (decision 318).
 
+**Changed 2026-12-29 (PO decision 382):** Phase 2 now comes before Phase 4.
+Design: `docs/design/sync-and-server.md`.
+
 ## Phase 3 scope (PO decision 322, 2026-12-23)
 
 Phase 3 now delivers weight and height (F-10), outings and walks (F-14) and time
