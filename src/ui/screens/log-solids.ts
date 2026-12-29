@@ -4,7 +4,7 @@
 import { foodKey } from '../../domain/foods';
 import type { SolidsEntry } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
-import { ValidationError } from '../../repo/errors';
+import { ConflictError, ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
 import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
@@ -73,7 +73,9 @@ export const logSolids: Screen = (root, ctx, route) => {
   };
 
   void (async () => {
-    const stored = id ? await ctx.entries.get(id) : undefined;
+    // Read with its localSeq: Save and Delete are refused if the entry changed since (ADR 0038).
+    const read = id ? await ctx.entries.getForEdit('solids', id) : undefined;
+    const stored = read?.entry ?? (id ? await ctx.entries.get(id) : undefined);
     if (disposed) return;
     if (id) {
       if (!stored) return missing('deleted');
@@ -262,13 +264,13 @@ export const logSolids: Screen = (root, ctx, route) => {
               running: false,
               onDelete: async () => {
                 try {
-                  const r = await ctx.entries.softDelete(editing.id);
+                  const r = await ctx.entries.softDelete(editing.id, read?.localSeq);
                   frame.release();
                   offerUndo(ctx, r, { parts: ['Solids deleted'] });
                   ctx.nav.finish(returnRoute(ctx));
                   return true;
-                } catch {
-                  frame.showError("Couldn't delete this entry. Try again.");
+                } catch (err) {
+                  frame.showError(err instanceof ConflictError && err.reason === 'entry-changed' ? err.message : "Couldn't delete this entry. Try again.");
                   return false;
                 }
               },
@@ -311,7 +313,7 @@ export const logSolids: Screen = (root, ctx, route) => {
         try {
           if (fields.blockOnInvalid()) return;
           const form = fields.state();
-          const issues = [...checkSolids(s), ...checkCommon(form, ctx.now())];
+          const issues = [...checkSolids(s), ...checkCommon(form, ctx.now(), editing?.start)];
           const rest = fields.showIssues(showSolidsIssues(issues));
           if (issues.length > 0) {
             if (rest[0]) frame.showError(issueText(rest[0]));
@@ -321,7 +323,7 @@ export const logSolids: Screen = (root, ctx, route) => {
           let note = '';
           if (editing) {
             const patch = buildSolidsPatch(s, editing, form, initialForm!, loc, ctx.now());
-            const result = Object.keys(patch).length > 0 ? await ctx.entries.update(editing.id, patch) : undefined;
+            const result = Object.keys(patch).length > 0 ? await ctx.entries.update(editing.id, patch, read ? { ifLocalSeq: read.localSeq } : {}) : undefined;
             saved = true;
             frame.release();
             try {
@@ -351,7 +353,8 @@ export const logSolids: Screen = (root, ctx, route) => {
           if (e instanceof ValidationError) {
             const rest = fields.showIssues(showSolidsIssues(e.issues));
             if (rest[0]) frame.showError(issueText(rest[0]));
-          } else frame.showError(SAVE_FAILED);
+          } else if (e instanceof ConflictError && e.reason === 'entry-changed') frame.showError(e.message);
+          else frame.showError(SAVE_FAILED);
         } finally {
           if (!saved) {
             frame.repeatFieldError();

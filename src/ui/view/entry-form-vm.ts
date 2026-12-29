@@ -37,9 +37,11 @@ export function isDirty(state: FormState, initial: FormState): boolean {
   return JSON.stringify(state) !== JSON.stringify(initial);
 }
 
-/** The client-side checks a parent can fix on the form. validateEntry stays the authority. */
-export function checkCommon(state: FormState, now: number): Issue[] {
-  const issues: Issue[] = [...checkTime('start', resolveTime(state.time), now)];
+/** The client-side checks a parent can fix on the form. validateEntry stays the authority.
+ *  `stored`: an edit's start, which may lie ahead of this clock and is checked only once changed (#230). */
+export function checkCommon(state: FormState, now: number, stored?: number): Issue[] {
+  const at = resolveTime(state.time);
+  const issues: Issue[] = at === stored ? [] : checkTime('start', at, now);
   const c = state.location.choice;
   if (c.kind === 'new') {
     const n = normalizePlaceName(c.name);

@@ -118,8 +118,9 @@ K. **Try/catch around rendering** vs **L. a pure guard before building any
   - Writers of one detail field use it: the running sleep screen, the second
     rating ask (one call, no read first; `NotFoundError` and `ConflictError`
     both read "This sleep was deleted."), and the stopped-sleep edit form,
-    which sends only the changed detail fields. Past forms and the bottle
-    and diaper edit forms keep whole-object details.
+    which sends only the changed detail fields (changed by #230, see the
+    addendum below). Past forms and the bottle and diaper edit forms keep
+    whole-object details.
 - **H** for Undo:
   - `lastWritten` is set only from a successful Change's returned
     `entry.start`. Undo is shown only when this visit has a `lastWritten`,
@@ -272,7 +273,8 @@ Back could repaint the old screen.
     failed closure. A failed write causes no live update, so (a) shows a
     pressed chip that was never stored, and the parent would trust it after
     the second Stop. Chosen: (b).
-11. **Stale saved values from another tab or phone: deferred to Phase 2.**
+11. **Stale saved values from another tab or phone: deferred to Phase 2**
+    (done in #230, see the addendum below).
     `savedLocation`, `savedKey` and `savedComment` are updated only by this
     screen's writes. Options: (a) refresh them from the live update when no
     write of that field is queued (like the details repaint); (b) the
@@ -301,3 +303,22 @@ Back could repaint the old screen.
 - Tests (design §10): F-04.41 and F-04.42 revised; new F-04.45 to F-04.47,
   F-19.16, F-02.17, F-02.18; decision 141 adds cases to F-04.41, F-04.45,
   F-04.47, F-02.16 and F-02.17.
+
+## Addendum (#230)
+
+- Date: 2026-12-29
+- Requirements: D-04, F-07, F-08, F-15, F-16
+- Design: `docs/design/sync-and-server.md` §4.2, §5.2
+
+1. **Rule 11 is replaced.** A running screen now takes a place or comment
+   changed elsewhere from the live row (option (a)), when no write of that
+   field is queued and nothing typed in it is waiting. The saved value moves
+   with what is shown, so a later blur or Stop never writes the old one back.
+   Focus alone does not hold a comment back: an untouched box that kept the
+   old text would invite typing over the other change.
+2. **The stopped-sleep edit form** has the `localSeq` guard of ADR 0038, as
+   the bottle, diaper and solids forms now do. Nothing can have changed since
+   the form read the entry, so it sends the whole details with the other
+   fields in one `update`: both are stored or neither, with one Undo. The
+   second rating ask still uses `updateSleepDetails`. A rating saved elsewhere
+   is therefore no longer merged into a save of this form (F-15.13): it is refused.

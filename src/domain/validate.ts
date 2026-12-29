@@ -37,6 +37,13 @@ export interface ValidationContext {
   now: UtcMs;
   /** 'import' (and later remote records) skips the "not in the future" checks. */
   mode: 'user' | 'import';
+  /** The stored entry this write replaces: a time it already holds passes the "not in the future" check (#230). */
+  before?: Entry;
+}
+
+function holdsTime(e: Entry, v: UtcMs): boolean {
+  const segments: unknown = (e.details as { segments?: unknown } | null | undefined)?.segments;
+  return e.start === v || e.end === v || (Array.isArray(segments) && segments.some((s) => s?.start === v || s?.end === v));
 }
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -61,7 +68,7 @@ function checkTime(issues: Issue[], field: string, v: unknown, ctx: ValidationCo
     issues.push({ field, code: 'too-late' });
     return false;
   }
-  if (ctx.mode === 'user' && v > ctx.now + FUTURE_TOLERANCE_MS) {
+  if (ctx.mode === 'user' && v > ctx.now + FUTURE_TOLERANCE_MS && !(ctx.before && holdsTime(ctx.before, v))) {
     issues.push({ field, code: 'future' });
     return false;
   }

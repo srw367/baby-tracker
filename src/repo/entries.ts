@@ -1,7 +1,7 @@
 // Entry repository (design 6.2, 6.5). The UI's only door to the entries table.
 // Every write is one Dexie rw transaction: validate, then put. It sets
-// updatedAt = now(), dirty = 1 and localSeq + 1 (ADR 0009), never touches `rev`,
-// and never removes a record (D-05).
+// updatedAt = the later of now() and createdAt, dirty = 1 and the next localSeq (ADR 0009, domain/write-rules.ts),
+// never touches `rev`, and never removes a record (D-05).
 //
 // listByDay and listTimelineDay are reads (design 4.2, timeline.md 3.2): they take the home zone from the
 // caller and write nothing. undoLast(token) (#11, ADR 0028) undoes only the write the token names: the slot
@@ -33,6 +33,7 @@ import type {
 import { BATCH_MAX, EARLIEST_TIME_MS, LATEST_TIME_MS, MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
 import { effectiveEnd, overlapsDay } from '../domain/time-rules';
 import { validateEntry } from '../domain/validate';
+import { nextSeq, updatedAtFor } from '../domain/write-rules';
 import { dayBounds, dayKeyOf } from '../time/days';
 import type { Issue } from '../domain/validate';
 import { SCHEMA_VERSION } from '../db/schema';
@@ -219,8 +220,9 @@ function fail(field: string, code: string): never {
   throw new ValidationError([{ field, code }]);
 }
 
-function checkValid(entry: Entry, now: UtcMs): void {
-  const issues: Issue[] = validateEntry(entry, { now, mode: 'user' });
+/** `before`: the stored entry being changed, whose own times may lie ahead of this clock. */
+function checkValid(entry: Entry, now: UtcMs, before?: Entry): void {
+  const issues: Issue[] = validateEntry(entry, { now, mode: 'user', ...(before ? { before } : {}) });
   if (issues.length > 0) throw new ValidationError(issues);
 }
 
@@ -314,7 +316,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
    * `join`: the token of the previous write of the same action; kept when it still owns the slot (ADR 0028).
    */
   async function commit(rec: EntryRecord | null, next: Entry, join?: UndoToken, confirmDose = false): Promise<WriteResult> {
-    const seq = (rec?.localSeq ?? 0) + 1;
+    const seq = nextSeq(rec?.localSeq);
     const stored: EntryRecord = { ...next, dirty: 1, localSeq: seq };
     if (next.kind === 'medicine' && isRec(next.details) && next.details.medicineProductId != null && isRec(next.details.dose) && (confirmDose || (
       rec?.kind === 'medicine' && rec.doseHistoryConfirmed === 1 && isRec(rec.details) && isRec(rec.details.dose) &&
@@ -346,14 +348,15 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       if (open.side === to) return null;
       const other = open.side === 'left' ? 'right' : 'left';
       let when = at ?? t;
-      if (to !== undefined && segs.length > 1) when = Math.max(when, open.start);
+      // No side ends before it started: another tab switched since the tap (#137), or the side starts ahead of this clock.
+      if (open.start > when && (open.start > t || (to !== undefined && segs.length > 1))) when = open.start;
       const segments: BreastSegment[] = [
         ...segs.slice(0, -1),
         { ...open, end: when, endZone: z },
         { side: other, start: when, startZone: z, end: null, endZone: null },
       ];
-      const next = { ...toEntry(rec), details: { method: 'breast', segments }, updatedAt: t } as Entry;
-      checkValid(next, t);
+      const next = { ...toEntry(rec), details: { method: 'breast', segments }, updatedAt: updatedAtFor(rec.createdAt, t) } as Entry;
+      checkValid(next, t, toEntry(rec));
       return commit(rec, next);
     });
   }
@@ -535,7 +538,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
                 const tail = moved[last]!;
                 if (has('start') && first.end !== null && (patch.start as number) >= first.end) fail('start', 'after-first-switch');
                 if (has('end') && (patch.end === null || (patch.end as number) <= tail.start)) fail('end', 'before-start');
-                if (has('end') && (patch.end as number) > t) fail('end', 'future');
+                if (has('end') && patch.end !== rec.end && (patch.end as number) > t) fail('end', 'future');
               }
               next.details = { method: 'breast', segments: moved };
               mirrorSegments(next, moved);
@@ -565,9 +568,9 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           }
         }
 
-        next.updatedAt = t;
+        next.updatedAt = updatedAtFor(rec.createdAt, t);
         const candidate = next as unknown as Entry;
-        checkValid(candidate, t);
+        checkValid(candidate, t, toEntry(rec));
         // No edit of a stopped feed's sides may make a new side of zero length (ADR 0054).
         if (has('details') && wasBreast && nowBreast && rec.running !== 1) {
           const stored: unknown = (rec.details as { segments?: unknown }).segments;
@@ -615,8 +618,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
         const next: Rec = { ...toEntry(rec) } as unknown as Rec;
         next.details = cleanDetails('sleep', { ...stored, ...picked });
-        next.updatedAt = t;
-        checkValid(next as unknown as Entry, t);
+        next.updatedAt = updatedAtFor(rec.createdAt, t);
+        checkValid(next as unknown as Entry, t, toEntry(rec));
         return commit(rec, next as unknown as Entry, isRec(opts) ? opts.joinUndo : undefined);
       });
     },
@@ -630,7 +633,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
         const before = toEntry(rec);
         if (rec.deleted === 1) return { entry: before, undo: { id, before } };
-        const next = { ...before, deleted: 1 as const, updatedAt: t };
+        const next = { ...before, deleted: 1 as const, updatedAt: updatedAtFor(rec.createdAt, t) };
         return commit(rec, next);
       });
     },
@@ -646,7 +649,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         if (rec.running === 1 && (await hasRunning(rec.kind, id))) {
           throw new ConflictError(`A ${rec.kind} timer is already running`);
         }
-        const next = { ...before, deleted: 0 as const, updatedAt: t };
+        const next = { ...before, deleted: 0 as const, updatedAt: updatedAtFor(rec.createdAt, t) };
         return commit(rec, next);
       });
     },
@@ -678,24 +681,24 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     async stopTimer(id, at) {
       const t = deps.now();
       const z = deps.zone();
-      const when = at ?? t;
       return tx(async () => {
         const rec = await load(id);
         if (rec.deleted === 1 || rec.running !== 1) throw new ConflictError('The entry is not a running timer');
         const next: Rec = { ...toEntry(rec) } as unknown as Rec;
+        const segs = rec.kind === 'feed' && isBreastDetails(rec.details) ? (rec.details.segments as BreastSegment[] | null) : undefined;
+        if (segs !== undefined && !Array.isArray(segs)) throw new ConflictError('The feed segments are damaged');
+        const last = segs?.[segs.length - 1];
+        // A timer (or its open side) that starts ahead of this clock ends at that start, never before it (#230).
+        const from = last?.end === null ? last.start : rec.start;
+        const when = from > t && (at ?? t) < from ? from : (at ?? t);
         next.end = when;
         next.endZone = z;
         next.running = 0;
-        next.updatedAt = t;
-        if (rec.kind === 'feed' && isBreastDetails(rec.details)) {
-          const segs = rec.details.segments as BreastSegment[] | null;
-          if (!Array.isArray(segs)) throw new ConflictError('The feed segments are damaged');
-          const last = segs[segs.length - 1];
-          if (last && last.end === null) {
-            next.details = { method: 'breast', segments: [...segs.slice(0, -1), { ...last, end: when, endZone: z }] };
-          }
+        next.updatedAt = updatedAtFor(rec.createdAt, t);
+        if (segs && last && last.end === null) {
+          next.details = { method: 'breast', segments: [...segs.slice(0, -1), { ...last, end: when, endZone: z }] };
         }
-        checkValid(next as unknown as Entry, t);
+        checkValid(next as unknown as Entry, t, toEntry(rec));
         return commit(rec, next as unknown as Entry);
       });
     },
@@ -906,8 +909,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           }
           const written: Entry[] = [];
           for (const r of recs as EntryRecord[]) {
-            const next: Entry = { ...toEntry(r), deleted: 1, updatedAt: t };
-            await db.entries.put({ ...next, dirty: 1, localSeq: r.localSeq + 1 });
+            const next: Entry = { ...toEntry(r), deleted: 1, updatedAt: updatedAtFor(r.createdAt, t) };
+            await db.entries.put({ ...next, dirty: 1, localSeq: nextSeq(r.localSeq) });
             written.push(next);
           }
           slot = null; // no redo
@@ -919,20 +922,21 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           throw new ConflictError('The entry changed since', 'undo-changed');
         }
         const before = s.token.before;
+        const updatedAt = updatedAtFor(rec.createdAt, t);
         let next: Entry;
         if (before === null) {
-          next = { ...toEntry(rec), deleted: 1, updatedAt: t }; // undo of a create: soft delete
+          next = { ...toEntry(rec), deleted: 1, updatedAt }; // undo of a create: soft delete
         } else if (before.deleted === 0 && rec.deleted === 1) {
           // undo of a delete: the restore rules (a synced tombstone is final in Phase 1; Phase 2 decides)
           if (rec.rev !== null) throw new ConflictError('A synced deletion cannot be restored');
-          next = { ...toEntry(rec), deleted: 0, updatedAt: t };
+          next = { ...toEntry(rec), deleted: 0, updatedAt };
         } else {
-          next = { ...before, rev: rec.rev, updatedAt: t } as Entry;
+          next = { ...before, rev: rec.rev, updatedAt } as Entry;
           const issues = validateEntry(next, { now: t, mode: 'import' }); // structure only
           if (issues.length > 0) throw new ValidationError(issues);
         }
         if (next.deleted === 0) await refuseSecondTimer(next);
-        const stored: EntryRecord = { ...next, dirty: 1, localSeq: rec.localSeq + 1 };
+        const stored: EntryRecord = { ...next, dirty: 1, localSeq: nextSeq(rec.localSeq) };
         if (next.kind === 'medicine' && s.beforeDoseConfirmed) stored.doseHistoryConfirmed = 1;
         await db.entries.put(stored);
         slot = null; // no redo

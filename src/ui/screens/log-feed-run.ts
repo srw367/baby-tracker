@@ -185,6 +185,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
       stopBtn.disabled = true;
       switchBtn.disabled = true; // a Switch queued behind the Stop would hit a stopped entry (#40 item 4)
       // The end is the one on screen at this tap, and the box is locked until the stop is done or refused (#132).
+      const tapped = endChoice.mode === 'now';
       const at = resolveTime(endChoice) ?? ctx.now();
       ended.setDisabled(true);
       const flushed = flushAll('retry'); // queued here, synchronously, before the stop
@@ -196,9 +197,14 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
           if (lost || results.some((r) => !r.ok)) return REFUSED;
           if (started.blockStop()) return REFUSED; // a start written ahead of this Stop may have failed
           // Read again: a start changed just before this tap may not have reached the screen yet (#132).
-          const { start } = (await ctx.entries.get(id)) ?? entry;
-          const issues = checkTime('end', at, ctx.now());
-          if (at < start) issues.push({ field: 'end', code: 'before-start' });
+          const stored = (await ctx.entries.get(id)) ?? entry;
+          // The current side may start ahead of this clock (the other phone's): the Stop tap then ends it at its start
+          // (stopTimer does that); an end the parent chose is still refused before it.
+          const segs = stored.kind === 'feed' && stored.details.method === 'breast' ? stored.details.segments : [];
+          const side = segs[segs.length - 1]?.start ?? stored.start;
+          const ahead = side > ctx.now();
+          const issues = ahead && tapped ? [] : checkTime('end', at, ctx.now());
+          if (!(ahead && tapped) && at < (ahead ? side : stored.start)) issues.push({ field: 'end', code: 'before-start' });
           if (issues.length > 0) {
             ended.showError(issueText(issues[0]!));
             return REFUSED;
@@ -256,6 +262,7 @@ function runFeed(root: HTMLElement, ctx: Parameters<Screen>[1], first: FeedEntry
           }
           entry = now;
           paint(ctx.now());
+          running.refresh(now);
         },
         () => {},
       ),

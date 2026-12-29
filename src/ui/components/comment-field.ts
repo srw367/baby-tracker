@@ -5,6 +5,8 @@ import { h } from '../dom';
 export interface CommentField {
   el: HTMLElement;
   value(): string;
+  /** Shows a comment stored elsewhere, without calling onChange. */
+  setValue(v: string): void;
   showError(message: string): void;
 }
 
@@ -39,6 +41,12 @@ export function createCommentField(o: { initial: string; onChange(v: string): vo
   return {
     el: h('div', { class: 'field' }, open, body),
     value: () => area.value,
+    setValue(v) {
+      area.value = v;
+      if (v === '') return; // an open box stays open: nothing on the screen moves
+      open.hidden = true;
+      body.hidden = false;
+    },
     showError(message) {
       error.textContent = message;
       error.hidden = message === '';
