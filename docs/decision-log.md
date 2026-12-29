@@ -385,3 +385,9 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 377 | 2026-12-28 | The marked test copy may run on the home server for the parents' trial; its look is approved. Stopping and deleting it wait for the PO's word. | PO | #193, 318 |
 | 378 | 2026-12-28 | On Android, Save file downloads the backup to the phone (ADR 0063). Reverses 248 for Android; iPhone unchanged. | PO | #222, D-09, D-07 |
 | 379 | 2026-12-28 | Adding a medicine becomes a name box with Add and Cancel, without the tick box. Not this week. | PO | #221, F-21 |
+| 380 | 2026-12-28 | 0.3.0 may be released, after backups on both phones. | PO | #156, #157, #158 |
+| 381 | 2026-12-29 | Solids, Mixed with: Formula, Breast milk and Cereal, as many as wanted; Nothing and Other go, old entries keep them. Built after 0.3.0. | PO | #226, F-18, ADR 0064 |
+| 382 | 2026-12-29 | Phase 2 (home server and sync) comes before Phase 4 (charts). Changes 320. | PO | build plan |
+| 383 | 2026-12-29 | Phase 2 work goes before #226. | PO | #226 |
+| 384 | 2026-12-29 | Sync design reviewed: security passed with conditions; the sync rules failed first, then passed with conditions. All cures are in the text. The reviewer's simulation (1.36 million histories without a fault) is kept as the oracle for the server's tests. | PM | sync-and-server.md, ADR 0065-0073 |
+| 385 | 2026-12-29 | Stop and Switch use the start time only when the start lies ahead of this phone's clock; an explicit earlier time is still refused. | PM | #230, F-04 |
