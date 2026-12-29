@@ -33,12 +33,14 @@ import type {
 import { BATCH_MAX, EARLIEST_TIME_MS, LATEST_TIME_MS, MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
 import { effectiveEnd, overlapsDay } from '../domain/time-rules';
 import { validateEntry } from '../domain/validate';
-import { nextSeq, updatedAtFor } from '../domain/write-rules';
+import { nextSeq, sameMedicineDose, updatedAtFor } from '../domain/write-rules';
 import { dayBounds, dayKeyOf } from '../time/days';
 import type { Issue } from '../domain/validate';
 import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
+import { addCopy } from './copy-entry';
 import type { Deps } from './deps';
+import { isConnected } from './sync-flag';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
 import { addProduct, checkCareSave, getCare, latestCare, listProducts } from './care-history';
 import type { CareKind, CareRecord, CareSaveGuard, Product } from './care-history';
@@ -319,9 +321,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     const seq = nextSeq(rec?.localSeq);
     const stored: EntryRecord = { ...next, dirty: 1, localSeq: seq };
     if (next.kind === 'medicine' && isRec(next.details) && next.details.medicineProductId != null && isRec(next.details.dose) && (confirmDose || (
-      rec?.kind === 'medicine' && rec.doseHistoryConfirmed === 1 && isRec(rec.details) && isRec(rec.details.dose) &&
-      rec.details.medicineProductId === next.details.medicineProductId && rec.details.medicineName === next.details.medicineName &&
-      rec.details.dose.value === next.details.dose.value && rec.details.dose.unit === next.details.dose.unit
+      rec?.kind === 'medicine' && rec.doseHistoryConfirmed === 1 && sameMedicineDose(rec.details, next.details)
     ))) stored.doseHistoryConfirmed = 1;
     // Brand-new records use add so a repeated id fails loudly (D-03, D-05).
     if (rec) await db.entries.put(stored);
@@ -896,7 +896,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
 
     async undoLast(token) {
       const t = deps.now();
-      return tx(async () => {
+      // deviceMeta too: a connected phone undoes a delete with a copy (sync-and-server.md 4.4).
+      return db.transaction('rw', db.entries, db.places, db.sharedSettings, db.deviceMeta, async () => {
         const s = slot;
         if (!s) return null;
         if (token !== s.token) throw new ConflictError('Something else was saved since', 'undo-stale');
@@ -923,6 +924,14 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         }
         const before = s.token.before;
         const updatedAt = updatedAtFor(rec.createdAt, t);
+        // Once connected, the deletion may have reached the server although it looks unsent, and would win over an Undo.
+        if (before !== null && before.deleted === 0 && rec.deleted === 1 && (await isConnected(db))) {
+          const values = { ...toEntry(rec), deleted: 0 as const, updatedAt };
+          await refuseSecondTimer(values);
+          const copy = await addCopy(db, deps, rec.id, values, rec.kind === 'medicine' && s.beforeDoseConfirmed);
+          slot = null; // no redo
+          return { entry: copy, undo: { id: copy.id, before: toEntry(rec) } };
+        }
         let next: Entry;
         if (before === null) {
           next = { ...toEntry(rec), deleted: 1, updatedAt }; // undo of a create: soft delete

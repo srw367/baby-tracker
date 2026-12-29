@@ -26,6 +26,8 @@ npm run check:bundle
 
 `check:bundle` fails if the built output references any external URL.
 
+`npm run build:home` makes the build for the home server in `dist-home/`: the same commit plus the sync code (`vite.home.config.ts`, `src/home.ts`). It can't sync yet; see section 13 of `docs/design/sync-and-server.md`. The Pages build has no sync code.
+
 `npm run build:trial` makes the clearly marked test build in `dist-trial/`, for trying a change with made-up data only: the name "Baby TEST", another icon colour, a "TEST" line on every screen and backups named `TEST-…`. `npm run test:e2e:trial` runs its browser tests (not part of CI). CI never publishes `dist-trial/`. See ADR 0062.
 
 ## Installing and updating on the iPhone

@@ -1,8 +1,10 @@
 // When to sync and what to do with each answer (sync-and-server.md sections 2 and 3). No Dexie here: the rows are read
 // and written through src/repo/sync.ts. No DOM: the caller tells it what happened (piece 6 shows the status).
 import type { UtcMs, Uuid } from '../domain/types';
-import type { Mismatch, RefusedRecord, SyncRepository } from '../repo/sync';
-import type { Send } from './http';
+import type { Applied, Mismatch, PreparedRequest, RefusedRecord, SyncRepository } from '../repo/sync';
+import type { Send, WireReply } from './http';
+import { KEEPALIVE_MAX_BYTES, PROTOCOL, checkPairReply, checkSyncReply } from './protocol';
+import type { PairReply, SyncTable } from './protocol';
 
 export interface EngineDeps {
   repo: SyncRepository;
@@ -67,19 +69,298 @@ export interface SyncEngine {
   stop(): void;
 }
 
-export function createSyncEngine(_deps: EngineDeps): SyncEngine {
-  const todo = (): never => {
-    throw new Error('not implemented');
-  };
+const SAVED_MS = 1_000;
+const EVERY_MS = 120_000;
+/** After failures; then every EVERY_MS. */
+const RETRY_MS = [5_000, 15_000, 60_000];
+const CLOCK_OFF_MS = 5 * 60_000;
+/** Bounds for a server that keeps asking for more. */
+const REQUESTS_MAX = 1_000;
+const NEW_NUMBERS_MAX = 2;
+
+/** What one answer meant: applied, thrown away (null), or a word. */
+type Taken = Applied | SyncProblem | 'new-number' | null;
+type Halt = 'not-connected' | 'other-server';
+
+export function createSyncEngine(deps: EngineDeps): SyncEngine {
+  const { repo, send, appVersion } = deps;
+  let deviceId = deps.deviceId;
+  let problem: SyncProblem | null = null;
+  let clockFastMs: number | null = null;
+  let failures = 0;
+  let onScreen = true;
+  let halted = false;
+  let cancelNext: (() => void) | null = null;
+  let cancelSaved: (() => void) | null = null;
+  let running: Promise<void> | null = null;
+  let again = false;
+  const underWay = new Set<Promise<void>>();
+  // Both until the next start: records the server refused, and rows whose newer version this app can't read.
+  const refused = new Map<string, RefusedRecord>();
+  const held = new Map<string, { table: SyncTable; id: string }>();
+  const skip = () => [...refused.values(), ...held.values()];
+
+  function track(work: Promise<void>): void {
+    underWay.add(work);
+    void work.finally(() => underWay.delete(work));
+  }
+
+  function cancelTimers(): void {
+    cancelNext?.();
+    cancelSaved?.();
+    cancelNext = cancelSaved = null;
+  }
+
+  function schedule(ms: number): void {
+    cancelNext?.();
+    cancelNext = null;
+    if (!onScreen || halted) return;
+    cancelNext = deps.after(ms, () => {
+      cancelNext = null;
+      void syncNow();
+    });
+  }
+
+  function fail(word: SyncProblem | null): void {
+    if (word) problem = word;
+    if (word === 'not-connected' || word === 'other-server') {
+      halted = true;
+      cancelTimers();
+      return;
+    }
+    failures += 1;
+    schedule(RETRY_MS[failures - 1] ?? EVERY_MS);
+  }
+
+  async function halt(sent: PreparedRequest, reason: Halt): Promise<Halt> {
+    try {
+      await repo.halt(sent, reason);
+    } catch {
+      // Not stored: the server says the same next time.
+    }
+    return reason;
+  }
+
+  async function take(sent: PreparedRequest, wire: WireReply): Promise<Taken> {
+    const { status, body } = wire;
+    if (status === 200) {
+      const reply = checkSyncReply(body, sent.request);
+      if (!reply) return 'bad-reply';
+      let applied: Applied | null;
+      try {
+        applied = await repo.apply(sent, reply);
+      } catch {
+        return 'bad-reply';
+      }
+      if (!applied) return null;
+      const ahead = deps.now() - reply.now;
+      clockFastMs = Math.abs(ahead) > CLOCK_OFF_MS ? ahead : null;
+      for (const r of applied.refused) refused.set(`${r.table}:${r.id}`, r);
+      for (const h of applied.held) held.set(`${h.table}:${h.id}`, h);
+      if (applied.stop === 'update-app') deps.onUpdateNeeded?.();
+      return applied;
+    }
+    const code = codeOf(body);
+    if (status === 401 && code === 'not-connected') return halt(sent, code);
+    if (status === 409 && code === 'other-server') return halt(sent, code);
+    if (status === 409 && code === 'new-number') {
+      try {
+        await repo.newNumber(sent);
+      } catch {
+        return 'bad-reply';
+      }
+      return code;
+    }
+    if (status === 409 && code === 'server-older') return code;
+    if (status === 409 && code === 'app-older') {
+      deps.onUpdateNeeded?.();
+      return code;
+    }
+    if (status === 413) return 'too-big';
+    if (status === 404) return 'not-found';
+    if (status === 400 || status === 405) return 'bad-request';
+    return status >= 500 ? 'offline' : 'bad-reply';
+  }
+
+  /** One request after another until nothing is left to send or fetch, or one fails (3.2). */
+  async function round(): Promise<void> {
+    let limit: number | undefined;
+    let tooBig = Infinity;
+    let newNumbers = 0;
+    let idleSince: number | null = null;
+    for (let n = 0; n < REQUESTS_MAX; n++) {
+      let sent: PreparedRequest | null;
+      try {
+        sent = await repo.prepare({ appVersion, skip: skip(), limit });
+      } catch {
+        return fail(null); // the request id could not be saved: nothing is sent
+      }
+      if (!sent) return cancelTimers();
+      halted = false;
+      let wire: WireReply;
+      try {
+        wire = await send({ call: 'sync', body: JSON.stringify(sent.request), token: sent.token });
+      } catch {
+        return fail('offline');
+      }
+      const taken = await take(sent, wire);
+      const size = sent.request.push.length;
+      if (taken === null) continue;
+      if (taken === 'new-number') {
+        if (++newNumbers > NEW_NUMBERS_MAX) return fail('bad-reply');
+        continue;
+      }
+      if (taken === 'too-big') {
+        // Half as many, as long as that still makes the request smaller.
+        if (size <= 1 || size >= tooBig) return fail(taken);
+        tooBig = size;
+        limit = Math.floor(size / 2);
+        continue;
+      }
+      if (typeof taken === 'string') return fail(taken);
+      failures = 0;
+      problem = taken.stop === 'update-app' ? 'update-app' : null;
+      if (taken.stop === 'update-app') break;
+      if (taken.stop === 'lost-changes') {
+        idleSince = null;
+        continue;
+      }
+      if (!taken.more && !taken.unsent) break;
+      // Nothing sent and nothing further fetched twice running: stop, rather than ask for ever.
+      if (size === 0 && sent.request.since === idleSince) break;
+      idleSince = size === 0 ? sent.request.since : null;
+    }
+    schedule(EVERY_MS);
+  }
+
+  function syncNow(): Promise<void> {
+    if (running) {
+      again = true;
+      return running;
+    }
+    const work = (async () => {
+      do {
+        again = false;
+        try {
+          await round();
+        } catch {
+          fail(null);
+        }
+      } while (again);
+      running = null;
+    })();
+    running = work;
+    track(work);
+    return work;
+  }
+
+  /** What is unsent, once, with keepalive: the app is being left. */
+  async function leave(): Promise<void> {
+    try {
+      const sent = await repo.prepare({ appVersion, skip: skip(), unsentOnly: true, maxBytes: KEEPALIVE_MAX_BYTES });
+      if (!sent) return;
+      let wire: WireReply;
+      try {
+        wire = await send({ call: 'sync', body: JSON.stringify(sent.request), token: sent.token, keepalive: true });
+      } catch {
+        problem = 'offline';
+        return;
+      }
+      const taken = await take(sent, wire);
+      if (typeof taken === 'string' && taken !== 'new-number') problem = taken;
+    } catch {
+      // Nothing was sent: the next start sends it.
+    }
+  }
+
+  function connected(pair: PairReply): void {
+    deviceId = pair.deviceId;
+    halted = false;
+    problem = null;
+    failures = 0;
+    refused.clear();
+    held.clear();
+    void syncNow();
+  }
+
+  function show(): void {
+    onScreen = true;
+    void syncNow();
+  }
+
   return {
-    connect: async () => todo(),
-    open: todo,
-    resume: todo,
-    hide: todo,
-    saved: todo,
-    syncNow: async () => todo(),
-    settled: async () => todo(),
-    status: async () => todo(),
-    stop: todo,
+    async connect(setupCode) {
+      let wire: WireReply;
+      try {
+        wire = await send({ call: 'pair', body: JSON.stringify({ protocol: PROTOCOL, code: setupCode, deviceId }) });
+      } catch {
+        return { result: 'offline' };
+      }
+      if (wire.status === 403) return { result: 'bad-code' };
+      if (wire.status === 409 && codeOf(wire.body) === 'device-in-use') return { result: 'device-in-use' };
+      if (wire.status >= 500) return { result: 'offline' };
+      const pair = wire.status === 200 ? checkPairReply(wire.body) : null;
+      if (!pair) return { result: 'failed' };
+      try {
+        if ((await repo.connect(pair)) === 'other-server') {
+          return {
+            result: 'other-server',
+            join: async () => {
+              await repo.connect(pair, { joinOther: true });
+              connected(pair);
+            },
+          };
+        }
+      } catch {
+        return { result: 'failed' };
+      }
+      connected(pair);
+      return { result: 'connected' };
+    },
+
+    open: show,
+    resume: show,
+
+    hide() {
+      onScreen = false;
+      cancelTimers();
+      track(leave());
+    },
+
+    saved() {
+      if (cancelSaved || halted || !onScreen) return;
+      cancelSaved = deps.after(SAVED_MS, () => {
+        cancelSaved = null;
+        void syncNow();
+      });
+    },
+
+    syncNow,
+
+    async settled() {
+      while (underWay.size > 0) await Promise.all([...underWay]);
+    },
+
+    async status() {
+      const [state, counts] = await Promise.all([repo.state(), repo.counts()]);
+      return {
+        connected: state !== null && !state.stopped,
+        problem: state?.stopped ?? problem,
+        lastSyncAt: state?.lastSyncAt ?? null,
+        waiting: counts.waiting,
+        refused: [...refused.values()],
+        damaged: counts.damaged,
+        clockFastMs,
+        backupAt: state?.backupAt ?? null,
+        mismatch: state?.mismatch ?? null,
+      };
+    },
+
+    stop() {
+      onScreen = false;
+      cancelTimers();
+    },
   };
 }
+
+const codeOf = (body: unknown): unknown => (typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : undefined);

@@ -145,7 +145,9 @@ export type DeviceMeta =
   | { key: 'units'; value: 'us' | 'metric' }
   | { key: 'persisted'; value: boolean }
   | { key: 'lastExportAt'; value: UtcMs } // when a JSON backup was last saved on this phone (D-09.15); never synced, never exported
-  | { key: 'ratingSkipped'; value: Uuid[] }; // ids of sleeps whose start prompt was skipped, newest last, bounded (decision 100)
+  | { key: 'ratingSkipped'; value: Uuid[] } // ids of sleeps whose start prompt was skipped, newest last, bounded (decision 100)
+  // Sync state and what a parent is to be told (sync-and-server.md 3.5). Never exported: the token is in the first.
+  | { key: 'sync' | 'syncNotices'; value: unknown };
 
 export interface SharedSetting<K extends string = string, V = unknown> extends LocalState {
   key: K;

@@ -5,6 +5,7 @@ import type { AppDb } from '../db/schema';
 import { createBackupRepository } from '../repo/backup';
 import { createEntryRepository } from '../repo/entries';
 import { defaultDeps } from '../repo/deps';
+import type { Deps } from '../repo/deps';
 import { createSettingsRepository } from '../repo/settings';
 import { createUpdateClient } from '../sw/client';
 import type { ServiceWorkerContainerLike, UpdateClient } from '../sw/client';
@@ -28,6 +29,8 @@ export interface BootEnv {
   hasIndexedDb(): boolean;
   hasRandomUuid(): boolean;
   registerSw: (() => void) | undefined;
+  /** The home build's sync starts here, once the app is usable. The Pages build has none. */
+  onReady?: (db: AppDb, deps: Deps, checkUpdate: () => void) => void;
 }
 
 export function defaultBootEnv(): BootEnv {
@@ -170,7 +173,9 @@ export async function boot(env: BootEnv): Promise<void> {
     window.removeEventListener('error', onError);
 
     const u = update;
+    const opened = db;
     setTimeout(() => {
+      env.onReady?.(opened, deps, () => void u.check());
       env.registerSw?.();
       void u.check();
       document.addEventListener('visibilitychange', () => {

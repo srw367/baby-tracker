@@ -208,3 +208,70 @@ describe('D-12 the list', () => {
     expect(listed).not.toContain(eid(1));
   });
 });
+
+describe('D-12 F-21 a full list: medicine is never dropped', () => {
+  /** `count` medicine entries deleted by one sync, numbered from 701. */
+  async function medicineDeleted(h: Phone, count: number): Promise<void> {
+    const list = Array.from({ length: count }, (_, i) => medicine(701 + i));
+    for (const [i, m] of list.entries()) await putSynced(h, m, R(1 + i));
+    await pull(h, list.map((m, i) => ({ rev: R(200 + i), record: tomb(m) })));
+  }
+  async function changed(h: Phone, n: number): Promise<void> {
+    await putSynced(h, fDiaper(n), R(400 + n));
+    await beaten(h, fDiaper(n, { comment: 'theirs' }), R(300 + n));
+  }
+  const ids = async (h: Phone) => (await h.sync.notices()).map((n) => n.id);
+
+  test('F-21 more than 50 medicine notices are all kept', async () => {
+    const h = await connectedPhone();
+    await medicineDeleted(h, 51);
+    expect(await ids(h)).toHaveLength(51);
+  });
+
+  test('F-21 D-12 with 50 medicine notices a new one that is not medicine is left out', async () => {
+    const h = await connectedPhone();
+    await medicineDeleted(h, 50);
+    await changed(h, 1);
+    expect(await ids(h)).toHaveLength(50);
+    expect(await ids(h)).not.toContain(ID);
+  });
+
+  test('D-12 a new notice pushes out the oldest that is not medicine, also when that is the only one', async () => {
+    const h = await connectedPhone();
+    await changed(h, 1);
+    await medicineDeleted(h, 49);
+    await changed(h, 2);
+    expect(await ids(h)).toHaveLength(50);
+    expect(await ids(h)).toContain(eid(2));
+    expect(await ids(h)).not.toContain(ID);
+  });
+});
+
+describe('D-12 N-07 a lost version when the server\'s record is one this app can\'t use (4.3)', () => {
+  async function kept(h: Phone, record: (sent: Rec) => Rec): Promise<void> {
+    await put(h, fDiaper(1, { comment: 'mine' }), { localSeq: 3 });
+    const sent = await prepare(h);
+    const item = sent.request.push[0]!;
+    await h.sync.apply(sent, reply(sent, {
+      results: [result(item, 0, { outcome: 'kept', record: record(item.record), lost: item.record })],
+    }));
+  }
+
+  test('D-12 the values of a newer version\'s record: not listed', async () => {
+    const h = await connectedPhone();
+    await kept(h, (sent) => ({ ...sent, schemaVersion: 99 }));
+    expect(await h.sync.notices()).toEqual([]);
+  });
+
+  test('D-12 a newer version\'s record with other values: listed', async () => {
+    const h = await connectedPhone();
+    await kept(h, (sent) => ({ ...sent, schemaVersion: 99, comment: 'theirs' }));
+    expect(await noticesOf(h, 'changed')).toHaveLength(1);
+  });
+
+  test('D-07 D-12 a record that can\'t be read, so nothing to compare with: listed', async () => {
+    const h = await connectedPhone();
+    await kept(h, (sent) => ({ ...sent, details: null }));
+    expect(await noticesOf(h, 'changed')).toHaveLength(1);
+  });
+});

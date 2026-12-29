@@ -1,10 +1,23 @@
 // Read what to send; apply one reply in one transaction (sync-and-server.md sections 3 to 5). No other sync code touches
-// Dexie. Every method that writes is one rw transaction, so the app may be closed between any two calls.
-// The state is deviceMeta 'sync' (section 3.5) and the notices deviceMeta 'syncNotices' (4.3): no new table or version.
+// Dexie. Every method that writes is one rw transaction, so the app may be closed between any two calls; inside one,
+// only Dexie is awaited. The state is deviceMeta 'sync' (section 3.5) and the notices deviceMeta 'syncNotices' (4.3):
+// no new table or version. Which version wins is never decided by a clock: only `rev`, `localSeq` and the server.
+import { migrateRecord } from '../db/migrations';
+import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
-import type { UtcMs, Uuid } from '../domain/types';
-import type { PairReply, SyncReply, SyncRequest, SyncTable, WireRecord } from '../sync/protocol';
+import { isBaby } from '../domain/baby';
+import { own } from '../domain/rebuild';
+import { rebuildRecord, recordIssues } from '../domain/read-record';
+import type { Entry, EntryRecord, UtcMs, Uuid } from '../domain/types';
+import { PAIR_PREFIX } from '../domain/validate';
+import { isUntouchedDefault, nextSeq, sameMedicineDose, updatedAtFor } from '../domain/write-rules';
+import type { SettingChange } from '../io/merge';
+import { BODY_MAX_BYTES, PROTOCOL, PUSH_MAX, REQUEST_IDS_MAX, recordId } from '../sync/protocol';
+import type { PairReply, PushItem, SyncReply, SyncRequest, SyncResult, SyncTable, Totals, WireRecord } from '../sync/protocol';
+import { addCopy } from './copy-entry';
 import type { Deps } from './deps';
+import { ConflictError } from './errors';
+import { OFFER_START, SYNC_KEY } from './sync-flag';
 
 export type StopReason = 'not-connected' | 'other-server';
 
@@ -22,6 +35,17 @@ export interface SyncState {
   checkedAt: UtcMs | null;
   /** Nothing is sent until the phone is connected again. */
   stopped?: StopReason;
+  /** A check of section 3.4 has started its full round: the next check only reports. */
+  fullRound?: boolean;
+  /** What that next check still found; cleared by a check that agrees. */
+  mismatch?: Mismatch[] | null;
+  /** While the first sync is under way: the settings it has changed (5.1). */
+  first?: string[];
+}
+
+interface OfferPosition {
+  table: number;
+  after: string | null;
 }
 
 export interface PreparedRequest {
@@ -29,6 +53,9 @@ export interface PreparedRequest {
   request: SyncRequest;
   /** The `skip` it was prepared with, so that `apply` can leave those out of `unsent`. */
   skip?: PrepareOptions['skip'];
+  /** Where the offers stood, and where they stand once this request is answered. */
+  offerFrom?: unknown;
+  offerTo?: OfferPosition;
 }
 
 export interface PrepareOptions {
@@ -39,6 +66,8 @@ export interface PrepareOptions {
   limit?: number;
   /** The body, as UTF-8 JSON, stays within this (keepalive: 60,000); default 1,000,000. */
   maxBytes?: number;
+  /** Only a request that carries a change: else null, and nothing is stored. */
+  unsentOnly?: boolean;
 }
 
 export interface RefusedRecord {
@@ -58,6 +87,8 @@ export interface Applied {
   /** Something is still unsent (refused ones aside) or to be offered. */
   unsent: boolean;
   refused: RefusedRecord[];
+  /** Rows whose newer version this app can't read: they stay unsent and are not sent again before the next start. */
+  held: { table: SyncTable; id: string }[];
   stop: 'update-app' | 'lost-changes' | null;
   /** The check of 3.4 still differs after its full round. */
   mismatch: Mismatch[] | null;
@@ -67,12 +98,14 @@ export type NoticeAnswer = 'ok' | 'keep' | 'use-other' | 'bring-back';
 
 export interface SyncNotice {
   key: string;
-  type: 'deleted' | 'changed' | 'repaired';
+  type: 'deleted' | 'changed' | 'repaired' | 'setting';
   table: SyncTable;
   id: string;
   medicine: boolean;
-  /** `changed`: the other version. `deleted`: the values as they were here. `repaired`: null. */
+  /** `changed`: the other version. `deleted`: the values as they were here. Else null. */
   other: WireRecord | null;
+  /** `setting`: what the first sync changed, as the import words it. */
+  change?: SettingChange;
   answers: NoticeAnswer[];
 }
 
@@ -98,19 +131,661 @@ export interface SyncRepository {
   answer(key: string, answer: NoticeAnswer): Promise<void>;
 }
 
-export function createSyncRepository(_db: AppDb, _deps: Deps): SyncRepository {
-  const todo = async (): Promise<never> => {
-    throw new Error('not implemented');
-  };
+/** Tells `changed` whenever a row is written as unsent, for the engine's `saved()`. */
+export function onUnsentWrite(db: AppDb, changed: () => void): void {
+  for (const name of TABLES) {
+    const table = db.table<Row, string>(name);
+    table.hook('creating', (_key, row) => {
+      if (row.dirty === 1) changed();
+    });
+    table.hook('updating', (changes, _key, row) => {
+      if ({ ...row, ...(changes as Row) }.dirty === 1) changed();
+    });
+  }
+}
+
+type Row = Record<string, unknown>;
+
+/** The order of a request and of the offers. */
+const TABLES: readonly SyncTable[] = ['sharedSettings', 'places', 'entries'];
+const NOTICES_KEY = 'syncNotices';
+const NOTICES_MAX = 50;
+const ANSWERED_MAX = 500;
+const CHECK_EVERY_MS = 24 * 3_600_000;
+const CHUNK = 200;
+/** A record's own word on these is never taken: they are the phone's and the server's. */
+const LOCAL = ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed'];
+/** "Equal" and "same values" of section 4.1. */
+const NOT_COMPARED = ['rev', 'schemaVersion'];
+const NOT_VALUES = ['rev', 'schemaVersion', 'updatedAt', 'deleted'];
+
+const without = (rec: Row, names: readonly string[]): Row => Object.fromEntries(Object.entries(rec).filter(([k]) => !names.includes(k)));
+const isRev = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+const keyOf = (table: SyncTable, row: Row): string => String(recordId(table, row));
+const isNewer = (rec: Row): boolean => typeof rec.schemaVersion === 'number' && rec.schemaVersion > SCHEMA_VERSION;
+const bytes = (v: unknown): number => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/** Canonical JSON, keys sorted. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+  if (typeof v !== 'object' || v === null) return JSON.stringify(v) ?? 'null';
+  const rec = v as Row;
+  const keys = Object.keys(rec).filter((k) => rec[k] !== undefined);
+  return `{${keys.sort().map((k) => `${JSON.stringify(k)}:${stable(rec[k])}`).join(',')}}`;
+}
+
+/** The row rebuilt, or null when it is damaged: not sent, not offered. */
+function readable(table: SyncTable, row: unknown): Row | null {
+  try {
+    const rebuilt = rebuildRecord(table, row);
+    return rebuilt !== row && recordIssues(table, rebuilt).length === 0 ? (rebuilt as Row) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A record from the server through the import's steps. One that fails them is taken as it came, so nothing is lost. */
+function incoming(table: SyncTable, raw: WireRecord): { record: Row; ok: boolean } {
+  const clean = without(raw, LOCAL);
+  try {
+    const migrated = migrateRecord(clean, table, clean.schemaVersion as number) as Row;
+    const record = readable(table, { ...migrated, rev: null });
+    if (record) return { record, ok: true };
+  } catch {
+    // Kept as it came.
+  }
+  return { record: clean, ok: false };
+}
+
+const comparable = (table: SyncTable, raw: WireRecord, ignored: readonly string[]): string =>
+  stable(without(incoming(table, raw).record, ignored));
+
+/** The row as the server's record replaces it. A confirmed dose stays only with the same product, name and dose. */
+function replaced(table: SyncTable, row: Row | undefined, raw: WireRecord, rev: number): Row {
+  const next: Row = { ...incoming(table, raw).record, rev, dirty: 0, localSeq: row ? nextSeq(row.localSeq) : 1 };
+  if (row?.doseHistoryConfirmed === 1 && sameMedicineDose(row.details, next.details)) next.doseHistoryConfirmed = 1;
+  return next;
+}
+
+// ---- Notices (section 4.3) --------------------------------------------------
+
+interface StoredNotice extends Omit<SyncNotice, 'answers'> {
+  /** Every name this notice goes by, so that an answer covers each of them. */
+  keys: string[];
+  /** `changed`: the other version as text, for "equal to one already listed". */
+  same?: string;
+}
+interface NoticeData {
+  list: StoredNotice[];
+  answered: string[];
+}
+
+async function readNotices(db: AppDb): Promise<NoticeData> {
+  const value = (await db.deviceMeta.get(NOTICES_KEY))?.value as NoticeData | undefined;
+  return { list: [...(value?.list ?? [])], answered: [...(value?.answered ?? [])] };
+}
+
+/** The list inside one transaction: `add` what happened, then `save`. */
+async function openNotices(db: AppDb) {
+  const data = await readNotices(db);
+  let changed = false;
   return {
-    state: todo,
-    connect: todo,
-    prepare: todo,
-    apply: todo,
-    newNumber: todo,
-    halt: todo,
-    counts: todo,
-    notices: todo,
-    answer: todo,
+    add(n: Omit<StoredNotice, 'keys'>): void {
+      if (data.answered.includes(n.key)) return;
+      const old = data.list.findIndex(
+        (o) => o.type === n.type && o.id === n.id && (o.keys.includes(n.key) || (n.same !== undefined && o.same === n.same)),
+      );
+      if (old >= 0 && n.type !== 'setting') {
+        const keys = data.list[old]!.keys;
+        if (!keys.includes(n.key)) {
+          keys.push(n.key);
+          changed = true;
+        }
+        return;
+      }
+      if (old >= 0) data.list.splice(old, 1);
+      // Full: the oldest that isn't medicine goes. Medicine never does, so a list of medicine alone grows.
+      if (data.list.length >= NOTICES_MAX) {
+        const oldest = data.list.findIndex((o) => !o.medicine);
+        if (oldest >= 0) data.list.splice(oldest, 1);
+        else if (!n.medicine) return;
+      }
+      data.list.push({ ...n, keys: [n.key] });
+      changed = true;
+    },
+    async save(): Promise<void> {
+      if (changed) await db.deviceMeta.put({ key: NOTICES_KEY, value: data });
+    },
+  };
+}
+type Notices = Awaited<ReturnType<typeof openNotices>>;
+
+/** A version of an entry that this phone or the other one made and that isn't the entry's (4.3). */
+function noteOtherVersion(notices: Notices, row: Row | undefined, reference: Row | null, other: WireRecord, name: string): void {
+  // The entry's own values are not listed; what can't be compared is.
+  if (reference && comparable('entries', reference, NOT_VALUES) === comparable('entries', other, NOT_VALUES)) return;
+  const id = String(other.id);
+  const same = comparable('entries', other, NOT_COMPARED);
+  notices.add({
+    key: name || `lost:${id}:${same}`,
+    type: 'changed',
+    table: 'entries',
+    id,
+    medicine: row?.kind === 'medicine' || other.kind === 'medicine',
+    other,
+    same,
+  });
+}
+
+/** What can be answered now, from the row as it is. */
+function answersFor(n: StoredNotice, row: Row | undefined): NoticeAnswer[] {
+  if (n.type === 'repaired' || n.type === 'setting') return ['ok'];
+  const other = n.other && !isNewer(n.other) ? incoming('entries', n.other) : null;
+  if (n.type === 'deleted') return other?.ok ? ['ok', 'bring-back'] : ['ok'];
+  const current = row && readable('entries', row);
+  // Not offered: a version this app can't read, and a running copy of a stopped timer (F-04).
+  if (!other?.ok || !current || (other.record.running === 1 && current.running === 0)) return ['keep'];
+  return ['keep', current.deleted === 1 ? 'bring-back' : 'use-other'];
+}
+
+// ---- The repository ---------------------------------------------------------
+
+export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
+  const table = (name: SyncTable) => db.table<Row, string>(name);
+  const all = <T>(fn: () => Promise<T>): Promise<T> =>
+    db.transaction('rw', db.deviceMeta, db.entries, db.places, db.sharedSettings, fn);
+  const load = async (): Promise<SyncState | null> => ((await db.deviceMeta.get(SYNC_KEY))?.value as SyncState | undefined) ?? null;
+  const save = async (state: SyncState): Promise<void> => {
+    await db.deviceMeta.put({ key: SYNC_KEY, value: state });
+  };
+
+  /** An item of `push`, or null for a row that is not sent. Not async: inside a transaction only Dexie is awaited. */
+  function itemOf(name: SyncTable, row: Row, skip: Set<string>, repairs: [SyncTable, Row][]): PushItem | null {
+    const id = keyOf(name, row);
+    if (skip.has(`${name}:${id}`) || isUntouchedDefault(name, id, row)) return null;
+    const record = readable(name, row);
+    if (!record) return null;
+    // The reply is matched by the edit number, so a row without a usable one gets one first.
+    const seq = isRev(row.localSeq) ? row.localSeq : 1;
+    if (seq !== row.localSeq) repairs.push([name, { ...row, localSeq: seq }]);
+    return { table: name, base: record.rev as number | null, seq, record: without(record, ['rev']) };
+  }
+
+  /** One request's items, within its count and its bytes. */
+  function batch(limit: number, room: number) {
+    const items: Record<SyncTable, PushItem[]> = { sharedSettings: [], places: [], entries: [] };
+    let count = 0;
+    let used = 0;
+    return {
+      /** All of `group` or none. An empty batch takes a group over the count, or it could never be sent. */
+      add(group: PushItem[]): boolean {
+        const size = group.reduce((sum, i) => sum + bytes(i) + 1, 0);
+        if (used + size > room || (count > 0 && count + group.length > limit)) return false;
+        for (const i of group) items[i.table].push(i);
+        count += group.length;
+        used += size;
+        return true;
+      },
+      size: () => count,
+      full: () => count >= limit,
+      list: () => TABLES.flatMap((t) => items[t]),
+    };
+  }
+  type Batch = ReturnType<typeof batch>;
+
+  /** Settings, places, then entries; a `pair:` record in one request with the unsent entries it names. */
+  async function addUnsent(to: Batch, skip: Set<string>, repairs: [SyncTable, Row][]): Promise<void> {
+    const named = new Set<string>(); // entries that only go with their pair record
+    const taken = new Set<string>();
+    for (const row of await table('sharedSettings').where('dirty').equals(1).toArray()) {
+      const item = itemOf('sharedSettings', row, skip, repairs);
+      if (!item) continue;
+      const key = keyOf('sharedSettings', row);
+      const group = [item];
+      const entries: string[] = [];
+      for (const id of key.startsWith(PAIR_PREFIX) ? key.split(':').slice(2) : []) {
+        named.add(id);
+        const entry = await table('entries').get(id);
+        if (entry?.dirty !== 1 || taken.has(id)) continue;
+        const other = itemOf('entries', entry, skip, repairs);
+        if (other) {
+          group.push(other);
+          entries.push(id);
+        }
+      }
+      if (to.add(group)) for (const id of entries) taken.add(id);
+    }
+    for (const row of await table('places').where('dirty').equals(1).toArray()) {
+      const item = itemOf('places', row, skip, repairs);
+      if (item) to.add([item]);
+    }
+    const keys = await table('entries').where('dirty').equals(1).primaryKeys();
+    for (let i = 0; i < keys.length && !to.full(); i += CHUNK) {
+      for (const row of await table('entries').bulkGet(keys.slice(i, i + CHUNK))) {
+        if (!row || named.has(keyOf('entries', row))) continue;
+        const item = itemOf('entries', row, skip, repairs);
+        if (item && !to.add([item]) && to.size() > 0) return;
+      }
+    }
+  }
+
+  /** Every clean, readable row after `from`, in a fixed order (section 5.3). Returns how far it got. */
+  async function addOffers(to: Batch, from: OfferPosition, skip: Set<string>, repairs: [SyncTable, Row][]): Promise<OfferPosition> {
+    let at = from;
+    for (let t = from.table; t < TABLES.length; t++) {
+      const name = TABLES[t]!;
+      let after = t === from.table ? from.after : null;
+      for (;;) {
+        const range = after === null ? table(name).toCollection() : table(name).where(':id').above(after);
+        const rows = await range.limit(CHUNK).toArray();
+        for (const row of rows) {
+          const item = row.dirty !== 1 && isRev(row.rev) ? itemOf(name, row, skip, repairs) : null;
+          if (item && !to.add([{ ...item, offer: true }]) && to.size() > 0) return at;
+          after = keyOf(name, row);
+          at = { table: t, after };
+        }
+        if (rows.length < CHUNK) break;
+      }
+    }
+    return at;
+  }
+
+  /** Whether a row that could be sent is still unsent, `aside` not counted. */
+  async function hasUnsent(aside: (name: SyncTable, id: string, row: Row) => boolean): Promise<boolean> {
+    for (const name of TABLES) {
+      for (const key of await table(name).where('dirty').equals(1).primaryKeys()) {
+        const row = await table(name).get(key);
+        if (row && !isUntouchedDefault(name, key, row) && !aside(name, String(key), row) && readable(name, row)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** The check that nothing is missing (3.4): counts and sums of the rows that have a `rev`. Changes nothing. */
+  async function compare(totals: Totals): Promise<{ differ: Mismatch[]; damaged: boolean }> {
+    const differ: Mismatch[] = [];
+    let damaged = false;
+    for (const name of TABLES) {
+      let count = 0;
+      let sum = 0;
+      for (const row of await table(name).toArray()) {
+        if (row.rev !== null && row.rev !== undefined && !readable(name, row)) damaged = true;
+        if (!isRev(row.rev)) continue;
+        count += 1;
+        sum += row.rev % 2 ** 31;
+      }
+      if (count !== totals[name].count || sum !== totals[name].sum) differ.push({ table: name, here: count, server: totals[name].count });
+    }
+    return { differ, damaged };
+  }
+
+  /** What one write by a sync means for a parent: a medicine entry deleted, a setting changed by the first sync. */
+  function noteWrite(notices: Notices, first: string[] | undefined, name: SyncTable, before: Row | undefined, after: Row): void {
+    if (name === 'entries') {
+      if (before && before.kind === 'medicine' && before.deleted !== 1 && after.deleted === 1) {
+        const rebuilt = readable('entries', before);
+        const id = keyOf('entries', before);
+        const other = rebuilt ? { ...rebuilt, rev: null } : without(before, LOCAL);
+        notices.add({ key: `deleted:${id}`, type: 'deleted', table: name, id, medicine: true, other });
+      }
+      return;
+    }
+    if (!first) return;
+    const key = name === 'places' ? 'home' : keyOf(name, after);
+    const changed =
+      name === 'places'
+        ? after.id === 'home' && before !== undefined && before.name !== after.name
+        : stable(before?.value ?? null) !== stable(after.value ?? null);
+    if (changed && !first.includes(key)) first.push(key);
+  }
+
+  /** The settings the first sync changed, one notice for each of the import's texts (5.1). */
+  async function noteSettings(notices: Notices, keys: string[]): Promise<void> {
+    const value = async (key: string) => (await db.sharedSettings.get(key))?.value;
+    const changes: [string, SettingChange][] = [];
+    if (keys.includes('homeZone')) changes.push(['homeZone', { what: 'homeZone', to: String(await value('homeZone')) }]);
+    if (keys.includes('home')) changes.push(['home', { what: 'homeName', to: String((await db.places.get('home'))?.name) }]);
+    if (keys.includes('tempLocation')) {
+      const temp = await value('tempLocation');
+      changes.push(['tempLocation', { what: 'tempLocation', to: temp === null ? null : String(own(temp, 'name')) }]);
+    }
+    if (keys.includes('baby')) {
+      const baby = await value('baby');
+      changes.push(['baby', { what: 'baby', to: isBaby(baby) ? baby : null }]);
+    }
+    const parents = keys.filter((k) => k.startsWith('parentName:')).length;
+    if (parents > 0) changes.push(['parentNames', { what: 'parentNames', count: parents }]);
+    let pairs = 0;
+    for (const key of keys.filter((k) => k.startsWith(PAIR_PREFIX))) if ((await value(key)) === true) pairs += 1;
+    if (pairs > 0) changes.push(['pairAnswers', { what: 'pairAnswers', count: pairs }]);
+    for (const [id, change] of changes) {
+      const name: SyncTable = id === 'home' ? 'places' : 'sharedSettings';
+      notices.add({ key: `setting:${change.what}`, type: 'setting', table: name, id, medicine: false, other: null, change });
+    }
+  }
+
+  /** Step 2 of "applying a reply": one result, for the row it answers. */
+  async function applyResult(
+    item: PushItem,
+    result: SyncResult,
+    out: Pick<Applied, 'refused' | 'held'>,
+    wrote: (name: SyncTable, before: Row | undefined, after: Row) => void,
+  ): Promise<{ lost: WireRecord; newer: WireRecord | null } | null> {
+    const { id, outcome, record } = result;
+    const name = result.table;
+    const row = await table(name).get(id);
+    if (!row) return null;
+    const same = row.localSeq === item.seq; // unchanged since it was sent
+    const newer = record !== undefined && isNewer(record) ? record : null;
+    let next: Row | null = null;
+    if (outcome === 'refused') {
+      if (same) out.refused.push({ table: name, id, code: result.code ?? 'bad-record' });
+    } else if (newer && same) {
+      out.held.push({ table: name, id });
+    } else if (outcome === 'stored' || outcome === 'same') {
+      if (same) next = record ? replaced(name, row, record, result.rev!) : { ...row, rev: result.rev, dirty: 0 };
+      else if (row.dirty === 1 && result.rev! > (isRev(row.rev) ? row.rev : 0)) next = { ...row, rev: result.rev };
+    } else if (same) {
+      next = replaced(name, row, record!, result.rev!);
+    }
+    // The server already has this edit number for this record: the next edit must count on from it.
+    const current = next ?? row;
+    const seq = current.localSeq as number;
+    if (result.seq > 0 && (seq < result.seq || (seq === result.seq && !same))) next = { ...current, localSeq: result.seq + 1 };
+    if (next) {
+      await table(name).put(next);
+      wrote(name, row, next);
+    }
+    return same && result.lost && name === 'entries' ? { lost: result.lost, newer } : null;
+  }
+
+  /** Step 3: one fetched record. The first case that matches wins. */
+  async function applyRecord(
+    name: SyncTable,
+    rev: number,
+    raw: WireRecord,
+    notices: Notices,
+    wrote: (name: SyncTable, before: Row | undefined, after: Row) => void,
+  ): Promise<void> {
+    const id = keyOf(name, raw);
+    const row = await table(name).get(id);
+    let next: Row;
+    if (!row) {
+      next = replaced(name, undefined, raw, rev);
+    } else {
+      const current = readable(name, row);
+      const unchangedDefault = isUntouchedDefault(name, id, row);
+      if (!current) {
+        next = replaced(name, row, raw, rev);
+        // A deletion stays, and the server has yet to hear of it (D-05).
+        if (name !== 'sharedSettings' && id !== 'home' && row.deleted === 1 && next.deleted !== 1) next = { ...next, deleted: 1, dirty: 1 };
+        if (row.dirty === 1 && !unchangedDefault) {
+          const medicine = row.kind === 'medicine' || next.kind === 'medicine';
+          notices.add({ key: `repaired:${id}:${rev}`, type: 'repaired', table: name, id, medicine, other: null });
+        }
+      } else if (unchangedDefault) {
+        next = replaced(name, row, raw, rev);
+      } else if (row.dirty === 1 || (isRev(row.rev) && row.rev >= rev)) {
+        return;
+      } else {
+        const equal = stable(without(current, NOT_COMPARED)) === comparable(name, raw, NOT_COMPARED);
+        next = equal ? { ...row, rev } : replaced(name, row, raw, rev);
+      }
+    }
+    await table(name).put(next);
+    wrote(name, row, next);
+  }
+
+  return {
+    state: load,
+
+    async connect(pair, opts) {
+      const done = await db.transaction('rw', db.deviceMeta, async () => {
+        const state = await load();
+        if (state && state.server !== pair.server && !opts?.joinOther) return 'other-server';
+        const fresh = { token: pair.token, server: pair.server, phoneNo: deps.uuid(), requestIds: [] };
+        let next: SyncState;
+        if (state?.server === pair.server) {
+          const { stopped: _stopped, ...kept } = state;
+          next = { ...kept, ...fresh };
+        } else {
+          const offerFrom = state ? OFFER_START : null; // another server: as after lost-changes
+          next = { ...fresh, since: 0, seen: 0, offerFrom, lastSyncAt: null, backupAt: null, checkedAt: null };
+        }
+        await db.deviceMeta.put({ key: 'deviceId', value: pair.deviceId });
+        await save(next);
+        return 'connected';
+      });
+      // Entries logged from now on are the author the server knows this phone as (F-09).
+      if (done === 'connected') deps.deviceId = pair.deviceId;
+      return done;
+    },
+
+    async prepare(opts) {
+      return all(async () => {
+        const state = await load();
+        if (!state || state.stopped) return null;
+        let { phoneNo, requestIds } = state;
+        // Section 3.3: the list is never shortened otherwise, so at its bound the phone takes a new number.
+        if (requestIds.length >= REQUEST_IDS_MAX) {
+          phoneNo = deps.uuid();
+          requestIds = [];
+        }
+        requestIds = [...requestIds, deps.uuid()];
+        const request: SyncRequest = {
+          protocol: PROTOCOL,
+          schemaVersion: SCHEMA_VERSION,
+          appVersion: opts.appVersion,
+          server: state.server,
+          phoneNo,
+          requestIds,
+          since: state.since,
+          seen: state.seen,
+          pull: false, // the longer word, for the size
+          push: [],
+        };
+        const skip = new Set((opts.skip ?? []).map((k) => `${k.table}:${k.id}`));
+        const to = batch(Math.min(opts.limit ?? PUSH_MAX, PUSH_MAX), (opts.maxBytes ?? BODY_MAX_BYTES) - bytes(request));
+        const repairs: [SyncTable, Row][] = [];
+        await addUnsent(to, skip, repairs);
+        if (opts.unsentOnly && to.size() === 0) return null;
+        let offerFrom = state.offerFrom as OfferPosition | null;
+        let offerTo: OfferPosition | undefined;
+        if (offerFrom && to.size() === 0) {
+          offerTo = await addOffers(to, offerFrom, skip, repairs);
+          if (to.size() === 0) offerFrom = null;
+        }
+        for (const [name, row] of repairs) await table(name).put(row);
+        request.pull = offerFrom === null;
+        request.push = to.list();
+        await save({ ...state, phoneNo, requestIds, offerFrom });
+        return { token: state.token, request, skip: opts.skip, offerFrom, offerTo };
+      });
+    },
+
+    async apply(sent, reply) {
+      return all(async (): Promise<Applied | null> => {
+        const state = await load();
+        const { request } = sent;
+        if (!state || state.phoneNo !== request.phoneNo) return null;
+        const answered = state.requestIds.indexOf(request.requestIds.at(-1)!);
+        const next: SyncState = {
+          ...state,
+          requestIds: answered < 0 ? state.requestIds : state.requestIds.slice(answered),
+          lastSyncAt: deps.now(),
+          backupAt: reply.backupAt,
+        };
+        if (state.lastSyncAt === null) next.first = [...(state.first ?? [])];
+        const out: Pick<Applied, 'refused' | 'held'> = { refused: [], held: [] };
+
+        if (reply.stop === 'lost-changes') {
+          // Offers before the next fetch, which would replace the very rows the server lacks (5.3).
+          await save({ ...next, since: 0, seen: 0, offerFrom: OFFER_START, checkedAt: null, fullRound: false });
+          return { more: false, unsent: true, ...out, stop: 'lost-changes', mismatch: next.mismatch ?? null };
+        }
+
+        const notices = await openNotices(db);
+        const wrote = (name: SyncTable, before: Row | undefined, after: Row) => noteWrite(notices, next.first, name, before, after);
+
+        const lost: { lost: WireRecord; newer: WireRecord | null }[] = [];
+        let seen = next.seen;
+        for (const [i, result] of reply.results.entries()) {
+          seen = Math.max(seen, result.rev ?? 0);
+          const notTaken = await applyResult(request.push[i]!, result, out, wrote);
+          if (notTaken) lost.push(notTaken);
+        }
+
+        let newerFrom = false; // a record this app is too old for: nothing from it on is applied
+        let last = state.since;
+        if (request.pull) {
+          for (const r of reply.records) {
+            seen = Math.max(seen, r.rev);
+            newerFrom ||= isNewer(r.record);
+            if (newerFrom) continue;
+            await applyRecord(r.table, r.rev, r.record, notices, wrote);
+            last = r.rev;
+          }
+          // A late reply doesn't move it back, nor past a full round started meanwhile.
+          if (state.since === request.since && state.offerFrom === null) next.since = newerFrom ? last : reply.since;
+        }
+        next.seen = seen;
+        if (sent.offerTo && state.offerFrom !== null && stable(state.offerFrom) === stable(sent.offerFrom)) next.offerFrom = sent.offerTo;
+        const stop = reply.stop ?? (newerFrom || out.held.length > 0 ? 'update-app' : null);
+        const more = stop === null && reply.more;
+
+        // Judged against the entries as they are after the whole reply.
+        for (const b of reply.beaten) {
+          if (b.table !== 'entries') continue;
+          const row = await table('entries').get(b.id);
+          noteOtherVersion(notices, row, row ? readable('entries', row) : null, b.record, `beaten:${b.id}:${b.rev}`);
+        }
+        for (const l of lost) {
+          const row = await table('entries').get(String(l.lost.id));
+          const reference = l.newer ?? (row ? readable('entries', row) : null);
+          // A newer version that stays unapplied is told again once the app can read what replaced it.
+          const name = l.newer ? `held:${String(l.lost.id)}:${comparable('entries', l.lost, NOT_COMPARED)}` : '';
+          noteOtherVersion(notices, row, reference, l.lost, name);
+        }
+
+        const skipped = new Set([...(sent.skip ?? []), ...out.refused, ...out.held].map((k) => `${k.table}:${k.id}`));
+        const unsent = (await hasUnsent((name, id) => skipped.has(`${name}:${id}`))) || next.offerFrom !== null;
+        const complete = request.pull && stop === null && !more && next.offerFrom === null;
+
+        if (complete && next.first && !unsent) {
+          await noteSettings(notices, next.first);
+          delete next.first;
+        }
+
+        // Once a day, and after the first sync and a restore (checkedAt null). A refused new record is not on the server
+        // and has no rev, so it does not stand in the way.
+        const due = next.checkedAt === null || Math.abs(deps.now() - next.checkedAt) >= CHECK_EVERY_MS;
+        if (complete && due && !(await hasUnsent((name, id, row) => row.rev === null && skipped.has(`${name}:${id}`)))) {
+          const { differ, damaged } = await compare(reply.totals);
+          if ((differ.length > 0 || damaged) && !next.fullRound) {
+            Object.assign(next, { since: 0, offerFrom: OFFER_START, checkedAt: null, fullRound: true });
+          } else {
+            Object.assign(next, { checkedAt: deps.now(), fullRound: false, mismatch: differ.length > 0 ? differ : null });
+          }
+        }
+
+        await notices.save();
+        await save(next);
+        return { more, unsent: unsent || next.offerFrom !== null, ...out, stop, mismatch: next.mismatch ?? null };
+      });
+    },
+
+    async newNumber(sent) {
+      await db.transaction('rw', db.deviceMeta, async () => {
+        const state = await load();
+        if (state?.phoneNo === sent.request.phoneNo) await save({ ...state, phoneNo: deps.uuid(), requestIds: [] });
+      });
+    },
+
+    async halt(sent, reason) {
+      await db.transaction('rw', db.deviceMeta, async () => {
+        const state = await load();
+        // Not after the phone was connected again.
+        if (state?.phoneNo === sent.request.phoneNo) await save({ ...state, stopped: reason });
+      });
+    },
+
+    async counts() {
+      return db.transaction('r', db.entries, db.places, db.sharedSettings, async () => {
+        let waiting = 0;
+        let damaged = 0;
+        for (const name of TABLES) {
+          for (const row of await table(name).toArray()) {
+            if (!readable(name, row)) damaged += 1;
+            else if (row.dirty === 1 && !isUntouchedDefault(name, keyOf(name, row), row)) waiting += 1;
+          }
+        }
+        return { waiting, damaged };
+      });
+    },
+
+    async notices() {
+      return db.transaction('r', db.deviceMeta, db.entries, async () => {
+        const list: SyncNotice[] = [];
+        for (const n of (await readNotices(db)).list) {
+          const { keys: _keys, same: _same, ...notice } = n;
+          const row = n.table === 'entries' ? await table('entries').get(n.id) : undefined;
+          list.push({ ...notice, answers: answersFor(n, row) });
+        }
+        return list.sort((a, b) => Number(b.medicine) - Number(a.medicine));
+      });
+    },
+
+    async answer(key, answer) {
+      await all(async () => {
+        const data = await readNotices(db);
+        const notice = data.list.find((n) => n.key === key);
+        if (!notice) return; // answered already
+        const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
+        if (!answersFor(notice, row).includes(answer)) {
+          throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
+        }
+        if (answer === 'use-other' || answer === 'bring-back') {
+          const values = incoming('entries', notice.other!).record as unknown as Entry;
+          const current = answer === 'use-other' ? readable('entries', row!) : null;
+          // "Use the other version" is an ordinary edit of this entry: its values, on this row's rev.
+          const next = current
+            ? ({
+                ...current,
+                start: values.start,
+                startZone: values.startZone,
+                end: values.end,
+                endZone: values.endZone,
+                running: values.running,
+                location: values.location,
+                comment: values.comment,
+                details: values.details,
+                updatedAt: updatedAtFor(current.createdAt, deps.now()),
+              } as unknown as Entry)
+            : values;
+          // This row's own fields with the other's: never store a mix that could not be read back.
+          if (current && !readable('entries', next)) {
+            throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
+          }
+          if (next.running === 1) {
+            const running = await db.entries.where('running').equals(1).toArray();
+            const second = running.some(
+              (r) => r.id !== notice.id && r.deleted === 0 && r.kind === next.kind && readable('entries', r) !== null,
+            );
+            if (second) throw new ConflictError(`A ${next.kind} timer is already running`, 'timer-running');
+          }
+          if (current) {
+            const stored = { ...next, dirty: 1, localSeq: nextSeq(row!.localSeq) } as EntryRecord;
+            if (row!.doseHistoryConfirmed === 1 && sameMedicineDose(row!.details, next.details)) stored.doseHistoryConfirmed = 1;
+            await db.entries.put(stored);
+          } else {
+            await addCopy(db, deps, notice.id, next);
+          }
+        }
+        const list = data.list.filter((n) => n !== notice);
+        // A setting's notice can come again with another first sync; the others never.
+        const done = notice.type === 'setting' ? data.answered : [...data.answered, ...notice.keys].slice(-ANSWERED_MAX);
+        await db.deviceMeta.put({ key: NOTICES_KEY, value: { list, answered: done } });
+      });
+    },
   };
 }

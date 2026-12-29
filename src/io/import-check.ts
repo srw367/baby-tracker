@@ -5,11 +5,10 @@
 // of any error is dropped.
 import { migrateRecord } from '../db/migrations';
 import { EARLIEST_TIME_MS, LATEST_TIME_MS } from '../domain/limits';
-import { own, rebuildEntry, rebuildPlace, rebuildSetting } from '../domain/rebuild';
+import { rebuildRecord, recordIssues } from '../domain/read-record';
+import { own } from '../domain/rebuild';
 import { SCHEMA_VERSION } from '../domain/schema-version';
 import type { Entry } from '../domain/types';
-import { validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
-import type { Issue } from '../domain/validate';
 import { EXPORT_FORMAT, KNOWN_KINDS, refuse } from './envelope';
 import type { CheckedFile, CheckResult, FileMeta, PlaceExport, RecordProblem, SettingExport, Table } from './envelope';
 import { resolveLimits } from './limits';
@@ -18,7 +17,6 @@ import type { ImportLimits } from './limits';
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const APP_VERSION = /^[0-9A-Za-z.+-]{1,40}$/;
 const TABLES: readonly Table[] = ['entries', 'places', 'sharedSettings'];
-const VALIDATE_CTX = { now: 0, mode: 'import' } as const; // import mode has no clock
 
 /** Every CheckedFile this module made. applyImport accepts only these (a copy or a hand-built object is refused). */
 const made = new WeakSet<object>();
@@ -111,13 +109,8 @@ function run(text: string, opts: { limits?: Partial<ImportLimits> | 'none' } | u
       } catch {
         return problem('record', 'migrate-failed');
       }
-      const rebuilt = table === 'entries' ? rebuildEntry(migrated) : table === 'places' ? rebuildPlace(migrated) : rebuildSetting(migrated);
-      const issues: Issue[] =
-        table === 'entries'
-          ? validateEntry(rebuilt as Entry, VALIDATE_CTX)
-          : table === 'places'
-            ? validatePlace(rebuilt as PlaceExport, VALIDATE_CTX)
-            : validateSharedSetting(rebuilt as SettingExport, VALIDATE_CTX);
+      const rebuilt = rebuildRecord(table, migrated);
+      const issues = recordIssues(table, rebuilt);
       for (const i of issues) problem(i.field, i.code);
 
       // File-level rules, for records whose id or key passed validation (a bad one is not also a "duplicate").

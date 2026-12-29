@@ -84,3 +84,31 @@ describe('D-09.110 a damaged row and a new record get rev null', () => {
     expect((await get(h, 'sharedSettings', 'baby')).rev).toBeNull();
   });
 });
+
+describe('D-09 D-04 on a connected phone a damaged row with a rev is left for the server\'s copy (sync 5.2)', () => {
+  /** Only that the phone is connected matters here (deviceMeta 'sync'). */
+  async function connected(): Promise<BackupHarness> {
+    const h = await fresh();
+    await rawPut(h.factory, h.name, 'deviceMeta', { key: 'sync', value: { since: 500, seen: 500, offerFrom: null } });
+    return h;
+  }
+  const syncState = async (h: BackupHarness) => ((await rawGet(h.factory, h.name, 'deviceMeta', 'sync')) as Rec).value;
+
+  test('D-09 D-04 it is skipped, byte for byte, and a full round starts; the rest of the file is imported', async () => {
+    const h = await connected();
+    await put(h, 'entries', { ...fDiaper(1, { rev: 7 }), details: null });
+    const before = await get(h, 'entries', ID);
+    await importOk(h, makeFile({ entries: [fDiaper(1), fDiaper(2)] }));
+    expect(await get(h, 'entries', ID)).toEqual(before);
+    expect(await get(h, 'entries', eid(2))).toMatchObject({ rev: null, dirty: 1 });
+    expect(await syncState(h)).toEqual({ since: 0, seen: 500, offerFrom: { table: 0, after: null } });
+  });
+
+  test('D-09.110 a damaged row without a rev is still repaired from the file, and no full round starts', async () => {
+    const h = await connected();
+    await put(h, 'entries', { ...fDiaper(1), details: null });
+    await importOk(h, makeFile({ entries: [fDiaper(1)] }));
+    expect(await get(h, 'entries', ID)).toMatchObject({ details: { type: 'wet' }, rev: null, dirty: 1 });
+    expect(await syncState(h)).toMatchObject({ since: 500, offerFrom: null });
+  });
+});

@@ -76,8 +76,59 @@ export interface SyncReply {
 /**
  * The reply as the phone may apply it, or null: not an object, another `server`, a list or number of the wrong shape, or
  * `results` that don't answer `push` item for item (with `lost-changes` they are empty). Unknown fields are ignored. The
- * records are not checked here.
+ * records are not checked here, only that each one is the record it is said to be.
  */
-export function checkSyncReply(_body: unknown, _request: SyncRequest): SyncReply | null {
-  throw new Error('not implemented');
+export function checkSyncReply(body: unknown, request: SyncRequest): SyncReply | null {
+  if (!isObject(body) || body.server !== request.server) return null;
+  const { now, appVersion, backupAt, results, beaten, records, since, more, stop, totals } = body;
+  if (!isCount(now) || typeof appVersion !== 'string' || !(backupAt === null || isCount(backupAt))) return null;
+  if (!isCount(since) || typeof more !== 'boolean') return null;
+  if (!(stop === undefined || stop === 'update-app' || stop === 'lost-changes')) return null;
+  if (!Array.isArray(results) || !Array.isArray(beaten) || !Array.isArray(records)) return null;
+  if (!isObject(totals) || !TABLES.every((t) => isTotal(totals[t]))) return null;
+  if (results.length !== (stop === 'lost-changes' ? 0 : request.push.length)) return null;
+  const answers = results.every((r: unknown, i) => isResult(r, request.push[i] as PushItem));
+  const replaced = beaten.every(
+    (b: unknown) => isObject(b) && isTable(b.table) && typeof b.id === 'string' && isRev(b.rev) && isRecordOf(b.table, b.record, b.id),
+  );
+  const fetched = records.every((r: unknown) => isObject(r) && isTable(r.table) && isRev(r.rev) && isRecordOf(r.table, r.record));
+  return answers && replaced && fetched ? (body as unknown as SyncReply) : null;
+}
+
+/** A pair reply with a token and two ids, or null. */
+export function checkPairReply(body: unknown): PairReply | null {
+  if (!isObject(body)) return null;
+  const { token, server, deviceId } = body;
+  if (typeof token !== 'string' || token === '' || !isUuid(server) || !isUuid(deviceId)) return null;
+  return { token, server, deviceId };
+}
+
+/** The id of a record in its table; for a setting its key. */
+export const recordId = (table: SyncTable, record: WireRecord): unknown => (table === 'sharedSettings' ? record.key : record.id);
+
+const TABLES: readonly SyncTable[] = ['entries', 'places', 'sharedSettings'];
+const OUTCOMES: readonly unknown[] = ['stored', 'same', 'merged', 'kept', 'refused'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isTable = (v: unknown): v is SyncTable => TABLES.includes(v as SyncTable);
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const isRev = (v: unknown): v is number => isCount(v) && v > 0;
+const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
+const isTotal = (v: unknown): boolean => isObject(v) && isCount(v.count) && isCount(v.sum);
+
+function isRecordOf(table: SyncTable, record: unknown, id?: unknown): boolean {
+  if (!isObject(record)) return false;
+  const own = recordId(table, record);
+  return typeof own === 'string' && own !== '' && (id === undefined || own === id);
+}
+
+function isResult(r: unknown, item: PushItem): boolean {
+  if (!isObject(r) || r.table !== item.table || r.id !== recordId(item.table, item.record)) return false;
+  if (!OUTCOMES.includes(r.outcome) || !isCount(r.seq)) return false;
+  if (r.outcome === 'refused' ? r.rev !== null : !isRev(r.rev)) return false;
+  // What the server didn't take comes back with the record it kept.
+  if (r.record === undefined && (r.outcome === 'merged' || r.outcome === 'kept')) return false;
+  if (r.code !== undefined && typeof r.code !== 'string') return false;
+  return [r.record, r.lost].every((v) => v === undefined || isRecordOf(item.table, v, r.id));
 }

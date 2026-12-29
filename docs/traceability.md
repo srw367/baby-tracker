@@ -4460,227 +4460,248 @@ A failing test first for each fix. The tests for mutations that had survived pas
 
 ## #242 Sync in the app, without screens (Phase 2 piece 5, step a)
 
-Vitest. Stubs: `src/sync/`, `src/repo/sync.ts`, `vite.home.config.ts`. Written before the code. The server's replies are written by hand in each test; the simulation against the real server (design section 13, step b) is not written yet, so no SYNC, TZ or BKP case is passed by these rows alone. Guard rows pass today and must stay so.
+Vitest. Code: `src/sync/`, `src/repo/sync.ts`, `src/home.ts`, `vite.home.config.ts`. Written before the code. The server's replies are written by hand in each test, except in `real-server.test.ts`, which runs one round against the real server and is skipped without a Python that has the server's packages (so CI skips it). The simulation (design section 13, step b) is not written yet, so no SYNC, TZ or BKP case is passed by these rows alone. Guard rows passed before the code and must stay so.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 %s: rev is set, the row is sent, content and localSeq stay | failing (not built) |
-| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 %s with a record (the entry was deleted): the row is replaced, localSeq + 1 | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 %s: the row is replaced by the record, rev set, sent, localSeq + 1 | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 %s: the version that was not taken goes on the list | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 refused: the row is left as it is, unsent, and the refusal is reported | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a place is marked sent like an entry | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a setting is found by its key, and a merged value replaces it | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 %s: rev rises on the unsent row; the edit stays and is still unsent | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 the next request sends the edit, based on the rev of the first answer | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 stored with rev %s, not higher than the row rev: rev is left | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a row that never had a rev takes the first one | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a row that is no longer unsent (another tab settled it) keeps its rev | failing (not built) |
-| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 stored with a deleted record: the edit is not replaced; rev rises and the edit goes next | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 %s: nothing changes, the next round settles it | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 refused: nothing changes | failing (not built) |
-| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 an entry deleted while it was being sent stays deleted and unsent | failing (not built) |
-| F-04 | 2 | `tests/unit/repo/sync-results.test.ts` | F-04 a timer stopped while its start was being sent stays stopped and is sent | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 changes while sending do not stop the other rows of the same reply from being marked sent | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq lower than the result seq: it becomes seq + 1 | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq equal to the result seq on a row changed meanwhile: it becomes seq + 1 | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq equal to the result seq on an unchanged row stays | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a replaced row whose new localSeq is still lower than the result seq gets seq + 1 | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 it stays when product, name and dose are unchanged | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 it goes when the %s changed | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 a record that claims it does not bring it | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 each beaten version goes on the list, also when nothing was sent | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 a beaten version of a place or a setting is not listed | failing (not built) |
-| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 a lost reply: the next request repeats the same item with the same base and seq | failing (not built) |
-| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 the same reply applied twice changes nothing the second time | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a late reply to an older request does not undo a newer one: rows, since, seen and the id list | failing (not built) |
-| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 a reply that arrives after the phone was connected again is thrown away whole | failing (not built) |
-| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 the app closed after sending: the reply of the same request can still be applied after the restart | failing (not built) |
-| D-10 | 2 | `tests/unit/repo/sync-results.test.ts` | D-10 the stored times are taken as they are: no time of this phone enters a synced record | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 none here: added, sent, localSeq 1, with the rev of the reply | failing (not built) |
-| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 none here and deleted: stored as a tombstone | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row is replaced | failing (not built) |
-| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 a damaged row that was deleted stays deleted, and that is unsent | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row with an unsent change is replaced and listed as repaired | failing (not built) |
-| D-11 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 an untouched Home is replaced although it is marked unsent: sent, localSeq + 1 | failing (not built) |
-| D-11, SYNC-16 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 SYNC-16 an untouched home time zone takes the one chosen on the other phone | failing (not built) |
-| D-11 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 a home time zone chosen here is not an untouched default: it is skipped and sent | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 an unsent change is skipped, also by a higher rev | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 rev %s is the same as or older than the row: skipped | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 an equal record with a higher rev: only rev is set, localSeq stays | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 any other record replaces the row and raises localSeq | failing (not built) |
-| D-04, SYNC-06 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 SYNC-06 the order comes from rev alone: an older updatedAt with a higher rev replaces the row | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a stored localSeq that is not a whole number restarts at 1 when the row is replaced | failing (not built) |
-| SYNC-02 | 2 | `tests/unit/repo/sync-records.test.ts` | SYNC-02 the same record fetched in two rounds is one row | failing (not built) |
-| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 records are ignored when the request did not pull | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-records.test.ts` | F-21 a fetched medicine entry never arrives with a confirmed dose | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 since takes the reply value and seen the highest rev of the records | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 seen also takes the rev of a result, and since does not | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 seen never goes down | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 the next request asks from the new since and names the highest rev seen | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 its own rev, dirty, localSeq and dose confirmation are dropped: only the reply rev counts | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 replacing a row: localSeq is the row number plus 1, not the record value | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 the same holds for a record that comes back in a result | failing (not built) |
-| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 the Timeline lists it as a record that cannot be read | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 it is never sent and is counted as damaged | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row that is marked unsent is not sent either | failing (not built) |
-| N-07, D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 D-07 it survives a data upgrade: still there, same content, still sent, same rev and localSeq | failing (not built) |
-| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a version %s record is migrated on arrival | failing (not built) |
-| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 an older record equal to the row after migration only sets rev | failing (not built) |
-| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a newer record is not stored, and since does not pass it | failing (not built) |
-| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a newer record in a result is not applied: the row stays unsent and the version not taken is listed | failing (not built) |
-| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 stop update-app: what came before it is applied and the reply says stop | failing (not built) |
-| D-02, P-01 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 P-01 prepare gives no request and writes nothing | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the frame: protocol 1, data version 4, app version, server, phone number, since, seen, pull | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 an item: the table, the row rev as base, localSeq as seq, the record without rev, dirty, localSeq | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a new record has base null, and a deletion is sent like any change | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a sent row is not sent again | failing (not built) |
-| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 settings go first, then places, then entries | failing (not built) |
-| D-11 | 2 | `tests/unit/repo/sync-request.test.ts` | D-11 untouched defaults are not sent and do not count as waiting | failing (not built) |
-| D-11 | 2 | `tests/unit/repo/sync-request.test.ts` | D-11 a default that was changed is sent and counts | failing (not built) |
-| D-07, SYNC-05 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 SYNC-05 rows logged before connecting, and before a restart, are all sent | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 the request is read in one go: it names the localSeq it read, not a later one | failing (not built) |
-| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 450 unsent entries go as 200, 200 and 50, each once | failing (not built) |
-| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 a smaller limit is kept (after a 413) | failing (not built) |
-| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 a byte limit is kept, counted as UTF-8 | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 a skipped (refused) record does not stop the others | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 a pair record goes in one request with the unsent entry it names | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 both entries of one answer go with its pair record | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 150 pair records and their 150 entries: never over 200, never a record without its entry | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the id is saved before the request leaves, at the end of the list | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 unanswered requests stay in the list, also over a restart | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 an applied reply drops the ids before the answered one, and keeps that one and the later | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the answered id is no longer in the list: nothing is dropped | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a lost-changes reply also drops the earlier ids | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 499 ids: one more is added and the phone number stays | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 500 ids: the phone takes a new number and starts the list again before the request | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 new-number: a new phone number and an empty list; rows, since, seen and offerFrom stay | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 new-number for a request made under an older number changes nothing | failing (not built) |
-| P-05 | 2 | `tests/unit/repo/sync-request.test.ts` | P-05 the first connection stores token, server, a phone number, and starts from 0 | failing (not built) |
-| F-09 | 2 | `tests/unit/repo/sync-request.test.ts` | F-09 a reinstalled phone takes over the device id the server has for its name | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 connecting again: new number and empty list; since, seen, offerFrom and the rows stay | failing (not built) |
-| P-05 | 2 | `tests/unit/repo/sync-request.test.ts` | P-05 after %s nothing is prepared until the phone is connected again | failing (not built) |
-| D-08 | 2 | `tests/unit/repo/sync-request.test.ts` | D-08 another server: nothing is stored until the parent chooses to join | failing (not built) |
-| D-08 | 2 | `tests/unit/repo/sync-request.test.ts` | D-08 joining another server starts as after lost-changes, with a new number | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 an applied reply stores when it was, by this phone clock, and the server backup time | failing (not built) |
-| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 since and seen become 0, offers start, and no row changes | failing (not built) |
-| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 what is unsent goes first, without offers in between, and with pull false | failing (not built) |
-| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 then every clean row is offered, with its rev as base: entries, deleted ones, places | failing (not built) |
-| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 damaged rows and untouched defaults are not offered | failing (not built) |
-| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 450 rows are offered once each, in three requests, then the phone pulls from 0 | failing (not built) |
-| SYNC-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | SYNC-07 a lost reply to an offer: the same rows are offered again, also after a restart | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 something logged during the offers is sent before the next offers | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 an offered row edited while the offer was under way is sent as a change | failing (not built) |
-| D-04 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04 seen rises again with the results of the offers, so a second restore is noticed | failing (not built) |
-| BKP-02, D-12 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 D-12 an offered copy that the server does not take is replaced and listed | failing (not built) |
-| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 a second lost-changes during the offers starts them again | failing (not built) |
-| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 equal counts and sums: no full round, and the time of the check is stored | failing (not built) |
-| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 a count that differs starts one full round: since 0, offers, seen stays | failing (not built) |
-| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 the same count with another sum starts a full round too | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 a damaged row with a rev starts a full round although the totals agree | failing (not built) |
-| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 still different after the full round: reported, no second round, no data changed | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 no check while something is unsent | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 no check while there are more pages | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 the check is made once a day: %s after the last one | failing (not built) |
-| D-07, BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 BKP-02 it is made after the offers of a restore, although the last check was just now | failing (not built) |
-| D-11 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-11 an untouched Home does not count, a fetched one does | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 by a fetched record: listed with the values it had here | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 by a result: an edit sent here meets a deletion | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 OK takes it off the list and changes no entry | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 %s is not listed | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 a deletion made on this phone is not listed when it comes back from the server | failing (not built) |
-| F-21, N-09 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 N-09 Bring back makes a live copy with a new id and its pair:back; the deletion stays | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a version with the same values as the entry is not listed | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a beaten version that comes again makes one notice | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 an answered beaten version is not listed again, also after a restart | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a lost version equal to one already listed for the entry is not listed again | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-07 the list survives a restart | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 Keep as it is changes no entry | failing (not built) |
-| D-12, D-04 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 D-04 Use the other version is an ordinary edit: its values, rev kept, unsent, localSeq + 1 | failing (not built) |
-| F-04 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-04 a running copy of a stopped timer is not offered | failing (not built) |
-| N-09, D-05 | 2 | `tests/unit/repo/sync-notices.test.ts` | N-09 D-05 on a deleted entry the answer is Bring back, with the values of the other version | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 medicine comes first | failing (not built) |
-| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 at most 50: the oldest goes | failing (not built) |
-| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 when the list is full, a medicine notice is never the one that goes | failing (not built) |
-| N-09 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 a sync does not empty Undo: after "stored" the last entry can still be undone | failing (not built) |
-| N-09, D-05 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-05 Undo of a create while it is being sent: the deletion is not marked sent and goes next | failing (not built) |
-| N-09, D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-07 Undo of an edit while it is being sent: the old values stay and go next | failing (not built) |
-| N-09, D-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-04 Undo is refused after a sync replaced the entry | failing (not built) |
-| N-09 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 once connected, Undo of a delete makes a copy also when nothing of it was ever sent | failing (not built) |
-| N-09, SYNC-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 SYNC-04 once connected, Undo of a delete makes a copy, %s | failing (not built) |
-| N-09, F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 F-04 once connected, Undo of a delete is refused when the copy would be a second running timer | failing (not built) |
-| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 an export holds unsent and sent records alike and changes no send state | failing (not built) |
-| P-09 | 2 | `tests/unit/repo/sync-local.test.ts` | P-09 the token is in neither export | failing (not built) |
-| D-09, P-05 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 P-05 an import leaves the sync state as it is | failing (not built) |
-| D-09, D-05 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 D-05 a deletion imported while the entry is being sent is not lost | failing (not built) |
-| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 records imported while a request is under way are not marked sent by its reply | failing (not built) |
-| D-09, D-04 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 D-04 an import skips a damaged row that has a rev and starts a full round | failing (not built) |
-| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 an import repairs a damaged row without a rev from the file | failing (not built) |
-| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 the other phone timer runs here, with whose it is | failing (not built) |
-| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 either phone can stop it, and the stop is sent based on what was fetched | failing (not built) |
-| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 each started one while apart: both run, none is stopped, and no third can start | failing (not built) |
-| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 both stopped it: the later arrival is shown and this phone version is listed | failing (not built) |
-| TZ-02, F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | TZ-02 F-04 a sleep started on Eastern on the other phone and stopped here on Central lasts 2 h | failing (not built) |
-| TZ-04 | 2 | `tests/unit/repo/sync-local.test.ts` | TZ-04 a night sleep over %s is fetched with its UTC times | failing (not built) |
-| D-07, SYNC-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 SYNC-07 applying a reply: a failure at any write leaves everything as it was | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 an id that cannot be saved means no request | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 an answer to a notice: a failure at any write leaves entry and list as they were | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 connecting: a failure at any write leaves the phone as it was | failing (not built) |
-| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 the other phone home zone and places arrive in the same step as its entries | failing (not built) |
-| D-02, P-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 P-01 opening, coming back, saving, leaving, waiting and syncing send nothing | failing (not built) |
-| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 when the app is usable after opening | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 when the app comes back to the front or online | failing (not built) |
-| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 one second after a saved change, not sooner | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 several saves within a second make one request | failing (not built) |
-| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 every 2 minutes while on screen | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 after failures: 5 s, 15 s, 60 s, then every 2 minutes | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 a success starts the delays again at 5 s | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 stop cancels every timer | failing (not built) |
-| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 a change saved while a request is under way follows it without another trigger | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 it is sent at once with keepalive | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 also while another request is under way | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 the keepalive body stays within 60,000 bytes | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 nothing unsent: nothing is sent, and the 2 minute timer stops | failing (not built) |
-| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 its reply is lost: the next start sends the same again, and nothing is lost | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 more pages are fetched at once, from the last rev | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 450 unsent entries are all sent in one go | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 %s: the status says so, rows and the id list are kept, nothing is resent at once | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a success clears the problem and keeps the time of the last one until then | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 %s: it tries again later and the entry then arrives | failing (not built) |
-| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 %s stops everything, also after a restart | failing (not built) |
-| N-07 | 2 | `tests/unit/sync/engine.test.ts` | N-07 app-older looks for the app update | failing (not built) |
-| N-07 | 2 | `tests/unit/sync/engine.test.ts` | N-07 stop update-app: what was sent is taken, it stops, says so and looks for the update | failing (not built) |
-| D-04 | 2 | `tests/unit/sync/engine.test.ts` | D-04 409 new-number: a new phone number, and the unsent rows are sent again at once | failing (not built) |
-| BKP-02 | 2 | `tests/unit/sync/engine.test.ts` | BKP-02 stop lost-changes: it goes on at once with offers, without pulling first | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 413 halves the batch until it is taken, and everything arrives | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 413 for a single record ends the round with the problem, without looping | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a refused record does not stop the others, and is named in the status | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a refused record is not sent again until the next start | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 an id that cannot be saved: nothing is sent, and it does not fail loudly | failing (not built) |
-| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 a reply that cannot be stored leaves the rows unsent; the next round repeats them | failing (not built) |
-| D-04, SYNC-06 | 2 | `tests/unit/sync/engine.test.ts` | D-04 SYNC-06 a clock %s | failing (not built) |
-| D-06 | 2 | `tests/unit/sync/engine.test.ts` | D-06 the last backup | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 damaged rows are counted | failing (not built) |
-| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 one pair call: protocol, code and device id, no token; then the phone syncs with the token | failing (not built) |
-| F-09 | 2 | `tests/unit/sync/engine.test.ts` | F-09 the device id of the reply is taken over | failing (not built) |
-| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 %s: the phone stays unconnected | failing (not built) |
-| D-08 | 2 | `tests/unit/sync/engine.test.ts` | D-08 another server: nothing changes until join is chosen | failing (not built) |
-| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 connecting again after 401 lets the phone sync again, unsent rows included | failing (not built) |
-| P-09 | 2 | `tests/unit/sync/engine.test.ts` | P-09 it is in no log, status, problem or request body, whatever happens | failing (not built) |
-| P-01 | 2 | `tests/unit/sync/http.test.ts` | P-01 %s is a POST to api/<call> with no host: the app server only | failing (not built) |
-| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 the token is only in the Authorization header | failing (not built) |
-| P-05 | 2 | `tests/unit/sync/http.test.ts` | P-05 without a token there is no Authorization header | failing (not built) |
-| D-02 | 2 | `tests/unit/sync/http.test.ts` | D-02 keepalive is passed on | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 the reply is its status and its JSON | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 a body that is not JSON gives null | failing (not built) |
-| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 a network error rejects with nothing of the request in it | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 it gives up after 30 s, not sooner | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 a good reply is taken, with fields it does not know | failing (not built) |
-| BKP-02 | 2 | `tests/unit/sync/http.test.ts` | BKP-02 lost-changes comes with empty lists although something was sent | failing (not built) |
-| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 %s is refused | failing (not built) |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 %s: rev is set, the row is sent, content and localSeq stay | passing |
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 %s with a record (the entry was deleted): the row is replaced, localSeq + 1 | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 %s: the row is replaced by the record, rev set, sent, localSeq + 1 | passing |
+| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 %s: the version that was not taken goes on the list | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 refused: the row is left as it is, unsent, and the refusal is reported | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a place is marked sent like an entry | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a setting is found by its key, and a merged value replaces it | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 %s: rev rises on the unsent row; the edit stays and is still unsent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 the next request sends the edit, based on the rev of the first answer | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 stored with rev %s, not higher than the row rev: rev is left | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a row that never had a rev takes the first one | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a row that is no longer unsent (another tab settled it) keeps its rev | passing |
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 stored with a deleted record: the edit is not replaced; rev rises and the edit goes next | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 %s: nothing changes, the next round settles it | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 refused: nothing changes | passing |
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 an entry deleted while it was being sent stays deleted and unsent | passing |
+| F-04 | 2 | `tests/unit/repo/sync-results.test.ts` | F-04 a timer stopped while its start was being sent stays stopped and is sent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 changes while sending do not stop the other rows of the same reply from being marked sent | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq lower than the result seq: it becomes seq + 1 | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq equal to the result seq on a row changed meanwhile: it becomes seq + 1 | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq equal to the result seq on an unchanged row stays | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a replaced row whose new localSeq is still lower than the result seq gets seq + 1 | passing |
+| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 it stays when product, name and dose are unchanged | passing |
+| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 it goes when the %s changed | passing |
+| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 a record that claims it does not bring it | passing |
+| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 each beaten version goes on the list, also when nothing was sent | passing |
+| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 a beaten version of a place or a setting is not listed | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 a lost reply: the next request repeats the same item with the same base and seq | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 the same reply applied twice changes nothing the second time | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a late reply to an older request does not undo a newer one: rows, since, seen and the id list | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 a reply that arrives after the phone was connected again is thrown away whole | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 the app closed after sending: the reply of the same request can still be applied after the restart | passing |
+| D-10 | 2 | `tests/unit/repo/sync-results.test.ts` | D-10 the stored times are taken as they are: no time of this phone enters a synced record | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 none here: added, sent, localSeq 1, with the rev of the reply | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 none here and deleted: stored as a tombstone | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row is replaced | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 a damaged row that was deleted stays deleted, and that is unsent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row with an unsent change is replaced and listed as repaired | passing |
+| D-11 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 an untouched Home is replaced although it is marked unsent: sent, localSeq + 1 | passing |
+| D-11, SYNC-16 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 SYNC-16 an untouched home time zone takes the one chosen on the other phone | passing |
+| D-11 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 a home time zone chosen here is not an untouched default: it is skipped and sent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 an unsent change is skipped, also by a higher rev | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 rev %s is the same as or older than the row: skipped | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 an equal record with a higher rev: only rev is set, localSeq stays | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 any other record replaces the row and raises localSeq | passing |
+| D-04, SYNC-06 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 SYNC-06 the order comes from rev alone: an older updatedAt with a higher rev replaces the row | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a stored localSeq that is not a whole number restarts at 1 when the row is replaced | passing |
+| SYNC-02 | 2 | `tests/unit/repo/sync-records.test.ts` | SYNC-02 the same record fetched in two rounds is one row | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 records are ignored when the request did not pull | passing |
+| F-21 | 2 | `tests/unit/repo/sync-records.test.ts` | F-21 a fetched medicine entry never arrives with a confirmed dose | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 since takes the reply value and seen the highest rev of the records | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 seen also takes the rev of a result, and since does not | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 seen never goes down | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 the next request asks from the new since and names the highest rev seen | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 its own rev, dirty, localSeq and dose confirmation are dropped: only the reply rev counts | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 replacing a row: localSeq is the row number plus 1, not the record value | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 the same holds for a record that comes back in a result | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 the Timeline lists it as a record that cannot be read | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 it is never sent and is counted as damaged | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row that is marked unsent is not sent either | passing |
+| N-07, D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 D-07 it survives a data upgrade: still there, same content, still sent, same rev and localSeq | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a version %s record is migrated on arrival | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 an older record equal to the row after migration only sets rev | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a newer record is not stored, and since does not pass it | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a newer record in a result is not applied: the row stays unsent and the version not taken is listed | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 stop update-app: what came before it is applied and the reply says stop | passing |
+| D-02, P-01 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 P-01 prepare gives no request and writes nothing | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the frame: protocol 1, data version 4, app version, server, phone number, since, seen, pull | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 an item: the table, the row rev as base, localSeq as seq, the record without rev, dirty, localSeq | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a new record has base null, and a deletion is sent like any change | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a sent row is not sent again | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 settings go first, then places, then entries | passing |
+| D-11 | 2 | `tests/unit/repo/sync-request.test.ts` | D-11 untouched defaults are not sent and do not count as waiting | passing |
+| D-11 | 2 | `tests/unit/repo/sync-request.test.ts` | D-11 a default that was changed is sent and counts | passing |
+| D-07, SYNC-05 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 SYNC-05 rows logged before connecting, and before a restart, are all sent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 the request is read in one go: it names the localSeq it read, not a later one | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 450 unsent entries go as 200, 200 and 50, each once | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 a smaller limit is kept (after a 413) | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 a byte limit is kept, counted as UTF-8 | passing |
+| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 a skipped (refused) record does not stop the others | passing |
+| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 a pair record goes in one request with the unsent entry it names | passing |
+| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 both entries of one answer go with its pair record | passing |
+| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 150 pair records and their 150 entries: never over 200, never a record without its entry | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the id is saved before the request leaves, at the end of the list | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 unanswered requests stay in the list, also over a restart | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 an applied reply drops the ids before the answered one, and keeps that one and the later | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the answered id is no longer in the list: nothing is dropped | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a lost-changes reply also drops the earlier ids | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 499 ids: one more is added and the phone number stays | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 500 ids: the phone takes a new number and starts the list again before the request | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 new-number: a new phone number and an empty list; rows, since, seen and offerFrom stay | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 new-number for a request made under an older number changes nothing | passing |
+| P-05 | 2 | `tests/unit/repo/sync-request.test.ts` | P-05 the first connection stores token, server, a phone number, and starts from 0 | passing |
+| F-09 | 2 | `tests/unit/repo/sync-request.test.ts` | F-09 a reinstalled phone takes over the device id the server has for its name | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 connecting again: new number and empty list; since, seen, offerFrom and the rows stay | passing |
+| P-05 | 2 | `tests/unit/repo/sync-request.test.ts` | P-05 after %s nothing is prepared until the phone is connected again | passing |
+| D-08 | 2 | `tests/unit/repo/sync-request.test.ts` | D-08 another server: nothing is stored until the parent chooses to join | passing |
+| D-08 | 2 | `tests/unit/repo/sync-request.test.ts` | D-08 joining another server starts as after lost-changes, with a new number | passing |
+| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 an applied reply stores when it was, by this phone clock, and the server backup time | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 since and seen become 0, offers start, and no row changes | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 what is unsent goes first, without offers in between, and with pull false | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 then every clean row is offered, with its rev as base: entries, deleted ones, places | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 damaged rows and untouched defaults are not offered | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 450 rows are offered once each, in three requests, then the phone pulls from 0 | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | SYNC-07 a lost reply to an offer: the same rows are offered again, also after a restart | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 something logged during the offers is sent before the next offers | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 an offered row edited while the offer was under way is sent as a change | passing |
+| D-04 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04 seen rises again with the results of the offers, so a second restore is noticed | passing |
+| BKP-02, D-12 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 D-12 an offered copy that the server does not take is replaced and listed | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 a second lost-changes during the offers starts them again | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 equal counts and sums: no full round, and the time of the check is stored | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 a count that differs starts one full round: since 0, offers, seen stays | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 the same count with another sum starts a full round too | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 a damaged row with a rev starts a full round although the totals agree | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 still different after the full round: reported, no second round, no data changed | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 no check while something is unsent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 no check while there are more pages | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 the check is made once a day: %s after the last one | passing |
+| D-07, BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 BKP-02 it is made after the offers of a restore, although the last check was just now | passing |
+| D-11 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-11 an untouched Home does not count, a fetched one does | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 by a fetched record: listed with the values it had here | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 by a result: an edit sent here meets a deletion | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 OK takes it off the list and changes no entry | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 %s is not listed | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 a deletion made on this phone is not listed when it comes back from the server | passing |
+| F-21, N-09 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 N-09 Bring back makes a live copy with a new id and its pair:back; the deletion stays | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a version with the same values as the entry is not listed | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a beaten version that comes again makes one notice | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 an answered beaten version is not listed again, also after a restart | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a lost version equal to one already listed for the entry is not listed again | passing |
+| D-07 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-07 the list survives a restart | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 Keep as it is changes no entry | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 D-04 Use the other version is an ordinary edit: its values, rev kept, unsent, localSeq + 1 | passing |
+| F-04 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-04 a running copy of a stopped timer is not offered | passing |
+| N-09, D-05 | 2 | `tests/unit/repo/sync-notices.test.ts` | N-09 D-05 on a deleted entry the answer is Bring back, with the values of the other version | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 medicine comes first | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 at most 50: the oldest goes | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 when the list is full, a medicine notice is never the one that goes | passing |
+| N-09 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 a sync does not empty Undo: after "stored" the last entry can still be undone | passing |
+| N-09, D-05 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-05 Undo of a create while it is being sent: the deletion is not marked sent and goes next | passing |
+| N-09, D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-07 Undo of an edit while it is being sent: the old values stay and go next | passing |
+| N-09, D-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-04 Undo is refused after a sync replaced the entry | passing |
+| N-09 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 once connected, Undo of a delete makes a copy also when nothing of it was ever sent | passing |
+| N-09, SYNC-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 SYNC-04 once connected, Undo of a delete makes a copy, %s | passing |
+| N-09, F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 F-04 once connected, Undo of a delete is refused when the copy would be a second running timer | passing |
+| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 an export holds unsent and sent records alike and changes no send state | passing |
+| P-09 | 2 | `tests/unit/repo/sync-local.test.ts` | P-09 the token is in neither export | passing |
+| D-09, P-05 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 P-05 an import leaves the sync state as it is | passing |
+| D-09, D-05 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 D-05 a deletion imported while the entry is being sent is not lost | passing |
+| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 records imported while a request is under way are not marked sent by its reply | passing |
+| D-09, D-04 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 D-04 an import skips a damaged row that has a rev and starts a full round | passing |
+| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 an import repairs a damaged row without a rev from the file | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 the other phone timer runs here, with whose it is | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 either phone can stop it, and the stop is sent based on what was fetched | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 each started one while apart: both run, none is stopped, and no third can start | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 both stopped it: the later arrival is shown and this phone version is listed | passing |
+| TZ-02, F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | TZ-02 F-04 a sleep started on Eastern on the other phone and stopped here on Central lasts 2 h | passing |
+| TZ-04 | 2 | `tests/unit/repo/sync-local.test.ts` | TZ-04 a night sleep over %s is fetched with its UTC times | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 SYNC-07 applying a reply: a failure at any write leaves everything as it was | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 an id that cannot be saved means no request | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 an answer to a notice: a failure at any write leaves entry and list as they were | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 connecting: a failure at any write leaves the phone as it was | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 the other phone home zone and places arrive in the same step as its entries | passing |
+| D-02, P-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 P-01 opening, coming back, saving, leaving, waiting and syncing send nothing | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 when the app is usable after opening | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 when the app comes back to the front or online | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 one second after a saved change, not sooner | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 several saves within a second make one request | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 every 2 minutes while on screen | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 after failures: 5 s, 15 s, 60 s, then every 2 minutes | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 a success starts the delays again at 5 s | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 stop cancels every timer | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 a change saved while a request is under way follows it without another trigger | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 it is sent at once with keepalive | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 also while another request is under way | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 the keepalive body stays within 60,000 bytes | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 nothing unsent: nothing is sent, and the 2 minute timer stops | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 its reply is lost: the next start sends the same again, and nothing is lost | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 more pages are fetched at once, from the last rev | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 450 unsent entries are all sent in one go | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 %s: the status says so, rows and the id list are kept, nothing is resent at once | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a success clears the problem and keeps the time of the last one until then | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 %s: it tries again later and the entry then arrives | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 %s stops everything, also after a restart | passing |
+| N-07 | 2 | `tests/unit/sync/engine.test.ts` | N-07 app-older looks for the app update | passing |
+| N-07 | 2 | `tests/unit/sync/engine.test.ts` | N-07 stop update-app: what was sent is taken, it stops, says so and looks for the update | passing |
+| D-04 | 2 | `tests/unit/sync/engine.test.ts` | D-04 409 new-number: a new phone number, and the unsent rows are sent again at once | passing |
+| BKP-02 | 2 | `tests/unit/sync/engine.test.ts` | BKP-02 stop lost-changes: it goes on at once with offers, without pulling first | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 413 halves the batch until it is taken, and everything arrives | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 413 for a single record ends the round with the problem, without looping | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a refused record does not stop the others, and is named in the status | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a refused record is not sent again until the next start | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 an id that cannot be saved: nothing is sent, and it does not fail loudly | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 a reply that cannot be stored leaves the rows unsent; the next round repeats them | passing |
+| D-04, SYNC-06 | 2 | `tests/unit/sync/engine.test.ts` | D-04 SYNC-06 a clock %s | passing |
+| D-06 | 2 | `tests/unit/sync/engine.test.ts` | D-06 the last backup | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 damaged rows are counted | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 one pair call: protocol, code and device id, no token; then the phone syncs with the token | passing |
+| F-09 | 2 | `tests/unit/sync/engine.test.ts` | F-09 the device id of the reply is taken over | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 %s: the phone stays unconnected | passing |
+| D-08 | 2 | `tests/unit/sync/engine.test.ts` | D-08 another server: nothing changes until join is chosen | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 connecting again after 401 lets the phone sync again, unsent rows included | passing |
+| P-09 | 2 | `tests/unit/sync/engine.test.ts` | P-09 it is in no log, status, problem or request body, whatever happens | passing |
+| P-01 | 2 | `tests/unit/sync/http.test.ts` | P-01 %s is a POST to api/<call> with no host: the app server only | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 the token is only in the Authorization header | passing |
+| P-05 | 2 | `tests/unit/sync/http.test.ts` | P-05 without a token there is no Authorization header | passing |
+| D-02 | 2 | `tests/unit/sync/http.test.ts` | D-02 keepalive is passed on | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 the reply is its status and its JSON | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 a body that is not JSON gives null | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 a network error rejects with nothing of the request in it | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 it gives up after 30 s, not sooner | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 a good reply is taken, with fields it does not know | passing |
+| BKP-02 | 2 | `tests/unit/sync/http.test.ts` | BKP-02 lost-changes comes with empty lists although something was sent | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 %s is refused | passing |
 | P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-01 no field of the wire or token header in any file, and no server call path in the page code | passing (guard) |
 | P-09 | 2 | `tests/unit/build/home-build.test.ts` | P-09 only the service worker has a fetch | passing (guard) |
-| D-02 | 2 | `tests/unit/build/home-build.test.ts` | D-02 the page code has %s | failing (not built) |
-| D-02 | 2 | `tests/unit/build/home-build.test.ts` | D-02 the page code has its one fetch | failing (not built) |
-| P-09, D-02 | 2 | `tests/unit/inspection/source-scan.test.ts` | P-09 D-02 src/sync/http.ts is where the page fetches | failing (not built) |
+| D-02 | 2 | `tests/unit/build/home-build.test.ts` | D-02 the page code has %s | passing |
+| D-02 | 2 | `tests/unit/build/home-build.test.ts` | D-02 the page code has its one fetch | passing |
+| P-09, D-02 | 2 | `tests/unit/inspection/source-scan.test.ts` | P-09 D-02 src/sync/http.ts is where the page fetches | passing |
 | D-07 | 2 | `tests/unit/inspection/source-scan.test.ts` | D-07 src/sync/ reaches storage only through src/repo/sync.ts: it imports no Dexie and no db module | passing (guard) |
+| D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 the home time zone chosen on the other phone | passing |
+| F-16, F-19, F-09, D-12 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | F-16 F-19 F-09 D-12 home name, temporary place, baby, parent names and pair answers, as the import lists them | passing |
+| D-09 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-09 settings equal to this phone's, other places and entries give nothing | passing |
+| D-11, D-07 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 D-07 nothing is listed while pages are left; the list comes with the last one, also after a restart | passing |
+| D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 a setting of this phone that the server does not take is listed with the server's value | passing |
+| D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 a phone whose own settings are stored is told nothing | passing |
+| D-11, D-02 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 D-02 a later sync lists no setting | passing |
+| D-11, D-12 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 D-12 OK takes it off the list and leaves the setting | passing |
+| D-08, D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-08 D-11 joining another server is a first sync with it | passing |
+| D-09, D-04 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09 D-04 it is skipped, byte for byte, and a full round starts; the rest of the file is imported | passing |
+| D-09 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.110 a damaged row without a rev is still repaired from the file, and no full round starts | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 more than 50 medicine notices are all kept | passing |
+| F-21, D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 D-12 with 50 medicine notices a new one that is not medicine is left out | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a new notice pushes out the oldest that is not medicine, also when that is the only one | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 the values of a newer version's record: not listed | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a newer version's record with other values: listed | passing |
+| D-07, D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-07 D-12 a record that can't be read, so nothing to compare with: listed | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 logging, editing, deleting and saving a setting | passing |
+| D-02 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 the entry is stored as ever | passing |
+| D-02 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 what a sync stores as sent or fetched is not one | passing |
+| D-04, D-05 | 2 | `tests/unit/sync/real-server.test.ts` | D-04 D-05 log, edit on both, delete: the same records on both phones and on the server | passing |

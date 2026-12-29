@@ -9,7 +9,7 @@ import { parseTempLocation } from '../domain/temp-location';
 import type { Baby, Entry, EntryKind, MedicineEntry, UtcMs, Uuid } from '../domain/types';
 import { PAIR_PREFIX, validateEntry, validatePlace, validateSharedSetting } from '../domain/validate';
 import type { Issue } from '../domain/validate';
-import { nextSeq } from '../domain/write-rules';
+import { isUntouchedDefault, nextSeq } from '../domain/write-rules';
 import { KNOWN_KINDS, refuse } from './envelope';
 import type { CheckedFile, EntryCounts, FileMeta, PlaceExport, RecordProblem, Refusal, SettingExport, Table } from './envelope';
 import { resolveLimits } from './limits';
@@ -23,6 +23,7 @@ export type Reason =
   | 'local-unreadable' // why 'updated'
   | 'local-differs'
   | 'local-deleted'
+  | 'local-damaged'
   | 'temp-default'
   | 'pair-limit'; // why 'skipped'
 
@@ -78,6 +79,8 @@ export interface LocalSnapshot {
   sharedSettings: Map<string, unknown>;
   runningLocal: unknown[];
   medicineProducts?: unknown[];
+  /** Connected to the home server: a damaged row with a `rev` is left for the server's copy (D-09, sync 5.2). */
+  connected?: boolean;
   /** `sharedSettings` counts the settings other than `pair:` records; `pairSettings` those records (missing means 0). */
   counts: { entries: number; places: number; sharedSettings: number; pairSettings?: number };
 }
@@ -206,6 +209,8 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
         }
         const local = readLocal(table, maps[table].get(id));
         if (!local.valid) {
+          const rev = own(local.raw, 'rev');
+          if (locals.connected && rev !== null && rev !== undefined) return { outcome: 'skipped', reason: 'local-damaged', local };
           // Row 3: a damaged local record takes the file's copy, and stays deleted if it was deleted (D-05).
           const wasDeleted = table !== 'sharedSettings' && own(local.raw, 'deleted') === 1;
           if (wasDeleted && table === 'places' && id === 'home') return { outcome: 'skipped', reason: 'local-deleted', local };
@@ -232,8 +237,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
           return { outcome: 'updated', reason: 'tombstone', local };
         }
         if (localDel && fileDel) return { outcome: 'unchanged', local };
-        const isSeed = (table === 'places' && id === 'home') || (table === 'sharedSettings' && id === 'homeZone');
-        if (isSeed && own(local.raw, 'localSeq') === 1 && own(local.raw, 'rev') === null) return { outcome: 'updated', reason: 'seed', local };
+        if (isUntouchedDefault(table, id, local.raw)) return { outcome: 'updated', reason: 'seed', local };
         return { outcome: 'skipped', reason: 'local-differs', local };
       };
       const d = decide();
