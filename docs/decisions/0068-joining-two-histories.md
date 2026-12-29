@@ -28,7 +28,8 @@ For places and medicines with one name and two ids:
 ## Decision
 
 Options 4 and B. A copy the server has already seen as an older version isn't listed. Default values that nobody changed aren't
-sent. An import keeps the `rev` of a record the phone already has, and gives `null` only to new ones (#192).
+sent, and a fetched record replaces them. An import keeps the `rev` of a readable record the phone already has, and gives `null` only to new ones (#192).
+It skips a damaged record that has a `rev`: the phone fetches the server's copy, which may be newer than the file's.
 
 ## Consequences
 

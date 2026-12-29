@@ -32,7 +32,8 @@ copy. A last export from it is imported before its icon is removed.
 
 ## Consequences
 
-- There is a way back at every step until the old icon is removed.
-- An entry logged in the old app by habit is found by the last export, but the other parent sees it late.
+- There is a way back at every step until the old icon is removed. Once the new app is in use, it means emptying the old app and importing the new app's
+  export there. Importing over the old entries would skip every entry edited since, because an import keeps the phone's own copy.
+- An entry logged in the old app by habit is found by the last export, but the other parent sees it late. An edit made there isn't taken over; the import only counts it.
 - The two backup files are on the phones for some weeks and must be deleted afterwards.
 - The new address must be final. Changing the Pi's name or the port later means the same move again.

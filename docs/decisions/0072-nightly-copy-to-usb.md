@@ -26,7 +26,8 @@ failure is the main reason for the backup, so it would have to be kept elsewhere
 
 ## Decision
 
-Online backup with a check, the newest 30, and a plain drive if the PO agrees. The job writes only to a real mount point with a marker file. Old copies
+Online backup with a check, the newest 30, and a plain drive if the PO agrees. The job writes only to a real mount point with a marker file
+that names this database, so TEST copies can't push out real ones. The drive is mounted so that only the service's user can read it, because FAT and exFAT have no file owners. Old copies
 are removed only after a good new one. The phones show it when the last good copy is more than 2 days old.
 
 ## Consequences

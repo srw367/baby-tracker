@@ -34,6 +34,6 @@ Checks:
 
 - Every accepted edit can be recovered. The server can recognise repeats, old copies and pure deletions by
   comparing with older versions (ADR 0067).
-- About 20 MB in two years. Deleted entries and old comments stay on the server and in the backups.
+- About 20 MB in two years. Because nothing is ever removed, the database has a cap of 200 MB, against a phone that sends in a loop. Deleted entries and old comments stay on the server and in the backups.
 - A faulty record from an app bug would reach the other phone, which stores it and shows "Can't be read".
 - Queries by hand need `json_extract`. Statistics are computed on the phones, so the server needs none.
