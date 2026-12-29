@@ -3,12 +3,47 @@
 `db` is the connection from open_store. Everything a request does runs inside `with request(db):`.
 """
 
+import json
 import sqlite3
-from contextlib import AbstractContextManager
+import uuid
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+
+from .decide import check_record, decide, equal, to_json
 
 MAX_DB_BYTES = 200_000_000  # at this size nothing more is stored (code "full")
 MAX_IDS = {"entries": 60_000, "places": 1_000, "sharedSettings": 1_000, "pair": 5_000}  # new ids (code "full")
-STEPS: list[tuple[str, ...]] = []  # table steps, each a tuple of SQL statements; PRAGMA user_version counts them
+
+# Table steps, each a tuple of SQL statements; PRAGMA user_version counts them.
+# A step that has shipped is never edited: a change to the tables is a new step at the end.
+STEPS: list[tuple[str, ...]] = [
+    (
+        """CREATE TABLE versions (
+               rev INTEGER PRIMARY KEY, tbl TEXT NOT NULL, id TEXT NOT NULL,
+               body TEXT NOT NULL,
+               phone_no TEXT NOT NULL, seq INTEGER NOT NULL, base INTEGER,
+               was INTEGER,
+               beat INTEGER,
+               dropped INTEGER NOT NULL,
+               phone INTEGER NOT NULL, at INTEGER NOT NULL)""",
+        "CREATE INDEX versions_key ON versions (tbl, id, rev)",
+        "CREATE INDEX versions_beat ON versions (phone, rev) WHERE beat IS NOT NULL",
+        "CREATE TABLE numbers (phone_no TEXT PRIMARY KEY, phone INTEGER NOT NULL, last_request TEXT NOT NULL)",
+        """CREATE TABLE phones (id INTEGER PRIMARY KEY, name TEXT UNIQUE, device_id TEXT, token_hash TEXT,
+               code_hash TEXT, code_until INTEGER, tries INTEGER, last_app TEXT, last_seen INTEGER,
+               revoked INTEGER)""",
+        "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)",
+        # Versions are only ever added.
+        """CREATE TRIGGER versions_no_update BEFORE UPDATE ON versions
+           BEGIN SELECT RAISE(ABORT, 'versions are never changed'); END""",
+        """CREATE TRIGGER versions_no_delete BEFORE DELETE ON versions
+           BEGIN SELECT RAISE(ABORT, 'versions are never removed'); END""",
+        # INSERT OR REPLACE would get around the two triggers above.
+        """CREATE TRIGGER versions_no_replace BEFORE INSERT ON versions
+           WHEN EXISTS (SELECT 1 FROM versions WHERE rev = NEW.rev)
+           BEGIN SELECT RAISE(ABORT, 'versions are never replaced'); END""",
+    ),
+]
 
 
 class NewerDatabase(Exception):
@@ -20,63 +55,241 @@ def open_store(path) -> sqlite3.Connection:
 
     `path` may be ":memory:".
     """
-    raise NotImplementedError
+    # autocommit: transactions start and end only where request() says so.
+    db = sqlite3.connect(path, autocommit=True)
+    try:
+        _prepare(db, path)
+    except BaseException:
+        db.close()
+        raise
+    return db
 
 
-def request(db: sqlite3.Connection) -> AbstractContextManager[None]:
+def _prepare(db: sqlite3.Connection, path) -> None:
+    version = _user_version(db)
+    if version > len(STEPS):  # before anything is written to the file
+        raise NewerDatabase(f"the database is at step {version}, this program knows {len(STEPS)}")
+    # WAL with FULL: a commit returns only when the data is on disk.
+    db.execute("PRAGMA journal_mode = WAL").fetchone()
+    db.execute("PRAGMA synchronous = FULL")
+    if version == len(STEPS):
+        return
+    if version > 0:
+        # One name per step, so a server that fails and restarts again and again does not fill the disk.
+        with closing(sqlite3.connect(f"{path}.before-step-{version + 1}")) as copy:
+            db.backup(copy)
+    _run_steps(db)
+
+
+def _run_steps(db: sqlite3.Connection) -> None:
+    with request(db):  # all missing steps or none
+        for step in STEPS[_user_version(db):]:
+            for statement in step:
+                db.execute(statement)
+        db.execute(f"PRAGMA user_version = {len(STEPS)}")  # PRAGMA takes no parameters
+        db.execute("INSERT OR IGNORE INTO meta VALUES (?, ?)", ("server", str(uuid.uuid4())))
+        db.execute("INSERT OR IGNORE INTO meta VALUES (?, ?)", ("rev", "0"))
+
+
+def _user_version(db: sqlite3.Connection) -> int:
+    return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+@contextmanager
+def request(db: sqlite3.Connection) -> Iterator[None]:
     """One transaction (BEGIN IMMEDIATE): committed at the end, rolled back on any error."""
-    raise NotImplementedError
+    # IMMEDIATE takes the write lock now, so nobody else writes between our reading and our writing.
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:  # SQLite has already rolled back after some errors
+            db.execute("ROLLBACK")
+        raise
 
 
 def server_id(db: sqlite3.Connection) -> str:
     """The random id this database got when it was made."""
-    raise NotImplementedError
+    return _meta(db, "server")
+
+
+def _meta(db: sqlite3.Connection, key: str) -> str:
+    return db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()[0]
+
+
+def _last_rev(db: sqlite3.Connection) -> int:
+    return int(_meta(db, "rev"))
+
+
+def _set_last_rev(db: sqlite3.Connection, rev: int) -> None:
+    db.execute("UPDATE meta SET value = ? WHERE key = ?", (str(rev), "rev"))
 
 
 def size_bytes(db: sqlite3.Connection) -> int:
     """The size of the database, the number compared with MAX_DB_BYTES."""
-    raise NotImplementedError
+    pages = db.execute("PRAGMA page_count").fetchone()[0]
+    return pages * db.execute("PRAGMA page_size").fetchone()[0]
 
 
 def accept_request(db: sqlite3.Connection, phone_no: str, phone: int, request_ids: list[str]) -> bool:
     """Section 3.3. True saves request_ids[-1] for phone_no. False means "new-number" and saves nothing."""
-    raise NotImplementedError
+    row = db.execute("SELECT phone, last_request FROM numbers WHERE phone_no = ?", (phone_no,)).fetchone()
+    if row is not None:
+        owner, last_accepted = row
+        if owner != phone or last_accepted not in request_ids:
+            return False
+    db.execute("INSERT INTO numbers VALUES (?, ?, ?)"
+               " ON CONFLICT (phone_no) DO UPDATE SET last_request = excluded.last_request",
+               (phone_no, phone, request_ids[-1]))
+    return True
 
 
 def has_lost_changes(db: sqlite3.Connection, seen: int) -> bool:
     """Section 5.3: seen is not 0 and no version has that rev. Then the rev counter is raised to seen."""
-    raise NotImplementedError
+    if seen == 0 or db.execute("SELECT 1 FROM versions WHERE rev = ?", (seen,)).fetchone():
+        return False
+    # So that no rev is used twice, even if the server's clock is behind.
+    _set_last_rev(db, max(seen, _last_rev(db)))
+    return True
 
 
 def versions(db: sqlite3.Connection, table: str, record_id: str) -> list[dict]:
     """All versions of one record, oldest first: rev, record, phone_no, seq, base, was, beat, dropped, phone."""
-    raise NotImplementedError
+    rows = db.execute("SELECT rev, body, phone_no, seq, base, was, beat, dropped, phone FROM versions"
+                      " WHERE tbl = ? AND id = ? ORDER BY rev", (table, record_id))
+    return [{"rev": rev, "record": json.loads(body), "phone_no": phone_no, "seq": seq, "base": base, "was": was,
+             "beat": beat, "dropped": dropped, "phone": phone}
+            for rev, body, phone_no, seq, base, was, beat, dropped, phone in rows]
 
 
 def add_version(db: sqlite3.Connection, table: str, record_id: str, record: dict, phone_no: str, seq: int,
                 base: int | None, phone: int, now_ms: int, was: int | None = None, beat: int | None = None,
                 dropped: int = 0) -> int:
     """Adds one row and returns its rev: the larger of the last rev + 1 and now_ms."""
-    raise NotImplementedError
+    rev = max(_last_rev(db) + 1, now_ms)
+    db.execute("INSERT INTO versions (rev, tbl, id, body, phone_no, seq, base, was, beat, dropped, phone, at)"
+               " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (rev, table, record_id, to_json(record), phone_no, seq, base, was, beat, dropped, phone, now_ms))
+    _set_last_rev(db, rev)
+    return rev
 
 
 def push(db: sqlite3.Connection, items: list[dict], phone_no: str, phone: int, now_ms: int) -> list[dict]:
     """Checks, decides and stores the items one after the other. One result per item, in the same order:
     {"table", "id", "outcome", "rev", "seq", and only where they apply "code", "record", "lost"} (section 2).
+
+    The caller has checked the shape of each item (table, base, seq, offer); the record is checked here.
     """
-    raise NotImplementedError
+    return [_push_one(db, item, phone_no, phone, now_ms) for item in items]
+
+
+def _push_one(db: sqlite3.Connection, item: dict, phone_no: str, phone: int, now_ms: int) -> dict:
+    table, record = item["table"], item["record"]
+    record_id = _sent_id(table, record)
+
+    code = check_record(table, record)
+    if code is not None:
+        return _refused(db, table, record_id, phone_no, code)
+
+    history = versions(db, table, record_id)
+    answer = decide(item, history, phone_no)
+    add = answer["add"]
+    if answer["code"] is not None:
+        return _refused(db, table, record_id, phone_no, answer["code"])
+    # Only adding is refused when full: "same" and "kept" are still answered.
+    if add is not None and _is_full(db, table, record_id, is_new=not history):
+        return _refused(db, table, record_id, phone_no, "full")
+
+    if add is None:
+        rev, newest = history[-1]["rev"], history[-1]["record"]
+    else:
+        newest = add["record"]
+        rev = add_version(db, table, record_id, newest, phone_no, item["seq"], item["base"], phone, now_ms,
+                          was=add["was"], beat=add["beat"], dropped=add["dropped"])
+
+    result = {"table": table, "id": record_id, "outcome": answer["outcome"], "rev": rev,
+              "seq": _highest_seq(db, table, record_id, phone_no)}
+    if not equal(newest, record):
+        result["record"] = newest
+    if answer["lost"] is not None:
+        result["lost"] = answer["lost"]
+    return result
+
+
+def _sent_id(table: str, record: object) -> str | None:
+    """The id to answer with, also for a record that is refused. None if there is none that can be sent back."""
+    if not isinstance(record, dict):
+        return None
+    record_id = record.get("key" if table == "sharedSettings" else "id")
+    if not isinstance(record_id, str):
+        return None
+    try:
+        record_id.encode()
+    except UnicodeEncodeError:  # half of a character: it could not be put into the reply
+        return None
+    return record_id
+
+
+def _refused(db: sqlite3.Connection, table: str, record_id: str | None, phone_no: str, code: str) -> dict:
+    return {"table": table, "id": record_id, "outcome": "refused", "rev": None,
+            "seq": _highest_seq(db, table, record_id, phone_no), "code": code}
+
+
+def _highest_seq(db: sqlite3.Connection, table: str, record_id: str | None, phone_no: str) -> int:
+    """The highest edit number stored for this record under this phone number, or 0."""
+    sql = "SELECT MAX(seq) FROM versions WHERE tbl = ? AND id = ? AND phone_no = ?"
+    return db.execute(sql, (table, record_id, phone_no)).fetchone()[0] or 0
+
+
+def _is_full(db: sqlite3.Connection, table: str, record_id: str, is_new: bool) -> bool:
+    if size_bytes(db) >= MAX_DB_BYTES:
+        return True
+    if not is_new:
+        return False
+    # The `pair:` records are settings with a cap of their own.
+    is_pair = record_id.startswith("pair:")
+    sql = "SELECT COUNT(DISTINCT id) FROM versions WHERE tbl = ? AND (substr(id, 1, 5) = ?) = ?"
+    count = db.execute(sql, (table, "pair:", is_pair)).fetchone()[0]
+    return count >= MAX_IDS["pair" if is_pair else table]
 
 
 def beaten(db: sqlite3.Connection, phone: int, since: int) -> list[dict]:
     """Section 4.1: {"table", "id", "rev", "record"} of each version this phone's edits newer than since replaced."""
-    raise NotImplementedError
+    # By phone, not phone number, so a new number loses no notice.
+    rows = db.execute("SELECT old.tbl, old.id, old.rev, old.body FROM versions AS new"
+                      " JOIN versions AS old ON old.rev = new.beat"
+                      " WHERE new.phone = ? AND new.rev > ? AND new.beat IS NOT NULL ORDER BY new.rev",
+                      (phone, since))
+    return [{"table": table, "id": record_id, "rev": rev, "record": json.loads(body)}
+            for table, record_id, rev, body in rows]
 
 
 def changes(db: sqlite3.Connection, since: int, schema_version: int, limit: int = 500) -> dict:
     """{"records": [{"table", "rev", "record"}], "since", "more", "stop": None or "update-app"} (section 2)."""
-    raise NotImplementedError
+    # One row more than the page holds tells whether there are more.
+    rows = db.execute("SELECT tbl, rev, body FROM versions AS v WHERE rev > ?"
+                      " AND rev = (SELECT MAX(rev) FROM versions WHERE tbl = v.tbl AND id = v.id)"
+                      " ORDER BY rev LIMIT ?", (since, limit + 1)).fetchall()
+    records, more, stop = [], len(rows) > limit, None
+    for table, rev, body in rows[:limit]:
+        record = json.loads(body)
+        if record["schemaVersion"] > schema_version:
+            # Stop before it, so that the app gets it after its update.
+            more, stop = False, "update-app"
+            break
+        records.append({"table": table, "rev": rev, "record": record})
+    if records:
+        since = records[-1]["rev"]
+    return {"records": records, "since": since, "more": more, "stop": stop}
 
 
 def totals(db: sqlite3.Connection) -> dict:
     """Per table {"count", "sum"}: the records and the sum of (newest rev mod 2^31) (section 3.4)."""
-    raise NotImplementedError
+    result = {table: {"count": 0, "sum": 0} for table in ("entries", "places", "sharedSettings")}
+    rows = db.execute("SELECT tbl, COUNT(*), SUM(newest % ?)"
+                      " FROM (SELECT tbl, MAX(rev) AS newest FROM versions GROUP BY tbl, id)"
+                      " GROUP BY tbl", (2**31,))
+    for table, count, total in rows:
+        result[table] = {"count": count, "sum": total}
+    return result

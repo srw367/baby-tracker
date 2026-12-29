@@ -1,0 +1,51 @@
+# Home server
+
+The server that the two phones will sync with. The design is `docs/design/sync-and-server.md`.
+So far only its core is here: no network, nothing to start, and nothing runs on the Pi.
+It needs Python 3.13 and only the standard library. pytest is for the tests.
+
+## The two files
+
+**`baby_server/decide.py`** answers one question: a phone sends a record, so what happens to it?
+It reads and writes nothing.
+
+- `check_record` refuses a record that is broken or too big (section 2 of the design). It checks
+  the frame (ids, kind, times, flags, sizes), not the details of a diaper or a feed.
+- `decide` compares the record with the versions already stored and picks one row of the table
+  in section 4.1: store it, delete, keep the server's copy, or refuse. The rows are numbered in
+  the code as in the design, and the first one that matches wins.
+
+**`baby_server/store.py`** is the only file that touches the database (SQLite).
+
+- Rows in `versions` are only ever added. The database itself refuses to change, replace or
+  remove one, so every edit the server ever accepted can be found again.
+- `rev` numbers the versions. It only rises, also when the server's clock is set back.
+- `push` takes the records of one request: check, decide, add. `beaten`, `changes` and `totals`
+  build the rest of the reply.
+- Everything a request does runs inside `with request(db):`. It is saved whole or not at all.
+- A newer program adds its tables with a new entry in `STEPS`. It copies the file first
+  (`<name>.before-step-N`, which holds real entries like the database itself).
+
+## Tests
+
+All data in the tests is made up. `tests/model/` is a small, separately checked copy of the sync
+rules. The tests compare the server with it on random histories; the server never imports it.
+
+On Windows (PowerShell), from the `server` folder:
+
+```
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install --require-hashes -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
+
+On the Pi, or any Linux, from the `server` folder (`python3 --version` must say 3.13 or newer):
+
+```
+python3 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r requirements-dev.txt
+.venv/bin/python -m pytest
+```
+
+Add `--long` to run 20 times as many random histories (a few minutes on a PC, longer on the Pi).
+The tests only use temporary folders, never a real database.

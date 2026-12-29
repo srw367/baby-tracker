@@ -125,6 +125,21 @@ def test_D_08_a_database_just_below_its_size_cap_still_stores(db, monkeypatch):
     assert send(db, A, entry())["outcome"] == "stored"
 
 
+def test_D_08_a_full_database_still_answers_what_adds_nothing(db, monkeypatch):
+    send(db, A, entry(comment="first"))
+    monkeypatch.setattr(store, "MAX_DB_BYTES", store.size_bytes(db))
+    repeat = send(db, A, entry(comment="first"))
+    other = send(db, B, entry(comment="second"))
+    assert (repeat["outcome"], repeat["rev"]) == ("same", T0)
+    assert (other["outcome"], other["lost"]) == ("kept", entry(comment="second"))
+    assert count(db) == 1
+
+
+def test_D_08_an_id_that_cannot_be_sent_back_is_answered_without_it(db):
+    result = send(db, A, entry(id="\ud800"))
+    assert (result["id"], result["outcome"], result["code"]) == (None, "refused", "bad-record")
+
+
 def test_D_08_the_size_counted_grows_with_what_is_stored(db):
     before = store.size_bytes(db)
     push(db, A, *[item(entry(id=f"{n:08}-0000-4000-8000-{n:012}", details={"pad": "a" * 10_000}))

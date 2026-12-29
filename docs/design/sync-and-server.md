@@ -1,6 +1,6 @@
 # Design: home server, sync and the move to a new address (Phase 2)
 
-Status: proposed, 2026-12-29. Nothing is built. The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
+Status: proposed, 2026-12-29. Only piece 3 of §13 is built (#232). The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
 
 ADRs, all proposed: [0065](../decisions/0065-one-server-one-sync-call.md) (server and API),
 [0066](../decisions/0066-the-server-only-adds-versions.md) (storage),
@@ -99,13 +99,18 @@ interface SyncReply {
 For a setting, `id` is its key. The same table and id twice in `push`, an offer without a `base`, or a list over its limit is a 400. The server decides the items one after the other, then builds
 `beaten`, `records` and `totals`, so these include what this request stored. `records` ends before the first one with a higher `schemaVersion` than the request's; then `stop` is `update-app` and `more` is false.
 
-**Limits:** 200 records and 1 MB per request (counted while it is read), 500 records per reply, 16 kB per record. New ids stop at the app's own
-caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches 200 MB, ten times what two years
-need, nothing more is stored, so a phone in a loop can't fill the disk. Both: code `full`.
+**Limits:** 200 records and 1 MB per request (counted while it is read), 500 records per reply, 16,000 bytes per record (the UTF-8 bytes of its compact
+JSON). New ids stop at the app's own caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches
+200,000,000 bytes, ten times what two years need, nothing more is stored, so a phone in a loop can't fill the disk. Both: code `full`. Only what would
+add something is refused: a new version, or at an id cap a new id. A full database still answers everything else (`same`, `kept`, `beaten`,
+`records`), and a refused record stays unsent on the phone, so nothing is taken and lost silently.
 
 **What the server checks.** Per record: a plain object; table and kind known; id a lower-case UUIDv4 (or `home`, or a known form
 of settings key); `schemaVersion` from 1 to the server's; whole-number times inside 2020–2100; flags 0 or 1; texts are
-strings of sane length; `home` isn't deleted. **It does not check the details of each kind.** The phone that made the record has
+strings of sane length; `home` isn't deleted. Times run from 2020-01-01 to 2100-01-01 00:00 UTC, both included. A comment has at most 1,000
+characters; a name, also an id or a time zone name in a record, at most 80. A setting's value isn't checked: it is its detail. Every field of the frame must be there, also
+`end`, `endZone` and the location's `placeId` when they are null.
+**It does not check the details of each kind.** The phone that made the record has
 checked it, the phone that receives it checks it again, and a second copy of the rules in Python would sooner or later refuse
 a real entry (ADR 0066). A record that fails is `refused` by itself and stays unsent on the phone; the others are stored.
 
@@ -413,7 +418,7 @@ CREATE TABLE phones (id INTEGER PRIMARY KEY, name TEXT UNIQUE, device_id TEXT, t
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);    -- server id, rev counter
 ```
 
-The current record is the row with the highest `rev` for its key. A trigger refuses UPDATE and DELETE on `versions`. Two years are about 20 MB. A phone name has one
+The current record is the row with the highest `rev` for its key. Triggers refuse UPDATE, DELETE and a replacing INSERT on `versions`. Two years are about 20 MB. A phone name has one
 row in `phones`; connecting again replaces its token. A `phone_no` that belongs to another phone gets `new-number`.
 `last_app` and `last_seen` are written with each accepted request.
 

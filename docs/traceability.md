@@ -4076,139 +4076,141 @@ D-09.57 and D-09.58 above now expect the download texts and the download.
 | D-09 | 1 | `tests/trial/marks.spec.ts` | D-09.106 the test build imports a TEST- backup | passing (local only) |
 | D-09 | 1 | `tests/trial/update.spec.ts` | N-07 D-07 D-09.106 a second test build takes over from the first, keeps the entries and imports the backup of the first | passing (local only) |
 
-## #232 Server core: `store.py` and `decide.py` (Phase 2 piece 3; tests written before the code)
+## #232 Server core: `store.py` and `decide.py` (Phase 2 piece 3)
 
-pytest, from `server/`: `python -m pip install --require-hashes -r requirements-dev.txt`, then `python -m pytest` (`--long` runs 20 times as many random histories). The new CI job `server` runs the same. All fail against the stubs. SYNC and BKP rows cover only the server's part; the V&V cases themselves run later with the app and the phones. Not covered here: the request limits, the call order and the HTTP codes (piece 4), and the design's 90% branch figure, for which no coverage tool is installed.
+pytest, from `server/`: `python -m pip install --require-hashes -r requirements-dev.txt`, then `python -m pytest` (`--long` runs 20 times as many random histories). The new CI job `server` runs the same. The tests were written before the code; all pass, with `--long` too. SYNC and BKP rows cover only the server's part; the V&V cases themselves run later with the app and the phones. Not covered here: the request limits, the call order and the HTTP codes (piece 4). Coverage was measured once with coverage.py outside the repo (not part of CI): `decide.py` 100% of lines and branches, `store.py` over the design's 90% of branches.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_1_a_record_the_server_never_saw_is_stored` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_1_an_offer_the_server_never_saw_is_stored_with_its_age` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_1_a_first_version_that_is_deleted_is_stored_deleted` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_the_newest_version_again_adds_nothing` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_rev_schema_version_and_key_order_are_ignored` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_true_is_not_the_number_1` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_an_offer_of_the_newest_version_adds_nothing` | failing (written first, #232) |
-| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_after_the_other_phone_edited_is_not_listed` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_4_an_older_edit_that_arrives_late_is_kept_and_listed` | failing (written first, #232) |
-| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_whose_values_were_taken_is_not_listed` | failing (written first, #232) |
-| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_of_a_deletion_whose_values_were_dropped_is_listed_again` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_4_a_deletion_wins_even_in_a_repeat` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_4_an_edit_number_used_before_the_base_is_not_a_repeat` | failing (written first, #232) |
-| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_with_no_base_any_earlier_rev_counts` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_decide.py` | `test_N_07_row_5_an_older_data_version_cannot_replace_a_newer_one` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_6_an_edit_of_the_newest_version_is_stored` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_6_newer_versions_of_this_phone_alone_are_no_conflict` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_6_an_edit_of_a_deleted_entry_stays_deleted` | failing (written first, #232) |
-| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_6_undo_of_stop_starts_the_timer_again` | failing (written first, #232) |
-| SYNC-15 | 2 | `server/tests/test_decide.py` | `test_SYNC_15_row_11_after_a_new_phone_number_the_old_edits_count_as_another_phones` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_7_two_histories_the_server_copy_stays_and_the_other_is_listed` | failing (written first, #232) |
-| D-09 | 2 | `server/tests/test_decide.py` | `test_D_09_row_7_an_old_backup_the_server_has_seen_is_not_listed` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_7_a_deletion_with_unknown_values_is_taken_and_listed` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_7_a_deletion_of_a_copy_the_server_had_is_not_listed` | failing (written first, #232) |
-| SYNC-04 | 2 | `server/tests/test_decide.py` | `test_SYNC_04_row_8_a_deletion_of_the_old_values_keeps_the_new_ones` | failing (written first, #232) |
-| SYNC-04 | 2 | `server/tests/test_decide.py` | `test_SYNC_04_row_11_a_deletion_that_also_changed_values_takes_them` | failing (written first, #232) |
-| SYNC-03 | 2 | `server/tests/test_decide.py` | `test_SYNC_03_row_9_an_unchanged_copy_does_not_replace_an_edit` | failing (written first, #232) |
-| N-09 | 2 | `server/tests/test_decide.py` | `test_N_09_row_11_an_undo_after_a_lost_reply_is_a_real_edit` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_11_a_base_the_server_does_not_have_is_a_change` | failing (written first, #232) |
-| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_10_an_old_running_copy_does_not_restart_a_stopped_timer` | failing (written first, #232) |
-| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_11_two_edits_of_a_running_timer_are_an_ordinary_conflict` | failing (written first, #232) |
-| SYNC-03 | 2 | `server/tests/test_decide.py` | `test_SYNC_03_row_11_both_changed_it_and_the_later_arrival_wins` | failing (written first, #232) |
-| SYNC-06 | 2 | `server/tests/test_decide.py` | `test_SYNC_06_row_11_a_phone_clock_does_not_decide` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_11_a_setting_without_deleted_or_running_follows_the_same_table` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_11_a_removed_place_stays_removed` | failing (written first, #232) |
-| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3a_a_newer_copy_than_the_servers_is_stored` | failing (written first, #232) |
-| SYNC-17 | 2 | `server/tests/test_decide.py` | `test_SYNC_17_offer_3a_the_age_is_was_where_there_is_one` | failing (written first, #232) |
-| SYNC-17 | 2 | `server/tests/test_decide.py` | `test_SYNC_17_offer_3b_an_equal_age_is_not_newer` | failing (written first, #232) |
-| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3b_a_copy_the_server_never_had_is_listed` | failing (written first, #232) |
-| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3c_an_older_copy_the_server_has_is_dropped_quietly` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_offer_3b_an_offered_deletion_always_wins` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_offer_3a_a_newer_offered_copy_never_brings_a_deleted_entry_back` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_decide_against_model.py` | `test_D_04_random_histories_decide_as_the_model_does` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_each_known_form_is_accepted` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_every_kind_of_entry_is_accepted` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_details_of_a_kind_are_not_checked` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_an_unknown_table_kind_id_or_key_is_refused` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_an_entry_with_a_frame_field_missing_is_refused` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_the_apps_own_data_version_is_accepted` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_data_version_1_is_accepted` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_a_data_version_that_is_not_1_or_more_is_refused` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_at_either_end_of_2020_to_2100_is_accepted` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_just_outside_2020_to_2100_is_refused` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_that_is_not_a_whole_number_is_refused` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_check_record.py` | `test_D_05_a_flag_that_is_not_0_or_1_is_refused` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_longest_texts_the_app_writes_are_accepted` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_text_one_character_too_long_is_refused` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_text_field_that_is_no_text_of_sane_length_is_refused` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_16000_bytes_is_accepted` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_16001_bytes_is_too_big` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_size_is_counted_in_bytes_not_characters` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_number_json_does_not_have_is_refused` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_version_is_read_back_with_all_it_was_added_with` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_versions_are_read_oldest_first_and_for_one_table_and_id` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_store.py` | `test_D_05_the_database_refuses_to_change_or_remove_a_version` | failing (written first, #232) |
-| D-05 | 2 | `server/tests/test_store.py` | `test_D_05_a_version_cannot_be_replaced` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_rev_is_the_server_time_when_that_is_ahead` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_within_one_millisecond` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_when_the_server_clock_is_set_back` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_after_a_restart_with_a_clock_set_back` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_server_time_of_a_version_is_kept_beside_its_rev` | failing (written first, #232) |
-| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_after_a_restore_new_revs_are_above_the_lost_ones` | failing (written first, #232) |
-| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_after_a_restore_and_a_clock_set_back_no_rev_is_used_twice` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_phone_that_was_given_nothing_has_lost_nothing` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_rev_of_any_version_is_not_lost` | failing (written first, #232) |
-| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_an_empty_database_has_lost_what_a_phone_was_given` | failing (written first, #232) |
-| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_a_rev_missing_below_the_newest_is_noticed_and_lowers_nothing` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_an_error_in_a_request_keeps_nothing` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_crash_in_the_middle_of_a_request_keeps_nothing` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_crash_after_a_request_loses_nothing` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_commit_waits_for_the_disk` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_an_unknown_phone_number_is_accepted` | failing (written first, #232) |
-| SYNC-07 | 2 | `server/tests/test_store.py` | `test_SYNC_07_a_request_that_knows_the_last_accepted_id_is_accepted` | failing (written first, #232) |
-| SYNC-15 | 2 | `server/tests/test_store.py` | `test_SYNC_15_a_phone_restored_to_an_older_day_needs_a_new_number` | failing (written first, #232) |
-| SYNC-07 | 2 | `server/tests/test_store.py` | `test_SYNC_07_a_request_that_arrives_late_is_refused` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_number_of_another_phone_is_refused` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_request_ids_are_kept_per_phone_number` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_request_ids_survive_a_restart` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_an_empty_file_gets_the_tables_of_the_design` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_database_keeps_its_id_and_each_new_one_has_another` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_missing_step_runs_after_a_copy_of_the_file` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_steps_that_fail_leave_the_database_as_it_was` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_database_newer_than_the_program_is_refused_and_not_touched` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_second_writer_waits_and_then_sees_the_first` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_reader_sees_only_what_is_committed` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_stored_record_answers_with_its_rev_and_edit_number` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_version_keeps_the_phone_number_edit_number_and_base` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_settings_and_places_are_stored_under_their_key_and_id` | failing (written first, #232) |
-| SYNC-07 | 2 | `server/tests/test_push.py` | `test_SYNC_07_the_same_edit_sent_again_adds_nothing` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_kept_record_answers_with_the_newest_version_and_what_was_lost` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_the_edit_number_answered_is_the_highest_this_phone_stored` | failing (written first, #232) |
-| D-10 | 2 | `server/tests/test_push.py` | `test_D_10_a_night_across_the_autumn_clock_change_comes_back_as_sent` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_one_bad_record_does_not_stop_the_good_ones` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_that_cannot_be_handled_does_not_stop_the_good_ones` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_that_is_too_big_is_refused_with_its_code` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_push.py` | `test_N_07_an_edit_in_an_older_data_version_is_refused_as_newer_stored` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_database_at_its_size_cap_stores_nothing_more` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_database_just_below_its_size_cap_still_stores` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_the_size_counted_grows_with_what_is_stored` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_the_caps_are_200_MB_and_the_apps_own_numbers_of_records` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_new_record_over_its_tables_cap_is_refused_as_full` | failing (written first, #232) |
-| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_the_server_has_can_still_be_edited_at_the_cap` | failing (written first, #232) |
-| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_pair_records_have_their_own_cap` | failing (written first, #232) |
-| SYNC-03 | 2 | `server/tests/test_push.py` | `test_SYNC_03_both_edit_offline_the_one_that_arrives_last_is_on_both` | failing (written first, #232) |
-| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_an_edit_after_a_delete_stays_deleted` | failing (written first, #232) |
-| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_a_delete_after_an_edit_deletes_and_keeps_the_edit` | failing (written first, #232) |
-| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_nothing_sent_later_brings_a_deleted_entry_back` | failing (written first, #232) |
-| SYNC-06 | 2 | `server/tests/test_push.py` | `test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing` | failing (written first, #232) |
-| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_a_beaten_version_is_listed_until_the_phone_has_fetched_past_it` | failing (written first, #232) |
-| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_only_the_phone_that_replaced_it_is_told` | failing (written first, #232) |
-| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_the_notice_goes_by_the_phone_not_its_number` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_an_empty_server_has_no_changes` | failing (written first, #232) |
-| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_changes_are_the_newest_version_of_each_record_by_rev` | failing (written first, #232) |
-| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_changes_come_in_pages` | failing (written first, #232) |
-| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_one_reply_holds_at_most_500_records` | failing (written first, #232) |
-| N-07 | 2 | `server/tests/test_push.py` | `test_N_07_changes_end_before_the_first_record_the_app_cannot_read` | failing (written first, #232) |
-| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_the_totals_of_an_empty_server_are_zero` | failing (written first, #232) |
-| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_totals_count_each_record_once_with_its_newest_rev` | failing (written first, #232) |
-| SYNC-03 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_03_a_history_from_a_review_finding_ends_without_a_fault` | failing (written first, #232) |
-| SYNC-02 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_02_random_histories_of_two_phones_end_without_a_fault` | failing (written first, #232) |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_1_a_record_the_server_never_saw_is_stored` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_1_an_offer_the_server_never_saw_is_stored_with_its_age` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_1_a_first_version_that_is_deleted_is_stored_deleted` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_the_newest_version_again_adds_nothing` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_rev_schema_version_and_key_order_are_ignored` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_true_is_not_the_number_1` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_an_offer_of_the_newest_version_adds_nothing` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_after_the_other_phone_edited_is_not_listed` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_4_an_older_edit_that_arrives_late_is_kept_and_listed` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_whose_values_were_taken_is_not_listed` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_of_a_deletion_whose_values_were_dropped_is_listed_again` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_4_a_deletion_wins_even_in_a_repeat` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_4_an_edit_number_used_before_the_base_is_not_a_repeat` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_with_no_base_any_earlier_rev_counts` | passing |
+| N-07 | 2 | `server/tests/test_decide.py` | `test_N_07_row_5_an_older_data_version_cannot_replace_a_newer_one` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_6_an_edit_of_the_newest_version_is_stored` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_6_newer_versions_of_this_phone_alone_are_no_conflict` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_6_an_edit_of_a_deleted_entry_stays_deleted` | passing |
+| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_6_undo_of_stop_starts_the_timer_again` | passing |
+| SYNC-15 | 2 | `server/tests/test_decide.py` | `test_SYNC_15_row_11_after_a_new_phone_number_the_old_edits_count_as_another_phones` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_7_two_histories_the_server_copy_stays_and_the_other_is_listed` | passing |
+| D-09 | 2 | `server/tests/test_decide.py` | `test_D_09_row_7_an_old_backup_the_server_has_seen_is_not_listed` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_7_a_deletion_with_unknown_values_is_taken_and_listed` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_7_a_deletion_of_a_copy_the_server_had_is_not_listed` | passing |
+| SYNC-04 | 2 | `server/tests/test_decide.py` | `test_SYNC_04_row_8_a_deletion_of_the_old_values_keeps_the_new_ones` | passing |
+| SYNC-04 | 2 | `server/tests/test_decide.py` | `test_SYNC_04_row_11_a_deletion_that_also_changed_values_takes_them` | passing |
+| SYNC-03 | 2 | `server/tests/test_decide.py` | `test_SYNC_03_row_9_an_unchanged_copy_does_not_replace_an_edit` | passing |
+| N-09 | 2 | `server/tests/test_decide.py` | `test_N_09_row_11_an_undo_after_a_lost_reply_is_a_real_edit` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_11_a_base_the_server_does_not_have_is_a_change` | passing |
+| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_10_an_old_running_copy_does_not_restart_a_stopped_timer` | passing |
+| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_11_two_edits_of_a_running_timer_are_an_ordinary_conflict` | passing |
+| SYNC-03 | 2 | `server/tests/test_decide.py` | `test_SYNC_03_row_11_both_changed_it_and_the_later_arrival_wins` | passing |
+| SYNC-06 | 2 | `server/tests/test_decide.py` | `test_SYNC_06_row_11_a_phone_clock_does_not_decide` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_11_a_setting_without_deleted_or_running_follows_the_same_table` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_11_a_removed_place_stays_removed` | passing |
+| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3a_a_newer_copy_than_the_servers_is_stored` | passing |
+| SYNC-17 | 2 | `server/tests/test_decide.py` | `test_SYNC_17_offer_3a_the_age_is_was_where_there_is_one` | passing |
+| SYNC-17 | 2 | `server/tests/test_decide.py` | `test_SYNC_17_offer_3b_an_equal_age_is_not_newer` | passing |
+| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3b_a_copy_the_server_never_had_is_listed` | passing |
+| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3c_an_older_copy_the_server_has_is_dropped_quietly` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_offer_3b_an_offered_deletion_always_wins` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_offer_3a_a_newer_offered_copy_never_brings_a_deleted_entry_back` | passing |
+| D-04 | 2 | `server/tests/test_decide_against_model.py` | `test_D_04_random_histories_decide_as_the_model_does` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_each_known_form_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_every_kind_of_entry_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_details_of_a_kind_are_not_checked` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_an_unknown_table_kind_id_or_key_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_an_entry_with_a_frame_field_missing_is_refused` | passing |
+| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_the_apps_own_data_version_is_accepted` | passing |
+| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_data_version_1_is_accepted` | passing |
+| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_a_data_version_that_is_not_1_or_more_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_at_either_end_of_2020_to_2100_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_just_outside_2020_to_2100_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_that_is_not_a_whole_number_is_refused` | passing |
+| D-05 | 2 | `server/tests/test_check_record.py` | `test_D_05_a_flag_that_is_not_0_or_1_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_longest_texts_the_app_writes_are_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_text_one_character_too_long_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_text_field_that_is_no_text_of_sane_length_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_16000_bytes_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_16001_bytes_is_too_big` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_size_is_counted_in_bytes_not_characters` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_number_json_does_not_have_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_version_is_read_back_with_all_it_was_added_with` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_versions_are_read_oldest_first_and_for_one_table_and_id` | passing |
+| D-05 | 2 | `server/tests/test_store.py` | `test_D_05_the_database_refuses_to_change_or_remove_a_version` | passing |
+| D-05 | 2 | `server/tests/test_store.py` | `test_D_05_a_version_cannot_be_replaced` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_rev_is_the_server_time_when_that_is_ahead` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_within_one_millisecond` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_when_the_server_clock_is_set_back` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_after_a_restart_with_a_clock_set_back` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_server_time_of_a_version_is_kept_beside_its_rev` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_after_a_restore_new_revs_are_above_the_lost_ones` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_after_a_restore_and_a_clock_set_back_no_rev_is_used_twice` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_phone_that_was_given_nothing_has_lost_nothing` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_rev_of_any_version_is_not_lost` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_an_empty_database_has_lost_what_a_phone_was_given` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_a_rev_missing_below_the_newest_is_noticed_and_lowers_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_an_error_in_a_request_keeps_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_crash_in_the_middle_of_a_request_keeps_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_crash_after_a_request_loses_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_commit_waits_for_the_disk` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_an_unknown_phone_number_is_accepted` | passing |
+| SYNC-07 | 2 | `server/tests/test_store.py` | `test_SYNC_07_a_request_that_knows_the_last_accepted_id_is_accepted` | passing |
+| SYNC-15 | 2 | `server/tests/test_store.py` | `test_SYNC_15_a_phone_restored_to_an_older_day_needs_a_new_number` | passing |
+| SYNC-07 | 2 | `server/tests/test_store.py` | `test_SYNC_07_a_request_that_arrives_late_is_refused` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_number_of_another_phone_is_refused` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_request_ids_are_kept_per_phone_number` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_request_ids_survive_a_restart` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_an_empty_file_gets_the_tables_of_the_design` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_database_keeps_its_id_and_each_new_one_has_another` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_missing_step_runs_after_a_copy_of_the_file` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_steps_that_fail_leave_the_database_as_it_was` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_database_newer_than_the_program_is_refused_and_not_touched` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_second_writer_waits_and_then_sees_the_first` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_reader_sees_only_what_is_committed` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_stored_record_answers_with_its_rev_and_edit_number` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_version_keeps_the_phone_number_edit_number_and_base` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_settings_and_places_are_stored_under_their_key_and_id` | passing |
+| SYNC-07 | 2 | `server/tests/test_push.py` | `test_SYNC_07_the_same_edit_sent_again_adds_nothing` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_kept_record_answers_with_the_newest_version_and_what_was_lost` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_the_edit_number_answered_is_the_highest_this_phone_stored` | passing |
+| D-10 | 2 | `server/tests/test_push.py` | `test_D_10_a_night_across_the_autumn_clock_change_comes_back_as_sent` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_one_bad_record_does_not_stop_the_good_ones` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_that_cannot_be_handled_does_not_stop_the_good_ones` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_that_is_too_big_is_refused_with_its_code` | passing |
+| N-07 | 2 | `server/tests/test_push.py` | `test_N_07_an_edit_in_an_older_data_version_is_refused_as_newer_stored` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_database_at_its_size_cap_stores_nothing_more` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_database_just_below_its_size_cap_still_stores` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_full_database_still_answers_what_adds_nothing` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_an_id_that_cannot_be_sent_back_is_answered_without_it` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_the_size_counted_grows_with_what_is_stored` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_the_caps_are_200_MB_and_the_apps_own_numbers_of_records` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_new_record_over_its_tables_cap_is_refused_as_full` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_the_server_has_can_still_be_edited_at_the_cap` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_pair_records_have_their_own_cap` | passing |
+| SYNC-03 | 2 | `server/tests/test_push.py` | `test_SYNC_03_both_edit_offline_the_one_that_arrives_last_is_on_both` | passing |
+| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_an_edit_after_a_delete_stays_deleted` | passing |
+| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_a_delete_after_an_edit_deletes_and_keeps_the_edit` | passing |
+| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_nothing_sent_later_brings_a_deleted_entry_back` | passing |
+| SYNC-06 | 2 | `server/tests/test_push.py` | `test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_a_beaten_version_is_listed_until_the_phone_has_fetched_past_it` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_only_the_phone_that_replaced_it_is_told` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_the_notice_goes_by_the_phone_not_its_number` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_an_empty_server_has_no_changes` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_changes_are_the_newest_version_of_each_record_by_rev` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_changes_come_in_pages` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_one_reply_holds_at_most_500_records` | passing |
+| N-07 | 2 | `server/tests/test_push.py` | `test_N_07_changes_end_before_the_first_record_the_app_cannot_read` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_the_totals_of_an_empty_server_are_zero` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_totals_count_each_record_once_with_its_newest_rev` | passing |
+| SYNC-03 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_03_a_history_from_a_review_finding_ends_without_a_fault` | passing |
+| SYNC-02 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_02_random_histories_of_two_phones_end_without_a_fault` | passing |
