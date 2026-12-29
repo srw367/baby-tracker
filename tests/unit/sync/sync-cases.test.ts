@@ -354,6 +354,11 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     return { home, other };
   }
 
+  // FAULT, high. No seed: the random runs excuse whatever was on another server, so these two tests are the history.
+  // A parent sees: after "join", the other database's entry holds this phone's text; no notice on either phone.
+  // Suspect: section 5.3, last paragraph (joining keeps each row's `rev`): a rev of one server means nothing on another.
+  // A restored copy with a new id loses nothing here (the SYNC-11 test above), but the phone with the unsent edit is told
+  // nothing.
   test('SYNC D-09 D-04 FAULT joining an unrelated server: a synced entry replaces a different one without a word', async () => {
     await world.connect(a);
     const id = await logs(a, { kind: 'diaper', details: { type: 'wet' }, comment: 'first' });
@@ -385,6 +390,10 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
 
   // ---- Faults found by the simulation (#242) ------------------------------------------
 
+  // FAULT, medium. Seed 3032 (BT_SIM_KNOWN=1 BT_SIM_SEED=3032): restore, one parent saves and syncs, restore again, the
+  // other phone offers its copy first, then this one. A parent sees: their edit is gone from both phones, no notice.
+  // Suspect: `_decide_offer` in server/baby_server/decide.py (section 5.3, rule 3a): a higher `rev` does not mean the phone
+  // had seen the other edit, and an offer records no `beat`.
   test('D-04 D-07 FAULT server restored twice: one parent\'s edit replaces the other\'s and nobody is told', async () => {
     await connectBoth();
     const id = await logs(a, { kind: 'diaper', details: { type: 'wet' }, comment: 'first' });
@@ -402,6 +411,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(kept).toContain('from Robin');
   });
 
+  // FAULT, medium. Seed 1450: the same rule when the restored database could not take over the rev counter and the old
+  // server's clock had run ahead. A parent sees: the other phone's older copy replaces their unsent edit, no notice.
   test('D-04 D-07 FAULT a new server id after the server clock ran ahead: an old copy replaces an unsent edit', async () => {
     await connectBoth();
     const yesterday = await nightlyCopy();
@@ -418,6 +429,9 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(kept).toContain('corrected, not sent yet');
   });
 
+  // FAULT, high. Seed 2536, 10 steps: each phone starts a timer, both connect, export. A parent sees: the export is made,
+  // and no phone can ever import it ("bad records"). Section 4.2 lets both timers run; src/io/import-check.ts line 129
+  // (export-import.md section 6, duplicate-timer) refuses such a file.
   test('D-09 F-04 FAULT a backup made while each phone\'s nap timer runs cannot be imported', async () => {
     await connectBoth();
     const nap = (p: Phone) => does(p, 'start a nap', () => p.entries.startSleep({ type: 'nap', rating: null, settleMinutes: null }));
@@ -430,6 +444,9 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(checked.ok ? 'readable' : checked.refusal.reason).toBe('readable');
   });
 
+  // FAULT, low. Seed 2330, 7 steps: both hold an entry from one backup, one deletes it before connecting. A parent sees:
+  // one sync fails ("bad reply"), the next succeeds. Suspect: src/sync/protocol.ts line 131 requires `record` with `merged`;
+  // server/baby_server/store.py line 306 leaves it out when it equals what was sent, as section 2 says.
   test('D-07 D-05 FAULT a deletion that matches the server\'s entry: the app rejects the whole reply', async () => {
     a.skew = 10 * MIN; // so a delete on the other phone, whose clock is right, leaves updatedAt at createdAt
     const id = await logs(a);
@@ -442,6 +459,9 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(await row(b, id)).toMatchObject({ deleted: 1, dirty: 0 });
   });
 
+  // FAULT, low. Seed 4133, 15 steps: a reply is still under way, the server is restored, another tab syncs, then the old
+  // reply arrives. A parent sees: nothing; the row has a `rev` no server has, until the daily check.
+  // Suspect: src/repo/sync.ts line 486 takes the result's `rev` also when it is lower than the row's.
   test('D-04 D-07 FAULT a reply from before a server restore arrives late and puts an old rev back', async () => {
     await world.connect(a);
     await world.drain();
@@ -487,6 +507,10 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     await world.drain();
   }
 
+  // FAULT, high. Seed 1248, 11 steps. A parent sees: Undo works, and a moment later the undone change is back on both
+  // phones; no notice. Suspect: section 3.3 gives a new phone number, so the phone's own stored version counts as another
+  // phone's and row 9 of decide() (decide.py line 199) takes the Undo for "changed nothing". The same number change comes
+  // from connecting again and from the 500 id bound.
   test('D-04 N-09 FAULT an Undo while the change is on its way is dropped without a word, and the change comes back', async () => {
     await connectBoth();
     const id = await logs(a); // a wet diaper
@@ -499,6 +523,9 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect((await row(a, id))!.details).toEqual({ type: 'wet' });
   });
 
+  // FAULT, medium. Seed 12, 6 steps (there with a changed detail). A parent sees: the timer they stopped runs again; the
+  // stopped version is only in the "Changed on both" list. Suspect: the same new number; row 7 (decide.py line 183) then
+  // keeps the running version, since the phone knows no `rev`.
   test('D-04 F-04 FAULT a Stop is undone by sync when the start was still on its way: the timer runs again', async () => {
     await connectBoth();
     let id = '';
@@ -509,6 +536,9 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect((await row(a, id))!.running).toBe(0);
   });
 
+  // FAULT, low (needs an unreadable record). Seed 54, 4 steps. A parent sees: deleted here and "synced"; the other phone and
+  // the server keep it for good. Undo makes a copy that never leaves the phone. Suspect: `itemOf` in src/repo/sync.ts never
+  // sends a damaged row (section 3.2), also when the only change is the deletion.
   test('D-05 F-07 FAULT deleting an entry this app cannot read never reaches the other phone', async () => {
     await connectBoth();
     await world.foreign('odd', 0);
