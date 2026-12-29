@@ -4037,3 +4037,13 @@ The tests were written before the code. `%i` and `%s` stand for the cases of a `
 | D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | D-09.92 no line at 0: only null, unchanged and kept records | passing (#184) |
 | D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 the preview shows the line last, offline; the import succeeds and no other screen shows the records | passing (#184) |
 | D-09 | 3 | `tests/integration/import-pair-answers.spec.ts` | D-09.93 a file that only adds one answer: the singular line, and the import succeeds | passing (#184) |
+
+#208: a dose that arrives late is not saved unseen (ADR 0033).
+
+| Req | Phase | File | Test | Status |
+| --- | --- | --- | --- | --- |
+| F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.60 after a change of {medicine, time}, a dose read {0, 300, 450, 990, 1010, 3000} ms late is never saved before it can be read | passing (#208; local WebKit) |
+| F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.61 Save keeps the focus while it waits, ignores Enter and then takes it | passing (#208; local WebKit) |
+| F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.62 after a refused save, a late dose makes Save wait and then it saves | passing (#208; local WebKit) |
+| F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.63 a slow first opening of the form does not make Save wait | passing (#208; local WebKit) |
+| F-21 | 1b | `tests/integration/late-save.spec.ts` | F-21.64 with a typed dose, typing a time and then tapping a {comment, place} loses neither the tap nor the focus | passing (#208; local WebKit) |
