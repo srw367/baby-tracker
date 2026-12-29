@@ -1,11 +1,12 @@
 // #51 (D-09.40): the JSON backup of a phone that holds a solids entry must pass the export self-check.
 // #85 (design 7.1, ADR 0055): D-09.56 the file per platform, D-09.57 the texts.
+// #222 (ADR 0063): off Apple devices the file is downloaded; D-09.57 other texts changed, D-09.98 the failure line.
 // Snapshot = an upgraded v1 phone (records migrated to schema 2, dirty/localSeq kept) plus v2-only records. Synthetic data.
 import { describe, expect, test } from 'vitest';
 import { migrateRecord } from '../../../src/db/migrations';
 import { ENTRY_KINDS, type EntryKind } from '../../../src/domain/types';
 import { checkImportText } from '../../../src/io/import-check';
-import { TEXT, detailLine, hintText, jsonNoteText, prepareExport, savedText } from '../../../src/ui/view/export-vm';
+import { TEXT, detailLine, downloadFailedText, hintText, jsonNoteText, prepareExport, savedText } from '../../../src/ui/view/export-vm';
 import {
   DEVICE_ID, EXPORTED_AT, NY, eid, fBottle, fBreast, fDiaper, fHome, fHomeZone, fPlace, fRunningBreast, fRunningSleep, fSetting, fSleep,
   fSolids, stored, tomb, PLACE_ID, type Rec,
@@ -128,11 +129,10 @@ describe('D-09.56 the JSON backup is .txt except on Apple devices; the CSV is th
 const APPLE_HINT = 'In the share sheet choose Save to Files, then On My iPhone. Avoid iCloud Drive, Mail and Messages.';
 const APPLE_NOTE = 'This private backup contains the full care records.';
 const APPLE_SAVED = 'Saved. Verify the file under On My iPhone. Check the file with Import a backup.';
-const OTHER_HINT =
-  'In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages, notes and AI apps, and any other app that uploads or sends the file.';
+const OTHER_HINT = "Save file puts the file in this phone's Download folder. A cloud app that backs up that folder may upload it.";
 const OTHER_NOTE = 'This private backup contains the full care records. On this phone the file name ends in .txt.';
-const OTHER_SAVED_JSON = "Shared. The app can't tell whether the file was saved. Look for it on this phone, then check it with Import a backup.";
-const OTHER_SAVED_CSV = "Shared. The app can't tell whether the file was saved. Look for it on your phone.";
+const OTHER_SAVED_JSON = "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files), then check it with Import a backup.";
+const OTHER_SAVED_CSV = "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files).";
 
 describe('D-09.57 the export texts per platform (#85)', () => {
   test('D-09.57 apple hint, JSON note and after-sharing text are unchanged', () => {
@@ -162,6 +162,13 @@ describe('D-09.57 the export texts per platform (#85)', () => {
 
   test('D-09.57 the CSV note about deleted entries is unchanged', () => {
     expect(TEXT.csvNote).toBe('Deleted entries are only in the JSON backup.');
+  });
+});
+
+describe('D-09.98 the download failure line (#222)', () => {
+  test('D-09.98 it names a safe code and nothing else', () => {
+    expect(downloadFailedText('SecurityError')).toBe("Couldn't start the download (SecurityError). Nothing was saved.");
+    expect(downloadFailedText('ZZ /private/path')).toBe("Couldn't start the download (unknown). Nothing was saved.");
   });
 });
 

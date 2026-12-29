@@ -785,9 +785,10 @@ export async function readPickedFile(file: File, maxBytes: number):
   them. The ready state says: "In the share sheet choose **Save to Files**,
   then **On My iPhone**. Don't choose iCloud Drive, Mail or Messages: they
   copy the file off this phone." [P-09; `solids.md` §10.1.]
-- No download fallback (decision 248, ADR 0040): a browser download cannot
-  confirm an on-device destination. When sharing is unavailable, refused or
-  fails, the panel says so and no file leaves the app.
+- No download fallback on Apple devices (decision 248, ADR 0040): a browser
+  download cannot confirm an on-device destination. When sharing is
+  unavailable, refused or fails, the panel says so and no file leaves the app.
+  Off Apple devices the file is downloaded and never shared (§7.1, ADR 0063).
 - Picking: `<input type="file" accept=".json,.txt,application/json,text/plain">`
   on every phone (iOS shows the Files picker; On My iPhone is one of its
   locations). `readPickedFile`
@@ -800,19 +801,23 @@ export async function readPickedFile(file: File, maxBytes: number):
 ### 7.1 Android and other phones (#85, ADR 0055) [D-09, D-07, P-01, P-09]
 
 Chrome for Android refuses to share `.json`, while `canShare` says yes. So the
-file ending and the wording depend on the platform:
+file ending and the wording depend on the platform. The Android share sheet may
+also offer no way to save on the phone (#222), so off Apple devices "Save file"
+downloads instead of sharing (ADR 0063):
 
 ```ts
 // src/ui/files.ts
 export type SharePlatform = 'apple' | 'other';
 export const sharePlatform = (userAgent: string): SharePlatform =>
   /iPhone|iPad|iPod|Macintosh/.test(userAgent) ? 'apple' : 'other';
+export function downloadFile(blob: Blob, name: string): 'downloaded' | { failed: string };
 
 // src/ui/view/export-vm.ts
 prepareExport(kind, snapshot, env)          // env + platform: SharePlatform (required)
 hintText(platform): string
 savedText(platform, kind): string
 jsonNoteText(platform): string
+downloadFailedText(reason): string
 ```
 
 - **Detection.** `export-panel.ts` is the only caller: it passes
@@ -826,18 +831,29 @@ jsonNoteText(platform): string
 - **File.** For `other`, the JSON backup is the same text, byte for byte, with
   `text/plain` (no charset added) and `.txt`. The self-check, `kind: 'json'` and
   `lastExportAt` are unchanged. The CSV is the same on every platform.
-- **Failed share.** `saveFile` is unchanged: no second try (a failed `share()`
-  has used up the tap) and no download (decision 248). The panel stays `ready`
-  with the code, so the parent can tap Save file again.
+- **Save route (`other`).** `downloadFile` makes an object URL for the
+  prepared blob, clicks a temporary `<a download="name">` inside the tap, removes
+  the link, and releases the URL 5 minutes later, so a slow phone still gets the
+  file. No share sheet, and no second route if it fails. JSON and CSV alike. The
+  CSP (ADR 0018) and the service worker (ADR 0013) need no change: a download of
+  a `blob:` URL is neither a connection nor a request the worker answers.
+- **Failed share (`apple`).** `saveFile` is unchanged: no second try (a failed
+  `share()` has used up the tap) and no download (decision 248). The panel stays
+  `ready` with the code, so the parent can tap Save file again.
+- **Failed download (`other`).** When the download cannot be started (something
+  throws), the panel stays `ready` with the code. A download that the browser
+  drops later cannot be seen by the app. `lastExportAt` is set for a JSON
+  download that was started, as after a share.
 
 Wording. `apple` texts are unchanged:
 
 | Text | `other` |
 | --- | --- |
-| Hint | "In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages, notes and AI apps, and any other app that uploads or sends the file." |
+| Hint | "Save file puts the file in this phone's Download folder. A cloud app that backs up that folder may upload it." |
 | JSON note | "This private backup contains the full care records. On this phone the file name ends in .txt." |
-| After sharing, JSON | "Shared. The app can't tell whether the file was saved. Look for it on this phone, then check it with Import a backup." |
-| After sharing, CSV | "Shared. The app can't tell whether the file was saved. Look for it on your phone." |
+| After saving, JSON | "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files), then check it with Import a backup." |
+| After saving, CSV | "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files)." |
+| Download not started | "Couldn't start the download (<code>). Nothing was saved." |
 
 Import, the same on every phone:
 
@@ -889,14 +905,15 @@ Import, the same on every phone:
 Export panel states: `idle` → `preparing` ("Preparing the file…", buttons
 disabled) → `ready` (name, size, counts, unreadable warning, hint; for CSV
 also "Deleted entries are only in the JSON backup."; Save / Cancel) →
-`saving` (share sheet open) → `saved` ("Saved. Verify the file under On My
+`saving` (share sheet open; a download passes straight through) → `saved` ("Saved. Verify the file under On My
 iPhone. Check the file with Import a backup."; not on Apple devices: §7.1) or
 back to `ready` ("Not saved.") /
 `failed` ("Couldn't make the file. Nothing was saved."). When the file cannot
 be shared the panel stays in `ready` with "Local file sharing is unavailable on
 this device. Nothing was saved." (followed by " (cannot-share-file-type)" when
 `canShare` is false) or "Couldn't open the share sheet (<code>)."
-There is no Download button (decision 248). The wireframe's
+There is no Download button (decision 248); off Apple devices "Save file" itself
+downloads (§7.1). The wireframe's
 "sync status" line is Phase 2.
 
 Keeping the panel in view (#111, also on the import screen): the panel is at the
@@ -1100,8 +1117,8 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
   are displayed, in `<bdi>` (P-09.S12 rule, extended as P-09.S21).
 - **CSV injection.** Every cell neutralised and quoted (§3.3; decision 79).
 - **No network.** Export and import use `Blob`, `File`, `File.text()`,
-  `navigator.share` and `navigator.storage.estimate`
-  only. No `fetch`, no `XMLHttpRequest`, no URL to any host; `src/io/` is
+  `navigator.share`, a download of a `blob:` URL (off Apple devices) and
+  `navigator.storage.estimate` only. No `fetch`, no `XMLHttpRequest`, no URL to any host; `src/io/` is
   pure and has no DOM. The CSP (`connect-src 'none'`) is the runtime
   backstop.
 - **Destructive changes are visible.** An import never hard-deletes; the
@@ -1109,10 +1126,11 @@ reverse. Back goes to `#/settings`. The bottom nav keeps Settings selected.
   warning block and a second confirmation, with "Export this phone first"
   offered. Imported records carry `rev = null`, so `restore()` still works on
   them. A running timer is never changed by an import.
-- **Where files go.** The app cannot control the share sheet's targets; the
-  screen steers to On My iPhone, or on Android to saving on the phone and away
-  from apps that upload or send (§7.1). It starts no download (decision 248, §7).
-  A `.txt` backup holds the same plain text as a `.json` one, but more apps
+- **Where files go.** On Apple devices the app cannot control the share
+  sheet's targets; the screen steers to On My iPhone, and it starts no download
+  (decision 248, §7). Elsewhere the file goes to the phone's Download folder,
+  which other apps on the phone may read and a cloud app may back up; the screen
+  says so before Save (§7.1, ADR 0063). A `.txt` backup holds the same plain text as a `.json` one, but more apps
   offer to take, open or preview it, notes and AI apps included; the hint names them. Exports are personal data and are never committed (§14: narrowed `.gitignore` exception and a fixture check);
   test fixtures are synthetic only (ADR 0001).
 - **What the file holds.** All entries, place names, the home zone,
@@ -1328,7 +1346,13 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.55 | V | `sharePlatform`: iPhone Safari, iPhone Chrome (`CriOS`), iPad, and Safari in desktop mode (`Macintosh`) → `apple`; Chrome on Android, Android desktop-site mode (`X11; Linux x86_64`), Windows, an unknown string and `''` → `other` |
 | D-09.56 | V | `prepareExport('json', …)` with the same snapshot and env: `apple` → `.json`, `application/json`; `other` → `.txt`, type exactly `text/plain`; the two blobs' bytes are equal, and the `.txt` text passes `checkImportText` with the same counts. `prepareExport('csv', …)` gives the same name, type and bytes on both |
 | D-09.57 | V | The §7.1 texts, exact, for both platforms and kinds; no `other` text contains "iPhone", "iCloud" or "Saved"; the `apple` texts are unchanged |
-| D-09.58 | P | Context with an Android `userAgent`: Export backup (JSON) → the panel shows the `.txt` name, the Android hint and note before Save → the captured `File` has that name and `text/plain` → the "Shared. …" text; `lastExportAt` is set. With `share` rejecting `NotAllowedError`: the failure line, `share` called once, no `download` event, `lastExportAt` unchanged. On the CSV the after-sharing text is the CSV one |
+| D-09.58 | P | Context with an Android `userAgent`: Export backup (JSON) → the panel shows the `.txt` name, the Android hint and note before Save → a download of that name → the after-saving text; `lastExportAt` is set; `share` is not called, also where it would reject. On the CSV the after-saving text is the CSV one |
+| D-09.97 | V | `downloadFile`: the blob itself under its name, clicked in the same call, the link removed, no share; the URL still held after 60 s and released later; a throw gives `failed` with the error name only |
+| D-09.98 | V | The download failure line, with a safe code only |
+| D-09.99 | P | Chromium with an Android phone (and WebKit with an Android `userAgent`): JSON and CSV are downloaded inside the tap with the service worker in control, no CSP violation; name and content match; the JSON file imports on an empty phone |
+| D-09.100 | P | iPhone `userAgent`: JSON and CSV are shared, no download link and no download |
+| D-09.101 | P | Android: a download that cannot be started shows its line, stays ready, `lastExportAt` unset |
+| D-09.102 | P | Test build, Android: the downloaded names start with `TEST-` |
 | D-09.59 | P | Import accepts by content: the `accept` attribute is exactly the §7 value and the intro is exactly the §7.1 text; the same backup picked as `x.txt` (`text/plain`), `x (1).txt`, `x.json.txt`, `x` with an empty type, and `x.json` each reach the same summary. Covers both directions: an `other` file in an iPhone context and an `apple` file in an Android context. A `.csv` and a plain-text `.txt` show "This isn't a backup file from this app." and "Nothing was changed.", with none of the file's text or name on the page and IndexedDB unchanged |
 | D-09.42 | P | (added case) `canShare` false: the panel shows exactly "Local file sharing is unavailable on this device. Nothing was saved. (cannot-share-file-type)" and stays ready; `share` is not called |
 | P-09.S21 | P | (added case) The sentinel files picked as `.txt` with `text/plain`: same result, and no console message or page error holds the sentinel |
@@ -1344,7 +1368,7 @@ D-09.M1 to D-09.M3 are on the iPhone, D-09.M4 on both phones.
 | D-09.M1 | Backup gate procedure (`solids.md` §10.1): in the installed app, Export backup (JSON) → Save file → share sheet → Save to Files → On My iPhone (a folder such as "Baby tracker"); the file shows in the Files app with the `baby-tracker-…json` name; then Import a backup → Choose file → pick it from On My iPhone → summary "Backup from this phone… Everything in this file is already on this phone"; Done. Nothing changes. PO confirms in the issue |
 | D-09.M2 | Phase 1 exit round trip without risking real data: export from the installed app (D-09.M1), open the same site in a **Safari Private Browsing** tab (separate, empty storage that is thrown away when the tab closes; confirm it shows no entries first), Import a backup there → the summary shows all entries as New → Import → the private tab's timeline for two sample days matches the installed app. Close the private tab |
 | D-09.M3 | The CSV opens in Numbers: columns as §3.2, times readable, a comment starting with `=` shows as text (no formula), no deleted entries |
-| D-09.M4 | (#85) In the installed app on the Android phone: Export backup (JSON) → Save file → the share sheet opens → save on the phone itself. The hint fits what the sheet offers. The file is on the phone and its name ends in `.txt`. Import a backup → Choose file → the file can be picked, not greyed out → "Backup from this phone", "Everything in this file is already on this phone" → Done. Then on the iPhone: a backup still saves as `.json` under On My iPhone and imports as in D-09.M1. Each phone's picker lets a `.json` and a `.txt` be picked, checked with made-up data, not a real backup moved through cloud or mail. Look whether the phone backs up the folder it was saved in to a cloud by itself; if so, note it in the issue. Nothing is imported |
+| D-09.M4 | (#85, #222) In the installed app on the Android phone, also in airplane mode: Export backup (JSON) → Save file → no share sheet; the file is in the Download folder (My Files or Files) and its name ends in `.txt`. The same for the CSV. Import a backup → Choose file → the file can be picked, not greyed out → "Backup from this phone", "Everything in this file is already on this phone" → Done. Then on the iPhone: a backup still saves as `.json` under On My iPhone and imports as in D-09.M1. Each phone's picker lets a `.json` and a `.txt` be picked, checked with made-up data, not a real backup moved through cloud or mail. Look whether the phone backs up the folder it was saved in to a cloud by itself; if so, note it in the issue. Nothing is imported |
 
 ---
 

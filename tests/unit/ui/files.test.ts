@@ -1,9 +1,10 @@
 // #12 (docs/design/export-import.md 5.2 step 1, 7): src/ui/files.ts, readPickedFile(file, maxBytes) and saveFile.
 // Cases D-09.19 (size checks before reading) and the Node side of D-09.30 (saveFile with stubbed navigator.share).
 // D-09.55 (#85, design 7.1): sharePlatform(userAgent). The user-agent strings are generic, made up in the browsers' format.
+// D-09.97 (#222, ADR 0063): downloadFile, the route off Apple devices, with stubbed document and URL.
 // The module is DOM glue but must load under Node: it touches navigator and document only inside functions.
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { readPickedFile, saveFile, sharePlatform } from '../../../src/ui/files';
+import { downloadFile, readPickedFile, saveFile, sharePlatform } from '../../../src/ui/files';
 
 /** A File-like object whose text() is a spy, so "not read" can be asserted. */
 function fakeFile(size: number, body = '') {
@@ -124,6 +125,65 @@ describe('D-09.30 saveFile (Node side: the share sheet is stubbed on navigator)'
     expect(result).toEqual({ failed: 'cannot-share-file-type' });
     expect(share).not.toHaveBeenCalled();
     expect(createElement).not.toHaveBeenCalled();
+  });
+});
+
+describe('D-09.97 downloadFile: the save route off Apple devices (#222)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  function page(click: () => void = () => {}) {
+    const log: string[] = [];
+    const link = { href: '', download: '', click: vi.fn(() => { log.push('click'); click(); }), remove: vi.fn(() => log.push('remove')) };
+    vi.stubGlobal('document', { createElement: vi.fn(() => link), body: { append: vi.fn(() => log.push('append')) } });
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:synthetic');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    return { log, link, create, revoke };
+  }
+
+  test.each([
+    ['baby-tracker-2026-12-10-0930.txt', 'text/plain'],
+    ['baby-tracker-2026-12-10-0930.csv', 'text/csv'],
+  ])('D-09.97 %s: the blob itself under its name, clicked in the same call and the link removed, never shared', (name, type) => {
+    const share = vi.fn();
+    vi.stubGlobal('navigator', { share, canShare: () => true });
+    vi.useFakeTimers();
+    const { log, link, create } = page();
+    const blob = new Blob(['synthetic file'], { type });
+    expect(downloadFile(blob, name)).toBe('downloaded'); // a value, not a promise: nothing waits inside the tap
+    expect(create).toHaveBeenCalledWith(blob);
+    expect(link).toMatchObject({ href: 'blob:synthetic', download: name });
+    expect(log).toEqual(['append', 'click', 'remove']);
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  test('D-09.97 the object URL is kept for a slow phone and released later, once', () => {
+    vi.useFakeTimers();
+    const { revoke } = page();
+    downloadFile(new Blob(['x']), 'a.txt');
+    vi.advanceTimersByTime(60_000);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(revoke.mock.calls).toEqual([['blob:synthetic']]);
+  });
+
+  test('D-09.97 a click that throws: failed with the error name only, the link removed and the URL released', () => {
+    vi.useFakeTimers();
+    const { link, revoke } = page(() => { throw new DOMException('ZZSENTINEL /private/path', 'SecurityError'); });
+    const result = downloadFile(new Blob(['x']), 'a.txt');
+    expect(result).toEqual({ failed: 'SecurityError' });
+    expect(link.remove).toHaveBeenCalled();
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(revoke).toHaveBeenCalledWith('blob:synthetic');
+  });
+
+  test('D-09.97 no object URL can be made: failed, and nothing is clicked', () => {
+    const { link, create } = page();
+    create.mockImplementation(() => { throw new TypeError('ZZSENTINEL'); });
+    expect(downloadFile(new Blob(['x']), 'a.txt')).toEqual({ failed: 'TypeError' });
+    expect(link.click).not.toHaveBeenCalled();
   });
 });
 

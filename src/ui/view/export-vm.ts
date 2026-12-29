@@ -35,11 +35,14 @@ export const TEXT = {
 /** "Couldn't open the share sheet (NotAllowedError)." Only an error name or our own code is shown, never a message (D-09.42). */
 export const shareFailedText = (reason: string): string => `Couldn't open the share sheet (${safeReason(reason)}).`;
 
-// The share sheet differs off Apple devices, and a resolved share there only means an app took the file (design 7.1).
+/** "Couldn't start the download (SecurityError). Nothing was saved." The same rule for the code as above. */
+export const downloadFailedText = (reason: string): string => `Couldn't start the download (${safeReason(reason)}). Nothing was saved.`;
+
+// Off Apple devices the file is downloaded, and nothing says where it ended up (design 7.1, ADR 0063).
 export const hintText = (platform: SharePlatform): string =>
   platform === 'apple'
     ? 'In the share sheet choose Save to Files, then On My iPhone. Avoid iCloud Drive, Mail and Messages.'
-    : 'In the share sheet, pick the choice that saves the file on this phone. Its name differs by phone. Avoid Drive, Gmail, Messages, notes and AI apps, and any other app that uploads or sends the file.';
+    : "Save file puts the file in this phone's Download folder. A cloud app that backs up that folder may upload it.";
 
 export const jsonNoteText = (platform: SharePlatform): string =>
   platform === 'apple'
@@ -49,8 +52,8 @@ export const jsonNoteText = (platform: SharePlatform): string =>
 export function savedText(platform: SharePlatform, kind: ExportKind): string {
   if (platform === 'apple') return 'Saved. Verify the file under On My iPhone. Check the file with Import a backup.';
   return kind === 'json'
-    ? "Shared. The app can't tell whether the file was saved. Look for it on this phone, then check it with Import a backup."
-    : "Shared. The app can't tell whether the file was saved. Look for it on your phone.";
+    ? "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files), then check it with Import a backup."
+    : "The app can't tell whether the file was saved. Look in the Download folder (My Files or Files).";
 }
 
 /** Every entry kind. A kind missing here makes the self-check refuse a good file (#51: solids was left out). */
