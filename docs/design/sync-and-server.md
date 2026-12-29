@@ -104,11 +104,16 @@ The token is sent as `Authorization: Bearer <token>`. Fields that the server doe
 For a setting, `id` is its key. The same table and id twice in `push`, an offer without a `base`, or a list over its limit is a 400. The server decides the items one after the other, then builds
 `beaten`, `records` and `totals`, so these include what this request stored. `records` ends before the first one with a higher `schemaVersion` than the request's; then `stop` is `update-app` and `more` is false.
 
-**Limits:** 200 records and 1,000,000 bytes per request body, of both calls (counted while it is read), lists and objects at most 100 deep, 500 records per reply, 16,000 bytes per record (the UTF-8 bytes of its compact
+**Limits:** 200 records and 1,000,000 bytes per body of `sync`, 1,000 bytes per body of `pair` (both counted while it is read), lists and objects at most 100 deep, 500 records per reply, 16,000 bytes per record (the UTF-8 bytes of its compact
 JSON). New ids stop at the app's own caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches
 200,000,000 bytes, ten times what two years need, nothing more is stored, so a phone in a loop can't fill the disk. Both: code `full`. Only what would
 add something is refused: a new version, or at an id cap a new id. A full database still answers everything else (`same`, `kept`, `beaten`,
 `records`), and a refused record stays unsent on the phone, so nothing is taken and lost silently.
+
+**Against a flood.** A `sync` body is read only after the token is checked. A body has 30 s to arrive (the phone stops waiting then
+too), else it is `bad-request`. Every error reply closes the connection, and the server lets go of the body at once. uvicorn answers
+503 from 32 connections or requests at the same moment (two phones loading the app need about 20); that reply is uvicorn's own,
+without a code, headers or a log line. A connection that never finishes its headers still counts among the 32.
 
 **What the server checks.** Per record: a plain object; table and kind known; id a lower-case UUIDv4 (or `home`, or a known form
 of settings key); `schemaVersion` from 1 to the server's; whole-number times inside 2020–2100; flags 0 or 1; texts are
@@ -132,14 +137,18 @@ a real entry (ADR 0066). A record that fails is `refused` by itself and stays un
 | 409 `other-server` | Another database answers | `This is not the server this phone was connected to.` | Sends nothing, stops |
 | 409 `new-number` | The last accepted request isn't among `requestIds` | nothing | §3.3 |
 | 200 `stop: lost-changes` | The server went back in time. All lists are empty and nothing of `push` was looked at | nothing | §5.3 |
-| 413, 400 | Too big, malformed | `Sync problem (code)` | 413: halves the batch |
+| 413, 400 | Too big, malformed, or a body that took over 30 s | `Sync problem (code)` | 413: halves the batch |
 | 404, 405 | No such call or file (`not-found`); GET for POST or the other way round (`bad-request`) | | |
 | 503 `unavailable`, 500 `server-error` | No usable database (app files are still served); a fault in the server | As no answer | Tries again |
 | `refused` | One record | `1 entry can't be sent (code)`, in Settings | Keeps it; tries again at the next start |
 
 The checks run in this order: token, size, shape (all but the content of `record`), `server`, `protocol` and `schemaVersion`, `phoneNo` and `requestIds`, `seen`.
-(Before all of these: is there a database.) A `seen` more than 24 hours ahead of both the server's clock and the rev counter is malformed (`bad-request`):
-it would push the counter past what a phone may send back. The counter counts too, or a clock that once ran ahead would lock both phones out. **With a 4xx reply to a sync nothing is stored:** the
+A body of the wrong shape that has another whole number as `protocol` is answered `server-older` or `app-older`, not `bad-request`: a new
+protocol may have a new shape. `pair` does the same.
+(Before all of these: is there a database.) A `seen` above both the server's clock plus 24 hours and the rev counter is malformed (`bad-request`):
+it would push the counter past what a phone may send back. The counter counts too, or a clock that once ran ahead would lock both phones out.
+Nothing is added to the counter: a phone never sends more than a rev it was given, and a margin there would let a repeated `seen` move the
+counter on without end. **With a 4xx reply to a sync nothing is stored:** the
 transaction is rolled back. That is why `lost-changes` is a 200: the server does save the request's id and its raised counter then (§3.3, §5.3). Codes are fixed words. An error
 never repeats what was sent; FastAPI's own validation reply, which does, is replaced. `appVersion` must match a version pattern. All of `/api/` is `no-store`.
 
@@ -388,6 +397,10 @@ The phones then know changes that the server has lost. Two rules find and repair
 By keep, an offered deletion always wins. `was` settles the case where a phone with an older copy offers first. Until both phones have synced, the server may lack entries. What neither phone
 ever fetched and the backup lacks is gone, which can only be history on a phone that was lost too.
 
+**`restore` keeps the larger rev counter** (piece 7): that of the backup or that of the database it replaces. So no rev given out since the
+backup is used again, and a phone's `seen` is never above the counter, also if the server's clock once ran ahead. If the old file can't be
+read, `restore` gives the server a new `server` id: the phones then connect again (below).
+
 A database with another `server` id (a TEST database, or a new empty one) gets 409 `other-server` instead. Joining a new one is a
 parent's choice in Settings when connecting: the phone sees another `server` in `PairReply`, asks, and then starts as after `lost-changes`, with a new number.
 
@@ -474,7 +487,8 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 **Restore,** in the README, at most 15 minutes, led by `restore`:
 
 1. The server lets go of the database and answers 503. The socket keeps the port (§1).
-2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`.
+2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`. The rev counter becomes the
+   larger of the backup's and the old file's; if the old file can't be read, the server gets a new `server` id (§5.3).
 3. **`phones list`: revoke again every phone revoked since the backup.** The backup still holds its token as valid. The command waits for this answer.
 4. The server opens the database. Open both phones and wait for `Synced`. They bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be
    connected again.
@@ -522,7 +536,7 @@ Phones then use files only for backups, which also ends the iPhone–Android han
 | Lost or stolen phone | Remove it from the private network, `phones revoke`. The screen lock protects the entries on it | An unlocked phone shows everything (P-08 comes later) |
 | Another service on the Pi | Own system user, folder mode 700, 127.0.0.1 only, port held by the socket unit, token needed, backups readable by that user only, systemd limits on files and memory | A program with root rights can read the file |
 | The server sends data out | systemd blocks every connection except to the Pi itself | |
-| Logs | One line per request: time, phone name, counts, code, duration (a fault adds the error's type and line). No ids, texts, bodies or tokens; uvicorn's own log is off; errors log type and line only, never a traceback | When the phones were used |
+| Logs | One line per request: time, phone name, counts, code, duration (a fault adds the error's type, file and line). No ids, texts, bodies or tokens; the logs of uvicorn and asyncio are off; errors log type, file and line only, never a traceback | When the phones were used |
 | USB drive taken | Entries are readable, tokens aren't usable | §12, question 4 |
 | The network provider | Sees which devices talk and when, never the content | Accepted with the choice of Tailscale |
 | **The server's name becomes public:** certificates are listed in open logs | Give the machine and the network neutral names **before** HTTPS is switched on | The neutral name |

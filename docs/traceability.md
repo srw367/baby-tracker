@@ -4352,7 +4352,7 @@ pytest, from `server/`, as for #232. All pass, with `--long` too. Coverage, meas
 | P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_shows_no_token_code_or_hash` | passing |
 | P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_only_neutral_names_can_be_added` | passing |
 | P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_revoking_a_phone_that_was_never_added_fails` | passing |
-| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_a_seen_a_day_ahead_of_the_rev_counter_is_taken_when_the_clock_once_ran_ahead` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_a_seen_up_to_the_rev_counter_is_taken_when_the_clock_once_ran_ahead` | passing |
 | D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_a_value_nested_too_deeply_to_send_back_is_never_stored` | passing |
 | D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_database_found_damaged_in_a_request_gets_503_and_is_checked_again` | passing |
 | P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_device_in_use_leaves_the_code_valid_but_counts_as_a_try` | passing |
@@ -4364,3 +4364,29 @@ pytest, from `server/`, as for #232. All pass, with `--long` too. Coverage, meas
 | D-08 | 2 | `server/tests/test_cli_phones.py` | `test_D_08_only_add_makes_a_database` | passing |
 | D-08 | 2 | `server/tests/test_cli_phones.py` | `test_D_08_a_damaged_database_is_reported_and_left_as_it_is` | passing |
 | D-08 | 2 | `server/tests/test_cli_phones.py` | `test_D_08_a_place_that_cannot_be_written_is_reported_without_a_traceback` | passing |
+
+### Review findings on the API (#238)
+
+A failing test first for each fix. The tests for mutations that had survived passed at once; each was seen to fail with its mutation in place. `test_D_04_a_seen_up_to_the_rev_counter_is_taken_when_the_clock_once_ran_ahead` replaces the test of the margin on the last rev, which the PM dropped. Memory, the 200 kB header and two phones loading the app's files were checked by a script outside the repo against a real server on 127.0.0.1.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_an_empty_file_gets_503_and_stays_empty` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_database_emptied_while_it_is_open_gets_503` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_database_without_tables_gets_503_and_is_left_as_it_is` | passing |
+| D-02 | 2 | `server/tests/test_api_files.py` | `test_D_02_a_post_to_an_unknown_call_is_not_found` | passing |
+| D-02 | 2 | `server/tests/test_api_files.py` | `test_D_02_a_known_call_with_the_wrong_method_is_405` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_pair_body_of_1000_bytes_is_taken` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_pair_body_of_1001_bytes_is_too_big` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_body_that_stops_arriving_is_given_up_and_the_connection_closed` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_refused_body_does_not_keep_its_connection` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_body_that_fails_is_not_kept_in_memory` | passing |
+| N-07 | 2 | `server/tests/test_api_pair.py` | `test_N_07_another_protocol_of_pair_in_a_new_shape_is_named` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_new_code_starts_with_no_wrong_tries` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_asyncio_prints_no_traceback_of_its_own` | passing |
+| P-05 | 2 | `server/tests/test_api_privacy.py` | `test_P_05_the_server_takes_only_a_few_requests_at_once` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_bad_request_with_a_good_token_is_logged_with_the_phones_name` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_each_phone_is_logged_and_recorded_under_its_own_name` | passing |
+| N-07 | 2 | `server/tests/test_api_sync.py` | `test_N_07_another_protocol_in_a_new_shape_is_named` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_repeating_seen_cannot_move_the_rev_counter_past_a_day_ahead` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_shows_that_a_phone_is_revoked_until_it_connects_again` | passing |

@@ -222,3 +222,20 @@ def test_P_05_codes_are_compared_in_constant_time(server, capsys, compared):
     compared.clear()
     server.pair(WRONG)
     assert compared
+
+
+@pytest.mark.parametrize("protocol, code", [(2, "server-older"), (0, "app-older")])
+def test_N_07_another_protocol_of_pair_in_a_new_shape_is_named(server, capsys, protocol, code):
+    server.add_code(capsys)
+    reply = server.post("pair", {"protocol": protocol, "setupCode": WRONG})
+    assert (reply.status, reply.json()) == (409, {"code": code})
+
+
+def test_P_05_a_new_code_starts_with_no_wrong_tries(server, capsys):
+    server.add_code(capsys)
+    for _ in range(4):
+        server.pair(WRONG)
+    code = server.add_code(capsys)
+    for _ in range(4):
+        server.pair(WRONG)
+    assert server.pair(code).status == 200

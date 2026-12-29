@@ -118,6 +118,28 @@ def test_D_08_without_a_database_the_api_answers_503_and_makes_none(server):
     assert not server.path.exists()
 
 
+def test_D_08_an_empty_file_gets_503_and_stays_empty(server):
+    server.path.write_bytes(b"")
+    assert_away(server)
+    assert server.path.read_bytes() == b""
+
+
+def test_D_08_a_database_emptied_while_it_is_open_gets_503(server, phone):
+    assert server.get(API + "health").status == 200
+    server.path.write_bytes(b"")
+    assert server.get(API + "health").status == 503
+
+
+def test_D_08_a_database_without_tables_gets_503_and_is_left_as_it_is(server):
+    with closing(sqlite3.connect(server.path)) as db:
+        db.execute("CREATE TABLE gone (x)")
+        db.execute("DROP TABLE gone")
+    before = server.path.read_bytes()
+    assert before
+    assert_away(server)
+    assert server.path.read_bytes() == before
+
+
 def test_D_08_a_damaged_database_gets_503_and_is_left_as_it_is(server):
     server.path.write_bytes(b"not a database " * 100)
     assert_away(server)
@@ -152,3 +174,14 @@ def test_D_08_a_database_found_damaged_in_a_request_gets_503_and_is_checked_agai
     monkeypatch.setattr(store, "open_store", lambda path: opened.append(path) or real(path))
     assert phone.send(phone.body([item(entry())])).status == 200
     assert opened == [server.path]
+
+
+@pytest.mark.parametrize("url", [API + "nothing", API + "sync/more", API + "health/", "/baby-tracker/api"])
+def test_D_02_a_post_to_an_unknown_call_is_not_found(server, url):
+    reply = server.request("POST", url)
+    assert (reply.status, reply.json()) == (404, {"code": "not-found"})
+
+
+@pytest.mark.parametrize("method, call", [("POST", "health"), ("GET", "sync"), ("GET", "pair")])
+def test_D_02_a_known_call_with_the_wrong_method_is_405(server, method, call):
+    assert server.request(method, API + call).status == 405

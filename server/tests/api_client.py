@@ -33,9 +33,10 @@ class Reply:
         return json.loads(self.body)
 
 
-def call(app, method, path, body=b"", headers=None, chunks=None, disconnect=False):
+def call(app, method, path, body=b"", headers=None, chunks=None, disconnect=False, stall=False):
     """One request. `chunks` is a body sent in pieces, with no Content-Length unless `headers` has one.
     `disconnect` drops the connection after the pieces, before the body is complete.
+    `stall` sends nothing more after the pieces and stays connected.
     """
     headers = dict(headers or {})
     if chunks is None:
@@ -45,10 +46,10 @@ def call(app, method, path, body=b"", headers=None, chunks=None, disconnect=Fals
              "method": method, "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
              "query_string": b"", "client": ("127.0.0.1", 50000), "server": ("127.0.0.1", 80),
              "headers": [(name.lower().encode(), value.encode()) for name, value in headers.items()]}
-    return asyncio.run(_exchange(app, scope, iter(chunks), disconnect))
+    return asyncio.run(_exchange(app, scope, iter(chunks), disconnect, stall))
 
 
-async def _exchange(app, scope, chunks, disconnect):
+async def _exchange(app, scope, chunks, disconnect, stall):
     sent, read, done, finished = [], 0, False, asyncio.Event()
 
     async def receive():
@@ -58,6 +59,8 @@ async def _exchange(app, scope, chunks, disconnect):
             if chunk is not None:
                 read += 1
                 return {"type": "http.request", "body": chunk, "more_body": True}
+            if stall:
+                await finished.wait()
             done = True
             if not disconnect:
                 return {"type": "http.request", "body": b"", "more_body": False}

@@ -256,6 +256,14 @@ def test_D_04_the_checks_run_in_the_order_of_the_design(server, phone, changes, 
     refused(phone.send({**phone.body(), **changes}), status, code)
 
 
+# A newer or older app may send a new shape. It is told which of the two has to be updated.
+
+@pytest.mark.parametrize("protocol, code", [(2, "server-older"), (0, "app-older")])
+def test_N_07_another_protocol_in_a_new_shape_is_named(server, phone, protocol, code):
+    refused(phone.send({"protocol": protocol, "changes": []}), 409, code)
+    assert server.version_count() == 0
+
+
 # Numbers and lists at their limits.
 
 def test_D_02_200_records_are_taken(server, phone):
@@ -305,12 +313,20 @@ def test_D_04_a_rev_the_server_gave_out_is_taken_after_its_clock_was_set_back(se
     assert "stop" not in phone.sync(since=rev, seen=rev)
 
 
-def test_D_04_a_seen_a_day_ahead_of_the_rev_counter_is_taken_when_the_clock_once_ran_ahead(server, phone):
+def test_D_04_a_seen_up_to_the_rev_counter_is_taken_when_the_clock_once_ran_ahead(server, phone):
     server.clock.now = T0 + YEAR
     rev = phone.sync([item(entry())])["since"]
     server.clock.now = T0
-    refused(phone.send(phone.body(seen=rev + api.SEEN_AHEAD_MS + 1)), 400, "bad-request")
-    assert phone.sync(seen=rev + api.SEEN_AHEAD_MS)["stop"] == "lost-changes"
+    refused(phone.send(phone.body(seen=rev + 1)), 400, "bad-request")
+    assert "stop" not in phone.sync(since=rev, seen=rev)
+
+
+def test_D_02_repeating_seen_cannot_move_the_rev_counter_past_a_day_ahead(server, phone):
+    seen = T0
+    for _ in range(5):
+        seen += api.SEEN_AHEAD_MS
+        phone.send(phone.body(seen=seen))
+    assert server.rows("SELECT value FROM meta WHERE key = 'rev'") == [(str(T0 + api.SEEN_AHEAD_MS),)]
 
 
 # One transaction per request.

@@ -7,18 +7,20 @@ Paths
     /baby-tracker/api/pair       POST  {"protocol", "code", "deviceId"} -> {"token", "deviceId", "server"}
     /baby-tracker/api/sync       POST  header "Authorization: Bearer <token>", bodies as in section 2
 
-Errors are {"code": "..."} and nothing else (the codes are in STATUS). A GET where a POST is wanted, or the
-other way round, is 405 with "bad-request". "unavailable" means no usable database; the app files are still served.
+Errors are {"code": "..."} and nothing else (the codes are in STATUS), and close the connection. A GET where
+a POST is wanted, or the other way round, is 405 with "bad-request". "unavailable" means no usable database;
+the app files are still served.
 
 Log: logger "baby_server", one record per request, whose message is a JSON object with exactly
 "time" (server ms), "phone" (name or null), "push" (items sent), "records" (records returned),
-"code" ("ok" or the error code) and "ms" (duration). A server-error also has "error" (the type's name)
-and "line". Nothing else is logged, by this or any other logger: no traceback.
+"code" ("ok" or the error code) and "ms" (duration). A server-error also has "error" (the type's name),
+"file" and "line". Nothing else is logged, by this or any other logger: no traceback.
 
 The database is only used by `async` functions that don't await while they do, so all of it happens on
 one thread, one request after the other, and one connection is enough.
 """
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -40,15 +42,21 @@ from starlette.requests import ClientDisconnect
 from . import decide, store
 
 PROTOCOL = 1
-MAX_BODY_BYTES = 1_000_000  # counted while the body is read
+MAX_BODY_BYTES = 1_000_000  # of a sync, counted while it is read
+MAX_PAIR_BYTES = 1_000  # anybody can send these, and a real one has about 100
+BODY_SECONDS = 30  # for a whole body to arrive; the phone stops waiting for its reply after as long
+# Connections and requests, from which on uvicorn answers 503. Two phones that load the app's files at
+# the same moment need about 20.
+MAX_AT_ONCE = 32
 MAX_PUSH = 200  # items in one request
 MAX_REQUEST_IDS = 500
 MAX_DEPTH = 100  # lists and objects inside one another; the app's requests have about 6
-SEEN_AHEAD_MS = 24 * 3600 * 1000  # how far `seen` may be ahead of both the server's clock and its rev counter
+SEEN_AHEAD_MS = 24 * 3600 * 1000  # how far `seen` may be ahead of the server's clock
 APP_VERSION = r"[0-9A-Za-z.+-]{1,40}"  # must match the whole text, as in src/io/import-check.ts
 CODE_TRIES = 5  # wrong tries until a setup code is void
 
 TABLES = ("entries", "places", "sharedSettings")
+API_CALLS = ("/baby-tracker/api/health", "/baby-tracker/api/pair", "/baby-tracker/api/sync")
 
 # The error replies: the code that is sent, and its HTTP status.
 STATUS = {
@@ -115,6 +123,9 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
             raise Refused("unavailable")
         if connection is None:
             try:
+                # A file without our tables would be given them, which only `phones add` may do.
+                if not store.has_tables(database):
+                    raise Refused("unavailable")
                 connection = store.open_store(database)
             except (store.DamagedDatabase, store.ForeignDatabase, store.NewerDatabase, sqlite3.Error, OSError):
                 raise Refused("unavailable") from None
@@ -134,6 +145,7 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
         try:
             reply = await call_next(request)
         except Refused as refusal:
+            _let_go(refusal)
             reply = _error_reply(request, refusal.args[0])
         except Exception as error:
             # The error's message may quote data, so it is never logged or sent.
@@ -143,8 +155,10 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
                 close_database()  # the next request checks the file again
                 reply = _error_reply(request, "unavailable")
             else:
-                request.state.log.update(error=type(error).__name__, line=_our_line(error))
+                file, line = _our_place(error)
+                request.state.log.update(error=type(error).__name__, file=file, line=line)
                 reply = _error_reply(request, "server-error")
+            _let_go(error)
         reply.headers.update(SECURITY_HEADERS)
         # Data is never cached; app files are asked for again, so that an update is seen.
         under_api = request.scope["path"].startswith("/baby-tracker/api")
@@ -156,7 +170,10 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
     @app.exception_handler(HTTPException)
     async def no_such_call(request: Request, error: HTTPException) -> Response:
         """FastAPI's own "not found" (404) and "wrong method" (405), answered like every other error."""
-        if error.status_code == 404:
+        path = request.scope["path"]
+        # FastAPI says "wrong method" for any POST under the path of the app files, also to no call at all.
+        unknown_call = path.startswith("/baby-tracker/api") and path not in API_CALLS
+        if error.status_code == 404 or unknown_call:
             return _error_reply(request, "not-found")
         return _error_reply(request, "bad-request", status=error.status_code)
 
@@ -173,9 +190,9 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
     @app.post("/baby-tracker/api/pair")
     async def pair(request: Request) -> Response:
         open_database()
-        data = await _read_json(request)
+        data = await _read_json(request, MAX_PAIR_BYTES)
         if not _is_pair_request(data):
-            raise Refused("bad-request")
+            _refuse_shape(data)
         _check_protocol(data["protocol"])
         # The database is asked for again: another request may have closed it while the body arrived.
         return JSONResponse(_pair(open_database(), data, now_ms(), request.state.log))
@@ -183,10 +200,11 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
     @app.post("/baby-tracker/api/sync")
     async def sync(request: Request) -> Response:
         token_header = request.headers.get("authorization", "")
-        _phone_asking(open_database(), token_header)  # before the body: a stranger's is not even read
-        data = await _read_json(request)
+        # Before the body: a stranger's is not even read.
+        request.state.log["phone"] = _phone_asking(open_database(), token_header)["name"]
+        data = await _read_json(request, MAX_BODY_BYTES)
         if not _is_sync_request(data):
-            raise Refused("bad-request")
+            _refuse_shape(data)
         request.state.log["push"] = len(data["push"])
         reply = _sync(open_database(), data, token_header, version, now_ms(), request.state.log)
         return JSONResponse(reply)
@@ -206,25 +224,35 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
 def _error_reply(request: Request, code: str, status: int | None = None) -> Response:
     """Every error reply is made here. It holds a fixed word and nothing of what was sent."""
     request.state.log["code"] = code
-    return JSONResponse({"code": code}, status_code=status or STATUS[code])
+    # Closed, so that a body that was not read to its end does not keep the connection.
+    return JSONResponse({"code": code}, status_code=status or STATUS[code], headers={"connection": "close"})
 
 
-def _our_line(error: Exception) -> int:
-    """The line of this program where it went wrong: a number only, without the message."""
+def _let_go(error: Exception) -> None:
+    """An error keeps the variables of every function it passed through, and the error before it. They hold
+    the body of the request, and Python would free it only now and then. This frees it at once.
+    """
+    error.__traceback__ = error.__context__ = error.__cause__ = None
+
+
+def _our_place(error: Exception) -> tuple[str, int]:
+    """The file and line of this program where it went wrong, without the message."""
     here = Path(__file__).parent
     frames = traceback.extract_tb(error.__traceback__)
-    return [frame.lineno for frame in frames if Path(frame.filename).parent == here][-1]
+    ours = [frame for frame in frames if Path(frame.filename).parent == here][-1]
+    return Path(ours.filename).name, ours.lineno
 
 
-async def _read_json(request: Request) -> object:
+async def _read_json(request: Request, max_bytes: int) -> object:
     """The body as JSON. It is counted as it arrives: a Content-Length header can be missing or false."""
     body = bytearray()
     try:
-        async for piece in request.stream():
-            body += piece
-            if len(body) > MAX_BODY_BYTES:
-                raise Refused("too-big")
-    except ClientDisconnect:  # the phone went away, so nobody reads the reply
+        async with asyncio.timeout(BODY_SECONDS):
+            async for piece in request.stream():
+                body += piece
+                if len(body) > max_bytes:
+                    raise Refused("too-big")
+    except (ClientDisconnect, TimeoutError):  # the phone went away, or is far too slow
         raise Refused("bad-request") from None
     try:
         data = json.loads(body.decode("utf-8"))
@@ -241,8 +269,13 @@ def _is_nested_deeper(data: object, limit: int) -> bool:
     """
     level = [data]  # everything at one depth, then everything one deeper
     for _ in range(limit):
-        level = [inner for value in level if isinstance(value, (dict, list))
-                 for inner in (value.values() if isinstance(value, dict) else value)]
+        deeper = []
+        for value in level:
+            if isinstance(value, dict):
+                deeper.extend(value.values())
+            elif isinstance(value, list):
+                deeper.extend(value)
+        level = deeper
     return bool(level)
 
 
@@ -307,6 +340,15 @@ def _check_protocol(protocol: int) -> None:
         raise Refused("server-older")
 
 
+def _refuse_shape(data: object) -> None:
+    """For a request of the wrong shape. A newer or older app may send another shape, so another
+    `protocol` is named first.
+    """
+    if isinstance(data, dict) and type(data.get("protocol")) is int:
+        _check_protocol(data["protocol"])
+    raise Refused("bad-request")
+
+
 # Who is asking (section 6).
 
 def _phone_asking(db: sqlite3.Connection, token_header: str) -> dict:
@@ -322,33 +364,36 @@ def _phone_asking(db: sqlite3.Connection, token_header: str) -> dict:
 
 def _pair(db: sqlite3.Connection, data: dict, now: int, log: dict) -> dict:
     """Trades a setup code for a token. A wrong try is counted and saved."""
-    refusal = None
     with store.request(db):
-        phones = store.phones(db)
-        open_codes = [phone for phone in phones if phone["code_hash"] and now < phone["code_until"]]
-        sent = secret_hash(data["code"].upper())  # letters in either case
-        matches = [phone for phone in open_codes if hmac.compare_digest(phone["code_hash"], sent)]
-        if not matches:
-            # A wrong code names no phone, so it counts against all of them.
-            for phone in open_codes:
-                store.count_try(db, phone["id"], CODE_TRIES)
-            refusal = "bad-code"
-        else:
-            phone = matches[0]
-            log["phone"] = phone["name"]
-            # A reinstalled phone takes its old device id over, so that it stays the same author.
-            device_id = phone["device_id"] or data["deviceId"]
-            if any(other["device_id"] == device_id and other["id"] != phone["id"] and not other["revoked"]
-                   for other in phones):
-                store.count_try(db, phone["id"], CODE_TRIES)
-                refusal = "device-in-use"
-            else:
-                token = secrets.token_urlsafe(32)  # 256 random bits
-                store.connect_phone(db, phone["id"], device_id, secret_hash(token))
-                reply = {"token": token, "deviceId": device_id, "server": store.server_id(db)}
-    if refusal:  # raised only now: inside the transaction it would undo the counted try
-        raise Refused(refusal)
-    return reply
+        answer = _try_code(db, data, now, log)
+    # Raised only here: inside the transaction it would undo the counted try.
+    if isinstance(answer, str):
+        raise Refused(answer)
+    return answer
+
+
+def _try_code(db: sqlite3.Connection, data: dict, now: int, log: dict) -> dict | str:
+    """The reply to send, or the error code of a wrong try."""
+    phones = store.phones(db)
+    open_codes = [phone for phone in phones if phone["code_hash"] and now < phone["code_until"]]
+    sent = secret_hash(data["code"].upper())  # letters in either case
+    matches = [phone for phone in open_codes if hmac.compare_digest(phone["code_hash"], sent)]
+    if not matches:
+        # A wrong code names no phone, so it counts against all of them.
+        for phone in open_codes:
+            store.count_try(db, phone["id"], CODE_TRIES)
+        return "bad-code"
+    phone = matches[0]
+    log["phone"] = phone["name"]
+    # A reinstalled phone takes its old device id over, so that it stays the same author.
+    device_id = phone["device_id"] or data["deviceId"]
+    if any(other["device_id"] == device_id and other["id"] != phone["id"] and not other["revoked"]
+           for other in phones):
+        store.count_try(db, phone["id"], CODE_TRIES)
+        return "device-in-use"
+    token = secrets.token_urlsafe(32)  # 256 random bits
+    store.connect_phone(db, phone["id"], device_id, secret_hash(token))
+    return {"token": token, "deviceId": device_id, "server": store.server_id(db)}
 
 
 # One round of sync (sections 2 and 3).
@@ -367,8 +412,9 @@ def _sync(db: sqlite3.Connection, data: dict, token_header: str, version: str, n
         if not store.accept_request(db, data["phoneNo"], phone["id"], data["requestIds"]):
             raise Refused("new-number")
         # A far-off `seen` would push the rev counter past what a phone may send back. The counter counts
-        # too: if the server's clock once ran ahead, the revs it gave out then are still good.
-        if data["seen"] > max(now, store.last_rev(db)) + SEEN_AHEAD_MS:
+        # too: if the server's clock once ran ahead, the revs it gave out then are still good. Nothing is
+        # added to it, or a `seen` sent again and again would move it on without end.
+        if data["seen"] > max(now + SEEN_AHEAD_MS, store.last_rev(db)):
             raise Refused("bad-request")
 
         results, beaten = [], []
@@ -397,14 +443,17 @@ def _sync(db: sqlite3.Connection, data: dict, token_header: str, version: str, n
 def serve(app: FastAPI, *, port: int | None = None, fd: int | None = None) -> None:
     """Calls uvicorn.run: on 127.0.0.1 and `port`, or on the socket `fd` that systemd holds.
 
-    uvicorn's own logs are off. The "baby_server" logger gets a handler, so that its lines are written.
+    The logs of uvicorn and asyncio are off. The "baby_server" logger gets a handler, so that its lines are
+    written.
     """
     if not LOG.handlers:
         LOG.addHandler(logging.StreamHandler())  # the message alone, to stderr
     LOG.setLevel(logging.INFO)
-    # Without this, Python itself would print uvicorn's warnings and tracebacks to the screen.
-    uvicorn_log = logging.getLogger("uvicorn")
-    uvicorn_log.addHandler(logging.NullHandler())
-    uvicorn_log.propagate = False
+    # Without this, Python itself would print their warnings and tracebacks to the screen.
+    for name in ("uvicorn", "asyncio"):
+        other_log = logging.getLogger(name)
+        other_log.addHandler(logging.NullHandler())
+        other_log.propagate = False
     where = {"fd": fd} if fd is not None else {"host": "127.0.0.1", "port": port}
-    uvicorn.run(app, **where, access_log=False, log_config=None, lifespan="off", server_header=False)
+    uvicorn.run(app, **where, access_log=False, log_config=None, lifespan="off", server_header=False,
+                limit_concurrency=MAX_AT_ONCE)

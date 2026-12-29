@@ -71,3 +71,11 @@ def test_D_08_a_place_that_cannot_be_written_is_reported_without_a_traceback(ser
     server.path = server.path.parent / "no such folder" / "baby.sqlite"
     assert server.cli("phones", "add", "iphone") != 0
     assert "could not be used" in capsys.readouterr().err
+
+
+def test_P_05_list_shows_that_a_phone_is_revoked_until_it_connects_again(server, capsys, phone):
+    server.cli("phones", "revoke", "iphone")
+    assert "revoked" in listed(server, capsys)
+    server.connect(capsys)
+    out = listed(server, capsys)
+    assert "connected" in out and "revoked" not in out

@@ -76,6 +76,12 @@ def open_store(path) -> sqlite3.Connection:
     return db
 
 
+def has_tables(path) -> bool:
+    """Whether the file at `path` already has this program's tables. Only reads it."""
+    with closing(sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)) as db:
+        return _user_version(db) > 0
+
+
 def _prepare(db: sqlite3.Connection, path) -> None:
     # Everything is checked before anything is written to the file.
     _check_sound(db)

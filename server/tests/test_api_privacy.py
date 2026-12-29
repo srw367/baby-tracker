@@ -11,7 +11,7 @@ from opentelemetry import metrics, trace
 
 from api_client import API
 from baby_server import api, store
-from builders import T0, entry, item
+from builders import ENTRY, OTHER, T0, entry, item
 
 SECRET = "made-up-secret-7Q"
 FIELDS = {"time", "phone", "push", "records", "code", "ms"}
@@ -132,8 +132,9 @@ def test_P_09_a_crash_logs_type_and_line_only(phone, logged, capsys, monkeypatch
     reply = phone.send(phone.body([item(entry(comment=SECRET))]))  # raises here if the error gets out
     assert (reply.status, reply.json()) == (500, {"code": "server-error"})
     [line] = lines(logged)
-    assert set(line) == FIELDS | {"error", "line"}
+    assert set(line) == FIELDS | {"error", "file", "line"}
     assert (line["code"], line["error"], type(line["line"])) == ("server-error", "ValueError", int)
+    assert line["file"] == "api.py"  # our line that called what failed
     assert SECRET not in everything(logged, capsys)
     no_traceback(logged)
 
@@ -143,10 +144,11 @@ def started(monkeypatch):
     """What serve() passes to uvicorn.run. Nothing listens."""
     calls = []
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: calls.append(options))
-    logger = logging.getLogger("baby_server")
-    before = (list(logger.handlers), logger.level, logger.propagate)
+    loggers = [logging.getLogger(name) for name in ("baby_server", "uvicorn", "asyncio")]
+    before = [(list(logger.handlers), logger.level, logger.propagate) for logger in loggers]
     yield calls
-    logger.handlers[:], logger.level, logger.propagate = before
+    for logger, (handlers, level, propagate) in zip(loggers, before):
+        logger.handlers[:], logger.level, logger.propagate = handlers, level, propagate
 
 
 def test_P_09_uvicorn_writes_no_log_of_its_own(server, started):
@@ -197,3 +199,37 @@ async def start_and_stop(app):
 
     await app({"type": "lifespan", "asgi": {"version": "3.0"}, "state": {}}, receive, send)
     assert sent == ["lifespan.startup.complete", "lifespan.shutdown.complete"]
+
+
+def test_P_09_asyncio_prints_no_traceback_of_its_own(server, started, logged, capsys):
+    api.serve(server.app, port=8123)
+    try:
+        raise ValueError(SECRET)
+    except ValueError:
+        logging.getLogger("asyncio").error("Fatal error", exc_info=True)
+    assert SECRET not in everything(logged, capsys)
+
+
+def test_P_05_the_server_takes_only_a_few_requests_at_once(server, started):
+    api.serve(server.app, port=8123)
+    assert started[0]["limit_concurrency"] == 32
+
+
+@pytest.mark.parametrize("data, status", [(b"{", 400), (b" " * 1_000_001, 413)])
+def test_P_09_a_bad_request_with_a_good_token_is_logged_with_the_phones_name(phone, logged, data, status):
+    logged.clear()
+    assert phone.send(data).status == status
+    [line] = lines(logged)
+    assert line["phone"] == "iphone"
+
+
+def test_P_09_each_phone_is_logged_and_recorded_under_its_own_name(server, capsys, phone, logged):
+    other = server.connect(capsys, "android")
+    logged.clear()
+    other.sync([item(entry(id=OTHER))], appVersion="0.0.2")
+    phone.sync([item(entry())], appVersion="0.0.1")
+    assert [line["phone"] for line in lines(logged)] == ["android", "iphone"]
+    assert server.rows("SELECT name, last_app FROM phones ORDER BY name") == [("android", "0.0.2"),
+                                                                              ("iphone", "0.0.1")]
+    assert server.rows("SELECT p.name, v.id FROM versions v JOIN phones p ON p.id = v.phone ORDER BY v.rev") == [
+        ("android", OTHER), ("iphone", ENTRY)]
