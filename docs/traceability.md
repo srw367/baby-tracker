@@ -4460,7 +4460,7 @@ A failing test first for each fix. The tests for mutations that had survived pas
 
 ## #242 Sync in the app, without screens (Phase 2 piece 5, step a)
 
-Vitest. Code: `src/sync/`, `src/repo/sync.ts`, `src/home.ts`, `vite.home.config.ts`. Written before the code. The server's replies are written by hand in each test, except in `real-server.test.ts`, which runs one round against the real server and is skipped without a Python that has the server's packages (so CI skips it). The simulation (design section 13, step b) is not written yet, so no SYNC, TZ or BKP case is passed by these rows alone. Guard rows passed before the code and must stay so.
+Vitest. Code: `src/sync/`, `src/repo/sync.ts`, `src/home.ts`, `vite.home.config.ts`. Written before the code. The server's replies are written by hand in each test, except in `real-server.test.ts`, which runs one round against the real server and is skipped without a Python that has the server's packages (so CI skips it). No SYNC, TZ or BKP case is passed by these rows alone; the simulation and the sync cases (step b) are in the next section. Guard rows passed before the code and must stay so.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
@@ -4705,3 +4705,34 @@ Vitest. Code: `src/sync/`, `src/repo/sync.ts`, `src/home.ts`, `vite.home.config.
 | D-02 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 the entry is stored as ever | passing |
 | D-02 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 what a sync stores as sent or fetched is not one | passing |
 | D-04, D-05 | 2 | `tests/unit/sync/real-server.test.ts` | D-04 D-05 log, edit on both, delete: the same records on both phones and on the server | passing |
+
+## #242 Simulation and sync cases (Phase 2 piece 5, step b)
+
+Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's Python). Two app databases with the real repository code and the real server, started by `tests/sim/`. The simulation takes random steps from a seed, checks after every step that no unsent change is lost, revs never fall and `dirty` is right, and after a quiet end the four checks of design section 13. `npm run sim:long` runs new seeds for minutes. The FAULT rows fail until the app is fixed. By default the random runs leave out the known faults; `BT_SIM_KNOWN=1` lets them in. Not covered: damaged local rows, a real browser and service worker, a phone's app upgrade, the nightly backup and restore commands (piece 7), D-12 pair answers, two requests inside the server at the same moment.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-04, D-05, D-07, D-02 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
+| D-04 | 2 | `tests/unit/sync/simulation.test.ts` | a seed repeats a run exactly | passing |
+| SYNC-08, D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-08 D-04 D-07 a lost answer, then an edit on the other phone | passing |
+| SYNC-09, D-09, D-12 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-09 D-09 D-12 first sync with a shared id that differs: the first one stays, the other is listed | passing |
+| SYNC-10, F-04, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-10 F-04 D-04 one timer, started and stopped on different phones: %s | passing |
+| SYNC-11, D-04, P-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-11 D-04 P-07 the server is restored from yesterday: %s | passing |
+| SYNC-11, D-04, D-09 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-11 D-09 D-04 a restored copy with a new server id: nothing is lost after both phones join it | passing |
+| SYNC-12, D-07, D-10, N-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-12 D-07 D-10 N-07 an old app against a new server: its entries are taken, newer records are left alone | passing |
+| SYNC-13, D-09, D-05 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-13 D-09 D-05 an old backup imported on a reinstalled phone %s replaces nothing newer | passing |
+| SYNC-14, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-14 D-07 the daily check finds a row that is missing on a phone | passing |
+| SYNC-15, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-15 D-04 a phone restored to an older day, edited twice and tried offline before it syncs | passing |
+| SYNC-16, D-11 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-16 D-11 a home time zone chosen on one phone reaches the other | passing |
+| SYNC-17, D-04, P-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-17 D-04 P-07 the server is restored twice in a row | passing |
+| SYNC-18, D-04, P-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-18 D-04 P-07 the server is restored and a phone is connected again before it syncs | passing |
+| D-09, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC D-09 D-04 FAULT joining an unrelated server: a synced entry replaces a different one without a word | failing: fault |
+| D-09, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC D-09 D-04 FAULT joining an unrelated server: an unsent edit replaces a different entry without a word | failing: fault |
+| D-04, N-09 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 N-09 FAULT an Undo while the change is on its way is dropped without a word, and the change comes back | failing: fault |
+| D-04, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 F-04 FAULT a Stop is undone by sync when the start was still on its way: the timer runs again | failing: fault |
+| D-05, F-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-05 F-07 FAULT deleting an entry this app cannot read never reaches the other phone | failing: fault |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT server restored twice: one parent's edit replaces the other's and nobody is told | failing: fault |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT a new server id after the server clock ran ahead: an old copy replaces an unsent edit | failing: fault |
+| D-09, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-09 F-04 FAULT a backup made while each phone's nap timer runs cannot be imported | failing: fault |
+| D-07, D-05 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-07 D-05 FAULT a deletion that matches the server's entry: the app rejects the whole reply | failing: fault |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT a reply from before a server restore arrives late and puts an old rev back | failing: fault |

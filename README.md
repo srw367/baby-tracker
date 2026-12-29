@@ -16,6 +16,7 @@ npm ci
 - `npm run test:tz -- <Zone>` runs them under a given time zone, e.g. `npm run test:tz -- Asia/Kolkata`. A plain `TZ=... npm test` is silently ignored on some platforms (Windows Git Bash), and the dev machine's own zone can hide host-zone bugs, so CI runs UTC, Asia/Kolkata and Pacific/Kiritimati.
 - `npm run test:e2e` runs the Playwright tests (iPhone 13 WebKit; the upgrade-in-another-tab and Android backup download tests also run in Android Chromium). First run `npx playwright install webkit chromium`.
 - `npm run typecheck` runs the TypeScript check.
+- `npm run sim` runs the sync cases and the simulation of two phones and the real server (about a minute); `npm run sim:long -- 15 4` runs new random histories for 15 minutes in 4 processes. Both need the server's Python packages (`server/.venv`, or `BT_SERVER_PYTHON`); without them `npm test` skips these tests. CI runs `npm run sim` in the job `sync`. A failure prints a seed: `BT_SIM_SEED=n npm run sim` shows its shortest history.
 
 ## Build
 
