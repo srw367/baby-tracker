@@ -649,7 +649,8 @@ test.describe('N-01.35 the Home button', () => {
       // Growth shares the bottom row with Outing (#157, design 6): half the width, below the other buttons.
       const diaper = (await quick.getByRole('button', { name: 'Diaper', exact: true }).boundingBox())!;
       const temp = (await quick.getByRole('button', { name: 'Temp', exact: true }).boundingBox())!;
-      expect(b.width).toBeLessThan(diaper.width / 2);
+      expect(Math.abs(b.width - diaper.width)).toBeLessThan(2); // Diaper is a half too (PO, 2026-12-29)
+      expect(b.width).toBeLessThan((await quick.boundingBox())!.width * 0.55);
       expect(b.y).toBeGreaterThanOrEqual(temp.y + temp.height);
     });
   }

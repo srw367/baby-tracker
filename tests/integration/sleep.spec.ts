@@ -1,3 +1,4 @@
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { FORM_CONTROLS, expectNewToast, expectTime, measureControls, open, setTime, writeUnseen } from './support';
@@ -1248,7 +1249,10 @@ test('F-06.19 a sleep chooser with a typed comment + Back asks "Discard this ent
   await fixClock(context);
   await open(page, baseURL);
   await homeSleep(page).click();
-  await page.getByRole('button', { name: 'Add a comment' }).click();
+  const add = page.getByRole('button', { name: 'Add a comment' });
+  await expect(add).toBeVisible();
+  await page.clock.runFor(BURST_WAIT_MS); // scrolled to, it can lie where Sleep was: at once, that is a double tap (ADR 0050)
+  await add.click();
   await comment(page).fill('typed');
   await page.getByRole('button', { name: /back/i }).click();
   await expect(page.getByText('Discard this entry?')).toBeVisible();

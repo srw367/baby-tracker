@@ -2102,7 +2102,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 a day with only solids: feedCount 1, solids.count 1, everything else as an empty day | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 solids outside the day (04:59:59.999Z) and deleted solids are not counted | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.5 breast and bottle counts: 1 bottle, 1 breast (two segments), 2 solids give bottleCount 1, breastCount 1, feedCount 4 | passing |
-| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.30 N-02 each Feeds box has two lines, name with its bold count then the detail, read in that order, at 390 px and at 320 px also with larger text | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.30 N-02 each Feeds box has two lines, name with its bold count then the detail, read in that order, at 390 px and at 320 px with room to spare; with larger text nothing overflows | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a 90 min nap and a 150 min nap that crosses midnight (22:00-00:30 EST) count in full: 2 naps, 240 min; a night, a nap from the day before and a deleted nap are left out | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a running nap counts to now: started 20:00Z, now 22:00Z = 1 nap, 120 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 no night sleep in the window: null (also with only naps, only deleted ones, or no entries) | passing |
