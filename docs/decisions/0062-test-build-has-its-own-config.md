@@ -36,3 +36,8 @@ replaces must occur exactly once, or the build fails.
 - The test build's manifest id differs, but it shares the base path, database
   name and cache names, so it must not be served from the same origin as the real
   app.
+
+2026-12-28 (#216): the release refuses to import a file whose name starts with
+`TEST-`. It takes such a file only if its own backups are named that way, so the
+test build's rewrite of the name template also switches the refusal off. No new
+mark, and the two scripts still differ only in that string.

@@ -7,7 +7,18 @@ import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { buildApp } from '../support/build-app';
-import { controlled, ofKind } from '../integration/support';
+import {
+  asFile,
+  controlled,
+  exportJsonButton,
+  installShareStub,
+  main,
+  ofKind,
+  openImport,
+  pickFile,
+  saveFileButton,
+  sharedFiles,
+} from '../integration/transfer-support';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -46,11 +57,12 @@ test.afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-test('N-07 D-07 a second test build takes over from the first and keeps the entries', async ({ page, context }) => {
+test('N-07 D-07 D-09.106 a second test build takes over from the first, keeps the entries and imports the backup of the first', async ({ page, context }) => {
   const script = (dir: string) => readdirSync(join(root, dir, 'assets')).find((f) => /^index-.*\.js$/.test(f))!;
   expect(script('second')).not.toBe(script('first'));
   const running = () => page.locator('script[type="module"]').getAttribute('src');
 
+  await installShareStub(page, 'share');
   serving = join(root, 'first');
   await page.goto(url);
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
@@ -62,6 +74,13 @@ test('N-07 D-07 a second test build takes over from the first and keeps the entr
   await page.getByRole('button', { name: 'Wet', exact: true }).click();
   await expect(page.getByText('Wet diaper logged')).toBeVisible();
 
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await exportJsonButton(page).click();
+  await saveFileButton(page).click();
+  await expect.poll(async () => (await sharedFiles(page)).length).toBe(1);
+  const backup = (await sharedFiles(page))[0]!;
+  expect(backup.name).toMatch(/^TEST-/);
+
   serving = join(root, 'second');
   await page.evaluate(async () => void (await (await navigator.serviceWorker.ready).update()));
   await page.getByRole('button', { name: 'Reload' }).click();
@@ -69,6 +88,10 @@ test('N-07 D-07 a second test build takes over from the first and keeps the entr
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
   await expect(page.getByText('TEST · made-up data only')).toBeVisible();
   expect(await ofKind(page, 'diaper')).toHaveLength(1);
+
+  await openImport(page, url);
+  await pickFile(page, asFile(backup.text, backup.name));
+  await expect(main(page).getByText('Everything in this file is already on this phone.')).toBeVisible();
 
   await context.setOffline(true);
   await page.reload();

@@ -43,6 +43,8 @@ export function reasonText(reason: RefusalReason, problems: RecordProblem[] = []
     case 'not-json':
     case 'not-export':
       return "This isn't a backup file from this app.";
+    case 'test-file':
+      return 'This file is from the test copy of the app.';
     case 'newer':
       return 'This file was made by a newer version of the app. Update the app (close and reopen it), then try again.';
     case 'read-failed':

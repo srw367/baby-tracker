@@ -664,36 +664,36 @@ for (const [phone, userAgent] of PHONES) {
   });
 }
 
-test.describe('D-09.63 an empty or too-big .txt (#85)', () => {
-  /** Counts every read of a picked file's content, so "refused before it is read" can be checked. */
-  async function spyOnReads(page: Page) {
-    await page.addInitScript(() => {
-      const w = window as unknown as { __reads: number };
-      w.__reads = 0;
-      for (const m of ['text', 'arrayBuffer', 'stream', 'slice'] as const) {
-        const real = Blob.prototype[m] as (...a: unknown[]) => unknown;
-        Object.defineProperty(Blob.prototype, m, {
-          configurable: true,
-          value(this: Blob, ...a: unknown[]) {
-            if (this instanceof File) w.__reads += 1;
-            return real.apply(this, a);
-          },
-        });
-      }
-      for (const m of ['readAsText', 'readAsArrayBuffer'] as const) {
-        const real = FileReader.prototype[m] as (...a: unknown[]) => void;
-        Object.defineProperty(FileReader.prototype, m, {
-          configurable: true,
-          value(this: FileReader, ...a: unknown[]) {
-            w.__reads += 1;
-            real.apply(this, a);
-          },
-        });
-      }
-    });
-  }
-  const reads = (page: Page) => page.evaluate(() => (window as unknown as { __reads: number }).__reads);
+/** Counts every read of a picked file's content, so "refused before it is read" can be checked. */
+async function spyOnReads(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __reads: number };
+    w.__reads = 0;
+    for (const m of ['text', 'arrayBuffer', 'stream', 'slice'] as const) {
+      const real = Blob.prototype[m] as (...a: unknown[]) => unknown;
+      Object.defineProperty(Blob.prototype, m, {
+        configurable: true,
+        value(this: Blob, ...a: unknown[]) {
+          if (this instanceof File) w.__reads += 1;
+          return real.apply(this, a);
+        },
+      });
+    }
+    for (const m of ['readAsText', 'readAsArrayBuffer'] as const) {
+      const real = FileReader.prototype[m] as (...a: unknown[]) => void;
+      Object.defineProperty(FileReader.prototype, m, {
+        configurable: true,
+        value(this: FileReader, ...a: unknown[]) {
+          w.__reads += 1;
+          real.apply(this, a);
+        },
+      });
+    }
+  });
+}
+const reads = (page: Page) => page.evaluate(() => (window as unknown as { __reads: number }).__reads);
 
+test.describe('D-09.63 an empty or too-big .txt (#85)', () => {
   for (const [what, size, text] of [
     ['an empty .txt', 0, TXT.empty],
     ['a .txt over the size limit (25 MiB + 1 byte)', 25 * 1024 * 1024 + 1, TXT.tooBig],
@@ -743,4 +743,36 @@ test.describe('P-09.S22 nothing leaves the page while importing', () => {
     expect(await cspViolations(page)).toEqual([]);
     expect(watch.errors).toEqual([]);
   });
+});
+
+test.describe('D-09.104 a backup of the test build (#216)', () => {
+  const file = () => envelope({ entries: [fileDiaper(E1, T - HOUR)], places: [homePlace()], sharedSettings: [zoneSetting('America/New_York')] });
+
+  for (const name of ['TEST-baby-tracker-2027-01-15-2200.json', 'test-baby-tracker-2027-01-15-2200.txt']) {
+    test(`D-09.104 ${name} is refused before it is read, with no summary and nothing stored`, async ({ page, context, baseURL }) => {
+      await fixClock(context);
+      await spyOnReads(page);
+      await open(page, baseURL, '#/settings');
+      await openImport(page, baseURL);
+      const before = await dumpAll(page);
+      await pickFile(page, asFile(file(), name));
+      await refusedShown(page);
+      await expect(main(page).getByText('This file is from the test copy of the app.', { exact: true })).toBeVisible();
+      await expect(main(page).getByRole('table')).toHaveCount(0);
+      expect(await reads(page)).toBe(0);
+      expect(await dumpAll(page)).toEqual(before);
+    });
+  }
+
+  for (const name of ['baby-tracker-2027-01-15-2200.json', 'baby-tracker-TEST-2027-01-15.json']) {
+    test(`D-09.105 ${name} still imports`, async ({ page, context, baseURL }) => {
+      await fixClock(context);
+      await open(page, baseURL, '#/settings');
+      await openImport(page, baseURL);
+      await pickFile(page, asFile(file(), name));
+      await importButton(page).click();
+      await expect(main(page).getByText(IMPORTED)).toBeVisible();
+      expect(await getAll(page, 'entries')).toHaveLength(1);
+    });
+  }
 });

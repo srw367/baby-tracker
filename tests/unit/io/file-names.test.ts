@@ -2,7 +2,7 @@
 // Hand-calculated: New York is UTC-5 (EST) in winter and UTC-4 (EDT) in summer; the name uses the HOME zone, never
 // the host's (this suite runs under TZ=UTC and TZ=Asia/Kolkata too).
 import { describe, expect, test } from 'vitest';
-import { exportFileName } from '../../../src/io/file-names';
+import { exportFileName, isForeignTestFile } from '../../../src/io/file-names';
 
 const NAME = /^baby-tracker-\d{4}-\d{2}-\d{2}-\d{4}\.(json|txt|csv)$/;
 const NY = 'America/New_York';
@@ -56,4 +56,17 @@ describe('D-09.14 exportFileName', () => {
     expect(name).toMatch(NAME);
     expect(name.endsWith(`.${ext}`)).toBe(true);
   });
+});
+
+// #216: the release build. The test build's own answer is in tests/trial/ (its file name template is rewritten).
+describe('D-09.103 isForeignTestFile', () => {
+  test.each(['TEST-baby-tracker-2026-12-10-0930.json', 'test-baby-tracker-2026-12-10-0930.txt', 'Test-renamed.json'])(
+    'D-09.103 %s is a file of the test build',
+    (name) => expect(isForeignTestFile(name)).toBe(true),
+  );
+
+  test.each(['baby-tracker-2026-12-10-0930.json', 'baby-tracker-TEST-2026.json', 'Copy of TEST-backup.json', 'testing.json', 'TEST.json', ''])(
+    'D-09.103 "%s" is not',
+    (name) => expect(isForeignTestFile(name)).toBe(false),
+  );
 });
