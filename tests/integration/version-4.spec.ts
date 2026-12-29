@@ -3,6 +3,7 @@
 // Synthetic data only; the birth date and sex are made up.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { fRunningOuting } from '../fixtures/growth-outing';
 import { fixClock, getAll, open, putRaw, timers } from './support';
 import { storedAt } from './updating-support';
@@ -15,7 +16,7 @@ const v3Sample = JSON.parse(readFileSync(new URL('../fixtures/exports/v3-sample.
 const local = (rows: object[]) => rows.map((r, i) => ({ ...(r as Row), dirty: 1, localSeq: i + 1 }));
 const sorted = (rows: Row[]) => [...rows].sort((a, b) => String(a.id ?? a.key).localeCompare(String(b.id ?? b.key)));
 
-test('N-07.34 from version 3 every raw record carries version 4 after the upgrade, and nothing else changed', async ({ page, context, baseURL }) => {
+test('N-07.34 from version 3 every raw record carries version 5 after the upgrade, and nothing else changed', async ({ page, context, baseURL }) => {
   const records = {
     entries: local(v3Sample.entries),
     places: local(v3Sample.places),
@@ -27,7 +28,7 @@ test('N-07.34 from version 3 every raw record carries version 4 after the upgrad
   await open(page, baseURL);
 
   for (const store of ['entries', 'places', 'sharedSettings'] as const) {
-    const expected = records[store].map((r) => ({ ...r, schemaVersion: 4 }));
+    const expected = records[store].map((r) => ({ ...r, schemaVersion: 5 }));
     expect(sorted(await getAll<Row>(page, store)), store).toEqual(sorted(expected));
   }
 });
@@ -49,7 +50,7 @@ test('S-07.5 Settings shows the line and Clear only when a value is stored; Clea
   await expect(clear).toHaveCount(0);
 
   await putRaw(page, 'sharedSettings', {
-    key: 'baby', value: { birthDate: '2026-03-04', sex: 'female' }, schemaVersion: 4,
+    key: 'baby', value: { birthDate: '2026-03-04', sex: 'female' }, schemaVersion: SCHEMA_VERSION,
     updatedAt: Date.UTC(2027, 0, 1), rev: null, dirty: 1, localSeq: 1,
   });
   await open(page, baseURL, '#/settings');
@@ -78,7 +79,7 @@ test('S-07.5 Settings shows the line and Clear only when a value is stored; Clea
 test('F-14.7 the card of a running walk says Walk, and so does the toast after Stop', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL);
-  await putRaw(page, 'entries', { ...fRunningOuting(1, 'walk'), schemaVersion: 4, dirty: 1, localSeq: 1 });
+  await putRaw(page, 'entries', { ...fRunningOuting(1, 'walk'), schemaVersion: SCHEMA_VERSION, dirty: 1, localSeq: 1 });
   await open(page, baseURL);
 
   await expect(timers(page)).toContainText('Walk');
@@ -102,7 +103,7 @@ test("S-07.5 a birth date and sex that can't be read are named without their val
 
   await open(page, baseURL, '#/settings');
   await putRaw(page, 'sharedSettings', {
-    key: 'baby', value: { birthDate: '2026-02-30', sex: 'female' }, schemaVersion: 4,
+    key: 'baby', value: { birthDate: '2026-02-30', sex: 'female' }, schemaVersion: SCHEMA_VERSION,
     updatedAt: Date.UTC(2027, 0, 1), rev: null, dirty: 1, localSeq: 1,
   });
   await open(page, baseURL, '#/settings');

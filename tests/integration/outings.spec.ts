@@ -9,6 +9,7 @@
 //    "Started"; group "Location"; group "Ended"; "Stop and save"; "Delete" (asks "Delete this running timer?").
 //  - Past (#/log/outing/past): groups "Start", "End", "Type", "Location"; "Save". The toast says "logged".
 //  - Edit (#/log/outing/<id>, stopped): groups "Start", "End", "Type", "Location"; "Save"; "Delete".
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { eid, stored, type Rec } from '../fixtures/export-builders';
@@ -617,7 +618,7 @@ test.describe('F-16.30 the place of an outing', () => {
   test('F-16.30 F-19 the temporary default is the place of a new outing', async ({ page, context, baseURL }) => {
     await start(page, context, baseURL);
     await putRaw(page, 'sharedSettings', {
-      key: 'tempLocation', value: { placeId: null, name: 'Test cabin' }, schemaVersion: 4, updatedAt: T - HOUR, rev: null, dirty: 1, localSeq: 1,
+      key: 'tempLocation', value: { placeId: null, name: 'Test cabin' }, schemaVersion: SCHEMA_VERSION, updatedAt: T - HOUR, rev: null, dirty: 1, localSeq: 1,
     });
     await startOuting(page, 'Outing');
     expect((await only(page)).location).toEqual({ placeId: null, name: 'Test cabin' });

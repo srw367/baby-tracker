@@ -1,6 +1,6 @@
-// #156b, version 4 (outings-and-growth.md 2.1, data-model-and-storage.md 7.4): the phones' version 3 data, and that of
-// versions 1 and 2, becomes version 4 with only the version changed, in one pass, and stays as it was when the upgrade
-// fails. Version 4 is written out as a number here: it is the requirement. Synthetic data only.
+// #156b, then #226: the phones' version 3 data, and that of versions 1 and 2 (outings-and-growth.md 2.1,
+// data-model-and-storage.md 7.4), becomes the current version, 5, with only the version changed, in one pass, and stays as it was when the upgrade
+// fails. The version is written out as a number here: it is the requirement. Synthetic data only.
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SCHEMA_VERSION } from '../../../src/domain/schema-version';
 import { validateEntry } from '../../../src/domain/validate';
@@ -42,7 +42,7 @@ function awkward(version: From) {
   };
 }
 
-describe('N-07.50 versions 1 to 3 upgrade to 4 with only the version changed', () => {
+describe('N-07.50 versions 1 to 3 upgrade to 5 with only the version changed', () => {
   test.each(FROM)('N-07.50 from version %i: every record and unknown field is kept, tombstones and running timers included, each written once', async (from) => {
     const extra = awkward(from);
     extra.entries.push(...(diapers(250, from) as never[]));
@@ -54,7 +54,7 @@ describe('N-07.50 versions 1 to 3 upgrade to 4 with only the version changed', (
 
     (await open(factory, name)).close();
 
-    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 4));
+    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 5));
     expect([...written].sort(), 'each record once').toEqual(recordKeys(before));
   });
 
@@ -75,20 +75,20 @@ describe('N-07.50 versions 1 to 3 upgrade to 4 with only the version changed', (
     expect(counts.at(-1)).toBe(total);
   });
 
-  test('N-07.50 a version 3 database at a patched native version 31 upgrades to 4 too', async () => {
+  test('N-07.50 a version 3 database at a patched native version 31 upgrades to 5 too', async () => {
     const { factory, name } = await oldDatabase(3);
     await patchNative(factory, name, 31);
     const before = await snapshot(factory, name);
     (await open(factory, name)).close();
-    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 4));
+    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 5));
   });
 
-  test('N-07.50 in a version 3 database a record left at version 1 or 2 ends at 4, unchanged otherwise', async () => {
+  test('N-07.50 in a version 3 database a record left at version 1 or 2 ends at 5, unchanged otherwise', async () => {
     const [one, two] = diapers(2, 3);
     const { factory, name } = await oldDatabase(3, { entries: [{ ...one!, schemaVersion: 1 }, { ...two!, schemaVersion: 2 }] });
     const before = await snapshot(factory, name);
     (await open(factory, name)).close();
-    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 4));
+    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 5));
   });
 
   test('N-07.50 the phone\'s version 3 data afterwards: confirmed doses, running timers, local settings, and an export equal to the old one', async () => {
@@ -106,14 +106,14 @@ describe('N-07.50 versions 1 to 3 upgrade to 4 with only the version changed', (
     const { file, counts } = buildExport(await h.backup.readSnapshot(), {
       now: v3Sample.exportedAt, deviceId: h.deviceId, appVersion: v3Sample.appVersion,
     });
-    const at4 = <T extends object>(r: T) => ({ ...r, schemaVersion: 4 });
+    const at5 = <T extends object>(r: T) => ({ ...r, schemaVersion: 5 });
     expect(counts.unreadable).toBe(0);
     expect(file).toEqual({
       ...v3Sample,
-      schemaVersion: 4,
-      entries: v3Sample.entries.map(at4),
-      places: v3Sample.places.map(at4),
-      sharedSettings: v3Sample.sharedSettings.map(at4),
+      schemaVersion: 5,
+      entries: v3Sample.entries.map(at5),
+      places: v3Sample.places.map(at5),
+      sharedSettings: v3Sample.sharedSettings.map(at5),
     });
     h.db.close();
   });
@@ -126,10 +126,10 @@ describe('N-07.50 versions 1 to 3 upgrade to 4 with only the version changed', (
     await (h.settings as unknown as { setBaby(v: unknown): Promise<void> }).setBaby({ ...BABY });
     h.db.close();
     const after = await snapshot(factory, name);
-    expect(after.version).toBe(40);
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(after.version).toBe(50);
+    expect(SCHEMA_VERSION).toBe(5);
     for (const table of VERSIONED) {
-      for (const r of after.stores[table]!.rows) expect((r as { schemaVersion: number }).schemaVersion).toBe(4);
+      for (const r of after.stores[table]!.rows) expect((r as { schemaVersion: number }).schemaVersion).toBe(5);
     }
   });
 });
@@ -171,10 +171,10 @@ describe('N-07.51 an upgrade that fails in the middle leaves everything as it wa
 
     vi.restoreAllMocks();
     (await open(factory, name)).close();
-    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 4));
+    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 5));
   });
 
-  test.each([1, 2] as const)('N-07.51 from version %i, aborted halfway: still that version, then it upgrades to 4 in one go', async (from) => {
+  test.each([1, 2] as const)('N-07.51 from version %i, aborted halfway: still that version, then it upgrades to 5 in one go', async (from) => {
     const { factory, name } = await oldDatabase(from, { entries: diapers(250, from) });
     const before = await snapshot(factory, name);
     watchUpgradeWrites((n) => (n === 100 ? (tx) => tx.abort() : undefined));
@@ -184,6 +184,6 @@ describe('N-07.51 an upgrade that fails in the middle leaves everything as it wa
 
     vi.restoreAllMocks();
     (await open(factory, name)).close();
-    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 4));
+    expect(await snapshot(factory, name)).toStrictEqual(stamped(before, 5));
   });
 });

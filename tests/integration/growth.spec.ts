@@ -4,6 +4,7 @@
 //
 // Accessible names the implementer must match: Home button "Growth"; textboxes whose names hold "(lb)", "(oz)", "(in)",
 // "(kg)", "(cm)", each with inputmode="decimal"; the buttons "Save" and "Delete".
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { eid, fDiaper, stored, type Rec } from '../fixtures/export-builders';
@@ -214,7 +215,7 @@ test.describe('F-10.6 a new entry', () => {
   test('F-19 the temporary default place is the place of a new entry', async ({ page, context, baseURL }) => {
     await start(page, context, baseURL);
     await putRaw(page, 'sharedSettings', {
-      key: 'tempLocation', value: { placeId: null, name: 'Test cabin' }, schemaVersion: 4, updatedAt: T - HOUR, rev: null, dirty: 1, localSeq: 1,
+      key: 'tempLocation', value: { placeId: null, name: 'Test cabin' }, schemaVersion: SCHEMA_VERSION, updatedAt: T - HOUR, rev: null, dirty: 1, localSeq: 1,
     });
     await btn(page, 'Growth').click();
     await box(page, 'lb').fill('12');

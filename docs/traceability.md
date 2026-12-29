@@ -1904,10 +1904,8 @@ Design: `docs/design/solids.md` (ADR 0024). Level: Vitest (V) or Playwright WebK
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.22 None is pressed when the form opens; saving without touching Reaction stores "none" | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.23 scale 3 and oz 1.5 store as entered; typing 2 oz then choosing 4 on the scale stores only the scale | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.23 with the metric setting (deviceMeta units, raw) the volume is ml and 30 ml stores { value: 30, unit: ml } | passing |
-| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24a mixed-with Nothing saves | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24b mixed-with Formula saves | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24c mixed-with Breast milk saves | passing |
-| F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24d mixed-with Other saves | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24e mixed-with untouched stores null | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.24f tapping the selected mixed-with chip again clears it and stores null | passing |
 | F-18 | 1 | `tests/integration/solids.spec.ts` | F-18.25 Save with no food, liking or amount shows the three messages, focuses Food, writes nothing | passing |
@@ -3023,7 +3021,7 @@ No behaviour change. `decimal()` and `numberHint()` moved to `src/ui/view/number
 | F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 refuses {blank, signs, comma, stray point, spaces, text, exponent and other forms, non-ASCII digits} | passing |
 | F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 very long input has no length limit and is read as Number() reads it | passing |
 | F-10, F-21 | 3 | `tests/unit/ui/number-text.test.ts` | F-10 / F-21 {typed text}: the comma, trailing point or general hint | passing |
-| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 the version is 4, and tables, keys and indexes are those of the snapshot | passing |
+| N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 the version is 5, and tables, keys and indexes are those of the snapshot | failing until #226 (expects version 5) |
 | N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.47 control: {each frozen version 3 file} has its frozen hash | passing (control) |
 | N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 every raw record and local-only field is as it was, the dose history flag included | passing |
 | N-07 | 3 | `tests/unit/db/fixtures-v3.test.ts` | N-07.48 the repository reads it: every entry, the running timers, the confirmed doses, and an export equal to the sample | passing |
@@ -3566,7 +3564,7 @@ Tests marked "control" pass before the change.
 | F-14 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-14.5 F-14.9 the stopped outing stays stopped and the text names the outing timer | passing |
 | F-22 | 3 | `tests/unit/repo/v4-entries.test.ts` | F-22 control: a catch-up batch refuses the kind {…} | passing (control) |
 | S-13 | 3 | `tests/unit/repo/v4-entries.test.ts` | S-13 control: growth and outing entries count as no sleep, feed or diaper | passing (control) |
-| D-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | D-09.62 what the repository wrote comes back the same on another phone | passing |
+| D-09 | 3 | `tests/unit/repo/v4-entries.test.ts` | D-09.62 what the repository wrote comes back the same on another phone | failing until #226 (expects version 5) |
 | S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 it is not seeded: a new phone has no record and reads null | passing |
 | S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 setBaby writes like the other settings, and getBaby reads it back | passing |
 | S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 null clears it and keeps the record (D-05), with rev as it was | passing |
@@ -3583,8 +3581,8 @@ Tests marked "control" pass before the change.
 | F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a file with two running outings is refused | passing |
 | F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing in a file is refused while one runs on the phone | passing |
 | F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing comes in beside a running sleep and a running feed | passing |
-| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 a version {…} backup: every record is stored at version 4 and otherwise as in the file | passing |
-| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 the backup made before the update holds nothing new for the updated phone | passing |
+| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 a version {…} backup: every record is stored at version 5 and otherwise as in the file | failing until #226 (expects version 5) |
+| N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 the backup made before the update holds nothing new for the updated phone | failing until #226 (expects version 5) |
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the JSON round trip keeps it | passing |
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 control: the CSV holds neither the birth date nor the sex | passing (control) |
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the preview says what will be added, with both values | passing |
@@ -3595,15 +3593,15 @@ Tests marked "control" pass before the change.
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.3 the same value again changes nothing and gets no line | passing |
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.2 an extra key in the file is dropped, not stored and not refused | passing |
 | S-07 | 3 | `tests/unit/io/v4-files.test.ts` | S-07.1 P-09 a file with {…} is refused, and no problem repeats the value | passing |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 from version {…}: every record and unknown field is kept, tombstones and running timers included, each written once | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 from version {…}: every record and unknown field is kept, tombstones and running timers included, each written once | failing until #226 (expects version 5) |
 | N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 from version 3 the upgrade is reported once, so the updating screen shows, and counts to the end | passing |
 | N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 control: from version {1,2} the upgrade is reported once, so the updating screen shows, and counts to the end | passing (control) |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 a version 3 database at a patched native version 31 upgrades to 4 too | passing |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 in a version 3 database a record left at version 1 or 2 ends at 4, unchanged otherwise | passing |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 the phone's version 3 data afterwards: confirmed doses, running timers, local settings, and an export equal to the old one | passing |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 after the upgrade the version 3 phone holds a growth entry, a running outing and the baby setting | passing |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version 3, {…}: still version 3 with every record, then it upgrades | passing |
-| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version {…}, aborted halfway: still that version, then it upgrades to 4 in one go | passing |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 a version 3 database at a patched native version 31 upgrades to 5 too | failing until #226 (expects version 5) |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 in a version 3 database a record left at version 1 or 2 ends at 5, unchanged otherwise | failing until #226 (expects version 5) |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 the phone's version 3 data afterwards: confirmed doses, running timers, local settings, and an export equal to the old one | failing until #226 (expects version 5) |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.50 after the upgrade the version 3 phone holds a growth entry, a running outing and the baby setting | failing until #226 (expects version 5) |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version 3, {…}: still version 3 with every record, then it upgrades | failing until #226 (expects version 5) |
+| N-07 | 3 | `tests/unit/db/v4-upgrade.test.ts` | N-07.51 from version {…}, aborted halfway: still that version, then it upgrades to 5 in one go | failing until #226 (expects version 5) |
 | N-07 | 3 | `tests/unit/db/version-3-build.test.ts` | N-07.52 control: a version 4 backup is refused as newer, before any record is read | passing (control) |
 | N-07 | 3 | `tests/unit/db/version-3-build.test.ts` | N-07.52 control: a version 4 database is refused as too new and nothing in it changes | passing (control) |
 | F-11 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-11 {…} opens its own route, and formats back | passing |
@@ -3631,7 +3629,7 @@ Tests marked "control" pass before the change.
 | F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.8 a damaged growth entry has its kind word and no Stop | passing |
 | F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.10 a missing start and a missing type on an outing | passing |
 | F-14 | 3 | `tests/unit/ui/v4-kinds.test.ts` | F-14.10 control: the sleep texts do not change | passing (control) |
-| N-07 | 3 | `tests/integration/version-4.spec.ts` | N-07.34 from version 3 every raw record carries version 4 after the upgrade, and nothing else changed | passing |
+| N-07 | 3 | `tests/integration/version-4.spec.ts` | N-07.34 from version 3 every raw record carries version 5 after the upgrade, and nothing else changed | failing until #226 (expects version 5) |
 | S-07 | 3 | `tests/integration/version-4.spec.ts` | S-07.5 Settings shows the line and Clear only when a value is stored; Clear asks, then stores null; no value is shown or logged | passing |
 | F-14 | 3 | `tests/integration/version-4.spec.ts` | F-14.7 the card of a running walk says Walk, and so does the toast after Stop | passing |
 | S-07 | 3 | `tests/unit/repo/v4-baby.test.ts` | S-07.4 none without a record and after clearing, saved for a readable value | passing |
@@ -3998,7 +3996,7 @@ The tests were written before the code. `%i` and `%s` stand for the cases of a `
 | N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 the spreadsheet has no trace of them: the same text, and nothing counted as unreadable | passing (#184) |
 | N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 the version 3 to 4 upgrade writes no pair record | passing (#184) |
 | N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 an upgraded phone takes a file with pair records and backs them up | passing (#184) |
-| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 a version 3 file that holds pair records is accepted and migrated, like a version 3 file that holds growth, outing or baby records | passing (#184) |
+| N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 a version 3 file that holds pair records is accepted and migrated, like a version 3 file that holds growth, outing or baby records | failing until #226 (expects version 5) |
 | N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 a version 3 backup (0.2.0) imports as before onto a phone with pair records: they are untouched and no answers line shows | passing (#184) |
 | N-07, D-09 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-07.122 nothing in version 4 writes a pair record: logging, deleting, undoing, settings and an import leave none | passing (#184) |
 | N-10 | 3 | `tests/unit/repo/pair-settings.test.ts` | N-10.10 949 others and 5,000 pair records: the medicine is added | passing (#184) |
@@ -4064,3 +4062,64 @@ D-09.57 and D-09.58 above now expect the download texts and the download.
 | D-09 | 1 | `tests/integration/android-save.spec.ts` | D-09.100 Save file still shares the JSON backup and the CSV, and nothing is downloaded | passing (pins existing behaviour) |
 | D-09 | 1 | `tests/integration/android-save.spec.ts` | D-09.101 a download that cannot be started: the line with its code, the panel stays ready, lastExportAt is not set | passing |
 | D-09 | 1 | `tests/trial/marks.spec.ts` | D-09.102 N-07 downloaded backups of the test build are named TEST- | passing (local WebKit) |
+
+## #226 Several "Mixed with" choices (F-18, ADR 0064): tests written before the code
+
+Design: `docs/design/solids.md` 17. `mixed-with.spec.ts` runs in the iPhone and the Android project. N-07.M6 is manual (17.6).
+F-18.24a and F-18.24d (Nothing and Other on a new form) are removed: the PO dropped both.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-07 | 1 | `tests/unit/db/fixtures-v4.test.ts` | N-07.123 control: %s has its frozen hash | passing (control) |
+| N-07 | 1 | `tests/unit/db/fixtures-v4.test.ts` | N-07.123 control: it holds every kind, each old mixedWith value, deleted solids, running timers, baby and pair settings | passing (control) |
+| N-07 | 1 | `tests/unit/db/fixtures-v4.test.ts` | N-07.123 control: the current app keeps the tables of the snapshot | passing (control) |
+| N-07 | 1 | `tests/unit/db/fixtures-v4.test.ts` | N-07.123 control: the current app opens a stored v4 database with every record and local field kept | passing (control) |
+| N-07 | 1 | `tests/unit/db/fixtures-v4.test.ts` | N-07.123 control: every record of the sample is valid and the import check accepts the file | passing (control) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.45 %s is valid in both modes | failing (written before the code) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.45 %s is details.mixedWith/bad-value in both modes | passing (before the feature) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.46 no choice is null, one choice is a plain code | failing (written before the code) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.46 every tapping order of %j gives that list | failing (written before the code) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.46 the input is not changed | failing (written before the code) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.47 a list is copied into a new plain array with the same items | failing (written before the code) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.47 the faulty list %j is left as it is | passing (before the feature) |
+| F-18 | 1 | `tests/unit/domain/mixed-with.test.ts` | F-18.47 control: %j passes through unchanged | passing (control) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.48 mixedWith %j reads "%s" | failing (written before the code) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.48 the text stays between the amount and the reaction | failing (written before the code) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.48 control: the faulty value %j gives [] without throwing | passing (control) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.50 editing %j holds that value, and saving without a change writes nothing | passing (before the feature) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.50 changing the liking of an entry with %s keeps the value | passing (before the feature) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.51 a new choice on an old entry is saved as that choice alone | passing (before the feature) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.49 a list in the form state goes into a new entry as it is | passing (before the feature) |
+| F-18 | 1 | `tests/unit/ui/mixed-with-vm.test.ts` | F-18.45 an entry with a list can be shown by the edit form; one with a faulty list cannot | failing (written before the code) |
+| F-18 | 1 | `tests/unit/repo/mixed-with.test.ts` | F-18.45 %j is stored and read back after a restart | failing (written before the code) |
+| F-18 | 1 | `tests/unit/repo/mixed-with.test.ts` | F-18.45 control: the faulty list %j is refused, not repaired, and nothing is written | passing (control) |
+| F-18 | 1 | `tests/unit/repo/mixed-with.test.ts` | F-18.35 the food of an entry with a list is among the recent foods | failing (written before the code) |
+| F-18 | 1 | `tests/unit/repo/mixed-with.test.ts` | F-18.51 replacing %s with a list, then Undo, brings the old value back | failing (written before the code) |
+| D-09 | 1 | `tests/unit/io/mixed-with-files.test.ts` | D-09.103 %j gives the cell "%s" and keeps the columns | failing (written before the code) |
+| D-09 | 1 | `tests/unit/io/mixed-with-files.test.ts` | D-09.104 lists and single choices survive export, wipe and import; the same file again changes nothing | failing (written before the code) |
+| D-09 | 1 | `tests/unit/io/mixed-with-files.test.ts` | D-09.104 a file whose copy has other choices keeps this phone's entry and adds no duplicate | failing (written before the code) |
+| D-09 | 1 | `tests/unit/io/mixed-with-files.test.ts` | D-09.104 control: a file with the faulty list %j is refused whole and nothing is written | passing (control) |
+| N-07 | 1 | `tests/unit/db/v5-upgrade.test.ts` | N-07.123 SCHEMA_VERSION is 5 | failing (written before the code) |
+| N-07 | 1 | `tests/unit/db/v5-upgrade.test.ts` | N-07.123 the phone's version 4 data: same counts and contents, every record written once, local data untouched | failing (written before the code) |
+| N-07 | 1 | `tests/unit/db/v5-upgrade.test.ts` | N-07.123 from version %i: every record, tombstones and running timers included, ends at 5 unchanged otherwise | failing (written before the code) |
+| N-07 | 1 | `tests/unit/db/v5-upgrade.test.ts` | N-07.123 %s: everything stays at version 4, then it upgrades | failing (written before the code) |
+| N-07 | 1 | `tests/unit/db/v5-upgrade.test.ts` | N-07.124 a version %i backup: every record is stored at version 5 with its contents, mixedWith included | failing (written before the code) |
+| N-07 | 1 | `tests/unit/db/v5-upgrade.test.ts` | N-07.124 an upgraded phone finds its own version 4 backup unchanged: nothing new, nothing duplicated | failing (written before the code) |
+| N-07 | 1 | `tests/unit/db/version-4-build.test.ts` | N-07.124 control: a version 5 backup with a list is refused as newer, with no record problems | passing (control) |
+| N-07 | 1 | `tests/unit/db/version-4-build.test.ts` | N-07.124 control: a version 5 database is refused as too new and nothing in it changes | passing (control) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.49 a new form offers exactly Formula, Breast milk and Cereal, none selected | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.49 choosing {…} shows each as selected and stores {…} | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.49 deselecting one of two leaves a plain code | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.49 deselecting all stores null | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.49 an entry with two choices opens with both selected; reselecting them in another order is no change | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.49 removing one choice of a stored entry and saving stores the other; Undo brings both back | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.50 an old entry with {…} shows it as a fourth selected chip, and a new form never does | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.50 saving an entry with {…} without a change leaves the record untouched | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.50 changing the liking of an entry with {…} keeps the value | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.51 on an entry with {…}, a new choice deselects it and tapping it brings it back; it can be cleared | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.51 saving Cereal over {…} stores "cereal"; Undo brings {…} back | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.48 the timeline reads "With formula, breast milk and cereal" for an entry logged with all three | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.45 control: a stored faulty list shows the load error instead of the form | passing (control) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.49 at 320 px width the three chips of a new form fit, also when all are selected | failing (written before the code) |
+| F-18 | 1 | `tests/integration/mixed-with.spec.ts` | F-18.50 at 320 px width the four chips of an old entry fit | failing (written before the code) |
+| N-07 | 1 | `tests/integration/version-5.spec.ts` | N-07.34 from version 4 every raw record carries version 5 after the upgrade, and nothing else changed | failing (written before the code) |

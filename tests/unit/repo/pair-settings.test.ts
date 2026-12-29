@@ -142,7 +142,7 @@ describe('N-07.122 older data and this version', () => {
     const plan = await importOk(h, f);
     expect(plan.summary.settings.new).toBe(5);
     expect(answersLines(plan)).toEqual([answers(4)]);
-    expect((await rawDump(h.factory, h.name)).entries.map((e) => [e.kind, e.schemaVersion])).toEqual([['growth', 4], ['outing', 4]]);
+    expect((await rawDump(h.factory, h.name)).entries.map((e) => [e.kind, e.schemaVersion])).toEqual([['growth', 5], ['outing', 5]]);
     for (const rec of fPairs(4)) expect(await row(h, rec.key as string)).toEqual(stored(rec));
   });
 

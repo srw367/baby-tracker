@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import { test, expect, devices, type Page } from '@playwright/test';
 import { allEntries, btn, entryOf, fixClock, goTo, HOUR, ID_BOTTLE, open, putRaw, saveBtn, seedBottle, setNow, T, toast, getAll, STORE_DB } from './support';
 
@@ -239,7 +240,7 @@ for (const [id, route] of [
     await fixClock(context);
     await open(page, baseURL);
     await putRaw(page, 'sharedSettings', {
-      key: 'baby', value: { birthDate: '2026-03-04', sex: 'female' }, schemaVersion: 4,
+      key: 'baby', value: { birthDate: '2026-03-04', sex: 'female' }, schemaVersion: SCHEMA_VERSION,
       updatedAt: T - HOUR, rev: null, dirty: 1, localSeq: 1,
     });
     const fails = id === 'F-13.26';

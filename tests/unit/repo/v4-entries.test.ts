@@ -301,7 +301,7 @@ describe('D-09.62 the stored records of a restored version 4 backup', () => {
     await create(source, { kind: 'outing', details: { type: 'outing' }, start: NOW - HOUR, end: NOW });
     const { file, counts } = await exportOf(source);
     expect(counts.unreadable).toBe(0);
-    expect(file.schemaVersion).toBe(4);
+    expect(file.schemaVersion).toBe(5);
 
     const h = await openBackupHarness({ now: NOW });
     await restore(h, file);

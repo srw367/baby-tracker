@@ -90,13 +90,13 @@ describe('N-07.47 the frozen version 3 files are unchanged', () => {
   });
 });
 
-describe('N-07.47 version 4 keeps the tables of the frozen v3 snapshot', () => {
-  test('N-07.47 the version is 4, and tables, keys and indexes are those of the snapshot', async () => {
+describe('N-07.47 version 5 keeps the tables of the frozen v3 snapshot', () => {
+  test('N-07.47 the version is 5, and tables, keys and indexes are those of the snapshot', async () => {
     const h = await openHarness();
     const snapshot = new Dexie('v3-snapshot', { indexedDB: new IDBFactory() as unknown as globalThis.IDBFactory, IDBKeyRange });
     snapshot.version(V3_VERSION).stores(V3_STORES);
     await snapshot.open();
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(SCHEMA_VERSION).toBe(5);
     expect(schemaOf(h.db)).toEqual(schemaOf(snapshot));
     snapshot.close();
     h.db.close();

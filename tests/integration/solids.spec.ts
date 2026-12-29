@@ -15,7 +15,7 @@ import {
 //  - Amount: group named /eat/i (question "How much did baby eat?") with buttons "1".."5"; type toggle = buttons "1–5" and "oz" (or "ml")
 //    in the same screen; the volume box is a textbox named /amount/i.
 //  - Reaction: group named "Reaction" with buttons "None", "S", "M", "L" (aria-pressed). Mixed with: group named /mixed with/i with
-//    buttons "Nothing", "Formula", "Breast milk", "Other" (aria-pressed). Time: group "Time" with the same offset chips as the other forms.
+//    buttons "Formula", "Breast milk", "Cereal" (aria-pressed). Time: group "Time" with the same offset chips as the other forms.
 //  - Errors read exactly: "Enter the food.", "Choose how much baby liked it.", "Enter the amount.".
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
@@ -127,16 +127,6 @@ test('F-18.23 with the metric setting (deviceMeta units, raw) the volume is ml a
   expect(dOf((await solidsOf(page))[0]!).amount).toEqual({ value: 30, unit: 'ml' });
 });
 
-test('F-18.24a mixed-with Nothing saves', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await open(page, baseURL, '#/log/solids');
-  await fillRequired(page, 'Food');
-  await mixedBtn(page, 'Nothing').click();
-  await saveBtn(page).click();
-  await expect(toast(page)).toContainText('Solids logged');
-  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['nothing']);
-});
-
 test('F-18.24b mixed-with Formula saves', async ({ page, context, baseURL }) => {
   await fixClock(context);
   await open(page, baseURL, '#/log/solids');
@@ -155,16 +145,6 @@ test('F-18.24c mixed-with Breast milk saves', async ({ page, context, baseURL })
   await saveBtn(page).click();
   await expect(toast(page)).toContainText('Solids logged');
   expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['breast_milk']);
-});
-
-test('F-18.24d mixed-with Other saves', async ({ page, context, baseURL }) => {
-  await fixClock(context);
-  await open(page, baseURL, '#/log/solids');
-  await fillRequired(page, 'Food');
-  await mixedBtn(page, 'Other').click();
-  await saveBtn(page).click();
-  await expect(toast(page)).toContainText('Solids logged');
-  expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['other']);
 });
 
 test('F-18.24e mixed-with untouched stores null', async ({ page, context, baseURL }) => {

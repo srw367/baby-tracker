@@ -179,12 +179,12 @@ describe('F-14.5 never two running outings', () => {
 });
 
 describe('N-07.52 backups of versions 1 to 3 import into this app', () => {
-  const at4 = <T extends object>(r: T) => ({ ...r, schemaVersion: 4 });
+  const at5 = <T extends object>(r: T) => ({ ...r, schemaVersion: 5 });
   test.each([
     [1, v1Sample],
     [2, v2Sample],
     [3, v3Sample],
-  ])('N-07.52 a version %i backup: every record is stored at version 4 and otherwise as in the file', async (version, sample) => {
+  ])('N-07.52 a version %i backup: every record is stored at version 5 and otherwise as in the file', async (version, sample) => {
     expect(sample.schemaVersion).toBe(version);
     const h = await openBackupHarness({ now: sample.exportedAt + HOUR });
     await restore(h, sample);
@@ -192,7 +192,7 @@ describe('N-07.52 backups of versions 1 to 3 import into this app', () => {
     for (const table of ['entries', 'places', 'sharedSettings'] as const) {
       const key = table === 'sharedSettings' ? 'key' : 'id';
       const got = new Map(stripLocal(dump[table]).map((r) => [r[key], r]));
-      for (const r of sample[table] as unknown as Rec[]) expect(got.get(r[key])).toStrictEqual(at4(r));
+      for (const r of sample[table] as unknown as Rec[]) expect(got.get(r[key])).toStrictEqual(at5(r));
       expect(got.size).toBeGreaterThanOrEqual(sample[table].length);
     }
   });
@@ -202,7 +202,7 @@ describe('N-07.52 backups of versions 1 to 3 import into this app', () => {
     const name = 'v3-then-its-own-backup';
     await createV3Database(factory, name);
     const h = await openBackupHarness({ factory, name, now: v3Sample.exportedAt + HOUR });
-    expect((await rawDump(factory, name)).entries.every((e) => e.schemaVersion === 4)).toBe(true);
+    expect((await rawDump(factory, name)).entries.every((e) => e.schemaVersion === 5)).toBe(true);
     const plan = await planOf(h, v3Sample);
     expect(plan.summary.nothingToDo).toBe(true);
     expect(plan.summary.settingChanges).toEqual([]);
