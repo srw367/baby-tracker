@@ -64,7 +64,12 @@ export interface SyncEngine {
   syncNow(): Promise<void>;
   /** Resolves when the rounds started so far have ended. */
   settled(): Promise<void>;
-  status(): Promise<SyncStatus>;
+  /** `quick`: for the Home line. Only the unsent rows are read; `damaged` is then 0. */
+  status(quick?: boolean): Promise<SyncStatus>;
+  /** Removes the token. Entries, unsent changes and what was fetched stay; nothing is sent until connected again. */
+  disconnect(): Promise<void>;
+  /** Told when a request was answered or failed: `status()` may say something new. Returns what ends it. */
+  onChange(listener: () => void): () => void;
   /** Cancels every timer. */
   stop(): void;
 }
@@ -84,7 +89,9 @@ type Halt = 'not-connected' | 'other-server';
 
 export function createSyncEngine(deps: EngineDeps): SyncEngine {
   const { repo, send, appVersion } = deps;
-  let deviceId = deps.deviceId;
+  let paired: Uuid | null = null; // the author the server gave; until then `deps.deviceId`, as it is now
+  const listeners = new Set<() => void>();
+  const tell = () => listeners.forEach((l) => l());
   let problem: SyncProblem | null = null;
   let clockFastMs: number | null = null;
   let failures = 0;
@@ -126,10 +133,11 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     if (word === 'not-connected' || word === 'other-server') {
       halted = true;
       cancelTimers();
-      return;
+    } else {
+      failures += 1;
+      schedule(RETRY_MS[failures - 1] ?? EVERY_MS);
     }
-    failures += 1;
-    schedule(RETRY_MS[failures - 1] ?? EVERY_MS);
+    tell();
   }
 
   async function halt(sent: PreparedRequest, reason: Halt): Promise<Halt> {
@@ -220,6 +228,7 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
       if (typeof taken === 'string') return fail(taken);
       failures = 0;
       problem = taken.stop === 'update-app' ? 'update-app' : null;
+      tell();
       if (taken.stop === 'update-app') break;
       if (taken.stop === 'lost-changes') {
         idleSince = null;
@@ -270,16 +279,25 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
       if (typeof taken === 'string' && taken !== 'new-number') problem = taken;
     } catch {
       // Nothing was sent: the next start sends it.
+    } finally {
+      tell();
     }
   }
 
-  function connected(pair: PairReply): void {
-    deviceId = pair.deviceId;
-    halted = false;
+  /** What this engine remembers of one connection. */
+  function forget(): void {
     problem = null;
+    clockFastMs = null;
     failures = 0;
     refused.clear();
     held.clear();
+  }
+
+  function connected(pair: PairReply): void {
+    paired = pair.deviceId;
+    halted = false;
+    forget();
+    tell();
     void syncNow();
   }
 
@@ -292,6 +310,7 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     async connect(setupCode) {
       let wire: WireReply;
       try {
+        const deviceId = paired ?? deps.deviceId;
         wire = await send({ call: 'pair', body: JSON.stringify({ protocol: PROTOCOL, code: setupCode, deviceId }) });
       } catch {
         return { result: 'offline' };
@@ -341,11 +360,27 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
       while (underWay.size > 0) await Promise.all([...underWay]);
     },
 
-    async status() {
-      const [state, counts] = await Promise.all([repo.state(), repo.counts()]);
+    async disconnect() {
+      await repo.disconnect();
+      halted = true;
+      cancelTimers();
+      forget();
+      tell();
+    },
+
+    onChange(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+
+    async status(quick) {
+      const unsent = async () => ({ waiting: (await repo.state()) ? await repo.waiting() : 0, damaged: 0 });
+      const [state, counts] = await Promise.all([repo.state(), quick ? unsent() : repo.counts()]);
+      // Never connected, or disconnected by a parent: there is nothing to say about the server.
+      const off = state === null || state.stopped === 'disconnected';
       return {
         connected: state !== null && !state.stopped,
-        problem: state?.stopped ?? problem,
+        problem: off ? null : ((state.stopped as SyncProblem | undefined) ?? problem),
         lastSyncAt: state?.lastSyncAt ?? null,
         waiting: counts.waiting,
         refused: [...refused.values()],

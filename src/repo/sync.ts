@@ -9,7 +9,7 @@ import { isBaby } from '../domain/baby';
 import { own } from '../domain/rebuild';
 import { rebuildRecord, recordIssues } from '../domain/read-record';
 import type { Entry, EntryRecord, UtcMs, Uuid } from '../domain/types';
-import { PAIR_PREFIX } from '../domain/validate';
+import { PAIR_PREFIX, UUID_V4 } from '../domain/validate';
 import { isUntouchedDefault, nextSeq, sameMedicineDose, updatedAtFor } from '../domain/write-rules';
 import type { SettingChange } from '../io/merge';
 import { BODY_MAX_BYTES, PROTOCOL, PUSH_MAX, REQUEST_IDS_MAX, recordId } from '../sync/protocol';
@@ -33,8 +33,8 @@ export interface SyncState {
   lastSyncAt: UtcMs | null;
   backupAt: UtcMs | null;
   checkedAt: UtcMs | null;
-  /** Nothing is sent until the phone is connected again. */
-  stopped?: StopReason;
+  /** Nothing is sent until the phone is connected again. `disconnected`: a parent's own doing. */
+  stopped?: StopReason | 'disconnected';
   /** A check of section 3.4 has started its full round: the next check only reports. */
   fullRound?: boolean;
   /** What that next check still found; cleared by a check that agrees. */
@@ -107,6 +107,10 @@ export interface SyncNotice {
   /** `setting`: what the first sync changed, as the import words it. */
   change?: SettingChange;
   answers: NoticeAnswer[];
+  /** The entry as it is now, or null. */
+  current?: Entry | null;
+  /** Names what is shown here: an answer that carries it is refused once that has changed. */
+  version?: string;
 }
 
 export interface SyncRepository {
@@ -126,9 +130,19 @@ export interface SyncRepository {
   /** 401 and 409 other-server. */
   halt(sent: PreparedRequest, reason: StopReason): Promise<void>;
   counts(): Promise<{ waiting: number; damaged: number }>;
+  /** As `counts().waiting`, reading only the unsent rows. */
+  waiting(): Promise<number>;
+  /** Removes the token; every row, `since` and `seen` stay. A reply still under way is then thrown away. */
+  disconnect(): Promise<void>;
+  /** What the "same phone" question of section 9 depends on. */
+  samePhoneFacts(): Promise<{ connected: boolean; ownEntries: number; deviceId: Uuid }>;
+  /** Makes this phone the author `id`. Refused once it was connected or has an entry of its own. */
+  takeDeviceId(id: Uuid): Promise<void>;
+  /** The same inside a transaction over entries and deviceMeta. Call what it returns once that has committed. */
+  takeDeviceIdWithin(id: Uuid): Promise<() => void>;
   /** Unanswered, medicine first. */
   notices(): Promise<SyncNotice[]>;
-  answer(key: string, answer: NoticeAnswer): Promise<void>;
+  answer(key: string, answer: NoticeAnswer, version?: string): Promise<void>;
 }
 
 /** Tells `changed` whenever a row is written as unsent, for the engine's `saved()`. */
@@ -152,7 +166,11 @@ const NOTICES_KEY = 'syncNotices';
 const NOTICES_MAX = 50;
 const ANSWERED_MAX = 500;
 const CHECK_EVERY_MS = 24 * 3_600_000;
+/** Older than this, what a sync brought needs a full search (same-event.md 3). */
+const RECENT_MS = 7 * 86_400_000;
 const CHUNK = 200;
+/** The words a refusal may carry (section 2). Another one is not kept: an error is never free text. */
+const REFUSED_CODES: readonly string[] = ['bad-record', 'too-big', 'full', 'newer-stored'];
 /** A record's own word on these is never taken: they are the phone's and the server's. */
 const LOCAL = ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed'];
 /** "Equal" and "same values" of section 4.1. */
@@ -231,7 +249,7 @@ function replaced(table: SyncTable, row: Row | undefined, raw: WireRecord, rev: 
 
 // ---- Notices (section 4.3) --------------------------------------------------
 
-interface StoredNotice extends Omit<SyncNotice, 'answers'> {
+interface StoredNotice extends Omit<SyncNotice, 'answers' | 'current' | 'version'> {
   /** Every name this notice goes by, so that an answer covers each of them. */
   keys: string[];
   /** `changed`: the other version as text, for "equal to one already listed". */
@@ -314,20 +332,25 @@ function noteOtherVersion(
   });
 }
 
-/** What can be answered now, from the row as it is. */
-function answersFor(n: StoredNotice, row: Row | undefined): NoticeAnswer[] {
+/** What a notice shows: its own values and the entry's edit number. A later answer must still name it. */
+const versionOf = (n: StoredNotice, row: Row | undefined): string => stable([n.other, n.change ?? null, row?.localSeq ?? null]);
+
+/** What can be answered now, from the row as it is. `copied`: a live copy of the entry is there already. */
+function answersFor(n: StoredNotice, row: Row | undefined, copied: boolean): NoticeAnswer[] {
   if (n.type === 'repaired' || n.type === 'setting') return ['ok'];
   const other = n.other && !isNewer(n.other) ? incoming('entries', n.other) : null;
-  if (n.type === 'deleted') return other?.ok ? ['ok', 'bring-back'] : ['ok'];
+  if (n.type === 'deleted') return other?.ok && row?.deleted === 1 && !copied ? ['ok', 'bring-back'] : ['ok'];
   const current = row && readable('entries', row);
   // Not offered: a version this app can't read, and a running copy of a stopped timer (F-04).
   if (!other?.ok || !current || (other.record.running === 1 && current.running === 0)) return ['keep'];
-  return ['keep', current.deleted === 1 ? 'bring-back' : 'use-other'];
+  if (current.deleted !== 1) return ['keep', 'use-other'];
+  return copied ? ['keep'] : ['keep', 'bring-back'];
 }
 
 // ---- The repository ---------------------------------------------------------
 
-export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
+/** `onOlderPulled`: a sync has written what the older "Logged twice?" counts may depend on (same-event.md 3). */
+export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPulled?: () => void } = {}): SyncRepository {
   const table = (name: SyncTable) => db.table<Row, string>(name);
   const all = <T>(fn: () => Promise<T>): Promise<T> =>
     db.transaction('rw', db.deviceMeta, db.entries, db.places, db.sharedSettings, fn);
@@ -335,6 +358,43 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
   const save = async (state: SyncState): Promise<void> => {
     await db.deviceMeta.put({ key: SYNC_KEY, value: state });
   };
+
+  /** Whether a live copy of the entry, or of a copy of it, exists (same-event.md 5.2). */
+  async function liveCopy(id: string): Promise<boolean> {
+    const seen = new Set([id]);
+    for (const of of seen) {
+      const prefix = `${PAIR_PREFIX}back:${of}:`;
+      for (const record of await db.sharedSettings.where('key').startsWith(prefix).toArray()) {
+        if (record.value !== true) continue;
+        const copy = record.key.slice(prefix.length);
+        seen.add(copy);
+        if ((await db.entries.get(copy))?.deleted === 0) return true;
+      }
+    }
+    return false;
+  }
+
+  async function countWaiting(): Promise<number> {
+    let waiting = 0;
+    for (const name of TABLES) {
+      for (const row of await table(name).where('dirty').equals(1).toArray()) {
+        if (isUntouchedDefault(name, keyOf(name, row), row)) continue;
+        if (readable(name, row) || unreadDeletion(name, row)) waiting += 1;
+      }
+    }
+    return waiting;
+  }
+
+  async function takeWithin(id: Uuid): Promise<() => void> {
+    if (!UUID_V4.test(id)) throw new ConflictError('That is not a phone id', 'entry-changed');
+    if (await load()) throw new ConflictError('This phone has been connected', 'entry-changed');
+    const own = await db.entries.filter((e) => e.createdBy === deps.deviceId).count();
+    if (own > 0) throw new ConflictError('This phone has entries of its own', 'entry-changed');
+    await db.deviceMeta.put({ key: 'deviceId', value: id });
+    return () => {
+      deps.deviceId = id;
+    };
+  }
 
   /** An item of `push`, or null for a row that is not sent. Not async: inside a transaction only Dexie is awaited. */
   function itemOf(name: SyncTable, row: Row, skip: Set<string>, repairs: [SyncTable, Row][]): PushItem | null {
@@ -398,10 +458,13 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
       const item = itemOf('places', row, skip, repairs);
       if (item) to.add([item]);
     }
-    const keys = await table('entries').where('dirty').equals(1).primaryKeys();
-    for (let i = 0; i < keys.length && !to.full(); i += CHUNK) {
-      for (const row of await table('entries').bulkGet(keys.slice(i, i + CHUNK))) {
-        if (!row || named.has(keyOf('entries', row))) continue;
+    // A chunk with one request: one for each row is slow on a phone.
+    const unsent = () => table('entries').where('dirty').equals(1);
+    for (let i = 0, more = true; more && !to.full(); i += CHUNK) {
+      const rows = await unsent().offset(i).limit(CHUNK).toArray();
+      more = rows.length === CHUNK;
+      for (const row of rows) {
+        if (named.has(keyOf('entries', row))) continue;
         const item = itemOf('entries', row, skip, repairs);
         if (item && !to.add([item]) && to.size() > 0) return;
       }
@@ -532,7 +595,8 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     const newer = record !== undefined && isNewer(record) ? record : null;
     let next: Row | null = null;
     if (outcome === 'refused') {
-      if (same) out.refused.push({ table: name, id, code: result.code ?? 'bad-record' });
+      const code = REFUSED_CODES.includes(result.code!) ? result.code! : 'bad-record';
+      if (same) out.refused.push({ table: name, id, code });
       // The server lacks the offered row: unsent, or the next fetch would replace it.
       if (item.offer) next = { ...row, dirty: 1 };
     } else if (newer && same) {
@@ -662,7 +726,8 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     },
 
     async apply(sent, reply) {
-      return all(async (): Promise<Applied | null> => {
+      let older = false; // said once the reply is committed
+      const applied = await all(async (): Promise<Applied | null> => {
         const state = await load();
         const { request } = sent;
         if (!state || state.phoneNo !== request.phoneNo) return null;
@@ -685,13 +750,25 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
         }
 
         const notices = await openNotices(db);
-        const wrote = (name: SyncTable, before: Row | undefined, after: Row) => noteWrite(notices, next.first, name, before, after);
+        let searched = false; // an entry or an answer about a pair was written
+        const wrote = (name: SyncTable, before: Row | undefined, after: Row) => {
+          noteWrite(notices, next.first, name, before, after);
+          if (name === 'entries') {
+            searched = true;
+            const starts = [before?.start, after.start].filter((t): t is number => typeof t === 'number');
+            older ||= starts.some((t) => t < deps.now() - RECENT_MS);
+          } else if (keyOf(name, after).startsWith(PAIR_PREFIX)) searched = true;
+        };
 
         const lost: { lost: WireRecord; newer: WireRecord | null }[] = [];
+        const stored = new Map<string, number>(); // the rows step 2 left clean, and their rev
         let seen = next.seen;
         for (const [i, result] of reply.results.entries()) {
           seen = Math.max(seen, result.rev ?? 0);
-          const notTaken = await applyResult(request.push[i]!, result, out, wrote);
+          const notTaken = await applyResult(request.push[i]!, result, out, (name, before, after) => {
+            if (after.dirty === 0 && after.rev !== null) stored.set(`${name}:${keyOf(name, after)}`, after.rev as number);
+            wrote(name, before, after);
+          });
           if (notTaken) lost.push(notTaken);
         }
 
@@ -702,7 +779,9 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
             seen = Math.max(seen, r.rev);
             newerFrom ||= isNewer(r.record);
             if (newerFrom) continue;
-            await applyRecord(r.table, r.rev, r.record, notices, wrote);
+            // What step 2 has just stored under this rev comes back among the records: nothing to read or compare again.
+            // Passed by here, not inside: a long run of calls that read nothing lets the browser commit the transaction.
+            if (stored.get(`${r.table}:${keyOf(r.table, r.record)}`) !== r.rev) await applyRecord(r.table, r.rev, r.record, notices, wrote);
             last = r.rev;
           }
           // Not moved if another reply has moved it since, nor past a full round started meanwhile.
@@ -748,10 +827,16 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
           }
         }
 
+        if (searched && !older) {
+          const counts = (await db.deviceMeta.get('olderToCheck'))?.value as { medicine?: number; other?: number } | undefined;
+          older = (counts?.medicine ?? 0) + (counts?.other ?? 0) > 0;
+        }
         await notices.save();
         await save(next);
         return { more, unsent: unsent || next.offerFrom !== null, ...out, stop, mismatch: next.mismatch ?? null };
       });
+      if (applied && older) hooks.onOlderPulled?.();
+      return applied;
     },
 
     async newNumber(sent) {
@@ -767,46 +852,73 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     async halt(sent, reason) {
       await db.transaction('rw', db.deviceMeta, async () => {
         const state = await load();
-        // Not after the phone was connected again.
-        if (state?.phoneNo === sent.request.phoneNo) await save({ ...state, stopped: reason });
+        // Not after the phone was connected again, or disconnected.
+        if (state?.phoneNo !== sent.request.phoneNo) return;
+        // A token the server no longer takes is not kept (P-05).
+        await save({ ...state, stopped: reason, token: reason === 'not-connected' ? '' : state.token });
       });
     },
 
     async counts() {
       return db.transaction('r', db.entries, db.places, db.sharedSettings, async () => {
-        let waiting = 0;
         let damaged = 0;
         for (const name of TABLES) {
-          for (const row of await table(name).toArray()) {
-            const unread = !readable(name, row);
-            if (unread) damaged += 1;
-            if (unread && !unreadDeletion(name, row)) continue;
-            if (row.dirty === 1 && !isUntouchedDefault(name, keyOf(name, row), row)) waiting += 1;
-          }
+          for (const row of await table(name).toArray()) if (!readable(name, row)) damaged += 1;
         }
-        return { waiting, damaged };
+        return { waiting: await countWaiting(), damaged };
       });
     },
 
-    async notices() {
+    async waiting() {
+      return db.transaction('r', db.entries, db.places, db.sharedSettings, countWaiting);
+    },
+
+    async disconnect() {
+      await db.transaction('rw', db.deviceMeta, async () => {
+        const state = await load();
+        // A new phone number: whatever answers a request still under way is thrown away.
+        if (state) await save({ ...state, token: '', phoneNo: deps.uuid(), requestIds: [], stopped: 'disconnected' });
+      });
+    },
+
+    async samePhoneFacts() {
       return db.transaction('r', db.deviceMeta, db.entries, async () => {
+        const connected = (await load()) !== null;
+        const ownEntries = await db.entries.filter((e) => e.createdBy === deps.deviceId).count();
+        return { connected, ownEntries, deviceId: deps.deviceId };
+      });
+    },
+
+    async takeDeviceId(id) {
+      const done = await db.transaction('rw', db.deviceMeta, db.entries, () => takeWithin(id));
+      done();
+    },
+
+    takeDeviceIdWithin: takeWithin,
+
+    async notices() {
+      return db.transaction('r', db.deviceMeta, db.entries, db.sharedSettings, async () => {
         const list: SyncNotice[] = [];
         for (const n of (await readNotices(db)).list) {
           const { keys: _keys, same: _same, lost: _lost, ...notice } = n;
           const row = n.table === 'entries' ? await table('entries').get(n.id) : undefined;
-          list.push({ ...notice, answers: answersFor(n, row) });
+          const answers = answersFor(n, row, n.table === 'entries' && (await liveCopy(n.id)));
+          const current = row ? (without(row, LOCAL) as unknown as Entry) : null;
+          list.push({ ...notice, answers, current, version: versionOf(n, row) });
         }
         return list.sort((a, b) => Number(b.medicine) - Number(a.medicine));
       });
     },
 
-    async answer(key, answer) {
+    async answer(key, answer, version) {
       await all(async () => {
         const data = await readNotices(db);
         const notice = data.list.find((n) => n.key === key);
         if (!notice) return; // answered already
         const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
-        if (!answersFor(notice, row).includes(answer)) {
+        const copied = notice.table === 'entries' && (await liveCopy(notice.id));
+        const stale = version !== undefined && version !== versionOf(notice, row);
+        if (stale || !answersFor(notice, row, copied).includes(answer)) {
           throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
         }
         if (answer === 'use-other' || answer === 'bring-back') {

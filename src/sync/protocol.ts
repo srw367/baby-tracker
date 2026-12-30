@@ -1,6 +1,6 @@
 // Shapes of the two calls and the checks of a reply (docs/design/sync-and-server.md sections 2 and 6). Pure: no I/O,
 // no Dexie, no DOM. The other end of the wire is server/baby_server/api.py.
-import { LATEST_TIME_MS } from '../domain/limits';
+import { EARLIEST_TIME_MS, LATEST_TIME_MS } from '../domain/limits';
 import type { IanaZone, UtcMs, Uuid } from '../domain/types';
 
 export const PROTOCOL = 1;
@@ -79,14 +79,14 @@ export interface SyncReply {
 }
 
 /**
- * The reply as the phone may apply it, or null: not an object, another `server`, a list or number of the wrong shape, or
+ * The reply as the phone may apply it (a `backupAt` outside 2020 to 2100 counts as unknown, null), or null: not an object, another `server`, a list or number of the wrong shape, or
  * `results` that don't answer `push` item for item (with `lost-changes` they are empty). Unknown fields are ignored. The
  * records are not checked here, only that each one is the record it is said to be.
  */
 export function checkSyncReply(body: unknown, request: SyncRequest): SyncReply | null {
   if (!isObject(body) || body.server !== request.server) return null;
   const { now, appVersion, backupAt, results, beaten, records, since, more, stop, totals } = body;
-  if (!isCount(now) || typeof appVersion !== 'string' || !(backupAt === null || isCount(backupAt))) return null;
+  if (!isCount(now) || typeof appVersion !== 'string' || !(backupAt === null || typeof backupAt === 'number')) return null;
   if (!isNumber(since) || typeof more !== 'boolean') return null;
   if (!(stop === undefined || stop === 'update-app' || stop === 'lost-changes')) return null;
   if (!Array.isArray(results) || !Array.isArray(beaten) || !Array.isArray(records) || records.length > RECORDS_MAX) return null;
@@ -97,7 +97,10 @@ export function checkSyncReply(body: unknown, request: SyncRequest): SyncReply |
     (b: unknown) => isObject(b) && isTable(b.table) && typeof b.id === 'string' && isRev(b.rev) && isRecordOf(b.table, b.record, b.id),
   );
   const fetched = records.every((r: unknown) => isObject(r) && isTable(r.table) && isRev(r.rev) && isRecordOf(r.table, r.record));
-  return answers && replaced && fetched ? (body as unknown as SyncReply) : null;
+  if (!(answers && replaced && fetched)) return null;
+  // Only the backup line hangs on it: a wrong one must not stop syncing.
+  const known = isCount(backupAt) && backupAt >= EARLIEST_TIME_MS && backupAt <= LATEST_TIME_MS;
+  return { ...(body as unknown as SyncReply), backupAt: known ? backupAt : null };
 }
 
 /** A pair reply with a token and two ids, or null. */

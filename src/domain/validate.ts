@@ -46,7 +46,7 @@ function holdsTime(e: Entry, v: UtcMs): boolean {
   return e.start === v || e.end === v || (Array.isArray(segments) && segments.some((s) => s?.start === v || s?.end === v));
 }
 
-const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 type Rec = Record<string, unknown>;
 

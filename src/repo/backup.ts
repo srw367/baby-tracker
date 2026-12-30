@@ -107,7 +107,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
     },
 
     /** The write: all or nothing. Never rejects; every failure is a Refusal value. */
-    async applyImport(checked: CheckedFile, plan: ImportPlan, fileSize: number): Promise<ApplyResult> {
+    async applyImport(checked: CheckedFile, plan: ImportPlan, fileSize: number, within?: () => Promise<() => void>): Promise<ApplyResult> {
       try {
         if (!isCheckedFile(checked) || writesOf(plan) === undefined) return { ok: false, refusal: refuse('changed') };
 
@@ -122,10 +122,12 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
           return { ok: false, refusal: refuse('over-budget') };
         }
 
+        let committed: (() => void) | undefined;
         const summary = await db.transaction('rw', db.entries, db.places, db.sharedSettings, db.deviceMeta, async () => {
           const again = planFrom(checked, await readLocals(checked));
           if (!again.ok) throw new RefusedError(again.refusal);
           if (!matchesPreview(plan, again.plan)) throw new ImportChangedError();
+          committed = await within?.(); // part of the same write (the "same phone" answer), before any record
           const writes = writesOf(again.plan) ?? [];
           for (const w of writes) if (!isValidToWrite(w.table, w.record)) throw new ImportChangedError();
           const rows = (table: Table, mode: 'add' | 'put') => writes.filter((w) => w.table === table && w.mode === mode).map((w) => w.record);
@@ -139,6 +141,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
           if (again.plan.outcomes.some((o) => o.reason === 'local-damaged')) await startFullRound(db);
           return again.plan.summary;
         });
+        committed?.();
         try {
           hooks.onImported?.();
         } catch {

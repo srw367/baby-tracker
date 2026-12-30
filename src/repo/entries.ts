@@ -648,15 +648,22 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       slot = null;
       throw new ConflictError('The entry changed since', 'undo-changed');
     }
+    const connected = await isConnected(db);
+    let copy: Entry | undefined;
     for (const [i, { revert }] of a.rows.entries()) {
       if (revert === undefined) continue;
       const rec = rows[i]!;
-      // A synced deletion is final (design 7, point 1: the copy that undoes it comes with sync).
+      const updatedAt = updatedAtFor(rec.createdAt, t);
+      // Once connected, the removal is final (sync-and-server.md 4.4): the entry comes back as a copy (D-05).
+      if (revert === 'live' && connected) {
+        copy = await addCopy(db, deps, rec.id, { ...toEntry(rec), deleted: 0, updatedAt }, rec.doseHistoryConfirmed === 1);
+        continue;
+      }
       if (revert === 'live' && rec.rev !== null) throw new ConflictError('A synced deletion cannot be restored');
-      await db.entries.put({ ...rec, deleted: revert === 'live' ? 0 : 1, updatedAt: updatedAtFor(rec.createdAt, t), dirty: 1, localSeq: nextSeq(rec.localSeq) });
+      await db.entries.put({ ...rec, deleted: revert === 'live' ? 0 : 1, updatedAt, dirty: 1, localSeq: nextSeq(rec.localSeq) });
     }
     for (const s of settings) await db.sharedSettings.put({ ...s!, value: null, updatedAt: t, dirty: 1, localSeq: nextSeq(s!.localSeq) });
-    const entry = toEntry(rows[0]!);
+    const entry = copy ?? toEntry(rows[0]!);
     slot = null; // no redo
     return { entry, undo: { id: entry.id, before: entry } };
   }

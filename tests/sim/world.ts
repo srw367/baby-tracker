@@ -345,8 +345,13 @@ export class World {
       newNumber: (sent) => guard('newNumber', () => repo.newNumber(sent)),
       halt: (sent, reason) => guard('halt', () => repo.halt(sent, reason)),
       counts: () => guard('counts', () => repo.counts()),
+      waiting: () => guard('waiting', () => repo.waiting()),
+      disconnect: () => guard('disconnect', () => repo.disconnect()),
+      samePhoneFacts: () => repo.samePhoneFacts(),
+      takeDeviceId: (id) => repo.takeDeviceId(id),
+      takeDeviceIdWithin: (id) => repo.takeDeviceIdWithin(id),
       notices: () => guard('notices', () => repo.notices()),
-      answer: (k, a) => repo.answer(k, a),
+      answer: (k, a, v) => repo.answer(k, a, v),
     };
   }
 

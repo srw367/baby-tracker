@@ -31,6 +31,7 @@ export const sendHome: Send = async ({ call, body, token, keepalive }) => {
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
       keepalive: keepalive === true,
       cache: 'no-store',
+      credentials: 'omit', // the token header is the only thing that says who asks
       redirect: 'error',
       signal: abort.signal,
     });
