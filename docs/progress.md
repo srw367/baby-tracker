@@ -129,16 +129,18 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-30, 15:20 UTC. Version 0.3.0 with "Logged twice?" (#250) is live. Phase 2 comes before Phase 4 (PO, 2026-12-29). GitHub Issues are the task list; this is the summary.
+As of 2026-12-30, 22:45 UTC. The real server runs on the Pi and the first phone uses it; the second phone follows. After that feature work pauses for faster tests and lower usage (decision 418). Phase 2 comes before Phase 4 (PO, 2026-12-29). GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
 | Phase 2, piece 1: the app made ready | Live (PR #234) |
 | Phase 2, piece 2: "Logged twice?" (D-12, #250) | Live (PR #251) |
-| Phase 2, pieces 3 to 7: server, sync, connect screens, backup and restore | Merged (PR #257); not in the live app. The PO still reads the Python (decision 405) |
-| Phase 2, piece 8: on the Pi with test data (#260) | Runs. Both phones synced: new entries, timer, edit, offline, conflict, delete and undo. To do: restart, USB drive, backup and restore, network rules, time zone cases |
-| Phase 2, pieces 9 and 10: rehearsal, the real move | To do. First: #236 item 1, and the PO has read the Python |
-| After sync: #246 paper logs from a table, #226 "Mixed with" | Waiting |
+| Phase 2, pieces 3 to 7: server, sync, connect screens, backup and restore | Merged (PR #257, #261, #265, #269). The PO has read and approved the Python (decision 410) |
+| Phase 2, piece 8: on the Pi with test data (#260) | Runs; both phones synced, and the Pi came back by itself after a restart. To do: backup and restore (USB drive), time zone cases |
+| Phase 2, pieces 9 and 10: the real move (#256) | Real server installed, first phone moved. To do: second phone, backup and restore test on a USB drive, network rules, last Pages release marked as the old copy |
+| #266 both phones ask after a conflict | Merged (PR #269, ADR 0077) |
+| #271 faster tests | In progress (PR #272) |
+| After the pause: #270 rare sync cases first, then #246 paper logs from a table, #226 "Mixed with", Phase 4 | Waiting |
 | Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) deployed |
 | Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |
 | #101 flaky browser tests, #113 dropped taps | Merged (PR #115, #119) and deployed |
@@ -170,8 +172,7 @@ As of 2026-12-30, 15:20 UTC. Version 0.3.0 with "Logged twice?" (#250) is live. 
 
 ## Blocked / needs the product owner
 
-- Read the server's Python: PR #235, #241, and `decide.py` in PR #252.
-- An empty USB drive for the backups (P-06).
+- A new USB drive for the backups (P-06). The first one was damaged; nothing was written to it.
 - #77: the remaining iPhone and Android device checks.
 
 ## Questions for the PO on return

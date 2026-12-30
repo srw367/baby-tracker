@@ -33,7 +33,8 @@ User needs ─────────── validates ────────�
 | System | System requirements | Full stack on the Raspberry Pi over Tailscale, iPhone and Android | Real devices, real network; airplane mode; Pi power-pulls | Integration exit met; build deployed | Every Must requirement verified; no open Sev 1 or 2 defects |
 | Acceptance | User needs | Both parents using it for real | 7-day home trial | System exit met; backup restore tested | All UN-x criteria met |
 
-Automated unit and integration tests run on every commit with GitHub Actions.
+Automated unit and integration tests run once on every commit of a pull request
+and of `main` with GitHub Actions.
 System tests are a manual checklist rerun before each release.
 
 ## Verification methods
