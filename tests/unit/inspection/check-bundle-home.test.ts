@@ -1,5 +1,5 @@
 // P-01, P-09, N-04: the two bundle checks. The home build's check is `node scripts/check-bundle.mjs <dir> --home`: the
-// page may fetch, and the limit is 150 kB (decision 395). Without the flag nothing changes: 140 kB, no fetch in the page.
+// page may fetch, and the limit is 200 kB (PO decisions 395 and 411). Without the flag nothing changes: 140 kB, no fetch in the page.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,16 +24,19 @@ function run(app: string, ...flags: string[]) {
 // base64 of random bytes: the gzip size is close to the number of bytes asked for.
 const blob = (bytes: number) => randomBytes(bytes).toString('base64');
 
-describe('N-04 the home build has a limit of 150 kB', () => {
+describe('N-04 the home build has a limit of 200 kB', () => {
   test('N-04 145 kB passes as the home build and fails as the Pages build', () => {
     const app = blob(145_000);
     expect(run(app, '--home').status).toBe(0);
     expect(run(app).status).toBe(1);
   });
-  test('N-04 over 150 kB fails as the home build', () => {
-    const r = run(blob(152_000), '--home');
+  test('N-04 195 kB passes as the home build', () => {
+    expect(run(blob(195_000), '--home').status).toBe(0);
+  });
+  test('N-04 over 200 kB fails as the home build', () => {
+    const r = run(blob(202_000), '--home');
     expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/150 kB/);
+    expect(r.stderr).toMatch(/200 kB/);
   });
 });
 

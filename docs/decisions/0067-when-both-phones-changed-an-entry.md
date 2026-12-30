@@ -1,7 +1,7 @@
 # 0067. Both changed an entry: the later arrival wins, and the other version is shown
 
 - Date: 2026-12-29
-- Status: proposed; amended by 0074 (a late request alone gives no new number) and 0075
+- Status: proposed; amended by 0074 (a late request alone gives no new number), 0075 and 0077 (both phones are told)
 - Requirements: D-04, D-05, D-12, F-04, F-21, SYNC-03, SYNC-04, SYNC-06
 - Design: `docs/design/sync-and-server.md` §4
 
@@ -40,7 +40,7 @@ Undo of a delete makes a copy once a phone is connected, because the phone can't
 ## Consequences
 
 - Both phones always converge without a question. One tap brings back the other version.
-- Only the later sender is told; the earlier parent sees the new values.
+- Only the later sender is told; the earlier parent sees the new values. (Changed by 0077: both are asked.)
 - D-04 needs an addition to its wording (proposed to the PO).
 - The rules ran through 1.36 million random histories in a model without a fault. The simulation later found faults that the model couldn't see (#245, 0074, 0075). The server's code is tested against that model, and any change to the rules is tried there first.
 - A pull adds 1 to `localSeq` when it changes a record, so open forms and Undo notice it. Every edit form has to check it; today only two do. This replaces the rule in

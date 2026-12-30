@@ -117,6 +117,8 @@ export const test = base.extend<{ server: Server; newPhone: () => Promise<Phone>
   /** Each call is another phone: its own storage, the clock fixed at T on the phone and on the server. */
   newPhone: async ({ browser, baseURL, contextOptions }, use, info) => {
     const made: BrowserContext[] = [];
+    // What the app reports of itself and carries on (a read Home can do without): no test may pass over one.
+    const failures: string[] = [];
     await use(async () => {
       const context = await browser.newContext({
         ...contextOptions,
@@ -126,12 +128,16 @@ export const test = base.extend<{ server: Server; newPhone: () => Promise<Phone>
         extraHTTPHeaders: { 'x-sim-now': String(T) },
       });
       made.push(context);
+      context.on('console', (m) => {
+        if (m.type() === 'error' && m.text().startsWith('bt: ')) failures.push(m.text());
+      });
       await fixClock(context);
       const page = await context.newPage();
       await open(page, baseURL, '#/');
       return { context, page };
     });
     for (const context of made) await context.close();
+    expect(failures).toEqual([]);
   },
 });
 

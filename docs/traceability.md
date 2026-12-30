@@ -4273,7 +4273,6 @@ pytest, from `server/`: `python -m pip install --require-hashes -r requirements-
 | SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_nothing_sent_later_brings_a_deleted_entry_back` | passing |
 | SYNC-06 | 2 | `server/tests/test_push.py` | `test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing` | passing |
 | D-12 | 2 | `server/tests/test_push.py` | `test_D_12_a_beaten_version_is_listed_until_the_phone_has_fetched_past_it` | passing |
-| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_only_the_phone_that_replaced_it_is_told` | passing |
 | D-12 | 2 | `server/tests/test_push.py` | `test_D_12_the_notice_goes_by_the_phone_not_its_number` | passing |
 | D-04 | 2 | `server/tests/test_push.py` | `test_D_04_an_empty_server_has_no_changes` | passing |
 | D-04 | 2 | `server/tests/test_push.py` | `test_D_04_changes_are_the_newest_version_of_each_record_by_rev` | passing |
@@ -5098,7 +5097,8 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused on a connected phone | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused once the phone has an entry of its own | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 145 kB passes as the home build and fails as the Pages build | passing |
-| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 150 kB fails as the home build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 200 kB fails as the home build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes as the home build | passing |
 | P-09, D-02 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 D-02 the page may fetch in the home build only | passing |
 | P-09, P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 P-01 an outside address still fails the home build | passing (pins existing behaviour) |
 | P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-01 package.json has one script per build | passing |
@@ -5107,7 +5107,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-01 nothing of Connect is in any file | passing (pins existing behaviour) |
 | D-06 | 2 | `tests/unit/build/home-build.test.ts` | D-06 the home build has Connect: {case} | passing |
 | P-09, P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-09 P-01 the home policy allows connections to its own origin only, and is otherwise the Pages policy | passing |
-| P-09, N-04 | 2 | `tests/unit/build/home-build.test.ts` | P-09 N-04 the built home app passes its bundle check, within 150 kB | passing |
+| P-09, N-04 | 2 | `tests/unit/build/home-build.test.ts` | P-09 N-04 the built home app passes its bundle check, within 200 kB | passing |
 | D-06, SYNC-01, D-02, F-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone | passing |
 | P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 a wrong code connects nothing and says so; the right one then works | passing |
 | P-05, D-07 | 2 | `tests/home-app/sync.spec.ts` | P-05 D-07 a phone cut off keeps its entries, drops its token, and sends them after a new code | passing |
@@ -5295,3 +5295,104 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_install_refuses_an_app_that_does_not_fit_the_name` | passing in CI (Linux only) |
 | N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_a_unit_that_cannot_be_written_stops_the_install` | passing in CI (Linux only) |
 | P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_deploy_refuses_a_release_from_the_other_servers_folder` | passing |
+
+## #266 Both phones are told of a conflict (server part, ADR 0077)
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_70_both_phones_are_told_until_their_since_has_passed_it` | passing |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_71_a_version_replaced_by_the_same_values_is_not_told` | passing |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_72_a_conflict_of_one_phone_under_two_numbers_is_told_to_both` | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_73_the_phone_that_sent_nothing_also_gets_all_in_several_replies` | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_73_a_version_that_is_left_out_takes_no_room` | passing |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_74_the_answer_to_a_question_is_accepted` | passing |
+| D-12, N-07 | 2 | `server/tests/test_beaten.py` | `test_D_12_74_N_07_older_conflicts_of_a_database_at_step_1_are_told_to_both` | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.75 the entry id with its last 12 digits replaced by the rev | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.75 valid on the phone and for the server with rev %i | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.75 D-12 asks the same with and without such records | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 Keep as it is: the pair record, unsent, and the entry byte for byte as it was | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-04 Use the other version: the pair record and the edit on the row's rev | passing |
+| D-12, D-05 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-05 Bring back: the pair record, the copy and its pair:back | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-12 two versions of the same JSON: one notice, one record for each, and one of them hides it | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-07 %s: a failure at any write changes nothing | passing |
+| N-09, D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | N-09.40 D-12.76 Undo of %s sets the pair record back to null, unsent, and the question is back | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 an answer to a Deleted notice writes no conflict record | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.82 answered on the other phone: %s writes nothing | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.82 the entry has the other version's values by now: nothing is written | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.82 an answer taken back (null) does not hide the question | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 hidden between two pages of a fetch, and no tap is taken | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 settled by the second page: never shown | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 the flag survives a restart and a reply that only takes offers | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 an app too old for a record: the question shows, it is not hidden until the update | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 a refused record does not keep the question hidden | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 hidden until the first sync is finished | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 hidden while the entry is not on this phone yet | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 60 settled questions and one older open one, over several pages: the open one is there | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 not cut after %s | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 not cut after a reply that only takes offers | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 answered ones go first, not those hidden for equal values or a missing entry | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 the replaced phone gets the conflict on one page and the entry on the next: it asks | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 values made equal by hand: hidden, and back when they differ again | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 a version this phone's change lost is shown, also once the entry has those values | passing |
+| D-12, N-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.86 N-07 the listed question is shown and answered; the answered one stays answered | passing |
+| D-12, N-10 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.87 N-10 %s works, and its Undo | passing |
+| D-12, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.88 F-21 asks on both phones as medicine, and one answer takes it from both | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.89 a conflict on one lists nothing | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 Use the other version, and its Undo: one request with the entry edit | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 Bring back, and its Undo: the record, the entry and the copy | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 two questions on one entry answered: the entry goes once, with the first | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 a request with room for one item still takes both | passing |
+| D-12, D-07, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.93 a diaper: the list is read, not an error | passing |
+| D-12, D-07, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.93 a medicine: the list is read, not an error | passing |
+| D-12, D-07, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.93 an answer that a sync brings, with no entry changed, takes the question from the list | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.77 D-04 both phones ask about one conflict | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.77 D-04 %s on phone %s: gone on the other after one sync | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.78 D-04 apart: %s on Alex's phone, %s on Robin's, %s syncs first | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.79 D-04 a third edit on phone %s, which knows the winner: the one question stays | passing |
+| D-12 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.79 D-12.81 a third edit not knowing the winner: two questions, each settled by itself | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.79 D-04 Use the other version against an unseen edit: one new question, the first stays settled | passing |
+| D-12, D-05 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.80 D-05 the entry deleted %s the conflict: Bring back on one phone | passing |
+| D-12, D-05 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.80 D-05 Bring back on both while apart: two copies, and "Logged twice?" asks | passing |
+| D-12, D-07 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-07 a wiped phone shows nothing before its first sync is finished, then only what is open | passing |
+| D-12, D-07 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-07 a phone restored to an older day shows only what is open, also between two pages | passing |
+| D-12 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-12 a new number, and connecting again, change nothing | passing |
+| D-12, D-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-09 a backup with answers, imported on a new phone: only what is open | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored to between a conflict and its answer, %s syncs first | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored to before the conflict: an open question stays listed, a settled one stays settled | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored to before the conflict and the replaced phone offers first: both are asked once more | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored with a new server id: what was settled is not asked again, what was open once | passing |
+| D-12, F-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.90 F-04 both stop one timer: both ask, and one answer settles it | passing |
+| D-12, F-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.90 F-04 a running copy of a stopped timer is not offered | passing |
+| N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 Undo of %s, %s the other phone synced: the question is back on both | passing |
+| N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 apart, %s and %s, the first takes its own back (%s syncs first, it had synced: %s) | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 between two pages of a fetch, then %s: shown and answered | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 disconnected during the first sync: shown | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 connected again: hidden until the rest of the fetch is here | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 the first sync alone hides: offers still under way after joining another server, no page to come | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 answered medicine questions go too, so a new question is listed | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 unanswered medicine questions never go: the list grows with them | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 stays, although the entry has its values | passing |
+| N-09 | 2 | `tests/unit/repo/sync-conflict.test.ts` | N-09.40 Use the other version, a third edit, Undo: the answer is null and the question is back | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | test_D_12_73_the_cap_takes_them_in_the_order_of_the_conflicts | passing |
+
+## #266 A conflict question on both phones: simulation (ADR 0077)
+
+The simulation's random steps include answers to a question (Keep as it is, Use the other version, Bring back) and their Undo. After the quiet end it checks, by `notices()`, that an open question is on both phones and a settled one on neither (design section 4.5). Checked with two temporary mutants, each of which the check reports as `question-hidden`: conflict questions always hidden, and the answer not written as a `pair:gone:` record. Not judged in a run where a list was full or a newer app's record is on the server.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-04, D-07, D-12, N-09, SYNC-19 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
+
+Long run of 2026-12-30: 20 minutes, 3 processes, seeds from 266000: 1,390 runs, 176,824 steps. Its faults in the check of the questions were mistakes of the check, corrected, but one seed. Open (`BT_SIM_SEED=n` replays each):
+
+- Seed 266072, `question-hidden`, closed: a parent answers, the phone is backed up, the parent presses Undo, and the phone is restored to that backup. The phone still holds the answer as given and does not ask; the server holds no answer, so the other phone asks. Accepted in section 4.5; the simulation allows that case only, and the seed now passes.
+- Seeds 266040 and 267356 (`silently-replaced`, another server), 266136 (`rev-fell`, a place), 267067 (the app cannot import its own export: `duplicate-timer`): each also happens with the simulation as it was at 1d065d1.
+
+## #266 A conflict question on both phones: two browsers (D-12.91)
+
+Playwright, the home build and the real local server (`npm run test:home`). First failed: Home did not show the question in WebKit or Chromium, because `notices()` threw `PrematureCommitError` inside Home's live query (the transaction was lost through `async` helpers awaiting one another) and `home.ts` turned that into no notices. `notices()` now awaits only Dexie inside its transaction; `home.ts` writes a failed read to the console and these tests fail on it. Passing in WebKit (the suite) and, run by hand, in Chromium.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change was replaced taps "Keep as it is" and the button goes on the other phone | passing |
+| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change won taps "Use the other version" and the button goes on the other phone | passing |

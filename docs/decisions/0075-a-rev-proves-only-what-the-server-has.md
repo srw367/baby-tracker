@@ -1,7 +1,7 @@
 # 0075. A rev proves only what the server can look up, and whatever is replaced without proof is listed
 
 - Date: 2026-12-30
-- Status: proposed
+- Status: proposed; amended by 0077 (both phones are told, one answer settles it)
 - Requirements: D-04, D-07, D-09, P-07, BKP-02
 - Design: `docs/design/sync-and-server.md` §4.1, §5.3, §8
 - Amends: 0068, 0069

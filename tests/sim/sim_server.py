@@ -130,12 +130,12 @@ def control(op, body):
         Store.add_version = add_and_die
     elif op == "dump":  # versions newer than `after`, the server id and the rev counter
         with connect(name) as db:
-            rows = db.execute("SELECT rev, tbl, id, body, phone_no, seq, dropped FROM versions WHERE rev > ?"
+            rows = db.execute("SELECT rev, tbl, id, body, phone_no, seq, dropped, beat FROM versions WHERE rev > ?"
                               " ORDER BY rev", (body["after"],)).fetchall()
             meta = dict(db.execute("SELECT key, value FROM meta"))
         return {"server": meta["server"], "counter": int(meta["rev"]), "versions": [
             {"rev": rev, "table": tbl, "id": key, "record": json.loads(text), "phoneNo": phone_no, "seq": seq,
-             "dropped": dropped} for rev, tbl, key, text, phone_no, seq, dropped in rows]}
+             "dropped": dropped, "beat": beat} for rev, tbl, key, text, phone_no, seq, dropped, beat in rows]}
     else:
         return None
     return {"ok": True}

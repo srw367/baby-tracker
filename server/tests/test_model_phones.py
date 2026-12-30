@@ -1,3 +1,11 @@
+# Author: Sam Reed-Weidner
+# Written: December 29, 2026
+#
+# Purpose: The model's histories against the real server
+#
+# Modified:
+#   SRW 12/30/26 - Every phone is told the replaced versions: beaten takes no phone
+
 """The model's two phones against the real server: store.py and decide(), in place of the model's own server.
 
 The model (tests/model) keeps its parents, phones, random histories and end conditions. Only `serve` is new. It turns
@@ -102,9 +110,13 @@ class ServerWorld(model.World):
             rec = from_real(new[0]["record"])
             assert rec == unmarked(add["rec"])
             assert (new[0]["was"], new[0]["beat"], new[0]["dropped"]) == (add["was"], add["beat"], add["dropped"])
+            edits = add["rec"]["p"]
+            # A version replaced by the same values isn't told (section 4.5): the new one holds what it held.
+            for v in self.V:
+                if v["rev"] == add["beat"] and model.same_values(v["rec"], add["rec"]):
+                    edits = edits | v["rec"]["p"]
             self.V.append(dict(rev=new[0]["rev"], id=i, no=number, seq=it["seq"], base=it["base"], name=phone - 1,
-                               was=add["was"], beat=add["beat"], dropped=add["dropped"],
-                               rec=dict(rec, p=add["rec"]["p"])))
+                               was=add["was"], beat=add["beat"], dropped=add["dropped"], rec=dict(rec, p=edits)))
 
         p = self.newest(i)["rec"]["p"]
         record = result.get("record")
@@ -130,7 +142,7 @@ class ServerWorld(model.World):
                 self.down.append(dict(m=m, code="lost-changes"))
                 return
             results = [self.one(it, phone, phone_no, m["no"]) for it in m["push"]]
-            beaten = [self.mirrored(b["rev"], b["record"])["rec"] for b in self.db.beaten(phone, m["since"])[0]]
+            beaten = [self.mirrored(b["rev"], b["record"])["rec"] for b in self.db.beaten(m["since"])[0]]
             records, since = [], m["since"]
             if m["pull"]:
                 page = self.db.changes(m["since"], 4, limit=model.PAGE)

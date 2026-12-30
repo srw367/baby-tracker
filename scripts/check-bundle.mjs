@@ -13,8 +13,8 @@ const ALLOWLIST_FILE = join(dirname(fileURLToPath(import.meta.url)), 'bundle-all
 const defaultAllowlist = () => JSON.parse(readFileSync(ALLOWLIST_FILE, 'utf8'));
 // N-04.13: gzip budget for the precached JS + CSS (decision 55; raised by 267, 370, then by 391).
 export const BUDGET_BYTES = 140_000;
-// The home build (`--home`): the same app with sync (PO decision 395). It alone may fetch from the page.
-export const HOME_BUDGET_BYTES = 150_000;
+// The home build (`--home`): the same app with sync (PO decisions 395 and 411). It alone may fetch from the page.
+export const HOME_BUDGET_BYTES = 200_000;
 const FETCH_CALL = /\bfetch\s*\(/;
 
 export function findExternalUrls(text, allowlist = defaultAllowlist()) {
@@ -72,7 +72,7 @@ function main() {
   }
   console.log(`check-bundle: precached JS + CSS = ${(gz / 1000).toFixed(1)} kB gzip (budget ${budget / 1000} kB)`);
   if (gz > budget) {
-    console.error(`Over the ${budget / 1000} kB gzip budget (N-04, decisions 55, 267, 370, 391, 395)`);
+    console.error(`Over the ${budget / 1000} kB gzip budget (N-04, decisions 55, 267, 370, 391, 395, 411)`);
     bad++;
   }
   if (bad) process.exit(1);

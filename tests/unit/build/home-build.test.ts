@@ -98,11 +98,11 @@ describe('D-02 the home build has the sync code', () => {
     expect(home).toEqual({ ...directives(readFileSync(resolve('index.html'), 'utf8')), 'connect-src': "'self'" });
   }, 120_000);
 
-  test('P-09 N-04 the built home app passes its bundle check, within 150 kB', async () => {
+  test('P-09 N-04 the built home app passes its bundle check, within 200 kB', async () => {
     await page();
     const r = spawnSync(process.execPath, [resolve('scripts/check-bundle.mjs'), join(root, 'home'), '--home'], { encoding: 'utf8' });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('budget 150 kB');
+    expect(r.stdout).toContain('budget 200 kB');
   }, 120_000);
 });

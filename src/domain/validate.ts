@@ -441,6 +441,13 @@ const PARENT_KEY = /^parentName:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a
 /** Keys of the answers about two look-alike entries (D-12, same-event.md 6.1). Nothing writes them yet. */
 export const PAIR_PREFIX = 'pair:';
 
+/**
+ * The `pair:` record that answers a "different versions" question on both phones (sync-and-server.md 4.5): the entry's id
+ * with its last 12 digits replaced by the replaced version's `rev`. It names no entry, and passes for a `pair:gone` one.
+ */
+export const conflictKey = (entryId: string, rev: number): string =>
+  `${PAIR_PREFIX}gone:${entryId.slice(0, 24)}${rev.toString(16).padStart(12, '0')}`;
+
 function isPairKey(key: string): boolean {
   const [, kind, a, b, ...rest] = key.split(':');
   if (rest.length > 0 || !isUuid(a)) return false;
