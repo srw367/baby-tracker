@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
     "build": "vite build && vite build -c vite.sw.config.ts",
     "build:home": "vite build -c vite.home.config.ts && vite build -c vite.home.sw.config.ts",
+    "build:home:trial": "vite build -c vite.home.trial.config.ts && vite build -c vite.home.trial.sw.config.ts",
     "build:trial": "vite build -c vite.trial.config.ts && vite build -c vite.trial.sw.config.ts",
     "preview:trial": "vite preview -c vite.trial.config.ts",
     "preview": "vite preview",

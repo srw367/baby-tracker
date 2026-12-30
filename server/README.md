@@ -6,6 +6,7 @@ It needs Python 3.13. `requirements.txt` is for the server, `requirements-dev.tx
 
 - [Restore a backup](#restore-a-backup), [a lost phone](#a-lost-phone-or-after-disconnect)
 - [Set up the Pi](#set-up-the-pi), [update it](#update), [backups](#backups)
+- [A TEST copy beside the real one](#a-test-copy-beside-the-real-one)
 
 ## The files
 
@@ -201,6 +202,71 @@ A phone stays connected until the server cuts it off. `Disconnect` on the phone 
        cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite phones revoke iphone
 
 3. To connect a phone again, or a new one: step 5 under Set up.
+
+## A TEST copy beside the real one
+
+For made-up data only. It has its own user, folders (`/opt/baby-server-test/`, `/var/lib/baby-server-test/`),
+units (all named `baby-server-test...`), ports and database. `install.sh` refuses the real server's drive and port.
+
+**The values that differ.** `server\host.env` on the PC stays as it is: change the copy of it in the TEST release.
+
+| Value | TEST, made up |
+| --- | --- |
+| `BT_NAME` | `baby-server-test` (add this line) |
+| `BT_PORT` | `8401`, not the real one |
+| `BT_HTTPS_PORT` | `8451`, not the real one. Never use it for the real app later: a phone keeps storage per address |
+| `BT_DRIVE` | `/mnt/baby-backup-test`, not the real drive |
+
+**Build it** like [a release](#set-up-the-pi), with the marked app (`Baby TEST`, another icon colour) and other folder names:
+
+```
+npm ci; npm run build:home:trial
+Remove-Item $env:TEMP\baby-release-test -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $env:TEMP\baby-release-test
+git archive --output $env:TEMP\baby-release-test.tar HEAD server; tar -xf $env:TEMP\baby-release-test.tar -C $env:TEMP\baby-release-test
+Copy-Item dist-home-trial $env:TEMP\baby-release-test\app -Recurse; Copy-Item server\host.env $env:TEMP\baby-release-test\server
+(Get-Content package.json | ConvertFrom-Json).version | Set-Content -Encoding ascii $env:TEMP\baby-release-test\version.txt
+notepad $env:TEMP\baby-release-test\server\host.env
+$pi = (Select-String '^BT_PI=(.+)$' server\host.env).Matches.Groups[1].Value.Trim()
+ssh $pi "rm -rf baby-release-test"; scp -r $env:TEMP\baby-release-test "${pi}:baby-release-test"
+```
+
+In `notepad`, set the four values, save and close it, then run the last two lines.
+
+**On the Pi** the steps are those of [Set up the Pi](#set-up-the-pi). Steps 2 and 3 are these:
+
+    sudo sh ~/baby-release-test/server/install.sh
+    sudo systemctl enable --now baby-server-test.socket baby-server-test-backup.timer baby-server-test-restore-test.timer
+    sudo systemctl enable systemd-time-wait-sync.service
+
+In steps 4, 5, 6, 8 and 9, and in the lines under Backups and Restore, write `baby-server-test` for `baby-server` and
+`/mnt/baby-backup-test` for `/mnt/baby-backup` **everywhere** before you press Enter. The backup units are
+`baby-server-test-backup` and `baby-server-test-restore-test`, not `baby-backup` or `baby-restore-test`.
+
+**Steps 7 to 9 (USB) can be skipped.** They need a second drive: never the real one. Without it the copies go to the
+SD card, both TEST phones say `No backup since ...` after 2 days, and the weekly restore test fails.
+
+### Remove the TEST copy
+
+Only TEST's things. First remove `Baby TEST` from the phones' home screens. On the Pi, with the TEST HTTPS port in
+place of `8451`:
+
+    sudo tailscale serve --https=8451 off
+    sudo systemctl disable --now baby-server-test.socket baby-server-test-backup.timer baby-server-test-restore-test.timer
+    sudo systemctl stop baby-server-test.service baby-server-test-backup.service baby-server-test-restore-test.service
+    sudo rm /etc/systemd/system/baby-server-test.* /etc/systemd/system/baby-server-test-*
+    sudo systemctl daemon-reload
+    sudo rm -rf /opt/baby-server-test /var/lib/baby-server-test ~/baby-release-test
+    sudo userdel baby-server-test
+
+Only if you used a second drive (steps 7 to 9):
+
+    sudo umount /mnt/baby-backup-test
+    sudo sed -i '\| /mnt/baby-backup-test |d' /etc/fstab
+    sudo systemctl daemon-reload
+
+Then remove the empty folder: `sudo rmdir /mnt/baby-backup-test`
+
+`systemd-time-wait-sync` stays on: the real server needs it.
 
 ## Try it on a PC, with made-up data only
 

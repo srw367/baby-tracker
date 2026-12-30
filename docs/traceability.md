@@ -5240,3 +5240,20 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | N-07 | 2 | `server/tests/test_cli_review.py` | `test_N_07_deploy_keeps_its_new_copy_when_the_clock_is_behind` | passing |
 | P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_new_drive_on_another_databases_drive_says_what_to_do` | passing |
 | P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_a_restore_during_a_backup_keeps_its_own_starting_point` | passing |
+
+## #260 A TEST copy of the server beside the real one (Phase 2 piece 8)
+
+`install.sh` runs for real in a temporary folder, with stand-ins for the commands that need root. Real systemd and a real TEST install on the Pi are not covered. `npm run build:home:trial` has no test of its own; `check-bundle --home` passes on its output.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_the_real_server_keeps_its_names` | passing in CI (Linux only) |
+| P-05, P-06, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_P_06_N_06_a_TEST_copy_shares_nothing_with_the_real_server` | passing in CI (Linux only) |
+| P-05 | 2 | `server/tests/test_test_copy.py` | `test_P_05_install_refuses_any_other_name_and_changes_nothing` | passing in CI (Linux only) |
+| P-05, P-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_P_06_a_TEST_copy_never_takes_the_real_drive_or_port` | passing in CI (Linux only) |
+| N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_printed_commands_are_for_the_server_whose_database_it_is` | passing |
+| N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_the_wrong_user_is_told_the_right_one` | passing |
+| N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_deploy_restarts_and_names_only_its_own_server` | passing |
+| P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_deploy_refuses_one_servers_database_with_the_others_link` | passing |
+| N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_the_restore_line_after_a_failed_deploy_uses_the_new_releases_code` | passing |
+| P-07 | 2 | `server/tests/test_test_copy.py` | `test_P_07_a_restore_without_a_drive_does_not_ask_about_the_drive` | passing |

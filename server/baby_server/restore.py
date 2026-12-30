@@ -44,7 +44,7 @@ def run(database: Path, copy: Path, drive: Path | None, now_ms: int) -> str:
     # 6. The server may open the database again.
     backup.restore_note(database).unlink()
     backup.flush_folder(database.parent)
-    return _summary(old, restored, marked)
+    return _summary(old, restored, drive, marked)
 
 
 def command_line(database: Path, copy, drive=None, code: Path = CODE) -> str:
@@ -52,7 +52,7 @@ def command_line(database: Path, copy, drive=None, code: Path = CODE) -> str:
     words = [sys.executable, "-m", "baby_server.cli", "--db", str(database.absolute()), "restore", str(copy)]
     if drive:
         words += ["--drive", str(drive)]
-    return f"cd {shlex.quote(str(code))} && sudo -u baby-server {shlex.join(words)}"
+    return f"cd {shlex.quote(str(code))} && sudo -u {backup.server_name(database)} {shlex.join(words)}"
 
 
 def how_to_finish(database: Path) -> str:
@@ -139,7 +139,8 @@ def _move(file: Path, target: Path) -> None:
             return
         except PermissionError:
             time.sleep(0.1)
-    raise Problem("The server still has the database open. Run `sudo systemctl restart baby-server`.")
+    raise Problem("The server still has the database open. "
+                  f"Run `sudo systemctl restart {backup.server_name(file)}`.")
 
 
 def _identity(old: dict | None, copy: dict) -> tuple[str, int]:
@@ -172,7 +173,7 @@ def _note_new_start(database: Path, restored: dict, marked: bool, former: list[s
     backup.write_text(backup.status_file(database), json.dumps(status))
 
 
-def _summary(old: dict | None, restored: dict, marked: bool) -> str:
+def _summary(old: dict | None, restored: dict, drive: Path | None, marked: bool) -> str:
     lines = ["Restored. The server is open again."]
     if old and old["server"] == restored["server"]:
         lines.append(f"Phones that are still connected: {', '.join(restored['tokens']) or 'none'}. "
@@ -181,7 +182,7 @@ def _summary(old: dict | None, restored: dict, marked: bool) -> str:
     else:
         lines.append("The server has a new id: BOTH phones must be connected again "
                      "(`phones add iphone`, `phones add android`).")
-    if not marked:
+    if drive and not marked:  # without --drive (a line `deploy` printed) the marker was not asked for
         lines.append("The drive's marker could not be updated (is the drive plugged in?). "
                      "The next backup with the drive puts it right.")
     return "\n".join(lines)
