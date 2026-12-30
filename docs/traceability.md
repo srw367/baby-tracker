@@ -3010,11 +3010,9 @@ Deploy order (#144) and the parallel browser test jobs (#175) have no requiremen
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 push runs only on main, and every pull request runs | passing |
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 #144 a newer commit cancels only the older run of the same pull request, never a run on main | passing |
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 P-09 e2e uses the image of the locked @playwright/test version, pinned by digest | passing |
-| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 P-09 sync uses the image of the locked @playwright/test version, pinned by digest | passing |
-| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 both jobs name the same image, and no other job has a container | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 no other job has a container | passing |
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 e2e runs in bash as the runner user, with node from setup-node | passing |
-| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 sync runs in bash as the runner user, with node from setup-node | passing |
-| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 nothing installs browsers or system packages: the image has them | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 e2e installs no browsers or system packages: the image has them | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the commit that is the head of main | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 skips an older commit and says so, ending green | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 takes only refs/heads/main, not a longer name ending the same | passing |
