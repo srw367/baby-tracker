@@ -971,6 +971,8 @@ export class World {
         return this.parent(p, `answer "${notice.type}" about ${this.label(notice.id)} with ${answer}`, async () => {
           const run = await p.sync.answer(notice.key, answer);
           if (!run) return;
+          // Who answered has seen the version the question showed, so it counts as told.
+          if (notice.other) p.told.add(vals(notice.other));
           p.answerUndo = { run, about };
           for (const q of about) p.did.set(q, 'answered');
           this.count(`answered ${answer}`);
