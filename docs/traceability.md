@@ -4142,6 +4142,7 @@ D-09.22 above still holds for new records and for phone rows with no rev; D-09.1
 | F-08, D-07 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.14 D-07 a comment being typed is not replaced, and it is saved on leaving the box | passing (pins existing behaviour) |
 | F-08, D-07 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-08.15 D-07 a typed comment that failed to save is still waiting: a change elsewhere does not replace it | passing (pins existing behaviour) |
 | F-16 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-16.76 a new place name typed and not yet taken stays in its box when the place changes elsewhere | passing (pins existing behaviour) |
+| F-16 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-16.77 an open, still empty new place box stays open and focused when the place changes elsewhere | passing |
 | F-15, D-04 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-15.20 D-04 the running sleep shows the type, rating and time to put down changed elsewhere | passing (pins existing behaviour) |
 | F-15 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-15.21 a time to put down being typed is not replaced by a change elsewhere | passing (pins existing behaviour) |
 
