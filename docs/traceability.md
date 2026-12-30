@@ -5277,3 +5277,58 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | D-12 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_73_a_version_that_is_left_out_takes_no_room` | passing |
 | D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_74_the_answer_to_a_question_is_accepted` | passing |
 | D-12, N-07 | 2 | `server/tests/test_beaten.py` | `test_D_12_74_N_07_older_conflicts_of_a_database_at_step_1_are_told_to_both` | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.75 the entry id with its last 12 digits replaced by the rev | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.75 valid on the phone and for the server with rev %i | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.75 D-12 asks the same with and without such records | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 Keep as it is: the pair record, unsent, and the entry byte for byte as it was | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-04 Use the other version: the pair record and the edit on the row's rev | passing |
+| D-12, D-05 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-05 Bring back: the pair record, the copy and its pair:back | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-12 two versions of the same JSON: one notice, one record for each, and one of them hides it | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 D-07 %s: a failure at any write changes nothing | passing |
+| N-09, D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | N-09.40 D-12.76 Undo of %s sets the pair record back to null, unsent, and the question is back | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.76 an answer to a Deleted notice writes no conflict record | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.82 answered on the other phone: %s writes nothing | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.82 the entry has the other version's values by now: nothing is written | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.82 an answer taken back (null) does not hide the question | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 hidden between two pages of a fetch, and no tap is taken | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 settled by the second page: never shown | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 the flag survives a restart and a reply that only takes offers | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 an app too old for a record: the question shows, it is not hidden until the update | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 a refused record does not keep the question hidden | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 hidden until the first sync is finished | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 hidden while the entry is not on this phone yet | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 60 settled questions and one older open one, over several pages: the open one is there | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 not cut after %s | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 not cut after a reply that only takes offers | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 answered ones go first, not those hidden for equal values or a missing entry | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 the replaced phone gets the conflict on one page and the entry on the next: it asks | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 values made equal by hand: hidden, and back when they differ again | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 a version this phone's change lost is shown, also once the entry has those values | passing |
+| D-12, N-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.86 N-07 the listed question is shown and answered; the answered one stays answered | passing |
+| D-12, N-10 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.87 N-10 %s works, and its Undo | passing |
+| D-12, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.88 F-21 asks on both phones as medicine, and one answer takes it from both | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.89 a conflict on one lists nothing | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 Use the other version, and its Undo: one request with the entry edit | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 Bring back, and its Undo: the record, the entry and the copy | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 two questions on one entry answered: the entry goes once, with the first | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 a request with room for one item still takes both | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.77 D-04 both phones ask about one conflict | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.77 D-04 %s on phone %s: gone on the other after one sync | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.78 D-04 apart: %s on Alex's phone, %s on Robin's, %s syncs first | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.79 D-04 a third edit on phone %s, which knows the winner: the one question stays | passing |
+| D-12 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.79 D-12.81 a third edit not knowing the winner: two questions, each settled by itself | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.79 D-04 Use the other version against an unseen edit: one new question, the first stays settled | passing |
+| D-12, D-05 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.80 D-05 the entry deleted %s the conflict: Bring back on one phone | passing |
+| D-12, D-05 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.80 D-05 Bring back on both while apart: two copies, and "Logged twice?" asks | passing |
+| D-12, D-07 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-07 a wiped phone shows nothing before its first sync is finished, then only what is open | passing |
+| D-12, D-07 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-07 a phone restored to an older day shows only what is open, also between two pages | passing |
+| D-12 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-12 a new number, and connecting again, change nothing | passing |
+| D-12, D-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.83 D-09 a backup with answers, imported on a new phone: only what is open | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored to between a conflict and its answer, %s syncs first | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored to before the conflict: an open question stays listed, a settled one stays settled | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored to before the conflict and the replaced phone offers first: both are asked once more | passing |
+| D-12, BKP-02 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.85 BKP-02 restored with a new server id: what was settled is not asked again, what was open once | passing |
+| D-12, F-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.90 F-04 both stop one timer: both ask, and one answer settles it | passing |
+| D-12, F-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.90 F-04 a running copy of a stopped timer is not offered | passing |
+| N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 Undo of %s, %s the other phone synced: the question is back on both | passing |
+| N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 apart, %s and %s, the first takes its own back (%s syncs first, it had synced: %s) | passing |

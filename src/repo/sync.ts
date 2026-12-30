@@ -9,7 +9,7 @@ import { isBaby } from '../domain/baby';
 import { own } from '../domain/rebuild';
 import { rebuildRecord, recordIssues } from '../domain/read-record';
 import type { Entry, EntryRecord, UtcMs, Uuid } from '../domain/types';
-import { PAIR_PREFIX, UUID_V4 } from '../domain/validate';
+import { conflictKey, PAIR_PREFIX, UUID_V4 } from '../domain/validate';
 import { isUntouchedDefault, nextSeq, sameMedicineDose, updatedAtFor } from '../domain/write-rules';
 import type { SettingChange } from '../io/merge';
 import { BODY_MAX_BYTES, PROTOCOL, PUSH_MAX, REQUEST_IDS_MAX, recordId } from '../sync/protocol';
@@ -17,6 +17,7 @@ import type { PairReply, PushItem, SyncReply, SyncRequest, SyncResult, SyncTable
 import { addCopy } from './copy-entry';
 import type { Deps } from './deps';
 import { ConflictError } from './errors';
+import { writePairs } from './pair-records';
 import { OFFER_START, SYNC_KEY, TAKEN_KEY } from './sync-flag';
 import type { Taken } from './sync-flag';
 
@@ -42,6 +43,8 @@ export interface SyncState {
   mismatch?: Mismatch[] | null;
   /** While the first sync is under way: the settings it has changed (5.1). */
   first?: string[];
+  /** The server has more to send than this phone has fetched: no question about a replaced version is shown (4.5). */
+  paging?: true;
 }
 
 interface OfferPosition {
@@ -277,6 +280,10 @@ async function readNotices(db: AppDb): Promise<NoticeData> {
   return { list: [...(value?.list ?? [])], answered: [...(value?.answered ?? [])] };
 }
 
+/** Whether one of a question's answers is `true`, given on either phone. */
+const answered = async (db: AppDb, keys: string[]): Promise<boolean> =>
+  keys.length > 0 && (await db.sharedSettings.bulkGet(keys)).some((r) => r?.value === true);
+
 /** The list inside one transaction: `add` what happened, then `save`. */
 async function openNotices(db: AppDb) {
   const data = await readNotices(db);
@@ -300,15 +307,22 @@ async function openNotices(db: AppDb) {
         return;
       }
       if (old >= 0) data.list.splice(old, 1);
-      // Full: the oldest that may go does. Medicine and a lost version never do, so a list of those alone grows.
-      if (data.list.length >= NOTICES_MAX) {
-        const stays = (o: Omit<StoredNotice, 'keys'>) => o.medicine || o.lost === true;
-        const oldest = data.list.findIndex((o) => !stays(o));
-        if (oldest >= 0) data.list.splice(oldest, 1);
-        else if (!stays(n)) return;
-      }
       data.list.push({ ...n, keys: [n.key] });
       changed = true;
+    },
+    /**
+     * Cuts a full list: answered questions go first, then the oldest. Medicine and a lost version never do, so a list of
+     * those alone grows. Only once a fetch has finished: an answer can come on a later page than its question.
+     */
+    async cut(): Promise<void> {
+      const over = data.list.length - NOTICES_MAX;
+      if (over <= 0) return;
+      const may = data.list.filter((o) => !o.medicine && !o.lost);
+      const settled = await Promise.all(may.map((o) => answered(db, conflictKeys(o))));
+      const order = [...may.filter((_, i) => settled[i]), ...may.filter((_, i) => !settled[i])];
+      const go = new Set(order.slice(0, over));
+      data.list = data.list.filter((o) => !go.has(o));
+      changed ||= go.size > 0;
     },
     async save(): Promise<void> {
       if (changed) await db.deviceMeta.put({ key: NOTICES_KEY, value: data });
@@ -356,6 +370,12 @@ async function refuseSecondTimer(db: AppDb, id: string, kind: unknown): Promise<
 /** What a notice shows: its own values and the entry's edit number. A later answer must still name it. */
 const versionOf = (n: StoredNotice, row: Row | undefined): string => stable([n.other, n.change ?? null, row?.localSeq ?? null]);
 
+/** The `pair:` records of a question about replaced versions, one for each it stands for (4.5). Else none. */
+const conflictKeys = (n: StoredNotice): string[] =>
+  n.keys.filter((k) => k.startsWith('beaten:')).map((k) => conflictKey(n.id, Number(k.split(':')[2])));
+
+const lookAgain = () => new ConflictError('These entries changed. Look again.', 'entry-changed');
+
 /** What can be answered now, from the row as it is. `copied`: a live copy of the entry is there already. */
 function answersFor(n: StoredNotice, row: Row | undefined, copied: boolean): NoticeAnswer[] {
   if (n.type === 'repaired' || n.type === 'setting') return ['ok'];
@@ -395,6 +415,18 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     return false;
   }
 
+  /**
+   * Whether a question about replaced versions is not to be shown now (4.5): it is answered, or this phone does not yet
+   * have all that could settle it, or the entry has the other version's values (not for a version that was also lost).
+   */
+  async function hidden(n: StoredNotice, row: Row | undefined, state: SyncState | null): Promise<boolean> {
+    const keys = conflictKeys(n);
+    if (keys.length === 0) return false;
+    if (state?.first || state?.paging || !row || (await answered(db, keys))) return true;
+    const current = readable('entries', row);
+    return !n.lost && current !== null && comparable('entries', current, NOT_VALUES) === comparable('entries', n.other!, NOT_VALUES);
+  }
+
   /** One answer, as it left things. */
   interface Answered {
     notice: StoredNotice;
@@ -406,13 +438,15 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     before?: Row;
     /** "Bring back": the copy, as it was made. */
     copy?: { id: string; row: string };
+    /** The `pair:` records it set, for the other phone. */
+    pairs: string[];
   }
 
   /**
    * Inside a transaction over everything. The notice is listed again whatever has happened since. What the answer wrote is
    * taken back only while the entry, and the copy, are as it left them. True: they are not, and were left.
    */
-  async function takeBack({ notice, keys, row: left, before, copy }: Answered): Promise<boolean> {
+  async function takeBack({ notice, keys, row: left, before, copy, pairs }: Answered): Promise<boolean> {
     const data = await readNotices(db);
     if (data.list.some((n) => n.key === notice.key)) return false; // back already
     const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
@@ -432,6 +466,10 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     if (made && back && !changed) {
       await table('entries').put({ ...made, deleted: 1, updatedAt: updatedAtFor(made.createdAt as number, t), ...written(made) });
       await db.sharedSettings.put({ ...back, value: null, updatedAt: t, dirty: 1, localSeq: nextSeq(back.localSeq) });
+    }
+    // The question is open again, on the other phone too (4.5).
+    for (const pair of await db.sharedSettings.bulkGet(pairs)) {
+      if (pair) await db.sharedSettings.put({ ...pair, value: null, updatedAt: t, dirty: 1, localSeq: nextSeq(pair.localSeq) });
     }
     // The same version may have been listed anew, or a later first sync have said the same setting: that notice stands.
     const stands = data.list.some(
@@ -518,7 +556,12 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
       const key = keyOf('sharedSettings', row);
       const group = [item];
       const entries: string[] = [];
-      for (const id of key.startsWith(PAIR_PREFIX) ? key.split(':').slice(2) : []) {
+      const names = key.startsWith(PAIR_PREFIX) ? key.split(':').slice(2) : [];
+      // The answer about a replaced version names no entry: its entry's id starts as it does (4.5).
+      if (key.startsWith(`${PAIR_PREFIX}gone:`)) {
+        names.push(...(await table('entries').where(':id').startsWith(names[0]!.slice(0, 24)).primaryKeys()));
+      }
+      for (const id of new Set(names)) {
         named.add(id);
         const entry = await table('entries').get(id);
         if (entry?.dirty !== 1 || taken.has(id)) continue;
@@ -868,12 +911,19 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
         const stop = reply.stop ?? (newerFrom || out.held.length > 0 ? 'update-app' : null);
         const more = stop === null && reply.more;
 
-        // Judged against the entries as they are after the whole reply.
+        // Every replaced version is listed, also one the entry here still equals: the entry's newest version may come on a
+        // later page. Whether it is shown is judged when the list is read (4.5).
         for (const b of reply.beaten) {
           if (b.table !== 'entries') continue;
           const row = await table('entries').get(b.id);
-          noteOtherVersion(notices, row, row ? readable('entries', row) : null, b.record, `beaten:${b.id}:${b.rev}`);
+          noteOtherVersion(notices, row, null, b.record, `beaten:${b.id}:${b.rev}`);
         }
+        // With `stop` the fetch goes no further, so nothing stays hidden until an update.
+        if (request.pull) {
+          if (more) next.paging = true;
+          else delete next.paging;
+        }
+        // Judged against the entries as they are after the whole reply.
         for (const l of lost) {
           const row = await table('entries').get(String(l.lost.id));
           const reference = l.newer ?? (row ? readable('entries', row) : null);
@@ -890,6 +940,7 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
           await noteSettings(notices, next.first);
           delete next.first;
         }
+        if (complete) await notices.cut();
 
         // Once a day, and after the first sync and a restore (checkedAt null). A refused new record is not on the server
         // and has no rev, so it does not stand in the way.
@@ -1006,9 +1057,11 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     async notices() {
       return db.transaction('r', db.deviceMeta, db.entries, db.sharedSettings, async () => {
         const list: SyncNotice[] = [];
+        const state = await load();
         for (const n of (await readNotices(db)).list) {
           const { keys: _keys, same: _same, lost: _lost, ...notice } = n;
           const row = n.table === 'entries' ? await table('entries').get(n.id) : undefined;
+          if (await hidden(n, row, state)) continue;
           const answers = answersFor(n, row, n.table === 'entries' && (await liveCopy(n.id)));
           const current = row ? (without(row, LOCAL) as unknown as Entry) : null;
           list.push({ ...notice, answers, current, version: versionOf(n, row) });
@@ -1023,12 +1076,14 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
         const notice = data.list.find((n) => n.key === key);
         if (!notice) return null; // answered already
         const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
+        // Settled meanwhile, or not known to be open: nothing is written.
+        if (await hidden(notice, row, await load())) throw lookAgain();
         const copied = notice.table === 'entries' && (await liveCopy(notice.id));
         const stale = version !== undefined && version !== versionOf(notice, row);
         if (stale || !answersFor(notice, row, copied).includes(answer)) {
           throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
         }
-        const did: Answered = { notice, keys: [], row: '' };
+        const did: Answered = { notice, keys: [], row: '', pairs: [] };
         if (answer === 'use-other' || answer === 'bring-back') {
           const values = incoming('entries', notice.other!).record as unknown as Entry;
           const current = answer === 'use-other' ? readable('entries', row!) : null;
@@ -1063,6 +1118,8 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
             did.copy = { id: copy.id, row: contentOf(await table('entries').get(copy.id)) };
           }
         }
+        // The answer goes to the other phone too. With no room for the record it counts on this phone only.
+        did.pairs = ((await writePairs(db, conflictKeys(notice), deps.now())) ?? []).map((p) => p.key);
         const list = data.list.filter((n) => n !== notice);
         // A setting's notice can come again with another first sync; the others never.
         const done = notice.type === 'setting' ? data.answered : [...data.answered, ...notice.keys].slice(-ANSWERED_MAX);

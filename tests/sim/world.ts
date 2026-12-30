@@ -391,7 +391,11 @@ export class World {
       if (n.other) p.told.add(vals(n.other));
       if (n.type === 'setting') p.settingsTold.add(n.id);
     }
-    const listFull = notices.length >= 50;
+    // A question about a replaced version is listed and may be hidden (4.5): "in a notice" goes by the stored list.
+    const kept = ((await p.db.deviceMeta.get('syncNotices'))?.value as { list: { other: Row | null }[] } | undefined)?.list ?? [];
+    const listed = new Set(kept.flatMap((n) => (n.other ? [vals(asRead('entries', n.other))] : [])));
+    const inNotice = (r: Row) => p.told.has(vals(asRead('entries', r))) || listed.has(vals(asRead('entries', r)));
+    const listFull = kept.length >= 50;
     for (const r of reply.results) {
       const row = after.get(`${r.table}|${r.id}`);
       // A row that was gone when the reply came (lost by something that is not the app) got no result applied to it.
@@ -403,7 +407,7 @@ export class World {
       if (b.table !== 'entries') continue;
       const row = after.get(`entries|${b.id}`);
       if (this.raced.has(`entries|${b.id}`)) continue;
-      if (differs(row, b.record) && !p.told.has(vals(asRead('entries', b.record))) && !listFull)
+      if (differs(row, b.record) && !inNotice(b.record) && !listFull)
         this.note(new Fault('notice', `${p.name}: a beaten version of ${this.label(b.id)} is in no notice`));
     }
     reply.results.forEach((r, i) => {
@@ -412,7 +416,7 @@ export class World {
       if (item.offer && item.base === 1) return; // a deletion alone (3.2): the row's values are no one's edit
       const was = before.get(`entries|${r.id}`);
       if (was?.localSeq !== item.seq) return; // changed meanwhile: it is sent again and decided again
-      if (differs(after.get(`entries|${r.id}`), r.lost) && !p.told.has(vals(asRead('entries', r.lost))) && !listFull)
+      if (differs(after.get(`entries|${r.id}`), r.lost) && !inNotice(r.lost) && !listFull)
         this.note(new Fault('notice', `${p.name}: a change of ${this.label(r.id)} that was not taken is in no notice`));
     });
     reply.results.forEach((r, i) => {

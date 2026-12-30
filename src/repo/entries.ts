@@ -7,7 +7,6 @@
 // caller and write nothing. undoLast(token) (#11, ADR 0028) undoes only the write the token names: the slot
 // lives in memory, is set inside the write transaction, and is checked against the stored localSeq.
 import type { Collection } from 'dexie';
-import { PAIR_SETTINGS_MAX } from '../io/limits';
 import { checkSides } from '../domain/feed-sides';
 import { findQuestions, looksAlike, readAnswers } from '../domain/same-event';
 import type { Question, Shown } from '../domain/same-event';
@@ -45,6 +44,7 @@ import type { Issue } from '../domain/validate';
 import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
 import { addCopy } from './copy-entry';
+import { writePairs } from './pair-records';
 import type { Deps } from './deps';
 import { isConnected } from './sync-flag';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
@@ -603,24 +603,6 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     return rec;
   }
 
-  /** Sets `pair:` records to true. New ones count against the limit (design 6.4). null: no room. */
-  async function writePairs(keys: string[], t: UtcMs): Promise<AnswerSlot['keys'] | null> {
-    const old = await db.sharedSettings.bulkGet(keys);
-    const fresh = old.filter((r) => !r).length;
-    if (fresh > 0 && (await db.sharedSettings.where('key').startsWith(PAIR_PREFIX).count()) + fresh > PAIR_SETTINGS_MAX) return null;
-    const out: AnswerSlot['keys'] = [];
-    for (const [i, key] of keys.entries()) {
-      const rec = old[i];
-      if (rec?.value === true) continue;
-      const seq = nextSeq(rec?.localSeq);
-      const next = { ...(rec ?? { key, rev: null }), value: true, schemaVersion: SCHEMA_VERSION, updatedAt: t, dirty: 1 as const, localSeq: seq };
-      if (rec) await db.sharedSettings.put(next);
-      else await db.sharedSettings.add(next);
-      out.push({ key, seq });
-    }
-    return out;
-  }
-
   const noRoom = (): never => fail('pair', 'limit');
 
   /** One transaction for one answer; its Undo takes the slot once it has committed. */
@@ -704,7 +686,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         const seq = nextSeq(removed.localSeq);
         await db.entries.put({ ...removed, deleted: 1, updatedAt: updatedAtFor(removed.createdAt, t), dirty: 1, localSeq: seq });
         // With no room for the record the entry is still removed (design 6.4).
-        const keys = (await writePairs([`${PAIR_PREFIX}one:${removed.id}:${kept.id}`], t)) ?? [];
+        const keys = (await writePairs(db, [`${PAIR_PREFIX}one:${removed.id}:${kept.id}`], t)) ?? [];
         return { slot: { rows: [{ id: removed.id, seq, revert: 'live' }, { id: kept.id, seq: kept.localSeq }], keys } };
       });
     },
@@ -712,7 +694,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     keepBoth(pair) {
       return answer(async (t) => {
         const cards = await liveCards(pair);
-        const keys = (await writePairs([twoKey(cards[0].id, cards[1].id)], t)) ?? noRoom();
+        const keys = (await writePairs(db, [twoKey(cards[0].id, cards[1].id)], t)) ?? noRoom();
         if (keys.length === 0) return changed(); // answered already, in another tab
         return { slot: { rows: cards.map((r) => ({ id: r.id, seq: r.localSeq })), keys } };
       });
@@ -730,7 +712,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         const back = `${PAIR_PREFIX}back:${id}:${copy.id}`;
         const other = question.ask === 'two' ? [question.a, question.b].find((s) => s !== null && s.entry.id !== id) : undefined;
         const two = other ? twoKey(copy.id, other.entry.id) : null;
-        const keys = (await writePairs(two ? [back, two] : [back], t)) ?? noRoom();
+        const keys = (await writePairs(db, two ? [back, two] : [back], t)) ?? noRoom();
         // `pair:back` stays after an Undo: it is still true.
         return { slot: { rows: [{ id: copy.id, seq: 1, revert: 'delete' }], keys: keys.filter((k) => k.key !== back) }, copy };
       });
@@ -749,7 +731,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         const said = readAnswers(await answerKeys());
         const copies = await db.entries.bulkGet(marked.flatMap((id) => said.copies(id)));
         for (const c of copies) if (c?.deleted === 1) marked.push(c.id);
-        const keys = (await writePairs([...new Set(marked)].map((id) => `${PAIR_PREFIX}gone:${id}`), t)) ?? noRoom();
+        const keys = (await writePairs(db, [...new Set(marked)].map((id) => `${PAIR_PREFIX}gone:${id}`), t)) ?? noRoom();
         if (keys.length === 0) return changed(); // nothing left to mark
         return { slot: { rows, keys } };
       });
