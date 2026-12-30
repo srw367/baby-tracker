@@ -130,6 +130,22 @@ test('F-16.76 a new place name typed and not yet taken stays in its box when the
   await expect(main(page).getByRole('textbox', { name: 'New place' })).toHaveValue('Garden');
 });
 
+test('F-16.77 an open, still empty new place box stays open and focused when the place changes elsewhere', async ({ page, context, baseURL }) => {
+  const b = await both(page, context, baseURL, sleep);
+  const box = main(page).getByRole('textbox', { name: 'New place' });
+  await place(page, '+ New').click();
+  await expect(box).toBeFocused();
+  await placeThere(b, 'Park');
+  await arrived(page, b);
+  await expect(place(page, 'Park')).toHaveAttribute('aria-pressed', 'true'); // the list behind the box follows
+  await expect(box).toBeVisible();
+  await expect(box).toBeFocused();
+  await box.fill('Garden');
+  await group(page, 'Location').getByRole('button', { name: 'Use', exact: true }).click();
+  await expect.poll(async () => (await entryOf(page, ID)).location.name).toBe('Garden');
+  await expect(box).toBeHidden();
+});
+
 test('F-15.20 D-04 the running sleep shows the type, rating and time to put down changed elsewhere', async ({ page, context, baseURL }) => {
   const b = await both(page, context, baseURL, sleep);
   await ratingBtn(b, 5).click();

@@ -411,3 +411,7 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 403 | 2026-12-30 | Every answer to a notice gets an Undo, as in "Logged twice?". Undo of "Keep as it is" always brings the notice back. | PM | #253, N-09, D-07 |
 | 404 | 2026-12-30 | After a restore only the phones that the replaced database still let in stay connected; `restore` asks nothing. | PM | #256, P-05 |
 | 405 | 2026-12-30 | The server's Python is merged before the PO has read it. The PO reads it later; until then no real data goes on the Pi. | PO (merge now), PM (condition) | #235, #241, #252, #258 |
+| 406 | 2026-12-30 | An app that stays open keeps checking the server every 2 minutes. (The PM had proposed 10 seconds after a stopped nap showed up late on the other phone.) | PO | #260, F-09 |
+| 407 | 2026-12-30 | Requirements changed as proposed in the sync design, section 11: D-04 (three exceptions), P-05 to Must, P-06 (newest 30 daily copies), F-21 (last dose confirmed on this phone). | PO | D-04, P-05, P-06, F-21 |
+| 408 | 2026-12-30 | A TEST copy of the server runs on the Pi with made-up data, with its own user, folders, port and address. The Pi's start-up settings stay as they are, so the memory limit has no effect there. | PO (install), PM (limit) | #260 |
+| 409 | 2026-12-30 | #261 is merged under the same condition as 405: the PO reads the Python later, no real data on the Pi before that. | PO | #261 |

@@ -49,7 +49,7 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-18 | Solid food entries record: food name; how much he liked it (1–5); reaction (None, S, M, L; default None); amount eaten as volume (oz) or a 1–5 scale, whichever is entered; optional augmentation it was mixed with (Nothing, Formula, Breast milk, Other) | Must |
 | F-19 | Set a temporary default location (e.g. Grandma's house) that applies to all new entries until it is cleared, then reverts to Home; shows as a banner on the home screen and syncs to both phones | Must |
 | F-20 | Temperature entries record an optional method: rectal, forehead, ear or armpit | Should |
-| F-21 | Medicine entries pick from a medicine list preset with Tylenol and Motrin, with others addable; each entry records the dose given (mL or mg), pre-filled with the last dose of that medicine (the plain Tylenol and Motrin presets name no strength, so their dose stays empty until typed), and can link to a temperature reading. The app never suggests a dose (changed by PO 2026-12-23) | Must |
+| F-21 | Medicine entries pick from a medicine list preset with Tylenol and Motrin, with others addable; each entry records the dose given (mL or mg), pre-filled with the last dose of that medicine confirmed on this phone (the plain Tylenol and Motrin presets name no strength, so their dose stays empty until typed), and can link to a temperature reading. The app never suggests a dose (changed by PO 2026-12-23 and 2026-12-30) | Must |
 | F-22 | A catch-up screen logs several past entries for one day in one go. Each row is one entry, or one side of a breast feed; side rows close together are saved as one feed. A row holds its kind, its details, and a time (or a start and end for sleep and breast feeds). All rows are checked before anything is saved, are saved together, and one Undo removes them all | Should |
 
 ## Statistics
@@ -87,7 +87,7 @@ reach it; the server is the source of truth.
 | D-01 | Every entry is saved on the phone immediately (IndexedDB), with or without a connection | Must |
 | D-02 | Sync runs automatically on app open, after each new entry, and every few minutes while open | Must |
 | D-03 | Each entry has a UUID, created-by, created-at and updated-at | Must |
-| D-04 | Conflict rule: the most recent edit wins per entry, ordered by a revision number the server assigns on every write, never by phone clocks | Must |
+| D-04 | Conflict rule: the most recent edit wins per entry, ordered by a revision number the server assigns on every write, never by phone clocks. A deleted entry stays deleted; an older copy doesn't restart a stopped timer; at the first sync, where no order exists, the first one received stays and the difference is shown (extended by PO 2026-12-30) | Must |
 | D-05 | Deletes are soft (tombstones) so they propagate and don't reappear | Must |
 | D-06 | A sync indicator shows last successful sync time and pending changes | Should |
 | D-07 | Unsynced entries survive app restarts and phone reboots | Must |
@@ -107,8 +107,8 @@ Data never leaves our devices and home server, and only our two phones can reach
 | P-02 | All traffic over HTTPS (required by iOS for offline web apps) | Must |
 | P-03 | Server is not exposed to the public internet (no port forwarding) | Must |
 | P-04 | Only our two devices can reach the server (only devices on our Tailscale network) | Must |
-| P-05 | Each phone authenticates with a per-device token set up once | Should |
-| P-06 | Nightly automatic backup of the SQLite file to a USB drive, keeping 30 days | Must |
+| P-05 | Each phone authenticates with a per-device token set up once (from Should to Must by PO 2026-12-30: other programs run on the same Pi) | Must |
+| P-06 | Nightly automatic backup of the SQLite file to a USB drive, keeping the newest 30 daily copies (changed by PO 2026-12-30) | Must |
 | P-07 | Documented restore procedure, tested once before relying on it | Must |
 | P-08 | Optional app PIN lock | Could |
 | P-09 | Raw data and stats are never sent to any AI service or online service; stats are computed only on the phone or the Pi | Must |
