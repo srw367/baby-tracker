@@ -10,7 +10,7 @@ import uvicorn
 from opentelemetry import metrics, trace
 
 from api_client import API
-from baby_server import api, store
+from baby_server.store import Store
 from builders import ENTRY, OTHER, T0, entry, item
 
 SECRET = "made-up-secret-7Q"
@@ -127,7 +127,7 @@ def test_P_09_a_crash_logs_type_and_line_only(phone, logged, capsys, monkeypatch
     def fail(*args, **kwargs):
         raise ValueError(f"{SECRET} {args}")
 
-    monkeypatch.setattr(store, "push", fail)
+    monkeypatch.setattr(Store, "push", fail)
     logged.clear()
     reply = phone.send(phone.body([item(entry(comment=SECRET))]))  # raises here if the error gets out
     assert (reply.status, reply.json()) == (500, {"code": "server-error"})
@@ -147,29 +147,29 @@ def started(monkeypatch):
     loggers = [logging.getLogger(name) for name in ("baby_server", "uvicorn", "asyncio")]
     before = [(list(logger.handlers), logger.level, logger.propagate) for logger in loggers]
     yield calls
-    for logger, (handlers, level, propagate) in zip(loggers, before):
+    for logger, (handlers, level, propagate) in zip(loggers, before, strict=True):
         logger.handlers[:], logger.level, logger.propagate = handlers, level, propagate
 
 
 def test_P_09_uvicorn_writes_no_log_of_its_own(server, started):
-    api.serve(server.app, port=8123)
+    server.home.serve(port=8123)
     assert started[0]["access_log"] is False
     assert started[0]["log_config"] is None
 
 
 def test_P_09_the_server_lines_are_written_once_it_is_served(server, started):
-    api.serve(server.app, port=8123)
+    server.home.serve(port=8123)
     logger = logging.getLogger("baby_server")
     assert logger.isEnabledFor(logging.INFO) and logger.handlers
 
 
 def test_P_04_the_server_listens_on_this_machine_only(server, started):
-    api.serve(server.app, port=8123)
+    server.home.serve(port=8123)
     assert (started[0]["host"], started[0]["port"]) == ("127.0.0.1", 8123)
 
 
 def test_N_06_the_server_can_use_the_socket_that_systemd_holds(server, started):
-    api.serve(server.app, fd=3)
+    server.home.serve(fd=3)
     assert started[0]["fd"] == 3
 
 
@@ -202,7 +202,7 @@ async def start_and_stop(app):
 
 
 def test_P_09_asyncio_prints_no_traceback_of_its_own(server, started, logged, capsys):
-    api.serve(server.app, port=8123)
+    server.home.serve(port=8123)
     try:
         raise ValueError(SECRET)
     except ValueError:
@@ -211,7 +211,7 @@ def test_P_09_asyncio_prints_no_traceback_of_its_own(server, started, logged, ca
 
 
 def test_P_05_the_server_takes_only_a_few_requests_at_once(server, started):
-    api.serve(server.app, port=8123)
+    server.home.serve(port=8123)
     assert started[0]["limit_concurrency"] == 32
 
 

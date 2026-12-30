@@ -13,28 +13,32 @@ It needs Python 3.13. `requirements.txt` is for the server, `requirements-dev.tx
 **`baby_server/decide.py`** answers one question: a phone sends a record, so what happens to it?
 It reads and writes nothing.
 
-- `check_record` refuses a record that is broken or too big (section 2 of the design). It checks
+- `RecordCheck` refuses a record that is broken or too big (section 2 of the design). It checks
   the frame (ids, kind, times, flags, sizes), not the details of a diaper or a feed.
-- `decide` compares the record with the versions already stored and picks one row of the table
+- `Rules` compares the record with the versions already stored and picks one row of the table
   in section 4.1: store it, delete, keep the server's copy, or refuse. The rows are numbered in
   the code as in the design, and the first one that matches wins.
+- `Item` is a record as it was sent, `Version` a stored one, `Decision` the answer. The records in them stay
+  the app's own JSON.
 
-**`baby_server/store.py`** is the only file with SQL.
+**`baby_server/store.py`** is the only file with SQL. `Store` is the open database. `DatabaseFile` looks at a file
+without opening it as the store, for backup, restore and deploy.
 
 - Rows in `versions` are only ever added. The database itself refuses to change, replace or
   remove one, so every edit the server ever accepted can be found again.
 - `rev` numbers the versions. It only rises, also when the server's clock is set back.
-- `push` takes the records of one request: check, decide, add. `beaten_page`, `changes` and `totals`
+- `push` takes the records of one request: check, decide, add. `beaten`, `changes` and `totals`
   build the rest of the reply.
-- Everything a request does runs inside `with request(db):`. It is saved whole or not at all.
-- A newer program adds its tables with a new entry in `STEPS`. It copies the file first
+- Everything a request does runs inside `with store.request():`. It is saved whole or not at all.
+- A newer program adds its tables with a new entry in `Store.STEPS`. It copies the file first
   (`<name>.before-step-N`, which holds real entries like the database itself, as does a
   `.tmp` left by an interrupted start).
 - A damaged file, or another program's database, is refused at the start and left as it is.
 
 **`baby_server/api.py`** is the web side: the app's files, `health`, `pair` and `sync`, the size
-limits, the headers and the log. Headers and the log line are added in one place
-(`every_request`), and every error reply is made in one (`_error_reply`). No error or log line
+limits, the headers and the log. `HomeServer` holds the settings and the open store; `PairRequest` and
+`SyncRequest` check what was sent. Headers and the log line are added in one place
+(`_every_request`), and every error reply is made in one (`_error_reply`). No error or log line
 repeats what was sent; a log line holds the time, the phone's name, two counts, a code and the duration.
 
 **`baby_server/backup.py`** is the nightly copy, and the rules for writing a file safely.
@@ -314,5 +318,6 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
+Check the style with `python -m ruff check .` (the Python in `.venv`).
 Add `--long` to run 20 times as many random histories (a few minutes on a PC, longer on the Pi).
 The tests only use temporary folders, never a real database.

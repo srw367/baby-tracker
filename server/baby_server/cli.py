@@ -26,8 +26,9 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import api, backup, deploy, restore, store
-from .api import clock_ms, secret_hash
+from . import backup, deploy, restore
+from .api import HomeServer, clock_ms, secret_hash
+from .store import DamagedDatabase, DatabaseFile, ForeignDatabase, NewerDatabase, Store
 
 NAMES = ("iphone", "android")
 CODE_MS = 15 * 60 * 1000
@@ -49,7 +50,7 @@ def main(argv: list[str] | None = None, now_ms: Callable[[], int] = clock_ms) ->
         return 0
     except backup.Problem as problem:
         message = str(problem)
-    except (store.DamagedDatabase, store.ForeignDatabase, store.NewerDatabase) as error:
+    except (DamagedDatabase, ForeignDatabase, NewerDatabase) as error:
         message = str(error)  # these messages name no data
     except (sqlite3.Error, OSError) as error:
         message = (f"The database could not be used ({type(error).__name__}). "
@@ -109,23 +110,23 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
 
 def _phones_add(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
     _refuse_during_restore(args.db)
-    with closing(store.open_store(args.db)) as db:
-        print(_add(db, args.name, now_ms()))
+    with closing(Store(args.db)) as store:
+        print(_add(store, args.name, now_ms()))
 
 
 def _phones_list(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
     _refuse_during_restore(args.db)
     _need_database(args.db)
-    with closing(store.open_store(args.db)) as db:
-        print(_list(db, now_ms()))
+    with closing(Store(args.db)) as store:
+        print(_list(store, now_ms()))
 
 
 def _phones_revoke(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
     _refuse_during_restore(args.db)
     _need_database(args.db)
-    with closing(store.open_store(args.db)) as db:
-        with store.request(db):
-            found = store.revoke_phone(db, args.name)
+    with closing(Store(args.db)) as store:
+        with store.request():
+            found = store.revoke_phone(args.name)
     if not found:
         raise backup.Problem(f"{args.name} was never added.")
     print(f"{args.name} is revoked. Its token and any open setup code no longer work.")
@@ -133,7 +134,7 @@ def _phones_revoke(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
 
 def _check(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
     _need_database(args.db)
-    facts = store.check_database(args.db)
+    facts = DatabaseFile(args.db).check()
     print(f"The database is sound ({facts['records']} versions).")
 
 
@@ -159,8 +160,8 @@ def _serve(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
     if not (files / "index.html").is_file():
         raise backup.Problem(f"There is no app in {files}.")
     version = args.version or (files.parent / "version.txt").read_text(encoding="utf-8").strip()
-    app = api.create_app(args.db, files, version=version, now_ms=now_ms)
-    api.serve(app, port=args.port, fd=3 if args.port is None else None)
+    server = HomeServer(args.db, files, version=version, now_ms=now_ms)
+    server.serve(port=args.port, fd=3 if args.port is None else None)
 
 
 def _deploy(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
@@ -184,24 +185,24 @@ def _fail(message: str) -> int:
     return 1
 
 
-def _add(db: sqlite3.Connection, name: str, now: int) -> str:
+def _add(store: Store, name: str, now: int) -> str:
     """Saves a new code for the name. The database gets only its hash; the code itself is only printed."""
     code = "".join(secrets.choice(CODE_LETTERS) for _ in range(CODE_LENGTH))
-    with store.request(db):
-        store.set_code(db, name, secret_hash(code), now + CODE_MS)
+    with store.request():
+        store.set_code(name, secret_hash(code), now + CODE_MS)
     return f"Setup code for {name}: {code}\nType it in Settings on that phone within 15 minutes. It works once."
 
 
-def _list(db: sqlite3.Connection, now: int) -> str:
+def _list(store: Store, now: int) -> str:
     """One line per phone. Nothing secret, not even a hash."""
     lines = []
-    for phone in store.phones(db):
-        state = "revoked" if phone["revoked"] else "connected" if phone["token_hash"] else "not connected"
-        parts = [f"{phone['name']:8} {state}"]
-        if phone["code_hash"] and now < phone["code_until"]:
-            parts.append(f"setup code open until {_time(phone['code_until'])}")
-        if phone["last_seen"] is not None:
-            parts.append(f"last sync {_time(phone['last_seen'])} with app {phone['last_app']}")
+    for phone in store.phones():
+        state = "revoked" if phone.revoked else "connected" if phone.token_hash else "not connected"
+        parts = [f"{phone.name:8} {state}"]
+        if phone.code_hash and now < phone.code_until:
+            parts.append(f"setup code open until {_time(phone.code_until)}")
+        if phone.last_seen is not None:
+            parts.append(f"last sync {_time(phone.last_seen)} with app {phone.last_app}")
         lines.append(", ".join(parts))
     return "\n".join(lines) or "No phones yet."
 

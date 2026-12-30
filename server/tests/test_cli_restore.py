@@ -7,14 +7,14 @@ import stat
 import subprocess
 import tempfile
 import threading
-import time
 from contextlib import closing
 
 import pytest
 
 import ops
 from api_client import uid
-from baby_server import backup, store
+from baby_server import backup
+from baby_server.store import DatabaseFile, Store
 
 ONLY_NOW = "made up, only in the current database"
 
@@ -69,7 +69,7 @@ def test_P_07_a_second_restore_keeps_what_the_first_one_put_aside(home, tools):
 
 def test_P_07_after_a_power_cut_the_wal_file_is_moved_with_its_database(home, tools):
     kept = {}
-    with closing(store.open_store(home.db)):
+    with closing(Store(home.db)):
         home.add("made up, still in the wal file")
         for suffix in ("", "-wal", "-shm"):
             kept[suffix] = ops.Path(f"{home.db}{suffix}").read_bytes()
@@ -199,7 +199,7 @@ def test_P_07_BKP_04_an_interrupted_restore_keeps_the_server_closed(home, tools,
         raise OSError("made-up fault")
 
     with monkeypatch.context() as patch:
-        patch.setattr(store, "adjust_restored", cut)
+        patch.setattr(DatabaseFile, "adjust_restored", cut)
         restore(home, tools).refused()
     assert home.health() == 503
     restore(home, tools).ok()

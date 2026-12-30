@@ -1,17 +1,20 @@
 """push(), beaten(), changes() and totals(): what a sync request does with its records (sections 2 and 4)."""
 
+from dataclasses import asdict
+
 import pytest
 
-from baby_server import store
-from builders import ENTRY, OTHER, PLACE, T0, entry, item, place, setting
+from baby_server.decide import Item
+from baby_server.store import Store
+from builders import ENTRY, OTHER, PLACE, T0, entry, item, place, setting, stored_versions
 
 A, B = ("A", 1), ("B", 2)  # phone_no, phones.id
 THIRD = "00000004-0000-4000-8000-000000000004"
 
 
 def push(db, phone, *items, now_ms=T0):
-    with store.request(db):
-        return store.push(db, list(items), phone[0], phone[1], now_ms)
+    with db.request():
+        return db.push([Item(**i) for i in items], phone[0], phone[1], now_ms)
 
 
 def send(db, phone, record, base=None, seq=1, offer=False, table="entries", now_ms=T0):
@@ -19,11 +22,11 @@ def send(db, phone, record, base=None, seq=1, offer=False, table="entries", now_
 
 
 def current(db, record_id=ENTRY, table="entries"):
-    return store.versions(db, table, record_id)[-1]["record"]
+    return stored_versions(db, table, record_id)[-1]["record"]
 
 
 def count(db, record_id=ENTRY):
-    return len(store.versions(db, "entries", record_id))
+    return len(stored_versions(db, "entries", record_id))
 
 
 def test_D_04_a_stored_record_answers_with_its_rev_and_edit_number(db):
@@ -34,7 +37,7 @@ def test_D_04_a_stored_record_answers_with_its_rev_and_edit_number(db):
 def test_D_04_a_version_keeps_the_phone_number_edit_number_and_base(db):
     send(db, A, entry())
     send(db, B, entry(comment="b"), base=T0, seq=7)
-    last = store.versions(db, "entries", ENTRY)[-1]
+    last = stored_versions(db, "entries", ENTRY)[-1]
     assert (last["phone_no"], last["phone"], last["seq"], last["base"]) == ("B", 2, 7, T0)
 
 
@@ -115,19 +118,19 @@ def test_N_07_an_edit_in_an_older_data_version_is_refused_as_newer_stored(db):
 
 
 def test_D_08_a_database_at_its_size_cap_stores_nothing_more(db, monkeypatch):
-    monkeypatch.setattr(store, "MAX_DB_BYTES", store.size_bytes(db))
+    monkeypatch.setattr(Store, "MAX_DB_BYTES", db.size_bytes())
     result = send(db, A, entry())
     assert (result["outcome"], result["code"], count(db)) == ("refused", "full", 0)
 
 
 def test_D_08_a_database_just_below_its_size_cap_still_stores(db, monkeypatch):
-    monkeypatch.setattr(store, "MAX_DB_BYTES", store.size_bytes(db) + 1)
+    monkeypatch.setattr(Store, "MAX_DB_BYTES", db.size_bytes() + 1)
     assert send(db, A, entry())["outcome"] == "stored"
 
 
 def test_D_08_a_full_database_still_answers_what_adds_nothing(db, monkeypatch):
     send(db, A, entry(comment="first"))
-    monkeypatch.setattr(store, "MAX_DB_BYTES", store.size_bytes(db))
+    monkeypatch.setattr(Store, "MAX_DB_BYTES", db.size_bytes())
     repeat = send(db, A, entry(comment="first"))
     other = send(db, B, entry(comment="second"))
     assert (repeat["outcome"], repeat["rev"]) == ("same", T0)
@@ -141,19 +144,19 @@ def test_D_08_an_id_that_cannot_be_sent_back_is_answered_without_it(db):
 
 
 def test_D_08_the_size_counted_grows_with_what_is_stored(db):
-    before = store.size_bytes(db)
+    before = db.size_bytes()
     push(db, A, *[item(entry(id=f"{n:08}-0000-4000-8000-{n:012}", details={"pad": "a" * 10_000}))
                   for n in range(1, 101)])
-    assert store.size_bytes(db) - before >= 1_000_000
+    assert db.size_bytes() - before >= 1_000_000
 
 
 def test_D_08_the_caps_are_200_MB_and_the_apps_own_numbers_of_records(db):
-    assert store.MAX_DB_BYTES == 200_000_000
-    assert store.MAX_IDS == {"entries": 60_000, "places": 1_000, "sharedSettings": 1_000, "pair": 5_000}
+    assert Store.MAX_DB_BYTES == 200_000_000
+    assert Store.MAX_IDS == {"entries": 60_000, "places": 1_000, "sharedSettings": 1_000, "pair": 5_000}
 
 
 def small_caps(monkeypatch, **caps):
-    monkeypatch.setattr(store, "MAX_IDS", {"entries": 9, "places": 9, "sharedSettings": 9, "pair": 9, **caps})
+    monkeypatch.setattr(Store, "MAX_IDS", {"entries": 9, "places": 9, "sharedSettings": 9, "pair": 9, **caps})
 
 
 def test_D_08_a_new_record_over_its_tables_cap_is_refused_as_full(db, monkeypatch):
@@ -184,9 +187,9 @@ def test_SYNC_03_both_edit_offline_the_one_that_arrives_last_is_on_both(db):
 
     assert result["outcome"] == "stored"
     assert current(db) == entry(comment="from B")
-    with store.request(db):
-        fetched = store.changes(db, T0 + 1, 4)["records"]  # A has its own edit, rev T0 + 1
-        told = store.beaten(db, B[1], T0)
+    with db.request():
+        fetched = db.changes(T0 + 1, 4).records  # A has its own edit, rev T0 + 1
+        told = db.beaten(B[1], T0)[0]
     assert [r["record"] for r in fetched] == [entry(comment="from B")]
     assert told == [{"table": "entries", "id": ENTRY, "rev": T0 + 1, "record": entry(comment="from A")}]
 
@@ -214,7 +217,7 @@ def test_SYNC_04_nothing_sent_later_brings_a_deleted_entry_back(db):
     send(db, B, entry(comment="later"), base=T0, seq=2)
     send(db, B, entry(comment="offered"), base=T0 + 10**6, seq=3, offer=True)
     send(db, B, entry(comment="backup"), seq=4)
-    assert [v["record"]["deleted"] for v in store.versions(db, "entries", ENTRY)][1:].count(0) == 0
+    assert [v["record"]["deleted"] for v in stored_versions(db, "entries", ENTRY)][1:].count(0) == 0
 
 
 def test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing(db):
@@ -225,8 +228,8 @@ def test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing(db):
 
 
 def beaten(db, phone, since):
-    with store.request(db):
-        return [b["record"]["comment"] for b in store.beaten(db, phone, since)]
+    with db.request():
+        return [b["record"]["comment"] for b in db.beaten(phone, since)[0]]
 
 
 def conflict(db):
@@ -255,8 +258,8 @@ def test_D_12_the_notice_goes_by_the_phone_not_its_number(db):
 
 
 def changes(db, since=0, schema_version=4, **limit):
-    with store.request(db):
-        return store.changes(db, since, schema_version, **limit)
+    with db.request():
+        return asdict(db.changes(since, schema_version, **limit))
 
 
 def test_D_04_an_empty_server_has_no_changes(db):
@@ -299,8 +302,8 @@ def test_N_07_changes_end_before_the_first_record_the_app_cannot_read(db):
 
 
 def totals(db):
-    with store.request(db):
-        return store.totals(db)
+    with db.request():
+        return db.totals()
 
 
 def test_D_07_the_totals_of_an_empty_server_are_zero(db):

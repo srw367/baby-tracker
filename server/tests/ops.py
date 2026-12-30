@@ -40,7 +40,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from api_client import Phone, Server, call, uid
-from baby_server import api, cli, store
+from baby_server import api, cli
+from baby_server.decide import Item
+from baby_server.store import Store
 from builders import T0, entry, item
 from cli_runner import connect_with, mounted
 
@@ -72,20 +74,20 @@ class Home:
         self.drive = self.root / "drive"
         self.db.parent.mkdir(parents=True)
         self.drive.mkdir()
-        with closing(store.open_store(self.db)) as db, store.request(db):
+        with closing(Store(self.db)) as store, store.request():
             for number, name in enumerate(TOKENS, 1):
-                store.set_code(db, name, "made-up", T0)
-                phone = next(p["id"] for p in store.phones(db) if p["name"] == name)
-                store.connect_phone(db, phone, uid(number), api.secret_hash(TOKENS[name]))
+                store.set_code(name, "made-up", T0)
+                phone = next(p.id for p in store.phones() if p.name == name)
+                store.connect_phone(phone, uid(number), api.secret_hash(TOKENS[name]))
         self.add(*(f"made-up entry {n}" for n in range(entries)))
 
     def add(self, *comments, size=0, db_path=None):
         """One new entry per comment, as the server stores a pushed one."""
-        with closing(store.open_store(db_path or self.db)) as db, store.request(db):
-            count = db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]
+        with closing(Store(db_path or self.db)) as store, store.request():
+            count = store.connection.execute("SELECT COUNT(*) FROM versions").fetchone()[0]
             for n, comment in enumerate(comments, count + 1):
                 record = entry(id=uid(1000 + n), comment=comment, details={"type": "wet", "pad": "x" * size})
-                store.push(db, [item(record)], uid(101), 1, T0 + n)
+                store.push([Item(**item(record))], uid(101), 1, T0 + n)
 
     def sql(self, statement, *values, path=None):
         with closing(sqlite3.connect(path or self.db)) as db, db:
@@ -107,8 +109,8 @@ class Home:
         return self.sql("SELECT token_hash IS NULL, revoked FROM phones WHERE name = ?", name)[0] == (1, 1)
 
     def revoke(self, name):
-        with closing(store.open_store(self.db)) as db, store.request(db):
-            store.revoke_phone(db, name)
+        with closing(Store(self.db)) as store, store.request():
+            store.revoke_phone(name)
 
     def marker(self):
         return (self.drive / MARKER).read_text(encoding="utf-8").strip()
@@ -123,20 +125,11 @@ class Home:
 
     def health(self):
         """What a server started now answers to `health`. The database is let go of again."""
-        opened, real = [], store.open_store
-
-        def open_and_note(path):
-            opened.append(real(path))
-            return opened[-1]
-
-        store.open_store = open_and_note
+        server = api.HomeServer(self.db, self.root, version="0.0.0")
         try:
-            app = api.create_app(self.db, self.root, version="0.0.0")
-            return call(app, "GET", "/baby-tracker/api/health").status
+            return call(server.app, "GET", "/baby-tracker/api/health").status
         finally:
-            store.open_store = real
-            for connection in opened:
-                connection.close()
+            server.close_store()
 
     def phone(self, name="android"):
         """A connected phone on a server of its own. It keeps the database open."""

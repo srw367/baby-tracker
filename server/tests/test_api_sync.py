@@ -5,7 +5,9 @@ import json
 import pytest
 
 from api_client import API, VERSION, uid
-from baby_server import api, store
+from baby_server.api import HomeServer, SyncRequest
+from baby_server.decide import RecordCheck
+from baby_server.store import Store
 from builders import ENTRY, OTHER, PLACE, T0, entry, item, place, setting
 
 REPLY_KEYS = {"server", "now", "appVersion", "backupAt", "results", "beaten", "records", "since", "more",
@@ -179,7 +181,7 @@ def test_D_02_every_field_of_an_item_must_be_there(phone, field):
     ("protocol", "1"), ("protocol", True), ("schemaVersion", 0), ("schemaVersion", 4.5), ("pull", 1),
     ("server", "not-an-id"), ("phoneNo", "not-an-id"), ("requestIds", ["not-an-id"]), ("push", {}),
     ("since", "0"), ("since", -1), ("since", 1.5), ("since", 2**53), ("seen", -1), ("seen", True),
-    ("seen", store.LAST_TIME + 1), ("seen", 10**30),
+    ("seen", RecordCheck.LAST_TIME + 1), ("seen", 10**30),
 ])
 def test_D_02_a_field_of_the_wrong_shape_is_bad_request(server, phone, field, value):
     refused(phone.send({**phone.body(), field: value}), 400, "bad-request")
@@ -226,7 +228,7 @@ def test_D_08_a_record_over_16000_bytes_is_refused_as_too_big(phone):
 
 
 def test_D_08_a_full_server_refuses_with_full_and_status_200(phone, monkeypatch):
-    monkeypatch.setitem(store.MAX_IDS, "entries", 0)
+    monkeypatch.setitem(Store.MAX_IDS, "entries", 0)
     assert phone.sync([item(entry())])["results"][0]["code"] == "full"
 
 
@@ -267,7 +269,7 @@ def test_N_07_another_protocol_in_a_new_shape_is_named(server, phone, protocol, 
 # Numbers and lists at their limits.
 
 def test_D_02_200_records_are_taken(server, phone):
-    assert len(phone.sync(entries(1000, api.MAX_PUSH))["results"]) == 200
+    assert len(phone.sync(entries(1000, SyncRequest.MAX_PUSH))["results"]) == 200
 
 
 def test_D_02_201_records_are_bad_request(server, phone):
@@ -301,7 +303,7 @@ def test_D_04_a_seen_far_ahead_of_the_server_clock_is_bad_request_and_writes_not
     assert server.rows("SELECT * FROM numbers") == []
 
 
-@pytest.mark.parametrize("ahead, status", [(api.SEEN_AHEAD_MS, 200), (api.SEEN_AHEAD_MS + 1, 400)])
+@pytest.mark.parametrize("ahead, status", [(HomeServer.SEEN_AHEAD_MS, 200), (HomeServer.SEEN_AHEAD_MS + 1, 400)])
 def test_D_04_a_seen_up_to_a_day_ahead_of_the_server_clock_is_taken(phone, ahead, status):
     assert phone.send(phone.body(seen=T0 + ahead)).status == status
 
@@ -324,9 +326,9 @@ def test_D_04_a_seen_up_to_the_rev_counter_is_taken_when_the_clock_once_ran_ahea
 def test_D_02_repeating_seen_cannot_move_the_rev_counter_past_a_day_ahead(server, phone):
     seen = T0
     for _ in range(5):
-        seen += api.SEEN_AHEAD_MS
+        seen += HomeServer.SEEN_AHEAD_MS
         phone.send(phone.body(seen=seen))
-    assert server.rows("SELECT value FROM meta WHERE key = 'rev'") == [(str(T0 + api.SEEN_AHEAD_MS),)]
+    assert server.rows("SELECT value FROM meta WHERE key = 'rev'") == [(str(T0 + HomeServer.SEEN_AHEAD_MS),)]
 
 
 # One transaction per request.
@@ -336,7 +338,7 @@ def test_D_08_a_request_that_fails_at_the_end_keeps_nothing(server, phone, monke
         raise RuntimeError("made-up fault")
 
     with monkeypatch.context() as patch:
-        patch.setattr(store, "totals", fail)
+        patch.setattr(Store, "totals", fail)
         refused(phone.send(phone.body([item(entry())])), 500, "server-error")
     assert server.version_count() == 0
     assert server.rows("SELECT * FROM numbers") == []

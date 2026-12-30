@@ -16,8 +16,9 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import backup, store
+from . import backup
 from .backup import FILE_ERRORS, Problem
+from .store import DatabaseFile
 
 MOVE_TRIES = 300  # a tenth of a second apart
 CODE = Path(__file__).resolve().parents[1]  # the `server/` folder this program is in
@@ -35,10 +36,10 @@ def run(database: Path, copy: Path, drive: Path | None, now_ms: int) -> str:
     _set_aside(database, database.parent / note["aside"])
     # 4. Put the copy in place. No phone gets in that the replaced database would not have let in.
     server, counter = _identity(old, facts)
-    store.adjust_restored(prepared, server, counter, old["tokens"] if old else {})
+    DatabaseFile(prepared).adjust_restored(server, counter, old["tokens"] if old else {})
     backup.publish(prepared, database)
     # 5. The drive and the next backup must know which database this is now.
-    restored = store.read_facts(database)
+    restored = DatabaseFile(database).facts()
     marked = _mark_drive(drive, server)
     _note_new_start(database, restored, marked, [facts["server"], old["server"] if old else None])
     # 6. The server may open the database again.
@@ -71,8 +72,8 @@ def _prepare(copy: Path, prepared: Path, database: Path) -> dict:
         raise Problem(f"That is the database itself, not a copy of it.{unchanged}")
     backup.remove_temporary(prepared)  # what an interrupted run left
     try:
-        store.copy_database(copy, prepared)
-        return store.check_database(prepared)
+        DatabaseFile(copy).copy_to(prepared)
+        return DatabaseFile(prepared).check()
     except FILE_ERRORS as why:
         backup.remove_temporary(prepared)
         raise Problem(f"This copy is no good ({type(why).__name__}: {why}).{unchanged} "
@@ -101,9 +102,9 @@ def _read_old(database: Path) -> dict | None:
     if not database.is_file():
         return None
     try:
-        store.check_database(database)
-        store.wait_for_writers(database)  # a request that was being saved is finished now
-        return store.read_facts(database)
+        DatabaseFile(database).check()
+        DatabaseFile(database).wait_for_writers()  # a request that was being saved is finished now
+        return DatabaseFile(database).facts()
     except FILE_ERRORS as why:
         if "locked" in str(why):
             raise Problem("The database is busy. Wait a minute, then try again.") from None
@@ -200,9 +201,9 @@ def try_out(drive: Path) -> str:
     with tempfile.TemporaryDirectory() as folder:
         trial = Path(folder) / "trial.sqlite"
         try:
-            store.copy_database(newest, trial)
-            facts = store.check_database(trial)
-            store.read_every_record(trial)
+            DatabaseFile(newest).copy_to(trial)
+            facts = DatabaseFile(trial).check()
+            DatabaseFile(trial).read_every_record()
         except (*FILE_ERRORS, ValueError) as why:
             raise Problem(f"THE NEWEST COPY CANNOT BE READ: {newest.name} ({type(why).__name__}).") from None
     return f"{newest.name} can be read: {facts['records']} versions."

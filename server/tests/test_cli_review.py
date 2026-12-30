@@ -14,7 +14,8 @@ import pytest
 
 import ops
 from api_client import uid
-from baby_server import backup, deploy, restore, store
+from baby_server import backup, deploy, restore
+from baby_server.store import Store
 from builders import entry, item
 
 
@@ -129,7 +130,7 @@ def test_P_07_check_refuses_a_meta_table_that_is_not_valid(home, tools, statemen
 
 
 def test_P_07_check_refuses_a_file_larger_than_the_server_makes_them(home, tools, monkeypatch):
-    monkeypatch.setattr(store, "MAX_DB_BYTES", 1000)
+    monkeypatch.setattr(Store, "MAX_DB_BYTES", 1000)
     assert "larger" in ops.run(home, "check", **tools).refused().err
 
 
@@ -253,18 +254,18 @@ def test_P_07_the_wal_file_of_an_unreadable_database_is_moved_aside(ready, tools
 def test_P_07_a_request_already_under_way_saves_nothing_once_a_restore_began(home, app_files, monkeypatch, call):
     phone = home.phone()
     code = "ABCDEFGHJK"
-    with closing(store.open_store(home.db)) as db, store.request(db):
-        store.set_code(db, "iphone", ops.api.secret_hash(code), phone.home.clock.now + 60_000)
+    with closing(Store(home.db)) as store, store.request():
+        store.set_code("iphone", ops.api.secret_hash(code), phone.home.clock.now + 60_000)
     before = home.sql("SELECT * FROM phones"), home.bodies()
-    real = store.request
+    real = Store.request
 
     @contextmanager
-    def request(db):
-        with real(db):
+    def request(store):
+        with real(store):
             backup.restore_note(home.db).write_text("{}")  # the restore began after the request was let in
             yield
 
-    monkeypatch.setattr(store, "request", request)
+    monkeypatch.setattr(Store, "request", request)
     if call == "sync":
         reply = phone.send(phone.body([item(entry())]))
     else:

@@ -3,8 +3,7 @@
 import random
 
 import decide as model
-from baby_server.decide import decide
-from builders import T0, entry, item, place, setting, version
+from builders import T0, decide, entry, item, place, setting, version
 
 # The text field of each table stands for the model's value "d".
 SHAPES = {"entries": (entry(), "comment"), "places": (place(), "name"), "sharedSettings": (setting(), "value")}

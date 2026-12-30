@@ -14,7 +14,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import store
-from .decide import LAST_TIME
+from .decide import RecordCheck
+from .store import DatabaseFile
 
 SERVER, TEST_SERVER = "baby-server", "baby-server-test"
 MARKER = "baby-server-id.txt"
@@ -114,7 +115,7 @@ def restore_unfinished(database: Path) -> bool:
 def last_good_time(database: Path) -> int | None:
     """`backupAt`: when a copy last reached the drive, or None."""
     value = read_json(status_file(database)).get("backupAt")
-    return value if type(value) is int and 0 <= value <= LAST_TIME else None
+    return value if type(value) is int and 0 <= value <= RecordCheck.LAST_TIME else None
 
 
 # The copies.
@@ -130,14 +131,14 @@ def holds_less(new: dict, old: dict) -> bool:
 
 
 def copy_checked(database: Path, target: Path, at_least: dict | None = None,
-                 check=store.check_database) -> dict:
+                 check=DatabaseFile.check) -> dict:
     """Copies the database to `target`. The name `target` only ever holds a whole, checked copy."""
     temporary = temporary_name(target)
     try:
         # Copy under a temporary name.
-        store.copy_database(database, temporary)
+        DatabaseFile(database).copy_to(temporary)
         # Check what arrived, before it gets the name of a good copy.
-        facts = check(temporary)
+        facts = check(DatabaseFile(temporary))
         if at_least and holds_less(facts, at_least):
             raise Problem("the database holds less than the last good copy")
         # A copy of the same day that holds more is kept beside the new one.
@@ -151,7 +152,7 @@ def copy_checked(database: Path, target: Path, at_least: dict | None = None,
 
 def _holds_more(copy: Path, facts: dict) -> bool:
     try:
-        return holds_less(facts, store.count_versions(copy))
+        return holds_less(facts, DatabaseFile(copy).count_versions())
     except FILE_ERRORS:  # it can't be read, so there is nothing to keep
         return False
 
@@ -178,7 +179,7 @@ def run(database: Path, drive: Path, now_ms: int, new_drive: bool = False) -> st
     """The `backup` command. Returns what to say, or raises Problem."""
     if restore_unfinished(database):
         raise Problem("A restore is not finished, so nothing was copied.")
-    server = store.read_server_id(database)
+    server = DatabaseFile(database).server_id()
     name = f"baby-{datetime.fromtimestamp(now_ms / 1000, UTC):%Y-%m-%d}.sqlite"
     status = read_json(status_file(database))
     # Copy to the drive, and to the SD card if that can't be done.
@@ -240,7 +241,7 @@ def _last_good(status: dict, server: str, drive: Path | None = None) -> dict | N
         return {"records": records, "highest_rev": highest}
     for copy in reversed(dated_copies(drive)) if drive else []:
         try:
-            facts = store.check_database(copy)
+            facts = DatabaseFile(copy).check()
         except FILE_ERRORS:
             continue
         if facts["server"] == server:
@@ -254,7 +255,7 @@ def _copy_to_card(database: Path, name: str, server: str | None, last_good: dict
     try:
         folder.mkdir(mode=0o700, exist_ok=True)
         remove_leftovers(folder)
-        facts = copy_checked(database, folder / name, check=store.count_versions)
+        facts = copy_checked(database, folder / name, check=DatabaseFile.count_versions)
         # A database that has lost something, or that `restore` would refuse, must not push older copies out.
         if not (last_good and holds_less(facts, last_good)) and _can_be_restored(folder / name):
             # Another database's copies are not ours to remove.
@@ -268,7 +269,7 @@ def _copy_to_card(database: Path, name: str, server: str | None, last_good: dict
 
 def _can_be_restored(copy: Path) -> bool:
     try:
-        store.check_database(copy)
+        DatabaseFile(copy).check()
     except FILE_ERRORS:
         return False
     return True
@@ -276,6 +277,6 @@ def _can_be_restored(copy: Path) -> bool:
 
 def _server_of(copy: Path) -> str | None:
     try:
-        return store.read_server_id(copy)
+        return DatabaseFile(copy).server_id()
     except FILE_ERRORS:
         return None

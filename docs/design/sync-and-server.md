@@ -50,9 +50,9 @@ The repo is public: this text names no host, address, port or other service. The
 
 | Module | Content |
 | --- | --- |
-| `server/baby_server/store.py` | SQLite: open, table steps, read and add versions. Only file with SQL |
-| `server/baby_server/decide.py` | §4 as one pure function. No I/O |
-| `server/baby_server/api.py` | Two calls, health, limits, app files, headers |
+| `server/baby_server/store.py` | SQLite. `Store`: open, table steps, read and add versions. `DatabaseFile`: look at another file. Only file with SQL |
+| `server/baby_server/decide.py` | §4 as one pure class, `Rules`, and the record checks, `RecordCheck`. No I/O |
+| `server/baby_server/api.py` | `HomeServer`: two calls, health, limits, app files, headers |
 | `server/baby_server/cli.py` | `phones add/list/revoke`, `check`, `serve`, and the calls into the next three |
 | `server/baby_server/backup.py`, `restore.py`, `deploy.py` | §8 (`backup`; `restore`, `restore-test`) and §7 (`deploy`) |
 | `src/sync/protocol.ts`, `http.ts`, `engine.ts` | Shapes and reply checks (pure); the only `fetch` in the page; when and what to send |
@@ -286,7 +286,7 @@ and, only where they apply, `stopped` (§3.2), `fullRound` and `mismatch` (§3.4
 
 ### 4.1 The rule: `decide(item, versions)`
 
-`versions` are all stored versions of this table and id, oldest first. Phone clocks are never used for order. Settings have no `deleted` and only entries have `running`: a missing one counts as 0.
+In the code: `Rules(item, versions, ...).decide()`. `versions` are all stored versions of this table and id, oldest first. Phone clocks are never used for order. Settings have no `deleted` and only entries have `running`: a missing one counts as 0.
 
 | Word | Meaning |
 | --- | --- |

@@ -1,7 +1,7 @@
 import pytest
 
 from api_client import Server
-from baby_server import store
+from baby_server.store import Store
 
 
 def pytest_addoption(parser):
@@ -21,7 +21,7 @@ def path(tmp_path):
 
 @pytest.fixture
 def db(path):
-    connection = store.open_store(path)
+    connection = Store(path)
     yield connection
     connection.close()
 

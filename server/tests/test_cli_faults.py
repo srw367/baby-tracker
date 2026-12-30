@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import pytest
 
 import ops
-from baby_server import backup, deploy, restore, store
+from baby_server import backup, deploy, restore
+from baby_server.store import DatabaseFile
 
 
 @pytest.fixture
@@ -117,7 +118,7 @@ def test_P_07_the_database_itself_is_not_taken_as_a_copy(ready, tools):
 
 def test_P_07_a_busy_database_stops_the_restore_and_it_can_be_run_again(ready, tools, monkeypatch):
     with monkeypatch.context() as patch:
-        patch.setattr(store, "wait_for_writers", fail(sqlite3.OperationalError("database is locked")))
+        patch.setattr(DatabaseFile, "wait_for_writers", fail(sqlite3.OperationalError("database is locked")))
         result = restore_(ready, tools).refused()
     assert "again" in result.err and ready.health() == 503
     server = ready.server_id()
@@ -157,7 +158,7 @@ def test_P_07_a_file_that_is_gone_before_it_is_moved_is_no_fault(ready, tools, m
 
 def test_P_07_an_error_in_the_middle_says_how_to_go_on(ready, tools, monkeypatch):
     with monkeypatch.context() as patch:
-        patch.setattr(store, "adjust_restored", fail(sqlite3.OperationalError("disk I/O error")))
+        patch.setattr(DatabaseFile, "adjust_restored", fail(sqlite3.OperationalError("disk I/O error")))
         result = restore_(ready, tools).refused()
     assert "stays closed" in result.err
     restore_(ready, tools).ok()

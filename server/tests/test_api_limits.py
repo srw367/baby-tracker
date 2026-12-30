@@ -92,7 +92,7 @@ def test_P_05_a_pair_body_of_1001_bytes_is_too_big(server, capsys):
 
 @pytest.mark.parametrize("call", ["pair", "sync"])
 def test_P_05_a_body_that_stops_arriving_is_given_up_and_the_connection_closed(server, phone, monkeypatch, call):
-    monkeypatch.setattr(api, "BODY_SECONDS", 0.1)
+    monkeypatch.setattr(api.HomeServer, "BODY_SECONDS", 0.1)
     reply = server.request("POST", API + call, chunks=[b"{"], stall=True,
                            headers={"authorization": f"Bearer {phone.token}"})
     assert (reply.status, reply.json()) == (400, {"code": "bad-request"})
