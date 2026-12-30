@@ -247,6 +247,40 @@ describe('D-12 F-21 a full list: medicine is never dropped', () => {
   });
 });
 
+describe('D-12 a full list: a lost version is never dropped', () => {
+  /** `count` entries at once, each with another version the server never stores (`kept`), numbered from 1. */
+  async function lost(h: Phone, count: number): Promise<void> {
+    for (let n = 1; n <= count; n++) await put(h, fDiaper(n, { comment: 'mine' }));
+    const sent = await prepare(h);
+    await h.sync.apply(sent, reply(sent, {
+      results: sent.request.push.map((i, n) =>
+        result(i, n, { outcome: 'kept', record: { ...i.record, comment: 'theirs' }, lost: i.record })),
+    }));
+  }
+
+  test('D-12 a first sync with 60 differing shared entries lists all 60', async () => {
+    const h = await connectedPhone();
+    await lost(h, 60);
+    expect(await h.sync.notices()).toHaveLength(60);
+  });
+
+  test('D-12 a beaten version that is then lost too is kept from then on', async () => {
+    const h = await connectedPhone();
+    await putSynced(h, fDiaper(99), R(900));
+    await pull(h, []);
+    const first = await prepare(h);
+    const version = fDiaper(99, { comment: 'theirs' });
+    await h.sync.apply(first, reply(first, { beaten: [{ table: 'entries', id: eid(99), rev: R(1), record: version }] }));
+    await h.entries.update(eid(99), { comment: 'mine' });
+    const sent = await prepare(h);
+    await h.sync.apply(sent, reply(sent, {
+      results: [result(sent.request.push[0]!, 0, { outcome: 'kept', record: fDiaper(99), lost: version })],
+    }));
+    await lost(h, 50);
+    expect((await h.sync.notices()).map((n) => n.id)).toContain(eid(99));
+  });
+});
+
 describe('D-12 N-07 a lost version when the server\'s record is one this app can\'t use (4.3)', () => {
   async function kept(h: Phone, record: (sent: Rec) => Rec): Promise<void> {
     await put(h, fDiaper(1, { comment: 'mine' }), { localSeq: 3 });

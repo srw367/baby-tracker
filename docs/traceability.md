@@ -4773,5 +4773,22 @@ Sync design 3.3, 4.1, 5.3 and 8 (ADRs 0074, 0075): `src/repo/sync.ts`, `server/b
 
 Long run of 2026-12-30: 25 minutes, 4 processes, seeds from 245000: 2,875 runs, 365,597 steps, six faults. Five were in the simulation's own checks, now corrected. One stays open, and the text of the design has it too:
 
-- Seed 246297 (`BT_SIM_SEED=246297`): a connected phone loses a row (not by the app) and then imports a backup that holds it. The import starts the edit number at 1 again, row 4 of 4.1 takes it for a repeat, and the imported version is neither stored nor listed.
-- Found by reading, not by a seed: a phone joins a restored copy while the server is full. Its offer of a newer copy is refused, the fetch then replaces it with the older one, and there is no notice (5.3).
+- Seed 246297 (`BT_SIM_SEED=246297`): a connected phone loses a row (not by the app) and then imports a backup that holds it. The import starts the edit number at 1 again, row 4 of 4.1 takes it for a repeat, and the imported version is neither stored nor listed. **Fixed** in the next section.
+- Found by reading, not by a seed: a phone joins a restored copy while the server is full. Its offer of a newer copy is refused, the fetch then replaces it with the older one, and there is no notice (5.3). **Fixed** in the next section.
+
+## #242, #245 Findings of the second sync reviews
+
+| Requirement | Phase | Test file | Test | Status |
+|---|---|---|---|---|
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 it is thrown away: a delayed edit, answered by a restored server, brings no deleted entry back | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 the row is unsent again, so a fetched record does not replace it | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a first sync with 60 differing shared entries lists all 60 | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a beaten version that is then lost too is kept from then on | passing |
+| D-11 | 2 | `tests/unit/repo/home-zone.test.ts` | D-11 the default is used, and the stored value stays | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 500 records of 16,000 bytes are taken | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 %s is refused (501 records, records over 16,000 bytes, rev, seq and since after 2100) | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 a body over the cap is dropped while it is read, not to the end | passing |
+| D-09 | 2 | `server/tests/test_decide.py` | `test_D_09_row_4_a_repeat_of_a_stored_edit_number_with_values_no_version_has_is_listed` | passing |
+| F-04, D-09 | 2 | `tests/integration/two-timers.spec.ts` | (waits for the import to end before leaving the screen) | passing |
+
+The simulation has a `chain` step (fixed histories that random steps almost never make), does not count versions of an abandoned server, and allows a later change to give way after a new phone number only if the numbers differ.

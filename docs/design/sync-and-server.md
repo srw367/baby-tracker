@@ -106,6 +106,10 @@ The token is sent as `Authorization: Bearer <token>`. Fields that the server doe
 For a setting, `id` is its key. The same table and id twice in `push`, an offer without a `base`, or a list over its limit is a 400. The server decides the items one after the other, then builds
 `beaten`, `records` and `totals`, so these include what this request stored. `records` ends before the first one with a higher `schemaVersion` than the request's; then `stop` is `update-app` and `more` is false.
 
+**Limits on a reply,** checked by the phone: a body of at most 17,600,000 bytes, counted while it is read (500 records and 200 results with `record` and `lost`, each of 16,000 bytes,
+and 1,600,000 for `beaten` and the framing), at most 500 `records`, at most 16,000 bytes for each record. A `rev`, `since` or `seq` above 4,102,444,800,000 (the start of 2100) makes
+the reply invalid: a `rev` is the server's clock, and an edit number counts edits from 1. A reply over a limit is applied in no part.
+
 **Limits:** 200 records and 1,000,000 bytes per body of `sync`, 1,000 bytes per body of `pair` (both counted while it is read), lists and objects at most 100 deep, 500 records per reply, 16,000 bytes per record (the UTF-8 bytes of its compact
 JSON). New ids stop at the app's own caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches
 200,000,000 bytes, ten times what two years need, nothing more is stored, so a phone in a loop can't fill the disk. Both: code `full`. Only what would
@@ -188,7 +192,8 @@ repeat while `more`, or something is unsent or to be offered
 
 401 and 409 `other-server` are stored (`stopped`), so the phone also sends nothing after a restart, until it is connected again.
 
-**Applying a reply** (`src/repo/sync.ts`), all or nothing, in this order. A reply is thrown away if its request was given up, or if `phoneNo` has changed since.
+**Applying a reply** (`src/repo/sync.ts`), all or nothing, in this order. A reply is thrown away if `phoneNo` has changed since, or if its request is no longer in the list
+of §3.3: a later one has been answered, perhaps by a restored server, and applying the old one could undo a deletion.
 
 1. Each `beaten` version and each `lost` goes on the list (§4.3), judged against the entry **as it is after the whole reply** (steps 2 and 3).
 2. Each result. "Unchanged" means that the row's `localSeq` is still the `seq` that was sent.
@@ -197,12 +202,10 @@ repeat while `more`, or something is unsent or to be offered
    | --- | --- | --- |
    | `stored`, `same` | `rev` set, `dirty = 0`. With a `record` (the entry was deleted): replaced by it, `localSeq + 1` | Only if the row is unsent and the result's `rev` is higher than its own (`null` = 0): `rev` set, still unsent |
    | `merged`, `kept` | Replaced by `record`, `rev` set, `dirty = 0`, `localSeq + 1`; `lost` goes on the list. `merged` without a `record` (only for a sent deletion: the newest version equals it): as `stored` | Nothing: the next round settles it |
-   | `refused` | Nothing | Nothing |
+   | `refused` | Nothing; a refused **offer** marks the row unsent (`dirty = 1`), or the next fetch would replace what the server lacks | The same |
 
    Then, if `localSeq` is lower than the result's `seq`, or equal to it on a row changed meanwhile: `localSeq = seq + 1`.
-   **A late reply** (a later request of this phone has been answered meanwhile) never lowers a `rev`: a result or a fetched
-   record with a lower `rev` than the row's leaves the row as it is. The server may have been restored in between. A reply
-   that isn't late may lower it, as after a restore or on another server.
+   A reply may lower a `rev`, as after a restore or on another server.
    A `record` with a higher `schemaVersion` than the app's isn't applied: `lost` goes on the list, the row stays as it is and is settled after the update.
    The phone then stops as for `update-app` and doesn't send that row again before the next start.
 3. Each fetched record, if `pull` was true, up to the first with a higher `schemaVersion` than the app's (`since` = the one before). First match wins:
@@ -306,7 +309,7 @@ First match wins:
 | 1 | No versions | store. For an offer with `was = base` |
 | 2 | The record equals `now` | Nothing added, outcome `same` |
 | 3 | It is an offer | The offer rule, §5.3 |
-| 4 | A repeat: a version that is in both `mine` and `newer` has a `seq` ≥ the item's `seq` | keep(the record). keep(nothing) if any version equals the record, or if `mine` has one with exactly this `seq` and `dropped = 0` |
+| 4 | A repeat: a version that is in both `mine` and `newer` has a `seq` ≥ the item's `seq` | keep(the record). keep(nothing) if any version equals the record, or if `mine` has one with exactly this `seq` and `dropped = 0` **and** some version has the same values |
 | 5 | `now` has a higher `schemaVersion` than the record | Outcome `refused`, code `newer-stored`: update the app first |
 | 6 | An ordinary edit: `newer` is empty, or all of `newer` is in `mine`, or `now` is in `mine` and live | store |
 | 7 | Two histories meet: `base` was sent as null and `mine` is empty | Record deleted: delete(the record), or delete(nothing) if any version has the same values. Otherwise: keep(the record), or keep(nothing) if any version equals it |
@@ -346,7 +349,7 @@ before start) and so is any edit (`updatedAt` before `createdAt`, or "in the fut
 
 ### 4.3 What a parent is told [D-12, F-21]
 
-One local list, `syncNotices`, at most 50 (medicine aside, below), shown under "Events to check" with D-12's questions, medicine first. Home shows its button
+One local list, `syncNotices`, at most 50 (medicine and `lost` versions aside, below), shown under "Events to check" with D-12's questions, medicine first. Home shows its button
 until each is answered.
 
 | Notice | When | Text | Buttons |
@@ -358,8 +361,9 @@ until each is answered.
 
 "Use the other version" is a normal edit; it isn't offered for a running copy of a stopped timer. On a deleted entry the button is "Bring back", D-12's copy. A `beaten` version comes
 several times: its `rev` makes it one notice, and the phone remembers the ones already answered. A `lost` record equal to one already listed for that entry isn't listed again. A `lost` version with the entry's own values isn't listed, also when the
-entry's version is from a newer app; one that can't be compared is listed. A medicine notice is never dropped. When the list is full, a new notice pushes out the oldest that
-isn't medicine; if all are medicine, a new medicine notice makes the list longer and any other is left out. The version is still on the server.
+entry's version is from a newer app; one that can't be compared is listed. A medicine notice is never dropped, and neither is one for a `lost` version (the server never stored a `kept` one, so the list may be its only trace).
+When the list is full, a new notice pushes out the oldest that is neither; if there is none, a new one of those two makes the list longer and any other (a `beaten` version,
+which is still on the server) is left out.
 
 ### 4.4 Undo of a delete [N-09, D-05, SYNC-04]
 
@@ -587,7 +591,8 @@ Phones then use files only for backups, which also ends the iPhone–Android han
 | USB drive taken | Entries are readable, tokens aren't usable | §12, question 4 |
 | The network provider | Sees which devices talk and when, never the content | Accepted with the choice of Tailscale |
 | **The server's name becomes public:** certificates are listed in open logs | Give the machine and the network neutral names **before** HTTPS is switched on | The neutral name |
-| Harmful data from the server | The import's rebuild and checks; text nodes only | |
+| Harmful data from the server | The import's rebuild and checks; limits on a reply (§2); text nodes only; a home time zone the phone doesn't know is not used | |
+| Someone who controls the server | Nothing on the phones stops it | It can delete or overwrite every entry on both phones. The backups (§8, and the phones' own exports) are the way back |
 | Deleted entries and old versions | Stay on the server and in backups for good, as deleted ones do on the phones | Accepted: it is what makes a loss repairable |
 
 The statements about `tailscale serve`, its headers and certificate logs are from general knowledge; its documentation couldn't be opened. Piece 8 checks them on the Pi.

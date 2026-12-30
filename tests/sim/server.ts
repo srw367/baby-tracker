@@ -125,7 +125,7 @@ export async function startServer(): Promise<SimServer> {
   vi.stubEnv('BASE_URL', '/baby-tracker/');
   vi.stubGlobal('fetch', async (path: string, init: { method: string; body: string; headers: Record<string, string> }) => {
     const { status, text } = await send(init.method, path, { ...init.headers, 'x-sim-now': String(clock.now) }, init.body);
-    return { status, text: async () => text };
+    return new Response(text, { status });
   });
 
   async function end(): Promise<void> {

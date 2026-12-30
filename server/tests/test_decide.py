@@ -281,3 +281,8 @@ def test_D_05_offer_an_unread_deletion_with_base_1_only_deletes():
     for was in (None, 1):
         result = run(sent, [version(100, rec("server"), was=was)], base=1, offer=True)
         assert result == ("merged", added(rec("server", deleted=1), dropped=1), sent)
+
+
+def test_D_09_row_4_a_repeat_of_a_stored_edit_number_with_values_no_version_has_is_listed():
+    versions = [version(100, rec("start")), version(200, rec("second"), phone_no="A", seq=2, base=100)]
+    assert run(rec("third"), versions, base=100, seq=2) == ("kept", None, rec("third"))

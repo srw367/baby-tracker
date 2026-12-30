@@ -22,6 +22,8 @@ test('F-04 D-09 two running feeds from a backup both show on Home; each is switc
   await openImport(page, baseURL);
   await pickFile(page, asFile(envelope({ entries: [feed(FIRST, T - HOUR), feed(SECOND, T - 20 * MIN, { createdBy: OTHER_PHONE })] })));
   await importButton(page).click();
+  // Leaving before the summary would reload the page in the middle of the import.
+  await expect(main(page).getByText(/Imported: .*2 new/)).toBeVisible();
   await open(page, baseURL, '#/');
   const cards = main(page).locator('.timer-card');
   await expect(cards).toHaveCount(2);

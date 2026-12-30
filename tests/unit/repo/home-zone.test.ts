@@ -62,3 +62,13 @@ describe('D-11 the chosen home zone', () => {
     expect(dayBounds('2027-03-14', zone).end - dayBounds('2027-03-14', zone).start).toBe(23 * HOUR);
   });
 });
+
+describe('D-11 a stored home zone this phone does not know', () => {
+  test('D-11 the default is used, and the stored value stays', async () => {
+    const h = await openHarness();
+    await h.settings.setHomeZone(CHI);
+    await h.db.sharedSettings.update('homeZone', { value: 'Nowhere/Made_Up' });
+    expect(await h.settings.getHomeZone()).toBe(NY);
+    expect((await h.db.sharedSettings.get('homeZone'))?.value).toBe('Nowhere/Made_Up');
+  });
+});

@@ -38,7 +38,8 @@ def decide(item, versions, no, list_all=False, rules=(), name=None):
     proves_nothing = base is None or ('base' in rules and base_v is None)
     newer = [v for v in versions if proves_nothing or v['rev'] > base]
     if any(v['no'] == no and v['seq'] >= seq for v in newer):
-        if known or any(v['seq'] == seq and v['dropped'] == 0 for v in mine): return keep('4', None)
+        taken = any(v['seq'] == seq and v['dropped'] == 0 for v in mine) and any(same_values(rec, v['rec']) for v in versions)
+        if known or taken: return keep('4', None)
         return keep('4', rec)
     # row 5 (schemaVersion) is not modelled
     if all(v['no'] == no for v in newer): return store('6')

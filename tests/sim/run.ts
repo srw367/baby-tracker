@@ -36,7 +36,7 @@ export function script(seed: number, length?: number): Script {
   const rng = new Rng(seed);
   const names = Object.keys(PROFILES);
   const profile = names[seed % names.length]!;
-  const weights = { ...BASE, ...PROFILES[profile], unrelated: 0.15 };
+  const weights = { ...BASE, ...PROFILES[profile], unrelated: 0.15, chain: 2 };
   const kinds = Object.entries(weights);
   const total = kinds.reduce((sum, [, w]) => sum + w, 0);
   const one = (kind: string): Op => [kind, rng.int(1_000_000), rng.int(1_000_000), rng.int(1_000_000)];

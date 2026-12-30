@@ -132,3 +132,62 @@ describe('P-09 checkSyncReply: a reply is applied only if it has the right shape
     expect(checkSyncReply(body(), request)).toBeNull();
   });
 });
+
+describe('P-09 limits on a reply', () => {
+  const record = fDiaper(1);
+  const request: SyncRequest = {
+    protocol: 1, schemaVersion: 4, appVersion: APP, server: SERVER, phoneNo: eid(900), requestIds: [eid(901)], since: 0,
+    seen: 0, pull: true, push: [{ table: 'entries', base: null, seq: 1, record }],
+  };
+  const good = (): SyncReply => ({
+    server: SERVER, now: NOW, appVersion: APP, backupAt: null,
+    results: [{ table: 'entries', id: eid(1), outcome: 'stored', rev: R(1), seq: 1 }],
+    beaten: [], records: [], since: 0, more: false, totals: ZERO_TOTALS,
+  });
+  const late = Date.UTC(2100, 0, 1) + 1;
+  /** A record whose compact JSON is `bytes` long as UTF-8. */
+  const sized = (bytes: number) => {
+    const rest = new TextEncoder().encode(JSON.stringify({ ...record, comment: '' })).length;
+    return { ...record, comment: 'x'.repeat(bytes - rest) };
+  };
+  const fetchedOf = (n: number, r: object = record) => ({ ...good(), records: Array.from({ length: n }, () => ({ table: 'entries', rev: R(1), record: r })) });
+  const first = () => good().results[0]!;
+
+  test('P-09 500 records of 16,000 bytes are taken', () => {
+    expect(checkSyncReply(fetchedOf(500, sized(16_000)), request)).not.toBeNull();
+  });
+
+  test.each([
+    ['501 records', () => fetchedOf(501)],
+    ['a fetched record of 16,001 bytes', () => fetchedOf(1, sized(16_001))],
+    ['a beaten record of 16,001 bytes', () => ({ ...good(), beaten: [{ table: 'entries', id: eid(1), rev: R(1), record: sized(16_001) }] })],
+    ['a result record of 16,001 bytes', () => ({ ...good(), results: [{ ...first(), record: sized(16_001) }] })],
+    ['a lost record of 16,001 bytes', () => ({ ...good(), results: [{ ...first(), lost: sized(16_001) }] })],
+    ['a result rev after 2100', () => ({ ...good(), results: [{ ...first(), rev: late }] })],
+    ['a result seq after 2100', () => ({ ...good(), results: [{ ...first(), seq: late }] })],
+    ['a record rev after 2100', () => ({ ...good(), records: [{ table: 'entries', rev: late, record }] })],
+    ['a beaten rev after 2100', () => ({ ...good(), beaten: [{ table: 'entries', id: eid(1), rev: late, record }] })],
+    ['a since after 2100', () => ({ ...good(), since: late })],
+  ])('P-09 %s is refused', (_name, body) => {
+    expect(checkSyncReply(body(), request)).toBeNull();
+  });
+
+  test('P-09 a body over the cap is dropped while it is read, not to the end', async () => {
+    let sent = 0;
+    let cancelled = false;
+    const chunk = new Uint8Array(1_000_000).fill(32);
+    stubNetwork(() =>
+      Promise.resolve(new Response(new ReadableStream({
+        pull(c) {
+          if (sent++ < 100) c.enqueue(chunk);
+          else c.close();
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }))));
+    expect(await sendHome({ call: 'sync', body: '{}' })).toEqual({ status: 200, body: null });
+    expect(cancelled).toBe(true);
+    expect(sent).toBeLessThan(30);
+  });
+});

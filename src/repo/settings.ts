@@ -158,7 +158,8 @@ export function createSettingsRepository(db: AppDb, deps: Deps): SettingsReposit
 
     async getHomeZone() {
       const rec = await db.sharedSettings.get('homeZone');
-      return typeof rec?.value === 'string' ? rec.value : DEFAULT_HOME_ZONE;
+      // A zone this phone doesn't know (from another phone's newer list) would stop every screen: the value stays stored.
+      return typeof rec?.value === 'string' && isValidZone(rec.value) ? rec.value : DEFAULT_HOME_ZONE;
     },
 
     async setHomeZone(zone) {

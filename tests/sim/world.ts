@@ -422,7 +422,7 @@ export class World {
       if (this.raced.has(key)) return;
       // Allowed only after a real new number, or where the entry is deleted anyway, and then it is listed (3.3, 13).
       const listed = p.told.has(vals(asRead('entries', was)));
-      if (listed && (p.real || isDel(server.record))) return;
+      if (listed && ((p.real && server.phoneNo !== sent.request.phoneNo) || isDel(server.record))) return;
       const how = server.phoneNo === sent.request.phoneNo ? 'under the same phone number' : 'sent under its number before this one';
       const said = listed ? 'listed' : 'in no notice';
       this.note(new Fault('own-older', `${p.name}: a later change of ${this.label(r.id)} (${said}) gave way to an earlier one of the same phone, ${how}`));
@@ -724,9 +724,9 @@ export class World {
       // was made. (An Undo has the values of an older version, which says nothing about whether it was sent.)
       const said = e.deleted ? `${e.key}\ndeleted` : `${e.key}\n${e.vals}`;
       const neverSent = waits.has(e.key) && (this.history.get(said) ?? 0) <= e.at;
-      const stored = of
-        ? !unsent.has(`${e.key}\n${e.deleted}\n${e.vals}`) && !neverSent && this.history.has(said)
-        : (this.model.byKey.get(e.key) ?? []).some((v) => (e.deleted ? isDel(v.record) : vals(asRead(v.table, v.record)) === e.vals));
+      // Only the server as it is now: versions of an abandoned one (restored over, replaced) are not held anywhere.
+      const onServer = (this.model.byKey.get(e.key) ?? []).some((v) => (e.deleted ? isDel(v.record) : vals(asRead(v.table, v.record)) === e.vals));
+      const stored = onServer && (!of || (!unsent.has(`${e.key}\n${e.deleted}\n${e.vals}`) && !neverSent));
       // A notice shows values, not a deletion, which changes none.
       const told = !e.deleted && this.phones.some((p) => p.told.has(e.vals));
       if (!held && !stored && !told) e.excused = reason;
@@ -1139,6 +1139,42 @@ export class World {
           for (const e of some)
             await this.parent(third, 'edit a note on the other server', () => third.entries.update(String(e.id), { comment: `note ${++this.token}` }));
         });
+      case 'chain': {
+        // Fixed histories that random steps almost never make, on whatever is there.
+        const q = this.phones[1 - (a % 2)]!;
+        if (this.crashArmed || this.full) return;
+        const go = async (x: Phone) => { x.offline = false; void x.tabs[0]!.engine.syncNow(); await this.drain(); };
+        const note = async (x: Phone, id: string) => { const row = (await x.db.entries.get(id)) as unknown as Row | undefined; if (!row || isDel(row)) return; await this.parent(x, `chain: edit the note of ${this.label(id)}`, () => x.entries.update(id, { comment: tok() })); };
+        const roll = async (name: string) => { await this.server.control('restore', { from: name, readable: true, server: new Rng(this.seed * 4096 + this.stats.steps).uuid() }); await this.reload(); for (const x of this.phones) x.real = true; await this.excuse('server restored from an older copy'); };
+        for (const x of [p, q]) { const st = await x.sync.state(); if (!st || st.stopped || st.server !== this.model.server) return; }
+        let id = '';
+        if (b % 2 === 0) {
+          await this.parent(p, 'chain: start a walk', async () => { id = (await p.entries.startOuting('walk', { comment: tok() })).entry.id; });
+          if (!id) return;
+          await go(p); await go(q);
+          await note(q, id); if (c % 2) await go(q);
+          let undo: UndoToken | undefined;
+          await this.parent(p, 'chain: stop', async () => { undo = (await p.entries.stopTimer(id)).undo; });
+          void p.tabs[0]!.engine.syncNow(); await this.settle();
+          const f = this.flights.find((x) => x.phone === p); if (f) { await this.carry(f, 80); await this.settle(); }
+          if (undo) await this.parent(p, 'undo', () => p.entries.undoLast(undo!));
+          if (c % 3 === 0) await this.connect(p);
+          await go(p); await go(q); await go(p);
+          return;
+        }
+        await this.parent(p, 'chain: log', async () => { id = (await p.entries.create({ kind: 'diaper', details: { type: 'wet' }, comment: tok() })).entry.id; });
+        await go(p); await go(q);
+        const s0 = `${this.dbName}-c${this.stats.steps}a`, s1 = `${this.dbName}-c${this.stats.steps}b`;
+        await this.server.control('snapshot', { as: s0 });
+        await note(q, id); await go(q);
+        await this.server.control('snapshot', { as: s1 });
+        await roll(s0);
+        await note(p, id); await go(p);
+        if (c % 2) await note(p, id);
+        await roll(c % 3 ? s1 : s0);
+        for (const x of c % 5 < 3 ? [p, q, p, q] : [q, p, q, p]) await go(x);
+        return;
+      }
       case 'crash':
         if (this.crashArmed) return;
         this.crashArmed = true;

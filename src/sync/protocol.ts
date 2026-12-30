@@ -1,5 +1,6 @@
 // Shapes of the two calls and the checks of a reply (docs/design/sync-and-server.md sections 2 and 6). Pure: no I/O,
 // no Dexie, no DOM. The other end of the wire is server/baby_server/api.py.
+import { LATEST_TIME_MS } from '../domain/limits';
 import type { IanaZone, UtcMs, Uuid } from '../domain/types';
 
 export const PROTOCOL = 1;
@@ -7,6 +8,10 @@ export const PUSH_MAX = 200; // items in one request
 export const BODY_MAX_BYTES = 1_000_000;
 export const REQUEST_IDS_MAX = 500;
 export const KEEPALIVE_MAX_BYTES = 60_000;
+export const RECORDS_MAX = 500; // `records` of one reply
+export const RECORD_MAX_BYTES = 16_000; // one record, as compact JSON in UTF-8
+/** A reply's body: 500 fetched records, 200 results with `record` and `lost`, and 1,600,000 for the rest (section 2). */
+export const REPLY_MAX_BYTES = (RECORDS_MAX + 2 * PUSH_MAX) * RECORD_MAX_BYTES + 1_600_000;
 
 export type SyncTable = 'entries' | 'places' | 'sharedSettings';
 export type Outcome = 'stored' | 'same' | 'merged' | 'kept' | 'refused';
@@ -82,9 +87,9 @@ export function checkSyncReply(body: unknown, request: SyncRequest): SyncReply |
   if (!isObject(body) || body.server !== request.server) return null;
   const { now, appVersion, backupAt, results, beaten, records, since, more, stop, totals } = body;
   if (!isCount(now) || typeof appVersion !== 'string' || !(backupAt === null || isCount(backupAt))) return null;
-  if (!isCount(since) || typeof more !== 'boolean') return null;
+  if (!isNumber(since) || typeof more !== 'boolean') return null;
   if (!(stop === undefined || stop === 'update-app' || stop === 'lost-changes')) return null;
-  if (!Array.isArray(results) || !Array.isArray(beaten) || !Array.isArray(records)) return null;
+  if (!Array.isArray(results) || !Array.isArray(beaten) || !Array.isArray(records) || records.length > RECORDS_MAX) return null;
   if (!isObject(totals) || !TABLES.every((t) => isTotal(totals[t]))) return null;
   if (results.length !== (stop === 'lost-changes' ? 0 : request.push.length)) return null;
   const answers = results.every((r: unknown, i) => isResult(r, request.push[i] as PushItem));
@@ -113,19 +118,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isTable = (v: unknown): v is SyncTable => TABLES.includes(v as SyncTable);
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
-const isRev = (v: unknown): v is number => isCount(v) && v > 0;
+/** A `rev`, `since` or `seq`: the server's clock gives the first two until 2100, and edit numbers count from 1. */
+const isNumber = (v: unknown): v is number => isCount(v) && v <= LATEST_TIME_MS;
+const isRev = (v: unknown): v is number => isNumber(v) && v > 0;
 const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 const isTotal = (v: unknown): boolean => isObject(v) && isCount(v.count) && isCount(v.sum);
 
 function isRecordOf(table: SyncTable, record: unknown, id?: unknown): boolean {
   if (!isObject(record)) return false;
+  if (new TextEncoder().encode(JSON.stringify(record)).length > RECORD_MAX_BYTES) return false;
   const own = recordId(table, record);
   return typeof own === 'string' && own !== '' && (id === undefined || own === id);
 }
 
 function isResult(r: unknown, item: PushItem): boolean {
   if (!isObject(r) || r.table !== item.table || r.id !== recordId(item.table, item.record)) return false;
-  if (!OUTCOMES.includes(r.outcome) || !isCount(r.seq)) return false;
+  if (!OUTCOMES.includes(r.outcome) || !isNumber(r.seq)) return false;
   if (r.outcome === 'refused' ? r.rev !== null : !isRev(r.rev)) return false;
   // What the server didn't take comes back with the record it kept. Only a deletion can be `merged` into a version that
   // equals what was sent, and that one is left out (section 2).

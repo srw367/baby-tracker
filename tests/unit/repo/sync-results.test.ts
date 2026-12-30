@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { NOW, MIN } from '../../fixtures/builders';
 import { eid, fDiaper, fHomeZone, fPlace, fRunningSleep, fSetting, CHI, PLACE_ID, tomb, type Rec } from '../../fixtures/export-builders';
 import {
-  R, connectedPhone, dump, fetched, item, noticesOf, prepare, put, putSynced, reply, restart, result, row, stored,
+  R, connectedPhone, dump, fetched, item, noticesOf, prepare, pull, put, putSynced, reply, restart, result, row, setState, stored,
   type Phone,
 } from '../../fixtures/sync';
 import { medicine } from '../../fixtures/phase-1b';
@@ -312,5 +312,38 @@ describe('SYNC-07 lost, repeated and late replies', () => {
     const sent = await prepare(h);
     await h.sync.apply(sent, reply(sent));
     expect(await row(h, ID)).toMatchObject({ start: NOW - 10 * MIN, createdAt: NOW - 10 * MIN, updatedAt: NOW - 10 * MIN });
+  });
+});
+
+describe('D-05 a reply whose request is no longer in the list (a later one has been answered)', () => {
+  test('D-05 it is thrown away: a delayed edit, answered by a restored server, brings no deleted entry back', async () => {
+    const { h, sent } = await sentDiaper();
+    await h.entries.softDelete(ID);
+    const later = await prepare(h);
+    await h.sync.apply(later, reply(later));
+    const before = await dump(h);
+    const live = fDiaper(1, { comment: 'mine' });
+    expect(await h.sync.apply(sent, reply(sent, {
+      results: [result(sent.request.push[0]!, 0, { rev: R(5000) })],
+      records: [{ table: 'entries', rev: R(5000), record: live }],
+      since: R(5000),
+    }))).toBeNull();
+    expect(await dump(h)).toEqual(before);
+  });
+});
+
+describe('D-04 an offer that is refused', () => {
+  test('D-04 the row is unsent again, so a fetched record does not replace it', async () => {
+    const h = await connectedPhone();
+    await putSynced(h, fDiaper(1, { comment: 'the newer edit' }), R(10));
+    await setState(h, { offerFrom: { table: 0, after: null } });
+    const sent = await prepare(h);
+    expect(item(sent, ID)?.offer).toBe(true);
+    await apply(h, sent, { outcome: 'refused', rev: null, code: 'full', seq: 0 });
+    expect(await row(h, ID)).toMatchObject({ comment: 'the newer edit', dirty: 1 });
+    // The app leaves a refused row out until the next start, so the next request only fetches.
+    const next = await prepare(h, { skip: [{ table: 'entries', id: ID }] });
+    await h.sync.apply(next, fetched(next, [{ rev: R(20), record: fDiaper(1, { comment: 'older copy' }) }]));
+    expect(await row(h, ID)).toMatchObject({ comment: 'the newer edit', dirty: 1 });
   });
 });

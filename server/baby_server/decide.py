@@ -175,7 +175,9 @@ def decide(item: dict, versions: list[dict], phone_no: str, phone: int) -> dict:
 
     # Row 4: a repeat. This phone already stored this edit or a later one, so it must not go on top again.
     if any(v["phone_no"] == phone_no and v["seq"] >= seq for v in newer):
-        values_taken = any(v["seq"] == seq and not v["dropped"] for v in mine)
+        # An edit number can be stored with other values (a restored phone): those are listed unless some version has them.
+        values_taken = (any(v["seq"] == seq and not v["dropped"] for v in mine)
+                        and any(_same_values(record, v["record"]) for v in versions))
         return _keep(record, now, lost=None if known or values_taken else record)
 
     # Row 5: an older app must not overwrite data that it can't fully read.

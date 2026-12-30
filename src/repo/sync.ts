@@ -119,7 +119,7 @@ export interface SyncRepository {
   connect(pair: PairReply, opts?: { joinOther?: boolean }): Promise<'connected' | 'other-server'>;
   /** Saves a new request id and reads what to send. null: not connected, or stopped. */
   prepare(opts: PrepareOptions): Promise<PreparedRequest | null>;
-  /** Applies one reply. null: thrown away, because phoneNo has changed since. */
+  /** Applies one reply. null: thrown away, because phoneNo has changed since or a later request has been answered. */
   apply(sent: PreparedRequest, reply: SyncReply): Promise<Applied | null>;
   /** 409 new-number. Obeyed only for the newest request. */
   newNumber(sent: PreparedRequest): Promise<void>;
@@ -236,6 +236,8 @@ interface StoredNotice extends Omit<SyncNotice, 'answers'> {
   keys: string[];
   /** `changed`: the other version as text, for "equal to one already listed". */
   same?: string;
+  /** Holds a version no server stores: like medicine, never pushed out. */
+  lost?: true;
 }
 interface NoticeData {
   list: StoredNotice[];
@@ -258,6 +260,10 @@ async function openNotices(db: AppDb) {
         (o) => o.type === n.type && o.id === n.id && (o.keys.includes(n.key) || (n.same !== undefined && o.same === n.same)),
       );
       if (old >= 0 && n.type !== 'setting') {
+        if (n.lost && !data.list[old]!.lost) {
+          data.list[old]!.lost = true;
+          changed = true;
+        }
         const keys = data.list[old]!.keys;
         if (!keys.includes(n.key)) {
           keys.push(n.key);
@@ -266,11 +272,12 @@ async function openNotices(db: AppDb) {
         return;
       }
       if (old >= 0) data.list.splice(old, 1);
-      // Full: the oldest that isn't medicine goes. Medicine never does, so a list of medicine alone grows.
+      // Full: the oldest that may go does. Medicine and a lost version never do, so a list of those alone grows.
       if (data.list.length >= NOTICES_MAX) {
-        const oldest = data.list.findIndex((o) => !o.medicine);
+        const stays = (o: Omit<StoredNotice, 'keys'>) => o.medicine || o.lost === true;
+        const oldest = data.list.findIndex((o) => !stays(o));
         if (oldest >= 0) data.list.splice(oldest, 1);
-        else if (!n.medicine) return;
+        else if (!stays(n)) return;
       }
       data.list.push({ ...n, keys: [n.key] });
       changed = true;
@@ -283,7 +290,14 @@ async function openNotices(db: AppDb) {
 type Notices = Awaited<ReturnType<typeof openNotices>>;
 
 /** A version of an entry that this phone or the other one made and that isn't the entry's (4.3). */
-function noteOtherVersion(notices: Notices, row: Row | undefined, reference: Row | null, other: WireRecord, name: string): void {
+function noteOtherVersion(
+  notices: Notices,
+  row: Row | undefined,
+  reference: Row | null,
+  other: WireRecord,
+  name: string,
+  lost?: true,
+): void {
   // The entry's own values are not listed; what can't be compared is.
   if (reference && comparable('entries', reference, NOT_VALUES) === comparable('entries', other, NOT_VALUES)) return;
   const id = String(other.id);
@@ -296,6 +310,7 @@ function noteOtherVersion(notices: Notices, row: Row | undefined, reference: Row
     medicine: row?.kind === 'medicine' || other.kind === 'medicine',
     other,
     same,
+    lost,
   });
 }
 
@@ -508,7 +523,6 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     result: SyncResult,
     out: Pick<Applied, 'refused' | 'held'>,
     wrote: (name: SyncTable, before: Row | undefined, after: Row) => void,
-    late: boolean,
   ): Promise<{ lost: WireRecord; newer: WireRecord | null } | null> {
     const { id, outcome, record } = result;
     const name = result.table;
@@ -519,8 +533,8 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     let next: Row | null = null;
     if (outcome === 'refused') {
       if (same) out.refused.push({ table: name, id, code: result.code ?? 'bad-record' });
-    } else if (late && isRev(row.rev) && result.rev! < row.rev) {
-      // A later request has been answered meanwhile, perhaps by a restored server: an older rev is not taken.
+      // The server lacks the offered row: unsent, or the next fetch would replace it.
+      if (item.offer) next = { ...row, dirty: 1 };
     } else if (newer && same) {
       out.held.push({ table: name, id });
     } else if (outcome === 'stored' || outcome === 'same' || record === undefined) {
@@ -549,11 +563,9 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     raw: WireRecord,
     notices: Notices,
     wrote: (name: SyncTable, before: Row | undefined, after: Row) => void,
-    late: boolean,
   ): Promise<void> {
     const id = keyOf(name, raw);
     const row = await table(name).get(id);
-    if (late && row && isRev(row.rev) && row.rev > rev) return; // as in applyResult
     let next: Row;
     if (!row) {
       next = replaced(name, undefined, raw, rev);
@@ -654,10 +666,12 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
         const state = await load();
         const { request } = sent;
         if (!state || state.phoneNo !== request.phoneNo) return null;
+        // Gone from the list: a later request has been answered, perhaps by a restored server. Nothing of this one is taken.
         const answered = state.requestIds.indexOf(request.requestIds.at(-1)!);
+        if (answered < 0) return null;
         const next: SyncState = {
           ...state,
-          requestIds: answered < 0 ? state.requestIds : state.requestIds.slice(answered),
+          requestIds: state.requestIds.slice(answered),
           lastSyncAt: deps.now(),
           backupAt: reply.backupAt,
         };
@@ -677,7 +691,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
         let seen = next.seen;
         for (const [i, result] of reply.results.entries()) {
           seen = Math.max(seen, result.rev ?? 0);
-          const notTaken = await applyResult(request.push[i]!, result, out, wrote, answered < 0);
+          const notTaken = await applyResult(request.push[i]!, result, out, wrote);
           if (notTaken) lost.push(notTaken);
         }
 
@@ -688,10 +702,10 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
             seen = Math.max(seen, r.rev);
             newerFrom ||= isNewer(r.record);
             if (newerFrom) continue;
-            await applyRecord(r.table, r.rev, r.record, notices, wrote, answered < 0);
+            await applyRecord(r.table, r.rev, r.record, notices, wrote);
             last = r.rev;
           }
-          // A late reply doesn't move it back, nor past a full round started meanwhile.
+          // Not moved if another reply has moved it since, nor past a full round started meanwhile.
           if (state.since === request.since && state.offerFrom === null) next.since = newerFrom ? last : reply.since;
         }
         next.seen = seen;
@@ -710,7 +724,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
           const reference = l.newer ?? (row ? readable('entries', row) : null);
           // A newer version that stays unapplied is told again once the app can read what replaced it.
           const name = l.newer ? `held:${String(l.lost.id)}:${comparable('entries', l.lost, NOT_COMPARED)}` : '';
-          noteOtherVersion(notices, row, reference, l.lost, name);
+          noteOtherVersion(notices, row, reference, l.lost, name, true);
         }
 
         const skipped = new Set([...(sent.skip ?? []), ...out.refused, ...out.held].map((k) => `${k.table}:${k.id}`));
@@ -778,7 +792,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
       return db.transaction('r', db.deviceMeta, db.entries, async () => {
         const list: SyncNotice[] = [];
         for (const n of (await readNotices(db)).list) {
-          const { keys: _keys, same: _same, ...notice } = n;
+          const { keys: _keys, same: _same, lost: _lost, ...notice } = n;
           const row = n.table === 'entries' ? await table('entries').get(n.id) : undefined;
           list.push({ ...notice, answers: answersFor(n, row) });
         }
