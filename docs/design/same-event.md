@@ -252,6 +252,9 @@ Shared settings, each with the value `true`, or `null` after an Undo:
 | `pair:back:<original id>:<copy id>` | Bring back | The second is a copy of the first, which stays deleted |
 | `pair:gone:<id>` | Leave deleted | A parent has seen that this entry is deleted, and left it |
 
+With sync, `pair:gone` has a second use: its id can also name a question about two versions of one
+entry (sync-and-server.md §4.5, ADR 0077). No entry has such an id, so nothing in this document sees it.
+
 Each answer has its own key, so two different answers sit side by side after an import or a
 sync, and the app can see that the parents disagreed. Two Bring backs never share a key,
 because every copy has its own id.

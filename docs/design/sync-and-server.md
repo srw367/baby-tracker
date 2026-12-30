@@ -12,7 +12,8 @@ ADRs, all proposed: [0065](../decisions/0065-one-server-one-sync-call.md) (serve
 [0072](../decisions/0072-nightly-copy-to-usb.md) (backup),
 [0073](../decisions/0073-records-upgrade-on-the-phones.md) (versions and updates),
 [0074](../decisions/0074-a-later-change-of-the-same-phone-wins.md) (two requests at once),
-[0075](../decisions/0075-a-rev-proves-only-what-the-server-has.md) (what a `rev` proves).
+[0075](../decisions/0075-a-rev-proves-only-what-the-server-has.md) (what a `rev` proves),
+[0077](../decisions/0077-both-phones-ask-about-a-conflict.md) (both phones ask about a conflict: #266, not yet in the code).
 
 The repo is public: this text names no host, address, port or other service. The PM keeps those privately.
 
@@ -20,7 +21,7 @@ The repo is public: this text names no host, address, port or other service. The
 
 1. Logging never waits for the server (D-01). A change stays marked as unsent until the server says it is stored.
 2. The server never changes or removes a stored version. Every edit it ever accepted can be found again.
-3. When two edits collide, one wins by a fixed rule, and the phone that notices shows the other one.
+3. When two edits collide, one wins by a fixed rule, and both phones show the other one until a parent has answered (§4.5).
 4. A deleted entry never comes back by itself (D-05).
 
 ## 1. Architecture [D-08, P-01 to P-04, N-05, N-06]
@@ -94,7 +95,7 @@ interface SyncReply {
              seq: number;             // the highest seq stored for this id under this phoneNo, or 0
              record?: object;         // the newest version now, if it doesn't equal what was sent
              lost?: object }[];       // merged, kept: the sent record, if its values weren't taken
-  beaten: { table; id; rev: number; record: object }[];   // versions this phone's edits and offers replaced (§4.1)
+  beaten: { table; id; rev: number; record: object }[];   // versions that an edit or offer of either phone replaced (§4.1)
   records: { table; rev: number; record: object }[];   // newer than `since`, by rev, newest version of each only
   since: number;                      // the rev of the last one in `records`; as sent if there is none. Higher while `beaten` is cut (§4.1)
   more: boolean; stop?: 'update-app' | 'lost-changes';
@@ -197,7 +198,7 @@ repeat while `more`, or something is unsent or to be offered
 **Applying a reply** (`src/repo/sync.ts`), all or nothing, in this order. A reply is thrown away if `phoneNo` has changed since, or if its request is no longer in the list
 of §3.3: a later one has been answered, perhaps by a restored server, and applying the old one could undo a deletion.
 
-1. Each `beaten` version and each `lost` goes on the list (§4.3), judged against the entry **as it is after the whole reply** (steps 2 and 3).
+1. Each `beaten` version and each `lost` goes on the list (§4.3), judged against the entry **as it is after the whole reply** (steps 2 and 3). With §4.5, a `beaten` one is judged when the list is read.
 2. Each result. "Unchanged" means that the row's `localSeq` is still the `seq` that was sent.
 
    | Result | Row unchanged | Row changed meanwhile |
@@ -261,7 +262,7 @@ of §3.3: a later one has been answered, perhaps by a restored server, and apply
   - **The bound:** with 500 ids in the list (about 20 kB, some 16 hours on screen without an answer) the phone does the same by itself before its next request. That is as safe as `new-number`; at worst a
     parent sees a notice too many. It never shortens the list in any other way.
   - **A new number means:** in `decide()` the phone's earlier versions count as another phone's. An edit made on an old state is then a conflict that a parent sees, not
-    an ordinary edit that overwrites silently. Token, name and `deviceId` stay the same, and `beaten` goes by the phone's name, so no notice is lost. Rows 8 and 9 go by the name too.
+    an ordinary edit that overwrites silently. Token, name and `deviceId` stay the same, and `beaten` goes to every phone, so no notice is lost. Rows 8 and 9 go by the phone's name.
   - **So a new number is rare:** a phone or a server was restored, the phone was connected again, or the bound above was reached. What remains then: a timer whose start was stored without a reply, and that
     was stopped after the new number, runs on, and the Stop is listed (row 7). The server can't tell it from an old backup (ADR 0074).
   - **Connecting again** to the same database makes a new number and empties the list as well. `since`, `seen` and `offerFrom` stay: with `seen = 0` the phone wouldn't notice a restored server, and
@@ -320,8 +321,9 @@ First match wins:
 | 10 | The record is running and `now` isn't | keep(the record) |
 | 11 | Anything else: both changed it | store with `beat` = the `rev` of `now`. **The later arrival wins,** whole |
 
-**`beaten`** makes sure that a lost reply doesn't lose the notice. After all items are decided, the reply lists, for each version with `rev` > the request's `since`, a `beat` and
-the same phone *name*, the version it beat. So it is repeated until `since` has passed it.
+**`beaten`** tells both phones, and makes sure that a lost reply doesn't lose the notice. After all items are decided, the reply lists, for each version with `rev` > the request's `since` and
+a `beat`, **whichever phone sent it,** the version it beat. So it is repeated until that phone's `since` has passed it. A phone can't have passed it before it was told: the new version's `rev` is
+higher than any given out before. A version that was beaten by one with the same values isn't listed, because nothing was replaced (both parents chose "Use the other version").
 
 **A reply holds at most 1,500,000 bytes of `beaten`,** the oldest first (#240). What doesn't fit holds `since` back: no record above the rev just before the first untold version's replacement is
 sent, and if all up to it are, `since` is set to it and `more` is true. With `pull: false` the phone doesn't move `since`, so the rest is told once it fetches again. The app needs no change.
@@ -340,7 +342,7 @@ sent, and if all up to it are, `since` is set to it and `more` is true. With `pu
 ### 4.2 Running timers [F-04, F-09, TZ-02]
 
 - A running timer is an ordinary entry. Within seconds it is on both phones with whose it is. Either can switch sides, edit, stop or delete it.
-- Both stop it: the later arrival wins, the other is shown.
+- Both stop it: the later arrival wins, and both phones ask about the other (§4.5).
 - Each phone started one while apart: both run and both show on Home. Nothing is stopped by itself. "Logged twice?" asks once both are stopped. While
   any runs, a new one of that kind can't be started, as today. A backup made then holds both, and an import takes both
   (ADR 0076).
@@ -360,15 +362,15 @@ until each is answered.
 | Notice | When | Text | Buttons |
 | --- | --- | --- | --- |
 | Deleted | A sync deletes a **medicine** entry that was live here | `Deleted: Tylenol · 2.5 mL · 3:02 AM` (this phone may have deleted it itself) | OK, Bring back |
-| Changed on both | A `lost` or `beaten` version, any kind, whose values differ from the entry's | `The phones had different versions of this entry.` with both versions | Keep as it is, Use the other version |
+| Changed on both | A `beaten` version (on both phones, §4.5) or a `lost` one (on the phone that sent it), any kind, whose values differ from the entry's | `The phones had different versions of this entry.` with both versions | Keep as it is, Use the other version |
 | Repaired | §3.2: a damaged row with an unsent change was replaced | `A damaged entry was replaced by the home server's copy.` | OK |
 | Setting | §5.1: the first sync changed a setting. Kept as data in the import's shapes | The import's texts (piece 6) | OK |
 
 "Use the other version" is a normal edit; it isn't offered for a running copy of a stopped timer. On a deleted entry the button is "Bring back", D-12's copy. A `beaten` version comes
 several times: its `rev` makes it one notice, and the phone remembers the ones already answered. A `lost` record equal to one already listed for that entry isn't listed again. A `lost` version with the entry's own values isn't listed, also when the
 entry's version is from a newer app; one that can't be compared is listed. A medicine notice is never dropped, and neither is one for a `lost` version (the server never stored a `kept` one, so the list may be its only trace).
-When the list is full, a new notice pushes out the oldest that is neither; if there is none, a new one of those two makes the list longer and any other (a `beaten` version,
-which is still on the server) is left out.
+When the list is full, a hidden one goes first (§4.5), then the oldest that is neither; if there is none, a new one of those two makes the list longer and any other (a `beaten` version,
+which is still on the server) is left out. The list is cut only with a reply that has no `more`, because an answer can come on a later page than its question.
 
 ### 4.4 Undo of a delete [N-09, D-05, SYNC-04]
 
@@ -387,6 +389,121 @@ unsent. The phone can't know whether a lost request reached the server. If it ha
 - The "Home server" part of Settings stands after "Data". It says `The server has no backup yet.` once a reply has said there is none.
 - `device-in-use` says `The server already knows this phone's ID under the other name. If that is the other parent's phone, stop.` A phone that was never connected (a wrong "Yes" to the "same phone" question) is offered a new ID. Unsent entries are still sent. Those logged here since the "Yes" get the new ID, as an ordinary change, so that the other phone's record of the same event is asked about (D-12); imported ones keep their author. The "Yes" notes, on this phone only, which entries did not start here (`deviceMeta` `takenId`), by id so that a clock set back changes nothing.
 - The number waiting comes after the first screen. Above 500 unsent rows it is the index's count, which includes damaged ones.
+
+### 4.5 Both phones ask, the first answer settles it [D-04, D-07, D-12, F-21, N-09]
+
+Decided in ADR 0077 (#266), not yet in the code. It holds wherever `beat` is noted: row 11 of §4.1 and rule 3a of §5.3. The rules, the tables, the protocol and the data version stay as they are.
+
+```
+phone A (its change came later)            server                       phone B (its change was replaced)
+push a1, base v0 ───────────────> row 11: a1 stored, beat = b1
+<── results, beaten: b1 ──────────                 ──── beaten: b1, record a1 ────> next sync
+"different versions": a1 / b1                                           "different versions": a1 / b1
+parent taps an answer
+  Keep as it is:          pair:gone:Q = true
+  Use the other version:  the same, and the entry edited to b1's values, base a1
+push ───────────────────────────> stored (rows 1 and 6: no beat)  ──── records: Q, entry ──> the question is hidden
+```
+
+**The answer is one shared setting,** `pair:gone:Q` = `true`, or `null` after an Undo (same-event.md §5.1). Q names the question: the entry's id with its last 12 digits replaced by the `rev` of the
+beaten version in hexadecimal, filled up with zeros. For entry `3f0c1a52-7b1e-4c7a-9d35-0a1b2c3d4e5f` and `rev` 1,798,000,000,000, Q is `3f0c1a52-7b1e-4c7a-9d35-01a2a126bc00`.
+
+- Q has the form of a UUIDv4 up to the year 2100 (a `rev` has at most 11 such digits), so the server's key pattern, the app's check and every version 4 backup accept it today. Both phones work out the same Q, and a `rev` is used only once.
+- No entry has the id Q (chance about 1 in 10^14), so the D-12 questions don't see it. One function makes it: `conflictKey(entryId, rev)`.
+
+**On the phone:**
+
+| When | What |
+| --- | --- |
+| A reply is applied | Each `beaten` version goes on the list, **also if the entry here still has its values** or its answer is already here. Today's check for equal values would lose the question: the phone's `since` can pass the conflict on one page while the entry's newest version comes on a later one |
+| The list is read (Home, "Events to check") | A `beaten` question is hidden while **its answer is `true`**, or its entry isn't on this phone yet, or the entry has the other version's values (`deleted` aside). The last one not if the version is also `lost` |
+| Keep as it is | One transaction: Q = `true`, unsent; the notice leaves this phone's list. The entry isn't touched |
+| Use the other version | The same, and the edit of §4.3: the other version's values, on the row's `rev` |
+| Bring back (the entry is deleted) | The same, and D-12's copy with its `pair:back` |
+| Undo | As in §4.4, and Q = `null`. The question is back on this phone, and on the other at its next sync (not if that parent has answered it there too) |
+| A tap on a question that was settled meanwhile | Nothing is written: `These entries changed. Look again.` |
+
+- **Hidden, not removed:** else an Undo here couldn't bring the question back there. Hidden ones are the first to go when the list is full.
+- A notice that stands for several `beaten` versions (the same JSON) writes one record for each. One of them being `true` is enough to hide it.
+- 5,000 `pair:` records reached: the answer counts on this phone only, as today, and the other phone keeps asking.
+- `lost` versions, "Deleted", "Repaired" and "Setting" stay on one phone: the other one has nothing to compare, or did it itself.
+
+**Edge cases**
+
+| Case | Outcome |
+| --- | --- |
+| Both "Keep as it is" while apart | Q is `true` on both. The second record equals the first but for its time; the server keeps the first (row 7), silently, as for every setting |
+| Both "Use the other version" | Both edits have the same values. The second notes a `beat`, which isn't told. No question |
+| One "Keep", one "Use the other version", in either order | The other version counts, no new question. "Keep" is no edit. Both parents saw both versions, and only one asked for a change |
+| One answers, the other takes its own answer back by Undo | The later arrival of `true` and `null` counts. At worst the question is open again and takes one more tap |
+| A third edit by a parent who had seen the winning version, before any answer | An ordinary edit (row 6). It is no answer: the question stays on both phones, now with the new values. An answer to the old picture is refused |
+| A third edit made without knowing the winning version | Row 11 again: a second conflict with its own Q. So two questions on both phones |
+| "Use the other version" while the other phone has edited the entry unseen | Two edits collided, so the later arrival counts and both are asked about the one it replaced. The first question stays settled |
+| Several conflicts on one entry | One question for each replaced version, each with its own answer, shown one after the other |
+| The entry is deleted, before or after the conflict | It stays deleted. Buttons: Keep as it is, Bring back. If both bring it back while apart there are two copies, and "Logged twice?" asks about them |
+| Places and settings | Not shown, as today. The app skips them in `beaten` |
+| A new or wiped phone | `since = 0`: it is told of every conflict there ever was, and gets every answer. Only open ones show. During the first pages a settled one can flash up. An answer that was never sent is asked again |
+| Browser storage restored to an older day, or an old JSON backup imported | It is told again from its older `since`. Answers in the backup are ordinary `pair:` records; the server's come with the sync |
+| A new phone number, or connected again | No effect: neither `beaten` nor Q depends on phone or number |
+| Two versions of the same phone under two numbers | Both phones ask, as for any `beat`: the server can't tell it from a phone restored to an older day |
+| The server is restored | What is on the lists stays there. The phones offer their answers like every row, so an answer the server lost comes back. The new questions of rule 3a show on both phones |
+| Joining another server | Listed questions keep their Q, on both phones. A restored copy still has the old `rev`s, so the same conflict isn't asked about twice |
+| One phone has the older app | It lists the question, since `beaten` has its usual form. Its own answer counts only there, so the newer phone still asks. An answer from the newer phone doesn't hide it there until the update. The entry is right in every case |
+| New app, older server | As today: only the phone whose change won is told. The answers are stored |
+| `beaten` is cut (1,500,000 bytes) | As in §4.1, for each phone by its own `since`. An answer can't overtake its question in a way that matters: hiding is worked out when the list is read |
+
+**No value is lost.** (1) Both versions are stored on the server and never removed. (2) A phone's `since` passes a conflict only in the transaction that lists it. (3) An open question is hidden only by an answer, which a parent gave on a
+screen with both versions, or while the entry has those values anyway. (4) A later edit is no answer. What the limit of 50 pushes out on one phone is still on the server, as today.
+
+**No back and forth.** A sync never makes an edit or an answer; only a tap does. A new question needs an edit whose author didn't know the newest version. "Keep" makes no version. "Use the other version" makes one that knows what it
+replaces, so once the phones have synced it raises none. So there are at most as many questions as edits made unseen, and each ends with one tap.
+
+**What changes in the code**
+
+| Where | Change |
+| --- | --- |
+| **Server** `Store.beaten` (`store.py`) | No `phone` parameter and no condition on it; a version replaced by the same values (`same_values`) is left out, before its size is counted |
+| **Server** `HomeServer._exchange` (`api.py`) | One argument fewer |
+| `src/domain/validate.ts` | `conflictKey()` beside `PAIR_PREFIX`. The check of keys stays |
+| `src/repo/pair-records.ts` (new), `src/repo/entries.ts` | `writePairs` moves out of `entries.ts`, so that both use it |
+| `src/repo/sync.ts` | `apply()` lists every `beaten` version; `notices()` hides; `answer()` and `takeBack()` write Q; the list is cut on the last page, hidden ones first |
+| Screens, texts, `protocol.ts`, `engine.ts` | None |
+
+The query no longer has an index of its own: with `since = 0` it reads the whole table, as `changes` does already. To be timed on the Pi with the rehearsal's data. The model needs no change, because the rules don't. About 0.3 kB gzip (estimate).
+
+**Tests** (Y = pytest, V = Vitest, R = Vitest with two app databases and the real server, P = Playwright, M = on the phones)
+
+| ID | Level | Case |
+| --- | --- | --- |
+| D-12.70 | Y | Both phones are told of a conflict until each one's `since` has passed it; a lost reply repeats it. Replaces "only the phone that replaced it is told" |
+| D-12.71 | Y | A version replaced by the same values isn't told, for row 11 and rule 3a; one that differs only in `updatedAt` or `deleted` neither |
+| D-12.72 | Y | After a new number, a conflict between two versions of one phone is told to both |
+| D-12.73 | Y | The cap: the phone that sent nothing also gets all 130, in several replies; versions left out take no room |
+| D-12.74, N-07 | Y | `pair:gone:Q` is accepted. A database at step 1 opens without a new step, and its older conflicts are told to both |
+| D-12.75 | V | `conflictKey`: valid for the smallest and the largest `rev`, also for the server's pattern; other for another `rev` or entry; `findQuestions` gives the same with and without such records |
+| D-12.76, D-07 | V | Each answer writes Q, unsent, in one transaction with what else it writes; "Keep" leaves the entry byte-equal; a write that fails changes nothing |
+| D-12.77, D-04 | R | Each answer on each phone: gone on the other after one sync, same entry on both, nothing waiting, no new question |
+| D-12.78, D-04 | R | All four pairs of answers given apart, synced in both orders: one entry, no question |
+| D-12.79, D-04 | R | A third edit on either phone, knowing and not knowing the winner; "Use the other version" against an unseen edit: exactly the questions of the table |
+| D-12.80, D-05 | R | The entry deleted before and after the conflict; Bring back on one phone, and on both |
+| D-12.81 | R | Two conflicts on one entry: two questions, each settled by itself |
+| D-12.82 | V | Settled by a sync while it is on the screen: the tap writes nothing |
+| D-12.83, D-07 | R | Phone wiped, restored to an older day, given a new number, backup with answers imported: only open questions show |
+| D-12.84 | V | 60 settled questions and one older open one, over several pages: the open one is there. A full list drops hidden ones first; medicine and `lost` stay. The phone whose change was replaced gets the conflict on page 1 and the entry on page 2: it asks. Values made equal by hand: hidden |
+| D-12.85, BKP-02 | R | Server restored to before the conflict, between conflict and answer, and with a new id: no version unlisted, no settled one asked again once both have synced |
+| D-12.86, N-07 | V | A list and `answered` written by the app before this change still work |
+| D-12.87, N-10 | V | 5,000 `pair:` records: the answer counts on this phone and nothing fails |
+| D-12.88, F-21 | V | A medicine conflict shows on both Homes as medicine and is gone on both after one answer |
+| D-12.89 | V | A conflict on a place or a setting lists nothing |
+| D-12.90, F-04 | R | Both stop one timer: both ask; one answer settles it. A running copy of a stopped timer still isn't offered |
+| N-09.40 | R | Undo of each answer, before and after the other phone synced: the question is back on both, the entry as before the answer |
+| D-12.91 | P | Two browsers and the server: both show the question on Home; one answers, the other's button goes away; HTML in a comment stays text (P-09) |
+| D-12.M4 | M | The same on the two phones, once offline |
+
+The simulation gets one more check after the quiet end: every stored version with a `beat` and other values than its successor is open on both phones or on neither, unless a list was full; and answers are among its random steps.
+
+**Tasks:** (1) server: `beaten` with D-12.70 to .74; the PO reads this Python. It is safe alone: with today's app both phones ask, and each answers for itself. (2) App: `conflictKey`, `writePairs`, `sync.ts` with
+D-12.75 to .90 and N-09.40. (3) Simulation, D-12.91, traceability, and SYNC-19 for vv-plan.md. (4) On the TEST copy: D-12.M4. Tasks 1 and 2 don't depend on each other. Both need the security review (sync).
 
 ## 5. Special situations
 
@@ -447,7 +564,7 @@ The phones then know changes that the server has lost. Two rules find and repair
 | 3c | Otherwise | keep(nothing) |
 
 **A higher `rev` doesn't prove that the phone knew the server's version:** after two restores, or when a server's clock had run ahead, the two may come from different histories. Hence the `beat` in 3a (ADR 0075).
-The cost: after a restore, one "Changed on both" for each entry that is in the backup and was changed after it, on the phone that syncs first. With nightly copies that is a few. New entries give none.
+The cost: after a restore, one "Changed on both" for each entry that is in the backup and was changed after it, on both phones until one parent answers (§4.5). With nightly copies that is a few. New entries give none.
 
 By keep, an offered deletion always wins. `was` settles the case where a phone with an older copy offers first. Until both phones have synced, the server may lack entries. What neither phone
 ever fetched and the backup lacks is gone, which can only be history on a phone that was lost too.
@@ -716,9 +833,9 @@ closed midway, clocks hours off, the server killed or restored from an older cop
 1. Both phones and the server hold the same records.
 2. Every edit a parent saved is the current version, a stored version, or on a phone that was wiped before it could send.
 3. Nothing deleted is live, except copies made by Bring back or Undo.
-4. Every `lost` and `beaten` version is in a notice, and every medicine entry deleted by a sync was named.
+4. Every `lost` and `beaten` version is in a notice, and every medicine entry deleted by a sync was named. With §4.5: `beaten` ones on both phones, or answered.
 5. No later change of a phone gave way to its own earlier one, except after a real new number, and then it is listed (§3.3).
 
 **New cases for vv-plan.md** (final ids from the test-engineer): SYNC-08 lost reply, then an edit on the other phone; SYNC-09 first sync with a shared id that differs; SYNC-10 one timer, started and stopped on different phones, one clock 10 min
 fast; SYNC-11 server restored from yesterday, phones reconnect in both orders; SYNC-12 old app against a new server; SYNC-13 old backup imported on a reinstalled phone; SYNC-14 the check of §3.4 finds a removed row; SYNC-15 a phone restored to
-an older day, edited twice and tried offline several times before it syncs; SYNC-17 server restored twice in a row; SYNC-18 server restored, then a phone connected again; SYNC-16 a home time zone chosen on one phone reaches the other; BKP-03 a week without the drive; BKP-04 a revoked phone stays out after a restore.
+an older day, edited twice and tried offline several times before it syncs; SYNC-17 server restored twice in a row; SYNC-18 server restored, then a phone connected again; SYNC-16 a home time zone chosen on one phone reaches the other; SYNC-19 both change one entry offline, both are asked, one answers and the question is gone on both; BKP-03 a week without the drive; BKP-04 a revoked phone stays out after a restore.
