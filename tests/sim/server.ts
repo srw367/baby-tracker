@@ -24,6 +24,8 @@ export interface StoredVersion {
   phoneNo: string;
   seq: number;
   dropped: number;
+  /** The rev of the version this one replaced, when a parent must be told. */
+  beat: number | null;
 }
 
 export interface Dumped {

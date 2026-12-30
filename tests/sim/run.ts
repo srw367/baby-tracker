@@ -9,7 +9,7 @@ type Weights = Record<string, number>;
 /** What happens in most runs: two parents logging, and a network that does what it likes. */
 const BASE: Weights = {
   new: 10, timer: 4, side: 2, stop: 4, edit: 9, detail: 4, move: 2, del: 5, undo: 3, batch: 1,
-  answer: 4, open: 2, hide: 2, resume: 1, sync: 6, fire: 6,
+  answer: 4, unanswer: 2, open: 2, hide: 2, resume: 1, sync: 6, fire: 6,
   net: 40, late: 3, offline: 3, race: 4, restart: 2, connect: 1,
   'phone-clock': 1, 'phone-zone': 1, day: 0.3,
 };

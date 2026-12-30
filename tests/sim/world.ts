@@ -6,7 +6,8 @@
 //
 // Checked after every step: no unsent change is lost, revs never fall, `dirty` and `localSeq` are right, every `lost`
 // and `beaten` version and every medicine a sync deleted is in a notice, and the server never brings a deleted record
-// back or drops a change without listing it. Checked after a quiet end: finish().
+// back or drops a change without listing it. Checked after a quiet end: finish(), among it that a question about a
+// replaced version is shown on both phones or on neither (section 4.5).
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { migrateRecord } from '../../src/db/migrations';
 import { openDb } from '../../src/db/open';
@@ -72,6 +73,8 @@ export function stable(v: unknown): string {
 
 const omit = (r: Row, names: readonly string[]): Row => Object.fromEntries(Object.entries(r).filter(([k]) => !names.includes(k)));
 const NOT_VALUES = ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed', 'schemaVersion', 'updatedAt', 'deleted'];
+/** As a phone tells two listed versions apart: everything but what only the phone or the server keeps. */
+const listedAs = (r: Row): string => stable(omit(asRead('entries', r), ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed', 'schemaVersion']));
 /** What a parent sees of a record: without what only the phone or the server keeps, and without the deleted flag. */
 export const vals = (r: Row): string => stable(omit(r, NOT_VALUES));
 const isDel = (r: Row | undefined): boolean => r?.deleted === 1;
@@ -144,6 +147,12 @@ export interface Phone {
   skew: number;
   zone: string;
   undo?: UndoToken;
+  /** The Undo of this phone's last answer to a notice, and the questions that answer was about (4.5). */
+  answerUndo?: { run: () => Promise<void>; about: string[] };
+  /** What this phone's parent did last with each question they answered. Survives a wipe: they did it. */
+  did: Map<string, 'answered' | 'took back'>;
+  /** Its list of notices was full at some time, so a question may have been pushed out (4.3). */
+  listWasFull: boolean;
   snapshot?: Record<string, Row[]>;
   /** Rows the phone still has to offer before it may fetch, after `lost-changes` or a new server (section 5.3). */
   owed: Set<string>;
@@ -278,6 +287,8 @@ export class World {
       real: false,
       told: new Set(),
       settingsTold: new Set(),
+      did: new Map(),
+      listWasFull: false,
     } as unknown as Phone;
   }
 
@@ -290,6 +301,7 @@ export class World {
     p.settings = createSettingsRepository(p.db, p.deps);
     p.sync = this.watched(p, createSyncRepository(p.db, p.deps));
     p.undo = undefined;
+    p.answerUndo = undefined;
     p.tabs = [this.tab(p), this.tab(p)];
     const tabs = p.tabs;
     onUnsentWrite(p.db, () => tabs.forEach((t) => t.engine.saved()));
@@ -396,6 +408,7 @@ export class World {
     const listed = new Set(kept.flatMap((n) => (n.other ? [vals(asRead('entries', n.other))] : [])));
     const inNotice = (r: Row) => p.told.has(vals(asRead('entries', r))) || listed.has(vals(asRead('entries', r)));
     const listFull = kept.length >= 50;
+    p.listWasFull ||= listFull;
     for (const r of reply.results) {
       const row = after.get(`${r.table}|${r.id}`);
       // A row that was gone when the reply came (lost by something that is not the app) got no result applied to it.
@@ -940,10 +953,28 @@ export class World {
       }
       // ---- notices and files ----------------------------------------------------
       case 'answer': {
-        const notice = pick(await p.sync.notices());
+        // Mostly a question about replaced versions, if there is one: the other kinds would use up the answers.
+        const all = await p.sync.notices();
+        const questions = all.filter((n) => n.type === 'changed');
+        const notice = pick(c % 4 && questions.length ? questions : all);
         if (!notice) return;
         const answer = notice.answers[c % notice.answers.length]!;
-        return this.parent(p, `answer "${notice.type}" about ${this.label(notice.id)} with ${answer}`, () => p.sync.answer(notice.key, answer));
+        const about = notice.type === 'changed' ? this.questionsShown(notice.id, notice.other as unknown as Row) : [];
+        return this.parent(p, `answer "${notice.type}" about ${this.label(notice.id)} with ${answer}`, async () => {
+          const run = await p.sync.answer(notice.key, answer);
+          if (!run) return;
+          p.answerUndo = { run, about };
+          for (const q of about) p.did.set(q, 'answered');
+          this.count(`answered ${answer}`);
+        });
+      }
+      case 'unanswer': {
+        const last = p.answerUndo;
+        if (!last) return;
+        p.answerUndo = undefined;
+        for (const q of last.about) p.did.set(q, 'took back');
+        this.count('answer taken back');
+        return this.parent(p, 'undo of an answer', last.run);
       }
       case 'export': {
         const snapshot = await createBackupRepository(p.db, p.deps).readSnapshot();
@@ -1225,6 +1256,10 @@ export class World {
       default:
         throw new Error(`unknown step ${kind}`);
     }
+  }
+
+  private count(what: string): void {
+    this.stats.reached[what] = (this.stats.reached[what] ?? 0) + 1;
   }
 
   private hotIds(p: Phone): string[] {
@@ -1534,6 +1569,7 @@ export class World {
       memo.set(e, ok);
       return ok;
     };
+    await this.checkQuestions();
     for (const e of this.edits) {
       if (e.excused || good(e) || leftBehind(e)) continue;
       const stored = this.history.has(`${e.key}\n${e.vals}`);
@@ -1544,6 +1580,74 @@ export class World {
             + (process.env.BT_SIM_VERBOSE ? `\nEDIT ${e.vals}\nHELD ${JSON.stringify((this.model.byKey.get(e.key) ?? []).map((v) => [v.rev, v.phoneNo.slice(0, 4), v.seq, v.dropped, vals(v.record), v.record.deleted]))}\nTOLD ${JSON.stringify(this.phones.map((p) => [...p.told].filter((t) => t.includes(e.key.split('|')[1]!))))}` : ''),
         ),
       );
+    }
+  }
+
+  /**
+   * The questions the server's versions ask (4.5): one for each version that an edit which had not seen it replaced with
+   * other values. Versions of one entry that are equal but for their rev are one question, since a phone lists them as
+   * one. Its names are the ids of its `pair:gone:` records, worked out here as the design says, not with the app's function.
+   */
+  private questions(): { id: string; same: string; values: string; names: string[] }[] {
+    const out = new Map<string, { id: string; same: string; values: string; names: string[] }>();
+    for (const [key, versions] of this.model.byKey) {
+      if (!key.startsWith('entries|') || this.asCame.has(key)) continue;
+      for (const v of versions) {
+        const old = v.beat === null ? undefined : versions.find((x) => x.rev === v.beat);
+        if (!old) continue;
+        const values = vals(asRead('entries', old.record));
+        if (values === vals(asRead('entries', v.record))) continue;
+        const same = listedAs(old.record);
+        const q = out.get(`${v.id}\n${same}`) ?? { id: v.id, same, values, names: [] };
+        q.names.push(v.id.slice(0, 24) + old.rev.toString(16).padStart(12, '0'));
+        out.set(`${v.id}\n${same}`, q);
+      }
+    }
+    return [...out.values()];
+  }
+
+  private questionsShown(id: string, other: Row): string[] {
+    const same = listedAs(other);
+    return this.questions().filter((q) => q.id === id && q.same === same).flatMap((q) => q.names);
+  }
+
+  /**
+   * Section 4.5, after the quiet end, by what each parent sees (`notices()`, not the stored list): an open question is
+   * on both phones, a settled one on neither. It is settled by an answer the server holds, or while the entry has the
+   * other version's values. The exceptions the design names: a list was full; a version that was also `lost` is still
+   * shown where it was lost; and when both had answered and one pressed Undo, it may be open on that one alone. With a
+   * newer app's record on the server an old phone does not get all of it, so nothing is judged.
+   */
+  private async checkQuestions(): Promise<void> {
+    if (this.newerKeys.size > 0 || this.phones.some((p) => p.listWasFull)) return;
+    const seen = await Promise.all(this.phones.map(async (p) => ({ p, notices: await p.sync.notices() })));
+    const lost = await Promise.all(
+      this.phones.map(async (p) => {
+        const list = ((await p.db.deviceMeta.get('syncNotices'))?.value as { list: { id: string; other: Row | null; lost?: true }[] } | undefined)?.list;
+        return new Set((list ?? []).filter((n) => n.lost && n.other).map((n) => `${n.id}\n${listedAs(n.other!)}`));
+      }),
+    );
+    for (const q of this.questions()) {
+      const now = this.current(`entries|${q.id}`)!;
+      const answered = q.names.some((name) => this.current(`sharedSettings|pair:gone:${name}`)?.record.value === true);
+      const equal = vals(asRead('entries', now.record)) === q.values;
+      const did = (p: Phone, what: 'answered' | 'took back') => q.names.some((name) => p.did.get(name) === what);
+      this.count(answered ? 'question settled by an answer' : equal ? 'question settled by equal values' : 'question open');
+      for (const [i, { p, notices }] of seen.entries()) {
+        const shown = notices.some((n) => n.type === 'changed' && n.id === q.id && listedAs(n.other as unknown as Row) === q.same);
+        const open = !answered && !equal;
+        if (shown === open) continue;
+        if (shown && !answered && lost[i]!.has(`${q.id}\n${q.same}`)) continue;
+        // Both had answered, and the other one pressed Undo.
+        if (!shown && did(p, 'answered') && this.phones.some((o) => o !== p && did(o, 'took back'))) continue;
+        this.note(
+          new Fault(
+            shown ? 'question-shown' : 'question-hidden',
+            `${p.name} ${shown ? 'still asks' : 'does not ask'} about ${this.label(q.id)} {${String((JSON.parse(q.values) as Row).comment ?? '')}}: ` +
+              (answered ? 'the server holds an answer' : equal ? 'the entry has those values' : 'no answer is on the server'),
+          ),
+        );
+      }
     }
   }
 
