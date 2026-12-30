@@ -3,7 +3,7 @@
 import type { Height, Weight } from './types';
 import { LB_TO_KG } from './units';
 
-const CM_PER_IN = 2.54;
+export const CM_PER_IN = 2.54;
 /** A pound is 16 ounces and an ounce is shown to 0.1: 160 steps. */
 const TENTHS_PER_LB = 160;
 

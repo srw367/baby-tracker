@@ -2,12 +2,16 @@
 // "Today" is the day in the home zone from settings, not the phone's zone (D-11).
 import type { Entry, IanaZone, MedicineEntry, TemperatureEntry, Uuid } from '../../domain/types';
 import { readingText } from '../../domain/care-measurements';
+import { LATEST_TIME_MS, MAX_INTERVAL_MS } from '../../domain/limits';
+import type { Question } from '../../domain/same-event';
 import { addDays, dayKeyOf } from '../../time/days';
 import { SHOW_LIMIT_MS } from '../components/late-list';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
 import { keepingPlaces } from '../components/wait-to-read';
 import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
+import { homeFlags } from '../view/twice-vm';
+import type { OlderCounts } from '../view/twice-vm';
 import type { Screen } from '../context';
 import { h } from '../dom';
 
@@ -21,6 +25,7 @@ interface HomeData {
   latest: { feed?: Entry; sleep?: Entry; diaper?: Entry };
   medicine: MedicineEntry | undefined;
   temperature: TemperatureEntry | undefined;
+  twice: { recent: Question[]; older: OlderCounts };
 }
 
 const CARE_WINDOW = 86_400_000;
@@ -104,7 +109,22 @@ export const home: Screen = (root, ctx) => {
   const catchUpBtn = h('button', { type: 'button', class: 'btn btn-catch-up', 'data-nav': '' }, 'Catch up');
   catchUpBtn.addEventListener('click', () => ctx.nav.go({ name: 'catch-up' }));
   const more = h('section', { class: 'more', 'aria-label': 'Catch up' }, catchUpBtn);
-  root.append(nowBox, careTiles, nightCard, feedsCard, diapersCard, quick, more, outsideCard, timers);
+  // D-12 (same-event.md 3): shown only while there is a question. Medicine sits near the top, the other below the log
+  // buttons, so that it moves none of them.
+  const flagButton = (cls: string) => {
+    const b = h('button', { type: 'button', class: cls, 'data-nav': '' }, h('span', {}), h('span', { class: 'muted' }));
+    b.hidden = true;
+    b.addEventListener('click', () => ctx.nav.go({ name: 'twice' }));
+    return b;
+  };
+  const medicineFlag = flagButton('btn twice-flag twice-medicine');
+  const allFlag = flagButton('btn twice-flag');
+  const setFlag = (b: HTMLButtonElement, title: string | null, second: string | null) => {
+    b.hidden = title === null;
+    setText(b.children[0] as HTMLElement, title ?? '');
+    setText(b.children[1] as HTMLElement, second ?? '');
+  };
+  root.append(nowBox, careTiles, medicineFlag, nightCard, feedsCard, diapersCard, quick, more, allFlag, outsideCard, timers);
 
   // #189: the first read brings the timer cards and care tiles, which push the buttons down. Until it has, has failed or
   // SHOW_LIMIT_MS has passed, the buttons keep their room but are not there. After that Home is in use (ADR 0050).
@@ -205,6 +225,11 @@ export const home: Screen = (root, ctx) => {
     setText(wetPill, `Wet ${t.diapers.wet}`);
     setText(dirtyPill, `Dirty ${t.diapers.dirty}`);
     setText(outside, t.outsideMs > 0 ? sleepText(t.outsideMs) : 'None yet');
+    const flags = homeFlags(data.twice.recent, data.twice.older);
+    keepingPlaces(() => {
+      setFlag(medicineFlag, flags.medicine, null);
+      setFlag(allFlag, flags.all?.title ?? null, flags.all?.second ?? null);
+    });
     keepingPlaces(() => paintCards(running, now)); // a card that another one's going or coming moves waits (#141)
   };
   const paintCards = (running: Entry[], now: number) => {
@@ -238,6 +263,19 @@ export const home: Screen = (root, ctx) => {
     else if (running.length === 0 && root.lastElementChild !== timers) root.append(timers);
   };
 
+  // The last 7 days are read; older questions come as the numbers of the last full search, whose own 7 days this continues.
+  const readTwice = async (now: number): Promise<HomeData['twice']> => {
+    try {
+      const [counts, search] = await Promise.all([ctx.entries.olderToCheck(), ctx.entries.olderSearch()]);
+      const cut = Math.min(now, search.at ?? now) - 7 * 86_400_000;
+      const found = await ctx.entries.questions({ from: cut - MAX_INTERVAL_MS, to: LATEST_TIME_MS });
+      const recent = found.filter((q) => Math.max(q.a.entry.start, q.b?.entry.start ?? 0) >= cut);
+      return { recent, older: { ...counts, deleted: search.deleted } };
+    } catch {
+      return { recent: [], older: { medicine: 0, other: 0, deleted: 0 } }; // the rest of Home still shows
+    }
+  };
+
   // One live query for everything Home reads. It is re-subscribed when the home day rolls over,
   // because midnight changes no stored data.
   let stopWatch: () => void = () => {};
@@ -250,7 +288,7 @@ export const home: Screen = (root, ctx) => {
         const [homeZone, unit] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
         const now = ctx.now();
         const key = dayKeyOf(now, homeZone);
-        const [running, dayEntries, prevEntries, feed, sleep, diaper, medicine, temperature] = await Promise.all([
+        const [running, dayEntries, prevEntries, feed, sleep, diaper, medicine, temperature, twice] = await Promise.all([
           ctx.entries.listRunning(),
           ctx.entries.listByDay(key, homeZone),
           ctx.entries.listByDay(addDays(key, -1), homeZone),
@@ -259,10 +297,11 @@ export const home: Screen = (root, ctx) => {
           ctx.entries.latestByKind('diaper'),
           ctx.entries.latestCare('medicine', now, { after: now - CARE_WINDOW }),
           ctx.entries.latestCare('temperature', now, { after: now - CARE_WINDOW }),
+          readTwice(now),
         ]);
         const seen = new Set(dayEntries.map((e) => e.id));
         const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];
-        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper }, medicine, temperature };
+        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper }, medicine, temperature, twice };
       }),
       (v) => {
         data = v;
@@ -274,6 +313,9 @@ export const home: Screen = (root, ctx) => {
           clearTimeout(showLimit);
           show();
           for (const c of cards.values()) c.opened();
+          // After the first frame: the search that is due after an update or an import reads the whole history.
+          const found = v.twice.recent.length > 0;
+          requestAnimationFrame(() => setTimeout(() => void ctx.entries.keepOlderCurrent(found).catch(() => {})));
           root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
         }
       },

@@ -1,7 +1,7 @@
 import { readingText } from '../../domain/care-measurements';
 import { normalizeComment } from '../../domain/text';
 import { TEMPERATURE_METHODS } from '../../domain/types';
-import type { Dose, MedicineDetails, TemperatureDetails, TemperatureReading, Uuid } from '../../domain/types';
+import type { Dose, MedicineDetails, TemperatureDetails, TemperatureEntry, TemperatureReading, Uuid } from '../../domain/types';
 import { eligibleDose, needsConfirmation, PRESETS } from '../../repo/care-history';
 import type { CareRecord, CareSaveGuard, Product } from '../../repo/care-history';
 import type { EntryPatch, WriteResult } from '../../repo/entries';
@@ -66,7 +66,8 @@ export const logCare: Screen = (root, ctx, route) => {
     let doseUnit: Dose['unit'] | undefined = med?.details.dose.unit;
     let method: TemperatureDetails['method'] = temp?.details.method ?? null;
     let linkId = med?.details.temperatureEntryId ?? null;
-    let linked = linkId ? await ctx.entries.getCare('temperature', linkId) : undefined;
+    // A removed reading shows the live look-alike or copy of it; the link itself stays as stored (D-12).
+    let linked: TemperatureEntry | undefined = linkId ? await ctx.entries.linkedReading(linkId) : undefined;
     if (disposed) return;
     let checkedLink: CareRecord<'temperature'> | undefined;
     let medSource: CareRecord<'medicine'> | undefined;
@@ -192,7 +193,7 @@ export const logCare: Screen = (root, ctx, route) => {
       }
       paintSource();
     };
-    const aged = (row: CareRecord) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
+    const aged = (row: Parameters<typeof careAgedTimeText>[0]) => careAgedTimeText(row, homeZone, ctx.now(), ctx.zone());
     function paintSource() {
       // Nothing refreshes these lines once stopped, and their age would keep counting from data the other tab may have
       // replaced (design 7.4.8). A copied dose still on the form says it was not typed here.

@@ -391,3 +391,19 @@ html.stopped #app { padding-top: calc(env(safe-area-inset-top) + var(--stopped-h
 .side-label { font-weight: 600; }
 .side-foot { justify-content: space-between; border-top: 1px solid var(--border); padding-top: 8px; }
 .side-row > p { margin: 4px 0; }
+
+/* D-12: two look-alike entries. No answer is highlighted over another. */
+.twice-head { flex-wrap: wrap; }
+.twice-count { margin-left: auto; }
+.twice-body { overflow-wrap: anywhere; }
+.twice-cards { list-style: none; display: grid; gap: 8px; margin: 12px 0; padding: 0; }
+.twice-card { display: flex; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.twice-n { flex: none; font-weight: 600; }
+.twice-deleted { font-weight: 600; }
+/* Room below the answers, so that the last one can scroll above the toast. */
+.twice-answers { display: grid; gap: 8px; margin-bottom: 72px; }
+.twice-btn { width: 100%; min-width: 0; padding: 8px 12px; overflow-wrap: anywhere; }
+.twice-flag { display: grid; align-content: center; width: 100%; margin-top: var(--sp-2); padding: 8px 12px; border-color: var(--accent); }
+.twice-flag > :empty { display: none; }
+.row-flag { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 16px 8px; font-weight: 600; }
+.row-flag .btn { flex: none; }

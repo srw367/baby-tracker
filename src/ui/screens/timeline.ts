@@ -3,7 +3,7 @@
 // (food, comment, place, parent name) is always a text node in its own <bdi> (P-09). Nothing here writes except the two
 // buttons of a damaged row (Delete, Stop), which have no Undo (design 4.1, 5.5).
 import type { DayKey, IanaZone, Uuid } from '../../domain/types';
-import { dayKeyOf } from '../../time/days';
+import { dayBounds, dayKeyOf } from '../../time/days';
 import type { TimelineDayData } from '../../repo/entries';
 import type { AppContext, Route, Screen } from '../context';
 import { clear, h } from '../dom';
@@ -20,6 +20,7 @@ interface Loaded {
   data: TimelineDayData;
   names: Map<Uuid, string>;
   units: 'us' | 'metric';
+  twice: Set<Uuid>;
 }
 
 /** The filter outlives a day change (the screen is mounted again for each day), not a visit from another screen. */
@@ -31,7 +32,7 @@ const partsToNodes = (parts: Part[]): Array<Node | string> =>
 
 export const timeline: Screen = (root, ctx, route) => {
   const prev: Route | null = ctx.nav.previous();
-  if (prev === null || (prev.name !== 'timeline' && prev.name !== 'log')) keptFilter = 'all';
+  if (prev === null || (prev.name !== 'timeline' && prev.name !== 'log' && prev.name !== 'twice')) keptFilter = 'all';
   const wanted = route.name === 'timeline' ? route.day : undefined;
   let filter: Filter = keptFilter;
   let loaded: Loaded | null = null;
@@ -146,13 +147,19 @@ export const timeline: Screen = (root, ctx, route) => {
     );
     const btn = h('button', { type: 'button', class: 'row-btn', 'data-nav': '' }, h('span', { class: 'row-time' }, r.time), main);
     btn.addEventListener('click', () => ctx.nav.go(r.route));
-    return h('li', { class: r.running ? 'timeline-row row-running' : 'timeline-row' }, btn);
+    const li = h('li', { class: r.running ? 'timeline-row row-running' : 'timeline-row' }, btn);
+    if (r.flag !== undefined) {
+      const check = h('button', { type: 'button', class: 'btn', 'data-nav': '' }, 'Check');
+      check.addEventListener('click', () => ctx.nav.go({ name: 'twice', id: r.id }));
+      li.append(h('div', { class: 'row-flag' }, h('span', {}, r.flag), check));
+    }
+    return li;
   };
 
   function paint(): void {
     if (!loaded) return;
     const l = loaded;
-    const next = buildTimelineVm({ day: l.day, homeZone: l.homeZone, now, deviceId: l.deviceId, data: l.data, names: l.names, filter, deviceZone: ctx.zone(), units: l.units });
+    const next = buildTimelineVm({ day: l.day, homeZone: l.homeZone, now, deviceId: l.deviceId, data: l.data, names: l.names, filter, deviceZone: ctx.zone(), units: l.units, twice: l.twice });
     const sig = JSON.stringify([next, [...expanded]]);
     if (sig === signature) return;
     signature = sig;
@@ -191,7 +198,11 @@ export const timeline: Screen = (root, ctx, route) => {
       const name = typeof id === 'string' ? await c.settings.getParentName(id) : null;
       if (name !== null) names.set(id, name);
     }
-    return { day, homeZone, deviceId, data, names, units };
+    // D-12 (same-event.md 3): the day, plus 36 h before and 12 h after. A failed search only loses the flags.
+    const b = dayBounds(day, homeZone);
+    const questions = await c.entries.questions({ from: b.start - 36 * 3_600_000, to: b.end + 12 * 3_600_000 }).catch(() => []);
+    const twice = new Set(questions.filter((q) => q.ask === 'twice').flatMap((q) => [q.a.entry.id, ...(q.b ? [q.b.entry.id] : [])]));
+    return { day, homeZone, deviceId, data, names, units, twice };
   };
 
   const subscribe = (key: DayKey | undefined) => {

@@ -27,6 +27,10 @@ export function parseRoute(hash: string): Route {
   }
   if (head === 'settings' && parts.length === 1) return { name: 'settings' };
   if (head === 'catch-up' && parts.length === 1) return { name: 'catch-up' };
+  if (head === 'twice') {
+    if (parts.length === 1) return { name: 'twice' };
+    if (parts.length === 2 && a !== undefined && UUID.test(a)) return { name: 'twice', id: a as Uuid };
+  }
   if (head === 'settings' && parts.length === 2 && a === 'import') return { name: 'import' };
   if (head === 'log' && a !== undefined && (ENTRY_KINDS as readonly string[]).includes(a)) {
     const kind = a as EntryKind;
@@ -54,5 +58,7 @@ export function formatRoute(r: Route): string {
       return '#/settings/import';
     case 'catch-up':
       return '#/catch-up';
+    case 'twice':
+      return r.id ? `#/twice/${r.id}` : '#/twice';
   }
 }

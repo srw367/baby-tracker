@@ -14,6 +14,7 @@ import { h } from '../dom';
 import { readPickedFile } from '../files';
 import { formatDateTime } from '../view/export-vm';
 import * as vm from '../view/import-vm';
+import { deletedText, loggedTwiceText } from '../view/twice-vm';
 import type { ImportState } from '../view/import-vm';
 
 export const importScreen: Screen = (root, ctx) => {
@@ -23,6 +24,7 @@ export const importScreen: Screen = (root, ctx) => {
   let phone: vm.PhoneContext = { homeZone, phoneZone: homeZone, now: 0, deviceId: '', names: new Map() }; // read before a summary that needs it is shown
   let confirmWait: Wait | undefined; // of the drawn "Delete and import"
   let gone = false;
+  let toCheck: string[] = []; // D-12: what the finished import left to check
 
   const input = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', 'aria-label': 'Backup file' });
   input.hidden = true;
@@ -110,10 +112,20 @@ export const importScreen: Screen = (root, ctx) => {
     const mine = token;
     const updated = vm.otherUpdates(s.plan);
     set({ kind: 'importing' });
+    await ctx.entries.searchDue(); // D-12: said before the write, so that it holds if the app is closed during it
     const res = await ctx.backup.applyImport(s.checked, s.plan, s.size);
-    if (gone || mine !== token) return;
-    if (res.ok) set({ kind: 'done', summary: res.summary, updated });
-    else refused(res.refusal, true);
+    if (!res.ok) return refused(res.refusal, true); // nothing is drawn once the parent has left (set)
+    set({ kind: 'done', summary: res.summary, updated });
+    // D-12: the full search runs once the result is on screen, and also when the parent has left: Home needs its numbers.
+    // A failed one only loses these lines; Home runs it again.
+    const found = await ctx.entries.searchAll().catch(() => []);
+    if (gone || mine !== token || found.length === 0) return;
+    const twice = found.filter((q) => q.ask === 'twice').length;
+    toCheck = [
+      ...(twice > 0 ? [`${loggedTwiceText(twice)}. Nothing was removed.`] : []),
+      ...(found.length > twice ? [`${deletedText(found.length - twice)}.`] : []),
+    ];
+    paint();
   }
 
   function bdi(value: string) {
@@ -259,6 +271,11 @@ export const importScreen: Screen = (root, ctx) => {
         break;
       case 'done':
         body.append(para(vm.doneText(state.summary, state.updated), 'status-title'), button('Done', () => ctx.nav.go({ name: 'settings' }), true));
+        // Below Done, so that lines that come late move no button.
+        if (toCheck.length > 0) {
+          const open = h('a', { class: 'btn btn-action btn-link', href: '#/twice' }, 'Events to check');
+          body.append(...toCheck.map((t) => para(t)), open);
+        }
         break;
     }
   }

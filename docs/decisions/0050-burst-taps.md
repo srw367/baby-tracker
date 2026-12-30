@@ -39,7 +39,8 @@ Option 4, in `src/ui/components/wait-to-read.ts`.
   press. Since 2026-12-28 this also holds for the last confirmation of an import that
   deletes entries (#202), because it can't be undone. Since 2026-12-28 Save on the medicine form waits the
   same when a last dose arrives 400 ms or more after a change of medicine or time
-  (#208, ADR 0033).
+  (#208, ADR 0033). Since 2026-12-30 every button that answers a question on "Logged twice?" or "Deleted" waits
+  the same, counted from when the question is on screen (#250).
 
 How to mark a new button:
 

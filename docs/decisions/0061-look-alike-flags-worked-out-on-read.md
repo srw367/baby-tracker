@@ -55,6 +55,11 @@ Medicine shows near the top of Home and comes first on the screen. Its buttons w
 and removing a dose or leaving it deleted asks once more. Its texts state what was logged and
 nothing else.
 
+Amended 2026-12-30 (#250): the buttons of **every** question wait to be read, not only medicine's: with 14,800 entries
+the next question takes up to a second to appear, and a second tap could answer it unseen. Home also runs the full search
+once after the update, and after an import whose own search didn't finish (design §3). That a search has run is marked in
+`localStorage`, not in `deviceMeta`: opening the app after an upgrade (N-07) and importing (D-09.15) must add no row.
+
 ## Consequences
 
 - No clean-up code: a question is gone as soon as the entries no longer fit.

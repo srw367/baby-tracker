@@ -197,6 +197,7 @@ export const settings: Screen = (root, ctx) => {
       exportButton('Export backup (JSON)', 'json'),
       exportButton('Export spreadsheet (CSV)', 'csv'),
       h('a', { class: 'btn btn-action btn-link', href: '#/settings/import' }, 'Import a backup…'),
+      h('a', { class: 'btn btn-action btn-link', href: '#/twice' }, 'Events to check'),
       panel.el,
     ),
   );

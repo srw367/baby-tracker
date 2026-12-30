@@ -145,7 +145,10 @@ export type DeviceMeta =
   | { key: 'units'; value: 'us' | 'metric' }
   | { key: 'persisted'; value: boolean }
   | { key: 'lastExportAt'; value: UtcMs } // when a JSON backup was last saved on this phone (D-09.15); never synced, never exported
-  | { key: 'ratingSkipped'; value: Uuid[] }; // ids of sleeps whose start prompt was skipped, newest last, bounded (decision 100)
+  | { key: 'ratingSkipped'; value: Uuid[] } // ids of sleeps whose start prompt was skipped, newest last, bounded (decision 100)
+  // D-12 (same-event.md 3): what the last full search found older than 7 days, and when it ran. Local, never exported.
+  | { key: 'olderToCheck'; value: { medicine: number; other: number } }
+  | { key: 'olderSearch'; value: { at: UtcMs; deleted: number } };
 
 export interface SharedSetting<K extends string = string, V = unknown> extends LocalState {
   key: K;
