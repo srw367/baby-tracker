@@ -109,6 +109,7 @@ For a setting, `id` is its key. The same table and id twice in `push`, an offer 
 **Limits on a reply,** checked by the phone: a body of at most 17,600,000 bytes, counted while it is read (500 records and 200 results with `record` and `lost`, each of 16,000 bytes,
 and 1,600,000 for `beaten` and the framing), at most 500 `records`, at most 16,000 bytes for each record. A `rev`, `since` or `seq` above 4,102,444,800,000 (the start of 2100) makes
 the reply invalid: a `rev` is the server's clock, and an edit number counts edits from 1. A reply over a limit is applied in no part.
+A `backupAt` outside 2020 to 2100 is not a limit: the reply is applied and the time counts as unknown (`null`), so a wrong clock or status file never stops a sync.
 
 **Limits:** 200 records and 1,000,000 bytes per body of `sync`, 1,000 bytes per body of `pair` (both counted while it is read), lists and objects at most 100 deep, 500 records per reply, 16,000 bytes per record (the UTF-8 bytes of its compact
 JSON). New ids stop at the app's own caps (60,000 entries, 1,000 places, 1,000 settings and 5,000 `pair:` records). When the database reaches
@@ -369,6 +370,16 @@ which is still on the server) is left out.
 
 Once a phone is connected, Undo of a delete always makes a copy with a new id and its `pair:back` (same-event.md §5.2), also when the deletion looks
 unsent. The phone can't know whether a lost request reached the server. If it had, the entry would vanish again a moment after Undo.
+
+**As built (piece 6).**
+
+- A notice's answer names the version it was shown: if the entry or the notice has changed since, nothing is written. There is no Undo after an answer; the buttons wait before they take a tap (ADR 0050).
+- Bring back is not offered while a copy of the entry is live.
+- "No backup since" is judged at the time of the last reply, not at the time of looking.
+- "Was this backup made on this phone?" Yes is stored in the import's own transaction, or at once if there is nothing to import.
+- A phone stopped by `other-server` offers Disconnect as well as Connect. A disconnected phone keeps `since` and `seen`.
+- A refusal code the app does not know is kept as `bad-record`. A `backupAt` that is not a number or `null` still makes the reply invalid.
+- The "Home server" part of Settings stands after "Data".
 
 ## 5. Special situations
 
