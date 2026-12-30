@@ -6,7 +6,9 @@ import re
 import sqlite3
 from contextlib import closing
 
-from baby_server import api, cli, store
+from baby_server import cli
+from baby_server.api import HomeServer
+from baby_server.store import Store
 from builders import T0
 
 VERSION = "0.4.0"
@@ -85,13 +87,18 @@ class Server:
 
     def __init__(self, path, files):
         self.path, self.files, self.clock = path, files, Clock()
-        self._app = None
+        self._home = None
+
+    @property
+    def home(self):
+        """The program itself."""
+        if self._home is None:
+            self._home = HomeServer(self.path, self.files, version=VERSION, now_ms=self.clock)
+        return self._home
 
     @property
     def app(self):
-        if self._app is None:
-            self._app = api.create_app(self.path, self.files, version=VERSION, now_ms=self.clock)
-        return self._app
+        return self.home.app
 
     def request(self, method, path, **options):
         return call(self.app, method, path, **options)
@@ -119,7 +126,7 @@ class Server:
         assert self.cli("phones", "add", name) == 0
         return code_in(capsys.readouterr().out)
 
-    def pair(self, code, device_id=uid(1), /, **changes):
+    def pair(self, code, device_id=uid(1), /, **changes):  # noqa: B008 (a plain text)
         return self.post("pair", {"protocol": 1, "code": code, "deviceId": device_id, **changes})
 
     def connect(self, capsys, name="iphone", device_id=None):
@@ -137,8 +144,8 @@ class Server:
         return self.rows("SELECT COUNT(*) FROM versions")[0][0]
 
     def server_id(self):
-        with closing(store.open_store(self.path)) as db:
-            return store.server_id(db)
+        with closing(Store(self.path)) as store:
+            return store.server_id()
 
 
 class Phone:

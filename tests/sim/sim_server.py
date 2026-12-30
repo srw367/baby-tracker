@@ -10,7 +10,6 @@ It ends when its standard input closes, so that no server is left behind.
 """
 
 import json
-import logging
 import os
 import sqlite3
 import sys
@@ -20,25 +19,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
 
-from baby_server import api, decide, store  # noqa: E402
+from baby_server.api import HomeServer, secret_hash  # noqa: E402
+from baby_server.applog import AppLog  # noqa: E402
+from baby_server.decide import RecordCheck  # noqa: E402
+from baby_server.store import Store  # noqa: E402
 
 FOLDER = Path(sys.argv[1])
 PORT = int(sys.argv[2])
 NONCE = sys.argv[3]  # so that a test knows it talks to its own server, not to one already on the port
 CLOCK = [0]
-LIMITS = (dict(store.MAX_IDS), store.MAX_DB_BYTES, decide.SCHEMA_VERSION)
-STATE = {"name": "baby", "app": None}
-OPENED = []  # every connection store.py opened, so that all of them can be closed before a file is replaced
-OPEN_STORE = store.open_store
-
-
-def open_and_remember(path):
-    db = OPEN_STORE(path)
-    OPENED.append(db)
-    return db
-
-
-store.open_store = open_and_remember
+LIMITS = (dict(Store.MAX_IDS), Store.MAX_DB_BYTES, RecordCheck.SCHEMA_VERSION)
+STATE = {"name": "baby", "server": None}
 
 
 def database(name):
@@ -47,16 +38,16 @@ def database(name):
 
 def let_go():
     """The running server lets go of the database, as before a restore or a stop."""
-    STATE["app"] = None
-    while OPENED:
-        OPENED.pop().close()
+    if STATE["server"] is not None:
+        STATE["server"].close_store()
+    STATE["server"] = None
 
 
-def real_app():
-    if STATE["app"] is None:
-        STATE["app"] = api.create_app(database(STATE["name"]), FOLDER / "app", version="0.3.0",
-                                      now_ms=lambda: CLOCK[0])
-    return STATE["app"]
+def real_server():
+    if STATE["server"] is None:
+        STATE["server"] = HomeServer(database(STATE["name"]), FOLDER / "app", version="0.3.0",
+                                     now_ms=lambda: CLOCK[0])
+    return STATE["server"]
 
 
 def remove(name):
@@ -92,7 +83,7 @@ def control(op, body):
         let_go()
         STATE["name"] = body["name"]
         remove(body["name"])
-        with closing(store.open_store(database(body["name"]))):
+        with closing(Store(database(body["name"]))):
             pass
         set_meta(body["name"], "server", body["server"])
     elif op == "use":  # another database answers at the same address
@@ -103,11 +94,11 @@ def control(op, body):
     elif op == "restart":
         let_go()
     elif op == "code":  # `phones add`, with a code the test chose
-        with closing(store.open_store(database(name))) as db, store.request(db):
-            store.set_code(db, body["phone"], api.secret_hash(body["code"]), body["now"] + 900_000)
+        with closing(Store(database(name))) as store, store.request():
+            store.set_code(body["phone"], secret_hash(body["code"]), body["now"] + 900_000)
     elif op == "revoke":
-        with closing(store.open_store(database(name))) as db, store.request(db):
-            store.revoke_phone(db, body["phone"])
+        with closing(Store(database(name))) as store, store.request():
+            store.revoke_phone(body["phone"])
     elif op == "snapshot":
         copy(name, body["as"])
     elif op == "restore":  # as `restore` does it (sections 5.3 and 8, piece 7)
@@ -120,14 +111,14 @@ def control(op, body):
         else:  # the file replaced can't be read or had another id: the server gets the new one the test chose
             set_meta(name, "server", body["server"])
     elif op == "limits":
-        store.MAX_IDS = dict(LIMITS[0])
-        store.MAX_DB_BYTES = LIMITS[1]
-        store.MAX_IDS.update(body.get("ids", {}))
+        Store.MAX_IDS = dict(LIMITS[0])
+        Store.MAX_DB_BYTES = LIMITS[1]
+        Store.MAX_IDS.update(body.get("ids", {}))
         if "bytes" in body:
-            store.MAX_DB_BYTES = body["bytes"]
-        decide.SCHEMA_VERSION = body.get("schema", LIMITS[2])
+            Store.MAX_DB_BYTES = body["bytes"]
+        RecordCheck.SCHEMA_VERSION = body.get("schema", LIMITS[2])
     elif op == "crash":  # the process dies inside a transaction, at the n-th version it adds
-        add, left = store.add_version, [body["after"]]
+        add, left = Store.add_version, [body["after"]]
 
         def add_and_die(*args, **kwargs):
             rev = add(*args, **kwargs)
@@ -136,7 +127,7 @@ def control(op, body):
                 os._exit(3)
             return rev
 
-        store.add_version = add_and_die
+        Store.add_version = add_and_die
     elif op == "dump":  # versions newer than `after`, the server id and the rev counter
         with connect(name) as db:
             rows = db.execute("SELECT rev, tbl, id, body, phone_no, seq, dropped FROM versions WHERE rev > ?"
@@ -173,7 +164,7 @@ async def app(scope, receive, send):
     for key, value in scope["headers"]:
         if key == b"x-sim-now":
             CLOCK[0] = int(value)
-    await real_app()(scope, receive, send)
+    await real_server().app(scope, receive, send)
 
 
 def watch_parent():
@@ -184,8 +175,9 @@ def watch_parent():
 if __name__ == "__main__":
     (FOLDER / "app").mkdir(parents=True, exist_ok=True)
     threading.Thread(target=watch_parent, daemon=True).start()
-    # The server's log lines go nowhere: serve() only adds its handler if there is none.
-    api.LOG.addHandler(logging.NullHandler())
-    api.LOG.propagate = False
+    # The server's log lines go nowhere: AppLog stays as silent as before a start.
+    AppLog.start = classmethod(lambda cls: None)
     print("ready", flush=True)
-    api.serve(app, port=PORT)
+    outer = real_server()
+    outer.app = app  # the one above, which hands on to the server of the moment
+    outer.serve(port=PORT)

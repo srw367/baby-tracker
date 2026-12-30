@@ -9,7 +9,7 @@ from contextlib import closing
 import pytest
 
 import ops
-from baby_server import store
+from baby_server.store import Store
 
 POSIX = pytest.mark.skipif(os.name != "posix", reason="Windows has no file modes; CI runs this on Linux")
 
@@ -215,10 +215,10 @@ def test_P_06_entries_written_while_it_copies_give_a_whole_copy(tmp_path, tools,
 
         return real_backup(source, target, pages=1, progress=progress)
 
-    with closing(store.open_store(home.db)) as running_server:  # holds its -wal file open
+    with closing(Store(home.db)) as running_server:  # holds its -wal file open
         ops.copy_hook(monkeypatch, while_writing)
         ops.backup(home, **tools).ok()
-        running_server.execute("SELECT 1")
+        running_server.connection.execute("SELECT 1")
     copy = home.copies()[-1]
     ops.assert_sound(copy)
     assert written, "the copy was not made with SQLite's online backup"
@@ -228,11 +228,11 @@ def test_P_06_entries_written_while_it_copies_give_a_whole_copy(tmp_path, tools,
 
 
 def test_P_06_it_takes_the_entries_that_are_only_in_the_wal_file(ready, tools):
-    with closing(store.open_store(ready.db)) as running_server:
+    with closing(Store(ready.db)) as running_server:
         ready.add("only in the wal file")
         assert ops.Path(f"{ready.db}-wal").stat().st_size > 0
         ops.backup(ready, **tools).ok()
-        running_server.execute("SELECT 1")
+        running_server.connection.execute("SELECT 1")
     assert "only in the wal file" in ready.bodies(ready.copies()[-1])[-1]
 
 
@@ -299,7 +299,7 @@ def test_P_06_BKP_01_killed_at_any_step_the_drive_holds_only_whole_copies(ready)
     good = ops.snapshot(ready.drive)
     old_time = ops.NIGHT - ops.DAY
     cut = ops.killed_at_each_step(ready, ["backup", "--drive", ready.drive])
-    for home, args in cut:
+    for home, _args in cut:
         for name, digest in good.items():
             assert ops.snapshot(home.drive).get(name) == digest, "the good copy was touched"
         for copy in home.copies():

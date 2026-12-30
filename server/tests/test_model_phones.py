@@ -11,8 +11,9 @@ import sqlite3
 import pytest
 
 import model
-from baby_server import store
-from builders import T0, entry, item, setting
+from baby_server.decide import Item
+from baby_server.store import Store
+from builders import T0, entry, item, setting, stored_versions
 from cases import CASES, CASES_245
 
 ZONES = ["America/New_York", "America/Chicago", "Europe/London", "Asia/Tokyo"]
@@ -63,7 +64,7 @@ def from_real(record):
 class ServerWorld(model.World):
     def __init__(self, tabs=False):
         super().__init__(tuple(model.RULES), tabs)
-        self.db = store.open_store(":memory:")
+        self.db = Store(":memory:")
         self.copy = sqlite3.connect(":memory:")
 
     def close(self):
@@ -73,9 +74,9 @@ class ServerWorld(model.World):
     def do(self, op):
         """The server's backup and restore are real ones."""
         if op[0] == "snap":
-            self.db.backup(self.copy)
+            self.db.connection.backup(self.copy)
         if op[0] == "srest" and self.snap:
-            self.copy.backup(self.db)
+            self.copy.backup(self.db.connection)
         super().do(op)
 
     def newest(self, i):
@@ -91,10 +92,10 @@ class ServerWorld(model.World):
         self.ghost(it, versions, expected)
 
         sent = item(to_real(i, it["rec"]), it["base"], it["seq"], it["offer"], table)
-        [result] = store.push(self.db, [sent], phone_no, phone, self.now())
+        [result] = self.db.push([Item(**sent)], phone_no, phone, self.now())
         assert result["outcome"] == expected["outcome"]
 
-        new = store.versions(self.db, table, real_id(i))[len(versions):]
+        new = stored_versions(self.db, table, real_id(i))[len(versions):]
         add = expected["add"]
         assert len(new) == (1 if add else 0)
         if add:
@@ -121,22 +122,22 @@ class ServerWorld(model.World):
     def serve(self, m):
         phone = m["p"] + 1
         phone_no = uid(m["no"])
-        with store.request(self.db):
-            if not store.accept_request(self.db, phone_no, phone, [uid(n) for n in m["ids"]]):
+        with self.db.request():
+            if not self.db.accept_request(phone_no, phone, [uid(n) for n in m["ids"]]):
                 self.down.append(dict(m=m, code="new-number"))
                 return
-            if store.has_lost_changes(self.db, m["seen"]):
+            if self.db.has_lost_changes(m["seen"]):
                 self.down.append(dict(m=m, code="lost-changes"))
                 return
             results = [self.one(it, phone, phone_no, m["no"]) for it in m["push"]]
-            beaten = [self.mirrored(b["rev"], b["record"])["rec"] for b in store.beaten(self.db, phone, m["since"])]
+            beaten = [self.mirrored(b["rev"], b["record"])["rec"] for b in self.db.beaten(phone, m["since"])[0]]
             records, since = [], m["since"]
             if m["pull"]:
-                page = store.changes(self.db, m["since"], 4, limit=model.PAGE)
-                records = [self.mirrored(r["rev"], r["record"]) for r in page["records"]]
+                page = self.db.changes(m["since"], 4, limit=model.PAGE)
+                records = [self.mirrored(r["rev"], r["record"]) for r in page.records]
                 records = [(v["id"], v["rev"], dict(v["rec"])) for v in records]
-                since = page["since"]
-            totals = store.totals(self.db).values()
+                since = page.since
+            totals = self.db.totals().values()
         self.down.append(dict(m=m, code=None, results=results, beaten=beaten, records=records, since=since,
                               totals=(sum(t["count"] for t in totals), sum(t["sum"] for t in totals))))
 

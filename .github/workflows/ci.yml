@@ -82,6 +82,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+      - run: python -m ruff check .
       - run: python -m pytest
 
   # Two phones and the real server: the sync simulation and cases (#242), which the test job skips for lack of Python.

@@ -6,7 +6,8 @@ from contextlib import closing
 import pytest
 
 from api_client import API
-from baby_server import store
+from baby_server import api
+from baby_server.store import Store
 from builders import entry, item
 
 # index.html's policy for the home build, plus frame-ancestors (section 6).
@@ -166,12 +167,12 @@ def test_D_08_a_database_found_damaged_in_a_request_gets_503_and_is_checked_agai
         raise sqlite3.DatabaseError("database disk image is malformed")
 
     with monkeypatch.context() as patch:
-        patch.setattr(store, "totals", damaged)
+        patch.setattr(Store, "totals", damaged)
         reply = phone.send(phone.body([item(entry())]))
     assert (reply.status, reply.json()) == (503, {"code": "unavailable"})
     assert server.version_count() == 0
-    opened, real = [], store.open_store
-    monkeypatch.setattr(store, "open_store", lambda path: opened.append(path) or real(path))
+    opened = []
+    monkeypatch.setattr(api, "Store", lambda path: opened.append(path) or Store(path))
     assert phone.send(phone.body([item(entry())])).status == 200
     assert opened == [server.path]
 

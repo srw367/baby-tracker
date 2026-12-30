@@ -1,7 +1,6 @@
 """decide(), one named example for each row of section 4.1 and of the offer rule 5.3."""
 
-from baby_server.decide import decide
-from builders import T0, entry, item, place, setting, version
+from builders import T0, decide, entry, item, place, setting, version
 
 
 def rec(comment, **changes):

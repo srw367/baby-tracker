@@ -1,4 +1,5 @@
-"""A TEST copy of the server beside the real one, with nothing shared (#260; design sections 8 and 13; P-05, P-06, N-06).
+"""A TEST copy of the server beside the real one, with nothing shared (#260; design sections
+8 and 13; P-05, P-06, N-06).
 
 install.sh runs for real here, in a temporary folder that stands for the Pi's /opt, /var/lib and /etc. The commands
 that need root are stand-ins that only note how they were called.
@@ -9,7 +10,6 @@ import re
 import shlex
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -223,28 +223,28 @@ def test_N_06_a_unit_that_cannot_be_written_stops_the_install(card):
 def test_N_06_printed_commands_are_for_the_server_whose_database_it_is(tmp_path, folder, name, monkeypatch):
     database = tmp_path / folder / "baby.sqlite"
     database.parent.mkdir()
-    assert f"sudo -u {name} " in restore.command_line(database, tmp_path / "copy.sqlite")
+    assert f"sudo -u {name} " in restore.Restore.command_line(database, tmp_path / "copy.sqlite")
 
     def refuse(*_):
         raise PermissionError
 
-    monkeypatch.setattr(restore, "MOVE_TRIES", 1)
+    monkeypatch.setattr(restore.Restore, "MOVE_TRIES", 1)
     monkeypatch.setattr(restore.os, "rename", refuse)
     with pytest.raises(Problem, match=f"systemctl restart {name}`"):
-        restore._move(database, tmp_path / "aside")
+        restore.Restore._move(database, tmp_path / "aside")
 
 
 @pytest.mark.parametrize("name", [REAL, TEST])
 def test_N_06_the_wrong_user_is_told_the_right_one(tmp_path, name, capsys, monkeypatch):
     home = ops.Home(tmp_path / "home")
     home.db = tmp_path / name / "baby.sqlite"
-    monkeypatch.setattr("baby_server.cli._is_the_wrong_user", lambda args: True)
+    monkeypatch.setattr("baby_server.cli.CommandLine._is_the_wrong_user", lambda args: True)
     assert f"sudo -u {name} " in ops.run(home, "check", capsys=capsys, monkeypatch=monkeypatch).refused().err
 
 
 def release_folder(folder, name):
     release = folder / name
-    for part in deploy.NEEDED:
+    for part in deploy.Deploy.NEEDED:
         (release / part).parent.mkdir(parents=True, exist_ok=True)
         (release / part).write_text("made up\n", encoding="utf-8")
     return release
@@ -258,9 +258,10 @@ def test_N_06_deploy_restarts_and_names_only_its_own_server(tmp_path, name, monk
     monkeypatch.setattr(deploy, "_refuse_if_funnel_is_on", lambda: None)
     monkeypatch.setattr(deploy, "_point", lambda link, release: None)
     monkeypatch.setattr(deploy, "_health", lambda port: None)
-    monkeypatch.setattr(deploy.subprocess, "run", lambda words: ran.append(words) or subprocess.CompletedProcess(words, 0))
+    monkeypatch.setattr(deploy.subprocess, "run",
+                        lambda words: ran.append(words) or subprocess.CompletedProcess(words, 0))
     with pytest.raises(Problem, match=f"journalctl -u {name}`"):
-        deploy.run(database, release_folder(tmp_path, "new"), tmp_path / "current", 8400, 0, 0, None)
+        deploy.Deploy(database, release_folder(tmp_path, "new"), tmp_path / "current", 8400, 0, 0, None).run()
     assert ran == [["systemctl", "restart", name]]
 
 
@@ -271,7 +272,7 @@ def test_P_05_N_06_deploy_refuses_one_servers_database_with_the_others_link(tmp_
     (tmp_path / link_of).mkdir(exist_ok=True)
     link = tmp_path / link_of / "current"
     with pytest.raises(Problem, match="Nothing was changed"):
-        deploy.run(database, release_folder(tmp_path, "new"), link, 8400, 0, 0, ["never-run"])
+        deploy.Deploy(database, release_folder(tmp_path, "new"), link, 8400, 0, 0, ["never-run"]).run()
     assert not link.exists()
 
 
@@ -281,7 +282,7 @@ def test_P_05_N_06_deploy_refuses_a_release_from_the_other_servers_folder(tmp_pa
     database.parent.mkdir()
     release = release_folder(tmp_path / release_of / "releases", "new")
     with pytest.raises(Problem, match="Nothing was changed") as refused:
-        deploy.run(database, release, tmp_path / "current", 8400, 0, 0, ["never-run"])
+        deploy.Deploy(database, release, tmp_path / "current", 8400, 0, 0, ["never-run"]).run()
     assert str(release.resolve()) in str(refused.value)
     assert not (tmp_path / "current").exists()
 
@@ -299,9 +300,9 @@ def test_N_06_the_restore_line_after_a_failed_deploy_uses_the_new_releases_code(
         os.symlink(old, link, target_is_directory=True)
     except OSError:
         pytest.skip("this computer may not make links; CI runs this on Linux")
-    monkeypatch.setattr(deploy, "_starts", lambda *_: False)
+    monkeypatch.setattr(deploy.Deploy, "_starts", lambda *_: False)
     with pytest.raises(Problem) as failed:
-        deploy.run(database, new, link, 8400, 0, 0, ["never-run"])
+        deploy.Deploy(database, new, link, 8400, 0, 0, ["never-run"]).run()
     line = str(failed.value).splitlines()[-1].strip()
     assert line.startswith(f"cd {shlex.quote(str(new.resolve() / 'server'))} && sudo -u {name} ")
 
@@ -310,5 +311,5 @@ def test_P_07_a_restore_without_a_drive_does_not_ask_about_the_drive(tmp_path):
     home = ops.Home(tmp_path / "home")
     copy = tmp_path / "copy.sqlite"
     shutil.copy(home.db, copy)
-    said = restore.run(home.db, copy, None, 0)
+    said = restore.Restore(home.db, copy, None, 0).run()
     assert "Restored." in said and "drive" not in said.lower() and "marker" not in said.lower()

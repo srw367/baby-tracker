@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import pytest
 
 import ops
-from baby_server import backup, deploy, restore, store
+from baby_server import backup, deploy, restore
+from baby_server.store import DatabaseFile
 
 
 @pytest.fixture
@@ -117,7 +118,7 @@ def test_P_07_the_database_itself_is_not_taken_as_a_copy(ready, tools):
 
 def test_P_07_a_busy_database_stops_the_restore_and_it_can_be_run_again(ready, tools, monkeypatch):
     with monkeypatch.context() as patch:
-        patch.setattr(store, "wait_for_writers", fail(sqlite3.OperationalError("database is locked")))
+        patch.setattr(DatabaseFile, "wait_for_writers", fail(sqlite3.OperationalError("database is locked")))
         result = restore_(ready, tools).refused()
     assert "again" in result.err and ready.health() == 503
     server = ready.server_id()
@@ -132,11 +133,43 @@ def test_D_04_P_07_an_unreadable_note_gives_a_new_id(ready, tools):
     assert ready.server_id() != server
 
 
+@pytest.mark.parametrize("key,value", [("later", 1), ("records", None), ("counter", None)],
+                         ids=["unknown key", "no records", "no counter"])
+def test_P_07_a_note_of_another_release_never_keeps_the_server_closed(ready, tools, key, value):
+    server, counter = ready.server_id(), ready.counter()
+    old = {"server": server, "counter": counter, "records": 1, "highest_rev": 1, "tokens": {}}
+    if value is None:
+        del old[key]
+    else:
+        old[key] = value
+    backup.restore_note(ready.db).write_text(json.dumps({"aside": "set-aside/made-up", "old": old}), encoding="utf-8")
+    restore_(ready, tools).ok()
+    assert ready.health() == 200
+    # Without the counter a rev could be used twice under the old id.
+    assert (ready.server_id() == server) == (key != "counter")
+
+
+def test_P_07_the_note_stays_until_the_marker_and_the_status_file_are_written(ready, tools, monkeypatch):
+    real = backup.write_text
+
+    def stop_at_the_status_file(path, text):
+        if path == backup.status_file(ready.db):
+            raise OSError("made up: the power is cut")
+        real(path, text)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(backup, "write_text", stop_at_the_status_file)
+        restore_(ready, tools).refused()
+    assert backup.restore_note(ready.db).exists() and ready.health() == 503
+    restore_(ready, tools).ok()
+    assert ready.health() == 200
+
+
 def test_P_07_a_move_that_keeps_failing_says_what_to_do_and_loses_nothing(ready, tools, monkeypatch):
     bodies = ready.bodies()
     with monkeypatch.context() as patch:
         patch.setattr(os, "rename", fail(PermissionError("in use")))
-        patch.setattr(restore, "MOVE_TRIES", 2)
+        patch.setattr(restore.Restore, "MOVE_TRIES", 2)
         result = restore_(ready, tools).refused()
     assert "restart" in result.err and ready.bodies() == bodies
     restore_(ready, tools).ok()
@@ -157,7 +190,7 @@ def test_P_07_a_file_that_is_gone_before_it_is_moved_is_no_fault(ready, tools, m
 
 def test_P_07_an_error_in_the_middle_says_how_to_go_on(ready, tools, monkeypatch):
     with monkeypatch.context() as patch:
-        patch.setattr(store, "adjust_restored", fail(sqlite3.OperationalError("disk I/O error")))
+        patch.setattr(DatabaseFile, "adjust_restored", fail(sqlite3.OperationalError("disk I/O error")))
         result = restore_(ready, tools).refused()
     assert "stays closed" in result.err
     restore_(ready, tools).ok()
@@ -168,7 +201,7 @@ def test_P_07_a_marker_that_cannot_be_written_is_put_right_by_the_next_backup(re
     real = backup.write_text
 
     def write_text(path, text):
-        if path.name == backup.MARKER:
+        if path.name == backup.NightlyBackup.MARKER:
             raise OSError("made-up fault")
         real(path, text)
 
@@ -196,10 +229,15 @@ def test_P_05_root_is_refused_at_another_users_database(home, tools, monkeypatch
 # deploy. These don't need a link: they stop, or call the parts alone.
 
 def release(folder):
-    for name in deploy.NEEDED:
+    for name in deploy.Deploy.NEEDED:
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text("made up", encoding="utf-8")
     return folder
+
+
+def one_deploy(database, now=0, wait=0, restart=None):
+    """A Deploy to call one of its steps on. That step uses neither the release nor the link."""
+    return deploy.Deploy(database, ops.Path("unused"), ops.Path("unused"), 8400, now, wait, restart)
 
 
 def deploy_(home, tools, folder, link, *more):
@@ -234,15 +272,15 @@ def test_P_05_funnel_off_lets_the_deploy_go_on(monkeypatch, which, answer):
 
 
 def test_N_06_a_restart_command_that_fails_or_is_missing_counts_as_not_started(home):
-    assert not deploy._starts([ops.sys.executable, "-c", "raise SystemExit(1)"], 8400, 1, home.db)
-    assert not deploy._starts(["no-such-command-made-up"], 8400, 1, home.db)
+    assert not one_deploy(home.db, wait=1, restart=[ops.sys.executable, "-c", "raise SystemExit(1)"])._starts()
+    assert not one_deploy(home.db, wait=1, restart=["no-such-command-made-up"])._starts()
 
 
 def test_N_06_without_a_database_a_release_that_answers_503_has_started(home, monkeypatch):
     monkeypatch.setattr(deploy, "_health", lambda port: 503)
     nothing = [ops.sys.executable, "-c", ""]
-    assert deploy._starts(nothing, 8400, 0, home.db.with_name("not-yet.sqlite"))
-    assert not deploy._starts(nothing, 8400, 0, home.db), "with a database, 503 is a fault"
+    assert one_deploy(home.db.with_name("not-yet.sqlite"), restart=nothing)._starts()
+    assert not one_deploy(home.db, restart=nothing)._starts(), "with a database, 503 is a fault"
 
 
 @pytest.mark.parametrize("error, status", [(ConnectionRefusedError(), None),
@@ -255,10 +293,10 @@ def test_N_06_health_is_the_status_or_nothing(monkeypatch, error, status):
 
 def test_N_07_the_newest_3_copies_from_before_updates_are_kept(home):
     for n in range(5):
-        deploy._copy_database_first(home.db, ops.NIGHT + n * ops.DAY)
+        one_deploy(home.db, ops.NIGHT + n * ops.DAY)._copy_database_first()
     names = sorted(p.name for p in (home.db.parent / "before-update").iterdir())
     assert len(names) == 3 and names[0].startswith("20270117")
-    assert deploy._copy_database_first(home.db.with_name("not-yet.sqlite"), ops.NIGHT) is None
+    assert one_deploy(home.db.with_name("not-yet.sqlite"), ops.NIGHT)._copy_database_first() is None
 
 
 def test_P_07_restore_test_fails_on_a_copy_that_lacks_a_table(ready, tools):

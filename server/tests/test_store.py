@@ -11,37 +11,37 @@ from pathlib import Path
 
 import pytest
 
-from baby_server import store
-from baby_server.decide import LAST_TIME
-from builders import ENTRY, OTHER, T0, entry
+from baby_server.decide import Addition, Item, RecordCheck
+from baby_server.store import DamagedDatabase, ForeignDatabase, NewerDatabase, Store
+from builders import ENTRY, OTHER, T0, entry, stored_versions
 
 SERVER = Path(__file__).parents[1]
 HOUR = 3_600_000
 
 
 def add(db, record, now_ms=T0, phone_no="A", seq=1, base=None, phone=1):
-    with store.request(db):
-        return store.add_version(db, "entries", record["id"], record, phone_no, seq, base, phone, now_ms)
+    with db.request():
+        return db.add_version(Item("entries", record, base, seq), Addition(record), phone_no, phone, now_ms)
 
 
 def stored(db, record_id=ENTRY):
-    return store.versions(db, "entries", record_id)
+    return stored_versions(db, "entries", record_id)
 
 
 def lost(db, seen):
-    with store.request(db):
-        return store.has_lost_changes(db, seen)
+    with db.request():
+        return db.has_lost_changes(seen)
 
 
 def accept(db, phone_no, request_ids, phone=1):
-    with store.request(db):
-        return store.accept_request(db, phone_no, phone, request_ids)
+    with db.request():
+        return db.accept_request(phone_no, phone, request_ids)
 
 
 def copy_database(db, target):
     """What the nightly backup does (section 8)."""
     other = sqlite3.connect(target)
-    db.backup(other)
+    db.connection.backup(other)
     other.close()
 
 
@@ -53,8 +53,9 @@ def read(path, sql):
 
 
 def test_D_08_a_version_is_read_back_with_all_it_was_added_with(db):
-    with store.request(db):
-        rev = store.add_version(db, "entries", ENTRY, entry(), "A", 3, 50, 2, T0, was=40, beat=30, dropped=1)
+    with db.request():
+        rev = db.add_version(Item("entries", entry(), base=50, seq=3), Addition(entry(), was=40, beat=30, dropped=1),
+                             "A", 2, T0)
     assert stored(db) == [{"rev": rev, "record": entry(), "phone_no": "A", "seq": 3, "base": 50, "was": 40,
                            "beat": 30, "dropped": 1, "phone": 2}]
 
@@ -64,7 +65,7 @@ def test_D_08_versions_are_read_oldest_first_and_for_one_table_and_id(db):
     add(db, entry(id=OTHER))
     add(db, entry(comment="2"))
     assert [v["record"]["comment"] for v in stored(db)] == ["1", "2"]
-    assert store.versions(db, "places", ENTRY) == []
+    assert stored_versions(db, "places", ENTRY) == []
 
 
 @pytest.mark.parametrize("sql", ["UPDATE versions SET body = '{}'", "DELETE FROM versions"])
@@ -80,8 +81,8 @@ def test_D_05_the_database_refuses_to_change_or_remove_a_version(db, path, sql):
 def test_D_05_a_version_cannot_be_replaced(db):
     add(db, entry())
     with pytest.raises(sqlite3.DatabaseError):
-        db.execute("INSERT OR REPLACE INTO versions SELECT rev, tbl, id, '{}', phone_no, seq, base, was, beat, "
-                   "dropped, phone, at FROM versions")
+        db.connection.execute("INSERT OR REPLACE INTO versions SELECT rev, tbl, id, '{}', phone_no, seq, base, was, "
+                              "beat, dropped, phone, at FROM versions")
     assert stored(db)[0]["record"] == entry()
 
 
@@ -101,7 +102,7 @@ def test_D_04_revs_rise_when_the_server_clock_is_set_back(db):
 def test_D_04_revs_rise_after_a_restart_with_a_clock_set_back(db, path):
     add(db, entry(), T0)
     db.close()
-    assert add(store.open_store(path), entry(), T0 - HOUR) == T0 + 1
+    assert add(Store(path), entry(), T0 - HOUR) == T0 + 1
 
 
 def test_D_04_the_server_time_of_a_version_is_kept_beside_its_rev(db, path):
@@ -114,7 +115,7 @@ def test_SYNC_11_after_a_restore_new_revs_are_above_the_lost_ones(db, tmp_path):
     add(db, entry(), T0)
     copy_database(db, tmp_path / "backup.sqlite")
     last_lost = add(db, entry(), T0 + HOUR)
-    restored = store.open_store(tmp_path / "backup.sqlite")
+    restored = Store(tmp_path / "backup.sqlite")
     assert add(restored, entry(), T0 + 2 * HOUR) > last_lost
 
 
@@ -122,10 +123,10 @@ def test_SYNC_11_after_a_restore_and_a_clock_set_back_no_rev_is_used_twice(db, t
     add(db, entry(), T0)
     copy_database(db, tmp_path / "backup.sqlite")
     last_lost = add(db, entry(), T0 + HOUR)
-    restored = store.open_store(tmp_path / "backup.sqlite")
+    restored = Store(tmp_path / "backup.sqlite")
     assert lost(restored, last_lost)
     restored.close()
-    restored = store.open_store(tmp_path / "backup.sqlite")
+    restored = Store(tmp_path / "backup.sqlite")
     assert add(restored, entry(), T0 - HOUR) == last_lost + 1
 
 
@@ -150,25 +151,26 @@ def test_SYNC_11_a_rev_missing_below_the_newest_is_noticed_and_lowers_nothing(db
     assert add(db, entry(), T0 - HOUR) == T0 + 11
 
 
-@pytest.mark.parametrize("seen", [-1, LAST_TIME + 1, 2**63 - 1, float(T0), float("nan"), True, False, "7", None])
+@pytest.mark.parametrize("seen", [-1, RecordCheck.LAST_TIME + 1, 2**63 - 1, float(T0), float("nan"), True, False,
+                                  "7", None])
 def test_D_04_a_seen_that_no_rev_can_be_is_an_error_and_writes_nothing(db, seen):
     add(db, entry(), T0)
-    before = list(db.iterdump())
+    before = list(db.connection.iterdump())
     with pytest.raises(ValueError):
         lost(db, seen)
-    assert list(db.iterdump()) == before
+    assert list(db.connection.iterdump()) == before
     assert add(db, entry(), T0 + HOUR) == T0 + HOUR
 
 
 def test_D_04_the_highest_seen_allowed_still_lets_later_versions_be_added(db):
-    assert lost(db, LAST_TIME)
-    assert add(db, entry()) == LAST_TIME + 1
+    assert lost(db, RecordCheck.LAST_TIME)
+    assert add(db, entry()) == RecordCheck.LAST_TIME + 1
 
 
 def test_D_08_an_error_in_a_request_keeps_nothing(db):
-    with pytest.raises(RuntimeError), store.request(db):
-        store.accept_request(db, "A", 1, ["r1"])
-        store.add_version(db, "entries", ENTRY, entry(), "A", 1, None, 1, T0)
+    with pytest.raises(RuntimeError), db.request():
+        db.accept_request("A", 1, ["r1"])
+        db.add_version(Item("entries", entry(), None, 1), Addition(entry()), "A", 1, T0)
         raise RuntimeError("made up")
     assert stored(db) == []
     assert accept(db, "A", ["r2"])  # "r1" was not saved
@@ -176,12 +178,13 @@ def test_D_08_an_error_in_a_request_keeps_nothing(db):
 
 CRASH = """
 import json, os, sys
-from baby_server import store
-db = store.open_store(sys.argv[1])
+from baby_server.decide import Addition, Item
+from baby_server.store import Store
+db = Store(sys.argv[1])
 record = json.loads(sys.argv[2])
-with store.request(db):
-    store.accept_request(db, "A", 1, ["r1", "r2"])
-    store.add_version(db, "entries", record["id"], record, "A", 1, None, 1, 1796000000000)
+with db.request():
+    db.accept_request("A", 1, ["r1", "r2"])
+    db.add_version(Item("entries", record, None, 1), Addition(record), "A", 1, 1796000000000)
     if sys.argv[3] == "inside":
         os._exit(7)
 os._exit(7)
@@ -206,8 +209,8 @@ def test_D_08_a_crash_after_a_request_loses_nothing(db, path):
 
 
 def test_D_08_a_commit_waits_for_the_disk(db):
-    assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-    assert db.execute("PRAGMA synchronous").fetchone()[0] == 2  # FULL
+    assert db.connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert db.connection.execute("PRAGMA synchronous").fetchone()[0] == 2  # FULL
 
 
 def test_D_04_an_unknown_phone_number_is_accepted(db):
@@ -248,11 +251,11 @@ def test_D_04_request_ids_are_kept_per_phone_number(db):
 def test_D_08_request_ids_survive_a_restart(db, path):
     accept(db, "A", ["r1"])
     db.close()
-    assert not accept(store.open_store(path), "A", ["r0"])
+    assert not accept(Store(path), "A", ["r0"])
 
 
 def columns(db, table):
-    return [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+    return [row[1] for row in db.connection.execute(f"PRAGMA table_info({table})")]
 
 
 def test_D_08_an_empty_file_gets_the_tables_of_the_design(db):
@@ -262,15 +265,15 @@ def test_D_08_an_empty_file_gets_the_tables_of_the_design(db):
     assert columns(db, "phones") == ["id", "name", "device_id", "token_hash", "code_hash", "code_until", "tries",
                                      "last_app", "last_seen", "revoked"]
     assert columns(db, "meta") == ["key", "value"]
-    assert db.execute("PRAGMA user_version").fetchone()[0] == len(store.STEPS) > 0
+    assert db.connection.execute("PRAGMA user_version").fetchone()[0] == len(Store.STEPS) > 0
 
 
 def test_D_08_a_database_keeps_its_id_and_each_new_one_has_another(db, path, tmp_path):
-    first = store.server_id(db)
+    first = db.server_id()
     db.close()
     assert str(uuid.UUID(first)) == first
-    assert store.server_id(store.open_store(path)) == first
-    assert store.server_id(store.open_store(tmp_path / "other.sqlite")) != first
+    assert Store(path).server_id() == first
+    assert Store(tmp_path / "other.sqlite").server_id() != first
 
 
 def user_version(path):
@@ -281,9 +284,9 @@ def test_N_07_a_missing_step_runs_after_a_copy_of_the_file(db, path, tmp_path, m
     add(db, entry())
     db.close()
     old = user_version(path)
-    monkeypatch.setattr(store, "STEPS", [*store.STEPS, ("CREATE TABLE extra (x)",)])
+    monkeypatch.setattr(Store, "STEPS", [*Store.STEPS, ("CREATE TABLE extra (x)",)])
 
-    new = store.open_store(path)
+    new = Store(path)
 
     assert [v["record"] for v in stored(new)] == [entry()]
     assert columns(new, "extra") == ["x"]
@@ -296,20 +299,20 @@ def test_N_07_steps_that_fail_leave_the_database_as_it_was(db, path, monkeypatch
     add(db, entry())
     db.close()
     old = user_version(path)
-    monkeypatch.setattr(store, "STEPS", [*store.STEPS, ("CREATE TABLE extra (x)",), ("not SQL",)])
+    monkeypatch.setattr(Store, "STEPS", [*Store.STEPS, ("CREATE TABLE extra (x)",), ("not SQL",)])
     with pytest.raises(sqlite3.DatabaseError):
-        store.open_store(path)
+        Store(path)
     assert user_version(path) == old
     assert read(path, "SELECT name FROM sqlite_master WHERE name = 'extra'") == []
 
 
 def test_N_07_a_database_newer_than_the_program_is_refused_and_not_touched(db, path):
     add(db, entry())
-    newer = len(store.STEPS) + 1
-    db.execute(f"PRAGMA user_version = {newer}")
+    newer = len(Store.STEPS) + 1
+    db.connection.execute(f"PRAGMA user_version = {newer}")
     db.close()
-    with pytest.raises(store.NewerDatabase):
-        store.open_store(path)
+    with pytest.raises(NewerDatabase):
+        Store(path)
     assert user_version(path) == newer
 
 
@@ -323,8 +326,8 @@ def change_schema(path, *statements):
 
 
 def refused_as_damaged(path):
-    with pytest.raises(store.DamagedDatabase) as error:
-        store.open_store(path)
+    with pytest.raises(DamagedDatabase) as error:
+        Store(path)
     text = str(error.value)
     assert "damaged" in text
     assert ENTRY not in text and "made-up words" not in text
@@ -336,10 +339,10 @@ def test_D_08_a_database_with_an_index_row_missing_is_refused(db, path):
     db.close()
     keep = read(path, "SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master WHERE name = 'versions_key'")[0]
     change_schema(path, "DELETE FROM sqlite_master WHERE name = 'versions_key'")
-    other = sqlite3.connect(path, autocommit=True)  # open_store would already refuse the file as it is now
+    other = Store(path, as_it_is="rw")  # opening it as usual would already refuse the file as it is now
     add(other, entry(comment="made-up words"))
     other.close()
-    change_schema(path, "INSERT INTO sqlite_master VALUES ('%s', '%s', '%s', %d, '%s')" % keep)
+    change_schema(path, "INSERT INTO sqlite_master VALUES ('{}', '{}', '{}', {}, '{}')".format(*keep))
     assert ("row 2 missing from index versions_key",) in read(path, "PRAGMA integrity_check")
     refused_as_damaged(path)
 
@@ -371,16 +374,16 @@ def test_N_07_another_programs_database_is_refused_and_not_touched(path, table):
     other.execute(f"CREATE TABLE {table} (x)")
     other.close()
     content = path.read_bytes()
-    with pytest.raises(store.ForeignDatabase):
-        store.open_store(path)
+    with pytest.raises(ForeignDatabase):
+        Store(path)
     assert path.read_bytes() == content
 
 
 def upgrade(path, monkeypatch):
     """Opens the database with one table step more. Returns where its copy belongs."""
     old = user_version(path)
-    monkeypatch.setattr(store, "STEPS", [*store.STEPS, ("CREATE TABLE extra (x)",)])
-    store.open_store(path).close()
+    monkeypatch.setattr(Store, "STEPS", [*Store.STEPS, ("CREATE TABLE extra (x)",)])
+    Store(path).close()
     return path.with_name(f"{path.name}.before-step-{old + 1}")
 
 
@@ -428,7 +431,7 @@ def second_connection(path, work):
     ready, go = threading.Event(), threading.Event()
 
     def run():
-        db = store.open_store(path)
+        db = Store(path)
         ready.set()
         go.wait(5)
         work(db)
@@ -444,13 +447,13 @@ def test_D_08_a_second_writer_waits_and_then_sees_the_first(db, path):
     seen = []
 
     def work(other):
-        with store.request(other):
-            seen.extend(v["rev"] for v in store.versions(other, "entries", ENTRY))
-            seen.append(store.add_version(other, "entries", ENTRY, entry(), "B", 1, None, 2, T0 - HOUR))
+        with other.request():
+            seen.extend(v["rev"] for v in stored_versions(other, "entries", ENTRY))
+            seen.append(other.add_version(Item("entries", entry(), None, 1), Addition(entry()), "B", 2, T0 - HOUR))
 
     thread, go = second_connection(path, work)
-    with store.request(db):
-        rev = store.add_version(db, "entries", ENTRY, entry(), "A", 1, None, 1, T0)
+    with db.request():
+        rev = db.add_version(Item("entries", entry(), None, 1), Addition(entry()), "A", 1, T0)
         go.set()
         thread.join(0.3)
         assert thread.is_alive()
@@ -461,8 +464,8 @@ def test_D_08_a_second_writer_waits_and_then_sees_the_first(db, path):
 def test_D_08_a_reader_sees_only_what_is_committed(db, path):
     seen = []
     thread, go = second_connection(path, lambda other: seen.append(stored(other)))
-    with store.request(db):
-        store.add_version(db, "entries", ENTRY, entry(), "A", 1, None, 1, T0)
+    with db.request():
+        db.add_version(Item("entries", entry(), None, 1), Addition(entry()), "A", 1, T0)
         go.set()
         thread.join(5)
     assert seen == [[]]

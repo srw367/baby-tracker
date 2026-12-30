@@ -1,5 +1,9 @@
 """Made-up records, items and versions for the tests."""
 
+from dataclasses import asdict
+
+from baby_server.decide import Item, Rules, Version
+
 T0 = 1_796_000_000_000  # 2026-11-30, UTC ms
 ENTRY = "00000001-0000-4000-8000-000000000001"
 OTHER = "00000002-0000-4000-8000-000000000002"
@@ -36,3 +40,14 @@ def version(rev, record, phone_no="B", seq=1, base=None, was=None, beat=None, dr
     phone = phone or (1 if phone_no.startswith("A") else 2)
     return {"rev": rev, "record": record, "phone_no": phone_no, "seq": seq, "base": base, "was": was,
             "beat": beat, "dropped": dropped, "phone": phone}
+
+
+def decide(line, versions, phone_no, phone):
+    """The server's rules on an `item` and on `version`s from above. The decision as a dict."""
+    decision = Rules(Item(**line), [Version(**v) for v in versions], phone_no, phone).decide()
+    return asdict(decision)
+
+
+def stored_versions(db, table, record_id):
+    """The versions of one record in the database, each as `version` makes them."""
+    return [asdict(v) for v in db.versions(table, record_id)]

@@ -1,14 +1,15 @@
 """The server's checks of one record (section 2). It checks the frame, never the details of a kind."""
 
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 import pytest
 
-from baby_server.decide import check_record
-from builders import AUTHOR, ENTRY, OTHER, PLACE, entry, place, setting
+from baby_server.decide import RecordCheck
+from builders import AUTHOR, ENTRY, OTHER, entry, place, setting
 
+check_record = RecordCheck().check
 YEAR_2020 = 1_577_836_800_000  # 2020-01-01T00:00:00Z
 YEAR_2100 = 4_102_444_800_000  # 2100-01-01T00:00:00Z
 APP_VERSION_FILE = Path(__file__).parents[2] / "src" / "domain" / "schema-version.ts"

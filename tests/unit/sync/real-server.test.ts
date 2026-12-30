@@ -22,8 +22,8 @@ const python = [process.env.BT_SERVER_PYTHON, join(SERVER_DIR, '.venv', 'Scripts
 const SERVE = [
   'import sys',
   'from pathlib import Path',
-  'from baby_server import api',
-  "api.serve(api.create_app(Path(sys.argv[1]), Path(sys.argv[2]), version='0.3.0'), port=int(sys.argv[3]))",
+  'from baby_server.api import HomeServer',
+  "HomeServer(Path(sys.argv[1]), Path(sys.argv[2]), version='0.3.0').serve(port=int(sys.argv[3]))",
 ].join('\n');
 const TABLES = ['entries', 'places', 'sharedSettings'] as const;
 

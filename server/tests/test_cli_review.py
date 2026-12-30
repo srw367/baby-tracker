@@ -14,7 +14,8 @@ import pytest
 
 import ops
 from api_client import uid
-from baby_server import backup, deploy, restore, store
+from baby_server import backup, deploy, restore
+from baby_server.store import Store
 from builders import entry, item
 
 
@@ -67,6 +68,11 @@ def server_file(name):
     return (ops.SERVER / name).read_text(encoding="utf-8")
 
 
+def copy_first(database, now):
+    """Deploy's copy before an update. That step uses neither the release nor the link."""
+    return deploy.Deploy(database, Path("unused"), Path("unused"), 8400, now, 0, None)._copy_database_first()
+
+
 # S1: deploy runs as root.
 
 def test_P_05_as_root_deploy_works_in_the_servers_folder_as_its_owner(home, monkeypatch):
@@ -89,7 +95,7 @@ def test_P_05_as_root_deploy_works_in_the_servers_folder_as_its_owner(home, monk
     for owner, name in ((Path, "mkdir"), (Path, "unlink"), (backup, "copy_checked")):
         monkeypatch.setattr(owner, name, noting(getattr(owner, name)))
     for night in range(4):  # the fourth removes the first
-        deploy._copy_database_first(home.db, ops.NIGHT + night * ops.DAY)
+        copy_first(home.db, ops.NIGHT + night * ops.DAY)
     assert seen and set(seen) == {(999, 998)}
     assert who == {"uid": 0, "gid": 0}
 
@@ -129,7 +135,7 @@ def test_P_07_check_refuses_a_meta_table_that_is_not_valid(home, tools, statemen
 
 
 def test_P_07_check_refuses_a_file_larger_than_the_server_makes_them(home, tools, monkeypatch):
-    monkeypatch.setattr(store, "MAX_DB_BYTES", 1000)
+    monkeypatch.setattr(Store, "MAX_DB_BYTES", 1000)
     assert "larger" in ops.run(home, "check", **tools).refused().err
 
 
@@ -159,7 +165,7 @@ def test_P_05_install_runs_python_isolated_and_from_the_root_folder():
 def test_N_06_N_07_deploy_prints_the_restore_line_when_no_release_answers(home, tools, tmp_path, monkeypatch):
     releases = []
     for name in ("old", "new"):
-        for part in deploy.NEEDED:
+        for part in deploy.Deploy.NEEDED:
             (tmp_path / name / part).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / name / part).write_text("made up", encoding="utf-8")
         releases.append(tmp_path / name)
@@ -167,7 +173,7 @@ def test_N_06_N_07_deploy_prints_the_restore_line_when_no_release_answers(home, 
         os.symlink(releases[0], tmp_path / "current", target_is_directory=True)
     except OSError:
         pytest.skip("this computer may not make links; CI runs this on Linux")
-    monkeypatch.setattr(deploy, "_starts", lambda *words: False)
+    monkeypatch.setattr(deploy.Deploy, "_starts", lambda *words: False)
     before = home.bodies()
     result = ops.run(home, "deploy", releases[1], "--current", tmp_path / "current", "--port", 8400,
                      "--restart", "unused", **tools).refused()
@@ -214,7 +220,7 @@ def test_BKP_03_copies_of_another_database_on_the_card_are_left_alone(ready, too
 def test_P_07_while_a_restore_is_unfinished_every_refusal_says_how_to_finish(ready, tools, monkeypatch):
     good = ready.copies()[0]
     with monkeypatch.context() as patch:
-        patch.setattr(restore, "_set_aside", fail)
+        patch.setattr(restore.Restore, "_set_aside", fail)
         first = restore_(ready, tools).refused()
     bad = ready.root / "bad.sqlite"
     bad.write_bytes(b"made up" * 100)
@@ -253,18 +259,18 @@ def test_P_07_the_wal_file_of_an_unreadable_database_is_moved_aside(ready, tools
 def test_P_07_a_request_already_under_way_saves_nothing_once_a_restore_began(home, app_files, monkeypatch, call):
     phone = home.phone()
     code = "ABCDEFGHJK"
-    with closing(store.open_store(home.db)) as db, store.request(db):
-        store.set_code(db, "iphone", ops.api.secret_hash(code), phone.home.clock.now + 60_000)
+    with closing(Store(home.db)) as store, store.request():
+        store.set_code("iphone", ops.api.secret_hash(code), phone.home.clock.now + 60_000)
     before = home.sql("SELECT * FROM phones"), home.bodies()
-    real = store.request
+    real = Store.request
 
     @contextmanager
-    def request(db):
-        with real(db):
+    def request(store):
+        with real(store):
             backup.restore_note(home.db).write_text("{}")  # the restore began after the request was let in
             yield
 
-    monkeypatch.setattr(store, "request", request)
+    monkeypatch.setattr(Store, "request", request)
     if call == "sync":
         reply = phone.send(phone.body([item(entry())]))
     else:
@@ -309,8 +315,8 @@ def test_P_06_a_backup_time_from_a_clock_that_was_ahead_is_forgotten(ready, tool
 
 def test_N_07_deploy_keeps_its_new_copy_when_the_clock_is_behind(home):
     for night in range(3):
-        deploy._copy_database_first(home.db, ops.NIGHT + night * ops.DAY)
-    copy = deploy._copy_database_first(home.db, ops.NIGHT - 100 * ops.DAY)
+        copy_first(home.db, ops.NIGHT + night * ops.DAY)
+    copy = copy_first(home.db, ops.NIGHT - 100 * ops.DAY)
     assert copy.is_file() and len(list(copy.parent.iterdir())) == 3
 
 

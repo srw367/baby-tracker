@@ -1,11 +1,25 @@
+import logging
+
 import pytest
 
 from api_client import Server
-from baby_server import store
+from baby_server.applog import AppLog
+from baby_server.store import Store
 
 
 def pytest_addoption(parser):
     parser.addoption("--long", action="store_true", help="run 20 times as many random histories")
+
+
+@pytest.fixture(autouse=True)
+def quiet_again():
+    """A test that starts the log leaves it off for the next one, and the libraries' loggers as they were."""
+    others = [logging.getLogger(name) for name in ("uvicorn", "asyncio")]
+    before = [(list(logger.handlers), logger.propagate) for logger in others]
+    yield
+    AppLog.stop()
+    for logger, (handlers, propagate) in zip(others, before, strict=True):
+        logger.handlers[:], logger.propagate = handlers, propagate
 
 
 @pytest.fixture
@@ -21,7 +35,7 @@ def path(tmp_path):
 
 @pytest.fixture
 def db(path):
-    connection = store.open_store(path)
+    connection = Store(path)
     yield connection
     connection.close()
 
