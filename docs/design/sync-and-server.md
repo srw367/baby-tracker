@@ -51,6 +51,7 @@ The repo is public: this text names no host, address, port or other service. The
 | Module | Content |
 | --- | --- |
 | `server/baby_server/store.py` | SQLite. `Store`: open, table steps, read and add versions. `DatabaseFile`: look at another file. Only file with SQL |
+| `server/baby_server/applog.py` | `AppLog`: the log of the server and its commands (§10) |
 | `server/baby_server/decide.py` | §4 as one pure class, `Rules`, and the record checks, `RecordCheck`. No I/O |
 | `server/baby_server/api.py` | `HomeServer`: two calls, health, limits, app files, headers |
 | `server/baby_server/cli.py` | `phones add/list/revoke`, `check`, `serve`, and the calls into the next three |
@@ -626,7 +627,7 @@ Phones then use files only for backups, which also ends the iPhone–Android han
 | Lost or stolen phone | Remove it from the private network, `phones revoke`. The screen lock protects the entries on it | An unlocked phone shows everything (P-08 comes later) |
 | Another service on the Pi | Own system user, folder mode 700, 127.0.0.1 only, port held by the socket unit, token needed, backups readable by that user only, systemd limits on files and memory | A program with root rights can read the file |
 | The server sends data out | systemd blocks every connection except to the Pi itself | |
-| Logs | One line per request: time, phone name, counts, code, duration (a fault adds the error's type, file and line). No ids, texts, bodies or tokens; the logs of uvicorn and asyncio are off; errors log type, file and line only, never a traceback | When the phones were used |
+| Logs | On stderr only, kept by systemd's journal. One line per request: time, level, call (a fixed word, never the path), phone name, counts, code, duration (a fault adds the error's type, file and line). Besides: server start, database opened or closed for a restore, a phone connected, the steps and failures of the commands, a database that is refused or full. No ids, texts, bodies, tokens, codes or error messages; the logs of uvicorn and asyncio are off; no traceback | When the phones were used and the commands were run |
 | USB drive taken | Entries are readable, tokens aren't usable | §12, question 4 |
 | The network provider | Sees which devices talk and when, never the content | Accepted with the choice of Tailscale |
 | **The server's name becomes public:** certificates are listed in open logs | Give the machine and the network neutral names **before** HTTPS is switched on | The neutral name |

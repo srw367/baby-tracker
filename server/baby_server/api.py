@@ -5,6 +5,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the class HomeServer and a dataclass per request, the replies unchanged
+#   SRW 12/30/26 - Logs through AppLog, one line in words per request
 
 from __future__ import annotations
 
@@ -12,12 +13,10 @@ import asyncio
 import hashlib
 import hmac
 import json
-import logging
 import os
 import secrets
 import sqlite3
 import time
-import traceback
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +29,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect
 
 from . import backup
+from .applog import AppLog
 from .decide import Item, RecordCheck, matches
 from .store import DamagedDatabase, DatabaseFile, ForeignDatabase, NewerDatabase, Page, Phone, Store, is_count
 
@@ -175,10 +175,14 @@ class HomeServer:
         where a POST is wanted, or the other way round, is 405 with "bad-request". "unavailable" means no usable
         database; the app files are still served.
 
-        Log: logger "baby_server", one record per request, whose message is a JSON object with exactly
-        "time" (server ms), "phone" (name or null), "push" (items sent), "records" (records returned),
-        "code" ("ok" or the error code) and "ms" (duration). A server-error also has "error" (the type's name),
-        "file" and "line". Nothing else is logged, by this or any other logger: no traceback.
+        Log (AppLog, started by `serve`): one line per request, such as
+            sync phone=iphone push=1 records=3 code=ok ms=12
+        with the call (health, pair, sync, file or other; never the path that was asked for), the phone's name ("-"
+        if none, "?" if it isn't a plain word), the items sent, the records returned, "ok" or the error code, and the
+        duration. A server-error ends with `where=` and AppLog.where. INFO for "ok", ERROR for "server-error" and
+        "unavailable", WARNING for any other code. Besides: the server starting (version), the database opened or
+        closed because of a restore, a phone connected (its name), and what the store warns of. Nothing else, by this
+        or any other logger: no traceback.
 
         While `restore` works on the database (backup.restore_unfinished), the server closes it and answers
         "unavailable"; afterwards it opens whatever file is there then.
@@ -200,8 +204,9 @@ class HomeServer:
     SEEN_AHEAD_MS: ClassVar[int] = 24 * 3600 * 1000  # how far `seen` may be ahead of the server's clock
     CODE_TRIES: ClassVar[int] = 5  # wrong tries until a setup code is void
 
-    API_CALLS: ClassVar[tuple[str, ...]] = (
-        "/baby-tracker/api/health", "/baby-tracker/api/pair", "/baby-tracker/api/sync")
+    API_CALLS: ClassVar[dict[str, str]] = {  # the path of each call, and its word in the log
+        "/baby-tracker/api/health": "health", "/baby-tracker/api/pair": "pair", "/baby-tracker/api/sync": "sync"}
+    LOGGED_NAME: ClassVar[str] = r"[0-9A-Za-z_-]{1,40}"  # a phone's name that can't add a line or a field
 
     # On every reply. The policy is index.html's for the home build, plus frame-ancestors.
     # No header lets another website in (no CORS).
@@ -222,8 +227,6 @@ class HomeServer:
     # is off, also against settings in the environment. (The packages that could send anything aren't installed.)
     NO_TELEMETRY: ClassVar[dict[str, bool]] = {
         "tracing": False, "metrics": False, "logs": False, "operation_spans": False, "auto_configure": False}
-
-    LOG: ClassVar[logging.Logger] = logging.getLogger("baby_server")
 
     def __init__(self, database: Path, files: Path, *, version: str, now_ms: Callable[[], int] | None = None) -> None:
         """ Take the settings and make the app. The database is opened at the first need.
@@ -263,20 +266,13 @@ class HomeServer:
     def serve(self, *, port: int | None = None, fd: int | None = None) -> None:
         """ Run the server until it is stopped, on 127.0.0.1 or on the socket that systemd holds.
 
-            The logs of uvicorn and asyncio are off. The "baby_server" logger gets a handler, so that its lines are
-            written.
+            The log is started; the logs of uvicorn and asyncio are off.
 
             :param port: The port
             :param fd: The number of systemd's socket, instead of a port
         """
-        if not self.LOG.handlers:
-            self.LOG.addHandler(logging.StreamHandler())  # the message alone, to stderr
-        self.LOG.setLevel(logging.INFO)
-        # Without this, Python itself would print their warnings and tracebacks to the screen.
-        for name in ("uvicorn", "asyncio"):
-            other_log = logging.getLogger(name)
-            other_log.addHandler(logging.NullHandler())
-            other_log.propagate = False
+        AppLog.start()
+        AppLog.info(f"server starting version={self.version}")
         where = {"fd": fd} if fd is not None else {"host": "127.0.0.1", "port": port}
         uvicorn.run(self.app, **where, access_log=False, log_config=None, lifespan="off", server_header=False,
                     limit_concurrency=self.MAX_AT_ONCE)
@@ -290,8 +286,10 @@ class HomeServer:
         """
         # `restore` is at work: let go of the file, so that it can be moved.
         # An empty or missing file would be made into a new database, which only `phones add` may do.
-        if (backup.restore_unfinished(self.database) or not self.database.is_file()
-                or self.database.stat().st_size == 0):
+        restoring = backup.restore_unfinished(self.database)
+        if restoring or not self.database.is_file() or self.database.stat().st_size == 0:
+            if restoring and self._store is not None:
+                AppLog.info("database closed because of a restore")
             self.close_store()
             raise Refused("unavailable")
         # Another file has been put there since: the open connection would go on writing into the old one.
@@ -307,6 +305,7 @@ class HomeServer:
                 self._store = Store(self.database)
             except (DamagedDatabase, ForeignDatabase, NewerDatabase, sqlite3.Error, OSError):
                 raise Refused("unavailable") from None
+            AppLog.info("database opened")
         return self._store
 
     def close_store(self) -> None:
@@ -333,7 +332,7 @@ class HomeServer:
             :return reply: The reply
         """
         started = time.monotonic()
-        request.state.log = {"time": self.now_ms(), "phone": None, "push": 0, "records": 0, "code": "ok"}
+        request.state.log = {"phone": None, "push": 0, "records": 0, "code": "ok"}
         try:
             reply = await call_next(request)
         except Refused as refusal:
@@ -344,11 +343,38 @@ class HomeServer:
             let_go(error)
         reply.headers.update(self.SECURITY_HEADERS)
         # Data is never cached; app files are asked for again, so that an update is seen.
-        under_api = request.scope["path"].startswith("/baby-tracker/api")
-        reply.headers["cache-control"] = "no-store" if under_api else "no-cache"
-        duration = int((time.monotonic() - started) * 1000)
-        self.LOG.info(json.dumps({**request.state.log, "ms": duration}))
+        path = request.scope["path"]
+        reply.headers["cache-control"] = "no-store" if path.startswith("/baby-tracker/api") else "no-cache"
+        self._log_request(path, request.state.log, int((time.monotonic() - started) * 1000))
         return reply
+
+    def _log_request(self, path: str, log: dict, duration: int) -> None:
+        """ Write the request's line. Of the path only a fixed word is written: it can hold anything.
+
+            :param path: The path that was asked for
+            :param log: The phone's name, the two counts, the code and, after a server-error, where
+            :param duration: How long it took (ms)
+        """
+        call = self.API_CALLS.get(path)
+        if call is None:
+            under_app = path in ("/", "/baby-tracker") or path.startswith("/baby-tracker/")
+            under_api = path == "/baby-tracker/api" or path.startswith("/baby-tracker/api/")
+            call = "file" if under_app and not under_api else "other"
+        name = log["phone"]
+        if name is None:
+            name = "-"
+        elif not matches(name, self.LOGGED_NAME):
+            name = "?"
+        line = (f"{call} phone={name} push={log['push']} records={log['records']} "
+                f"code={log['code']} ms={duration}")
+        if "where" in log:
+            line += f" where={log['where']}"
+        if log["code"] == "ok":
+            AppLog.info(line)
+        elif log["code"] in ("server-error", "unavailable"):
+            AppLog.error(line)
+        else:
+            AppLog.warning(line)
 
     def _failure_reply(self, request: Request, error: Exception) -> Response:
         """ Answer a request that failed. The error's message may quote data, so it is never logged or sent.
@@ -362,8 +388,7 @@ class HomeServer:
         if type(error) is sqlite3.DatabaseError:  # damaged since it was opened
             self.close_store()  # the next request checks the file again
             return self._error_reply(request, "unavailable")
-        file, line = our_place(error)
-        request.state.log.update(error=type(error).__name__, file=file, line=line)
+        request.state.log["where"] = AppLog.where(error)
         return self._error_reply(request, "server-error")
 
     def _error_reply(self, request: Request, code: str, status: int | None = None) -> Response:
@@ -467,6 +492,7 @@ class HomeServer:
         # Raised only here: inside the transaction it would undo the counted try.
         if isinstance(answer, str):
             raise Refused(answer)
+        AppLog.info(f"phone connected name={request.state.log['phone']}")
         return JSONResponse(answer)
 
     def _try_code(self, store: Store, asked: PairRequest, now: int, log: dict) -> dict | str:
@@ -660,16 +686,3 @@ def let_go(error: Exception) -> None:
         :param error: The error
     """
     error.__traceback__ = error.__context__ = error.__cause__ = None
-
-
-def our_place(error: Exception) -> tuple[str, int]:
-    """ Find where in this program it went wrong, without the message.
-
-        :param error: The error
-        :return file: The file's name
-        :return line: The line in it
-    """
-    here = Path(__file__).parent
-    frames = traceback.extract_tb(error.__traceback__)
-    ours = [frame for frame in frames if Path(frame.filename).parent == here][-1]
-    return Path(ours.filename).name, ours.lineno

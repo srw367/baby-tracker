@@ -8,6 +8,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the class Deploy, the behaviour unchanged
+#   SRW 12/30/26 - Logs its steps
 
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from . import backup
+from .applog import AppLog
 from .backup import Problem, ServerName
 from .restore import Restore
 
@@ -69,11 +71,15 @@ class Deploy:
             _refuse_if_funnel_is_on()
             self.restart = ["systemctl", "restart", name]
         old = self.link.resolve() if self.link.is_symlink() else None
+        AppLog.info("deploy: the release and the database are fit")
         # 2. Keep a copy of the database as the old release left it.
         copy = self._copy_database_first()
+        AppLog.info(f"deploy: the database is copied as {copy.name}" if copy else "deploy: no database to copy yet")
         # 3. Point `current` at the new release and restart.
         _point(self.link, release)
+        AppLog.info("deploy: the new release is in place, restarting")
         if self._starts():
+            AppLog.info("deploy: the new release answers")
             return f"Now running {release}."
         # 4. It did not start: go back.
         raise self._go_back(name, release, old, copy)
@@ -107,10 +113,13 @@ class Deploy:
             :return problem: For the caller to raise
         """
         if old is None:
+            AppLog.warning("deploy: the new release does not start, and there is no earlier one")
             return Problem("The release does not start, and there is no earlier one. "
                           f"Look at `journalctl -u {name}`.")
+        AppLog.warning("deploy: the new release does not start, going back to the old one")
         _point(self.link, old)
         runs = self._starts()
+        AppLog.info(f"deploy: the old release {'answers' if runs else 'does not answer'}")
         message = (f"The new release does not start. The old one, {old}, "
                    f"{'runs again' if runs else 'DOES NOT ANSWER EITHER'}. "
                    f"The database before the update is in {copy}. Look at `journalctl -u {name}`.")

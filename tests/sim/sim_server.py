@@ -10,7 +10,6 @@ It ends when its standard input closes, so that no server is left behind.
 """
 
 import json
-import logging
 import os
 import sqlite3
 import sys
@@ -21,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
 
 from baby_server.api import HomeServer, secret_hash  # noqa: E402
+from baby_server.applog import AppLog  # noqa: E402
 from baby_server.decide import RecordCheck  # noqa: E402
 from baby_server.store import Store  # noqa: E402
 
@@ -175,9 +175,8 @@ def watch_parent():
 if __name__ == "__main__":
     (FOLDER / "app").mkdir(parents=True, exist_ok=True)
     threading.Thread(target=watch_parent, daemon=True).start()
-    # The server's log lines go nowhere: serve() only adds its handler if there is none.
-    HomeServer.LOG.addHandler(logging.NullHandler())
-    HomeServer.LOG.propagate = False
+    # The server's log lines go nowhere: AppLog stays as silent as before a start.
+    AppLog.start = classmethod(lambda cls: None)
     print("ready", flush=True)
     outer = real_server()
     outer.app = app  # the one above, which hands on to the server of the moment

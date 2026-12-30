@@ -39,7 +39,13 @@ without opening it as the store, for backup, restore and deploy; what it counts 
 limits, the headers and the log. `HomeServer` holds the settings and the open store; `PairRequest` and
 `SyncRequest` check what was sent. Headers and the log line are added in one place
 (`_every_request`), and every error reply is made in one (`_error_reply`). No error or log line
-repeats what was sent; a log line holds the time, the phone's name, two counts, a code and the duration.
+repeats what was sent.
+
+**`baby_server/applog.py`** is the log (`AppLog`), on stderr only: systemd's journal keeps it. A request's line
+holds the call, the phone's name, two counts, a code and the duration, as in
+`sync phone=iphone push=1 records=3 code=ok ms=12`. The commands log their steps and, when one fails, its name and
+where it failed. Never ids, record contents, tokens, codes, anything that was sent or an exception's message.
+`decide.py` logs nothing.
 
 **`baby_server/backup.py`** is the nightly copy (`NightlyBackup`), and the rules for writing a file safely.
 `ServerName` tells the real server from a TEST copy by the database's folder.
@@ -296,7 +302,7 @@ cd server
 
 The first command makes the database and prints a setup code. The second serves the app at
 <http://127.0.0.1:8400/>, to this PC only, and writes one line per request. Stop it with Ctrl+C.
-If it ends at once without a word, the port is taken (uvicorn's own messages are off).
+If it ends right after `server starting`, the port is taken (uvicorn's own messages are off).
 
 ## Tests
 

@@ -18,8 +18,11 @@
 #
 # Exit status: 0 done, 1 not done, 2 the command line itself is wrong.
 #
+# What a command answers is printed. The log (applog.py, on stderr) has the steps, and one line for a failure.
+#
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the class CommandLine, the behaviour unchanged
+#   SRW 12/30/26 - Starts the log, and logs a command that failed
 
 from __future__ import annotations
 
@@ -36,6 +39,7 @@ from typing import ClassVar
 
 from . import backup, restore
 from .api import HomeServer, clock_ms, secret_hash
+from .applog import AppLog
 from .deploy import Deploy
 from .store import DamagedDatabase, DatabaseFile, ForeignDatabase, NewerDatabase, Store
 
@@ -63,19 +67,24 @@ class CommandLine:
 
             :return status: The exit status
         """
+        AppLog.start()
         try:
             if self._is_the_wrong_user():
+                AppLog.error(f"{self.args.command} failed: run by the wrong user")
                 return self._fail(f"Run this as the server's user (sudo -u {backup.ServerName.of(self.args.db)} ...), "
                                   "not as root: files made by root could not be used by the server.")
             self.args.run()
             return 0
         except backup.Problem as problem:
-            message = str(problem)
+            message, failure = str(problem), problem
         except (DamagedDatabase, ForeignDatabase, NewerDatabase) as error:
-            message = str(error)  # these messages name no data
+            message, failure = str(error), error  # these messages name no data
         except (sqlite3.Error, OSError) as error:
             message = (f"The database could not be used ({type(error).__name__}). "
                        "Is the path right, and may this user write there?")
+            failure = error
+        # Never the message, which may name what was typed.
+        AppLog.error(f"{self.args.command} failed: {AppLog.where(failure)}")
         # Whatever failed: while a restore is unfinished the server stays closed, and the parent must know.
         if backup.restore_unfinished(self.args.db):
             message += f"\n{restore.Restore.how_to_finish(self.args.db)}"
@@ -101,23 +110,26 @@ class CommandLine:
         commands = parser.add_subparsers(required=True)
 
         def command(group: argparse._SubParsersAction, name: str, run: Callable[[], None],
-                    help_text: str) -> argparse.ArgumentParser:
+                    help_text: str, under: str = "") -> argparse.ArgumentParser:
             """ Add one command.
 
                 :param group: Where it belongs
                 :param name: What is typed
                 :param run: What does it
                 :param help_text: Its line in the help
+                :param under: The word before it, for the log
                 :return added: Its parser, for its own words
             """
             added = group.add_parser(name, help=help_text)
-            added.set_defaults(run=run)
+            added.set_defaults(run=run, command=f"{under} {name}".strip())
             return added
 
         phones = commands.add_parser("phones", help="connect and cut off phones").add_subparsers(required=True)
-        command(phones, "add", self._phones_add, "print a setup code").add_argument("name", choices=self.PHONE_NAMES)
-        command(phones, "list", self._phones_list, "show the phones")
-        command(phones, "revoke", self._phones_revoke, "cut a phone off").add_argument("name", choices=self.PHONE_NAMES)
+        added = command(phones, "add", self._phones_add, "print a setup code", under="phones")
+        added.add_argument("name", choices=self.PHONE_NAMES)
+        command(phones, "list", self._phones_list, "show the phones", under="phones")
+        revoked = command(phones, "revoke", self._phones_revoke, "cut a phone off", under="phones")
+        revoked.add_argument("name", choices=self.PHONE_NAMES)
 
         command(commands, "check", self._check, "is the database sound?")
         nightly = command(commands, "backup", self._backup, "copy the database to the drive")
