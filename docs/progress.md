@@ -129,10 +129,17 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-29, 09:45 UTC. Version 0.3.0 is live. Phase 2: design reviewed, piece 1 live; pieces 3 and 4 (server) reviewed and waiting for the PO; piece 5 (sync in the app) built, its simulation and review come next. GitHub Issues are the task list; this is the summary.
+As of 2026-12-30, 10:10 UTC. Version 0.3.0 with the tighter Home (#247) is live. Phase 2 comes before Phase 4 (PO, 2026-12-29). GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
+| Phase 2, piece 1: the app made ready | Live (PR #234) |
+| Phase 2, piece 2: "Logged twice?" (D-12, #250) | Built and reviewed (PR #251) |
+| Phase 2, pieces 3 and 4: the server | Built and reviewed (PR #235, #241); the PO reads the Python before the merge |
+| Phase 2, piece 5: sync in the app, corrected rules (#242, #245) | Built and reviewed (PR #252), behind pieces 3 and 4 |
+| Phase 2, piece 6: connect screen and notices (#253) | In progress |
+| Phase 2, pieces 7 to 10: operations, the Pi with test data, rehearsal, the real move | To do |
+| After sync: #246 paper logs from a table, #226 "Mixed with" | Waiting |
 | Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) deployed |
 | Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |
 | #101 flaky browser tests, #113 dropped taps | Merged (PR #115, #119) and deployed |
@@ -153,11 +160,10 @@ As of 2026-12-29, 09:45 UTC. Version 0.3.0 is live. Phase 2: design reviewed, pi
 | #153 typed input kept when another tab upgrades | Merged as version 0.2.0 (PR #181). Must be live one deploy before storage version 4 |
 | #163, #172, #178 unreliable tests | Fixed (PR #169, #174, #179); #173 holds the small rest |
 | #175 slow CI | Browser tests in four parallel jobs (PR #176), each stopped after 30 minutes (#180, PR #183) |
-| Phase 3: #156 weight and height | Built and reviewed on a branch (version 0.3.0, storage version 4). Not released: the parents' own test comes first (#193) |
-| Phase 3: #157 outings, #158 time outside | Built and reviewed on top of 0.3.0, same condition |
+| Phase 3: #156 weight and height | Live since 0.3.0 |
+| Phase 3: #157 outings, #158 time outside | Live since 0.3.0 |
 | #189 late content moving controls, #199 typed text in Settings | Merged (PR #195, #204) and deployed. #208 (medicine, slow read) in progress; #209 holds the small rest |
-| #184 D-12, same event logged on both phones | Designed, the PO's choices are made (368-371). Its storage part is built and reviewed on the 0.3.0 branch; the rest comes with sync |
-| #193 parents' trial of 0.3.0 | Running. PO reports the upgrade from 0.2.0 kept everything on an iPhone and an Android phone; the rest of the checklist is open. Release needs the PO's yes |
+| #193 parents' trial of 0.3.0 | Passed on both phones; released |
 | #21, #42, #44, #46, #52, #76 | Phase 2 |
 | #50, #55 | Phase 3 |
 | #177 leaving Settings drops typed text, #196 new place shown twice | Merged (PR #198) and deployed |
@@ -165,7 +171,8 @@ As of 2026-12-29, 09:45 UTC. Version 0.3.0 is live. Phase 2: design reviewed, pi
 
 ## Blocked / needs the product owner
 
-- #193: a private host for the parents' test build. The development PC can't serve it; the Pi is proposed.
+- Read the server's Python: PR #235, #241, and `decide.py` in PR #252.
+- An empty USB drive for the backups (P-06).
 - #77: the remaining iPhone and Android device checks.
 
 ## Questions for the PO on return

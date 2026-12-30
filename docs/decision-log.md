@@ -400,3 +400,11 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 392 | 2026-12-29 | The nightly backups on the USB drive are not encrypted; the drive stays at home. | PO | P-06, P-07 |
 | 393 | 2026-12-29 | A medicine dose logged on the other phone is shown as the last dose, but not filled in until it is confirmed on this phone. | PO | F-21 |
 | 394 | 2026-12-29 | Both parents have logged the same days on their own phones, so the first sync will meet doubles: the D-12 questions (piece 2) must be live before it. | PO (fact), PM | D-12 |
+| 395 | 2026-12-30 | The app may grow to 150 kB (compressed), if it still opens in under 2 seconds (corrects 391). Pages keeps 140 kB for now. | PO | #242, #253 |
+| 396 | 2026-12-30 | The usage limit for the week that ends on 2027-01-06 is 95%, as a ceiling: work sparingly. | PO | — |
+| 397 | 2026-12-30 | The sync rules are corrected after the simulation: a later change of the same phone wins, and a `rev` proves only what the server has (ADR 0074, 0075). | PM | #245, D-04, D-07 |
+| 398 | 2026-12-30 | An import may bring another phone's running timer beside this phone's; a second one from the same phone stays refused (ADR 0076). | PM | #245, F-04, D-09 |
+| 399 | 2026-12-30 | Accepted remaining risks of sync: database files copied by hand, a power cut together with a wrong clock, and the four rare model histories in the model's README. After a restore, some extra "Both phones changed this entry" notices. | PM | #245 |
+| 400 | 2026-12-30 | A notice about a version that no server stores is never pushed out of the list, like medicine; only the others stop at 50. | PM | #245, D-12 |
+| 401 | 2026-12-30 | "Keep both" also covers copies. The notice list moves from piece 2 to piece 6. | PM | #250, #253 |
+| 402 | 2026-12-30 | A backup time out of bounds in a server's reply counts as unknown; the reply is still applied. | PM | #253, P-06 |
