@@ -13,7 +13,7 @@ import { watchLateList } from './late-list';
 export interface LocationField {
   el: HTMLElement;
   state(): LocationFieldState;
-  /** Shows `next` without calling onChange (a failed write: the field shows what is stored). */
+  /** Shows `next` without calling onChange (a change elsewhere, or a failed write: the field shows what is stored). */
   setState(next: LocationFieldState): void;
   showError(message: string): void;
   /** True while "+ New" holds a name that "Use" has not taken (#129). */
@@ -185,7 +185,7 @@ export function createLocationField(
     el,
     state: () => state,
     setState(next) {
-      adding = false;
+      // An open "+ New" box stays, with its focus and text: this is never the parent's own tap (#236).
       state = next;
       paint();
     },
