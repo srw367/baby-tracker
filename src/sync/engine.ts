@@ -64,8 +64,11 @@ export interface SyncEngine {
   syncNow(): Promise<void>;
   /** Resolves when the rounds started so far have ended. */
   settled(): Promise<void>;
-  /** `quick`: for the Home line. Only the unsent rows are read; `damaged` is then 0. */
-  status(quick?: boolean): Promise<SyncStatus>;
+  /**
+   * `quick`: for the Home line. Only the unsent rows are counted; `damaged` is then 0. `'state'` counts nothing
+   * (`waiting` is 0): what the first screen waits for.
+   */
+  status(quick?: boolean | 'state'): Promise<SyncStatus>;
   /** Removes the token. Entries, unsent changes and what was fetched stay; nothing is sent until connected again. */
   disconnect(): Promise<void>;
   /** Told when a request was answered or failed: `status()` may say something new. Returns what ends it. */
@@ -374,7 +377,7 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     },
 
     async status(quick) {
-      const unsent = async () => ({ waiting: (await repo.state()) ? await repo.waiting() : 0, damaged: 0 });
+      const unsent = async () => ({ waiting: quick !== 'state' && (await repo.state()) ? await repo.waiting() : 0, damaged: 0 });
       const [state, counts] = await Promise.all([repo.state(), quick ? unsent() : repo.counts()]);
       // Never connected, or disconnected by a parent: there is nothing to say about the server.
       const off = state === null || state.stopped === 'disconnected';

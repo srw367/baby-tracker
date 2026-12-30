@@ -95,6 +95,8 @@ export interface Applied {
 }
 
 export type NoticeAnswer = 'ok' | 'keep' | 'use-other' | 'bring-back';
+/** Takes one answer back: the notice and the entry, in one transaction. Refused once the entry has changed (N-09). */
+export type NoticeUndo = () => Promise<void>;
 
 export interface SyncNotice {
   key: string;
@@ -130,7 +132,7 @@ export interface SyncRepository {
   /** 401 and 409 other-server. */
   halt(sent: PreparedRequest, reason: StopReason): Promise<void>;
   counts(): Promise<{ waiting: number; damaged: number }>;
-  /** As `counts().waiting`, reading only the unsent rows. */
+  /** As `counts().waiting`. Above 500 unsent rows it is the index's count, damaged rows among them: reading them is slow. */
   waiting(): Promise<number>;
   /** Removes the token; every row, `since` and `seen` stay. A reply still under way is then thrown away. */
   disconnect(): Promise<void>;
@@ -140,9 +142,12 @@ export interface SyncRepository {
   takeDeviceId(id: Uuid): Promise<void>;
   /** The same inside a transaction over entries and deviceMeta. Call what it returns once that has committed. */
   takeDeviceIdWithin(id: Uuid): Promise<() => void>;
+  /** A new author id of this phone's own, after a wrong "same phone" answer. No entry changes. Refused once connected. */
+  newDeviceId(): Promise<void>;
   /** Unanswered, medicine first. */
   notices(): Promise<SyncNotice[]>;
-  answer(key: string, answer: NoticeAnswer, version?: string): Promise<void>;
+  /** null: it was answered already. */
+  answer(key: string, answer: NoticeAnswer, version?: string): Promise<NoticeUndo | null>;
 }
 
 /** Tells `changed` whenever a row is written as unsent, for the engine's `saved()`. */
@@ -172,6 +177,7 @@ const CHUNK = 200;
 /** The words a refusal may carry (section 2). Another one is not kept: an error is never free text. */
 const REFUSED_CODES: readonly string[] = ['bad-record', 'too-big', 'full', 'newer-stored'];
 /** A record's own word on these is never taken: they are the phone's and the server's. */
+const COUNT_EXACTLY = 500;
 const LOCAL = ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed'];
 /** "Equal" and "same values" of section 4.1. */
 const NOT_COMPARED = ['rev', 'schemaVersion'];
@@ -332,6 +338,17 @@ function noteOtherVersion(
   });
 }
 
+/** A row as a parent knows it: what a sync alone changes is left out. */
+const contentOf = (row: Row | undefined): string => (row ? stable(without(row, LOCAL)) : '');
+
+const changedSince = () => new ConflictError('The entry changed since', 'undo-changed');
+
+async function refuseSecondTimer(db: AppDb, id: string, kind: unknown): Promise<void> {
+  const running = await db.entries.where('running').equals(1).toArray();
+  const second = running.some((r) => r.id !== id && r.deleted === 0 && r.kind === kind && readable('entries', r) !== null);
+  if (second) throw new ConflictError(`A ${String(kind)} timer is already running`, 'timer-running');
+}
+
 /** What a notice shows: its own values and the entry's edit number. A later answer must still name it. */
 const versionOf = (n: StoredNotice, row: Row | undefined): string => stable([n.other, n.change ?? null, row?.localSeq ?? null]);
 
@@ -372,6 +389,45 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
       }
     }
     return false;
+  }
+
+  /** One answer, as it left things. */
+  interface Answered {
+    notice: StoredNotice;
+    /** The names the answer added to `answered`. */
+    keys: string[];
+    /** The entry as the answer left it. */
+    row: string;
+    /** "Use the other version": the row it wrote over. */
+    before?: Row;
+    /** "Bring back": the copy, as it was made. */
+    copy?: { id: string; row: string };
+  }
+
+  /** Inside a transaction over everything. Writes only when the entry, and the copy, are as the answer left them. */
+  async function takeBack({ notice, keys, row: left, before, copy }: Answered): Promise<void> {
+    const data = await readNotices(db);
+    if (data.list.some((n) => n.key === notice.key)) return; // back already
+    const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
+    if (notice.table === 'entries' && contentOf(row) !== left) throw changedSince();
+    const t = deps.now();
+    const written = (rec: Row) => ({ dirty: 1 as const, localSeq: nextSeq(rec.localSeq as number) });
+    if (before) {
+      if (before.running === 1 && row!.running !== 1 && before.deleted === 0) await refuseSecondTimer(db, notice.id, before.kind);
+      const updatedAt = updatedAtFor(before.createdAt as number, t);
+      await table('entries').put({ ...before, rev: row!.rev, updatedAt, ...written(row!) });
+    }
+    if (copy) {
+      const made = await table('entries').get(copy.id);
+      const back = await db.sharedSettings.get(`${PAIR_PREFIX}back:${notice.id}:${copy.id}`);
+      if (!made || contentOf(made) !== copy.row || back?.value !== true) throw changedSince();
+      await table('entries').put({ ...made, deleted: 1, updatedAt: updatedAtFor(made.createdAt as number, t), ...written(made) });
+      await db.sharedSettings.put({ ...back, value: null, updatedAt: t, dirty: 1, localSeq: nextSeq(back.localSeq) });
+    }
+    // A later first sync may have said the same setting anew: that notice stands.
+    const newer = notice.type === 'setting' && data.list.some((n) => n.type === 'setting' && n.id === notice.id);
+    const list = newer ? data.list : [...data.list, notice];
+    await db.deviceMeta.put({ key: NOTICES_KEY, value: { list, answered: data.answered.filter((k) => !keys.includes(k)) } });
   }
 
   async function countWaiting(): Promise<number> {
@@ -870,7 +926,17 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     },
 
     async waiting() {
-      return db.transaction('r', db.entries, db.places, db.sharedSettings, countWaiting);
+      return db.transaction('r', db.entries, db.places, db.sharedSettings, async () => {
+        let unsent = 0;
+        for (const name of TABLES) unsent += await table(name).where('dirty').equals(1).count();
+        if (unsent <= COUNT_EXACTLY) return countWaiting();
+        // The app's own defaults are never sent.
+        for (const [name, id] of [['places', 'home'], ['sharedSettings', 'homeZone']] as const) {
+          const row = await table(name).get(id);
+          if (row?.dirty === 1 && isUntouchedDefault(name, id, row)) unsent -= 1;
+        }
+        return unsent;
+      });
     },
 
     async disconnect() {
@@ -896,6 +962,15 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
 
     takeDeviceIdWithin: takeWithin,
 
+    async newDeviceId() {
+      const id = deps.uuid();
+      await db.transaction('rw', db.deviceMeta, async () => {
+        if (await load()) throw new ConflictError('This phone has been connected', 'entry-changed');
+        await db.deviceMeta.put({ key: 'deviceId', value: id });
+      });
+      deps.deviceId = id;
+    },
+
     async notices() {
       return db.transaction('r', db.deviceMeta, db.entries, db.sharedSettings, async () => {
         const list: SyncNotice[] = [];
@@ -911,16 +986,17 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     },
 
     async answer(key, answer, version) {
-      await all(async () => {
+      return all(async (): Promise<NoticeUndo | null> => {
         const data = await readNotices(db);
         const notice = data.list.find((n) => n.key === key);
-        if (!notice) return; // answered already
+        if (!notice) return null; // answered already
         const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
         const copied = notice.table === 'entries' && (await liveCopy(notice.id));
         const stale = version !== undefined && version !== versionOf(notice, row);
         if (stale || !answersFor(notice, row, copied).includes(answer)) {
           throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
         }
+        const did: Answered = { notice, keys: [], row: '' };
         if (answer === 'use-other' || answer === 'bring-back') {
           const values = incoming('entries', notice.other!).record as unknown as Entry;
           const current = answer === 'use-other' ? readable('entries', row!) : null;
@@ -944,25 +1020,24 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
             throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
           }
           // "Use the other version" of a timer that runs starts nothing.
-          if (next.running === 1 && current?.running !== 1) {
-            const running = await db.entries.where('running').equals(1).toArray();
-            const second = running.some(
-              (r) => r.id !== notice.id && r.deleted === 0 && r.kind === next.kind && readable('entries', r) !== null,
-            );
-            if (second) throw new ConflictError(`A ${next.kind} timer is already running`, 'timer-running');
-          }
+          if (next.running === 1 && current?.running !== 1) await refuseSecondTimer(db, notice.id, next.kind);
           if (current) {
+            did.before = row;
             const stored = { ...next, dirty: 1, localSeq: nextSeq(row!.localSeq) } as EntryRecord;
             if (row!.doseHistoryConfirmed === 1 && sameMedicineDose(row!.details, next.details)) stored.doseHistoryConfirmed = 1;
             await db.entries.put(stored);
           } else {
-            await addCopy(db, deps, notice.id, next);
+            const copy = await addCopy(db, deps, notice.id, next);
+            did.copy = { id: copy.id, row: contentOf(await table('entries').get(copy.id)) };
           }
         }
         const list = data.list.filter((n) => n !== notice);
         // A setting's notice can come again with another first sync; the others never.
         const done = notice.type === 'setting' ? data.answered : [...data.answered, ...notice.keys].slice(-ANSWERED_MAX);
         await db.deviceMeta.put({ key: NOTICES_KEY, value: { list, answered: done } });
+        did.keys = notice.keys.filter((k) => done.includes(k) && !data.answered.includes(k));
+        if (notice.table === 'entries') did.row = contentOf(await table('entries').get(notice.id));
+        return () => all(() => takeBack(did));
       });
     },
   };

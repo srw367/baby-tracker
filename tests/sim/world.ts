@@ -351,6 +351,7 @@ export class World {
       takeDeviceId: (id) => repo.takeDeviceId(id),
       takeDeviceIdWithin: (id) => repo.takeDeviceIdWithin(id),
       notices: () => guard('notices', () => repo.notices()),
+      newDeviceId: () => repo.newDeviceId(),
       answer: (k, a, v) => repo.answer(k, a, v),
     };
   }

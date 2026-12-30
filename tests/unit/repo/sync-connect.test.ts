@@ -4,9 +4,9 @@ import { describe, expect, test, vi } from 'vitest';
 import { createSyncRepository } from '../../../src/repo/sync';
 import { noticeVm } from '../../../src/ui/view/sync-vm';
 import { MIN, NOW } from '../../fixtures/builders';
-import { eid, fDiaper, type Rec } from '../../fixtures/export-builders';
+import { eid, fDiaper, fSleep, type Rec } from '../../fixtures/export-builders';
 import { medicine } from '../../fixtures/phase-1b';
-import { connectedPhone, dump, fetched, noticesOf, openPhone, prepare, pull, put, putSynced, R, row, type Phone } from '../../fixtures/sync';
+import { connectedPhone, dump, fetched, noticesOf, openPhone, prepare, pull, put, putSynced, R, reply, result, row, SERVER, TOKEN, type Phone } from '../../fixtures/sync';
 
 const dose = (n: number, ml: number, over: Rec = {}): Rec =>
   medicine(n, { medicineName: 'Tylenol', medicineProductId: null, dose: { value: ml, unit: 'ml' }, temperatureEntryId: null }, over);
@@ -108,5 +108,179 @@ describe('F-09 D-09 the old id is taken over only before connecting', () => {
     const h = await openPhone();
     await put(h, fDiaper(1, { createdBy: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }));
     expect(await h.sync.samePhoneFacts()).toEqual({ connected: false, ownEntries: 0, deviceId: h.deviceId });
+  });
+});
+
+/** The same dose on both phones, corrected from 2.5 to 5 mL here; the other phone connected first. */
+async function correctedHere() {
+  const h = await connectedPhone();
+  await put(h, dose(1, 5), { dirty: 1, localSeq: 2 });
+  const sent = await prepare(h);
+  await h.sync.apply(sent, reply(sent, { results: [result(sent.request.push[0]!, 0, { outcome: 'kept', rev: R(1), record: dose(1, 2.5), lost: dose(1, 5) })] }));
+  return { h, notice: (await noticesOf(h, 'changed'))[0]! };
+}
+const ml = async (h: Phone, id = eid(1)) => ((await row(h, id))!.details as { dose: { value: number } }).dose.value;
+/** A sync in which the server takes whatever is unsent and brings nothing. */
+async function sync(h: Phone) {
+  const sent = await prepare(h);
+  await h.sync.apply(sent, reply(sent));
+}
+
+describe('D-07 N-09 Undo of an answer to a notice', () => {
+  test.each([
+    ['at once', false],
+    ['after a sync', true],
+  ])('D-07 N-09 "Keep as it is" undone %s: the 5 mL is offered again', async (_n, synced) => {
+    const { h, notice } = await correctedHere();
+    expect(await ml(h)).toBe(2.5);
+    const undo = await h.sync.answer(notice.key, 'keep', notice.version);
+    expect(await h.sync.notices()).toEqual([]);
+    if (synced) await sync(h);
+    await undo!();
+    const [again] = await noticesOf(h, 'changed');
+    expect(again).toMatchObject({ key: notice.key, other: notice.other, answers: ['keep', 'use-other'] });
+    await h.sync.answer(again!.key, 'use-other', again!.version);
+    expect(await ml(h)).toBe(5);
+  });
+
+  test.each([
+    ['at once', false],
+    ['after a sync', true],
+  ])('D-07 N-09 "Use the other version" undone %s: the entry and the notice are back', async (_n, synced) => {
+    const { h, notice } = await correctedHere();
+    const undo = await h.sync.answer(notice.key, 'use-other', notice.version);
+    expect(await ml(h)).toBe(5);
+    if (synced) await sync(h);
+    await undo!();
+    expect(await ml(h)).toBe(2.5);
+    expect(await row(h, eid(1))).toMatchObject({ dirty: 1 });
+    expect((await noticesOf(h, 'changed'))[0]).toMatchObject({ key: notice.key, other: notice.other });
+    await undo!(); // a second tap adds nothing
+    expect(await h.sync.notices()).toHaveLength(1);
+  });
+
+  test.each([
+    ['at once', false],
+    ['after a sync', true],
+  ])('D-07 D-05 "Bring back" undone %s: the copy is deleted and the notice is back', async (_n, synced) => {
+    const h = await connectedPhone();
+    const notice = await deletedOne(h);
+    const undo = await h.sync.answer(notice.key, 'bring-back', notice.version);
+    const copy = (await entries(h)).find((e) => e.deleted === 0)!;
+    if (synced) await sync(h);
+    await undo!();
+    expect((await entries(h)).map((e) => [e.id === copy.id ? 'copy' : 'first', e.deleted]).sort()).toEqual([['copy', 1], ['first', 1]]);
+    const [again] = await noticesOf(h, 'deleted');
+    expect(again!.answers).toEqual(['ok', 'bring-back']);
+  });
+
+  test('D-07 an OK undone: the notice is back, and it is listed once when the server says it again', async () => {
+    const h = await connectedPhone();
+    const notice = await deletedOne(h);
+    const undo = await h.sync.answer(notice.key, 'ok', notice.version);
+    await undo!();
+    await pull(h, [{ rev: R(2), record: dose(1, 2.5, { deleted: 1 }) }]);
+    expect(await noticesOf(h, 'deleted')).toHaveLength(1);
+  });
+
+  test.each(['keep', 'use-other'] as const)('D-07 %s: the entry changed since, so Undo is refused and writes nothing', async (answer) => {
+    const { h, notice } = await correctedHere();
+    const undo = await h.sync.answer(notice.key, answer, notice.version);
+    await h.entries.update(eid(1), { comment: 'edited since' });
+    const before = await dump(h);
+    await expect(undo!()).rejects.toMatchObject({ reason: 'undo-changed' });
+    expect(await dump(h)).toEqual(before);
+  });
+
+  test('D-07 the copy changed since, so Undo of "Bring back" is refused', async () => {
+    const h = await connectedPhone();
+    const notice = await deletedOne(h);
+    const undo = await h.sync.answer(notice.key, 'bring-back', notice.version);
+    const copy = (await entries(h)).find((e) => e.deleted === 0)!;
+    await h.entries.update(String(copy.id), { comment: 'edited since' });
+    const before = await dump(h);
+    await expect(undo!()).rejects.toMatchObject({ reason: 'undo-changed' });
+    expect(await dump(h)).toEqual(before);
+  });
+});
+
+describe('F-04 a second timer', () => {
+  const sleeping = (over: Rec = {}) => fSleep(1, { start: NOW - 60 * MIN, end: null, endZone: null, running: 1, ...over });
+  const stopped = () => fSleep(1, { start: NOW - 60 * MIN, end: NOW - 30 * MIN, running: 0 });
+  /** Running here; the other version is stopped. */
+  async function stoppedElsewhere() {
+    const h = await connectedPhone();
+    await putSynced(h, sleeping(), R(1));
+    const sent = await prepare(h);
+    await h.sync.apply(sent, fetched(sent, [], { beaten: [{ table: 'entries', id: eid(1), rev: R(2), record: stopped() }] }));
+    return { h, notice: (await noticesOf(h, 'changed'))[0]! };
+  }
+  test('F-04 D-07 Undo would set a timer going beside another: refused, nothing written', async () => {
+    const { h, notice } = await stoppedElsewhere();
+    const undo = await h.sync.answer(notice.key, 'use-other', notice.version);
+    await put(h, fSleep(2, { start: NOW - MIN, end: null, endZone: null, running: 1 }));
+    const before = await dump(h);
+    await expect(undo!()).rejects.toMatchObject({ reason: 'timer-running' });
+    expect(await dump(h)).toEqual(before);
+  });
+
+  test('F-04 "Bring back" of a running timer is refused while another runs', async () => {
+    const h = await connectedPhone();
+    await putSynced(h, fDiaper(3), R(1));
+    await h.db.deviceMeta.put({
+      key: 'syncNotices',
+      value: { list: [{ key: 'n', keys: ['n'], type: 'changed', table: 'entries', id: eid(1), medicine: false, other: sleeping() }], answered: [] },
+    });
+    await putSynced(h, sleeping({ deleted: 1 }), R(2));
+    await put(h, fSleep(2, { start: NOW - MIN, end: null, endZone: null, running: 1 }));
+    const before = await dump(h);
+    await expect(h.sync.answer('n', 'bring-back')).rejects.toMatchObject({ reason: 'timer-running' });
+    expect(await dump(h)).toEqual(before);
+  });
+});
+
+describe('D-05 Bring back while a copy is live, and Undo of a delete never synced', () => {
+  test('D-05 a deleted notice offers no Bring back while a copy is live', async () => {
+    const h = await connectedPhone();
+    await deletedOne(h);
+    await put(h, dose(2, 2.5));
+    await h.db.sharedSettings.add({ key: `pair:back:${eid(1)}:${eid(2)}`, value: true, schemaVersion: 4, updatedAt: NOW, rev: null, dirty: 1, localSeq: 1 } as never);
+    const [notice] = await noticesOf(h, 'deleted');
+    expect(notice!.answers).toEqual(['ok']);
+    await expect(h.sync.answer(notice!.key, 'bring-back')).rejects.toMatchObject({ reason: 'entry-changed' });
+  });
+
+  test('D-05 SYNC-04 a connected phone undoes the delete of an entry with rev null with a copy', async () => {
+    const h = await connectedPhone();
+    await put(h, fDiaper(1));
+    const { undo } = await h.entries.softDelete(eid(1));
+    await h.entries.undoLast(undo);
+    const all = await entries(h);
+    expect(all.find((e) => e.id === eid(1))).toMatchObject({ deleted: 1, rev: null });
+    expect(all.filter((e) => e.deleted === 0)).toHaveLength(1);
+  });
+});
+
+describe('F-09 the way back to an id of its own', () => {
+  const OTHER_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  test('F-09 a new id before connecting: every entry stays as it was and the unsent ones are still sent', async () => {
+    const h = await openPhone();
+    await h.sync.takeDeviceId(OTHER_ID);
+    await h.entries.create({ kind: 'diaper', details: { type: 'wet' } } as never);
+    const before = (await dump(h)).entries;
+    await h.sync.newDeviceId();
+    const id = h.deps.deviceId;
+    expect(id).not.toBe(OTHER_ID);
+    expect((await h.db.deviceMeta.get('deviceId'))!.value).toBe(id);
+    expect((await dump(h)).entries).toEqual(before);
+    await h.sync.connect({ token: TOKEN, deviceId: id, server: SERVER });
+    expect((await prepare(h)).request.push.map((i) => i.table)).toContain('entries');
+  });
+
+  test('F-09 refused once the phone has been connected', async () => {
+    const h = await connectedPhone();
+    const id = h.deviceId;
+    await expect(h.sync.newDeviceId()).rejects.toThrow();
+    expect(h.deps.deviceId).toBe(id);
   });
 });
