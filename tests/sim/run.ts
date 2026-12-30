@@ -2,7 +2,7 @@
 import { Rng } from './rng';
 import type { SimServer } from './server';
 import { Fault, World } from './world';
-import type { Op, Stats, WorldOptions } from './world';
+import type { Op, Stats } from './world';
 
 type Weights = Record<string, number>;
 
@@ -69,8 +69,8 @@ export interface Outcome {
   fingerprint: string;
 }
 
-export async function play(server: SimServer, seed: number, ops: Op[], opts: WorldOptions = {}): Promise<Outcome> {
-  const world = new World(server, seed, opts);
+export async function play(server: SimServer, seed: number, ops: Op[]): Promise<Outcome> {
+  const world = new World(server, seed);
   let fault: Fault | null = null;
   let fingerprint = '';
   try {
@@ -88,14 +88,14 @@ export async function play(server: SimServer, seed: number, ops: Op[], opts: Wor
 }
 
 /** The shortest list of steps found that still ends in a fault of the same kind (chunks are taken out, then single steps). */
-export async function shrink(server: SimServer, seed: number, ops: Op[], kind: string, seconds: number, opts: WorldOptions = {}): Promise<Op[]> {
+export async function shrink(server: SimServer, seed: number, ops: Op[], kind: string, seconds: number): Promise<Op[]> {
   const until = performance.now() + seconds * 1000;
   let best = ops;
   for (let size = Math.ceil(best.length / 2); size >= 1 && performance.now() < until; ) {
     let smaller = false;
     for (let at = 0; at < best.length && performance.now() < until; ) {
       const trial = [...best.slice(0, at), ...best.slice(at + size)];
-      if ((await play(server, seed, trial, opts)).fault?.kind === kind) {
+      if ((await play(server, seed, trial)).fault?.kind === kind) {
         best = trial;
         smaller = true;
       } else at += size;

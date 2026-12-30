@@ -1,8 +1,7 @@
 // The simulation of docs/design/sync-and-server.md section 13 (tests/sim/): two phones and the real server, random
 // steps from a seed. A fixed set of seeds runs with the other tests; `npm run sim` runs it, `npm run sim:long` runs
 // new seeds for minutes in parallel. Needs the server's Python (server/README.md) and is skipped without it, unless
-// BT_SIM_REQUIRE=1. BT_SIM_SEED=n (or n,m,...) runs those seeds and shows its shortest history if it fails;
-// BT_SIM_KNOWN=1 lets runs take the steps of the faults already reported.
+// BT_SIM_REQUIRE=1. BT_SIM_SEED=n (or n,m,...) runs those seeds and shows its shortest history if it fails.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { play, script, shrink } from '../../sim/run';
 import { python, startServer, type SimServer } from '../../sim/server';
@@ -12,7 +11,6 @@ const chosen = env.BT_SIM_SEED === undefined ? null : env.BT_SIM_SEED.split(',')
 const minutes = Number(env.BT_SIM_MINUTES ?? 0);
 const from = Number(env.BT_SIM_FROM ?? 1);
 const every = Number(env.BT_SIM_EVERY ?? 1);
-const known = env.BT_SIM_KNOWN === '1';
 /** The fixed set: about a minute. */
 const SHORT = Array.from({ length: 42 }, (_, i) => i + 1);
 
@@ -29,8 +27,8 @@ describe.skipIf(!python)('SYNC D-02 D-04 D-05 D-07 simulation of two phones and 
 
   async function report(seed: number, kind: string): Promise<string> {
     const { ops, profile } = script(seed);
-    const short = await shrink(server, seed, ops, kind, Number(env.BT_SIM_SHRINK ?? 45), { known });
-    const again = await play(server, seed, short, { known });
+    const short = await shrink(server, seed, ops, kind, Number(env.BT_SIM_SHRINK ?? 45));
+    const again = await play(server, seed, short);
     return `seed ${seed} (${profile}), ${short.length} of ${ops.length} steps\n${again.fault?.message}\n${again.trace.join('\n')}`;
   }
 
@@ -49,7 +47,7 @@ describe.skipIf(!python)('SYNC D-02 D-04 D-05 D-07 simulation of two phones and 
       };
       for (const seed of seeds()) {
         if (env.BT_SIM_VERBOSE) console.log(`seed ${seed} ${script(seed).profile}`);
-        const run = await play(server, seed, script(seed).ops, { known });
+        const run = await play(server, seed, script(seed).ops);
         totals.runs++;
         totals.steps += run.stats.steps;
         totals.requests += run.stats.requests;

@@ -86,6 +86,9 @@ function asRead(table: Table, record: Row): Row {
   return migrateRecord(omit(record, ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed']), table, version) as Row;
 }
 
+/** A row as joining another server leaves it (section 5.3): a rev above 1,500,000,000,000 has that much taken off. */
+const moved = (r: Row): Row => (typeof r.rev === 'number' && r.rev > 1_500_000_000_000 ? { ...r, rev: r.rev - 1_500_000_000_000 } : r);
+
 // ---- A disk that fills up -----------------------------------------------------
 
 const disk = { failAt: 0 };
@@ -105,6 +108,8 @@ export interface Edit {
   /** Made on a phone that was wiped afterwards. */
   orphanable?: boolean;
   n: number;
+  /** How much the servers had taken when the parent made it. */
+  at: number;
   by: string;
   key: string;
   vals: string;
@@ -144,6 +149,8 @@ export interface Phone {
   owed: Set<string>;
   /** Every phone number this phone has sent under. */
   numbers: Set<string>;
+  /** It has a real reason for a new number (3.3): restored, connected again, a restored server, 500 request ids. */
+  real: boolean;
   /** What this phone's parent was ever told, as values. Survives a wipe: it was told. */
   told: Set<string>;
   settingsTold: Set<string>;
@@ -175,15 +182,6 @@ export interface Stats {
   reached: Record<string, number>;
 }
 
-export interface WorldOptions {
-  /**
-   * Also what leads to the faults reported on #242, each of which has its own test in sync-cases.test.ts: joining an
-   * unrelated server that shares ids; a change giving way to the phone's own earlier one after a new phone number; an
-   * offer replacing another's version without a notice. Off by default, so that they don't hide others.
-   */
-  known?: boolean;
-}
-
 export class World {
   readonly rng: Rng;
   t = START;
@@ -196,9 +194,10 @@ export class World {
   private model: Model = { server: '', byKey: new Map(), last: 0, count: 0 };
   private dbName = '';
   private dbNo = 0;
-  /** Every version any server ever held, by rev; and every `key + values`. */
+  /** Every version any server ever held, by rev; and every `key + values`, with when a server last took them. */
   private readonly revs = new Map<number, { key: string; record: Row }[]>();
-  private readonly history = new Set<string>();
+  private readonly history = new Map<string, number>();
+  private taken = 0;
   readonly edits: Edit[] = [];
   private readonly byKey = new Map<string, Edit[]>();
   /** Settings and places a first sync or an offer did not take (row 7 of section 4.1): their notice names no values. */
@@ -212,6 +211,8 @@ export class World {
   /** Keys written while a reply was being applied: what is read before and after it does not tell what it did. */
   private raced = new Set<string>();
   private lost = new Set<Phone>();
+  /** Phones that joined another server in this step: their revs were moved down (5.3). */
+  private joined = new Set<Phone>();
   private full = false;
   /** Set when something happened that only the daily check of 3.4 puts right: a row refused for lack of room, or lost. */
   private needsDailyCheck = false;
@@ -230,7 +231,6 @@ export class World {
   constructor(
     readonly server: SimServer,
     readonly seed: number,
-    private readonly opts: WorldOptions = {},
   ) {
     this.rng = new Rng(seed ^ 0x5eed);
     // The app's seeded rows (openDb) use these two directly.
@@ -275,6 +275,7 @@ export class World {
       zone: ZONES[0]!,
       owed: new Set(),
       numbers: new Set(),
+      real: false,
       told: new Set(),
       settingsTold: new Set(),
     } as unknown as Phone;
@@ -418,14 +419,12 @@ export class World {
       if (!differs(is, was) && isDel(is) === isDel(was)) return;
       // "The one made last wins" (D-04): a phone's later change never gives way to an earlier one of its own.
       if (!p.numbers.has(server.phoneNo) || server.seq >= (was.localSeq as number)) return;
-      // The reported fault: only after the phone has taken a new number. Left out unless the run takes the known faults.
-      if (!this.opts.known && server.phoneNo !== sent.request.phoneNo) {
-        for (const e of this.edits) if (e.by === p.name && e.key === key && e.vals === vals(was)) e.excused ??= 'the reported fault: own earlier version';
-        return;
-      }
       if (this.raced.has(key)) return;
+      // Allowed only after a real new number, or where the entry is deleted anyway, and then it is listed (3.3, 13).
+      const listed = p.told.has(vals(asRead('entries', was)));
+      if (listed && (p.real || isDel(server.record))) return;
       const how = server.phoneNo === sent.request.phoneNo ? 'under the same phone number' : 'sent under its number before this one';
-      const said = p.told.has(vals(asRead('entries', was))) ? 'listed' : 'in no notice';
+      const said = listed ? 'listed' : 'in no notice';
       this.note(new Fault('own-older', `${p.name}: a later change of ${this.label(r.id)} (${said}) gave way to an earlier one of the same phone, ${how}`));
     });
     for (const [key, row] of before) {
@@ -533,8 +532,8 @@ export class World {
       const at = this.revs.get(v.rev) ?? [];
       at.push({ key, record: read });
       this.revs.set(v.rev, at);
-      this.history.add(`${key}\n${vals(read)}`);
-      if (isDel(read)) this.history.add(`${key}\ndeleted`);
+      for (const said of [`${key}\n${vals(read)}`, ...(isDel(read) ? [`${key}\ndeleted`] : [])])
+        if (!fresh || !this.history.has(said)) this.history.set(said, ++this.taken);
     }
     return d.versions;
   }
@@ -623,20 +622,17 @@ export class World {
       const sent = vals(asRead(item.table, item.record as Row));
       if (!now) return this.note(new Fault('server', `${name} was answered "${r.outcome}" and the server has no version of it`));
       const prior = before.get(key) ?? [];
-      const unseen = prior.filter((v) => item.base === null || v.rev > item.base);
-      const replaced = prior.at(-1);
-      if (r.outcome === 'stored' && item.offer && !this.opts.known && replaced && replaced.phoneNo !== request.phoneNo) {
-        // The reported fault: an offered old copy replaces another's version and no `beat` is recorded (5.3, rule 3a).
-        const lost = vals(asRead(item.table, replaced.record));
-        if (lost !== sent) for (const e of this.edits) if (e.key === key && e.vals === lost) e.excused ??= 'the reported fault: replaced by an offer';
-      }
+      // As in 4.1: a `base` the server has no version for proves nothing.
+      const baseKnown = prior.some((v) => v.rev === item.base);
+      const unseen = prior.filter((v) => !baseKnown || v.rev > item.base!);
       if (r.outcome === 'stored' && !item.offer) {
         // "A repeat can't duplicate or undo anything" (3.3).
         if (unseen.some((v) => v.phoneNo === request.phoneNo && v.seq >= item.seq))
           this.note(new Fault('repeat', `an edit of ${name} that the server had was stored again`));
-        // An old copy doesn't restart a stopped timer (4.1, row 10; F-04).
-        const stopped = prior.at(-1)?.record;
-        if (stopped && stopped.running === 0 && now.record.running === 1 && unseen.some((v) => v.phoneNo !== request.phoneNo))
+        // An old copy doesn't restart a stopped timer (4.1, row 10; F-04). The phone's own Stop it may undo (row 6).
+        const stop = prior.at(-1);
+        const runs = now.record.running === 1 && now.record.deleted !== 1;
+        if (stop && stop.record.running === 0 && stop.phoneNo !== request.phoneNo && runs && unseen.some((v) => v.phoneNo !== request.phoneNo))
           this.note(new Fault('restarted', `a phone that had not seen the Stop made ${name} run again`));
       }
       if (item.record.deleted === 1 && now.record.deleted !== 1)
@@ -661,7 +657,7 @@ export class World {
       parents = list.filter((e) => e.vals === v && e.deleted === isDel(before));
       if (parents.length === 0) parents = list.filter((e) => e.vals === v);
     }
-    const edit: Edit = { n: this.edits.length, by, key, vals: vals(after), deleted: isDel(after), parents, children: [], what };
+    const edit: Edit = { n: this.edits.length, at: this.taken, by, key, vals: vals(after), deleted: isDel(after), parents, children: [], what };
     for (const p of parents) p.children.push(edit);
     list.push(edit);
     this.byKey.set(key, list);
@@ -718,13 +714,18 @@ export class World {
     // Everything a wiped phone had done may be gone with it, also later, when the last other holder is wiped too.
     if (of) for (const e of this.edits) if (e.by === of.name) e.orphanable = true;
     const rows = await Promise.all(this.phones.map((p) => this.rows(p)));
+    const waits = new Set([...unsent].map((u) => u.slice(0, u.indexOf('\n'))));
     for (const e of this.edits) {
       if (e.excused || (of && !e.orphanable)) continue;
       // A default as seeded holds nobody's choice.
       const held = this.phones.some((p, i) => this.heldBy(p, rows[i]!, e) && !untouched(e.key, rows[i]!.get(e.key)!));
       // A server restore loses what is only in its newer versions; a lost phone loses what no server ever had.
+      // Never sent: the row still waited when the phone was lost, and no server has taken these values since the edit
+      // was made. (An Undo has the values of an older version, which says nothing about whether it was sent.)
+      const said = e.deleted ? `${e.key}\ndeleted` : `${e.key}\n${e.vals}`;
+      const neverSent = waits.has(e.key) && (this.history.get(said) ?? 0) <= e.at;
       const stored = of
-        ? !unsent.has(`${e.key}\n${e.deleted}\n${e.vals}`) && this.history.has(e.deleted ? `${e.key}\ndeleted` : `${e.key}\n${e.vals}`)
+        ? !unsent.has(`${e.key}\n${e.deleted}\n${e.vals}`) && !neverSent && this.history.has(said)
         : (this.model.byKey.get(e.key) ?? []).some((v) => (e.deleted ? isDel(v.record) : vals(asRead(v.table, v.record)) === e.vals));
       // A notice shows values, not a deletion, which changes none.
       const told = !e.deleted && this.phones.some((p) => p.told.has(e.vals));
@@ -744,6 +745,7 @@ export class World {
     this.written = new Map();
     this.raced = new Set();
     this.lost = new Set();
+    this.joined = new Set();
     await this.act(kind, a, b, c);
     await this.settle();
     await this.checkStep(before);
@@ -755,8 +757,10 @@ export class World {
       if (this.lost.has(p)) continue;
       const after = await this.rows(p);
       const written = this.written.get(p);
-      for (const [key, was] of before[i]!) {
+      for (const [key, old] of before[i]!) {
         const row = after.get(key);
+        // Joining moved the old server's revs; connect() has checked that it did that and nothing else.
+        const was = this.joined.has(p) ? moved(old) : old;
         if (!row) {
           this.note(new Fault('removed', `${p.name}: ${key} is gone from the phone`));
           continue;
@@ -783,7 +787,8 @@ export class World {
           this.note(new Fault('localSeq', `${p.name}: the edit number of ${name} fell`));
       }
       for (const [key, row] of after) {
-        const was = before[i]!.get(key);
+        const old = before[i]!.get(key);
+        const was = old && this.joined.has(p) ? moved(old) : old;
         if (row.dirty !== 0 || (was && stable(was) === stable(row))) continue;
         const name = `${key.split('|')[0]} ${this.label(idOf(key.split('|')[0] as Table, row))}`;
         const at = typeof row.rev === 'number' ? (this.revs.get(row.rev) ?? []) : [];
@@ -1023,6 +1028,7 @@ export class World {
       case 'bound': {
         // Some 16 hours on screen with no answer (3.3): 500 request ids, then a new number.
         for (let i = 0; i < 495 + (c % 12); i++) await p.sync.prepare({ appVersion: '0.3.0' });
+        p.real = true;
         return this.log(`${p.name}: hundreds of requests that get no answer`);
       }
       // ---- the phones ----------------------------------------------------------------
@@ -1061,6 +1067,7 @@ export class World {
         db.close();
         await this.boot(p);
         this.lost.add(p);
+        p.real = true;
         await this.excuse(`${p.name} restored to an older day`, p, unsent);
         return this.log(`${p.name}: the whole phone is restored to that older day`);
       }
@@ -1072,6 +1079,7 @@ export class World {
         p.snapshot = undefined;
         await this.boot(p);
         this.lost.add(p);
+        p.real = true;
         await this.excuse(`${p.name} wiped`, p, unsent);
         return this.log(`${p.name}: the app and its data are removed, then installed again`);
       }
@@ -1115,16 +1123,17 @@ export class World {
         const from = copies[b % Math.max(1, copies.length)];
         if (!from) return;
         const newId = kind === 'newid';
-        // Without the larger counter only where the server's clock never ran ahead (section 5.3).
-        // `restore` keeps the larger rev counter, and gives a new id only if the old file can't be read (design section 8).
-        const keepCounter = !newId;
-        await this.server.control('restore', { from: from.name, keepCounter, ...(newId ? { server: this.rng.uuid() } : {}) });
+        // The new id is used if the old file can't be read, or if the copy has another id than the file it replaces (an
+        // older copy put back after a `newid`). Its own numbers, so that a plain restore takes none from the run's.
+        const fresh = newId ? this.rng.uuid() : new Rng(this.seed * 4096 + this.stats.steps).uuid();
+        const was = this.model.server;
+        await this.server.control('restore', { from: from.name, readable: !newId, server: fresh });
         await this.reload();
+        for (const q of this.phones) q.real = true;
         await this.excuse('server restored from an older copy');
-        return this.log(`server: restored from copy ${from.name.split('-s')[1]}${newId ? ' with a new server id' : keepCounter ? ', keeping the larger rev counter' : ''}`);
+        return this.log(`server: restored from copy ${from.name.split('-s')[1]}${this.model.server === was ? ', keeping the larger rev counter' : ' with a new server id'}`);
       }
       case 'unrelated':
-        if (!this.opts.known) return;
         return this.unrelatedServer(p, async (third) => {
           const some = ((await third.db.entries.toArray()) as unknown as Row[]).filter((r) => !isDel(r)).slice(0, 1 + (c % 3));
           for (const e of some)
@@ -1258,12 +1267,20 @@ export class World {
     const code = Array.from({ length: 10 }, () => CODE_LETTERS[this.rng.int(CODE_LETTERS.length)]).join('');
     await this.server.control('code', { phone: p.name, code, now: this.serverNow() });
     const was = await p.sync.state();
+    if (was) p.real = true;
     let r = await p.tabs[tab]!.engine.connect(code);
     await this.settle();
     if (r.result === 'other-server') {
       await this.owe(p);
+      const before = await this.rows(p);
       await r.join();
       await this.settle();
+      // No reply has been applied yet: only the move of the revs has changed a row.
+      const after = await this.rows(p);
+      for (const [key, row] of before)
+        if (stable(after.get(key)) !== stable(moved(row)))
+          this.note(new Fault('join', `${p.name}: joining another server left ${key.split('|')[0]} ${this.label(idOf(key.split('|')[0] as Table, row))} with rev ${String(after.get(key)?.rev)}, was ${String(row.rev)}`));
+      this.joined.add(p);
       this.log(`${p.name}: connects, is told it is another server, and joins it`);
     } else {
       this.log(`${p.name}: connects (${r.result})`);
@@ -1433,6 +1450,10 @@ export class World {
     }
     // 1. Both phones and the server hold the same records.
     if (!newer) await this.sameEverywhere('at the end');
+    // A stored version also counts on a server that was moved away from, once no phone and no server holds the entry:
+    // the phone that had it was wiped or restored since (section 13, check 2).
+    const leftBehind = (e: Edit): boolean =>
+      !this.current(e.key) && !rows.some((r) => r.has(e.key)) && this.history.has(e.deleted ? `${e.key}\ndeleted` : `${e.key}\n${e.vals}`);
     // 3. Nothing deleted is live, except copies made by Bring back or Undo (which have new ids).
     for (const e of this.edits) {
       // Undo on a phone that was not connected yet brings the entry itself back.
@@ -1441,7 +1462,8 @@ export class World {
       // A newer app's record can't be changed by this app, so the deletion waits on the phone until it updates (row 5).
       if (this.newerKeys.has(e.key)) continue;
       if (v && !isDel(v.record)) this.note(new Fault('brought-back', `${this.label(e.key.split('|')[1]!)}, deleted on ${e.by}, is live at the end`));
-      if (!newer && !v && !e.key.startsWith('sharedSettings|'))
+      // A record the app can only keep as it came is never offered (3.2): a server that lacks it doesn't get its deletion.
+      if (!newer && !v && !e.key.startsWith('sharedSettings|') && !this.asCame.has(e.key) && !leftBehind(e))
         this.note(new Fault('lost-edit', `the deletion of ${this.label(e.key.split('|')[1]!)} by ${e.by} is nowhere`));
     }
     // 2. Every edit a parent saved is current, part of what is current, or was told to a parent.
@@ -1467,7 +1489,7 @@ export class World {
       return ok;
     };
     for (const e of this.edits) {
-      if (e.excused || good(e)) continue;
+      if (e.excused || good(e) || leftBehind(e)) continue;
       const stored = this.history.has(`${e.key}\n${e.vals}`);
       this.note(
         new Fault(

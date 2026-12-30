@@ -85,7 +85,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
   }
   async function restore(copy: string, newServerId?: string, after = DAY): Promise<void> {
     world.t += after;
-    await server.control('restore', { from: copy, keepCounter: !newServerId, ...(newServerId ? { server: newServerId } : {}) });
+    // With `newServerId` the file that is replaced can't be read; without, it is the same database (section 8).
+    await server.control('restore', { from: copy, readable: !newServerId, server: newServerId });
     await world.use(world.database);
   }
 
@@ -327,11 +328,11 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     await notes(b, id, 'from Robin, lost with the server');
     await syncAll(b, a);
     await restore(copy, a.deps.uuid());
-    // Unsent, and made on a rev that only the old server gave: stored as an ordinary edit, and this phone is told nothing.
+    // Unsent, and made on a rev that only the old server gave: it proves nothing, so this phone is told what it replaced.
     await notes(a, id, 'from Alex, unsent');
     await connectAgain(a);
     expect(onServer(id).comment).toBe('from Alex, unsent');
-    expect((await a.sync.notices()).filter((n) => n.id === id)).toEqual([]);
+    expect((await a.sync.notices()).filter((n) => n.id === id).map((n) => [n.type, n.other!.comment])).toEqual([['changed', 'in the copy']]);
     // The other phone offers its copy of the lost version when it joins, and is told that it was not taken.
     await connectAgain(b);
     await syncAll();
@@ -354,11 +355,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     return { home, other };
   }
 
-  // FAULT, high. No seed: the random runs excuse whatever was on another server, so these two tests are the history.
-  // A parent sees: after "join", the other database's entry holds this phone's text; no notice on either phone.
-  // Suspect: section 5.3, last paragraph (joining keeps each row's `rev`): a rev of one server means nothing on another.
-  // A restored copy with a new id loses nothing here (the SYNC-11 test above), but the phone with the unsent edit is told
-  // nothing.
+  // Fixed (ADR 0075). No seed: these two tests are the history. A parent saw: after "join", the other database's entry
+  // held this phone's text, and no phone had a notice.
   test('SYNC D-09 D-04 FAULT joining an unrelated server: a synced entry replaces a different one without a word', async () => {
     await world.connect(a);
     const id = await logs(a, { kind: 'diaper', details: { type: 'wet' }, comment: 'first' });
@@ -390,10 +388,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
 
   // ---- Faults found by the simulation (#242) ------------------------------------------
 
-  // FAULT, medium. Seed 3032 (BT_SIM_KNOWN=1 BT_SIM_SEED=3032): restore, one parent saves and syncs, restore again, the
-  // other phone offers its copy first, then this one. A parent sees: their edit is gone from both phones, no notice.
-  // Suspect: `_decide_offer` in server/baby_server/decide.py (section 5.3, rule 3a): a higher `rev` does not mean the phone
-  // had seen the other edit, and an offer records no `beat`.
+  // Fixed (ADR 0075). Seed 3032: restore, one parent saves and syncs, restore again, the other phone offers its copy
+  // first, then this one. A parent saw: their edit was gone from both phones, no notice (rule 3a recorded no `beat`).
   test('D-04 D-07 FAULT server restored twice: one parent\'s edit replaces the other\'s and nobody is told', async () => {
     await connectBoth();
     const id = await logs(a, { kind: 'diaper', details: { type: 'wet' }, comment: 'first' });
@@ -411,8 +407,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(kept).toContain('from Robin');
   });
 
-  // FAULT, medium. Seed 1450: the same rule when the restored database could not take over the rev counter and the old
-  // server's clock had run ahead. A parent sees: the other phone's older copy replaces their unsent edit, no notice.
+  // Fixed (ADR 0075). Seed 1450: the same rule when the restored database could not take over the rev counter and the
+  // old server's clock had run ahead. A parent saw: the other phone's older copy replaced their unsent edit, no notice.
   test('D-04 D-07 FAULT a new server id after the server clock ran ahead: an old copy replaces an unsent edit', async () => {
     await connectBoth();
     const yesterday = await nightlyCopy();
@@ -511,8 +507,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
 
   /**
    * A slow network and nothing else: the phone sends, the app is left and sends again, the second request arrives
-   * first and its answer is lost, then the first arrives. The server answers `new-number`, the phone takes a new phone
-   * number and sends what is unsent once more. `meanwhile` is what the parent does before that.
+   * first and its answer is lost, then the first arrives. The server answers `new-number`; the phone must not obey it,
+   * because a later request overtook that one (3.3). `meanwhile` is what the parent does before that.
    */
   async function overtaken(p: Phone, meanwhile: () => Promise<void>): Promise<void> {
     world.t += 1000;
@@ -530,10 +526,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     await world.drain();
   }
 
-  // FAULT, high. Seed 1248, 11 steps. A parent sees: Undo works, and a moment later the undone change is back on both
-  // phones; no notice. Suspect: section 3.3 gives a new phone number, so the phone's own stored version counts as another
-  // phone's and row 9 of decide() (decide.py line 199) takes the Undo for "changed nothing". The same number change comes
-  // from connecting again and from the 500 id bound.
+  // Fixed (ADR 0074). Seed 1248, 11 steps. A parent saw: Undo worked, and a moment later the undone change was back on
+  // both phones, no notice: the refused late request gave a new phone number, and row 9 took the Undo for no change.
   test('D-04 N-09 FAULT an Undo while the change is on its way is dropped without a word, and the change comes back', async () => {
     await connectBoth();
     const id = await logs(a); // a wet diaper
@@ -546,9 +540,7 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect((await row(a, id))!.details).toEqual({ type: 'wet' });
   });
 
-  // FAULT, medium. Seed 12, 6 steps (there with a changed detail). A parent sees: the timer they stopped runs again; the
-  // stopped version is only in the "Changed on both" list. Suspect: the same new number; row 7 (decide.py line 183) then
-  // keeps the running version, since the phone knows no `rev`.
+  // Fixed (ADR 0074). Seed 12, 6 steps. A parent saw: the timer they stopped ran again. The same new phone number.
   test('D-04 F-04 FAULT a Stop is undone by sync when the start was still on its way: the timer runs again', async () => {
     await connectBoth();
     let id = '';

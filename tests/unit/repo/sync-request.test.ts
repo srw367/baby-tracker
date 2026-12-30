@@ -1,12 +1,12 @@
 // sync-and-server.md sections 3.2 (what is sent), 3.3 (request ids, phone number, connecting) and 5.1 (defaults).
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { NOW, MIN, OTHER_DEVICE_ID } from '../../fixtures/builders';
 import {
   CHI, PLACE_ID, eid, fDiaper, fHomeZone, fPlace, fSetting, tomb, type Rec,
 } from '../../fixtures/export-builders';
 import { UUID_V4 } from '../../fixtures/harness';
 import {
-  APP, OTHER_SERVER, R, SERVER, TOKEN, connectedPhone, dump, ids, item, itemId, openPhone, prepare, put, putSynced, reply,
+  APP, OTHER_SERVER, R, SERVER, TOKEN, connectedPhone, dump, failWrite, ids, item, itemId, openPhone, prepare, put, putSynced, reply,
   restart, row, setState, stored, type Phone,
 } from '../../fixtures/sync';
 
@@ -257,6 +257,117 @@ describe('D-04 request ids (3.3)', () => {
     const once = await stored(h);
     await h.sync.newNumber(sent);
     expect(await stored(h)).toEqual(once);
+  });
+});
+
+describe('D-04 new-number counts only as the answer to the newest request (3.3)', () => {
+  test('D-04 N-09 a request that a later one overtook: the number and the list stay, and the phone sends again', async () => {
+    const h = await connectedPhone();
+    await put(h, fDiaper(1));
+    const first = await prepare(h);
+    const second = await prepare(h);
+    const before = await stored(h);
+    await h.sync.newNumber(first);
+    expect(await stored(h)).toEqual(before);
+    const again = await prepare(h);
+    expect(again.request.phoneNo).toBe(second.request.phoneNo);
+    expect(ids(again)).toEqual([eid(1)]);
+  });
+
+  test('D-04 a refused request whose id a later answered one has already dropped changes nothing', async () => {
+    const h = await connectedPhone();
+    const first = await prepare(h);
+    const second = await prepare(h);
+    await h.sync.apply(second, reply(second));
+    const before = await stored(h);
+    await h.sync.newNumber(first);
+    expect(await stored(h)).toEqual(before);
+  });
+});
+
+// 1,500,000,000,000: below every number a server gives out (section 5.3, last paragraph).
+const SHIFT = 1_500_000_000_000;
+
+describe('D-04 D-09 joining another server moves the phone\'s revs apart (5.3)', () => {
+  const join = (h: Phone, server = OTHER_SERVER) =>
+    h.sync.connect({ token: TOKEN, deviceId: h.deviceId, server }, { joinOther: true });
+  const THIRD_SERVER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
+  async function phoneWithRows() {
+    const h = await connectedPhone();
+    await putSynced(h, fDiaper(1), R(1)); // sent
+    await put(h, fDiaper(2, { rev: R(2), comment: 'unsent' }), { localSeq: 5 });
+    await put(h, fDiaper(3)); // never synced
+    await putSynced(h, { ...fDiaper(4), details: null }, R(4)); // damaged
+    await putSynced(h, fPlace(PLACE_ID, 'Park'), R(5), {}, 'places');
+    await putSynced(h, fHomeZone(CHI), R(6), {}, 'sharedSettings');
+    return h;
+  }
+  const all = async (h: Phone) => [
+    await row(h, eid(1)), await row(h, eid(2)), await row(h, eid(3)), await row(h, eid(4)),
+    await row(h, PLACE_ID, 'places'), await row(h, 'homeZone', 'sharedSettings'),
+  ];
+
+  test('D-04 every row with a rev gets 1,500,000,000,000 taken off, also a damaged one; dirty and localSeq stay', async () => {
+    const h = await phoneWithRows();
+    const before = await all(h);
+    await join(h);
+    const revs = [R(1) - SHIFT, R(2) - SHIFT, null, R(4) - SHIFT, R(5) - SHIFT, R(6) - SHIFT];
+    expect(await all(h)).toEqual(before.map((r, i) => ({ ...r, rev: revs[i] })));
+  });
+
+  test('D-04 a row that is moved already is not moved again', async () => {
+    const h = await phoneWithRows();
+    await join(h);
+    const once = await all(h);
+    await join(h, THIRD_SERVER);
+    expect(await all(h)).toEqual(once);
+  });
+
+  test('D-04 connecting again to the same server, or not joining, moves nothing', async () => {
+    const h = await phoneWithRows();
+    const before = await all(h);
+    await h.sync.connect({ token: TOKEN, deviceId: h.deviceId, server: SERVER });
+    expect(await h.sync.connect({ token: TOKEN, deviceId: h.deviceId, server: OTHER_SERVER })).toBe('other-server');
+    expect(await all(h)).toEqual(before);
+  });
+
+  test('D-04 D-07 the revs move in the transaction that saves the new server: a write that fails changes nothing', async () => {
+    for (let n = 1; n <= 8; n++) {
+      const h = await phoneWithRows();
+      const before = await dump(h);
+      failWrite(n);
+      await expect(join(h)).rejects.toThrow();
+      vi.restoreAllMocks();
+      expect(await dump(h), `write ${n}`).toEqual(before);
+    }
+  });
+
+  test('D-04 an unsent change sends the moved number as base; an offer adds the number again', async () => {
+    const h = await phoneWithRows();
+    await join(h);
+    const unsent = await prepare(h);
+    expect(item(unsent, eid(2))).toMatchObject({ base: R(2) - SHIFT });
+    expect(item(unsent, eid(2))!.offer).toBeUndefined();
+    await h.sync.apply(unsent, reply(unsent));
+    const offers = await prepare(h);
+    // eid(2) and eid(3) have the new server's rev by now, which is offered as it is; the damaged eid(4) is not offered.
+    const given = (id: string) => R(1000 + ids(unsent).indexOf(id));
+    expect(offers.request.push.map((i) => [itemId(i), i.offer, i.base])).toEqual([
+      ['homeZone', true, R(6)],
+      [PLACE_ID, true, R(5)],
+      [eid(1), true, R(1)],
+      [eid(2), true, given(eid(2))],
+      [eid(3), true, given(eid(3))],
+    ]);
+  });
+
+  test('D-05 the deletion of a row this app cannot read is still sent with base 1 after joining', async () => {
+    const h = await connectedPhone();
+    await put(h, { ...tomb(fDiaper(1, { rev: R(1) })), details: null }, { localSeq: 2 });
+    await join(h);
+    expect((await row(h, eid(1))).rev).toBe(R(1) - SHIFT);
+    expect(item(await prepare(h), eid(1))).toMatchObject({ offer: true, base: 1, record: { deleted: 1 } });
   });
 });
 

@@ -286,7 +286,7 @@ def _push_one(db: sqlite3.Connection, item: dict, phone_no: str, phone: int, now
         return _refused(db, table, record_id, phone_no, code)
 
     history = versions(db, table, record_id)
-    answer = decide(item, history, phone_no)
+    answer = decide(item, history, phone_no, phone)
     if answer["code"] is not None:
         return _refused(db, table, record_id, phone_no, answer["code"])
     add = answer["add"]

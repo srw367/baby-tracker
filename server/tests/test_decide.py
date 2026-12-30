@@ -9,7 +9,7 @@ def rec(comment, **changes):
 
 
 def run(record, versions, base=None, seq=1, offer=False, phone_no="A"):
-    result = decide(item(record, base, seq, offer), versions, phone_no)
+    result = decide(item(record, base, seq, offer), versions, phone_no, 1)  # always sent by phone 1
     return result["outcome"], result["add"], result["lost"]
 
 
@@ -88,7 +88,7 @@ def test_SYNC_07_row_4_with_no_base_any_earlier_rev_counts():
 
 
 def test_N_07_row_5_an_older_data_version_cannot_replace_a_newer_one():
-    result = decide(item(rec("b", schemaVersion=3), base=100), [version(100, rec("a"))], "A")
+    result = decide(item(rec("b", schemaVersion=3), base=100), [version(100, rec("a"))], "A", 1)
     assert result == {"outcome": "refused", "add": None, "lost": None, "code": "newer-stored"}
 
 
@@ -115,6 +115,41 @@ def test_SYNC_15_row_11_after_a_new_phone_number_the_old_edits_count_as_another_
     versions = [version(100, rec("old")), version(200, rec("a1"), phone_no="A", seq=2, base=100)]
     result = run(rec("a2"), versions, base=100, seq=3, phone_no="A-new")
     assert result == ("stored", added(rec("a2"), beat=200), None)
+
+
+def test_D_04_row_6_a_base_the_server_does_not_have_proves_nothing():
+    # 500 is above every rev here: a rev the server lost, or one another server gave. Not an ordinary edit.
+    versions = [version(100, rec("old")), version(200, rec("new"), base=100)]
+    assert run(rec("mine"), versions, base=500) == ("stored", added(rec("mine"), beat=200), None)
+
+
+def test_N_09_row_6_an_undo_of_stop_wins_over_this_phones_own_stop_after_the_other_phone_edited():
+    # The reply to the Stop was lost, so the Undo still says base 100. The Stop already noted what it replaced.
+    stopped = rec("", end=T0 + 60_000, endZone="America/New_York")
+    versions = [version(100, rec("", running=1)), version(200, rec("theirs", running=1), base=100),
+                version(300, stopped, phone_no="A", seq=2, base=100, beat=200)]
+    result = run(rec("", running=1), versions, base=100, seq=3)
+    assert result == ("stored", added(rec("", running=1)), None)
+
+
+def test_D_05_row_6_this_phones_own_deletion_on_top_is_not_an_ordinary_edit():
+    # The deleted version may hold the other phone's values, so what is replaced is noted (row 11).
+    versions = [version(100, rec("old")), version(200, rec("theirs"), base=100),
+                version(300, rec("theirs", deleted=1), phone_no="A", seq=2, base=100)]
+    result = run(rec("mine"), versions, base=100, seq=3)
+    assert result == ("stored", added(rec("mine", deleted=1), beat=300), None)
+
+
+def test_N_09_row_9_after_a_new_phone_number_an_undo_is_still_a_real_edit():
+    versions = [version(100, rec("old")), version(200, rec("typo"), phone_no="A", seq=2, base=100)]
+    result = run(rec("old"), versions, base=100, seq=3, phone_no="A-new")
+    assert result == ("stored", added(rec("old"), beat=200), None)
+
+
+def test_D_05_row_8_after_a_new_phone_number_a_delete_of_the_old_values_is_a_real_edit():
+    versions = [version(100, rec("old")), version(200, rec("typo"), phone_no="A", seq=2, base=100)]
+    result = run(rec("old", deleted=1), versions, base=100, seq=3, phone_no="A-new")
+    assert result == ("stored", added(rec("old", deleted=1), beat=200), None)
 
 
 def test_D_04_row_7_two_histories_the_server_copy_stays_and_the_other_is_listed():
@@ -204,14 +239,14 @@ def test_D_05_row_11_a_removed_place_stays_removed():
 
 def test_BKP_02_offer_3a_a_newer_copy_than_the_servers_is_stored():
     result = run(rec("phone"), [version(100, rec("restored"))], base=500, offer=True)
-    assert result == ("stored", added(rec("phone"), was=500), None)
+    assert result == ("stored", added(rec("phone"), was=500, beat=100), None)
 
 
 def test_SYNC_17_offer_3a_the_age_is_was_where_there_is_one():
     # Offered earlier: a high rev now, but an old age. It is this phone's own, and still no "repeat".
     offered = version(1000, rec("first offer"), phone_no="A", seq=5, base=50, was=50)
     result = run(rec("newer"), [offered], base=60, seq=1, offer=True)
-    assert result == ("stored", added(rec("newer"), was=60), None)
+    assert result == ("stored", added(rec("newer"), was=60, beat=1000), None)
 
 
 def test_SYNC_17_offer_3b_an_equal_age_is_not_newer():
@@ -237,4 +272,12 @@ def test_D_05_offer_3b_an_offered_deletion_always_wins():
 
 def test_D_05_offer_3a_a_newer_offered_copy_never_brings_a_deleted_entry_back():
     result = run(rec("phone"), [version(100, rec("x", deleted=1))], base=500, offer=True)
-    assert result == ("stored", added(rec("phone", deleted=1), was=500), None)
+    assert result == ("stored", added(rec("phone", deleted=1), was=500, beat=100), None)
+
+
+def test_D_05_offer_an_unread_deletion_with_base_1_only_deletes():
+    # The app sends the deletion of a row it can't read as an offer with base 1 (section 3.2): no values are taken.
+    sent = rec("unreadable", deleted=1, details="?")
+    for was in (None, 1):
+        result = run(sent, [version(100, rec("server"), was=was)], base=1, offer=True)
+        assert result == ("merged", added(rec("server", deleted=1), dropped=1), sent)

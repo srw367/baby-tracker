@@ -13,7 +13,7 @@ import pytest
 import model
 from baby_server import store
 from builders import T0, entry, item, setting
-from cases import CASES
+from cases import CASES, CASES_245
 
 ZONES = ["America/New_York", "America/Chicago", "Europe/London", "Asia/Tokyo"]
 TABLES = {"e": "entries", "s": "sharedSettings", "p": "sharedSettings"}  # by the model id's first letter
@@ -62,7 +62,7 @@ def from_real(record):
 
 class ServerWorld(model.World):
     def __init__(self, tabs=False):
-        super().__init__(("ids", "keepseen", "late", "list"), tabs)
+        super().__init__(tuple(model.RULES), tabs)
         self.db = store.open_store(":memory:")
         self.copy = sqlite3.connect(":memory:")
 
@@ -86,7 +86,7 @@ class ServerWorld(model.World):
         i = it["id"]
         table = TABLES[i[0]]
         versions = [v for v in self.V if v["id"] == i]
-        expected = model.decide(it, versions, number, True)
+        expected = model.decide(it, versions, number, True, self.opt, phone - 1)
         self.rows[expected["row"]] += 1
         self.ghost(it, versions, expected)
 
@@ -141,6 +141,12 @@ class ServerWorld(model.World):
                               totals=(sum(t["count"] for t in totals), sum(t["sum"] for t in totals))))
 
 
+# The histories of #245 that this server can be given. The others replace the whole server (another database, an older
+# copy than the last one) or set its clock ahead, which only the model's own server does; tests/sim/ has those.
+NOT_HERE = {"other", "newid", "sback", "skew"}
+HERE_245 = [name for name, (_, ops) in CASES_245.items() if not NOT_HERE & {op[0] for op in ops}]
+
+
 def faults(ops, tabs=False, rows=None):
     world = ServerWorld(tabs)
     for op in ops:
@@ -155,6 +161,11 @@ def faults(ops, tabs=False, rows=None):
 @pytest.mark.parametrize("name", CASES)
 def test_SYNC_03_a_history_from_a_review_finding_ends_without_a_fault(name):
     assert faults(CASES[name]) == []
+
+
+@pytest.mark.parametrize("name", HERE_245)
+def test_D_04_a_history_of_issue_245_ends_without_a_fault(name):
+    assert faults(CASES_245[name][1], tabs=True) == []
 
 
 # The letters are the model's features: server restored, phone restored, import and wiped phone, damaged row,

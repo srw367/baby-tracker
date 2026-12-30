@@ -1,7 +1,9 @@
 """What happens to one record (docs/design/sync-and-server.md sections 2, 4.1 and 5.3). Pure: no I/O.
 
 An item is one line of `push`: {"table", "base", "seq", "offer" (may be missing), "record"}.
-A version is one stored row: {"rev", "record", "phone_no", "seq", "base", "was", "beat", "dropped"}.
+A version is one stored row: {"rev", "record", "phone_no", "seq", "base", "was", "beat", "dropped", "phone"}.
+"phone" says which parent's phone sent it; "phone_no" is the number that phone had then. A phone gets a new number now
+and then (section 3.3).
 """
 
 import json
@@ -137,8 +139,9 @@ def _is_running(record: dict) -> bool:
     return record.get("running", 0) == 1  # only entries have `running`
 
 
-def decide(item: dict, versions: list[dict], phone_no: str) -> dict:
+def decide(item: dict, versions: list[dict], phone_no: str, phone: int) -> dict:
     """The table of section 4.1 and the offer rule of 5.3. `versions`: all of this table and id, oldest first.
+    `phone_no` and `phone`: the number and the phone that sent the item.
 
     Returns {"outcome": "stored" | "same" | "merged" | "kept" | "refused",
              "add": None or {"record", "was", "beat", "dropped"},
@@ -165,7 +168,10 @@ def decide(item: dict, versions: list[dict], phone_no: str) -> dict:
         return _decide_offer(record, base, now, known)
 
     mine = [v for v in versions if v["phone_no"] == phone_no]
-    newer = [v for v in versions if base is None or v["rev"] > base]
+    # The version the phone says it saw. None if it names none, or one this server doesn't have.
+    base_record = next((v["record"] for v in versions if v["rev"] == base), None)
+    # What the phone may not have seen. A rev this server doesn't have (lost, or another server's) proves nothing.
+    newer = [v for v in versions if base_record is None or v["rev"] > base]
 
     # Row 4: a repeat. This phone already stored this edit or a later one, so it must not go on top again.
     if any(v["phone_no"] == phone_no and v["seq"] >= seq for v in newer):
@@ -180,6 +186,11 @@ def decide(item: dict, versions: list[dict], phone_no: str) -> dict:
     if all(v["phone_no"] == phone_no for v in newer):
         return _store(record, now)
 
+    # Row 6 too: the phone's own change is on top, and what that one replaced is noted already.
+    # Not if it deleted the entry, because the values under the deletion may be the other phone's.
+    if now["phone_no"] == phone_no and not _is_deleted(now["record"]):
+        return _store(record, now)
+
     # Row 7: two histories meet (first sync, old backup). Nobody knows which is newer: the server's stays.
     if base is None and not mine:
         if _is_deleted(record):
@@ -188,9 +199,9 @@ def decide(item: dict, versions: list[dict], phone_no: str) -> dict:
         return _keep(record, now, lost=None if known else record)
 
     # For rows 8 and 9: has the phone left the values as they were when it last saw them?
-    base_record = next((v["record"] for v in versions if v["rev"] == base), None)
-    others_only = not any(v["phone_no"] == phone_no for v in newer)
-    unchanged = others_only and base_record is not None and _same_values(record, base_record)
+    # Not so if a newer version is its own, under any number: an Undo then looks unchanged and is a real edit.
+    own_newer = any(v["phone"] == phone for v in newer)
+    unchanged = not own_newer and base_record is not None and _same_values(record, base_record)
 
     # Row 8: the phone only deleted it. The deletion counts and the other phone's new values stay.
     if unchanged and _is_deleted(record) and not _is_deleted(base_record):
@@ -212,9 +223,9 @@ def _decide_offer(record: dict, base: int, now: dict, known: bool) -> dict:
     """Section 5.3, after rows 1 and 2. The age of a version is its `was`, or else its `rev`."""
     age = now["rev"] if now["was"] is None else now["was"]
 
-    # 3a: the phone's copy is newer than the server's.
+    # 3a: the phone's copy is probably newer than the server's. What it replaces is noted, so that a parent is told.
     if age < base:
-        return _store(record, now, was=base)
+        return _store(record, now, was=base, beat=now["rev"])
 
     # 3b: a copy the server doesn't know and doesn't take is listed for a parent, never dropped silently.
     if not known:

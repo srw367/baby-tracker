@@ -31,6 +31,8 @@ def item(record, base=None, seq=1, offer=False, table="entries"):
     return {**line, "offer": True} if offer else line
 
 
-def version(rev, record, phone_no="B", seq=1, base=None, was=None, beat=None, dropped=0):
+def version(rev, record, phone_no="B", seq=1, base=None, was=None, beat=None, dropped=0, phone=None):
+    # `phone` is the parent's phone, whatever number it sent under. In these tests phone 1 has the numbers "A...".
+    phone = phone or (1 if phone_no.startswith("A") else 2)
     return {"rev": rev, "record": record, "phone_no": phone_no, "seq": seq, "base": base, "was": was,
-            "beat": beat, "dropped": dropped}
+            "beat": beat, "dropped": dropped, "phone": phone}

@@ -110,13 +110,14 @@ def control(op, body):
             store.revoke_phone(db, body["phone"])
     elif op == "snapshot":
         copy(name, body["as"])
-    elif op == "restore":  # section 8: let go, put the copy back, the larger rev counter (piece 7)
+    elif op == "restore":  # as `restore` does it (sections 5.3 and 8, piece 7)
         let_go()
-        counter = int(get_meta(name, "rev"))
+        # "readable": false stands for a database file that can't be read any more.
+        old = (get_meta(name, "server"), int(get_meta(name, "rev"))) if body.get("readable", True) else None
         copy(body["from"], name)
-        if body.get("keepCounter"):
-            set_meta(name, "rev", max(counter, int(get_meta(name, "rev"))))
-        if body.get("server"):
+        if old and old[0] == get_meta(name, "server"):
+            set_meta(name, "rev", max(old[1], int(get_meta(name, "rev"))))
+        else:  # the file replaced can't be read or had another id: the server gets the new one the test chose
             set_meta(name, "server", body["server"])
     elif op == "limits":
         store.MAX_IDS = dict(LIMITS[0])

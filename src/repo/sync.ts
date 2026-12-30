@@ -121,7 +121,7 @@ export interface SyncRepository {
   prepare(opts: PrepareOptions): Promise<PreparedRequest | null>;
   /** Applies one reply. null: thrown away, because phoneNo has changed since. */
   apply(sent: PreparedRequest, reply: SyncReply): Promise<Applied | null>;
-  /** 409 new-number. */
+  /** 409 new-number. Obeyed only for the newest request. */
   newNumber(sent: PreparedRequest): Promise<void>;
   /** 401 and 409 other-server. */
   halt(sent: PreparedRequest, reason: StopReason): Promise<void>;
@@ -183,6 +183,12 @@ function readable(table: SyncTable, row: unknown): Row | null {
     return null;
   }
 }
+
+// The server numbers each saved version (its `rev`) with its clock in milliseconds, so every server's numbers are above
+// this one (a moment in 2017). A phone that joins another server takes this much off the old server's numbers. They are
+// then below all the new server gives out, so an old number is never mistaken for one of the new server's. It is added
+// back only when the phone offers its copy to the new server, to say which copy is older (sync-and-server.md 5.3).
+const OLD_SERVER_SHIFT = 1_500_000_000_000;
 
 /** The `base` of a deletion of a row this app can't read. It is below every rev (those are times in ms). */
 const DELETION_ONLY = 1;
@@ -398,7 +404,9 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
         const rows = await range.limit(CHUNK).toArray();
         for (const row of rows) {
           const item = row.dirty !== 1 && isRev(row.rev) ? itemOf(name, row, skip, repairs) : null;
-          if (item && !to.add([{ ...item, offer: true }]) && to.size() > 0) return at;
+          // A number of an earlier server is made whole again (OLD_SERVER_SHIFT).
+          const base = item && item.base! < OLD_SERVER_SHIFT ? item.base! + OLD_SERVER_SHIFT : item?.base;
+          if (item && !to.add([{ ...item, base: base!, offer: true }]) && to.size() > 0) return at;
           after = keyOf(name, row);
           at = { table: t, after };
         }
@@ -418,6 +426,17 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
       }
     }
     return false;
+  }
+
+  /** On joining another server: every old number goes below the new server's, once (OLD_SERVER_SHIFT). */
+  async function shiftOldRevs(): Promise<void> {
+    for (const name of TABLES) {
+      await table(name)
+        .toCollection()
+        .modify((row) => {
+          if (isRev(row.rev) && row.rev > OLD_SERVER_SHIFT) row.rev -= OLD_SERVER_SHIFT;
+        });
+    }
   }
 
   /** The check that nothing is missing (3.4): counts and sums of the rows that have a `rev`. Changes nothing. */
@@ -566,7 +585,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     state: load,
 
     async connect(pair, opts) {
-      const done = await db.transaction('rw', db.deviceMeta, async () => {
+      const done = await all(async () => {
         const state = await load();
         if (state && state.server !== pair.server && !opts?.joinOther) return 'other-server';
         const fresh = { token: pair.token, server: pair.server, phoneNo: deps.uuid(), requestIds: [] };
@@ -575,6 +594,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
           const { stopped: _stopped, ...kept } = state;
           next = { ...kept, ...fresh };
         } else {
+          if (state) await shiftOldRevs(); // in the transaction that saves the new `server`
           const offerFrom = state ? OFFER_START : null; // another server: as after lost-changes
           next = { ...fresh, since: 0, seen: 0, offerFrom, lastSyncAt: null, backupAt: null, checkedAt: null };
         }
@@ -723,7 +743,10 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     async newNumber(sent) {
       await db.transaction('rw', db.deviceMeta, async () => {
         const state = await load();
-        if (state?.phoneNo === sent.request.phoneNo) await save({ ...state, phoneNo: deps.uuid(), requestIds: [] });
+        if (state?.phoneNo !== sent.request.phoneNo) return;
+        // Only as the answer to the newest request (3.3). Else a later one overtook it: the phone just sends again.
+        if (state.requestIds.at(-1) !== sent.request.requestIds.at(-1)) return;
+        await save({ ...state, phoneNo: deps.uuid(), requestIds: [] });
       });
     },
 
