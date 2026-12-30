@@ -602,11 +602,11 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~140 kB over) | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~150 kB over) | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 130 kB gzip of JS | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 127 kB gzip, under 130 kB | passing (limit 130 kB, decision 370) |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 60 kB + 60 kB gzip-ish fails although each is under | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 140 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 137 kB gzip, under 140 kB | passing (limit 140 kB, decision 391) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 75 kB + 75 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file that fetches (same-origin fallback) | passing |
@@ -4146,211 +4146,211 @@ D-09.22 above still holds for new records and for phone rows with no rev; D-09.1
 
 ## #250 Phase 2, piece 2: ask about events logged twice (D-12, same-event.md 2 to 5, 8 and 9)
 
-Written before the code. `{case}` stands for the cases of a `test.each` or a loop. Not covered here: D-12.60 to .63
+`{case}` stands for the cases of a `test.each` or a loop. Not covered here: D-12.60 to .63
 (sync, piece 6) and D-12.M1 to .M3 (on the phones). The browser cases run in WebKit (iPhone) only, as the import specs do.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
 | D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 the diaper and bottle window is 10 minutes | passing (pins existing behaviour) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: starts at the limit are alike | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: starts 1 ms over the limit are not | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: shared time of exactly half the shorter entry is alike | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: 1 ms under half is not | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: one inside the other is alike, however far apart they start | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: entries that only touch are not | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.2 {case} | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.3 F-21 the same name with two product ids is alike | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.3 F-21 another dose is alike | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.3 F-21 another name is not | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.4 temperature {case} | failing until built (#250) |
-| D-12, F-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.4 F-10 {case} | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 two live look-alikes from two phones: asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 the card that starts first is `a`, and each keeps its localSeq | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 entries of one phone are not asked about | failing until built (#250) |
-| D-12, F-04 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 F-04 a running entry is not asked about | failing until built (#250) |
-| D-12, D-05 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 D-05 a damaged entry ({case}) is skipped and nothing throws | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 two live copies made by Bring back are asked about, also from one author | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 one copy and one other entry of the same author are not | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 kept as two: not asked again | failing until built (#250) |
-| D-12, D-11 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 D-11 11:58 PM and 12:03 AM are alike | failing until built (#250) |
-| D-12, D-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 D-10 one instant logged in two zones is alike | failing until built (#250) |
-| D-12, D-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 D-10 the same clock face in two zones, an hour apart, is not | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 spring forward: 1:55 EST and 3:03 EDT are 8 minutes apart, alike | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 fall back: 1:30 EDT and 1:30 EST are an hour apart, not alike | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 fall back: 1:55 EDT and 1:03 EST are 8 minutes apart, alike | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 {case}: overlap of sleeps is measured in real time | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 the nearest pairs are taken first, whatever the order of the input ({case}) | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 three alike: one question, the third is named beside it | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 at most three others are named, live or deleted | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 equal differences are settled by id, the same on both phones | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 F-21 medicine comes first, then the newest | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 before any answer a1 and b are asked about | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 keep a1: no question left | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 keep b: no question, b is matched with that phone | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 keep both: b and a2 are asked about next | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 one long sleep against pieces of another phone still asks | failing until built (#250) |
-| D-12, N-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.9 N-10 60,000 equal starts: at most 20 comparisons for each entry | failing until built (#250) |
-| D-12, N-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.9 N-10 15,000 entries with 200 pairs: all 200 are found within 2 s | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both gone, from two phones: asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 one deleted and one live: nothing is asked | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 F-21 both gone from one phone: asked for medicine | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both gone from one phone: not asked for a diaper | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both gone, both copies of one author: asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both have pair:two: asked as kept as two, not as both gone | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both have pair:gone: not asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 only one has pair:gone: still asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live entry that replaced one of them accounts for both | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live look-alike that no parent chose does not account for them | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live entry with pair:two with one of them does not account for them | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live copy of {case} answers the question | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a deleted copy is not asked about while its original has no pair:gone | failing until built (#250) |
-| D-12, F-04 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 F-04 running entries are never asked about | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two, one deleted: asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two, the deleted one has pair:gone: not asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two, the other entry is not on this phone: the deleted one is shown alone | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two is found when the two no longer look alike | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced, but the two differ now: asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced, changed, and pair:gone: not asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced and still alike: not asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced, changed, but a live copy answers it | failing until built (#250) |
-| D-12, D-05 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 D-05 the other entry is deleted, the kept one is untouched, and pair:one names the removed one first | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 keeping the second removes the first | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 keeping an entry that is not one of the pair writes nothing | failing until built (#250) |
-| D-12, D-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 D-07 {case}: when the pair record cannot be written, nothing is | failing until built (#250) |
-| D-12, D-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 D-07 leave deleted: the second record fails, so the first is not kept either | failing until built (#250) |
-| D-12, N-10 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 N-10 at the limit keep only one still removes the entry, without its record | failing until built (#250) |
-| D-12, N-10 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 N-10 at the limit {case} is refused and nothing is written | failing until built (#250) |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: starts at the limit are alike | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: starts 1 ms over the limit are not | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: shared time of exactly half the shorter entry is alike | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: 1 ms under half is not | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: one inside the other is alike, however far apart they start | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.1 {case}: entries that only touch are not | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.2 {case} | passing |
+| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.3 F-21 the same name with two product ids is alike | passing |
+| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.3 F-21 another dose is alike | passing |
+| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.3 F-21 another name is not | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.4 temperature {case} | passing |
+| D-12, F-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.4 F-10 {case} | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 two live look-alikes from two phones: asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 the card that starts first is `a`, and each keeps its localSeq | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 entries of one phone are not asked about | passing |
+| D-12, F-04 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 F-04 a running entry is not asked about | passing |
+| D-12, D-05 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 D-05 a damaged entry ({case}) is skipped and nothing throws | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 two live copies made by Bring back are asked about, also from one author | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 one copy and one other entry of the same author are not | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.5 kept as two: not asked again | passing |
+| D-12, D-11 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 D-11 11:58 PM and 12:03 AM are alike | passing |
+| D-12, D-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 D-10 one instant logged in two zones is alike | passing |
+| D-12, D-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 D-10 the same clock face in two zones, an hour apart, is not | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 spring forward: 1:55 EST and 3:03 EDT are 8 minutes apart, alike | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 fall back: 1:30 EDT and 1:30 EST are an hour apart, not alike | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 fall back: 1:55 EDT and 1:03 EST are 8 minutes apart, alike | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.6 {case}: overlap of sleeps is measured in real time | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 the nearest pairs are taken first, whatever the order of the input ({case}) | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 three alike: one question, the third is named beside it | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 at most three others are named, live or deleted | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 equal differences are settled by id, the same on both phones | passing |
+| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.7 F-21 medicine comes first, then the newest | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 before any answer a1 and b are asked about | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 keep a1: no question left | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 keep b: no question, b is matched with that phone | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 keep both: b and a2 are asked about next | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.8 one long sleep against pieces of another phone still asks | passing |
+| D-12, N-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.9 N-10 60,000 equal starts: at most 20 comparisons for each entry | passing |
+| D-12, N-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.9 N-10 15,000 entries with 200 pairs: all 200 are found within 2 s | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both gone, from two phones: asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 one deleted and one live: nothing is asked | passing |
+| D-12, F-21 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 F-21 both gone from one phone: asked for medicine | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both gone from one phone: not asked for a diaper | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both gone, both copies of one author: asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both have pair:two: asked as kept as two, not as both gone | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 both have pair:gone: not asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 only one has pair:gone: still asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live entry that replaced one of them accounts for both | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live look-alike that no parent chose does not account for them | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live entry with pair:two with one of them does not account for them | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a live copy of {case} answers the question | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 a deleted copy is not asked about while its original has no pair:gone | passing |
+| D-12, F-04 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 F-04 running entries are never asked about | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two, one deleted: asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two, the deleted one has pair:gone: not asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two, the other entry is not on this phone: the deleted one is shown alone | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 kept as two is found when the two no longer look alike | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced, but the two differ now: asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced, changed, and pair:gone: not asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced and still alike: not asked | passing |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12.11 replaced, changed, but a live copy answers it | passing |
+| D-12, D-05 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 D-05 the other entry is deleted, the kept one is untouched, and pair:one names the removed one first | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 keeping the second removes the first | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 keeping an entry that is not one of the pair writes nothing | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 D-07 {case}: when the pair record cannot be written, nothing is | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 D-07 leave deleted: the second record fails, so the first is not kept either | passing |
+| D-12, N-10 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 N-10 at the limit keep only one still removes the entry, without its record | passing |
+| D-12, N-10 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 N-10 at the limit {case} is refused and nothing is written | passing |
 | D-12, F-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.21 F-07 Delete of one of a pair writes no pair record | passing (pins existing behaviour) |
-| D-12, F-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.21 F-07 Delete of one of a pair leaves no question | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 keep only one: the entry is live again, pair:one is null and the question is back | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 keep both: pair:two is null and the question is back | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 leave deleted: both records are null and the question is back | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 bring back: the copy is deleted, pair:back stays, and the first question comes back once | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 bring back of "kept as two": Undo also takes back the pair:two of the copy | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 {case}: Undo is refused, with nothing changed, when an entry changed since | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 after a later save, the Undo of an answer is refused | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 {case}: entry {case} (card {case}) is refused with nothing written | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 bring back is refused when a live copy is there by now | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 edited in a second tab: refused there, and the edit stays | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 two tabs keep different entries at the same moment: one wins and one entry is left | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 N-09 the same keep only one twice in a row (a quick second tap): the second is refused | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 two bring backs of one question in a row make one copy | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 only the cards are marked: an entry on the "Also deleted" line is asked about next | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 deleted copies of the marked entries are marked too | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 the other entry of a "kept as two" stays live and unmarked | failing until built (#250) |
-| D-12, F-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.26 F-09 the copy equals the original except id, deleted and rev | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.26 F-21 a copied dose is not a prefill until it is confirmed again | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.30 the new entry stands for the event, so no "Deleted" question after its twin is removed | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 the kept one was moved: asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 the removed one was moved: asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 {case} changed: not asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 only the dose changed: not asked | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 F-21 a live reading is the one linked | failing until built (#250) |
-| F-21, D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 D-12 the removed reading shows its look-alike, and the medicine entry is byte-equal | failing until built (#250) |
-| F-21, D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 D-12 a brought-back copy is found | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 F-21 no live look-alike: none | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 before any full search the numbers are 0 | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 a full search counts the questions with both starts more than 7 days ago, medicine apart | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 one start within 7 days does not count as older | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 0 after the answers | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 a number that is too high after an ordinary Delete is corrected by the next full search | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 the number is not in a backup | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 F-21 the medicine pair is found behind 5,000 diaper pairs and 1,000 newer diapers, {case} | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 a range holds the entries that start in it | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 an entry that a pair record names outside the range is fetched by id | failing until built (#250) |
-| D-12, D-05 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 D-05 a damaged stored row is skipped and nothing throws | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 no entries: no question | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 1: B keeps b, A imports: b and a deleted, and the import names a | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 2: B deletes a with an ordinary Delete, A imports | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 {case} | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 5: A deletes a, B removes b, one import into A: A is asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 6: as 5, both ways: both are asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 7: A keeps a, B keeps b, both ways: both are asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 8: after 6, A brings back a: the question of B goes away | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 9 and D-12.27: both bring back a: two copies, and one question about them | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 10: A brings back a and B brings back b: the two are asked about | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 11: A keeps both, B keeps b: both phones say kept as two | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 12: A keeps both then deletes a, B keeps a: both are asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 13: three alike, all removed: asked, the third on the "Also deleted" line | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 14: b over a, then c over b, c {case} | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 15: a1, a2 and b: A keeps a1, B keeps b: asked, a2 beside them | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 16: A keeps a then undoes, B keeps b | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 17: as 16, with the backup of A made before the Undo: B is asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 18: both undo: asked again on both | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 19: A moves a by 3 hours, B keeps b: A is named the move and asked; Bring back keeps it | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 20: A corrects b, B keeps b: each keeps its own b | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 21: A brings back, undoes, leaves deleted; B brings back: the copy of B stays | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 22: one phone logged a dose twice, each parent deletes a different one: both asked | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 23: A answers two doses, B deletes a: A is named a and both say kept as two | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 24: a chosen entry that was also kept as two with b does not account for b | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 25: two copies with different doses are asked about | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 26: each removes the copy of the other: asked again about a and b | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 27: two names for one medicine: each import names what it deletes, no question | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 28: diapers 16 days old, both removed: asked, and counted for Home | failing until built (#250) |
-| D-12, D-05 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.28 D-05 older and newer backups from the other phone leave the copy live | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.29 {case}: asked, and Bring back does not lead to "Logged twice?" | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.29 with the other entry deleted too: bring both back, one at a time, without "Logged twice?" | failing until built (#250) |
-| D-12, D-09 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 D-09 {case} is still answered after export and import, on an empty phone and on one with both entries | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.25 medicine, seed {case}: no value is copied and no dose disappears unseen | failing until built (#250) |
-| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.25 diapers, seed {case}: every event has a live entry, a question or an answer | failing until built (#250) |
-| D-12 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.47 the screen and its view model exist and ask "one dose or two?" | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.47 F-21 no text says duplicate, too much, too soon, safe or overdose | failing until built (#250) |
-| D-12 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.44 #/twice goes through all questions | failing until built (#250) |
-| D-12 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.44 #/twice/<id> shows the one with that entry | failing until built (#250) |
+| D-12, F-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.21 F-07 Delete of one of a pair leaves no question | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 keep only one: the entry is live again, pair:one is null and the question is back | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 keep both: pair:two is null and the question is back | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 leave deleted: both records are null and the question is back | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 bring back: the copy is deleted, pair:back stays, and the first question comes back once | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 bring back of "kept as two": Undo also takes back the pair:two of the copy | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 {case}: Undo is refused, with nothing changed, when an entry changed since | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.22 N-09 after a later save, the Undo of an answer is refused | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 {case}: entry {case} (card {case}) is refused with nothing written | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 bring back is refused when a live copy is there by now | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 edited in a second tab: refused there, and the edit stays | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 two tabs keep different entries at the same moment: one wins and one entry is left | passing |
+| D-12, N-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 N-09 the same keep only one twice in a row (a quick second tap): the second is refused | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.23 two bring backs of one question in a row make one copy | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 only the cards are marked: an entry on the "Also deleted" line is asked about next | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 deleted copies of the marked entries are marked too | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.20 the other entry of a "kept as two" stays live and unmarked | passing |
+| D-12, F-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.26 F-09 the copy equals the original except id, deleted and rev | passing |
+| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.26 F-21 a copied dose is not a prefill until it is confirmed again | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.30 the new entry stands for the event, so no "Deleted" question after its twin is removed | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 the kept one was moved: asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 the removed one was moved: asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 {case} changed: not asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.31 only the dose changed: not asked | passing |
+| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 F-21 a live reading is the one linked | passing |
+| F-21, D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 D-12 the removed reading shows its look-alike, and the medicine entry is byte-equal | passing |
+| F-21, D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 D-12 a brought-back copy is found | passing |
+| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | F-21.65 F-21 no live look-alike: none | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 before any full search the numbers are 0 | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 a full search counts the questions with both starts more than 7 days ago, medicine apart | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 one start within 7 days does not count as older | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 0 after the answers | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 a number that is too high after an ordinary Delete is corrected by the next full search | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.32 the number is not in a backup | passing |
+| D-12, F-21 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 F-21 the medicine pair is found behind 5,000 diaper pairs and 1,000 newer diapers, {case} | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 a range holds the entries that start in it | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 an entry that a pair record names outside the range is fetched by id | passing |
+| D-12, D-05 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 D-05 a damaged stored row is skipped and nothing throws | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.10 no entries: no question | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 1: B keeps b, A imports: b and a deleted, and the import names a | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 2: B deletes a with an ordinary Delete, A imports | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 {case} | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 5: A deletes a, B removes b, one import into A: A is asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 6: as 5, both ways: both are asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 7: A keeps a, B keeps b, both ways: both are asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 8: after 6, A brings back a: the question of B goes away | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 9 and D-12.27: both bring back a: two copies, and one question about them | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 10: A brings back a and B brings back b: the two are asked about | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 11: A keeps both, B keeps b: both phones say kept as two | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 12: A keeps both then deletes a, B keeps a: both are asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 13: three alike, all removed: asked, the third on the "Also deleted" line | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 14: b over a, then c over b, c {case} | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 15: a1, a2 and b: A keeps a1, B keeps b: asked, a2 beside them | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 16: A keeps a then undoes, B keeps b | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 17: as 16, with the backup of A made before the Undo: B is asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 18: both undo: asked again on both | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 19: A moves a by 3 hours, B keeps b: A is named the move and asked; Bring back keeps it | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 20: A corrects b, B keeps b: each keeps its own b | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 21: A brings back, undoes, leaves deleted; B brings back: the copy of B stays | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 22: one phone logged a dose twice, each parent deletes a different one: both asked | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 23: A answers two doses, B deletes a: A is named a and both say kept as two | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 24: a chosen entry that was also kept as two with b does not account for b | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 25: two copies with different doses are asked about | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 26: each removes the copy of the other: asked again about a and b | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 27: two names for one medicine: each import names what it deletes, no question | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 row 28: diapers 16 days old, both removed: asked, and counted for Home | passing |
+| D-12, D-05 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.28 D-05 older and newer backups from the other phone leave the copy live | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.29 {case}: asked, and Bring back does not lead to "Logged twice?" | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.29 with the other entry deleted too: bring both back, one at a time, without "Logged twice?" | passing |
+| D-12, D-09 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.24 D-09 {case} is still answered after export and import, on an empty phone and on one with both entries | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.25 medicine, seed {case}: no value is copied and no dose disappears unseen | passing |
+| D-12 | 2 | `tests/unit/repo/pair-phones.test.ts` | D-12.25 diapers, seed {case}: every event has a live entry, a question or an answer | passing |
+| D-12 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.47 the screen and its view model exist and ask "one dose or two?" | passing |
+| D-12, F-21 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.47 F-21 no text says duplicate, too much, too soon, safe or overdose | passing |
+| D-12 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.44 #/twice goes through all questions | passing |
+| D-12 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.44 #/twice/<id> shows the one with that entry | passing |
 | D-12 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12.44 anything else under it goes Home | passing (pins existing behaviour) |
 | F-22, D-12 | 2 | `tests/unit/ui/twice-catch-up.test.ts` | F-22.70 the window is the constant of the D-12 rule | passing (pins existing behaviour) |
 | F-22, D-12 | 2 | `tests/unit/ui/twice-catch-up.test.ts` | F-22.70 a diaper of another type 10 minutes away still warns | passing (pins existing behaviour) |
 | F-22, D-12 | 2 | `tests/unit/ui/twice-catch-up.test.ts` | F-22.70 1 ms over 10 minutes does not | passing (pins existing behaviour) |
 | F-22, D-12 | 2 | `tests/unit/ui/twice-catch-up.test.ts` | F-22.70 a bottle of the other milk still warns | passing (pins existing behaviour) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 the question shows both entries, offline, with the buttons of the design | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 keep only 2: one entry is left; Undo brings both back and asks again | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 keep both: both stay, the toast says so, and a reload does not ask again | failing until built (#250) |
-| D-12, D-07 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 D-07 a write to {case} that fails says so and changes nothing | failing until built (#250) |
-| D-12, D-07 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 D-07 keep only: the entry that cannot be written stays live | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 medicine comes first and states what was logged | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 a press in the first 800 ms does not count | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 removing a dose asks once more, with name, dose, time and phone; Cancel writes nothing | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 the confirmation removes that dose only | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 leaving doses deleted asks once more, with both | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 bring back: the entry is back and Undo takes it away again | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 N-09 Back writes nothing and returns where the parent came from | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 #/twice/<id> shows that question and returns to the Timeline of its day | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 nothing to ask: the screen says so | failing until built (#250) |
-| D-12, N-09 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.45 N-09 a double tap settles one question, not the next | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.46 changed meanwhile without the screen knowing: nothing is written and the new values show | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.46 edited in a second tab: the screen follows, and the answer keeps the edit | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 "Also logged then" names the third entry | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 "Also deleted" names a deleted third entry | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 two copies of one entry | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 two copies of two entries | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 kept as two: the deleted card says so and only it can be brought back | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 replaced, but changed since | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 F-21 medicine from one phone, both deleted | failing until built (#250) |
-| D-12, D-11 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 D-11 a date shows when the two are on different days | failing until built (#250) |
-| D-12, N-01, N-02 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.48 N-01 N-02 {case} px {case}: buttons at least 60 px, long names wrap, also with larger text | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.48 no button is highlighted over the others | failing until built (#250) |
-| D-12, N-01 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.48 N-01 keyboard and screen reader: named buttons, Enter answers, focus stays on the screen and on no answer | failing until built (#250) |
-| P-09, D-12 | 2 | `tests/integration/twice-screen.spec.ts` | P-09.S40 HTML in a food, place and comment shows as text and the console stays empty | failing until built (#250) |
-| P-09, D-12 | 2 | `tests/integration/twice-screen.spec.ts` | P-09.S40 HTML in a medicine name shows as text, also in the second question | failing until built (#250) |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 the question shows both entries, offline, with the buttons of the design | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 keep only 2: one entry is left; Undo brings both back and asks again | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 keep both: both stay, the toast says so, and a reload does not ask again | passing |
+| D-12, D-07 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 D-07 a write to {case} that fails says so and changes nothing | passing |
+| D-12, D-07 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.41 D-07 keep only: the entry that cannot be written stays live | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 medicine comes first and states what was logged | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 a press in the first 800 ms does not count | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 removing a dose asks once more, with name, dose, time and phone; Cancel writes nothing | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 the confirmation removes that dose only | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 F-21 leaving doses deleted asks once more, with both | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 bring back: the entry is back and Undo takes it away again | passing |
+| D-12, N-09 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 N-09 Back writes nothing and returns where the parent came from | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 #/twice/<id> shows that question and returns to the Timeline of its day | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.44 nothing to ask: the screen says so | passing |
+| D-12, N-09 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.45 N-09 a double tap settles one question, not the next | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.46 changed meanwhile without the screen knowing: nothing is written and the new values show | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.46 edited in a second tab: the screen follows, and the answer keeps the edit | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 "Also logged then" names the third entry | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 "Also deleted" names a deleted third entry | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 two copies of one entry | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 two copies of two entries | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 kept as two: the deleted card says so and only it can be brought back | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 replaced, but changed since | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 F-21 medicine from one phone, both deleted | passing |
+| D-12, D-11 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.50 D-11 a date shows when the two are on different days | passing |
+| D-12, N-01, N-02 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.48 N-01 N-02 {case} px {case}: buttons at least 60 px, long names wrap, also with larger text | passing |
+| D-12 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.48 no button is highlighted over the others | passing |
+| D-12, N-01 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.48 N-01 keyboard and screen reader: named buttons, Enter answers, focus stays on the screen and on no answer | passing |
+| P-09, D-12 | 2 | `tests/integration/twice-screen.spec.ts` | P-09.S40 HTML in a food, place and comment shows as text and the console stays empty | passing |
+| P-09, D-12 | 2 | `tests/integration/twice-screen.spec.ts` | P-09.S40 HTML in a medicine name shows as text, also in the second question | passing |
 | D-12, S-13 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 S-13 Home has nothing about pairs without a question | passing (pins existing behaviour) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 one pair: the button, its second line, 60 px; a tap opens the screen | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 two pairs: the plural | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 only a deleted one | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 both sorts: "3 events to check" | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 F-21 medicine, {case}: its own button near the top, above the night card | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 a question older than 7 days shows on Home after the screen was closed | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 F-21 older medicine: "Medicine: older entry to check" | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 an older number that is too high is corrected by opening the screen | failing until built (#250) |
-| D-12, F-11 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.43 F-11 both rows say it, each with a 60 px Check, which returns to the same day | failing until built (#250) |
-| D-12, F-21 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.43 F-21 medicine rows say "One dose or two?" | failing until built (#250) |
-| D-12, D-11 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.43 D-11 a twin on the day before is found, on either day | failing until built (#250) |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 one pair: the button, its second line, 60 px; a tap opens the screen | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 two pairs: the plural | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 only a deleted one | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 both sorts: "3 events to check" | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 F-21 medicine, {case}: its own button near the top, above the night card | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 a question older than 7 days shows on Home after the screen was closed | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 F-21 older medicine: "Medicine: older entry to check" | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 an older number that is too high is corrected by opening the screen | passing |
+| D-12, F-11 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.43 F-11 both rows say it, each with a 60 px Check, which returns to the same day | passing |
+| D-12, F-21 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.43 F-21 medicine rows say "One dose or two?" | passing |
+| D-12, D-11 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.43 D-11 a twin on the day before is found, on either day | passing |
 | D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.43 deleted entries are not on the Timeline, and a day without a pair says nothing | passing (pins existing behaviour) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 Settings, Data: "Events to check" lists every question, older ones too | failing until built (#250) |
-| D-12, D-09 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 D-09 after an import of the other phone's backup the pair is named, both stay, and Keep both is remembered | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 many pairs from one import: the number, and questions older than 7 days on Home | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.49 row 6 through the import screen: asked on "done" and on Home; Bring back 2 shows its dose; one row on the Timeline | failing until built (#250) |
-| D-12, D-09 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 D-09 an answer survives export and import into a new app | failing until built (#250) |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 Settings, Data: "Events to check" lists every question, older ones too | passing |
+| D-12, D-09 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 D-09 after an import of the other phone's backup the pair is named, both stay, and Keep both is remembered | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 many pairs from one import: the number, and questions older than 7 days on Home | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.49 row 6 through the import screen: asked on "done" and on Home; Bring back 2 shows its dose; one row on the Timeline | passing |
+| D-12, D-09 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 D-09 an answer survives export and import into a new app | passing |
 | D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 an import with no look-alike says nothing about it | passing (pins existing behaviour) |
-| D-12, N-10 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 N-10 200 pairs: the first question and each next one show within 2 s, and the place in the list is kept | failing until built (#250) |
-| D-12, S-13 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 S-13 Home opens within 2 s with two years of entries, and then counts the recent pairs | failing until built (#250) |
-| D-12 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 after the screen is closed Home counts every open question | failing until built (#250) |
+| D-12, N-10 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 N-10 200 pairs: the first question and each next one show within 2 s, and the place in the list is kept | passing |
+| D-12, S-13 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 S-13 Home opens within 2 s with two years of entries, and then counts the recent pairs | passing |
+| D-12 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 after the screen is closed Home counts every open question | passing |

@@ -1,5 +1,6 @@
 // Catch-up view model (F-22, docs/design/catch-up.md 4.2, 4.3, 5; ADR 0044). Pure: no DOM, no Dexie, no clock.
 // A row is what the parent typed (text + AM/PM toggles) and picked; every instant is resolved from it, so the rules are unit-testable.
+import { SAME_TIME_MS } from '../../domain/same-event';
 import { FUTURE_TOLERANCE_MS, MAX_INTERVAL_MS, SEGMENTS_MAX } from '../../domain/limits';
 import type { BottleFeed, Entry, IanaZone, UtcMs } from '../../domain/types';
 import { effectiveEnd } from '../../domain/time-rules';
@@ -48,7 +49,7 @@ export type Plan = { inputs: NewEntryInput[]; rowsOf: RowKey[][] };
 /** Breast sides join one feed when a row starts 0 to 15 min after the previous one ends (ADR 0044). */
 export const FEED_JOIN_GAP_MS = 15 * 60_000;
 /** Diapers and bottles within this distance of another of the same kind warn (F-22). */
-export const DUPLICATE_WINDOW_MS = 10 * 60_000;
+export const DUPLICATE_WINDOW_MS = SAME_TIME_MS;
 export const LONG_SLEEP_MS = 14 * 3_600_000;
 export const LONG_SIDE_MS = 60 * 60_000;
 const KIND_ORDER: Record<RowKind, number> = { diaper: 0, bottle: 1, breast: 2, sleep: 3 };

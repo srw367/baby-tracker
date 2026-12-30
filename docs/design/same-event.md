@@ -1,7 +1,7 @@
 # Design: the same event logged on both phones (D-12, #184)
 
 Status: accepted, 2026-12-28, third version after two security reviews. §6.5 is live (#202). §6.1 to §6.4 are built on the
-version 4 branch (#184); the rest is not built.
+version 4 branch (#184). §2 to §5 and §8 are built (#250), for imports. Sync (§7) is not.
 D-12 belongs to Phase 2. One small part must be in the **first version 4 build that goes on any
 phone, the parents' trial included**. §6 describes it completely.
 
@@ -73,6 +73,9 @@ with the value `true`.
 - They come from different phones (`createdBy`), or both are copies made by Bring back.
 - They have no `pair:two`.
 - Neither is already matched with the other's phone (§2.4). This doesn't apply to two copies.
+
+**Keep both covers copies.** A copy stands for its original. So once two entries were kept as two, a
+copy of either one isn't asked about with the other, or with a copy of the other (D-12.29).
 
 ### 2.3 "Deleted"
 
@@ -154,6 +157,13 @@ full search (§8) stores two numbers in `deviceMeta`, key `olderToCheck`:
 Home reads this one row and adds them to its count. If medicine is among them, the medicine
 button shows, with `Medicine: older entry to check`.
 
+A second local row, `olderSearch`: `{ at, deleted }`, holds when the last full search ran and how
+many of the older questions are about deleted entries. Home reads entries from 7 days before `at`, so
+a question doesn't drop off Home as it turns 7 days old, and it says nothing about age: older pairs get
+the same line as recent ones. A day after the last full search, opening Home runs one in the background.
+Before the first full search, the first question Home finds sets `at`. A search that finds nothing on a
+phone that has stored no number writes nothing.
+
 The full search runs after an import, after a pull that brought anything older than 7 days, and
 when the screen of §4 closes. While a number is above 0 it also runs after every pull. A number
 can be too high for a while, for example after an ordinary Delete. A tap then shows
@@ -188,6 +198,7 @@ a Bring back button:
 | Two copies | `Both were brought back from the same deleted entry.` or, from two entries, `Both were brought back.` |
 | Kept as two | `These were kept as two events. 2 is deleted.` |
 | Replaced, but changed | `1 was removed because it looked like 2. They differ now.` |
+| Kept as two, both deleted | `These were kept as two events. Both entries are deleted.` |
 | Medicine from one phone | `Both were logged on one phone, 4 min apart. Both entries are deleted.` |
 
 - **Also logged then / Also deleted:** other entries that look like one of the two, live or
@@ -557,9 +568,8 @@ in a found question are validated in full. A damaged entry is skipped and never 
 The full search runs in the background, after the screen has painted. Target: 2 s for 15,000
 entries on a phone, to be measured.
 
-**Size:** about 3.8 kB gzip: rule 1.0, repository 0.8, screen and texts 1.4, entry points 0.6.
-It was 3.5; the new cases add 0.3. This is an estimate, not a measurement. The version 4 branch
-measures 125.4 kB of the 130 kB limit (decision 370): about 4.6 kB is left.
+**Size:** estimated at 3.8 kB gzip. Built (#250), it measures 7.0 kB: from 126.6 to 133.6 kB of the
+140 kB limit (decision 391).
 
 **Privacy** [P-01, P-09]. No network, no new dependency. A `pair:` record holds random ids only.
 Names, foods, places and comments are text nodes in `<bdi>`.

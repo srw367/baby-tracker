@@ -191,7 +191,8 @@ test('D-12.40 D-09 after an import of the other phone\'s backup the pair is name
   await keepBoth(page).click();
   await expect(toast(page)).toContainText('Both kept.');
   await open(page, baseURL, '#/');
-  await importOther(page, baseURL, file);
+  // The same file again would add nothing and offer no Import button, so the second one brings an unrelated entry too.
+  await importOther(page, baseURL, otherBackup([y, diaper(9, 'other', T0 + 5 * HOUR)]));
   await expect(main(page)).not.toContainText(/logged twice/i);
   expect(await pairsNow(page)).toEqual({ [pair.two(x, y)]: true });
 });
