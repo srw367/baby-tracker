@@ -16,6 +16,7 @@ from pathlib import Path
 from . import store
 from .decide import LAST_TIME
 
+SERVER, TEST_SERVER = "baby-server", "baby-server-test"
 MARKER = "baby-server-id.txt"
 DATED_COPIES = "baby-????-??-??.sqlite"
 DRIVE_COPIES = 30
@@ -27,6 +28,16 @@ FILE_ERRORS = (OSError, sqlite3.Error, store.DamagedDatabase, store.ForeignDatab
 
 class Problem(Exception):
     """A command could not be done. The message says what happened and how to go on."""
+
+
+def server_name(database: Path) -> str:
+    """Which server this database is: the name of its user and of its units.
+
+    The real one and a TEST copy run the same code. It is told apart by the database's folder, /var/lib/<name>/,
+    because every command is given it with --db: an environment variable or a setting would be missing from a line
+    pasted by hand, and where the code lies says nothing about whose database it is working on.
+    """
+    return TEST_SERVER if database.absolute().parent.name == TEST_SERVER else SERVER
 
 
 # Writing files safely.

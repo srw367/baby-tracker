@@ -20,7 +20,6 @@ from pathlib import Path
 from . import backup, restore
 from .backup import FILE_ERRORS, Problem
 
-RESTART = ["systemctl", "restart", "baby-server"]
 KEPT_COPIES = 3  # of the database as it was before an update
 NEEDED = ("server/baby_server/cli.py", "app/index.html", "version.txt")
 
@@ -29,7 +28,13 @@ def run(database: Path, release: Path, link: Path, port: int, now_ms: int, wait:
         restart: list[str] | None) -> str:
     """The `deploy` command. Returns what to say, or raises Problem."""
     # 1. Look at everything before anything is changed.
+    name = backup.server_name(database)
     release = release.resolve()
+    # /opt/<name>/: never one server's database with the other's link or releases.
+    other = backup.SERVER if name == backup.TEST_SERVER else backup.TEST_SERVER
+    if link.absolute().parent.name == other or other in release.parts:
+        raise Problem(f"{database} is not the database of {other}, where {link} or {release} is. "
+                      "Nothing was changed.")
     missing = [part for part in NEEDED if not (release / part).is_file()]
     if missing:
         raise Problem(f"{release} is not a release: {', '.join(missing)} is missing. Nothing was changed.")
@@ -39,7 +44,7 @@ def run(database: Path, release: Path, link: Path, port: int, now_ms: int, wait:
         raise Problem(f"{link} is not a link, so it is left alone. Nothing was changed.")
     if not restart:  # the real service on the Pi, not a stand-in
         _refuse_if_funnel_is_on()
-        restart = RESTART
+        restart = ["systemctl", "restart", name]
     old = link.resolve() if link.is_symlink() else None
     # 2. Keep a copy of the database as the old release left it.
     copy = _copy_database_first(database, now_ms)
@@ -50,12 +55,12 @@ def run(database: Path, release: Path, link: Path, port: int, now_ms: int, wait:
     # 4. It did not start: go back.
     if old is None:
         raise Problem("The release does not start, and there is no earlier one. "
-                      "Look at `journalctl -u baby-server`.")
+                      f"Look at `journalctl -u {name}`.")
     _point(link, old)
     runs = _starts(restart, port, wait, database)
     message = (f"The new release does not start. The old one, {old}, "
                f"{'runs again' if runs else 'DOES NOT ANSWER EITHER'}. "
-               f"The database before the update is in {copy}. Look at `journalctl -u baby-server`.")
+               f"The database before the update is in {copy}. Look at `journalctl -u {name}`.")
     # The new release may have changed the database's layout. Its code knows both layouts, so it restores.
     if not runs and copy:
         line = restore.command_line(database, copy, code=release / "server")

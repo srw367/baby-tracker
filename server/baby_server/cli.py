@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None, now_ms: Callable[[], int] = clock_ms) ->
     args = _parse(argv)
     try:
         if _is_the_wrong_user(args):
-            return _fail("Run this as the server's user (sudo -u baby-server ...), not as root: "
+            return _fail(f"Run this as the server's user (sudo -u {backup.server_name(args.db)} ...), not as root: "
                          "files made by root could not be used by the server.")
         args.run(args, now_ms)
         return 0

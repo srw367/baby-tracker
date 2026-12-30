@@ -13,6 +13,7 @@ develop-eggs/
 dist/
 dist-trial/
 dist-home/
+dist-home-trial/
 downloads/
 eggs/
 .eggs/
