@@ -4470,6 +4470,7 @@ A failing test first for each fix. The tests for mutations that had survived pas
 | P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_an_unusable_database_is_an_error_without_a_place` | passing |
 | P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_phones_name_cannot_add_a_line_or_a_field` | passing |
 | P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_connected_phone_is_logged_by_its_name_only` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_connected_phones_name_cannot_add_a_line_or_a_field` | passing |
 | P-07 | 2 | `server/tests/test_api_privacy.py` | `test_P_07_closing_for_a_restore_and_opening_again_are_logged_once` | passing |
 | P-09, P-06 | 2 | `server/tests/test_cli_log.py` | `test_P_09_P_06_a_backup_logs_its_steps_and_nothing_of_the_data` | passing |
 | P-09, BKP-03 | 2 | `server/tests/test_cli_log.py` | `test_P_09_BKP_03_without_the_drive_the_log_warns_and_names_the_card_copy` | passing |
@@ -5210,6 +5211,7 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | P-09 | 2 | `server/tests/test_serve_deploy.py` | `test_P_09_no_service_has_a_way_out_of_the_pi` | passing |
 | N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_each_service_runs_its_command` | passing |
 | N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_the_server_restarts_after_a_crash_and_has_a_memory_limit` | passing |
+| P-06 | 2 | `server/tests/test_serve_deploy.py` | `test_P_06_every_unit_that_runs_a_command_keeps_no_output_back` | passing |
 | N-06, P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_P_05_the_socket_unit_holds_the_port_on_127_0_0_1_only` | passing |
 | P-06, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_P_06_P_07_the_timers_make_a_missed_run_up` | passing |
 | N-08, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_N_08_P_07_the_readme_shows_how_to_run_each_command` | passing |

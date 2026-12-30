@@ -339,6 +339,18 @@ def test_P_09_a_connected_phone_is_logged_by_its_name_only(server, capsys, logge
     assert code not in text and token not in text
 
 
+@pytest.mark.parametrize("name", ["iphone\nFORGED code=ok", "iphone\rFORGED", "iphone\u2028FORGED", "a phone=x"])
+def test_P_09_a_connected_phones_name_cannot_add_a_line_or_a_field(server, capsys, logged, name):
+    code = server.add_code(capsys)
+    with closing(sqlite3.connect(server.path)) as db, db:
+        db.execute("UPDATE phones SET name = ?", (name,))
+    logged.clear()
+    assert server.pair(code).status == 200
+    said = messages(logged)
+    assert said[1] == "phone connected name=?"
+    assert all(len(message.splitlines()) == 1 and "FORGED" not in message for message in said)
+
+
 def test_P_07_closing_for_a_restore_and_opening_again_are_logged_once(server, phone, logged):
     logged.clear()
     note = backup.restore_note(server.path)

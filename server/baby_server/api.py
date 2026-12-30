@@ -6,6 +6,7 @@
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the class HomeServer and a dataclass per request, the replies unchanged
 #   SRW 12/30/26 - Logs through AppLog, one line in words per request
+#   SRW 12/30/26 - The name of a connected phone is checked before it is logged
 
 from __future__ import annotations
 
@@ -360,12 +361,7 @@ class HomeServer:
             under_app = path in ("/", "/baby-tracker") or path.startswith("/baby-tracker/")
             under_api = path == "/baby-tracker/api" or path.startswith("/baby-tracker/api/")
             call = "file" if under_app and not under_api else "other"
-        name = log["phone"]
-        if name is None:
-            name = "-"
-        elif not matches(name, self.LOGGED_NAME):
-            name = "?"
-        line = (f"{call} phone={name} push={log['push']} records={log['records']} "
+        line = (f"{call} phone={self._logged_name(log['phone'])} push={log['push']} records={log['records']} "
                 f"code={log['code']} ms={duration}")
         if "where" in log:
             line += f" where={log['where']}"
@@ -375,6 +371,16 @@ class HomeServer:
             AppLog.error(line)
         else:
             AppLog.warning(line)
+
+    def _logged_name(self, name: str | None) -> str:
+        """ Make a phone's name safe for a log line. The database may have been edited.
+
+            :param name: The name, or None if there is no phone
+            :return word: The name, "-" for none, "?" if it isn't a plain word
+        """
+        if name is None:
+            return "-"
+        return name if matches(name, self.LOGGED_NAME) else "?"
 
     def _failure_reply(self, request: Request, error: Exception) -> Response:
         """ Answer a request that failed. The error's message may quote data, so it is never logged or sent.
@@ -492,7 +498,7 @@ class HomeServer:
         # Raised only here: inside the transaction it would undo the counted try.
         if isinstance(answer, str):
             raise Refused(answer)
-        AppLog.info(f"phone connected name={request.state.log['phone']}")
+        AppLog.info(f"phone connected name={self._logged_name(request.state.log['phone'])}")
         return JSONResponse(answer)
 
     def _try_code(self, store: Store, asked: PairRequest, now: int, log: dict) -> dict | str:
