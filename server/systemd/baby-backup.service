@@ -1,0 +1,38 @@
+# The nightly copy to the USB drive (design section 8). The server keeps running.
+[Unit]
+Description=Baby tracker: backup
+# The copy is named by the date.
+Wants=time-sync.target
+After=time-sync.target local-fs.target
+
+[Service]
+Type=oneshot
+User=baby-server
+Group=baby-server
+UMask=0077
+WorkingDirectory=/opt/baby-server/current/server
+ExecStart=/opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite backup --drive @DRIVE@
+Environment=PYTHONDONTWRITEBYTECODE=1
+MemoryMax=300M
+
+# No network at all.
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+# It may write beside the database and on the drive. "-": also start when the drive's folder is missing.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/baby-server -@DRIVE@
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

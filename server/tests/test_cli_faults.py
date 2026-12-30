@@ -1,0 +1,271 @@
+"""The ways backup, restore, deploy and serve can fail that the other files don't try (piece 7). Made-up data."""
+
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+from contextlib import closing
+from types import SimpleNamespace
+
+import pytest
+
+import ops
+from baby_server import backup, deploy, restore, store
+
+
+@pytest.fixture
+def tools(capsys, monkeypatch):
+    return {"capsys": capsys, "monkeypatch": monkeypatch}
+
+
+@pytest.fixture
+def home(tmp_path):
+    return ops.Home(tmp_path / "home")
+
+
+@pytest.fixture
+def ready(home, tools):
+    ops.new_drive(home, **tools)
+    return home
+
+
+def restore_(home, tools, file=None, answer="none\n"):
+    return ops.run(home, "restore", file or home.copies()[0], "--drive", home.drive, answer=answer, **tools)
+
+
+def fail(error):
+    def raise_(*args, **kwargs):
+        raise error
+
+    return raise_
+
+
+def leftovers(folder):
+    return [p.name for p in folder.rglob("*.part*")]
+
+
+def test_P_06_a_copy_that_holds_more_is_kept_when_the_day_is_copied_again(ready, tools):
+    old = ready.copies()[0]
+    ready.add("lost by the restore")
+    ops.backup(ready, **tools).ok()
+    restore_(ready, tools, file=old).ok()
+    ops.backup(ready, **tools).ok()  # the same day: the copy from before the restore must not be lost
+    kept = ready.drive / "baby-2027-01-15.sqlite.replaced"
+    assert "lost by the restore" in ready.bodies(kept)[-1]
+    ops.backup(ready, **tools).ok()
+    assert kept.is_file()
+
+
+def test_P_06_without_a_status_file_the_newest_copy_on_the_drive_is_the_measure(ready, tools):
+    backup.status_file(ready.db).unlink()
+    ready.sql("UPDATE meta SET value = 'x' WHERE key = 'server'", path=ready.copies()[0])
+    ops.backup(ready, **tools).ok()  # the only copy is another database's: nothing to measure against
+    backup.status_file(ready.db).unlink()
+    ops.truncate(ready.copies()[-1])  # unreadable: passed over
+    ops.backup(ready, now=ops.NIGHT + ops.DAY, **tools).ok()
+    assert len(ready.copies()) == 3
+
+
+def test_P_06_a_damaged_copy_of_the_same_day_is_replaced(ready, tools):
+    ops.backup(ready, **tools).ok()
+    ops.truncate(ready.copies()[-1])
+    ops.backup(ready, **tools).ok()
+    ops.assert_sound(ready.copies()[-1])
+
+
+def test_BKP_03_when_the_card_fails_too_it_says_that_there_is_no_backup_at_all(ready, tools):
+    shutil.rmtree(ready.drive)
+    (ready.db.parent / "card-copies").write_text("in the way", encoding="utf-8")
+    result = ops.backup(ready, **tools).refused()
+    assert "NO BACKUP AT ALL" in result.err
+
+
+def test_BKP_03_an_sd_copy_of_a_database_that_lost_entries_pushes_no_older_copy_out(ready, tools):
+    shutil.rmtree(ready.drive)
+    for night in range(3):
+        ops.backup(ready, now=ops.NIGHT + night * ops.DAY, **tools).refused()
+    status = backup.read_json(backup.status_file(ready.db))
+    backup.status_file(ready.db).write_text(json.dumps({**status, "records": 99}), encoding="utf-8")
+    ops.backup(ready, now=ops.NIGHT + 3 * ops.DAY, **tools).refused()
+    assert len(ready.card_copies()) == 4
+
+
+def test_P_07_no_backup_while_a_restore_is_unfinished(ready, tools):
+    restore_(ready, tools, answer="").refused()
+    before = ops.snapshot(ready.drive)
+    ops.backup(ready, **tools).refused()
+    assert ops.snapshot(ready.drive) == before
+
+
+@pytest.mark.parametrize("words", [("add", "iphone"), ("list",), ("revoke", "iphone")])
+def test_P_07_no_phone_command_while_a_restore_is_unfinished(ready, tools, words):
+    restore_(ready, tools, answer="").refused()
+    ops.run(ready, "phones", *words, **tools).refused()
+
+
+def test_P_07_the_database_itself_is_not_taken_as_a_copy(ready, tools):
+    before = ready.db.read_bytes()
+    restore_(ready, tools, file=ready.db).refused()
+    assert ready.db.read_bytes() == before and not backup.restore_unfinished(ready.db)
+
+
+def test_P_07_a_busy_database_stops_the_restore_and_it_can_be_run_again(ready, tools, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "wait_for_writers", fail(sqlite3.OperationalError("database is locked")))
+        result = restore_(ready, tools).refused()
+    assert "again" in result.err and ready.health() == 503
+    server = ready.server_id()
+    restore_(ready, tools).ok()
+    assert ready.server_id() == server, "a busy database is not an unreadable one"
+
+
+def test_D_04_P_07_an_unreadable_note_gives_a_new_id(ready, tools):
+    server = ready.server_id()
+    backup.restore_note(ready.db).write_bytes(b"\xff{half")
+    restore_(ready, tools).ok()
+    assert ready.server_id() != server
+
+
+def test_P_07_a_move_that_keeps_failing_says_what_to_do_and_loses_nothing(ready, tools, monkeypatch):
+    bodies = ready.bodies()
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "rename", fail(PermissionError("in use")))
+        patch.setattr(restore, "MOVE_TRIES", 2)
+        result = restore_(ready, tools).refused()
+    assert "restart" in result.err and ready.bodies() == bodies
+    restore_(ready, tools).ok()
+
+
+def test_P_07_a_file_that_is_gone_before_it_is_moved_is_no_fault(ready, tools, monkeypatch):
+    real = os.rename
+
+    def rename(source, target):
+        if str(source).endswith("-wal"):  # SQLite removes it when the server closes the database
+            os.remove(source)
+        real(source, target)
+
+    (ready.db.parent / f"{ready.db.name}-wal").write_bytes(b"")
+    monkeypatch.setattr(os, "rename", rename)
+    restore_(ready, tools).ok()
+
+
+def test_P_07_an_error_in_the_middle_says_how_to_go_on(ready, tools, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "set_server_and_counter", fail(sqlite3.OperationalError("disk I/O error")))
+        result = restore_(ready, tools).refused()
+    assert "run the same restore command again" in result.err
+    restore_(ready, tools).ok()
+
+
+def test_P_07_a_marker_that_cannot_be_written_is_put_right_by_the_next_backup(ready, tools, monkeypatch):
+    ready.sql("UPDATE meta SET value = ? WHERE key = 'server'", ops.uid(999))  # so the server gets a new id
+    real = backup.write_text
+
+    def write_text(path, text):
+        if path.name == backup.MARKER:
+            raise OSError("made-up fault")
+        real(path, text)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(backup, "write_text", write_text)
+        assert "marker" in restore_(ready, tools).ok().out
+    assert ready.marker() != ready.server_id()
+    ops.backup(ready, **tools).ok()
+    assert ready.marker() == ready.server_id()
+
+
+def test_N_06_serve_refuses_a_folder_without_the_app(home, tools, tmp_path):
+    result = ops.run(home, "serve", "--app", tmp_path, "--port", 8400, **tools).refused()
+    assert "no app" in result.err
+
+
+def test_P_05_root_is_refused_at_another_users_database(home, tools, monkeypatch):
+    real = ops.Path.stat
+    monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
+    monkeypatch.setattr(ops.Path, "stat", lambda self, **kw: SimpleNamespace(st_uid=999, st_mode=real(self).st_mode)
+                        if self == home.db.parent else real(self, **kw))
+    assert "sudo -u baby-server" in ops.run(home, "phones", "list", **tools).refused().err
+
+
+# deploy. These don't need a link: they stop, or call the parts alone.
+
+def release(folder):
+    for name in deploy.NEEDED:
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text("made up", encoding="utf-8")
+    return folder
+
+
+def deploy_(home, tools, folder, link, *more):
+    return ops.run(home, "deploy", folder, "--current", link, "--port", 8400, *more, **tools)
+
+
+def test_N_06_deploy_leaves_a_real_folder_in_the_links_place_alone(home, tools, tmp_path):
+    (tmp_path / "current").mkdir()
+    result = deploy_(home, tools, release(tmp_path / "new"), tmp_path / "current").refused()
+    assert "not a link" in result.err and (tmp_path / "current").is_dir()
+
+
+def test_P_07_no_deploy_while_a_restore_is_unfinished(ready, tools, tmp_path):
+    restore_(ready, tools, answer="").refused()
+    result = deploy_(ready, tools, release(tmp_path / "new"), tmp_path / "current").refused()
+    assert "restore" in result.err
+
+
+@pytest.mark.parametrize("answer", ['{"AllowFunnel": {"made-up:443": true}}', "[]", "not JSON"])
+def test_P_05_deploy_changes_nothing_unless_funnel_is_surely_off(home, tools, tmp_path, monkeypatch, answer):
+    monkeypatch.setattr(shutil, "which", lambda name: name)
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout=answer))
+    result = deploy_(home, tools, release(tmp_path / "new"), tmp_path / "current").refused()
+    assert "Funnel" in result.err and not (tmp_path / "current").exists()
+
+
+@pytest.mark.parametrize("which, answer", [(None, None), ("tailscale", ""), ("tailscale", '{"Web": {}}')])
+def test_P_05_funnel_off_lets_the_deploy_go_on(monkeypatch, which, answer):
+    monkeypatch.setattr(shutil, "which", lambda name: which)
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout=answer))
+    deploy._refuse_if_funnel_is_on()
+
+
+def test_N_06_a_restart_command_that_fails_or_is_missing_counts_as_not_started(home):
+    assert not deploy._starts([ops.sys.executable, "-c", "raise SystemExit(1)"], 8400, 1, home.db)
+    assert not deploy._starts(["no-such-command-made-up"], 8400, 1, home.db)
+
+
+def test_N_06_without_a_database_a_release_that_answers_503_has_started(home, monkeypatch):
+    monkeypatch.setattr(deploy, "_health", lambda port: 503)
+    nothing = [ops.sys.executable, "-c", ""]
+    assert deploy._starts(nothing, 8400, 0, home.db.with_name("not-yet.sqlite"))
+    assert not deploy._starts(nothing, 8400, 0, home.db), "with a database, 503 is a fault"
+
+
+@pytest.mark.parametrize("error, status", [(ConnectionRefusedError(), None),
+                                           (ops.urllib.error.HTTPError("u", 503, "m", None, None), 503)])
+def test_N_06_health_is_the_status_or_nothing(monkeypatch, error, status):
+    opener = SimpleNamespace(open=fail(error))
+    monkeypatch.setattr(ops.urllib.request, "build_opener", lambda *handlers: opener)
+    assert deploy._health(8400) == status
+
+
+def test_N_07_the_newest_3_copies_from_before_updates_are_kept(home):
+    for n in range(5):
+        deploy._copy_database_first(home.db, ops.NIGHT + n * ops.DAY)
+    names = sorted(p.name for p in (home.db.parent / "before-update").iterdir())
+    assert len(names) == 3 and names[0].startswith("20270117")
+    assert deploy._copy_database_first(home.db.with_name("not-yet.sqlite"), ops.NIGHT) is None
+
+
+def test_N_06_as_root_the_copy_is_given_to_the_databases_owner(home, monkeypatch):
+    given = []
+    monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
+    monkeypatch.setattr(os, "chown", lambda path, uid, gid: given.append(path), raising=False)
+    copy = deploy._copy_database_first(home.db, ops.NIGHT)
+    assert given == [copy.parent, copy]
+
+
+def test_P_07_restore_test_fails_on_a_copy_that_lacks_a_table(ready, tools):
+    with closing(sqlite3.connect(ready.copies()[0])) as db, db:
+        db.execute("DROP TABLE phones")
+    ops.run(ready, "restore-test", "--drive", ready.drive, **tools).refused()
+    assert leftovers(ready.root) == []

@@ -1,6 +1,6 @@
 # Design: home server, sync and the move to a new address (Phase 2)
 
-Status: proposed, 2026-12-29; rules of §3.3, §4.1 and §5.3 changed 2026-12-30 after the simulation (#245), not yet in the code. Pieces 3 and 4 of §13 are built (#232, #238). The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
+Status: proposed, 2026-12-29; rules of §3.3, §4.1 and §5.3 changed 2026-12-30 after the simulation (#245), not yet in the code. Pieces 3 and 4 of §13 are built (#232, #238), and piece 7 on a PC (#256). The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
 
 ADRs, all proposed: [0065](../decisions/0065-one-server-one-sync-call.md) (server and API),
 [0066](../decisions/0066-the-server-only-adds-versions.md) (storage),
@@ -53,7 +53,8 @@ The repo is public: this text names no host, address, port or other service. The
 | `server/baby_server/store.py` | SQLite: open, table steps, read and add versions. Only file with SQL |
 | `server/baby_server/decide.py` | §4 as one pure function. No I/O |
 | `server/baby_server/api.py` | Two calls, health, limits, app files, headers |
-| `server/baby_server/cli.py` | `phones add/list/revoke`, `check`, `backup`, `restore`, `restore-test` |
+| `server/baby_server/cli.py` | `phones add/list/revoke`, `check`, `serve`, and the calls into the next three |
+| `server/baby_server/backup.py`, `restore.py`, `deploy.py` | §8 (`backup`; `restore`, `restore-test`) and §7 (`deploy`) |
 | `src/sync/protocol.ts`, `http.ts`, `engine.ts` | Shapes and reply checks (pure); the only `fetch` in the page; when and what to send |
 | `src/repo/sync.ts` | Read what to send; apply one reply in one transaction. No other sync code touches Dexie. Outside it, Undo and import only ask whether the phone is connected (`sync-flag.ts`) |
 
@@ -95,7 +96,7 @@ interface SyncReply {
              lost?: object }[];       // merged, kept: the sent record, if its values weren't taken
   beaten: { table; id; rev: number; record: object }[];   // versions this phone's edits and offers replaced (§4.1)
   records: { table; rev: number; record: object }[];   // newer than `since`, by rev, newest version of each only
-  since: number;                      // the rev of the last one in `records`; as sent if there is none
+  since: number;                      // the rev of the last one in `records`; as sent if there is none. Higher while `beaten` is cut (§4.1)
   more: boolean; stop?: 'update-app' | 'lost-changes';
   totals: Record<Table, { count: number; sum: number }>;   // §3.4
 }
@@ -321,6 +322,9 @@ First match wins:
 **`beaten`** makes sure that a lost reply doesn't lose the notice. After all items are decided, the reply lists, for each version with `rev` > the request's `since`, a `beat` and
 the same phone *name*, the version it beat. So it is repeated until `since` has passed it.
 
+**A reply holds at most 1,500,000 bytes of `beaten`,** the oldest first (#240). What doesn't fit holds `since` back: no record above the rev just before the first untold version's replacement is
+sent, and if all up to it are, `since` is set to it and `more` is true. With `pull: false` the phone doesn't move `since`, so the rest is told once it fetches again. The app needs no change.
+
 - Row 11 is D-04 as written. "Last" means last to reach the server, as the PO decided (Q9). A phone that was offline for a week can so
   replace yesterday's edit. That is why the beaten version is shown.
 - **Nothing is replaced silently:** a stored version replaces only one that the phone provably knew (row 6), or notes it as `beat` (row 11 and offers, §5.3).
@@ -507,8 +511,12 @@ The copy, `<name>.before-step-N`, is written under a temporary name, flushed and
 **Records are not migrated on the server:** they keep the version they were written in, and phones run the existing `migrateRecord` on arrival. So there is
 no second set of migrations.
 
-**A release is one folder** with the app files and the server, built on the PC from a commit with green CI and copied over SSH. `current` points to it; going back means pointing to the
-previous folder. GitHub gets no access to the Pi, and the Pi needs no Node. The folder belongs to root and the service can't write to it. Host and port come from a file that git ignores.
+**A release is one folder** (`server/`, `app/`, `version.txt`), built on the PC from a commit with green CI and copied over SSH. `current` points to it; going back means pointing to the
+previous folder. GitHub gets no access to the Pi, and the Pi needs no Node. The folder belongs to root and the service can't write to it. Host, ports and the drive's folder come from
+`server/host.env`, which git ignores; `server/install.sh` fills the port and the folder into the systemd units.
+
+`deploy` refuses what is no release, a damaged database, an unfinished restore and, for the real service, Tailscale Funnel being on. It copies the database to `before-update/` (newest 3), changes
+the link in one step, restarts and waits for `health` (503 is right while there is no database). If that fails it points back and restarts again.
 
 | Phone | Server | Effect |
 | --- | --- | --- |
@@ -526,23 +534,32 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 1. Is it the right drive? The folder must be a **mount point** and hold a marker file with **this database's `server` id**. Otherwise the copy could land on the SD card unnoticed, or TEST
    copies could push out real ones. TEST also has its own system user and its own folders.
 2. Copy with SQLite's online backup to a temporary name. The server keeps running. Copying the file itself would miss the `-wal` file.
-3. Open the copy read only: `integrity_check`, record counts and highest `rev` not lower than in the last good copy.
-4. Flush, rename to `baby-YYYY-MM-DD.sqlite`, note the time in a status file next to the database (`backupAt`; `null` until this is built).
+3. Open the copy read only: `integrity_check`, the number of versions and the highest `rev` not lower than in the last good copy. The last good copy is the one noted in the status file
+   `baby.sqlite.backup.json`; if that can't be read, the newest readable copy on the drive. **Only `restore` sets this starting point lower.**
+4. Flush, rename to `baby-YYYY-MM-DD.sqlite` (the UTC date), flush the folder, note the time and the counts in the status file (`backupAt`; `null` until the first copy on the drive).
+   A copy of the same day that holds more than the new one is kept as `...sqlite.replaced`.
 5. Only then remove copies beyond the **newest 30**. By count, not by date: after two months without a drive, a date rule would delete all old copies.
+
+`--new-drive` writes the marker on a drive that has neither a marker nor copies.
 
 **Who can read the copies:** only the service's user. FAT and exFAT drives have no file owners, so the drive is mounted with that user as owner and `umask=077`. Copies on the SD card have mode 0600.
 
-**No drive, or a failed step:** nothing on the drive is removed, and a copy goes to the SD card (newest 3). When `backupAt` is more than 2 days old, both phones show
+**No drive, or a failed step:** nothing on the drive is removed, and a copy goes to the SD card (`card-copies/`, newest 3; none is removed while the database holds less than the last good copy). When `backupAt` is more than 2 days old, both phones show
 `No backup since Dec 27` on Home. Nobody needs to read a log.
 
 **Restore,** in the README, at most 15 minutes, led by `restore`:
 
-1. The server lets go of the database and answers 503. The socket keeps the port (§1).
-2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`. If the old file can be read and has the
+0. The chosen copy is copied beside the database and checked first. If it is no good, nothing has changed.
+1. `restore` writes `baby.sqlite.restoring`. While that note is there, the server closes the database and answers 503, and `backup`, `deploy` and `phones` refuse. The server looks again inside each
+   transaction, and `restore` waits for the write lock, so nothing is saved after it has read the old file. The socket keeps the port (§1). The note is removed at the very end: after a power cut the same
+   command runs again. What it noted about the old file (id, counter) counts, not the copy that may already be in place. Without an answer in step 3 the server stays closed.
+2. *Move* the database and its `-wal` and `-shm` files into `set-aside/`, never delete them. Put the checked copy in. If the old file can be read and has the
    backup's `server` id, the rev counter becomes the larger of the two. Otherwise the server gets a new `server` id (§5.3), `restore` says so, and both phones must be connected again. The marker on the drive (step 1 of the backup) gets the new id.
 3. **`phones list`: revoke again every phone revoked since the backup.** The backup still holds its token as valid. The command waits for this answer.
-4. The server opens the database. Open both phones and wait for `Synced`. They bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be
+4. The server notices the other file and opens it. Open both phones and wait for `Synced`. They bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be
    connected again.
+
+`restore` also sets the starting point of step 3 to the restored database. Without the drive it can't write the marker: it notes the former ids, and the next backup accepts a marker with one of them.
 
 **Testing it.** `restore-test` copies the newest USB copy to a temporary folder, reads every record through the server's own code without opening a port, and deletes the copy, also after an error.
 It runs weekly. BKP-02 is done by hand twice: on
@@ -653,6 +670,16 @@ V = Vitest, Y = pytest, P = Playwright with a real local server, M = on the phon
 | 10 | The real move; mark the old copy | Phase 2 exit, P-01 | M | Both parents |
 
 Pieces 3 to 7 change nothing for the parents: the app makes no request until a phone is connected.
+
+**What only the Pi can show (piece 8),** beyond its row above. Piece 7 ran on a PC; the units passed `systemd-analyze verify`, nothing more.
+
+- `install.sh`, first and second time; the libraries install on the Pi's processor; the sandbox lines of the units (system call filter, `ProtectProc`, read-only folders) don't stop Python.
+- The socket handed over by systemd; the port still held while the service is stopped, killed, can't start or is being updated; `deploy` with `systemctl`, also back to the old release.
+- `IPAddressDeny` really blocks (the kernel must support it): no way out for the server and both jobs.
+- The real drive (exFAT): mounted as `baby-server` only; with and without it `backup` sees rightly whether it is mounted, also inside the unit; pull the plug during a copy; unplug it without unmounting.
+- After a power cut the clock is set before the server starts (`systemd-time-wait-sync`).
+- The shape of `tailscale serve status --json` that the Funnel check reads (`AllowFunnel`) is from general knowledge.
+- A restore timed (BKP-02, at most 15 minutes) while the server runs; memory against `MemoryMax=300M`, also near the 200 MB size cap; the points 5 and 6 of #240.
 
 **The model** is the reviewer's small Python program for the rules of §3.2 to §5.3. It is in `server/tests/model/`; its README has the commands. Any change to these rules is tried there first.
 Before #245, 1.36 million random histories ran without a fault, although the simulation then found four: the model had one server, a clock that was always right, and no check that a phone's later change wins over its own earlier one. It

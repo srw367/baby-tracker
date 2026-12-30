@@ -16,6 +16,9 @@ Log: logger "baby_server", one record per request, whose message is a JSON objec
 "code" ("ok" or the error code) and "ms" (duration). A server-error also has "error" (the type's name),
 "file" and "line". Nothing else is logged, by this or any other logger: no traceback.
 
+While `restore` works on the database (backup.restore_unfinished), the server closes it and answers
+"unavailable"; afterwards it opens whatever file is there then.
+
 The database is only used by `async` functions that don't await while they do, so all of it happens on
 one thread, one request after the other, and one connection is enough.
 """
@@ -25,6 +28,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import re
 import secrets
 import sqlite3
@@ -39,7 +43,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect
 
-from . import decide, store
+from . import backup, decide, store
 
 PROTOCOL = 1
 MAX_BODY_BYTES = 1_000_000  # of a sync, counted while it is read
@@ -50,6 +54,7 @@ BODY_SECONDS = 30  # for a whole body to arrive; the phone stops waiting for its
 MAX_AT_ONCE = 32
 MAX_PUSH = 200  # items in one request
 MAX_REQUEST_IDS = 500
+MAX_BEATEN_BYTES = 1_500_000  # of the replaced versions in one reply; section 2 leaves them 1,600,000 with the framing
 MAX_DEPTH = 100  # lists and objects inside one another; the app's requests have about 6
 SEEN_AHEAD_MS = 24 * 3600 * 1000  # how far `seen` may be ahead of the server's clock
 APP_VERSION = r"[0-9A-Za-z.+-]{1,40}"  # must match the whole text, as in src/io/import-check.ts
@@ -113,14 +118,21 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
     # never used as a path, so nothing outside the folder can be reached.
     app_files = {path.relative_to(files).as_posix(): path for path in files.rglob("*") if path.is_file()}
     connection = None
+    opened_file = None  # which file on disk the connection has open
 
     def open_database() -> sqlite3.Connection:
         """The connection, opened and checked at the first need. Refused("unavailable") if that can't be done."""
-        nonlocal connection
+        nonlocal connection, opened_file
+        # `restore` is at work: let go of the file, so that it can be moved.
         # An empty or missing file would be made into a new database, which only `phones add` may do.
-        if not database.is_file() or database.stat().st_size == 0:
+        if backup.restore_unfinished(database) or not database.is_file() or database.stat().st_size == 0:
             close_database()
             raise Refused("unavailable")
+        # Another file has been put there since: the open connection would go on writing into the old one.
+        found = os.stat(database)
+        if (found.st_dev, found.st_ino) != opened_file:
+            close_database()
+            opened_file = (found.st_dev, found.st_ino)
         if connection is None:
             try:
                 # A file without our tables would be given them, which only `phones add` may do.
@@ -195,7 +207,7 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
             _refuse_shape(data)
         _check_protocol(data["protocol"])
         # The database is asked for again: another request may have closed it while the body arrived.
-        return JSONResponse(_pair(open_database(), data, now_ms(), request.state.log))
+        return JSONResponse(_pair(open_database(), database, data, now_ms(), request.state.log))
 
     @app.post("/baby-tracker/api/sync")
     async def sync(request: Request) -> Response:
@@ -206,7 +218,7 @@ def create_app(database: Path, files: Path, *, version: str, now_ms: Callable[[]
         if not _is_sync_request(data):
             _refuse_shape(data)
         request.state.log["push"] = len(data["push"])
-        reply = _sync(open_database(), data, token_header, version, now_ms(), request.state.log)
+        reply = _sync(open_database(), database, data, token_header, version, now_ms(), request.state.log)
         return JSONResponse(reply)
 
     @app.get("/baby-tracker/{name:path}")
@@ -349,6 +361,14 @@ def _refuse_shape(data: object) -> None:
     raise Refused("bad-request")
 
 
+def _refuse_during_restore(database: Path) -> None:
+    """Called once the write lock is held: `restore` waits for that lock before it reads the database, so
+    nothing is saved after it has read it.
+    """
+    if backup.restore_unfinished(database):
+        raise Refused("unavailable")
+
+
 # Who is asking (section 6).
 
 def _phone_asking(db: sqlite3.Connection, token_header: str) -> dict:
@@ -362,9 +382,10 @@ def _phone_asking(db: sqlite3.Connection, token_header: str) -> dict:
     raise Refused("not-connected")
 
 
-def _pair(db: sqlite3.Connection, data: dict, now: int, log: dict) -> dict:
+def _pair(db: sqlite3.Connection, database: Path, data: dict, now: int, log: dict) -> dict:
     """Trades a setup code for a token. A wrong try is counted and saved."""
     with store.request(db):
+        _refuse_during_restore(database)
         answer = _try_code(db, data, now, log)
     # Raised only here: inside the transaction it would undo the counted try.
     if isinstance(answer, str):
@@ -398,9 +419,11 @@ def _try_code(db: sqlite3.Connection, data: dict, now: int, log: dict) -> dict |
 
 # One round of sync (sections 2 and 3).
 
-def _sync(db: sqlite3.Connection, data: dict, token_header: str, version: str, now: int, log: dict) -> dict:
+def _sync(db: sqlite3.Connection, database: Path, data: dict, token_header: str, version: str, now: int,
+          log: dict) -> dict:
     """One transaction: a refusal raised in here saves nothing. The checks are in the order of section 2."""
     with store.request(db):
+        _refuse_during_restore(database)
         # Asked again: the phone may have been revoked while its body arrived.
         phone = _phone_asking(db, token_header)
         log["phone"] = phone["name"]
@@ -423,14 +446,15 @@ def _sync(db: sqlite3.Connection, data: dict, token_header: str, version: str, n
             page["stop"] = "lost-changes"  # nothing of `push` is looked at
         else:
             results = store.push(db, data["push"], data["phoneNo"], phone["id"], now)
-            beaten = store.beaten(db, phone["id"], data["since"])
+            # What doesn't fit holds `since` back, so it is told in a later reply.
+            beaten, told_up_to = store.beaten_page(db, phone["id"], data["since"], MAX_BEATEN_BYTES)
             if data["pull"]:
-                page = store.changes(db, data["since"], data["schemaVersion"])
+                page = store.changes(db, data["since"], data["schemaVersion"], up_to=told_up_to)
         store.note_seen(db, phone["id"], data["appVersion"], now)
 
         reply = {
             "server": store.server_id(db), "now": now, "appVersion": version,
-            "backupAt": None,  # until the nightly backup writes down when it ran
+            "backupAt": backup.last_good_time(database),  # None until a copy is on the drive
             "results": results, "beaten": beaten, "records": page["records"], "since": page["since"],
             "more": page["more"], "totals": store.totals(db),
         }

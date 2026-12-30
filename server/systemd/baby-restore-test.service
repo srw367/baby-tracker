@@ -1,0 +1,34 @@
+# Reads the newest copy on the drive, to show that it can be restored (design section 8).
+[Unit]
+Description=Baby tracker: test of the newest backup
+
+[Service]
+Type=oneshot
+User=baby-server
+Group=baby-server
+UMask=0077
+WorkingDirectory=/opt/baby-server/current/server
+ExecStart=/opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite restore-test --drive @DRIVE@
+Environment=PYTHONDONTWRITEBYTECODE=1
+MemoryMax=300M
+
+# No network at all.
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+# It writes only into a temporary folder of its own, which systemd removes afterwards.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

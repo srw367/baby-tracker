@@ -167,7 +167,7 @@ stats, so they get scripted cases run at both integration and system level.
 | SYNC-16 | Home time zone | Choose a zone on A before the first sync; then another on B | The other phone takes each one |
 | SYNC-17 | Server restored twice in a row | Back up; edit; sync; restore; A syncs; B edits; restore the same copy again; both sync | Both edits are kept: one is current, the other current or in a notice |
 | SYNC-18 | Server restored, then a phone connected again | Delete an entry and sync; restore an earlier copy; connect that phone again before it syncs | The deletion reaches the server; the entry stays deleted |
-| BKP-01 | Nightly backup | Let the backup job run 3 nights | 3 dated, readable SQLite copies on USB; files older than 30 days pruned |
+| BKP-01 | Nightly backup | Let the backup job run 3 nights | 3 dated, readable SQLite copies on USB; only the newest 30 copies kept |
 | BKP-02 | Restore | Corrupt or delete the live database; restore last backup | Service up within 15 min; data matches the backup |
 | TZ-01 | Parents in different zones | Phone A on Eastern, Phone B on Pacific; each logs entries; sync | Both phones show every entry in Eastern time, in the same order; Phone B's entries also show their Pacific time |
 | TZ-02 | Travel during a timer | Start a sleep timer on Eastern; switch the phone to Central mid-sleep; stop after 2 h | Duration 2 h; start and end times shown correctly in their own zones |

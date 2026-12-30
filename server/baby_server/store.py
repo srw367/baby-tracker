@@ -78,8 +78,70 @@ def open_store(path) -> sqlite3.Connection:
 
 def has_tables(path) -> bool:
     """Whether the file at `path` already has this program's tables. Only reads it."""
-    with closing(sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)) as db:
+    with closing(_open_existing(path)) as db:
         return _user_version(db) > 0
+
+
+def _open_existing(path, mode: str = "ro") -> sqlite3.Connection:
+    """Opens a file that is there: "ro" only reads it, "rw" can also write. Neither makes a new file."""
+    return sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode={mode}", uri=True, autocommit=True)
+
+
+# For backup, restore and deploy, which work on files the server may have open.
+
+def check_database(path) -> dict:
+    """Refuses a file that is not a sound database of this program. Only reads it. Returns read_facts."""
+    with closing(_open_existing(path)) as db:
+        _check_sound(db)
+        version = _user_version(db)
+        if version == 0:
+            raise ForeignDatabase("the file is not a database of this program")
+        if version > len(STEPS):
+            raise NewerDatabase(f"the database is at step {version}, this program knows {len(STEPS)}")
+        return _facts(db)
+
+
+def read_facts(path) -> dict:
+    """What tells two copies apart: {"server", "counter", "records", "highest_rev", "cut_off": [names]}."""
+    with closing(_open_existing(path)) as db:
+        return _facts(db)
+
+
+def _facts(db: sqlite3.Connection) -> dict:
+    records, highest = db.execute("SELECT COUNT(*), MAX(rev) FROM versions").fetchone()
+    cut_off = db.execute("SELECT name FROM phones WHERE revoked = 1 ORDER BY name").fetchall()
+    return {"server": server_id(db), "counter": last_rev(db), "records": records, "highest_rev": highest or 0,
+            "cut_off": [name for name, in cut_off]}
+
+
+def read_every_record(path) -> None:
+    """Reads every version the way a sync does. Raises ValueError for one that can't be read."""
+    with closing(_open_existing(path)) as db:
+        for table, record_id in db.execute("SELECT DISTINCT tbl, id FROM versions").fetchall():
+            versions(db, table, record_id)
+        totals(db)
+
+
+def copy_database(source, target) -> None:
+    """A whole copy with SQLite's online backup, also of what is only in the -wal file. The server may go on."""
+    with closing(_open_existing(source)) as db, closing(sqlite3.connect(target, autocommit=True)) as copy:
+        db.backup(copy)
+        # The copy is one file that stands for itself: reading it later makes no -wal file beside it.
+        copy.execute("PRAGMA journal_mode = DELETE").fetchone()
+
+
+def wait_for_writers(path) -> None:
+    """Returns once no request is being saved in the database."""
+    with closing(_open_existing(path, "rw")) as db:
+        db.execute("BEGIN IMMEDIATE")  # waits up to 5 seconds for the write lock
+        db.execute("ROLLBACK")
+
+
+def set_server_and_counter(path, server: str, counter: int) -> None:
+    """For `restore`, on a copy that nobody else has open."""
+    with closing(_open_existing(path, "rw")) as db, request(db):
+        db.execute("UPDATE meta SET value = ? WHERE key = 'server'", (server,))
+        _set_last_rev(db, counter)
 
 
 def _prepare(db: sqlite3.Connection, path) -> None:
@@ -355,21 +417,42 @@ def _is_full(db: sqlite3.Connection, table: str, record_id: str, is_new: bool) -
 
 def beaten(db: sqlite3.Connection, phone: int, since: int) -> list[dict]:
     """Section 4.1: {"table", "id", "rev", "record"} of each version this phone's edits newer than since replaced."""
+    return beaten_page(db, phone, since)[0]
+
+
+def beaten_page(db: sqlite3.Connection, phone: int, since: int,
+                max_bytes: float = float("inf")) -> tuple[list[dict], int | None]:
+    """As many of `beaten` as fit into max_bytes of JSON, and None if that is all of them.
+
+    Otherwise the second value is the rev up to which the reply is complete: the phone's `since` must not pass
+    it, so that the rest is told in a later reply.
+    """
     # By phone, not phone number, so a new number loses no notice.
-    rows = db.execute("SELECT old.tbl, old.id, old.rev, old.body FROM versions AS new"
+    rows = db.execute("SELECT new.rev, old.tbl, old.id, old.rev, old.body FROM versions AS new"
                       " JOIN versions AS old ON old.rev = new.beat"
                       " WHERE new.phone = ? AND new.rev > ? AND new.beat IS NOT NULL ORDER BY new.rev",
                       (phone, since))
-    return [{"table": table, "id": record_id, "rev": rev, "record": json.loads(body)}
-            for table, record_id, rev, body in rows]
+    told, size = [], 0
+    for new_rev, table, record_id, rev, body in rows:
+        entry = {"table": table, "id": record_id, "rev": rev, "record": json.loads(body)}
+        size += len(to_json(entry).encode()) + 1  # the comma
+        if size > max_bytes:
+            return told, new_rev - 1
+        told.append(entry)
+    return told, None
 
 
-def changes(db: sqlite3.Connection, since: int, schema_version: int, limit: int = 500) -> dict:
-    """{"records": [{"table", "rev", "record"}], "since", "more", "stop": None or "update-app"} (section 2)."""
+def changes(db: sqlite3.Connection, since: int, schema_version: int, limit: int = 500,
+            up_to: int | None = None) -> dict:
+    """{"records": [{"table", "rev", "record"}], "since", "more", "stop": None or "update-app"} (section 2).
+
+    `up_to` is from beaten_page: nothing above it is fetched, and `since` does not pass it.
+    """
     # One row more than the page holds tells whether there are more.
-    rows = db.execute("SELECT tbl, rev, body FROM versions AS v WHERE rev > ?"
+    rows = db.execute("SELECT tbl, rev, body FROM versions AS v WHERE rev > ? AND rev <= ?"
                       " AND rev = (SELECT MAX(rev) FROM versions WHERE tbl = v.tbl AND id = v.id)"
-                      " ORDER BY rev LIMIT ?", (since, limit + 1)).fetchall()
+                      " ORDER BY rev LIMIT ?",
+                      (since, LAST_TIME * 2 if up_to is None else up_to, limit + 1)).fetchall()
     records, more, stop = [], len(rows) > limit, None
     for table, rev, body in rows[:limit]:
         record = json.loads(body)
@@ -380,6 +463,9 @@ def changes(db: sqlite3.Connection, since: int, schema_version: int, limit: int 
         records.append({"table": table, "rev": rev, "record": record})
     if records:
         since = records[-1]["rev"]
+    # Everything up to `up_to` is here, and the phone is to ask again for the rest.
+    if up_to is not None and not more and stop is None:
+        since, more = up_to, True
     return {"records": records, "since": since, "more": more, "stop": stop}
 
 
