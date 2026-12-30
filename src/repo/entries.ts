@@ -7,6 +7,7 @@
 // caller and write nothing. undoLast(token) (#11, ADR 0028) undoes only the write the token names: the slot
 // lives in memory, is set inside the write transaction, and is checked against the stored localSeq.
 import { checkSides } from '../domain/feed-sides';
+import type { Question } from '../domain/same-event';
 import { pickRecentFoods } from '../domain/foods';
 import { cleanDetails, own } from '../domain/rebuild';
 import { normalizeComment as normalizeCommentText, normalizeFoodName, normalizePlaceName } from '../domain/text';
@@ -27,6 +28,7 @@ import type {
   LocationRef,
   SleepEntry,
   SolidsDetails,
+  TemperatureEntry,
   UtcMs,
   Uuid,
 } from '../domain/types';
@@ -113,6 +115,12 @@ export interface TimelineDayData {
 }
 export const DAMAGED_CAP = 20;
 
+/** The result of one answer about a pair (D-12). `copy`: the entry Bring back added. */
+export interface AnswerResult {
+  undo: UndoToken;
+  copy?: Entry;
+}
+
 export interface EntryRepository {
   create(input: NewEntryInput, guard?: CareSaveGuard): Promise<WriteResult>;
   /**
@@ -176,6 +184,21 @@ export interface EntryRepository {
   createBatch(inputs: readonly NewEntryInput[], opts: { expectedZone: IanaZone; ids?: readonly Uuid[] }): Promise<BatchResult>;
   /** Mints n UUIDv4 with deps.uuid(); the catch-up screen calls it once per save attempt. */
   newBatchIds(n: number): Uuid[];
+
+  // D-12 (docs/design/same-event.md 3, 5 and 8). STUBS for #250, not built.
+  /** The open questions. With `range`, entries starting in [from, to] and the row bounds of design 8; else all. */
+  questions(range?: { from: UtcMs; to: UtcMs }): Promise<Question[]>;
+  /** The full search: every question, and `olderToCheck` is stored (design 3). */
+  searchAll(): Promise<Question[]>;
+  /** Open questions with both starts more than 7 days ago, as the last full search counted them. */
+  olderToCheck(): Promise<{ medicine: number; other: number }>;
+  /** Each answer is one rw transaction with one Undo (design 5.1). ConflictError 'entry-changed' when not as shown. */
+  keepOne(pair: Question, keepId: Uuid): Promise<AnswerResult>;
+  keepBoth(pair: Question): Promise<AnswerResult>;
+  bringBack(question: Question, id: Uuid): Promise<AnswerResult>;
+  leaveDeleted(question: Question): Promise<AnswerResult>;
+  /** The reading a medicine entry links to; a live look-alike or copy when that one is deleted (design 5.6). */
+  linkedReading(readingId: Uuid): Promise<TemperatureEntry | undefined>;
 }
 
 // ---- Helpers ---------------------------------------------------------------
@@ -460,7 +483,20 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     return entry;
   }
 
+  const notBuilt = async (): Promise<never> => {
+    throw new Error('D-12: not built');
+  };
+
   return {
+    questions: notBuilt,
+    searchAll: notBuilt,
+    olderToCheck: notBuilt,
+    keepOne: notBuilt,
+    keepBoth: notBuilt,
+    bringBack: notBuilt,
+    leaveDeleted: notBuilt,
+    linkedReading: notBuilt,
+
     async create(input, guard) {
       const t = deps.now();
       const z = deps.zone();
