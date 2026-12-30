@@ -5112,3 +5112,131 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | D-12, F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 F-09 an import after a new id works and notes nothing as taken | passing |
 | D-06 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-06 the app's own untouched Home and time zone are not counted | passing |
 | D-07 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 the server's next word of the same version is not dropped as answered | passing |
+
+## #256 Start command, deploy, backup and restore (Phase 2 piece 7)
+
+pytest, from `server/`. The commands, options and file names assumed are listed at the top of `server/tests/ops.py`. Tests of file modes and of the socket from systemd are skipped on Windows and run in CI on Linux. Real systemd, a real drive and the README on a Pi are left to piece 8 (design §13).
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_BKP_01_three_nights_give_three_dated_readable_copies` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_new_drive_is_marked_with_this_databases_server_id` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_new_drive_never_takes_over_another_databases_drive` | passing |
+| BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_01_the_name_is_the_utc_date_also_at_midnight_and_on_dst_nights` | passing |
+| BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_01_a_second_backup_on_one_day_keeps_one_good_copy_of_that_day` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_an_empty_database_is_backed_up_too` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_missing_database_is_refused_and_not_made` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_missing_drive_gives_a_copy_on_the_sd_card` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_folder_that_is_not_a_mount_point_gets_nothing` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_drive_without_this_databases_marker_gets_nothing` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_full_drive_or_a_damaged_copy_leaves_the_drive_as_it_was` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_copy_with_fewer_records_than_the_last_good_one_is_not_taken` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_copy_with_a_lower_highest_rev_than_the_last_good_one_is_not_taken` | passing |
+| P-06, BKP-02 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_BKP_02_the_first_backup_after_a_restore_of_an_older_copy_succeeds` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_entries_written_while_it_copies_give_a_whole_copy` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_it_takes_the_entries_that_are_only_in_the_wal_file` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_it_keeps_the_newest_30_by_count_not_by_date` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_failed_night_removes_none_of_the_30` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_week_without_the_drive_keeps_the_newest_3_on_the_sd_card` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_backupAt_is_null_until_a_backup_was_made` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_backupAt_is_the_time_of_the_last_good_copy_on_the_drive` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_failed_backup_and_the_sd_copy_leave_backupAt_as_it_was` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_damaged_status_file_gives_no_backup_time_and_sync_still_works` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_BKP_01_killed_at_any_step_the_drive_holds_only_whole_copies` | passing |
+| P-05 | 2 | `server/tests/test_cli_backup.py` | `test_P_05_copies_and_the_status_file_can_be_read_by_their_owner_only` | passing in CI (Linux only) |
+| P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_the_data_is_the_backups` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_the_old_database_is_moved_aside_never_deleted` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_a_second_restore_keeps_what_the_first_one_put_aside` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_after_a_power_cut_the_wal_file_is_moved_with_its_database` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_the_same_server_keeps_its_id_and_the_larger_rev_counter` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_the_backups_counter_is_kept_when_it_is_the_larger` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_a_clock_that_once_ran_ahead_does_not_lock_the_phones_out` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_without_a_readable_file_of_the_same_server_the_server_gets_a_new_id` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_without_the_drive_it_restores_the_sd_card_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_a_backup_that_is_no_good_stops_everything` | passing |
+| P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_the_running_server_lets_go_and_answers_503_until_the_answer` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_after_restore_the_server_writes_into_the_restored_file` | passing |
+| P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_killed_at_any_step_it_can_be_run_again` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_check_accepts_a_sound_database_and_changes_nothing` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_check_refuses_what_is_no_sound_database` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_check_does_not_make_a_missing_database` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_opens_no_port_and_leaves_no_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_fails_on_a_bad_newest_copy_and_still_cleans_up` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_takes_the_newest_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_without_a_copy_to_read_says_so` | passing |
+| P-05 | 2 | `server/tests/test_cli_restore.py` | `test_P_05_the_restored_and_the_moved_files_can_be_read_by_their_owner_only` | passing in CI (Linux only) |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_starts_the_server_with_the_apps_files` | passing |
+| P-09, P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_09_P_05_serve_opens_only_the_named_port_on_127_0_0_1` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_without_a_database_answers_503_and_makes_none` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_with_a_damaged_database_still_starts_and_answers_503` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_without_a_port_or_a_socket_from_systemd_is_refused` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_without_a_port_uses_the_socket_that_systemd_holds` | passing in CI (Linux only) |
+| P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_05_phones_add_makes_a_database_only_its_owner_can_read` | passing in CI (Linux only) |
+| P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_05_every_command_runs_with_umask_077` | passing in CI (Linux only) |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_deploy_switches_to_a_release_that_starts` | passing |
+| N-06, N-07 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_N_07_deploy_copies_the_database_before_the_update` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_a_release_that_does_not_start_leaves_the_old_one_running` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_deploy_refuses_what_is_no_release_and_restarts_nothing` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_deploy_does_not_update_over_a_damaged_database` | passing |
+| P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_05_each_service_runs_as_its_own_user_with_umask_077` | passing |
+| P-09 | 2 | `server/tests/test_serve_deploy.py` | `test_P_09_no_service_has_a_way_out_of_the_pi` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_each_service_runs_its_command` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_the_server_restarts_after_a_crash_and_has_a_memory_limit` | passing |
+| N-06, P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_P_05_the_socket_unit_holds_the_port_on_127_0_0_1_only` | passing |
+| P-06, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_P_06_P_07_the_timers_make_a_missed_run_up` | passing |
+| N-08, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_N_08_P_07_the_readme_shows_how_to_run_each_command` | passing |
+| P-01, P-05 | 2 | `server/tests/test_repo_files.py` | `test_P_01_P_05_git_ignores_databases_and_the_host_file` | passing |
+| P-01, P-05 | 2 | `server/tests/test_repo_files.py` | `test_P_01_P_05_no_committed_file_names_the_real_machine_or_a_home_folder` | passing |
+| P-05 | 2 | `server/tests/test_repo_files.py` | `test_P_05_the_deploy_files_hold_no_port_number` | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_beaten_is_capped_and_every_replaced_version_is_still_told` | passing |
+| D-12, BKP-02 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_BKP_02_what_offers_replace_is_all_told_although_offers_do_not_fetch` | passing |
+| P-06 | 2 | `server/tests/test_cli_faults.py` | `test_P_06_a_copy_that_holds_more_is_kept_when_the_day_is_copied_again` | passing |
+| P-06 | 2 | `server/tests/test_cli_faults.py` | `test_P_06_without_a_status_file_the_newest_copy_on_the_drive_is_the_measure` | passing |
+| P-06 | 2 | `server/tests/test_cli_faults.py` | `test_P_06_a_damaged_copy_of_the_same_day_is_replaced` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_faults.py` | `test_BKP_03_when_the_card_fails_too_it_says_that_there_is_no_backup_at_all` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_faults.py` | `test_BKP_03_an_sd_copy_of_a_database_that_lost_entries_pushes_no_older_copy_out` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_no_backup_while_a_restore_is_unfinished` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_no_phone_command_while_a_restore_is_unfinished` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_the_database_itself_is_not_taken_as_a_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_busy_database_stops_the_restore_and_it_can_be_run_again` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_faults.py` | `test_D_04_P_07_an_unreadable_note_gives_a_new_id` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_move_that_keeps_failing_says_what_to_do_and_loses_nothing` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_file_that_is_gone_before_it_is_moved_is_no_fault` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_an_error_in_the_middle_says_how_to_go_on` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_marker_that_cannot_be_written_is_put_right_by_the_next_backup` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_serve_refuses_a_folder_without_the_app` | passing |
+| P-05 | 2 | `server/tests/test_cli_faults.py` | `test_P_05_root_is_refused_at_another_users_database` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_deploy_leaves_a_real_folder_in_the_links_place_alone` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_no_deploy_while_a_restore_is_unfinished` | passing |
+| P-05 | 2 | `server/tests/test_cli_faults.py` | `test_P_05_deploy_changes_nothing_unless_funnel_is_surely_off` | passing |
+| P-05 | 2 | `server/tests/test_cli_faults.py` | `test_P_05_funnel_off_lets_the_deploy_go_on` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_a_restart_command_that_fails_or_is_missing_counts_as_not_started` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_without_a_database_a_release_that_answers_503_has_started` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_health_is_the_status_or_nothing` | passing |
+| N-07 | 2 | `server/tests/test_cli_faults.py` | `test_N_07_the_newest_3_copies_from_before_updates_are_kept` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_restore_test_fails_on_a_copy_that_lacks_a_table` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_a_phone_cut_off_since_the_copy_stays_out_without_a_question` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_a_lost_phones_token_does_not_come_back_with_a_new_phone_of_its_name` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_an_interrupted_restore_keeps_the_server_closed` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_as_root_deploy_works_in_the_servers_folder_as_its_owner` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_the_readme_shows_how_to_cut_off_a_lost_phone_and_after_disconnect` | passing |
+| N-08, P-07 | 2 | `server/tests/test_cli_review.py` | `test_N_08_P_07_the_readme_covers_a_dead_card_a_replugged_drive_and_a_failed_update` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_a_copy_whose_tables_are_not_exactly_ours_is_refused` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_check_refuses_a_meta_table_that_is_not_valid` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_check_refuses_a_file_larger_than_the_server_makes_them` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_review.py` | `test_BKP_03_a_database_that_is_not_quite_right_still_gets_a_copy_on_the_sd_card` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_install_runs_python_isolated_and_from_the_root_folder` | passing |
+| N-06, N-07 | 2 | `server/tests/test_cli_review.py` | `test_N_06_N_07_deploy_prints_the_restore_line_when_no_release_answers` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_restore_works_without_a_drive` | passing |
+| N-06 | 2 | `server/tests/test_cli_review.py` | `test_N_06_each_release_brings_its_own_libraries` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_review.py` | `test_BKP_03_copies_of_another_database_on_the_card_are_left_alone` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_while_a_restore_is_unfinished_every_refusal_says_how_to_finish` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_review.py` | `test_P_06_BKP_01_a_copy_with_a_broken_index_is_refused` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_restore_refuses_a_copy_with_a_broken_index` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_the_wal_file_of_an_unreadable_database_is_moved_aside` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_a_request_already_under_way_saves_nothing_once_a_restore_began` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_review.py` | `test_P_06_BKP_01_a_copy_is_flushed_before_it_gets_its_name_and_its_folder_after` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_a_backup_time_from_a_clock_that_was_ahead_is_forgotten` | passing |
+| N-07 | 2 | `server/tests/test_cli_review.py` | `test_N_07_deploy_keeps_its_new_copy_when_the_clock_is_behind` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_new_drive_on_another_databases_drive_says_what_to_do` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_a_restore_during_a_backup_keeps_its_own_starting_point` | passing |

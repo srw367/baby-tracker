@@ -1,0 +1,9 @@
+[Unit]
+Description=Baby tracker: test the newest backup every week
+
+[Timer]
+OnCalendar=Sun *-*-* 04:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

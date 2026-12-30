@@ -1,0 +1,14 @@
+# systemd holds the port, also while the server is stopped or has crashed, so no other program on the Pi can
+# take it and answer at the app's address (design section 1). install.sh puts the number in from host.env.
+[Unit]
+Description=Baby tracker: the port
+
+[Socket]
+ListenStream=127.0.0.1:@PORT@
+# Never give the port up, however often the server fails to start.
+TriggerLimitIntervalSec=0
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=sockets.target

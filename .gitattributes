@@ -1,0 +1,2 @@
+# The server runs on Linux: its files keep Unix line ends, also in a release made on Windows.
+server/** text=auto eol=lf

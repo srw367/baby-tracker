@@ -5,17 +5,19 @@
 
 import json
 import os
+import re
 import sqlite3
 import uuid
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from .decide import LAST_TIME, check_record, decide, equal, to_json
+from .decide import LAST_TIME, UUID, check_record, decide, equal, to_json
 
 MAX_DB_BYTES = 200_000_000  # at this size nothing more is stored (code "full")
 MAX_IDS = {"entries": 60_000, "places": 1_000, "sharedSettings": 1_000, "pair": 5_000}  # new ids (code "full")
 MAX_COUNT = 2**53 - 1  # the largest `base` or `seq`: the largest whole number the app can count to exactly
+NO_CUT = MAX_COUNT  # above every rev: `beaten` was not cut short
 
 # Table steps, each a tuple of SQL statements; PRAGMA user_version counts them.
 # A step that has shipped is never edited: a change to the tables is a new step at the end.
@@ -78,8 +80,121 @@ def open_store(path) -> sqlite3.Connection:
 
 def has_tables(path) -> bool:
     """Whether the file at `path` already has this program's tables. Only reads it."""
-    with closing(sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)) as db:
+    with closing(_open_existing(path)) as db:
         return _user_version(db) > 0
+
+
+def _open_existing(path, mode: str = "ro") -> sqlite3.Connection:
+    """Opens a file that is there: "ro" only reads it, "rw" can also write. Neither makes a new file."""
+    return sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode={mode}", uri=True, autocommit=True)
+
+
+# For backup, restore and deploy, which work on files the server may have open.
+
+def check_database(path) -> dict:
+    """Refuses a file that is not a sound database of exactly this program's shape. Only reads it.
+    Returns what read_facts does.
+    """
+    if Path(path).stat().st_size > 2 * MAX_DB_BYTES:  # the server stops adding at MAX_DB_BYTES
+        raise ForeignDatabase("the file is larger than the server ever makes its database")
+    with closing(_open_existing(path)) as db:
+        _check_sound(db)
+        version = _user_version(db)
+        if version > len(STEPS):
+            raise NewerDatabase(f"the database is at step {version}, this program knows {len(STEPS)}")
+        # An extra trigger could undo what `restore` writes, and a missing one lets versions be changed.
+        if version == 0 or _shape(db) != _shape_after(STEPS[:version]):
+            raise ForeignDatabase("the file's tables are not those of this program")
+        if not _is_valid_meta(dict(db.execute("SELECT key, value FROM meta"))):
+            raise ForeignDatabase("the database's `meta` table is not valid")
+        return _facts(db)
+
+
+def _shape(db: sqlite3.Connection) -> list:
+    """Every table, index, trigger and view, as it was written."""
+    return db.execute("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").fetchall()
+
+
+def _shape_after(steps: list) -> list:
+    with closing(sqlite3.connect(":memory:", autocommit=True)) as db:
+        for step in steps:
+            for statement in step:
+                db.execute(statement)
+        return _shape(db)
+
+
+def _is_valid_meta(meta: dict) -> bool:
+    """A server id and a rev counter, and nothing else."""
+    return (set(meta) == {"server", "rev"} and all(isinstance(value, str) for value in meta.values())
+            and re.fullmatch(UUID, meta["server"]) is not None
+            and re.fullmatch("[0-9]{1,13}", meta["rev"]) is not None and int(meta["rev"]) <= LAST_TIME)
+
+
+def count_versions(path) -> dict:
+    """{"records", "highest_rev"} of a sound file, asking no more of it. For the copy on the SD card: a
+    database that is not quite right still gets one.
+    """
+    with closing(_open_existing(path)) as db:
+        _check_sound(db)
+        records, highest = db.execute("SELECT COUNT(*), MAX(rev) FROM versions").fetchone()
+        return {"records": records, "highest_rev": highest or 0}
+
+
+def read_server_id(path) -> str | None:
+    with closing(_open_existing(path)) as db:
+        row = db.execute("SELECT value FROM meta WHERE key = 'server'").fetchone()
+        return row[0] if row else None
+
+
+def read_facts(path) -> dict:
+    """What `backup` and `restore` compare: {"server", "counter", "records", "highest_rev",
+    "tokens": {phone name: hash of its token}} for the phones that are connected.
+    """
+    with closing(_open_existing(path)) as db:
+        return _facts(db)
+
+
+def _facts(db: sqlite3.Connection) -> dict:
+    records, highest = db.execute("SELECT COUNT(*), MAX(rev) FROM versions").fetchone()
+    tokens = db.execute("SELECT name, token_hash FROM phones"
+                        " WHERE token_hash IS NOT NULL AND revoked IS NOT 1 ORDER BY name").fetchall()
+    return {"server": server_id(db), "counter": last_rev(db), "records": records, "highest_rev": highest or 0,
+            "tokens": dict(tokens)}
+
+
+def read_every_record(path) -> None:
+    """Reads every version the way a sync does. Raises ValueError for one that can't be read."""
+    with closing(_open_existing(path)) as db:
+        for table, record_id in db.execute("SELECT DISTINCT tbl, id FROM versions").fetchall():
+            versions(db, table, record_id)
+        totals(db)
+
+
+def copy_database(source, target) -> None:
+    """A whole copy with SQLite's online backup, also of what is only in the -wal file. The server may go on."""
+    with closing(_open_existing(source)) as db, closing(sqlite3.connect(target, autocommit=True)) as copy:
+        db.backup(copy)
+        # The copy is one file that stands for itself: reading it later makes no -wal file beside it.
+        copy.execute("PRAGMA journal_mode = DELETE").fetchone()
+
+
+def wait_for_writers(path) -> None:
+    """Returns once no request is being saved in the database."""
+    with closing(_open_existing(path, "rw")) as db:
+        db.execute("BEGIN IMMEDIATE")  # waits up to 5 seconds for the write lock
+        db.execute("ROLLBACK")
+
+
+def adjust_restored(path, server: str, counter: int, tokens: dict) -> None:
+    """For `restore`, on a copy that nobody else has open: the server id, the rev counter and the phones.
+    A phone keeps its token only if `tokens`, from the database being replaced, holds the same one.
+    """
+    with closing(_open_existing(path, "rw")) as db, request(db):
+        db.execute("UPDATE meta SET value = ? WHERE key = 'server'", (server,))
+        _set_last_rev(db, counter)
+        for phone in phones(db):
+            if phone["token_hash"] != tokens.get(phone["name"]):
+                revoke_phone(db, phone["name"])
 
 
 def _prepare(db: sqlite3.Connection, path) -> None:
@@ -355,21 +470,39 @@ def _is_full(db: sqlite3.Connection, table: str, record_id: str, is_new: bool) -
 
 def beaten(db: sqlite3.Connection, phone: int, since: int) -> list[dict]:
     """Section 4.1: {"table", "id", "rev", "record"} of each version this phone's edits newer than since replaced."""
+    return beaten_page(db, phone, since)[0]
+
+
+def beaten_page(db: sqlite3.Connection, phone: int, since: int, max_bytes: int = NO_CUT) -> tuple[list[dict], int]:
+    """(The oldest of `beaten` that fit into max_bytes of JSON, cut).
+
+    `cut` is NO_CUT if they all fit. Otherwise it is the rev just before the first one left out: the phone's
+    `since` must not pass it, or that one would never be told.
+    """
     # By phone, not phone number, so a new number loses no notice.
-    rows = db.execute("SELECT old.tbl, old.id, old.rev, old.body FROM versions AS new"
+    rows = db.execute("SELECT new.rev, old.tbl, old.id, old.rev, old.body FROM versions AS new"
                       " JOIN versions AS old ON old.rev = new.beat"
                       " WHERE new.phone = ? AND new.rev > ? AND new.beat IS NOT NULL ORDER BY new.rev",
                       (phone, since))
-    return [{"table": table, "id": record_id, "rev": rev, "record": json.loads(body)}
-            for table, record_id, rev, body in rows]
+    told, size = [], 0
+    for new_rev, table, record_id, rev, body in rows:
+        entry = {"table": table, "id": record_id, "rev": rev, "record": json.loads(body)}
+        size += len(to_json(entry).encode()) + 1  # the comma
+        if size > max_bytes:
+            return told, new_rev - 1
+        told.append(entry)
+    return told, NO_CUT
 
 
-def changes(db: sqlite3.Connection, since: int, schema_version: int, limit: int = 500) -> dict:
-    """{"records": [{"table", "rev", "record"}], "since", "more", "stop": None or "update-app"} (section 2)."""
+def changes(db: sqlite3.Connection, since: int, schema_version: int, limit: int = 500, cut: int = NO_CUT) -> dict:
+    """{"records": [{"table", "rev", "record"}], "since", "more", "stop": None or "update-app"} (section 2).
+
+    `cut` is from beaten_page: no record above it is fetched.
+    """
     # One row more than the page holds tells whether there are more.
-    rows = db.execute("SELECT tbl, rev, body FROM versions AS v WHERE rev > ?"
+    rows = db.execute("SELECT tbl, rev, body FROM versions AS v WHERE rev > ? AND rev <= ?"
                       " AND rev = (SELECT MAX(rev) FROM versions WHERE tbl = v.tbl AND id = v.id)"
-                      " ORDER BY rev LIMIT ?", (since, limit + 1)).fetchall()
+                      " ORDER BY rev LIMIT ?", (since, cut, limit + 1)).fetchall()
     records, more, stop = [], len(rows) > limit, None
     for table, rev, body in rows[:limit]:
         record = json.loads(body)
@@ -380,6 +513,9 @@ def changes(db: sqlite3.Connection, since: int, schema_version: int, limit: int 
         records.append({"table": table, "rev": rev, "record": record})
     if records:
         since = records[-1]["rev"]
+    # `beaten` was cut and every record up to there is here: the phone moves on to the cut and asks again.
+    if cut < NO_CUT and not more and stop is None:
+        since, more = cut, True
     return {"records": records, "since": since, "more": more, "stop": stop}
 
 

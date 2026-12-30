@@ -240,3 +240,6 @@ baby-tracker-*.txt
 
 # Server databases hold real entries (Phase 2)
 *.sqlite*
+
+# The host names, addresses and ports of the real machine (server/host.env.example shows the shape)
+host.env

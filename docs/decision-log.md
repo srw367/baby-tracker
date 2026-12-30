@@ -408,3 +408,6 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 400 | 2026-12-30 | A notice about a version that no server stores is never pushed out of the list, like medicine; only the others stop at 50. | PM | #245, D-12 |
 | 401 | 2026-12-30 | "Keep both" also covers copies. The notice list moves from piece 2 to piece 6. | PM | #250, #253 |
 | 402 | 2026-12-30 | A backup time out of bounds in a server's reply counts as unknown; the reply is still applied. | PM | #253, P-06 |
+| 403 | 2026-12-30 | Every answer to a notice gets an Undo, as in "Logged twice?". Undo of "Keep as it is" always brings the notice back. | PM | #253, N-09, D-07 |
+| 404 | 2026-12-30 | After a restore only the phones that the replaced database still let in stay connected; `restore` asks nothing. | PM | #256, P-05 |
+| 405 | 2026-12-30 | The server's Python is merged before the PO has read it. The PO reads it later; until then no real data goes on the Pi. | PO (merge now), PM (condition) | #235, #241, #252, #258 |

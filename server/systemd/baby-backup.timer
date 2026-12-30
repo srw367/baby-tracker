@@ -1,0 +1,10 @@
+[Unit]
+Description=Baby tracker: backup every night
+
+[Timer]
+OnCalendar=*-*-* 03:10:00
+# A night when the Pi was off is made up at its next start.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
