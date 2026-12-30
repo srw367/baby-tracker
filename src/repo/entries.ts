@@ -570,12 +570,16 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     const now = deps.now();
     const older = found.filter((q) => Math.max(q.a.entry.start, q.b?.entry.start ?? 0) < now - OLDER_MS);
     const medicine = older.filter((q) => q.a.entry.kind === 'medicine').length;
-    await db.transaction('rw', db.deviceMeta, async () => {
-      // With no question and no number stored there is nothing to keep, and nothing is written.
-      if (found.length === 0 && !(await db.deviceMeta.get('olderToCheck')) && !(await db.deviceMeta.get('olderSearch'))) return;
-      await db.deviceMeta.put({ key: 'olderToCheck', value: { medicine, other: older.length - medicine } });
-      await db.deviceMeta.put({ key: 'olderSearch', value: { at: now, deleted: older.filter((q) => q.ask !== 'twice').length } });
-    });
+    // With no question and no number stored there is nothing to keep. Asked before a write is opened: one that waits
+    // behind another tab's transaction holds up every later read of the store (D-07).
+    const keeps = async () => found.length > 0 || !!(await db.deviceMeta.get('olderToCheck')) || !!(await db.deviceMeta.get('olderSearch'));
+    if (await keeps()) {
+      await db.transaction('rw', db.deviceMeta, async () => {
+        if (!(await keeps())) return;
+        await db.deviceMeta.put({ key: 'olderToCheck', value: { medicine, other: older.length - medicine } });
+        await db.deviceMeta.put({ key: 'olderSearch', value: { at: now, deleted: older.filter((q) => q.ask !== 'twice').length } });
+      });
+    }
     markSearched(db.name, true);
     return found;
   }

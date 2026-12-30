@@ -5013,6 +5013,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | D-12, D-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 D-09 it runs again after an import that no search followed | passing |
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 the first search writes no row where it finds nothing, and is not repeated | passing |
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 after a search it runs again only when more than a day has passed | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 D-07 a search with no question and no stored number opens no write transaction | passing |
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 with nothing stored, only a question that Home found sets the day to look back from | passing |
 
 ## #253 Connect the phones, header line, Settings, notices (sync-and-server.md section 13, piece 6): tests first
