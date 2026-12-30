@@ -111,12 +111,13 @@ class Facts:
 
     @classmethod
     def from_note(cls, note: dict[str, object]) -> Facts:
-        """ Read what `to_note` wrote.
+        """ Read what `to_note` wrote, in this release or another: unknown keys are left out.
 
             :param note: The object
             :return facts: The facts
         """
-        return cls(**note)
+        return cls(records=note.get("records", 0), highest_rev=note.get("highest_rev", 0), server=note.get("server"),
+                   counter=note.get("counter"), tokens=note.get("tokens", {}))
 
 
 class Store:

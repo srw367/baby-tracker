@@ -133,6 +133,38 @@ def test_D_04_P_07_an_unreadable_note_gives_a_new_id(ready, tools):
     assert ready.server_id() != server
 
 
+@pytest.mark.parametrize("key,value", [("later", 1), ("records", None), ("counter", None)],
+                         ids=["unknown key", "no records", "no counter"])
+def test_P_07_a_note_of_another_release_never_keeps_the_server_closed(ready, tools, key, value):
+    server, counter = ready.server_id(), ready.counter()
+    old = {"server": server, "counter": counter, "records": 1, "highest_rev": 1, "tokens": {}}
+    if value is None:
+        del old[key]
+    else:
+        old[key] = value
+    backup.restore_note(ready.db).write_text(json.dumps({"aside": "set-aside/made-up", "old": old}), encoding="utf-8")
+    restore_(ready, tools).ok()
+    assert ready.health() == 200
+    # Without the counter a rev could be used twice under the old id.
+    assert (ready.server_id() == server) == (key != "counter")
+
+
+def test_P_07_the_note_stays_until_the_marker_and_the_status_file_are_written(ready, tools, monkeypatch):
+    real = backup.write_text
+
+    def stop_at_the_status_file(path, text):
+        if path == backup.status_file(ready.db):
+            raise OSError("made up: the power is cut")
+        real(path, text)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(backup, "write_text", stop_at_the_status_file)
+        restore_(ready, tools).refused()
+    assert backup.restore_note(ready.db).exists() and ready.health() == 503
+    restore_(ready, tools).ok()
+    assert ready.health() == 200
+
+
 def test_P_07_a_move_that_keeps_failing_says_what_to_do_and_loses_nothing(ready, tools, monkeypatch):
     bodies = ready.bodies()
     with monkeypatch.context() as patch:

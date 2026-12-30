@@ -204,7 +204,7 @@ class Restore:
             :return counter: The rev counter
         """
         # The same server, read soundly: keep the id and the larger counter, so that no rev is used twice.
-        if old and old.server == copy.server:
+        if old and old.server == copy.server and old.counter is not None:
             return copy.server, max(old.counter, copy.counter)
         # In every other case a new id, so that an old id never comes back with a lower counter.
         return str(uuid.uuid4()), copy.counter

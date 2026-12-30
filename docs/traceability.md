@@ -5205,6 +5205,8 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_file_that_is_gone_before_it_is_moved_is_no_fault` | passing |
 | P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_an_error_in_the_middle_says_how_to_go_on` | passing |
 | P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_marker_that_cannot_be_written_is_put_right_by_the_next_backup` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_note_of_another_release_never_keeps_the_server_closed` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_the_note_stays_until_the_marker_and_the_status_file_are_written` | passing |
 | N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_serve_refuses_a_folder_without_the_app` | passing |
 | P-05 | 2 | `server/tests/test_cli_faults.py` | `test_P_05_root_is_refused_at_another_users_database` | passing |
 | N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_deploy_leaves_a_real_folder_in_the_links_place_alone` | passing |
