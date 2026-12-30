@@ -1476,7 +1476,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 after importing a file, choosing it again says everything is already here, with no Import button; nothing changes | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 the summary of a file made by this phone says so | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 %s: reason text, "Nothing was changed", no Import button, stores unchanged | passing |
-| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a running timer on the phone and a different running sleep in the file: the running-timer text, nothing changed | failing: expects the refusal that ADR 0075 replaces for another device's timer; PM to decide |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a running timer on the phone and a different running sleep in the file: the running-timer text, nothing changed | failing: expects the refusal that ADR 0076 replaces for another device's timer; PM to decide |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a bad record is listed as app text with each variable part in a bdi, and Choose another file returns to the picker | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 touch targets on the import screen: the file chooser, Import, Cancel, Choose another file are at least 60 px | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 / N-02.3 the picker, the summary and a refusal use the dark tokens | passing |
@@ -4740,8 +4740,8 @@ Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's
 | D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 a lower rev in a reply that is not late is taken: a new server after a clock that ran ahead | passing |
 | D-05, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-05 D-04 deleting a row that is damaged on this phone only: the server deletes its own version and keeps the values | passing |
 | D-07, D-05 | 2 | `tests/unit/sync/engine.test.ts` | D-07 D-05 is read for a deletion, and refused for a record that was not one or for `kept` | passing |
-| D-09, F-04 | 2 | `tests/unit/io/import-check.test.ts` | D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0075) | passing |
-| D-09, F-04 | 2 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has another phone's running sleep B: B comes in beside it (ADR 0075) | passing |
+| D-09, F-04 | 2 | `tests/unit/io/import-check.test.ts` | D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0076) | passing |
+| D-09, F-04 | 2 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has another phone's running sleep B: B comes in beside it (ADR 0076) | passing |
 | F-04, N-09 | 2 | `tests/unit/repo/two-timers.test.ts` | F-04 N-09 one is switched and stopped, and each Undo works while the other runs | passing |
 | F-04, N-09 | 2 | `tests/unit/repo/two-timers.test.ts` | F-04 N-09 a timer started after the Stop still refuses its Undo, also beside an older one | passing |
 | F-04, D-09 | 2 | `tests/integration/two-timers.spec.ts` | F-04 D-09 two running feeds from a backup both show on Home; each is switched, stopped and undone | passing |

@@ -954,7 +954,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           const issues = validateEntry(next, { now: t, mode: 'import' }); // structure only
           if (issues.length > 0) throw new ValidationError(issues);
         }
-        // Only when the Undo sets a timer going again: changing one that runs starts nothing (ADR 0075).
+        // Only when the Undo sets a timer going again: changing one that runs starts nothing (ADR 0076).
         if (next.deleted === 0 && (rec.running !== 1 || rec.deleted === 1)) await refuseSecondTimer(next, s.beside);
         const stored: EntryRecord = { ...next, dirty: 1, localSeq: nextSeq(rec.localSeq) };
         if (next.kind === 'medicine' && s.beforeDoseConfirmed) stored.doseHistoryConfirmed = 1;

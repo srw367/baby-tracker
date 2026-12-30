@@ -1,4 +1,4 @@
-// Two running timers of one kind (ADR 0075, sync-and-server.md section 4.2): each phone started one while apart, and a
+// Two running timers of one kind (ADR 0076, sync-and-server.md section 4.2): each phone started one while apart, and a
 // sync or an import brought the other. The parent can switch, stop and undo each; starting one more stays refused.
 import { describe, expect, test } from 'vitest';
 import type { Entry } from '../../../src/domain/types';

@@ -429,7 +429,7 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(kept).toContain('corrected, not sent yet');
   });
 
-  // Fixed (ADR 0075). Seed 2536, 10 steps: each phone starts a timer, both connect, export. No phone could import the file.
+  // Fixed (ADR 0076). Seed 2536, 10 steps: each phone starts a timer, both connect, export. No phone could import the file.
   test('D-09 F-04 FAULT a backup made while each phone\'s nap timer runs cannot be imported', async () => {
     await connectBoth();
     const nap = (p: Phone) => does(p, 'start a nap', () => p.entries.startSleep({ type: 'nap', rating: null, settleMinutes: null }));

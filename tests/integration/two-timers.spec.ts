@@ -1,7 +1,7 @@
 import { test, expect, devices } from '@playwright/test';
 import { HOUR, MIN, T, asFile, envelope, fileDiaper, fixClock, getAll, importButton, main, open, openImport, pickFile } from './transfer-support';
 
-// Two running timers of one kind (ADR 0075): a backup of a synced phone holds the nap or feed each phone started. Both come
+// Two running timers of one kind (ADR 0076): a backup of a synced phone holds the nap or feed each phone started. Both come
 // in, Home shows both, and each can be switched, stopped and undone while the other runs. Made-up data only.
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 

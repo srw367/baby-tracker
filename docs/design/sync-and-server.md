@@ -335,7 +335,7 @@ the same phone *name*, the version it beat. So it is repeated until `since` has 
 - Both stop it: the later arrival wins, the other is shown.
 - Each phone started one while apart: both run and both show on Home. Nothing is stopped by itself. "Logged twice?" asks once both are stopped. While
   any runs, a new one of that kind can't be started, as today. A backup made then holds both, and an import takes both
-  (ADR 0075).
+  (ADR 0076).
 
 **Wrong clocks break today's code.** If the other phone's clock is ahead, an entry can start in this phone's future. Then Stop is refused (end
 before start) and so is any edit (`updatedAt` before `createdAt`, or "in the future"). Three changes, needed before sync:

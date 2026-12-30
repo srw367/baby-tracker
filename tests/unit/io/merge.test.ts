@@ -337,7 +337,7 @@ describe('D-09.25 running timers are never changed by an import [F-04]', () => {
     expect(r.reason).toBe('running-conflict');
   });
 
-  test('D-09.25 F-04 this phone runs sleep A, the file has another phone\'s running sleep B: B comes in beside it (ADR 0075)', () => {
+  test('D-09.25 F-04 this phone runs sleep A, the file has another phone\'s running sleep B: B comes in beside it (ADR 0076)', () => {
     const theirs = fRunningSleep(2, { createdBy: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
     expect(oc(planOf(fileOf([theirs]), { entries: [stored(A())] }), 'entries', eid(2))).toMatchObject({ outcome: 'new' });
     // With both on the phone, a file that brings no timer is read as usual.

@@ -401,7 +401,7 @@ describe('D-09.20 problems carry app values only', () => {
     );
   });
 
-  test('D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0075)', () => {
+  test('D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0076)', () => {
     const other = fRunningSleep(2, { createdBy: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
     expect(check(goodFile({ entries: [fRunningSleep(1), other] })).ok).toBe(true);
   });

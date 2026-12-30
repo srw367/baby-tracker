@@ -299,7 +299,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   if (futureCount > 0) return { ok: false, refusal: refuse('future-time', future, futureCount) };
 
   // Check 2: a running timer on this phone is never changed, and an import starts no second one of a kind from one
-  // device (F-04). Another device's may run beside this phone's, as after a sync (ADR 0075).
+  // device (F-04). Another device's may run beside this phone's, as after a sync (ADR 0076).
   const running = new Map<string, Set<string>>(); // kind and creating device -> ids
   const timersLike = (rec: Rec): Set<string> => {
     const key = `${String(rec.kind)} ${String(rec.createdBy)}`;

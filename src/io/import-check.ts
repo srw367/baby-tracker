@@ -125,7 +125,7 @@ function run(text: string, opts: { limits?: Partial<ImportLimits> | 'none' } | u
         const e = rebuilt as Entry;
         if (e.running === 1 && e.deleted === 0) {
           // Each phone may have started one while apart, so a synced phone's backup can hold several. One phone never
-          // runs two of a kind: more than that is a damaged file (ADR 0075).
+          // runs two of a kind: more than that is a damaged file (ADR 0076).
           const timer = `${e.kind} ${e.createdBy}`;
           const n = (running.get(timer) ?? 0) + 1;
           running.set(timer, n);

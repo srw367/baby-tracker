@@ -44,7 +44,7 @@ Requirement IDs appear in brackets on each design element.
 | 2 | Export writes every readable record rebuilt in canonical field order, including tombstones and running timers. Records the phone cannot read (including impossible times) go into a separate `unreadable` list in the same file, never into `entries`; the export never fails because of one bad record | §2.3, §4 | D-09, D-05, N-07 |
 | 3 | Import is two steps: a **check** (dry run: parse, version gate, migrate, rebuild, validate, plan the merge; nothing written) that shows a summary, then **Import**, which re-plans inside one Dexie transaction and writes all or nothing. Deletions need a second confirmation | §5, §8.2 | D-09, N-07, D-05 |
 | 4 | Merge rule for an id that already exists: a tombstone wins (D-05); untouched seed records (Home, home zone) and unreadable local records take the file's copy; otherwise **this phone's copy is kept**. Clocks and `rev` are never used to decide; a file's `rev` is never taken: a new record gets `rev = null`, and a valid record the phone already has keeps the phone's `rev` (#230, §5.7) | §6, ADR 0027 | D-04, D-05, D-09 |
-| 5 | Any import that would change an entry running on this phone, or start a second timer of one kind from one device, is refused ("Stop the timer first"). Another device's runs beside it (ADR 0075) | §6 | F-04, D-09 |
+| 5 | Any import that would change an entry running on this phone, or start a second timer of one kind from one device, is refused ("Stop the timer first"). Another device's runs beside it (ADR 0076) | §6 | F-04, D-09 |
 | 6 | Times have a fixed upper bound `LATEST_TIME_MS` (2100-01-01) in every validation mode; an import with a time more than one day after the phone's `now()` is refused | §5.5, §5.6 | D-10, D-09 |
 | 7 | CSV is export only: one file, one row per **live** entry (tombstones are only in the JSON), home-zone and UTC times, stored codes and amounts as entered; every cell quoted and formula-neutralised | §3, ADR 0027 | D-09, D-10, D-11, P-09 |
 | 8 | Saving on iOS: two taps (Export prepares the file, Save opens the share sheet with `navigator.share({ files })`); there is no download fallback (decision 248, ADR 0040). The screen tells the parent to choose Save to Files, On My iPhone. Except on Apple devices the same JSON is shared as `.txt`, with its own wording | §7, §7.1, ADR 0027, ADR 0055 | D-09, P-09 |
@@ -475,7 +475,7 @@ Order (each step stops at the first file-level problem):
      `"__proto__"`) is not counted again as a duplicate;
    - more than one non-deleted running entry of one kind **from one device** (`createdBy`) in the file →
      `running/duplicate-timer`. Timers of one kind from different devices are accepted: each phone may have started one
-     while apart (ADR 0075).
+     while apart (ADR 0076).
 10. Any problem → `{ reason: 'bad-records' }`. **The whole file is refused**;
     nothing is partly imported [D-09, data-model §7.1].
 
@@ -685,7 +685,7 @@ After the outcomes are known (§6), these checks can refuse the import:
      same kind **and the same `createdBy`**, on this phone or in the file (e.g.
      this phone runs sleep A and the file has a different running sleep B that
      this phone also started). One that another device started runs beside it,
-     as after a sync (ADR 0075). The preview records which timers run beside the
+     as after a sync (ADR 0076). The preview records which timers run beside the
      ones brought, so a timer started before the confirmation gives `changed`.
 3. **Totals**: stored count + new records above `TOTAL_ENTRIES_MAX`,
    `TOTAL_PLACES_MAX` or `TOTAL_SETTINGS_MAX` (`pair:` records not counted) →
@@ -1355,7 +1355,7 @@ D-09.3 is revised below. D-09.6 to D-09.8 are in `solids.md` §13.
 | D-09.24 | Local unreadable: a stored entry with the file's id but `details: null` → `updated` (`local-unreadable`) and afterwards it is the file's valid record |
 | D-09.38 | Damaged local tombstone stays deleted [D-05]: a stored entry with the file's id, `details: null` and own `deleted: 1`, against a valid live file copy → `updated` (`local-unreadable`) and stored deleted (`deleted 1`, not in `listByDay`); the same with `deleted` only on the prototype (not own) → stored live; a damaged `home` place with own `deleted: 1` → `skipped` (`local-deleted`) |
 | D-09.94 | Deletion keeps this phone's values (#202) [D-05]: a corrected entry of each kind deleted by a file is stored with this phone's values and `deleted: 1`; a second import writes nothing; imports in both directions settle; an entry already deleted here, a running entry and a stale preview behave as before; places and damaged records as before |
-| D-09.25 | Running timers [F-04]: this phone runs sleep A, the file has a different running sleep B from the same device → `running-conflict`, nothing written; from another device → imported beside A (ADR 0075); a file tombstone for running sleep A → `running-conflict`; a file copy of A with another comment → `skipped` (`local-differs`, no change, no refusal); a file copy of running A that is unreadable locally is handled by row 3 (a damaged record is not a running timer); the same running sleep on both sides → `unchanged`; a running feed in the file while a sleep runs here → imported |
+| D-09.25 | Running timers [F-04]: this phone runs sleep A, the file has a different running sleep B from the same device → `running-conflict`, nothing written; from another device → imported beside A (ADR 0076); a file tombstone for running sleep A → `running-conflict`; a file copy of A with another comment → `skipped` (`local-differs`, no change, no refusal); a file copy of running A that is unreadable locally is handled by row 3 (a damaged record is not a running timer); the same running sleep on both sides → `unchanged`; a running feed in the file while a sleep runs here → imported |
 | D-09.36 | Future times at plan time: with `now` fixed, a file entry whose `start` (or `end`, a segment time, `createdAt`, `updatedAt`) is `now + 1 day + 1 ms` → `future-time` with a problem for that record; `now + 1 day` exactly → accepted; nothing written |
 | N-10.2 | Totals after the merge: with `TOTAL_ENTRIES_MAX` injected as 10, 8 stored + 3 new → `storage-limit`, nothing written; 7 + 3 → imported; the same for places and settings with their caps. The default constants (25 MiB, 60,000, 1,000, 1,000, 100 MB, 1 day) are pinned by a test with a comment pointing to data-model §4.4 |
 | N-10.3 | Storage estimate: with `deps.estimate` returning `usage` 99 MB and a 2 MB file → `over-budget`, nothing written, and `estimate` was called before any transaction opened; usage 50 MB → imported; `estimate` missing (`null`) or throwing → the check is skipped and the import proceeds |
