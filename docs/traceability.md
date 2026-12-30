@@ -4354,3 +4354,14 @@ D-09.22 above still holds for new records and for phone rows with no rev; D-09.1
 | D-12, N-10 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 N-10 200 pairs: the first question and each next one show within 2 s, and the place in the list is kept | passing |
 | D-12, S-13 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 S-13 Home opens within 2 s with two years of entries, and then counts the recent pairs | passing |
 | D-12 | 2 | `tests/integration/twice-many.spec.ts` | D-12.9 after the screen is closed Home counts every open question | passing |
+| D-12, N-09 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.45 N-09 {case}: a press in the first 800 ms does not count | passing |
+| D-12, N-09 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.45 N-09 the next question also waits | passing |
+| D-12, N-09 | 2 | `tests/integration/twice-screen.spec.ts` | D-12.45 N-09 the wait is counted from when the question is on screen, not from when it was built | passing |
+| D-12 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.42 a question older than 7 days that was on the phone before the update shows on Home | passing |
+| D-12, D-09 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 D-09 leaving while the import runs: the older question still shows on Home | passing |
+| D-12, D-09 | 2 | `tests/integration/twice-entry.spec.ts` | D-12.40 D-09 an import marks a full search as due before it writes, so a closed app still gets one | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 the first time after the update it runs, whatever Home found; then not again | passing |
+| D-12, D-09 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 D-09 it runs again after an import that no search followed | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 the first search writes no row where it finds nothing, and is not repeated | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 after a search it runs again only when more than a day has passed | passing |
+| D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 with nothing stored, only a question that Home found sets the day to look back from | passing |

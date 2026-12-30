@@ -313,7 +313,9 @@ export const home: Screen = (root, ctx) => {
           clearTimeout(showLimit);
           show();
           for (const c of cards.values()) c.opened();
-          void ctx.entries.keepOlderCurrent(v.twice.recent.length > 0).catch(() => {});
+          // After the first frame: the search that is due after an update or an import reads the whole history.
+          const found = v.twice.recent.length > 0;
+          requestAnimationFrame(() => setTimeout(() => void ctx.entries.keepOlderCurrent(found).catch(() => {})));
           root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
         }
       },

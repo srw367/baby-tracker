@@ -187,6 +187,7 @@ test('D-12.45 N-09 a double tap settles one question, not the next', async ({ pa
   const older = [diaper(5, 'me', T0 - 2 * HOUR), diaper(6, 'other', T0 - 2 * HOUR)];
   await start(page, context, baseURL, [x, y, ...older], '#/twice');
   await expect(counter(page, '1 of 2')).toBeVisible();
+  await expect(keepBoth(page)).not.toHaveAttribute('aria-disabled', 'true'); // it could have been read
   const box = (await keepBoth(page).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -313,6 +314,7 @@ test('D-12.48 N-01 keyboard and screen reader: named buttons, Enter answers, foc
   await start(page, context, baseURL, [x, y, diaper(5, 'me', T0 - DAY), diaper(6, 'other', T0 - DAY)], '#/twice');
   await expect(heading(page, 'Logged twice?')).toBeVisible();
   await expect(backButton(page)).toBeVisible();
+  await expect(keepBoth(page)).not.toHaveAttribute('aria-disabled', 'true'); // it could have been read
   await keepBoth(page).focus();
   await page.waitForTimeout(450);
   await page.keyboard.press('Enter');
@@ -347,4 +349,52 @@ test('P-09.S40 HTML in a medicine name shows as text, also in the second questio
   await expect(main(page)).toContainText(IMG);
   expect(await main(page).locator('img').count()).toBe(0);
   expect([errors, messages, dialogs]).toEqual([[], [], []]);
+});
+
+// Every question, not only medicine, takes no press until it could have been read (ADR 0050).
+for (const [name, rows, label] of [
+  ['logged twice', [x, y], 'Keep both'],
+  ['deleted', [del(x), del(y)], 'Leave both deleted'],
+] as const) {
+  test(`D-12.45 N-09 ${name}: a press in the first 800 ms does not count`, async ({ page, context, baseURL }) => {
+    await start(page, context, baseURL, [...rows], '#/twice');
+    const before = await entriesNow(page);
+    const answer = btn(page, label);
+    await answer.click({ force: true });
+    await page.waitForTimeout(200);
+    await expectNothingWritten(page, before);
+    await expect(answer).not.toHaveAttribute('aria-disabled', 'true');
+  });
+}
+
+test('D-12.45 N-09 the next question also waits', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [x, y, diaper(5, 'me', T0 - DAY), diaper(6, 'other', T0 - DAY)], '#/twice');
+  await keepBoth(page).click();
+  await expect(main(page).getByText('2 of 2', { exact: true })).toBeVisible();
+  await expect(keepBoth(page)).toHaveAttribute('aria-disabled', 'true');
+  await page.waitForTimeout(450); // not a burst any more: only the wait is left
+  await keepBoth(page).click({ force: true });
+  await page.waitForTimeout(100);
+  expect(Object.keys(await pairsNow(page))).toHaveLength(1);
+});
+
+test('D-12.45 N-09 the wait is counted from when the question is on screen, not from when it was built', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [x, y], '#/settings');
+  const before = await entriesNow(page);
+  // A slow phone: the thread is held for longer than the wait, between building the question and showing it.
+  await page.evaluate(() => {
+    const watch = new MutationObserver(() => {
+      if (!document.querySelector('.twice-answers')) return;
+      watch.disconnect();
+      const until = performance.timeOrigin + performance.now() + 1200;
+      while (performance.timeOrigin + performance.now() < until);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    location.hash = '#/twice';
+  });
+  await expect(keepBoth(page)).toBeVisible();
+  await page.waitForTimeout(200);
+  await keepBoth(page).click({ force: true });
+  await page.waitForTimeout(100);
+  await expectNothingWritten(page, before);
 });

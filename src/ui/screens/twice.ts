@@ -122,7 +122,7 @@ export const twice: Screen = (root, ctx, route) => {
       dropWaits();
       box.replaceChildren(
         ...vm.choices.map((c) =>
-          button(c.label, vm.medicine, () => {
+          button(c.label, true, () => {
             if ('confirm' in c && c.confirm) return ask(c, c.confirm);
             void answer(q, c, sig);
           }),
@@ -194,6 +194,13 @@ export const twice: Screen = (root, ctx, route) => {
         ),
         ...vm.beside.map((x) => h('p', { class: 'muted twice-beside' }, `${x.label} `, ...x.items.flatMap((item, i) => [...(i > 0 ? ['; '] : []), ...nodes(item)]))),
         answers(q, vm, sig),
+      );
+      // The wait is counted from when the question is on screen (D-12): showing it, on a slow phone, comes first.
+      const drawn = waits;
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          if (drawn === waits) for (const w of drawn) w.again();
+        }),
       );
     }
     if (focusNext) {

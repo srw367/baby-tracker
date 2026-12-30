@@ -258,3 +258,44 @@ test('D-12.40 an import with no look-alike says nothing about it', async ({ page
   await importOther(page, baseURL, otherBackup([diaper(9, 'other', T0 + 5 * HOUR)]));
   await expect(main(page)).not.toContainText(/logged twice|to check/i);
 });
+
+// ---------------------------------------------------------------- questions that were there before, or came with an import that was left
+
+const sixteenDaysOld = [diaper(1, 'me', T0 - 16 * DAY), diaper(2, 'other', T0 - 16 * DAY)];
+const olderButton = (page: Page) => homeButton(page, /^1 (event may be logged twice|event to check)/);
+
+test('D-12.42 a question older than 7 days that was on the phone before the update shows on Home', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL, '#/settings'); // Home has never been open: as on the first start after the update
+  await seed(page, sixteenDaysOld);
+  await open(page, baseURL, '#/');
+  await expect(olderButton(page)).toBeVisible();
+});
+
+test('D-12.40 D-09 leaving while the import runs: the older question still shows on Home', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [sixteenDaysOld[0]!], '#/settings');
+  await openImport(page, baseURL);
+  await pickFile(page, otherBackup([sixteenDaysOld[1]!]));
+  await importButton(page).evaluate((el: HTMLElement) => {
+    el.click();
+    location.hash = '#/';
+  });
+  await expect(btn(page, 'Catch up')).toBeVisible();
+  await expect(olderButton(page)).toBeVisible();
+});
+
+test('D-12.40 D-09 an import marks a full search as due before it writes, so a closed app still gets one', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [sixteenDaysOld[0]!], '#/settings');
+  await openImport(page, baseURL);
+  await pickFile(page, otherBackup([sixteenDaysOld[1]!]));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('baby-tracker:full-search'))).toBe('1');
+  await page.evaluate(() => {
+    // the import stops at its write, as when the app is closed there
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException('injected write failure', 'DataError');
+    };
+  });
+  await importButton(page).click();
+  await expect(main(page)).toContainText('Nothing was imported');
+  expect(await page.evaluate(() => localStorage.getItem('baby-tracker:full-search'))).toBeNull();
+});

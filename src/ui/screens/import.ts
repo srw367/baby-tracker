@@ -112,11 +112,12 @@ export const importScreen: Screen = (root, ctx) => {
     const mine = token;
     const updated = vm.otherUpdates(s.plan);
     set({ kind: 'importing' });
+    await ctx.entries.searchDue(); // D-12: said before the write, so that it holds if the app is closed during it
     const res = await ctx.backup.applyImport(s.checked, s.plan, s.size);
-    if (gone || mine !== token) return;
-    if (!res.ok) return refused(res.refusal, true);
+    if (!res.ok) return refused(res.refusal, true); // nothing is drawn once the parent has left (set)
     set({ kind: 'done', summary: res.summary, updated });
-    // D-12: the full search runs once the result is on screen. A failed one only loses these lines.
+    // D-12: the full search runs once the result is on screen, and also when the parent has left: Home needs its numbers.
+    // A failed one only loses these lines; Home runs it again.
     const found = await ctx.entries.searchAll().catch(() => []);
     if (gone || mine !== token || found.length === 0) return;
     const twice = found.filter((q) => q.ask === 'twice').length;

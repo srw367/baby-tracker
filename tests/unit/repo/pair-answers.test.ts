@@ -1,6 +1,6 @@
 // D-12 settling on one phone (docs/design/same-event.md 5 and 8, ADR 0059, ADR 0060).
 // D-12.10, D-12.20 to .23, D-12.26, .30 to .32, F-21.65. The answers are given on the pair as it was shown.
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ConflictError } from '../../../src/repo/errors';
 import { openHarness } from '../../fixtures/harness';
 import { fPairs, stored } from '../../fixtures/export-builders';
@@ -9,7 +9,7 @@ import {
   A, B, DAY, HOUR, MIN, NOW, T0,
   asked, brief, diaper, eid, gone, id, kBack, kGone, kOne, kTwo, med, temp, type Rec,
 } from '../../fixtures/twice';
-import { dump, pairs, phone, put, row, shownPair, truePairs, type Phone } from './twice-support';
+import { backupOf, dump, importFile, pairs, phone, put, row, shownPair, truePairs, type Phone } from './twice-support';
 
 const x = diaper(1, A, T0);
 const y = diaper(2, B, T0 + 3 * MIN, 'both', { comment: 'rash cream' });
@@ -449,5 +449,74 @@ describe('D-12.10 the bounds of the search (design 8)', () => {
     const h = await phone();
     expect(await h.entries.questions()).toEqual([]);
     expect(await h.entries.searchAll()).toEqual([]);
+  });
+});
+
+describe('D-12.42 the full search that Home starts', () => {
+  const OLD = [diaper(1, A, T0 - 16 * DAY), diaper(2, B, T0 - 16 * DAY)];
+  let marks: Map<string, string>;
+  beforeEach(() => {
+    marks = new Map();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => marks.get(k) ?? null,
+      setItem: (k: string, v: string) => void marks.set(k, v),
+      removeItem: (k: string) => void marks.delete(k),
+    });
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+  const searched = async (h: Phone, at: number) => {
+    marks.set(`${h.db.name}:full-search`, '1');
+    await h.db.transaction('rw', h.db.deviceMeta, () => h.db.deviceMeta.put({ key: 'olderSearch', value: { at, deleted: 0 } }));
+  };
+
+  test('D-12.42 the first time after the update it runs, whatever Home found; then not again', async () => {
+    const h = await phone(OLD);
+    await h.entries.keepOlderCurrent(false);
+    expect(await h.entries.olderToCheck()).toEqual({ medicine: 0, other: 1 });
+    await put(h, med(3, A, T0 - 16 * DAY));
+    await put(h, med(4, B, T0 - 16 * DAY));
+    await h.entries.keepOlderCurrent(false);
+    expect(await h.entries.olderToCheck()).toEqual({ medicine: 0, other: 1 });
+  });
+
+  test('D-12.42 D-09 it runs again after an import that no search followed', async () => {
+    const from = await phone(OLD);
+    const h = await phone();
+    await h.entries.keepOlderCurrent(false);
+    await h.entries.searchDue(); // as the import screen does before it writes
+    await importFile(h, await backupOf(from));
+    await h.entries.keepOlderCurrent(false);
+    expect(await h.entries.olderToCheck()).toEqual({ medicine: 0, other: 1 });
+  });
+
+  test('D-12.42 the first search writes no row where it finds nothing, and is not repeated', async () => {
+    const h = await phone();
+    const before = await dump(h);
+    await h.entries.keepOlderCurrent(false);
+    expect(await dump(h)).toEqual(before);
+    for (const r of OLD) await put(h, r);
+    await h.entries.keepOlderCurrent(false);
+    expect(await h.entries.olderToCheck()).toEqual({ medicine: 0, other: 0 });
+  });
+
+  test('D-12.42 after a search it runs again only when more than a day has passed', async () => {
+    const h = await phone(OLD);
+    await searched(h, NOW - DAY);
+    await h.entries.keepOlderCurrent(true);
+    expect(await h.entries.olderToCheck()).toEqual({ medicine: 0, other: 0 });
+    expect(await h.entries.olderSearch()).toEqual({ at: NOW - DAY, deleted: 0 });
+    await searched(h, NOW - DAY - 1);
+    await h.entries.keepOlderCurrent(false);
+    expect(await h.entries.olderToCheck()).toEqual({ medicine: 0, other: 1 });
+    expect(await h.entries.olderSearch()).toEqual({ at: NOW, deleted: 0 });
+  });
+
+  test('D-12.42 with nothing stored, only a question that Home found sets the day to look back from', async () => {
+    const h = await phone();
+    await h.entries.keepOlderCurrent(false);
+    await h.entries.keepOlderCurrent(false);
+    expect(await h.entries.olderSearch()).toEqual({ at: null, deleted: 0 });
+    await h.entries.keepOlderCurrent(true);
+    expect(await h.entries.olderSearch()).toEqual({ at: NOW, deleted: 0 });
   });
 });

@@ -15,6 +15,7 @@ import { pickRecentFoods } from '../domain/foods';
 import { cleanDetails, own } from '../domain/rebuild';
 import { normalizeComment as normalizeCommentText, normalizeFoodName, normalizePlaceName } from '../domain/text';
 import { resolveDefaultLocation } from './locations';
+import { markSearched, searched } from './search-mark';
 import type {
   BottleFeed,
   BreastSegment,
@@ -197,7 +198,12 @@ export interface EntryRepository {
   olderToCheck(): Promise<{ medicine: number; other: number }>;
   /** When the last full search ran (null: never) and how many of the older questions were about deleted entries. */
   olderSearch(): Promise<{ at: UtcMs | null; deleted: number }>;
-  /** Keeps a question on Home as it ages past 7 days: runs the full search once a day after the first one. */
+  /** A full search is due: said before an import writes, so that it happens even if the app closes meanwhile. */
+  searchDue(): Promise<void>;
+  /**
+   * What opening Home does: the full search if none has run since the update or the last import; and, so that a question
+   * stays on Home as it ages past 7 days, again a day after the last one that stored its numbers.
+   */
   keepOlderCurrent(found: boolean): Promise<void>;
   /** Each answer is one rw transaction with one Undo (design 5.1). ConflictError 'entry-changed' when not as shown. */
   keepOne(pair: Question, keepId: Uuid): Promise<AnswerResult>;
@@ -560,6 +566,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       await db.deviceMeta.put({ key: 'olderToCheck', value: { medicine, other: older.length - medicine } });
       await db.deviceMeta.put({ key: 'olderSearch', value: { at: now, deleted: older.filter((q) => q.ask !== 'twice').length } });
     });
+    markSearched(db.name, true);
     return found;
   }
 
@@ -650,7 +657,13 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
       return { medicine: isRec(value) ? count(value.medicine) : 0, other: isRec(value) ? count(value.other) : 0 };
     },
 
+    async searchDue() {
+      markSearched(db.name, false);
+    },
+
     async keepOlderCurrent(found) {
+      // Not since this version came, or since an import: pairs of any age may be waiting.
+      if (!searched(db.name)) return void (await searchAll());
       const { at } = await olderSearch();
       const now = deps.now();
       if (at !== null) {
