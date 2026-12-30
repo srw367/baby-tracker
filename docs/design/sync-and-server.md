@@ -512,11 +512,13 @@ The copy, `<name>.before-step-N`, is written under a temporary name, flushed and
 no second set of migrations.
 
 **A release is one folder** (`server/`, `app/`, `version.txt`), built on the PC from a commit with green CI and copied over SSH. `current` points to it; going back means pointing to the
-previous folder. GitHub gets no access to the Pi, and the Pi needs no Node. The folder belongs to root and the service can't write to it. Host, ports and the drive's folder come from
+previous folder. Each release has its own virtual environment (`venv/`), so going back also brings its libraries back. GitHub gets no access to the Pi, and the Pi needs no Node. The folder belongs to root and the service can't write to it. Host, ports and the drive's folder come from
 `server/host.env`, which git ignores; `server/install.sh` fills the port and the folder into the systemd units.
 
 `deploy` refuses what is no release, a damaged database, an unfinished restore and, for the real service, Tailscale Funnel being on. It copies the database to `before-update/` (newest 3), changes
-the link in one step, restarts and waits for `health` (503 is right while there is no database). If that fails it points back and restarts again.
+the link in one step, restarts and waits for `health` (503 is right while there is no database). If that fails it points back and restarts again. If the old release does not answer either, it prints
+the `restore` line for the copy made before the update, to be run with the new release's code, which knows both table layouts. `deploy` runs as root, so everything it does in the database's folder
+it does as that folder's owner: a link planted there by the service's user leads nowhere else.
 
 | Phone | Server | Effect |
 | --- | --- | --- |
@@ -534,7 +536,7 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 1. Is it the right drive? The folder must be a **mount point** and hold a marker file with **this database's `server` id**. Otherwise the copy could land on the SD card unnoticed, or TEST
    copies could push out real ones. TEST also has its own system user and its own folders.
 2. Copy with SQLite's online backup to a temporary name. The server keeps running. Copying the file itself would miss the `-wal` file.
-3. Open the copy read only: `integrity_check`, the number of versions and the highest `rev` not lower than in the last good copy. The last good copy is the one noted in the status file
+3. Open the copy read only: `integrity_check`, the tables, indexes and triggers exactly those of the program, a valid `meta`, a size of at most twice the server's cap, the number of versions and the highest `rev` not lower than in the last good copy. The last good copy is the one noted in the status file
    `baby.sqlite.backup.json`; if that can't be read, the newest readable copy on the drive. **Only `restore` sets this starting point lower.**
 4. Flush, rename to `baby-YYYY-MM-DD.sqlite` (the UTC date), flush the folder, note the time and the counts in the status file (`backupAt`; `null` until the first copy on the drive).
    A copy of the same day that holds more than the new one is kept as `...sqlite.replaced`.
@@ -542,9 +544,13 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 
 `--new-drive` writes the marker on a drive that has neither a marker nor copies.
 
+A `backupAt` later than the run's own time comes from a clock that was ahead: a good backup writes over it, and a failed one removes it, so it counts as unknown. If a `restore` ran while the copy was made, the starting point it set stays, and
+`backup` says to run again.
+
 **Who can read the copies:** only the service's user. FAT and exFAT drives have no file owners, so the drive is mounted with that user as owner and `umask=077`. Copies on the SD card have mode 0600.
 
-**No drive, or a failed step:** nothing on the drive is removed, and a copy goes to the SD card (`card-copies/`, newest 3; none is removed while the database holds less than the last good copy). When `backupAt` is more than 2 days old, both phones show
+**No drive, or a failed step:** nothing on the drive is removed, and a copy goes to the SD card (`card-copies/`, newest 3 of this `server` id). That copy only has to pass `integrity_check`, so a database that is not quite right still gets one. No card copy is removed while the database holds
+less than the last good copy, or is one that `restore` would refuse. When `backupAt` is more than 2 days old, both phones show
 `No backup since Dec 27` on Home. Nobody needs to read a log.
 
 **Restore,** in the README, at most 15 minutes, led by `restore`:
@@ -552,10 +558,12 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 0. The chosen copy is copied beside the database and checked first. If it is no good, nothing has changed.
 1. `restore` writes `baby.sqlite.restoring`. While that note is there, the server closes the database and answers 503, and `backup`, `deploy` and `phones` refuse. The server looks again inside each
    transaction, and `restore` waits for the write lock, so nothing is saved after it has read the old file. The socket keeps the port (§1). The note is removed at the very end: after a power cut the same
-   command runs again. What it noted about the old file (id, counter) counts, not the copy that may already be in place. Without an answer in step 3 the server stays closed.
+   command runs again. What it noted about the old file (id, counter, tokens) counts, not the copy that may already be in place. Every failure meanwhile says that the server stays closed, with the line to run.
 2. *Move* the database and its `-wal` and `-shm` files into `set-aside/`, never delete them. Put the checked copy in. If the old file can be read and has the
    backup's `server` id, the rev counter becomes the larger of the two. Otherwise the server gets a new `server` id (§5.3), `restore` says so, and both phones must be connected again. The marker on the drive (step 1 of the backup) gets the new id.
-3. **`phones list`: revoke again every phone revoked since the backup.** The backup still holds its token as valid. The command waits for this answer.
+3. **No token comes back.** A phone keeps its token only if the replaced database holds the same one for it, not revoked. So a phone revoked, replaced or connected since the backup is revoked in the copy
+   before it is put in place. If the old file can't be read, all are (both connect again anyway). `restore` therefore asks nothing. A phone that is lost and was never revoked stays connected, as before the
+   restore: `phones revoke` (README).
 4. The server notices the other file and opens it. Open both phones and wait for `Synced`. They bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be
    connected again.
 
@@ -664,7 +672,7 @@ V = Vitest, Y = pytest, P = Playwright with a real local server, M = on the phon
 | 4 | Server API: sync, pair, limits, app files, headers, logs | D-02, P-01, P-05, P-09, N-05 | Y: codes, order of the checks, 401, wrong codes void all open ones; the size limit stops a body while it streams in; `full`; no traceback and nothing sent in a log or error; odd `appVersion` refused; `no-store` | **Python** |
 | 5 | App: `src/sync/`, `src/repo/sync.ts`, no screens, home build only (its CSP and bundle check come with piece 6, so until then it can't send) | D-02, D-04, D-05, D-07 | V: every row of §3.2; a record stored as it came never sets `rev`, `dirty` or `localSeq` and survives the next data upgrade. P, and the simulation below | |
 | 6 | App: connect, header line, Settings, "same phone" question, the home build's CSP and bundle check | D-06, F-09, P-01, P-05, N-01, N-04 | V, P: SYNC-01, D-12.60 to .63; the Pages build has `connect-src 'none'`, no `fetch` and no Connect | Look |
-| 7 | Operations: the start command, systemd units, deploy, backup (and `backupAt`), restore (the running server letting go of the database), README; `*.sqlite*` and the host file in `.gitignore` | P-05 to P-07, P-09, N-06, N-08 | Y with a fake drive: missing, full, not mounted, wrong `server` id, damaged copy; file modes; `restore-test` opens no port and leaves no copy; `restore` asks about revoked phones | **Python and scripts** |
+| 7 | Operations: the start command, systemd units, deploy, backup (and `backupAt`), restore (the running server letting go of the database), README; `*.sqlite*` and the host file in `.gitignore` | P-05 to P-07, P-09, N-06, N-08 | Y with a fake drive: missing, full, not mounted, wrong `server` id, damaged copy; file modes; `restore-test` opens no port and leaves no copy; `restore` brings back no token | **Python and scripts** |
 | 8 | On the Pi with TEST data, own user, port, folder and database | P-01 to P-05, N-05, N-06, SYNC-01 to -07, TZ-01, -03, -05, BKP-01, -02 | M, and: port still held when the service is stopped, killed or can't start; no way out for the service; release folder not writable; other users can't read the backups; Funnel off; other devices refused; machine name not yet in certificate logs (look **before** HTTPS is on) | Does it, after the network's settings (§6) |
 | 9 | Rehearsal of §9 with TEST copies | D-07, D-09 | M | Both parents |
 | 10 | The real move; mark the old copy | Phase 2 exit, P-01 | M | Both parents |
@@ -679,6 +687,8 @@ Pieces 3 to 7 change nothing for the parents: the app makes no request until a p
 - The real drive (exFAT): mounted as `baby-server` only; with and without it `backup` sees rightly whether it is mounted, also inside the unit; pull the plug during a copy; unplug it without unmounting.
 - After a power cut the clock is set before the server starts (`systemd-time-wait-sync`).
 - The shape of `tailscale serve status --json` that the Funnel check reads (`AllowFunnel`) is from general knowledge.
+- Whether `MemoryMax` is really enforced (the Pi may need its memory accounting switched on). Localhost stays open to the server, the local DNS with it: try `PrivateNetwork=yes`, which the handed-over socket may allow.
+- The Funnel check does not look at `Foreground` entries of `tailscale serve status`.
 - A restore timed (BKP-02, at most 15 minutes) while the server runs; memory against `MemoryMax=300M`, also near the 200 MB size cap; the points 5 and 6 of #240.
 
 **The model** is the reviewer's small Python program for the rules of §3.2 to §5.3. It is in `server/tests/model/`; its README has the commands. Any change to these rules is tried there first.

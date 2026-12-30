@@ -7,6 +7,8 @@ set -eu
 
 if [ "$(id -u)" != 0 ]; then echo "Run this with sudo." >&2; exit 1; fi
 release=$(cd "$(dirname "$0")/.." && pwd)
+# Python also looks for modules in the current folder. Root must not be in one that others can write to.
+cd /
 [ -f "$release/server/host.env" ] || { echo "server/host.env is missing. See host.env.example." >&2; exit 1; }
 
 # A value from host.env. The file may have Windows line ends.
@@ -28,14 +30,15 @@ install -d -o baby-server -g baby-server -m 700 /var/lib/baby-server
 # This release, owned by root: the server can read it and not change it.
 target=/opt/baby-server/releases/$(date -u +%Y%m%d-%H%M%S)
 cp -R "$release" "$target"
+# The libraries of this release, checked against the hashes. Each release has its own, so that going back to
+# an older release also brings back its libraries.
+rm -rf "$target/venv"
+python3 -I -m venv "$target/venv"
+"$target/venv/bin/python" -I -m pip install --require-hashes -r "$target/server/requirements.txt"
 chown -R root:root "$target"
 chmod -R u=rwX,go=rX "$target"
+# Only a complete release gets the name `newest`. After an interruption, run this script again.
 ln -sfn "$target" /opt/baby-server/newest
-
-# The libraries, checked against the hashes in requirements.txt.
-[ -x /opt/baby-server/venv/bin/python ] || python3 -m venv /opt/baby-server/venv
-/opt/baby-server/venv/bin/python -m pip install --require-hashes -r "$target/server/requirements.txt"
-chmod -R u=rwX,go=rX /opt/baby-server/venv
 
 # The units, with the port and the drive's folder filled in.
 for unit in "$target"/server/systemd/*; do

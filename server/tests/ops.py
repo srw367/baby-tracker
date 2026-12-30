@@ -5,9 +5,7 @@ first five, the rest is the simplest choice):
 
     check                               is the database sound? changes nothing. Exit 0 or 1
     backup --drive FOLDER [--new-drive] the nightly copy. `--new-drive` writes the marker on an empty drive
-    restore FILE --drive FOLDER         puts the copy FILE in place of the database, then asks which phones
-                                        to revoke: names (`iphone`, `android`) or `none`, on one line.
-                                        The question contains the word "none". It reads standard input
+    restore FILE [--drive FOLDER]       puts the copy FILE in place of the database. It asks nothing
     restore-test --drive FOLDER         reads the newest copy on the drive in a temporary folder
     serve --app FOLDER --version TEXT [--port N]
                                         without --port it uses the socket systemd holds (LISTEN_FDS)
@@ -34,7 +32,6 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -320,36 +317,3 @@ class Running:
     def __exit__(self, *error):
         self.process.kill()
         self.process.communicate()
-
-
-class Asking:
-    """`restore` as a process of its own, stopped at its question about the phones."""
-
-    def __init__(self, home, file):
-        self.process = subprocess.Popen(
-            command(home, "restore", file, "--drive", home.drive), env=environment(home),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        self.said = bytearray()
-        self.reader = threading.Thread(target=self._read, daemon=True)
-        self.reader.start()
-
-    def _read(self):
-        while byte := self.process.stdout.read(1):
-            self.said += byte
-
-    def wait_for_question(self):
-        asked = wait_for(lambda: b"none" in bytes(self.said).lower() or self.process.poll() is not None)
-        assert asked and self.process.poll() is None, f"no question: {bytes(self.said)[-600:]!r}"
-
-    def answer(self, line):
-        self.process.stdin.write(f"{line}\n".encode())
-        self.process.stdin.close()
-        return self.process.wait(timeout=60)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *error):
-        if self.process.poll() is None:
-            self.process.kill()
-        self.process.wait()

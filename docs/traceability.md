@@ -4834,11 +4834,6 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_without_a_readable_file_of_the_same_server_the_server_gets_a_new_id` | passing |
 | P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_without_the_drive_it_restores_the_sd_card_copy` | passing |
 | P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_a_backup_that_is_no_good_stops_everything` | passing |
-| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_it_shows_the_phones_and_revokes_the_one_named` | passing |
-| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_both_phones_can_be_named` | passing |
-| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_none_leaves_the_phones_as_the_backup_has_them` | passing |
-| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_an_answer_it_does_not_understand_is_asked_again` | passing |
-| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_without_an_answer_the_server_stays_closed` | passing |
 | P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_the_running_server_lets_go_and_answers_503_until_the_answer` | passing |
 | P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_after_restore_the_server_writes_into_the_restored_file` | passing |
 | P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_killed_at_any_step_it_can_be_run_again` | passing |
@@ -4899,5 +4894,29 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_without_a_database_a_release_that_answers_503_has_started` | passing |
 | N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_health_is_the_status_or_nothing` | passing |
 | N-07 | 2 | `server/tests/test_cli_faults.py` | `test_N_07_the_newest_3_copies_from_before_updates_are_kept` | passing |
-| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_as_root_the_copy_is_given_to_the_databases_owner` | passing |
 | P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_restore_test_fails_on_a_copy_that_lacks_a_table` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_a_phone_cut_off_since_the_copy_stays_out_without_a_question` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_a_lost_phones_token_does_not_come_back_with_a_new_phone_of_its_name` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_an_interrupted_restore_keeps_the_server_closed` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_as_root_deploy_works_in_the_servers_folder_as_its_owner` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_the_readme_shows_how_to_cut_off_a_lost_phone_and_after_disconnect` | passing |
+| N-08, P-07 | 2 | `server/tests/test_cli_review.py` | `test_N_08_P_07_the_readme_covers_a_dead_card_a_replugged_drive_and_a_failed_update` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_a_copy_whose_tables_are_not_exactly_ours_is_refused` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_check_refuses_a_meta_table_that_is_not_valid` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_check_refuses_a_file_larger_than_the_server_makes_them` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_review.py` | `test_BKP_03_a_database_that_is_not_quite_right_still_gets_a_copy_on_the_sd_card` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_install_runs_python_isolated_and_from_the_root_folder` | passing |
+| N-06, N-07 | 2 | `server/tests/test_cli_review.py` | `test_N_06_N_07_deploy_prints_the_restore_line_when_no_release_answers` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_restore_works_without_a_drive` | passing |
+| N-06 | 2 | `server/tests/test_cli_review.py` | `test_N_06_each_release_brings_its_own_libraries` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_review.py` | `test_BKP_03_copies_of_another_database_on_the_card_are_left_alone` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_while_a_restore_is_unfinished_every_refusal_says_how_to_finish` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_review.py` | `test_P_06_BKP_01_a_copy_with_a_broken_index_is_refused` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_restore_refuses_a_copy_with_a_broken_index` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_the_wal_file_of_an_unreadable_database_is_moved_aside` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_a_request_already_under_way_saves_nothing_once_a_restore_began` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_review.py` | `test_P_06_BKP_01_a_copy_is_flushed_before_it_gets_its_name_and_its_folder_after` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_a_backup_time_from_a_clock_that_was_ahead_is_forgotten` | passing |
+| N-07 | 2 | `server/tests/test_cli_review.py` | `test_N_07_deploy_keeps_its_new_copy_when_the_clock_is_behind` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_new_drive_on_another_databases_drive_says_what_to_do` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_a_restore_during_a_backup_keeps_its_own_starting_point` | passing |

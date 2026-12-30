@@ -8,13 +8,11 @@ anything is touched and removed at the very end, so after a power cut the same c
 
 import json
 import os
-import sqlite3
+import shlex
 import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable
-from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,60 +20,74 @@ from . import backup, store
 from .backup import FILE_ERRORS, Problem
 
 MOVE_TRIES = 300  # a tenth of a second apart
+CODE = Path(__file__).resolve().parents[1]  # the `server/` folder this program is in
 
 
-def run(database: Path, copy: Path, drive: Path, now_ms: int, names: tuple[str, ...],
-        phone_list: Callable[[sqlite3.Connection], str]) -> str:
-    """The `restore` command. `names` are the phone names and `phone_list` shows the phones."""
+def run(database: Path, copy: Path, drive: Path | None, now_ms: int) -> str:
+    """The `restore` command. It asks nothing."""
     # 1. Try the copy first. If it is no good, nothing has been touched.
     prepared = database.with_name(f"{database.name}.restored.part")
     facts = _prepare(copy, prepared, database)
     # 2. From here on the server answers 503.
-    note = _start(database, now_ms)
+    note = _start(database, copy, drive, now_ms)
     old = note["old"]
     # 3. Move the database that is there aside, with its -wal and -shm files.
     _set_aside(database, database.parent / note["aside"])
-    # 4. Put the copy in place, with the right server id and rev counter.
+    # 4. Put the copy in place. No phone gets in that the replaced database would not have let in.
     server, counter = _identity(old, facts)
-    store.set_server_and_counter(prepared, server, counter)
+    store.adjust_restored(prepared, server, counter, old["tokens"] if old else {})
     backup.publish(prepared, database)
-    # 5. The copy may still let a lost phone in: ask.
-    _cut_off_phones(database, old, names, phone_list)
-    # 6. The drive and the next backup must know which database this is now.
+    # 5. The drive and the next backup must know which database this is now.
+    restored = store.read_facts(database)
     marked = _mark_drive(drive, server)
-    _note_new_start(database, server, marked, [facts["server"], old["server"] if old else None])
-    # 7. The server may open the database again.
+    _note_new_start(database, restored, marked, [facts["server"], old["server"] if old else None])
+    # 6. The server may open the database again.
     backup.restore_note(database).unlink()
     backup.flush_folder(database.parent)
-    return _summary(old, server, marked)
+    return _summary(old, restored, marked)
+
+
+def command_line(database: Path, copy, drive=None, code: Path = CODE) -> str:
+    """The `restore` command as it can be pasted on the Pi."""
+    words = [sys.executable, "-m", "baby_server.cli", "--db", str(database.absolute()), "restore", str(copy)]
+    if drive:
+        words += ["--drive", str(drive)]
+    return f"cd {shlex.quote(str(code))} && sudo -u baby-server {shlex.join(words)}"
+
+
+def how_to_finish(database: Path) -> str:
+    """What is added to every failure while a restore is unfinished."""
+    note = backup.read_json(backup.restore_note(database))
+    line = command_line(database, note.get("copy", "THE-COPY"), note.get("drive"))
+    return f"A restore is not finished, so the server stays closed. Finish it with:\n    {line}"
 
 
 def _prepare(copy: Path, prepared: Path, database: Path) -> dict:
     """A checked copy of the backup, under a temporary name beside the database."""
+    unchanged = "" if backup.restore_unfinished(database) else " Nothing was changed."
     if not copy.is_file():
-        raise Problem(f"There is no file {copy}. Nothing was changed.")
+        raise Problem(f"There is no file {copy}.{unchanged}")
     if database.exists() and copy.samefile(database):
-        raise Problem("That is the database itself, not a copy of it. Nothing was changed.")
+        raise Problem(f"That is the database itself, not a copy of it.{unchanged}")
     backup.remove_temporary(prepared)  # what an interrupted run left
     try:
         store.copy_database(copy, prepared)
         return store.check_database(prepared)
     except FILE_ERRORS as why:
         backup.remove_temporary(prepared)
-        raise Problem(f"This copy is no good ({type(why).__name__}: {why}). Nothing was changed. "
+        raise Problem(f"This copy is no good ({type(why).__name__}: {why}).{unchanged} "
                       "Choose another copy.") from None
 
 
-def _start(database: Path, now_ms: int) -> dict:
-    """Writes the note, or reads the one an interrupted run left."""
+def _start(database: Path, copy: Path, drive: Path | None, now_ms: int) -> dict:
+    """Writes the note, or takes over the one an interrupted run left."""
     note_file = backup.restore_note(database)
-    stamp = datetime.fromtimestamp(now_ms / 1000, UTC).strftime("%Y%m%d-%H%M%S")
-    new_note = {"aside": f"set-aside/{stamp}"}
-    if note_file.exists():
-        # An unreadable note: what was there before is unknown, which gives the server a new id.
-        note = backup.read_json(note_file) or {**new_note, "old": None}
-    else:
-        note = new_note
+    note = backup.read_json(note_file)
+    # An unreadable note: what was there before is unknown, which gives the server a new id.
+    if note_file.exists() and not note:
+        note["old"] = None
+    note.setdefault("aside", f"set-aside/{datetime.fromtimestamp(now_ms / 1000, UTC):%Y%m%d-%H%M%S}")
+    note.update(copy=str(copy.absolute()), drive=str(drive) if drive else None)
     backup.write_text(note_file, json.dumps(note))
     # Read the database once, before anything is moved. A second run must not take the copy for it.
     if "old" not in note:
@@ -85,7 +97,7 @@ def _start(database: Path, now_ms: int) -> dict:
 
 
 def _read_old(database: Path) -> dict | None:
-    """Id, rev counter and cut-off phones of the database being replaced, or None if it can't be read."""
+    """Id, rev counter and tokens of the database being replaced, or None if it can't be read."""
     if not database.is_file():
         return None
     try:
@@ -94,18 +106,22 @@ def _read_old(database: Path) -> dict | None:
         return store.read_facts(database)
     except FILE_ERRORS as why:
         if "locked" in str(why):
-            raise Problem("The database is busy. Wait a minute, then run the same restore again.") from None
+            raise Problem("The database is busy. Wait a minute, then try again.") from None
         return None  # damaged, or something else altogether
 
 
 def _set_aside(database: Path, folder: Path) -> None:
-    """Moves the database and its companion files into a folder where none of them is yet."""
-    # The database itself goes last, so an interrupted move is finished into the same folder.
+    """Moves the database and the files SQLite keeps beside it into `folder`, never onto a file.
+
+    The database goes last. So after an interrupted move, `folder` lacks what is still to be moved, and the
+    move is finished there. If it already has a file of one of these names (an earlier run got further and
+    this one moves the copy it had put in place), the next folder is used: `folder-2`, `folder-3`.
+    """
     files = [Path(f"{database}{end}") for end in ("-wal", "-shm", "-journal", "")]
     present = [file for file in files if file.exists()]
     if not present:
         return
-    aside = backup.free_name(folder, taken=lambda f: any((f / file.name).exists() for file in present))
+    aside = backup.free_name(folder, taken=lambda to: any((to / file.name).exists() for file in present))
     aside.mkdir(parents=True, exist_ok=True)
     for file in present:
         _move(file, aside / file.name)
@@ -123,8 +139,7 @@ def _move(file: Path, target: Path) -> None:
             return
         except PermissionError:
             time.sleep(0.1)
-    raise Problem("The server still has the database open. Run `sudo systemctl restart baby-server`, "
-                  "then the same restore again.")
+    raise Problem("The server still has the database open. Run `sudo systemctl restart baby-server`.")
 
 
 def _identity(old: dict | None, copy: dict) -> tuple[str, int]:
@@ -136,39 +151,9 @@ def _identity(old: dict | None, copy: dict) -> tuple[str, int]:
     return str(uuid.uuid4()), copy["counter"]
 
 
-def _cut_off_phones(database: Path, old: dict | None, names: tuple[str, ...],
-                    phone_list: Callable[[sqlite3.Connection], str]) -> None:
-    """Shows the phones of the restored database and revokes the ones named. Waits for an answer."""
-    with closing(store.open_store(database)) as db:
-        print("\nThe phones in this copy:")
-        print(phone_list(db))
-        if old and old["cut_off"]:
-            print(f"Cut off in the database you are replacing: {' '.join(old['cut_off'])}")
-        answer = _ask(names)
-        with store.request(db):
-            for name in answer:
-                store.revoke_phone(db, name)
-
-
-def _ask(names: tuple[str, ...]) -> list[str]:
-    """Asks until the answer is one or more names, or "none"."""
-    while True:
-        print(f"\nA phone that was lost or cut off since this copy was made can get in again with it.\n"
-              f"Which phones must be cut off? Type {' or '.join(names)} (or both, with a space), or none. "
-              "Then press Enter.", flush=True)
-        line = sys.stdin.readline()
-        if not line:
-            raise Problem("No answer, so the server stays closed. Run the same restore command again.")
-        words = line.lower().split()
-        if words == ["none"]:
-            return []
-        if words and all(word in names for word in words):
-            return words
-
-
-def _mark_drive(drive: Path, server: str) -> bool:
+def _mark_drive(drive: Path | None, server: str) -> bool:
     """Writes the server's id on the drive. False if the drive is not there."""
-    if not os.path.ismount(drive):
+    if drive is None or not os.path.ismount(drive):
         return False
     try:
         backup.write_text(drive / backup.MARKER, f"{server}\n")
@@ -177,26 +162,22 @@ def _mark_drive(drive: Path, server: str) -> bool:
     return True
 
 
-def _note_new_start(database: Path, server: str, marked: bool, former: list[str | None]) -> None:
+def _note_new_start(database: Path, restored: dict, marked: bool, former: list[str | None]) -> None:
     """The next backup is measured against the restored database. Nothing else may lower that."""
     status = backup.read_json(backup.status_file(database))
-    before = status.get("server")
-    facts = store.read_facts(database)
-    status.update(server=server, records=facts["records"], highestRev=facts["highest_rev"])
     # A drive that was not there still has a former id. The next backup accepts it and puts it right.
-    if marked:
-        status.pop("earlierServers", None)
-    else:
-        ids = {*status.get("earlierServers", []), *former, before} - {None, server}
-        status["earlierServers"] = sorted(ids)
+    ids = {*status.get("earlierServers", []), *former, status.get("server")} - {None, restored["server"]}
+    status.update(server=restored["server"], records=restored["records"], highestRev=restored["highest_rev"],
+                  earlierServers=[] if marked else sorted(ids))
     backup.write_text(backup.status_file(database), json.dumps(status))
 
 
-def _summary(old: dict | None, server: str, marked: bool) -> str:
-    lines = ["\nRestored. The server is open again."]
-    if old and old["server"] == server:
-        lines.append("Open the app on both phones and wait for `Synced`. A phone that was connected after "
-                     "this copy was made must be connected again.")
+def _summary(old: dict | None, restored: dict, marked: bool) -> str:
+    lines = ["Restored. The server is open again."]
+    if old and old["server"] == restored["server"]:
+        lines.append(f"Phones that are still connected: {', '.join(restored['tokens']) or 'none'}. "
+                     "Any other phone must be connected again (`phones add`). "
+                     "Then open the app on each and wait for `Synced`.")
     else:
         lines.append("The server has a new id: BOTH phones must be connected again "
                      "(`phones add iphone`, `phones add android`).")

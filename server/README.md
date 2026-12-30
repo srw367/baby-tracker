@@ -4,7 +4,7 @@ The server that the two phones sync with. The design is `docs/design/sync-and-se
 yet:** the steps below are tried there with TEST data first (piece 8).
 It needs Python 3.13. `requirements.txt` is for the server, `requirements-dev.txt` for the tests.
 
-- [Restore a backup](#restore-a-backup)
+- [Restore a backup](#restore-a-backup), [a lost phone](#a-lost-phone-or-after-disconnect)
 - [Set up the Pi](#set-up-the-pi), [update it](#update), [backups](#backups)
 
 ## The files
@@ -51,7 +51,7 @@ On the Pi:
 
 | Folder | Holds | Owner |
 | --- | --- | --- |
-| `/opt/baby-server/releases/` | One folder per release; `current` points to the one that runs | root, read only for the server |
+| `/opt/baby-server/releases/` | One folder per release, with its own libraries (`venv/`); `current` points to the one that runs | root, read only for the server |
 | `/var/lib/baby-server/` | `baby.sqlite` and, beside it, `card-copies/`, `before-update/`, `set-aside/` | `baby-server` only |
 | `/mnt/baby-backup/` | The USB drive: `baby-server-id.txt` and `baby-YYYY-MM-DD.sqlite` | `baby-server` only |
 
@@ -78,7 +78,7 @@ ssh $pi "rm -rf baby-release"; scp -r $env:TEMP\baby-release "${pi}:baby-release
 **On the Pi** (`ssh` to it). Each line can be pasted as it is.
 
 1. Python must say 3.13 or newer: `python3 --version`
-2. Install. It ends with `Installed in /opt/baby-server/releases/...`.
+2. Install. It ends with `Installed in /opt/baby-server/releases/...`. If it is interrupted, run it again.
 
        sudo sh ~/baby-release/server/install.sh
 
@@ -90,12 +90,12 @@ ssh $pi "rm -rf baby-release"; scp -r $env:TEMP\baby-release "${pi}:baby-release
 
 4. Switch to the release. You should see `Now running /opt/baby-server/releases/...`.
 
-       cd /opt/baby-server/newest/server && sudo /opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite deploy /opt/baby-server/newest --current /opt/baby-server/current --port "$(sed -n 's/^BT_PORT=//p' host.env | tr -d '\r')"
+       cd /opt/baby-server/newest/server && sudo /opt/baby-server/newest/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite deploy /opt/baby-server/newest --current /opt/baby-server/current --port "$(sed -n 's/^BT_PORT=//p' host.env | tr -d '\r')"
 
 5. Make the database and connect the first phone. You should see `Setup code for iphone: ...`.
    For the other phone, the same line with `android`.
 
-       cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite phones add iphone
+       cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite phones add iphone
 
 6. Offer it to the phones. First look that nothing uses the HTTPS port yet, and that Funnel is nowhere `on`:
 
@@ -112,7 +112,7 @@ ssh $pi "rm -rf baby-release"; scp -r $env:TEMP\baby-release "${pi}:baby-release
 
 9. Mark the drive and make the first copy. You should see `Backed up to /mnt/baby-backup/baby-...`.
 
-       cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite backup --drive /mnt/baby-backup --new-drive
+       cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite backup --drive /mnt/baby-backup --new-drive
 
 ## Update
 
@@ -121,8 +121,13 @@ ssh $pi "rm -rf baby-release"; scp -r $env:TEMP\baby-release "${pi}:baby-release
 3. On the Pi, the line of step 4 above. You should see `Now running ...`.
 
 Before it switches, `deploy` copies the database to `before-update/`. If the new release does not start, you
-see `The new release does not start. The old one, ..., runs again.` and nothing else has to be done. To go
-back by hand, run the line of step 4 with the older folder under `/opt/baby-server/releases/` in place of the
+see `The new release does not start. The old one, ..., runs again.` and nothing else has to be done.
+
+If you see `DOES NOT ANSWER EITHER`, the new release may have changed the database. Copy the line that the
+message prints under it (it starts with `cd /opt/baby-server/releases/...`) and run it. You should see
+`Restored. The server is open again.` Entries logged since the update come back from the phones.
+
+To go back by hand, run the line of step 4 with the older folder under `/opt/baby-server/releases/` in place of the
 first `/opt/baby-server/newest` after `deploy`. A release that raised the app's data version is never rolled
 back (ADR 0014).
 
@@ -137,11 +142,14 @@ Make one now: `sudo systemctl start baby-backup.service`. No output means it wor
 
 Is the database sound? You should see `The database is sound (... versions).`
 
-    cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite check
+    cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite check
 
 Can the newest copy be read? (Also done every Sunday.) You should see `baby-....sqlite can be read`.
 
-    cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite restore-test --drive /mnt/baby-backup
+    cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite restore-test --drive /mnt/baby-backup
+
+**Unplugging the drive:** first `sudo umount /mnt/baby-backup`. After plugging it in again:
+`sudo mount /mnt/baby-backup`. Until then the copies go to the SD card.
 
 **A new drive:** steps 7 to 9 (remove the old line from `/etc/fstab` with `sudo nano /etc/fstab`). A drive
 that already holds copies but no `baby-server-id.txt` is left alone: move its files into a folder on it first.
@@ -161,20 +169,38 @@ If anything goes wrong, or the power goes, run the same line again.
 3. Put the date of the copy you want into this line, then run it. (For a copy on the SD card, replace
    `/mnt/baby-backup/baby-2027-01-15.sqlite` with `/var/lib/baby-server/card-copies/baby-...`.)
 
-       cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite restore /mnt/baby-backup/baby-2027-01-15.sqlite --drive /mnt/baby-backup
+       cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite restore /mnt/baby-backup/baby-2027-01-15.sqlite --drive /mnt/baby-backup
 
-4. You see `The phones in this copy:` and a question. If a phone was lost or cut off since that date, type its
-   name (`iphone` or `android`), otherwise type `none`. Press Enter.
-   You should see `Restored. The server is open again.`
+4. It asks nothing. You should see `Restored. The server is open again.` and which phones are still
+   connected. A phone that was cut off, or connected since that date, stays out until you connect it again.
 5. Open the app on both phones and wait for `Synced`. They send back what is newer than the copy.
    If the message says the server has a new id, connect both phones again (step 5 under Set up).
+6. A phone that is lost but was never cut off is still connected: [cut it off](#a-lost-phone-or-after-disconnect).
 
 | It says | Do this |
 | --- | --- |
-| `This copy is no good` | Nothing was changed. Take an older date |
-| `No answer, so the server stays closed` | Run the same line again and answer |
+| `This copy is no good` | Take an older date |
 | `The server still has the database open` | `sudo systemctl restart baby-server`, then the same line again |
-| `A restore is not finished` (from another command) | Finish it: the line of step 3 |
+| `A restore is not finished, so the server stays closed` | Run the line printed under it |
+
+### The SD card is dead
+
+With a new SD card and the old drive:
+
+1. Set up the Pi again: steps 1 to 4, then 7 and 8. **Do not** add a phone or mark the drive yet.
+2. Restore the newest copy (steps 2 and 3 above). You should see `The server has a new id`.
+3. Connect both phones and offer the server to them: steps 5 and 6 under Set up.
+
+## A lost phone, or after Disconnect
+
+A phone stays connected until the server cuts it off. `Disconnect` on the phone does not tell the server.
+
+1. A lost or stolen phone: first remove it from the Tailscale network (its admin page).
+2. Cut it off (`iphone` or `android`). You should see `iphone is revoked.`
+
+       cd /opt/baby-server/current/server && sudo -u baby-server /opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite phones revoke iphone
+
+3. To connect a phone again, or a new one: step 5 under Set up.
 
 ## Try it on a PC, with made-up data only
 

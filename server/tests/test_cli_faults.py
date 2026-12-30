@@ -30,8 +30,13 @@ def ready(home, tools):
     return home
 
 
-def restore_(home, tools, file=None, answer="none\n"):
-    return ops.run(home, "restore", file or home.copies()[0], "--drive", home.drive, answer=answer, **tools)
+def restore_(home, tools, file=None):
+    return ops.run(home, "restore", file or home.copies()[0], "--drive", home.drive, **tools)
+
+
+def unfinished(home):
+    """What an interrupted restore leaves."""
+    backup.restore_note(home.db).write_text('{"aside": "set-aside/made-up"}', encoding="utf-8")
 
 
 def fail(error):
@@ -92,7 +97,7 @@ def test_BKP_03_an_sd_copy_of_a_database_that_lost_entries_pushes_no_older_copy_
 
 
 def test_P_07_no_backup_while_a_restore_is_unfinished(ready, tools):
-    restore_(ready, tools, answer="").refused()
+    unfinished(ready)
     before = ops.snapshot(ready.drive)
     ops.backup(ready, **tools).refused()
     assert ops.snapshot(ready.drive) == before
@@ -100,7 +105,7 @@ def test_P_07_no_backup_while_a_restore_is_unfinished(ready, tools):
 
 @pytest.mark.parametrize("words", [("add", "iphone"), ("list",), ("revoke", "iphone")])
 def test_P_07_no_phone_command_while_a_restore_is_unfinished(ready, tools, words):
-    restore_(ready, tools, answer="").refused()
+    unfinished(ready)
     ops.run(ready, "phones", *words, **tools).refused()
 
 
@@ -152,9 +157,9 @@ def test_P_07_a_file_that_is_gone_before_it_is_moved_is_no_fault(ready, tools, m
 
 def test_P_07_an_error_in_the_middle_says_how_to_go_on(ready, tools, monkeypatch):
     with monkeypatch.context() as patch:
-        patch.setattr(store, "set_server_and_counter", fail(sqlite3.OperationalError("disk I/O error")))
+        patch.setattr(store, "adjust_restored", fail(sqlite3.OperationalError("disk I/O error")))
         result = restore_(ready, tools).refused()
-    assert "run the same restore command again" in result.err
+    assert "stays closed" in result.err
     restore_(ready, tools).ok()
 
 
@@ -208,7 +213,7 @@ def test_N_06_deploy_leaves_a_real_folder_in_the_links_place_alone(home, tools, 
 
 
 def test_P_07_no_deploy_while_a_restore_is_unfinished(ready, tools, tmp_path):
-    restore_(ready, tools, answer="").refused()
+    unfinished(ready)
     result = deploy_(ready, tools, release(tmp_path / "new"), tmp_path / "current").refused()
     assert "restore" in result.err
 
@@ -254,14 +259,6 @@ def test_N_07_the_newest_3_copies_from_before_updates_are_kept(home):
     names = sorted(p.name for p in (home.db.parent / "before-update").iterdir())
     assert len(names) == 3 and names[0].startswith("20270117")
     assert deploy._copy_database_first(home.db.with_name("not-yet.sqlite"), ops.NIGHT) is None
-
-
-def test_N_06_as_root_the_copy_is_given_to_the_databases_owner(home, monkeypatch):
-    given = []
-    monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
-    monkeypatch.setattr(os, "chown", lambda path, uid, gid: given.append(path), raising=False)
-    copy = deploy._copy_database_first(home.db, ops.NIGHT)
-    assert given == [copy.parent, copy]
 
 
 def test_P_07_restore_test_fails_on_a_copy_that_lacks_a_table(ready, tools):

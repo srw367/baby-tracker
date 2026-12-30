@@ -12,7 +12,7 @@ User=baby-server
 Group=baby-server
 UMask=0077
 WorkingDirectory=/opt/baby-server/current/server
-ExecStart=/opt/baby-server/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite serve --app /opt/baby-server/current/app
+ExecStart=/opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite serve --app /opt/baby-server/current/app
 Environment=PYTHONDONTWRITEBYTECODE=1
 Restart=always
 RestartSec=2

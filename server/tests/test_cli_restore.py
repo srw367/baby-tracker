@@ -4,6 +4,7 @@ import os
 import shutil
 import sqlite3
 import stat
+import subprocess
 import tempfile
 import threading
 import time
@@ -13,7 +14,7 @@ import pytest
 
 import ops
 from api_client import uid
-from baby_server import store
+from baby_server import backup, store
 
 ONLY_NOW = "made up, only in the current database"
 
@@ -35,8 +36,8 @@ def home(tmp_path, tools):
     return home
 
 
-def restore(home, tools, file=None, answer="iphone\n", **options):
-    return ops.run(home, "restore", file or home.backup, "--drive", home.drive, answer=answer, **tools, **options)
+def restore(home, tools, file=None, **options):
+    return ops.run(home, "restore", file or home.backup, "--drive", home.drive, **tools, **options)
 
 
 def kept_somewhere(home, text=ONLY_NOW):
@@ -126,6 +127,8 @@ def test_D_04_P_07_without_a_readable_file_of_the_same_server_the_server_gets_a_
     new = home.server_id()
     assert new not in (old, uid(999))
     assert home.marker() == new, "the drive's marker follows"
+    assert home.revoked("iphone")
+    assert home.revoked("android") == (spoil is not other_id), "unreadable: no token of the copy is trusted"
     assert "connect" in result.text.lower(), "it says that both phones must be connected again"
     assert home.bodies() == home.in_backup
     if spoil in (foreign, garbage):
@@ -170,31 +173,34 @@ def test_P_07_a_backup_that_is_no_good_stops_everything(home, tools, spoil):
     assert home.health() == 200, "the server goes on with its database"
 
 
-def test_P_07_BKP_04_it_shows_the_phones_and_revokes_the_one_named(home, tools):
-    result = restore(home, tools).ok()
-    assert "iphone" in result.out and "android" in result.out and "none" in result.out.lower()
-    assert home.revoked("iphone")
-    assert not home.revoked("android")
+def status(home, name):
+    """What a phone with the made-up token of `name` is answered."""
+    phone = home.phone(name)
+    return phone.send(phone.body()).status
 
 
-def test_P_07_BKP_04_both_phones_can_be_named(home, tools):
-    restore(home, tools, answer="iphone android\n").ok()
-    assert home.revoked("iphone") and home.revoked("android")
+def test_P_07_BKP_04_a_phone_cut_off_since_the_copy_stays_out_without_a_question(home, tools):
+    result = restore(home, tools).ok()  # nothing to read on standard input
+    assert home.revoked("iphone") and not home.revoked("android")
+    assert "android" in result.out
+    assert (status(home, "iphone"), status(home, "android")) == (401, 200)
 
 
-def test_P_07_none_leaves_the_phones_as_the_backup_has_them(home, tools):
-    restore(home, tools, answer="none\n").ok()
-    assert not home.revoked("iphone") and not home.revoked("android")
+def test_P_07_BKP_04_a_lost_phones_token_does_not_come_back_with_a_new_phone_of_its_name(home, tools):
+    home.sql("UPDATE phones SET token_hash = ?, revoked = 0 WHERE name = 'iphone'",
+             ops.api.secret_hash("made-up-token-of-the-new-iphone"))
+    restore(home, tools).ok()
+    assert status(home, "iphone") == 401
+    assert home.revoked("iphone") and not home.revoked("android")
 
 
-def test_P_07_BKP_04_an_answer_it_does_not_understand_is_asked_again(home, tools):
-    restore(home, tools, answer="yes\n\nipad\niphone\n").ok()
-    assert home.revoked("iphone")
+def test_P_07_BKP_04_an_interrupted_restore_keeps_the_server_closed(home, tools, monkeypatch):
+    def cut(*words):
+        raise OSError("made-up fault")
 
-
-def test_P_07_BKP_04_without_an_answer_the_server_stays_closed(home, tools):
-    result = restore(home, tools, answer="")
-    assert result.code == 1
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "adjust_restored", cut)
+        restore(home, tools).refused()
     assert home.health() == 503
     restore(home, tools).ok()
     assert home.health() == 200 and home.revoked("iphone")
@@ -215,11 +221,19 @@ def test_P_07_BKP_02_the_running_server_lets_go_and_answers_503_until_the_answer
         knocking = threading.Thread(target=knock)
         knocking.start()
         try:
-            with ops.Asking(home, home.backup) as restoring:
-                restoring.wait_for_question()
+            writer = sqlite3.connect(home.db, autocommit=True)
+            writer.execute("BEGIN IMMEDIATE")  # restore waits for this, after it has closed the server
+            restoring = subprocess.Popen(ops.command(home, "restore", home.backup, "--drive", home.drive),
+                                         env=ops.environment(home), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            try:
+                assert ops.wait_for(lambda: backup.restore_unfinished(home.db))
                 assert ops.health(server.port) == 503
                 assert ops.fetch(server.port, "/baby-tracker/")[0] == 200, "the app's files are still served"
-                assert restoring.answer("none") == 0, bytes(restoring.said)[-600:]
+            finally:
+                writer.execute("ROLLBACK")
+                writer.close()
+                said = restoring.communicate(timeout=60)[0]
+            assert restoring.returncode == 0, said[-600:]
         finally:
             stop.set()
             knocking.join()
@@ -243,7 +257,7 @@ def test_P_07_after_restore_the_server_writes_into_the_restored_file(home, tools
         knocking = threading.Thread(target=knock)
         knocking.start()
         try:
-            ops.process(home, "restore", home.backup, "--drive", home.drive, answer="none\n").ok()
+            ops.process(home, "restore", home.backup, "--drive", home.drive).ok()
         finally:
             stop.set()
             knocking.join()
@@ -276,14 +290,14 @@ class Over:
 
 def test_P_07_BKP_02_killed_at_any_step_it_can_be_run_again(home):
     old_id, old_counter = home.server_id(), home.counter()
-    cut = ops.killed_at_each_step(home, ["restore", home.backup, "--drive", home.drive], answer="iphone\n")
+    cut = ops.killed_at_each_step(home, ["restore", home.backup, "--drive", home.drive])
     for left, args in cut:
         # Before anything else: the server never runs with the iPhone's token valid again, and never
         # with a new empty database.
         if left.health() == 200:
             assert left.revoked("iphone")
             assert left.bodies() in (home.bodies(), home.in_backup)
-        ops.process(left, *args, answer="iphone\n").ok()
+        ops.process(left, *args).ok()
         assert left.health() == 200
         assert left.bodies() == home.in_backup
         assert left.revoked("iphone")

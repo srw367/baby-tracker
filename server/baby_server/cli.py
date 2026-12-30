@@ -5,7 +5,7 @@
     python -m baby_server.cli --db PATH phones revoke NAME
     python -m baby_server.cli --db PATH check                is the database sound? changes nothing
     python -m baby_server.cli --db PATH backup --drive FOLDER [--new-drive]
-    python -m baby_server.cli --db PATH restore COPY --drive FOLDER
+    python -m baby_server.cli --db PATH restore COPY [--drive FOLDER]
     python -m baby_server.cli --db PATH restore-test --drive FOLDER
     python -m baby_server.cli --db PATH serve --app FOLDER [--version TEXT] [--port N]
     python -m baby_server.cli --db PATH deploy RELEASE --current LINK --port N
@@ -46,16 +46,18 @@ def main(argv: list[str] | None = None, now_ms: Callable[[], int] = clock_ms) ->
             return _fail("Run this as the server's user (sudo -u baby-server ...), not as root: "
                          "files made by root could not be used by the server.")
         args.run(args, now_ms)
+        return 0
     except backup.Problem as problem:
-        return _fail(str(problem))
+        message = str(problem)
     except (store.DamagedDatabase, store.ForeignDatabase, store.NewerDatabase) as error:
-        return _fail(str(error))  # these messages name no data
+        message = str(error)  # these messages name no data
     except (sqlite3.Error, OSError) as error:
-        unfinished = " A restore is not finished: run the same restore command again."
-        return _fail(f"The database could not be used ({type(error).__name__}). "
-                     "Is the path right, and may this user write there?"
-                     + (unfinished if backup.restore_unfinished(args.db) else ""))
-    return 0
+        message = (f"The database could not be used ({type(error).__name__}). "
+                   "Is the path right, and may this user write there?")
+    # Whatever failed: while a restore is unfinished the server stays closed, and the parent must know.
+    if backup.restore_unfinished(args.db):
+        message += f"\n{restore.how_to_finish(args.db)}"
+    return _fail(message)
 
 
 def _is_the_wrong_user(args: argparse.Namespace) -> bool:
@@ -86,7 +88,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     nightly.add_argument("--new-drive", action="store_true", help="mark an empty drive as this database's")
     back = command(commands, "restore", _restore, "put a copy in place of the database")
     back.add_argument("copy", type=Path)
-    back.add_argument("--drive", required=True, type=Path)
+    back.add_argument("--drive", type=Path, help="the drive, to mark it again")
     trial = command(commands, "restore-test", _restore_test, "can the newest copy be read?")
     trial.add_argument("--drive", required=True, type=Path)
 
@@ -141,8 +143,7 @@ def _backup(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
 
 
 def _restore(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
-    now = now_ms()
-    print(restore.run(args.db, args.copy, args.drive, now, NAMES, lambda db: _list(db, now)))
+    print(restore.run(args.db, args.copy, args.drive, now_ms()))
 
 
 def _restore_test(args: argparse.Namespace, now_ms: Callable[[], int]) -> None:
@@ -175,7 +176,7 @@ def _need_database(database: Path) -> None:
 def _refuse_during_restore(database: Path) -> None:
     # While a restore is unfinished the database may be away, and `add` would make a new empty one.
     if backup.restore_unfinished(database):
-        raise backup.Problem("A restore is not finished. Run the same restore command again first.")
+        raise backup.Problem("A restore is not finished.")
 
 
 def _fail(message: str) -> int:

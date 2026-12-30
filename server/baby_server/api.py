@@ -447,9 +447,9 @@ def _sync(db: sqlite3.Connection, database: Path, data: dict, token_header: str,
         else:
             results = store.push(db, data["push"], data["phoneNo"], phone["id"], now)
             # What doesn't fit holds `since` back, so it is told in a later reply.
-            beaten, told_up_to = store.beaten_page(db, phone["id"], data["since"], MAX_BEATEN_BYTES)
+            beaten, cut = store.beaten_page(db, phone["id"], data["since"], MAX_BEATEN_BYTES)
             if data["pull"]:
-                page = store.changes(db, data["since"], data["schemaVersion"], up_to=told_up_to)
+                page = store.changes(db, data["since"], data["schemaVersion"], cut=cut)
         store.note_seen(db, phone["id"], data["appVersion"], now)
 
         reply = {

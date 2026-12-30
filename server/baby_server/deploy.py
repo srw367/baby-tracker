@@ -12,10 +12,12 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import backup
+from . import backup, restore
 from .backup import FILE_ERRORS, Problem
 
 RESTART = ["systemctl", "restart", "baby-server"]
@@ -32,7 +34,7 @@ def run(database: Path, release: Path, link: Path, port: int, now_ms: int, wait:
     if missing:
         raise Problem(f"{release} is not a release: {', '.join(missing)} is missing. Nothing was changed.")
     if backup.restore_unfinished(database):
-        raise Problem("A restore is not finished. Run the restore again first. Nothing was changed.")
+        raise Problem("A restore is not finished, so nothing was deployed.")
     if link.exists() and not link.is_symlink():
         raise Problem(f"{link} is not a link, so it is left alone. Nothing was changed.")
     if not restart:  # the real service on the Pi, not a stand-in
@@ -50,9 +52,15 @@ def run(database: Path, release: Path, link: Path, port: int, now_ms: int, wait:
         raise Problem("The release does not start, and there is no earlier one. "
                       "Look at `journalctl -u baby-server`.")
     _point(link, old)
-    state = "runs again" if _starts(restart, port, wait, database) else "DOES NOT ANSWER EITHER"
-    raise Problem(f"The new release does not start. The old one, {old}, {state}. "
-                  f"The database before the update is in {copy}. Look at `journalctl -u baby-server`.")
+    runs = _starts(restart, port, wait, database)
+    message = (f"The new release does not start. The old one, {old}, "
+               f"{'runs again' if runs else 'DOES NOT ANSWER EITHER'}. "
+               f"The database before the update is in {copy}. Look at `journalctl -u baby-server`.")
+    # The new release may have changed the database's layout. Its code knows both layouts, so it restores.
+    if not runs and copy:
+        line = restore.command_line(database, copy, code=release / "server")
+        message += f"\nIf it did, put the database from before the update back with:\n    {line}"
+    raise Problem(message)
 
 
 def _refuse_if_funnel_is_on() -> None:
@@ -78,24 +86,37 @@ def _copy_database_first(database: Path, now_ms: int) -> Path | None:
     stamp = datetime.fromtimestamp(now_ms / 1000, UTC).strftime("%Y%m%d-%H%M%S")
     copy = folder / f"{stamp}.sqlite"
     try:
-        folder.mkdir(mode=0o700, exist_ok=True)
-        backup.copy_checked(database, copy)
+        with _as_owner_of(database.parent):
+            folder.mkdir(mode=0o700, exist_ok=True)
+            backup.copy_checked(database, copy)
+            # The newest few are enough: the nightly copies are the backup.
+            backup.remove_all_but_newest(folder.glob("*.sqlite"), KEPT_COPIES, copy)
     except FILE_ERRORS as why:
         raise Problem(f"The database could not be copied ({why}). Nothing was changed. "
                       "If it is damaged, restore it first.") from None
-    _give_to_owner_of(database, folder, copy)
-    # The newest few are enough: the nightly copies are the backup.
-    for older in sorted(folder.glob("*.sqlite"))[:-KEPT_COPIES]:
-        older.unlink()
     return copy
 
 
-def _give_to_owner_of(database: Path, *paths: Path) -> None:
-    """Deploy runs as root. The server's user must own what is beside its database."""
-    if hasattr(os, "geteuid") and os.geteuid() == 0:
-        owner = database.stat()
-        for path in paths:
-            os.chown(path, owner.st_uid, owner.st_gid)
+@contextmanager
+def _as_owner_of(folder: Path) -> Iterator[None]:
+    """Deploy runs as root. Inside the server's folder it works as that folder's owner, so that a link put
+    there by the service's user can't lead root to anybody else's files.
+    """
+    owner = folder.stat()
+    if not hasattr(os, "geteuid") or os.geteuid() != 0 or owner.st_uid == 0:
+        yield
+        return
+    group, groups = os.getegid(), os.getgroups()
+    # The user last: changing the groups needs root.
+    os.setgroups([])
+    os.setegid(owner.st_gid)
+    os.seteuid(owner.st_uid)
+    try:
+        yield
+    finally:
+        os.seteuid(0)
+        os.setegid(group)
+        os.setgroups(groups)
 
 
 def _point(link: Path, release: Path) -> None:

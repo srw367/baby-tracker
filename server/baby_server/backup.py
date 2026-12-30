@@ -118,14 +118,15 @@ def holds_less(new: dict, old: dict) -> bool:
     return new["records"] < old["records"] or new["highest_rev"] < old["highest_rev"]
 
 
-def copy_checked(database: Path, target: Path, at_least: dict | None = None) -> dict:
+def copy_checked(database: Path, target: Path, at_least: dict | None = None,
+                 check=store.check_database) -> dict:
     """Copies the database to `target`. The name `target` only ever holds a whole, checked copy."""
     temporary = temporary_name(target)
     try:
         # Copy under a temporary name.
         store.copy_database(database, temporary)
         # Check what arrived, before it gets the name of a good copy.
-        facts = store.check_database(temporary)
+        facts = check(temporary)
         if at_least and holds_less(facts, at_least):
             raise Problem("the database holds less than the last good copy")
         # A copy of the same day that holds more is kept beside the new one.
@@ -139,7 +140,7 @@ def copy_checked(database: Path, target: Path, at_least: dict | None = None) -> 
 
 def _holds_more(copy: Path, facts: dict) -> bool:
     try:
-        return holds_less(facts, store.check_database(copy))
+        return holds_less(facts, store.count_versions(copy))
     except FILE_ERRORS:  # it can't be read, so there is nothing to keep
         return False
 
@@ -150,12 +151,14 @@ def remove_leftovers(folder: Path) -> None:
         leftover.unlink(missing_ok=True)
 
 
-def remove_all_but_newest(folder: Path, keep: int, just_made: Path) -> None:
-    """Keeps `keep` copies by count. The one just made always stays, also if the clock is wrong."""
-    others = [copy for copy in dated_copies(folder) if copy != just_made]
+def remove_all_but_newest(copies, keep: int, just_made: Path) -> None:
+    """Keeps `keep` of the copies, by count, the newest by name. The one just made always stays, also if the
+    clock is wrong.
+    """
+    others = sorted(copy for copy in copies if copy != just_made)
     for copy in others[:max(0, len(others) - (keep - 1))]:
         copy.unlink()
-    flush_folder(folder)
+    flush_folder(just_made.parent)
 
 
 # The command.
@@ -163,8 +166,8 @@ def remove_all_but_newest(folder: Path, keep: int, just_made: Path) -> None:
 def run(database: Path, drive: Path, now_ms: int, new_drive: bool = False) -> str:
     """The `backup` command. Returns what to say, or raises Problem."""
     if restore_unfinished(database):
-        raise Problem("A restore is not finished, so nothing was copied. Run the restore again.")
-    server = store.read_facts(database)["server"]
+        raise Problem("A restore is not finished, so nothing was copied.")
+    server = store.read_server_id(database)
     name = f"baby-{datetime.fromtimestamp(now_ms / 1000, UTC):%Y-%m-%d}.sqlite"
     status = read_json(status_file(database))
     # Copy to the drive, and to the SD card if that can't be done.
@@ -173,14 +176,28 @@ def run(database: Path, drive: Path, now_ms: int, new_drive: bool = False) -> st
         remove_leftovers(drive)
         facts = copy_checked(database, drive / name, at_least=_last_good(status, server, drive))
     except (Problem, *FILE_ERRORS) as why:
-        card = _copy_to_card(database, name, _last_good(status, server))
+        _forget_future_time(database, now_ms)
+        card = _copy_to_card(database, name, server, _last_good(status, server))
         raise Problem(f"NO BACKUP ON THE DRIVE: {why}.\nA copy is on the SD card: {card}") from None
+    # A restore that ran meanwhile has set a new starting point: this copy must not raise it again.
+    if restore_unfinished(database) or read_json(status_file(database)) != status:
+        raise Problem("A restore ran while this copy was made. Run `backup` again.")
     # Note it, so that the phones learn when the last good copy was made.
     status.update(backupAt=now_ms, server=server, records=facts["records"], highestRev=facts["highest_rev"])
     write_text(status_file(database), json.dumps(status))
     # Only now, with a good new copy, the old ones go.
-    remove_all_but_newest(drive, DRIVE_COPIES, drive / name)
+    remove_all_but_newest(dated_copies(drive), DRIVE_COPIES, drive / name)
     return f"Backed up to {drive / name} ({facts['records']} versions)."
+
+
+def _forget_future_time(database: Path, now_ms: int) -> None:
+    """A time in the future is from a clock that was ahead. A good backup writes over it; after a failed one it
+    must not stay, or it would look recent for a long time.
+    """
+    status = read_json(status_file(database))
+    if type(status.get("backupAt")) is int and status["backupAt"] > now_ms:
+        del status["backupAt"]
+        write_text(status_file(database), json.dumps(status))
 
 
 def _check_drive(drive: Path, server: str, status: dict, new_drive: bool) -> None:
@@ -198,7 +215,10 @@ def _check_drive(drive: Path, server: str, status: dict, new_drive: bool) -> Non
             raise Problem("the drive holds copies but no marker; move them into a folder on the drive first")
     # A restore gave the server a new id while the drive was away: it is still our drive.
     elif found not in status.get("earlierServers", []):
-        raise Problem("the drive is not marked for this database (a new, empty drive needs --new-drive)")
+        if found is None:
+            raise Problem("the drive has no marker (a new, empty drive needs --new-drive)")
+        raise Problem(f"the drive is marked for another database, perhaps a test. To use it for this one, move "
+                      f"{MARKER} and the copies into a folder on it, then run `backup --new-drive`")
     write_text(marker, f"{server}\n")
 
 
@@ -217,17 +237,34 @@ def _last_good(status: dict, server: str, drive: Path | None = None) -> dict | N
     return None
 
 
-def _copy_to_card(database: Path, name: str, last_good: dict | None) -> Path:
+def _copy_to_card(database: Path, name: str, server: str | None, last_good: dict | None) -> Path:
     """The fallback: the newest 3 copies in a folder beside the database."""
     folder = database.parent / "card-copies"
     try:
         folder.mkdir(mode=0o700, exist_ok=True)
         remove_leftovers(folder)
-        facts = copy_checked(database, folder / name)
-        # A database that has lost something must not push the older copies out.
-        if not (last_good and holds_less(facts, last_good)):
-            remove_all_but_newest(folder, CARD_COPIES, folder / name)
+        facts = copy_checked(database, folder / name, check=store.count_versions)
+        # A database that has lost something, or that `restore` would refuse, must not push older copies out.
+        if not (last_good and holds_less(facts, last_good)) and _can_be_restored(folder / name):
+            # Another database's copies are not ours to remove.
+            ours = [copy for copy in dated_copies(folder) if _server_of(copy) == server]
+            remove_all_but_newest(ours, CARD_COPIES, folder / name)
     except FILE_ERRORS as why:
         raise Problem(f"NO BACKUP AT ALL: not on the drive, and not on the SD card either ({why}). "
                       "Run `check` on the database.") from None
     return folder / name
+
+
+def _can_be_restored(copy: Path) -> bool:
+    try:
+        store.check_database(copy)
+    except FILE_ERRORS:
+        return False
+    return True
+
+
+def _server_of(copy: Path) -> str | None:
+    try:
+        return store.read_server_id(copy)
+    except FILE_ERRORS:
+        return None
