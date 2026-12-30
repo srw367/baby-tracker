@@ -2,9 +2,10 @@
 // sync code, no address of the server's calls and no fetch outside the service worker. The home build has them.
 // The words searched for are the calls' path, field names of the wire and the token header, which survive minification.
 // The service worker may name `/api/` (it leaves those calls alone), so the path is looked for in the page code only.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { build, mergeConfig } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 // @ts-expect-error untyped .mjs script
@@ -24,6 +25,16 @@ const SYNC_WORDS = ['phoneNo', 'requestIds', 'Bearer '];
 const CALLS_PATH = 'api/';
 const isPageCode = (path: string) => path.endsWith('.js') && path !== 'sw.js';
 const FETCH = /\bfetch\s*\(/;
+/** Words of the Connect screens (piece 6): in the home build only. */
+const CONNECT_WORDS = ['Setup code', 'Home server', 'Was this backup made on this phone?', 'Not synced since'];
+const directives = (html: string) =>
+  Object.fromEntries(
+    /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i
+      .exec(html)![1]!.split(';')
+      .map((d) => d.trim().split(/\s+/))
+      .filter(([name]) => name)
+      .map(([name, ...values]) => [name, values.join(' ')]),
+  );
 
 describe.each(['release', 'trial'] as const)('P-01 the %s build for GitHub Pages has no sync', (kind) => {
   let files: { path: string; text: string }[];
@@ -37,6 +48,14 @@ describe.each(['release', 'trial'] as const)('P-01 the %s build for GitHub Pages
     expect(files.filter((f) => isPageCode(f.path)).length).toBeGreaterThan(0);
     for (const f of files) for (const word of SYNC_WORDS) expect(f.text.includes(word), `${f.path}: ${word}`).toBe(false);
     for (const f of files.filter((x) => isPageCode(x.path))) expect(f.text.includes(CALLS_PATH), f.path).toBe(false);
+  });
+
+  test("P-09 the policy has connect-src 'none'", () => {
+    expect(directives(files.find((f) => f.path === 'index.html')!.text)['connect-src']).toBe("'none'");
+  });
+
+  test('P-01 nothing of Connect is in any file', () => {
+    for (const f of files) for (const word of CONNECT_WORDS) expect(f.text.includes(word), `${f.path}: ${word}`).toBe(false);
   });
 
   test('P-09 only the service worker has a fetch', () => {
@@ -67,5 +86,23 @@ describe('D-02 the home build has the sync code', () => {
 
   test('D-02 the page code has its one fetch', async () => {
     expect(await page()).toMatch(FETCH);
+  }, 120_000);
+
+  test.each(CONNECT_WORDS)('D-06 the home build has Connect: %s', async (word) => {
+    expect(await page()).toContain(word);
+  }, 120_000);
+
+  test("P-09 P-01 the home policy allows connections to its own origin only, and is otherwise the Pages policy", async () => {
+    await page();
+    const home = directives(readFileSync(join(root, 'home', 'index.html'), 'utf8'));
+    expect(home).toEqual({ ...directives(readFileSync(resolve('index.html'), 'utf8')), 'connect-src': "'self'" });
+  }, 120_000);
+
+  test('P-09 N-04 the built home app passes its bundle check, within 150 kB', async () => {
+    await page();
+    const r = spawnSync(process.execPath, [resolve('scripts/check-bundle.mjs'), join(root, 'home'), '--home'], { encoding: 'utf8' });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('budget 150 kB');
   }, 120_000);
 });

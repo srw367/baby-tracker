@@ -5014,3 +5014,75 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 the first search writes no row where it finds nothing, and is not repeated | passing |
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 after a search it runs again only when more than a day has passed | passing |
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 with nothing stored, only a question that Home found sets the day to look back from | passing |
+
+## #253 Connect the phones, header line, Settings, notices (sync-and-server.md section 13, piece 6): tests first
+
+`{case}` stands for the cases of a `test.each`. The browser tests run with `npm run test:home`. D-12.61 has no test here.
+
+| Requirement | Phase | Test file | Test | Status |
+| --- | --- | --- | --- | --- |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 a phone that was never connected, or was disconnected by a parent, has no line | failing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 connected: Synced 2 min ago, and nothing about waiting when nothing waits | failing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 connected with unsent changes: the number waiting | failing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 just now, and connected before the first reply | failing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 offline: the time of the last sync in the home zone, and what waits | failing |
+| D-06, D-11 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 D-11 offline since before midnight: the day is said | failing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 minutes are counted across midnight | failing |
+| D-06, D-10 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 D-10 the fall-back night: elapsed time, not the clock faces (1:30 EDT to 1:32 EST is 1 h 2 min) | failing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 {case}: the words of section 2 | failing |
+| D-06, P-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 P-05 not connected offers Connect; connected offers Disconnect | failing |
+| P-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-05 {case} offers Connect again, with the words of section 2 | failing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 server full and other refused records: how many and the code | failing |
+| P-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-09 a code that is not a known word is never shown | failing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 damaged rows are counted | failing |
+| D-04 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-04 the clock line, fast and slow; none while the clocks agree | failing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 the check of 3.4: both counts, with a thousands separator | failing |
+| P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 the last backup | failing |
+| P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 No backup since: only when the last one is more than 2 days old | failing |
+| P-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-05 each way a setup code can fail has its own words | failing |
+| F-09, D-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 D-09 asked for a backup of another id, before connecting, on a phone with no entries of its own | failing |
+| F-09, D-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 D-09 not asked when {case} | failing |
+| D-12, F-21 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 F-21 a deleted medicine entry is named: medicine, dose, time | failing |
+| D-12, P-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 P-09 the medicine name is user text | failing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 an older dose says its day | failing |
+| D-12, F-21 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 F-21 facts only: no advice about the dose | failing |
+| D-04, D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-04 D-12 changed on both: both versions and the two answers | failing |
+| D-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-05 changed on both, entry deleted: the second answer is Bring back | failing |
+| D-04 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-04 only the answers the notice has are offered | failing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 a repaired entry | failing |
+| D-11 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-11 a setting changed by the first sync, in the import's words: {case} | failing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 nothing to check, no button | failing |
+| D-12, F-21 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 F-21 a deleted medicine entry has the medicine button | failing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 questions and notices are counted together | failing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 without notices it says what it said before | failing |
+| P-05, D-07 | 2 | `tests/unit/sync/connect.test.ts` | P-05 D-07 a 401 removes the token and keeps every entry and unsent change | failing |
+| D-06, P-05 | 2 | `tests/unit/sync/connect.test.ts` | D-06 P-05 disconnect removes the token and keeps every entry; nothing more is sent, also after a restart | failing |
+| D-04, D-06 | 2 | `tests/unit/sync/connect.test.ts` | D-04 D-06 a reply that arrives after disconnecting changes nothing and brings no token back | failing |
+| D-06 | 2 | `tests/unit/sync/connect.test.ts` | D-06 connecting again to the same server keeps since and seen, and sends what waited | failing |
+| P-09 | 2 | `tests/unit/sync/connect.test.ts` | P-09 a refusal code that is not a known word is not kept: {case} | failing |
+| P-06 | 2 | `tests/unit/sync/connect.test.ts` | P-06 backupAt {case} is accepted | passing (pins existing behaviour) |
+| P-06 | 2 | `tests/unit/sync/connect.test.ts` | P-06 backupAt {case} is outside 2020 to 2100: the reply is not applied | failing |
+| P-09, P-05 | 2 | `tests/unit/sync/connect.test.ts` | P-09 P-05 {case} is sent with credentials 'omit' | failing |
+| F-09, D-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 D-09 the phone is then that id, for new entries, after a restart and when it connects | failing |
+| F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused on a connected phone | failing |
+| F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused once the phone has an entry of its own | failing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 145 kB passes as the home build and fails as the Pages build | failing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 150 kB fails as the home build | failing |
+| P-09, D-02 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 D-02 the page may fetch in the home build only | failing |
+| P-09, P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 P-01 an outside address still fails the home build | passing (pins existing behaviour) |
+| P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-01 package.json has one script per build | failing |
+| P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-01 CI checks the home bundle and runs the browser tests against the home server | passing (pins existing behaviour) |
+| P-09 | 2 | `tests/unit/build/home-build.test.ts` | P-09 the policy has connect-src 'none' | passing (pins existing behaviour) |
+| P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-01 nothing of Connect is in any file | passing (pins existing behaviour) |
+| D-06 | 2 | `tests/unit/build/home-build.test.ts` | D-06 the home build has Connect: {case} | failing |
+| P-09, P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-09 P-01 the home policy allows connections to its own origin only, and is otherwise the Pages policy | failing |
+| P-09, N-04 | 2 | `tests/unit/build/home-build.test.ts` | P-09 N-04 the built home app passes its bundle check, within 150 kB | failing |
+| D-06, SYNC-01, D-02, F-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone | failing |
+| P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 a wrong code connects nothing and says so; the right one then works | failing |
+| P-05, D-07 | 2 | `tests/home-app/sync.spec.ts` | P-05 D-07 a phone cut off keeps its entries, drops its token, and sends them after a new code | failing |
+| D-06, N-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 N-09 a change that arrives while a parent is typing keeps the typed text, and Save does not overwrite it | failing |
+| D-12, F-21 | 2 | `tests/home-app/sync.spec.ts` | D-12.63 F-21 a medicine entry deleted by the other phone is named on Home until tapped away, before other events | failing |
+| D-12 | 2 | `tests/home-app/sync.spec.ts` | D-12.60 D-12.62 the same diaper on both phones: both ask; settled on one it is gone on the other; Undo brings both back on both | failing |
+| F-09, D-09 | 2 | `tests/home-app/sync.spec.ts` | F-09 D-09 "Was this backup made on this phone?": Yes takes over the old id, also for what is sent | failing |
+| N-01 | 2 | `tests/home-app/sync.spec.ts` | N-01 the header line and the Settings part fit 320 px | failing |
+| N-04 | 2 | `tests/home-app/sync.spec.ts` | N-04 Home of a connected phone opens within 2 s | failing |
