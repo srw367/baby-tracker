@@ -5257,3 +5257,9 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_deploy_refuses_one_servers_database_with_the_others_link` | passing |
 | N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_the_restore_line_after_a_failed_deploy_uses_the_new_releases_code` | passing |
 | P-07 | 2 | `server/tests/test_test_copy.py` | `test_P_07_a_restore_without_a_drive_does_not_ask_about_the_drive` | passing |
+| P-05, P-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_P_06_the_real_server_installed_second_takes_nothing_of_the_TEST_copy` | passing in CI (Linux only) |
+| P-05, P-06, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_P_06_N_06_install_reads_every_setting_strictly_and_changes_nothing` | passing in CI (Linux only) |
+| N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_a_missing_last_newline_and_comments_are_fine` | passing in CI (Linux only) |
+| P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_install_refuses_an_app_that_does_not_fit_the_name` | passing in CI (Linux only) |
+| N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_a_unit_that_cannot_be_written_stops_the_install` | passing in CI (Linux only) |
+| P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_deploy_refuses_a_release_from_the_other_servers_folder` | passing |

@@ -24,8 +24,8 @@ REAL_UNITS = {"baby-server.socket", "baby-server.service", "baby-backup.service"
 TEST_UNITS = {"baby-server-test.socket", "baby-server-test.service", "baby-server-test-backup.service",
               "baby-server-test-backup.timer", "baby-server-test-restore-test.service",
               "baby-server-test-restore-test.timer"}
-REAL_ENV = {"BT_PORT": "8400", "BT_DRIVE": "/mnt/baby-backup"}
-TEST_ENV = {"BT_NAME": TEST, "BT_PORT": "8401", "BT_DRIVE": "/mnt/baby-backup-test"}
+REAL_ENV = {"BT_PORT": "8400", "BT_HTTPS_PORT": "8450", "BT_DRIVE": "/mnt/baby-backup"}
+TEST_ENV = {"BT_NAME": TEST, "BT_PORT": "8401", "BT_HTTPS_PORT": "8451", "BT_DRIVE": "/mnt/baby-backup-test"}
 
 STUBS = {
     "id": '[ "$1" = -u ] && { echo 0; exit 0; }; exit 1',
@@ -52,11 +52,14 @@ class Card:
             (self.bin / name).chmod(0o755)
         self.tmp_path, self.count = tmp_path, 0
 
-    def install(self, values, lines=""):
+    def install(self, values, lines="", app=None):
         self.count += 1
         release = self.tmp_path / f"release-{self.count}"
         shutil.copytree(ops.SERVER / "systemd", release / "server" / "systemd")
         shutil.copy(ops.SERVER / "requirements.txt", release / "server")
+        app = app or ("Baby TEST" if values.get("BT_NAME") == TEST else "Baby Tracker")  # the build that fits
+        (release / "app").mkdir()
+        (release / "app" / "manifest.webmanifest").write_text(f'{{\n  "name": "{app}"\n}}\n', encoding="utf-8")
         script = (ops.SERVER / "install.sh").read_text(encoding="utf-8")
         for folder in ("/opt/", "/var/lib/", "/etc/systemd/system"):
             script = script.replace(folder, f"{self.root}{folder}")
@@ -136,14 +139,82 @@ def test_P_05_install_refuses_any_other_name_and_changes_nothing(card, line):
 @POSIX
 @pytest.mark.parametrize("change", [{"BT_DRIVE": "/mnt/baby-backup"}, {"BT_DRIVE": "/mnt/baby-backup/"},
                                     {"BT_DRIVE": "/mnt/baby-backup/test"}, {"BT_DRIVE": "/srv/real-drive"},
-                                    {"BT_DRIVE": "/srv/real-drive/test"}, {"BT_PORT": "8400"}],
-                         ids=["default-drive", "slash", "inside", "real-drive", "inside-real", "real-port"])
+                                    {"BT_DRIVE": "/srv/real-drive/test"}, {"BT_DRIVE": "/srv"}, {"BT_PORT": "8400"},
+                                    {"BT_HTTPS_PORT": "8450"}],
+                         ids=["default-drive", "slash", "inside", "real-drive", "inside-real", "around-real",
+                              "real-port", "real-https-port"])
 def test_P_05_P_06_a_TEST_copy_never_takes_the_real_drive_or_port(card, change):
     assert card.install(dict(REAL_ENV, BT_DRIVE="/srv/real-drive")).returncode == 0
     units, calls = card.installed(), card.calls()
     result = card.install(dict(TEST_ENV, **change))
     assert result.returncode != 0 and next(iter(change)) in result.stderr
     assert card.installed() == units and card.calls() == calls
+
+
+@POSIX
+@pytest.mark.parametrize("change", [{"BT_DRIVE": "/mnt/baby-backup-test"}, {"BT_DRIVE": "/mnt/baby-backup-test/in"},
+                                    {"BT_PORT": "8401"}, {"BT_HTTPS_PORT": "8451"}],
+                         ids=["drive", "inside", "port", "https-port"])
+def test_P_05_P_06_the_real_server_installed_second_takes_nothing_of_the_TEST_copy(card, change):
+    assert card.install(TEST_ENV).returncode == 0
+    units, calls = card.installed(), card.calls()
+    result = card.install(dict(REAL_ENV, **change))
+    assert result.returncode != 0 and next(iter(change)) in result.stderr
+    assert card.installed() == units and card.calls() == calls
+
+
+def assert_nothing_was_made(card):
+    assert not card.installed() and not card.calls()
+    assert not (card.root / "opt").exists() and not (card.root / "var").exists()
+
+
+BAD_SETTINGS = {
+    "BT_PORT": ["", "BT_PORT=", "BT_PORT=8400x", "BT_PORT= 8400", "BT_PORT=8400 ", "BT_PORT=1023", "BT_PORT=65536",
+                "BT_PORT=99999999999999999999", "BT_PORT=08400", " BT_PORT=8400", "BT_PORT = 8400",
+                "BT_PORT=8400\nBT_PORT=8400", "BT_PORT=8400\nBT_PORT=8402"],
+    "BT_HTTPS_PORT": ["", "BT_HTTPS_PORT=443", "BT_HTTPS_PORT=8443", "BT_HTTPS_PORT=10000", "BT_HTTPS_PORT=8400",
+                      "BT_HTTPS_PORT=80", "BT_HTTPS_PORT=84a0", "BT_HTTPS_PORT=8450\nBT_HTTPS_PORT=8452"],
+    "BT_DRIVE": ["", "BT_DRIVE=", "BT_DRIVE=mnt/drive", "BT_DRIVE=/mnt/drive/", "BT_DRIVE=/", "BT_DRIVE=/mnt//drive",
+                 "BT_DRIVE=/mnt/../drive", "BT_DRIVE=/mnt/./drive", "BT_DRIVE=/mnt/my drive", "BT_DRIVE='/mnt/drive'",
+                 'BT_DRIVE="/mnt/drive"', "BT_DRIVE=/mnt/a|b", "BT_DRIVE=/mnt/a&b", "BT_DRIVE=/mnt/drive # USB",
+                 "BT_DRIVE=/mnt/drive\nBT_DRIVE=/mnt/drive"],
+}
+
+
+@POSIX
+@pytest.mark.parametrize("key,line", [(key, line) for key, lines in BAD_SETTINGS.items() for line in lines])
+def test_P_05_P_06_N_06_install_reads_every_setting_strictly_and_changes_nothing(card, key, line):
+    result = card.install({k: v for k, v in REAL_ENV.items() if k != key}, lines=line + "\n")
+    assert result.returncode == 1 and key in result.stderr, result.stderr
+    assert_nothing_was_made(card)
+
+
+@POSIX
+def test_N_06_a_missing_last_newline_and_comments_are_fine(card):
+    result = card.install({"BT_PORT": "1024", "BT_HTTPS_PORT": "65535"},
+                          lines="# BT_PORT=1 and BT_DRIVE are explained here\nBT_PI=made-up\nBT_DRIVE=/mnt/a_b-1.x")
+    assert result.returncode == 0, result.stderr
+    assert "ListenStream=127.0.0.1:1024" in card.installed()["baby-server.socket"]
+
+
+@POSIX
+@pytest.mark.parametrize("values,app", [(REAL_ENV, "Baby TEST"), (TEST_ENV, "Baby Tracker")], ids=["real", "test"])
+def test_P_05_N_06_install_refuses_an_app_that_does_not_fit_the_name(card, values, app):
+    result = card.install(values, app=app)
+    assert result.returncode == 1 and "BT_NAME" in result.stderr and "Baby TEST" in result.stderr
+    assert_nothing_was_made(card)
+
+
+@POSIX
+def test_N_06_a_unit_that_cannot_be_written_stops_the_install(card):
+    broken = card.bin / "sed"
+    broken.write_text(f'#!/bin/sh\ncase "$*" in *@PORT@*) exit 4;; esac\nexec {shutil.which("sed")} "$@"\n',
+                      encoding="utf-8", newline="\n")
+    broken.chmod(0o755)
+    result = card.install(REAL_ENV)
+    assert result.returncode != 0 and "Installed in" not in result.stdout
+    assert not REAL_UNITS & set(card.installed())
+    assert "daemon-reload" not in card.calls()
 
 
 # The Python follows the folder of the database: /var/lib/<name>/baby.sqlite.
@@ -202,6 +273,17 @@ def test_P_05_N_06_deploy_refuses_one_servers_database_with_the_others_link(tmp_
     with pytest.raises(Problem, match="Nothing was changed"):
         deploy.run(database, release_folder(tmp_path, "new"), link, 8400, 0, 0, ["never-run"])
     assert not link.exists()
+
+
+@pytest.mark.parametrize("database_of,release_of", [(REAL, TEST), (TEST, REAL), ("made-up", TEST)])
+def test_P_05_N_06_deploy_refuses_a_release_from_the_other_servers_folder(tmp_path, database_of, release_of):
+    database = tmp_path / database_of / "baby.sqlite"
+    database.parent.mkdir()
+    release = release_folder(tmp_path / release_of / "releases", "new")
+    with pytest.raises(Problem, match="Nothing was changed") as refused:
+        deploy.run(database, release, tmp_path / "current", 8400, 0, 0, ["never-run"])
+    assert str(release.resolve()) in str(refused.value)
+    assert not (tmp_path / "current").exists()
 
 
 @pytest.mark.parametrize("name", [REAL, TEST])

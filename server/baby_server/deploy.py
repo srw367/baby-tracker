@@ -29,10 +29,12 @@ def run(database: Path, release: Path, link: Path, port: int, now_ms: int, wait:
     """The `deploy` command. Returns what to say, or raises Problem."""
     # 1. Look at everything before anything is changed.
     name = backup.server_name(database)
-    # /opt/<name>/current: never one server's database with the other's releases.
-    if link.absolute().parent.name in (backup.SERVER, backup.TEST_SERVER) and link.absolute().parent.name != name:
-        raise Problem(f"{database} is not the database of the server at {link}. Nothing was changed.")
     release = release.resolve()
+    # /opt/<name>/: never one server's database with the other's link or releases.
+    other = backup.SERVER if name == backup.TEST_SERVER else backup.TEST_SERVER
+    if link.absolute().parent.name == other or other in release.parts:
+        raise Problem(f"{database} is not the database of {other}, where {link} or {release} is. "
+                      "Nothing was changed.")
     missing = [part for part in NEEDED if not (release / part).is_file()]
     if missing:
         raise Problem(f"{release} is not a release: {', '.join(missing)} is missing. Nothing was changed.")
