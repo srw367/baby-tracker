@@ -5078,7 +5078,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | D-06 | 2 | `tests/unit/build/home-build.test.ts` | D-06 the home build has Connect: {case} | passing |
 | P-09, P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-09 P-01 the home policy allows connections to its own origin only, and is otherwise the Pages policy | passing |
 | P-09, N-04 | 2 | `tests/unit/build/home-build.test.ts` | P-09 N-04 the built home app passes its bundle check, within 150 kB | passing |
-| D-06, SYNC-01, D-02, F-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone | failing: the test's setup stores a lowercase code, which no server does (support.ts `connect`); passes with it in capitals |
+| D-06, SYNC-01, D-02, F-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone | passing |
 | P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 a wrong code connects nothing and says so; the right one then works | passing |
 | P-05, D-07 | 2 | `tests/home-app/sync.spec.ts` | P-05 D-07 a phone cut off keeps its entries, drops its token, and sends them after a new code | passing |
 | D-06, N-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 N-09 a change that arrives while a parent is typing keeps the typed text, and Save does not overwrite it | passing |
@@ -5095,3 +5095,15 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | D-12, D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12.62 {case}: the removed entry comes back as a copy, the deletion stays | passing |
 | D-12 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 a sync that brought an entry older than 7 days asks for the full search; a newer one does not | passing |
 | F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-09 a phone with no entries of its own says so | passing |
+| D-07, N-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 N-09 "Keep as it is" and "Use the other version" undone {at once, after a sync}; "Bring back" undone; an OK undone | passing |
+| D-07, D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 the entry or the copy changed since: Undo is refused and writes nothing | passing |
+| F-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-04 Undo or "Bring back" never starts a second timer | passing |
+| D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 a deleted notice offers no Bring back while a copy is live | passing |
+| D-05, SYNC-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 SYNC-04 a connected phone undoes the delete of an entry with rev null with a copy | passing |
+| F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-09 a new id before connecting; refused once connected | passing |
+| P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 connected, told by the server, and no backup yet | passing |
+| F-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 a phone id the server has under the other name: only what is known, and when to stop | passing |
+| D-07, N-09 | 2 | `tests/home-app/sync.spec.ts` | D-07 N-09 an answer to a notice can be undone: the other version is offered again | passing |
+| P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 Settings: the code is left as typed by the phone, goes once another server answers it, and Cancel keeps the focus | passing |
+| F-09 | 2 | `tests/home-app/sync.spec.ts` | F-09 a phone that holds the other phone's ID is told when to stop, and can take an ID of its own | passing |
+| N-04 | 2 | `tests/home-app/sync.spec.ts` | N-04 Home opens within 2 s with 16,666 entries unsent and no connection | passing |

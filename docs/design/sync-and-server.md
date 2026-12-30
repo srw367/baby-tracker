@@ -355,8 +355,8 @@ until each is answered.
 
 | Notice | When | Text | Buttons |
 | --- | --- | --- | --- |
-| Deleted | A sync deletes a **medicine** entry that was live here | `Deleted on the other phone: Tylenol · 2.5 mL · 3:02 AM` | OK, Bring back |
-| Changed on both | A `lost` or `beaten` version, any kind, whose values differ from the entry's | `Both phones changed this entry.` with both versions | Keep as it is, Use the other version |
+| Deleted | A sync deletes a **medicine** entry that was live here | `Deleted: Tylenol · 2.5 mL · 3:02 AM` (this phone may have deleted it itself) | OK, Bring back |
+| Changed on both | A `lost` or `beaten` version, any kind, whose values differ from the entry's | `The phones had different versions of this entry.` with both versions | Keep as it is, Use the other version |
 | Repaired | §3.2: a damaged row with an unsent change was replaced | `A damaged entry was replaced by the home server's copy.` | OK |
 | Setting | §5.1: the first sync changed a setting. Kept as data in the import's shapes | The import's texts (piece 6) | OK |
 
@@ -373,13 +373,16 @@ unsent. The phone can't know whether a lost request reached the server. If it ha
 
 **As built (piece 6).**
 
-- A notice's answer names the version it was shown: if the entry or the notice has changed since, nothing is written. There is no Undo after an answer; the buttons wait before they take a tap (ADR 0050).
+- A notice's answer names the version it was shown: if the entry or the notice has changed since, nothing is written. The buttons wait before they take a tap (ADR 0050).
+- Every answer has the Undo of a "Logged twice?" answer. It puts the notice and the entry back in one transaction, only while the entry (and a copy that "Bring back" made) is as the answer left it; a sync that only stores it doesn't count. It never starts a second timer of a kind.
 - Bring back is not offered while a copy of the entry is live.
 - "No backup since" is judged at the time of the last reply, not at the time of looking.
 - "Was this backup made on this phone?" Yes is stored in the import's own transaction, or at once if there is nothing to import.
 - A phone stopped by `other-server` offers Disconnect as well as Connect. A disconnected phone keeps `since` and `seen`.
 - A refusal code the app does not know is kept as `bad-record`. A `backupAt` that is not a number or `null` still makes the reply invalid.
-- The "Home server" part of Settings stands after "Data".
+- The "Home server" part of Settings stands after "Data". It says `No backup yet.` once a reply has said there is none.
+- `device-in-use` says `The server already knows this phone's ID under the other name. If that is the other parent's phone, stop.` A phone that was never connected (a wrong "Yes" to the "same phone" question) is offered a new ID: no entry changes, unsent ones are still sent, and what was logged here so far shows as the other phone's.
+- The number waiting comes after the first screen. Above 500 unsent rows it is the index's count, which includes damaged ones.
 
 ## 5. Special situations
 
