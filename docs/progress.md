@@ -129,16 +129,15 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-30, 10:10 UTC. Version 0.3.0 with the tighter Home (#247) is live. Phase 2 comes before Phase 4 (PO, 2026-12-29). GitHub Issues are the task list; this is the summary.
+As of 2026-12-30, 15:20 UTC. Version 0.3.0 with "Logged twice?" (#250) is live. Phase 2 comes before Phase 4 (PO, 2026-12-29). GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
 | Phase 2, piece 1: the app made ready | Live (PR #234) |
-| Phase 2, piece 2: "Logged twice?" (D-12, #250) | Built and reviewed (PR #251) |
-| Phase 2, pieces 3 and 4: the server | Built and reviewed (PR #235, #241); the PO reads the Python before the merge |
-| Phase 2, piece 5: sync in the app, corrected rules (#242, #245) | Built and reviewed (PR #252), behind pieces 3 and 4 |
-| Phase 2, piece 6: connect screen and notices (#253) | In progress |
-| Phase 2, pieces 7 to 10: operations, the Pi with test data, rehearsal, the real move | To do |
+| Phase 2, piece 2: "Logged twice?" (D-12, #250) | Live (PR #251) |
+| Phase 2, pieces 3 to 7: server, sync, connect screens, backup and restore | Merged (PR #257); not in the live app. The PO still reads the Python (decision 405) |
+| Phase 2, piece 8: on the Pi with test data (#260) | Runs. Both phones synced: new entries, timer, edit, offline, conflict, delete and undo. To do: restart, USB drive, backup and restore, network rules, time zone cases |
+| Phase 2, pieces 9 and 10: rehearsal, the real move | To do. First: #236 item 1, and the PO has read the Python |
 | After sync: #246 paper logs from a table, #226 "Mixed with" | Waiting |
 | Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) deployed |
 | Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |

@@ -638,7 +638,7 @@ The statements about `tailscale serve`, its headers and certificate logs are fro
 
 ## 11. Effects elsewhere
 
-**Proposed changes to requirements** (for the PO, not made):
+**Changes to requirements.** D-04, P-05, P-06 and F-21 were approved by the PO on 2026-12-30 (decision 407) and are in requirements.md; the others are proposals:
 
 | ID | Proposal |
 | --- | --- |
