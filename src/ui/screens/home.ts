@@ -281,6 +281,19 @@ export const home: Screen = (root, ctx) => {
     }
   };
 
+  // The rest of Home still shows if this read fails. A parent may then not be asked about a medicine, so the failure is
+  // written to the console, by its name alone, and the browser tests fail on it. An aborted or closed read is the live
+  // query's own doing.
+  const readNotices = async (): Promise<SyncNotice[]> => {
+    try {
+      return (await ctx.server?.notices()) ?? [];
+    } catch (e) {
+      const name = (e as Error | undefined)?.name ?? 'Error';
+      if (name !== 'AbortError' && name !== 'DatabaseClosedError') console.error(`bt: notices not read (${name})`);
+      return [];
+    }
+  };
+
   // One live query for everything Home reads. It is re-subscribed when the home day rolls over,
   // because midnight changes no stored data.
   let stopWatch: () => void = () => {};
@@ -303,7 +316,7 @@ export const home: Screen = (root, ctx) => {
           ctx.entries.latestCare('medicine', now, { after: now - CARE_WINDOW }),
           ctx.entries.latestCare('temperature', now, { after: now - CARE_WINDOW }),
           readTwice(now),
-          ctx.server?.notices().catch(() => []) ?? [],
+          readNotices(),
         ]);
         const seen = new Set(dayEntries.map((e) => e.id));
         const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];

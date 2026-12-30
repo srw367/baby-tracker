@@ -175,6 +175,8 @@ type Row = Record<string, unknown>;
 /** The order of a request and of the offers. */
 const TABLES: readonly SyncTable[] = ['sharedSettings', 'places', 'entries'];
 const NOTICES_KEY = 'syncNotices';
+/** The records that name the copies "Bring back" made (same-event.md 5.2). */
+const BACK_PREFIX = `${PAIR_PREFIX}back:`;
 const NOTICES_MAX = 50;
 const ANSWERED_MAX = 500;
 const CHECK_EVERY_MS = 24 * 3_600_000;
@@ -280,9 +282,12 @@ async function readNotices(db: AppDb): Promise<NoticeData> {
   return { list: [...(value?.list ?? [])], answered: [...(value?.answered ?? [])] };
 }
 
+/** The names of those records that are `true`. */
+const trueKeys = (records: readonly ({ key: string; value: unknown } | undefined)[]): Set<string> =>
+  new Set(records.flatMap((r) => (r?.value === true ? [r.key] : [])));
+
 /** Whether one of a question's answers is `true`, given on either phone. */
-const answered = async (db: AppDb, keys: string[]): Promise<boolean> =>
-  keys.length > 0 && (await db.sharedSettings.bulkGet(keys)).some((r) => r?.value === true);
+const answered = (yes: Set<string>, keys: string[]): boolean => keys.some((k) => yes.has(k));
 
 /** The list inside one transaction: `add` what happened, then `save`. */
 async function openNotices(db: AppDb) {
@@ -317,7 +322,8 @@ async function openNotices(db: AppDb) {
     async cut(): Promise<void> {
       const over = data.list.length - NOTICES_MAX;
       if (over <= 0) return;
-      const settled = await Promise.all(data.list.map((o) => answered(db, conflictKeys(o))));
+      const yes = trueKeys(await db.sharedSettings.bulkGet(data.list.flatMap(conflictKeys)));
+      const settled = data.list.map((o) => answered(yes, conflictKeys(o)));
       const order = [...data.list.filter((_, i) => settled[i]), ...data.list.filter((o, i) => !settled[i] && !o.medicine && !o.lost)];
       const go = new Set(order.slice(0, over));
       data.list = data.list.filter((o) => !go.has(o));
@@ -399,16 +405,39 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     await db.deviceMeta.put({ key: SYNC_KEY, value: state });
   };
 
+  /**
+   * What a list of notices is judged by. A `then` chain, and not `async`: what a transaction awaits must be Dexie's own
+   * promise. Inside a live query, such as Home's, the transaction was lost on the way back through `async` helpers of
+   * ours, one awaiting another, and the question was never shown.
+   */
+  const factsFor = (list: readonly StoredNotice[]) =>
+    db.sharedSettings
+      .where('key')
+      .startsWith(BACK_PREFIX)
+      .toArray()
+      .then((records) => {
+        const back = [...trueKeys(records)];
+        const ids = [...list.filter((n) => n.table === 'entries').map((n) => n.id), ...back.map((k) => k.slice(k.lastIndexOf(':') + 1))];
+        return db.sharedSettings.bulkGet(list.flatMap(conflictKeys)).then((pairs) =>
+          table('entries')
+            .bulkGet(ids)
+            .then((rows) => ({ yes: trueKeys(pairs), back, rows: new Map(ids.map((id, i) => [id, rows[i]])) })),
+        );
+      });
+  type Facts = Awaited<ReturnType<typeof factsFor>>;
+
+  const rowOf = (n: StoredNotice, facts: Facts): Row | undefined => (n.table === 'entries' ? facts.rows.get(n.id) : undefined);
+
   /** Whether a live copy of the entry, or of a copy of it, exists (same-event.md 5.2). */
-  async function liveCopy(id: string): Promise<boolean> {
+  function liveCopy(id: string, { back, rows }: Facts): boolean {
     const seen = new Set([id]);
     for (const of of seen) {
-      const prefix = `${PAIR_PREFIX}back:${of}:`;
-      for (const record of await db.sharedSettings.where('key').startsWith(prefix).toArray()) {
-        if (record.value !== true) continue;
-        const copy = record.key.slice(prefix.length);
+      const prefix = `${BACK_PREFIX}${of}:`;
+      for (const key of back) {
+        if (!key.startsWith(prefix)) continue;
+        const copy = key.slice(prefix.length);
         seen.add(copy);
-        if ((await db.entries.get(copy))?.deleted === 0) return true;
+        if (rows.get(copy)?.deleted === 0) return true;
       }
     }
     return false;
@@ -419,11 +448,12 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
    * have all that could settle it, or the entry has the other version's values (not for a version that was also lost).
    * A phone that has stopped syncing gets no more, so it does not wait for the rest.
    */
-  async function hidden(n: StoredNotice, row: Row | undefined, state: SyncState | null): Promise<boolean> {
+  function hidden(n: StoredNotice, state: SyncState | null, facts: Facts): boolean {
     const keys = conflictKeys(n);
     if (keys.length === 0) return false;
     const waiting = !state?.stopped && (state?.first || state?.paging);
-    if (waiting || !row || (await answered(db, keys))) return true;
+    const row = rowOf(n, facts);
+    if (waiting || !row || answered(facts.yes, keys)) return true;
     const current = readable('entries', row);
     return !n.lost && current !== null && comparable('entries', current, NOT_VALUES) === comparable('entries', n.other!, NOT_VALUES);
   }
@@ -1057,19 +1087,22 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     },
 
     async notices() {
-      return db.transaction('r', db.deviceMeta, db.entries, db.sharedSettings, async () => {
-        const list: SyncNotice[] = [];
-        const state = await load();
-        for (const n of (await readNotices(db)).list) {
-          const { keys: _keys, same: _same, lost: _lost, ...notice } = n;
-          const row = n.table === 'entries' ? await table('entries').get(n.id) : undefined;
-          if (await hidden(n, row, state)) continue;
-          const answers = answersFor(n, row, n.table === 'entries' && (await liveCopy(n.id)));
-          const current = row ? (without(row, LOCAL) as unknown as Entry) : null;
-          list.push({ ...notice, answers, current, version: versionOf(n, row) });
-        }
-        return list.sort((a, b) => Number(b.medicine) - Number(a.medicine));
+      // One read of the state, the notices, the entries and the answers. Only Dexie is awaited in it (see `factsFor`).
+      const { state, list, facts } = await db.transaction('r', db.deviceMeta, db.entries, db.sharedSettings, async () => {
+        const [sync, kept] = await db.deviceMeta.bulkGet([SYNC_KEY, NOTICES_KEY]);
+        const list = (kept?.value as NoticeData | undefined)?.list ?? [];
+        return { state: (sync?.value as SyncState | undefined) ?? null, list, facts: await factsFor(list) };
       });
+      const shown: SyncNotice[] = [];
+      for (const n of list) {
+        if (hidden(n, state, facts)) continue;
+        const { keys: _keys, same: _same, lost: _lost, ...notice } = n;
+        const row = rowOf(n, facts);
+        const answers = answersFor(n, row, n.table === 'entries' && liveCopy(n.id, facts));
+        const current = row ? (without(row, LOCAL) as unknown as Entry) : null;
+        shown.push({ ...notice, answers, current, version: versionOf(n, row) });
+      }
+      return shown.sort((a, b) => Number(b.medicine) - Number(a.medicine));
     },
 
     async answer(key, answer, version) {
@@ -1077,10 +1110,11 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
         const data = await readNotices(db);
         const notice = data.list.find((n) => n.key === key);
         if (!notice) return null; // answered already
-        const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
+        const facts = await factsFor([notice]);
+        const row = rowOf(notice, facts);
         // Settled meanwhile, or not known to be open: nothing is written.
-        if (await hidden(notice, row, await load())) throw lookAgain();
-        const copied = notice.table === 'entries' && (await liveCopy(notice.id));
+        if (hidden(notice, await load(), facts)) throw lookAgain();
+        const copied = notice.table === 'entries' && liveCopy(notice.id, facts);
         const stale = version !== undefined && version !== versionOf(notice, row);
         if (stale || !answersFor(notice, row, copied).includes(answer)) {
           throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');

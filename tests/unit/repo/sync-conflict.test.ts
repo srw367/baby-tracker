@@ -5,7 +5,9 @@ import { SCHEMA_VERSION } from '../../../src/db/schema';
 import { findQuestions } from '../../../src/domain/same-event';
 import type { Shown } from '../../../src/domain/same-event';
 import { conflictKey, validateSharedSetting } from '../../../src/domain/validate';
+import type { SyncNotice } from '../../../src/repo/sync';
 import type { SyncReply } from '../../../src/sync/protocol';
+import { watch } from '../../../src/ui/live';
 import { NOW } from '../../fixtures/builders';
 import { eid, fDiaper, tomb, type Rec } from '../../fixtures/export-builders';
 import { medicine } from '../../fixtures/phase-1b';
@@ -572,5 +574,44 @@ describe('D-12.92 D-07 the answer travels with its entry', () => {
     await h.sync.answer((await only(h)).key, 'use-other');
     const sent = await prepare(h, { limit: 1 });
     expect(sent.request.push.map((i) => i.table)).toEqual(['sharedSettings', 'entries']);
+  });
+});
+
+// Home asks inside a live query, where Dexie loses a transaction that it keeps elsewhere.
+describe('D-12.93 D-07 F-21 the question as Home reads it, in a live query', () => {
+  /** What the live query has said, in order. A failed read is in the list, not thrown away. */
+  function live(h: Phone) {
+    const seen: (SyncNotice[] | string)[] = [];
+    const stop = watch(
+      () => h.sync.notices(),
+      (v) => void seen.push(v),
+      (e) => void seen.push(String(e)),
+    );
+    const counts = () => seen.map((v) => (typeof v === 'string' ? v : v.length));
+    return { seen, counts, stop };
+  }
+
+  test.each([
+    ['a diaper', () => asking()],
+    ['a medicine', () => asking(medicine(1, {}, { comment: 'mine' }), medicine(1, {}, { comment: 'theirs' }))],
+  ])('D-12.93 %s: the list is read, not an error', async (_what, phone) => {
+    const h = await phone();
+    const q = live(h);
+    await vi.waitFor(() => expect(q.seen.length).toBeGreaterThan(0));
+    q.stop();
+    expect(q.seen[0]).toEqual(await h.sync.notices());
+    expect(q.counts()).toEqual([1]);
+  });
+
+  test('D-12.93 an answer that a sync brings, with no entry changed, takes the question from the list', async () => {
+    const h = await asking();
+    const q = live(h);
+    await vi.waitFor(() => expect(q.counts()).toEqual([1]));
+    const before = await row(h, ID);
+    await round(h, {}, [{ rev: R(9), record: answerRecord(ID, R(3)), table: 'sharedSettings' }]);
+    await vi.waitFor(() => expect(q.counts().at(-1)).toBe(0));
+    q.stop();
+    expect(await row(h, ID)).toEqual(before);
+    expect(q.counts().filter((c) => typeof c === 'string')).toEqual([]);
   });
 });
