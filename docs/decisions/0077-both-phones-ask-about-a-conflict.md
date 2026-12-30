@@ -55,7 +55,11 @@ The rules of §4.1 and §5.3 don't change, nor do the tables, the protocol and t
 
 ## Consequences
 
-- Either parent can settle a conflict, and each is asked about it at most once.
+- Either parent can settle a conflict, and each is asked about it once. Except: if the server is restored to before it and
+  the phone whose change was replaced offers first, it gets a new `rev`, so a new id, and both are asked once more.
+- The record is sent in one request with its entry's edit, which the app has to do by the id's first 24 characters.
+- A new phone shows no such question until its first sync is finished. It then sees older replaced values too (same
+  household, accepted).
 - If one parent answers "Keep as it is" and the other "Use the other version" while apart, the other version counts and nobody
   is asked again: both saw both versions, and only one of them asked for a change.
 - After a restore, the few extra questions of ADR 0075 show on both phones. One answer settles each.
@@ -64,4 +68,5 @@ The rules of §4.1 and §5.3 don't change, nor do the tables, the protocol and t
 - A `pair:gone` record may now stand for a question instead of an entry. Only one function makes such an id, and its comment says so.
 - The import preview counts these records as "answers about an event logged twice". Close enough; no new text.
 - They share the 5,000 `pair:` records with D-12. At the limit an answer counts on that phone only, as today.
-- The index `versions_beat` begins with the phone and is no longer of use for this. It stays: removing it would be a table step.
+- The index `versions_beat` begins with the phone and is no longer of use for this. It stays: removing it would be a table step. No new one is
+  needed: measured on a PC at 170 MB, a first fetch takes 100 ms instead of 5 ms, an ordinary sync 0.2 ms.
