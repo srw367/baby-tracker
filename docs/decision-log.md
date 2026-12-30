@@ -393,3 +393,10 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 385 | 2026-12-29 | Stop and Switch use the start time only when the start lies ahead of this phone's clock; an explicit earlier time is still refused. | PM | #230, F-04 |
 | 386 | 2026-12-29 | The edit form of a stopped sleep refuses to save when the entry changed behind it, like the other edit forms; single fields are no longer merged. | PM | #230, F-15, F-07 |
 | 387 | 2026-12-29 | The server refuses to start on a damaged database and rejects impossible numbers from a phone. Limits: 16,000 bytes per record, 200,000,000 bytes for the database. | PM | #232, D-08 |
+| 388 | 2026-12-29 | Server limits: a phone's `seen` may be at most 24 hours ahead of the server's clock, or the highest rev given out; 1,000 bytes for a connect request; 30 s for a body; 32 connections at once. | PM | #238, P-05, D-02 |
+| 389 | 2026-12-29 | Notices about a medicine entry are never dropped, however long the list gets; others stop at 50. Two versions with the same values are not listed as a conflict. | PM | #242, D-12, F-21 |
+| 390 | 2026-12-29 | An import skips a damaged row that has a rev only on a phone that is connected to the server; without one the backup's copy is taken, as today. | PM | #242, D-09 |
+| 391 | 2026-12-29 | The app may grow from 130 to 140 kB (compressed) for sync, if it still opens in under 2 seconds. | PO | #242 |
+| 392 | 2026-12-29 | The nightly backups on the USB drive are not encrypted; the drive stays at home. | PO | P-06, P-07 |
+| 393 | 2026-12-29 | A medicine dose logged on the other phone is shown as the last dose, but not filled in until it is confirmed on this phone. | PO | F-21 |
+| 394 | 2026-12-29 | Both parents have logged the same days on their own phones, so the first sync will meet doubles: the D-12 questions (piece 2) must be live before it. | PO (fact), PM | D-12 |

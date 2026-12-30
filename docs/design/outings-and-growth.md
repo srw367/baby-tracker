@@ -302,8 +302,7 @@ for a position. This section number is not reused.
 
 ```
 [ Feed ]    [ Solids ]
-[       Sleep        ]
-[       Diaper       ]
+[ Sleep ]   [ Diaper ]     <- one row (PO, 2026-12-29)
 [ Meds ]    [ Temp   ]
 [ Outing ]  [ Growth ]     <- new; a single button takes the full row
 ```
