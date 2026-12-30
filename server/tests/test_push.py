@@ -1,3 +1,11 @@
+# Author: Sam Reed-Weidner
+# Written: December 29, 2026
+#
+# Purpose: What a sync request does with its records
+#
+# Modified:
+#   SRW 12/30/26 - Every phone is told the replaced versions: beaten takes no phone
+
 """push(), beaten(), changes() and totals(): what a sync request does with its records (sections 2 and 4)."""
 
 from dataclasses import asdict
@@ -189,7 +197,7 @@ def test_SYNC_03_both_edit_offline_the_one_that_arrives_last_is_on_both(db):
     assert current(db) == entry(comment="from B")
     with db.request():
         fetched = db.changes(T0 + 1, 4).records  # A has its own edit, rev T0 + 1
-        told = db.beaten(B[1], T0)[0]
+        told = db.beaten(T0)[0]
     assert [r["record"] for r in fetched] == [entry(comment="from B")]
     assert told == [{"table": "entries", "id": ENTRY, "rev": T0 + 1, "record": entry(comment="from A")}]
 
@@ -227,9 +235,9 @@ def test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing(db):
     assert current(db)["comment"] == "last"
 
 
-def beaten(db, phone, since):
+def beaten(db, since):
     with db.request():
-        return [b["record"]["comment"] for b in db.beaten(phone, since)[0]]
+        return [b["record"]["comment"] for b in db.beaten(since)[0]]
 
 
 def conflict(db):
@@ -241,20 +249,15 @@ def conflict(db):
 
 def test_D_12_a_beaten_version_is_listed_until_the_phone_has_fetched_past_it(db):
     rev = conflict(db)
-    assert beaten(db, B[1], rev - 1) == ["from A"]
-    assert beaten(db, B[1], rev - 1) == ["from A"]  # the reply was lost
-    assert beaten(db, B[1], rev) == []
-
-
-def test_D_12_only_the_phone_that_replaced_it_is_told(db):
-    conflict(db)
-    assert beaten(db, A[1], 0) == []
+    assert beaten(db, rev - 1) == ["from A"]
+    assert beaten(db, rev - 1) == ["from A"]  # the reply was lost
+    assert beaten(db, rev) == []
 
 
 def test_D_12_the_notice_goes_by_the_phone_not_its_number(db):
     conflict(db)
     send(db, ("B-new", B[1]), entry(comment="unrelated", id=OTHER))
-    assert beaten(db, B[1], 0) == ["from A"]
+    assert beaten(db, 0) == ["from A"]
 
 
 def changes(db, since=0, schema_version=4, **limit):
@@ -264,7 +267,7 @@ def changes(db, since=0, schema_version=4, **limit):
 
 def test_D_04_an_empty_server_has_no_changes(db):
     assert changes(db, since=12) == {"records": [], "since": 12, "more": False, "stop": None}
-    assert beaten(db, A[1], 0) == []
+    assert beaten(db, 0) == []
 
 
 def test_D_04_changes_are_the_newest_version_of_each_record_by_rev(db):

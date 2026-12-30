@@ -271,7 +271,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     a.offline = false;
     await syncAll();
     const now = (await same(id)).comment;
-    expect([now, ...(await told(id))].sort()).toEqual(['on the old copy, again', 'second']);
+    // 'second' twice: both phones are told of a replaced version (section 4.5).
+    expect([now, ...(await told(id))].sort()).toEqual(['on the old copy, again', 'second', 'second']);
     world.verify();
   });
 
