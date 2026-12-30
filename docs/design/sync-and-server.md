@@ -453,6 +453,7 @@ beaten version in hexadecimal, filled up with zeros. For entry `3f0c1a52-7b1e-4c
 | Places and settings | Not shown, as today. The app skips them in `beaten` |
 | A new or wiped phone | `since = 0`: it is told of every conflict there ever was, and gets every answer. Only open ones show, and none before the first sync is finished, nor between two pages of a fetch (a phone restored to older storage has no `state.first`): a settled one could be tapped, and "Use the other version" would put old values back as an ordinary edit. An answer that was never sent is asked again. A newly connected phone so sees older replaced values (same household, accepted) |
 | Browser storage restored to an older day, or an old JSON backup imported | It is told again from its older `since`. Answers in the backup are ordinary `pair:` records; the server's come with the sync |
+| Browser storage restored to a day when this phone held the question as answered, the parent having pressed Undo since | It holds the question in `answered`, so it doesn't list it again. If the server holds no answer, the other phone asks, and its answer settles it (accepted) |
 | A new phone number, or connected again | No effect: neither `beaten` nor Q depends on phone or number |
 | Two versions of the same phone under two numbers | Both phones ask, as for any `beat`: the server can't tell it from a phone restored to an older day |
 | The server is restored | What is on the lists stays there. The phones offer their answers like every row, so an answer the server lost comes back. The new questions of rule 3a show on both phones. Restored to before a conflict, with the replaced phone offering first: the conflict gets a new `rev`, so a new Q, and both are asked once more |
@@ -510,7 +511,7 @@ The query no longer has an index of its own: with `since = 0` it reads the whole
 | D-12.91 | P | Two browsers and the server: both show the question on Home; one answers, the other's button goes away; HTML in a comment stays text (P-09) |
 | D-12.M4 | M | The same on the two phones, once offline |
 
-The simulation gets one more check after the quiet end: every stored version with a `beat` and other values than its successor is open on both phones or on neither, unless a list was full, or both had answered and one pressed Undo (then it may be open on that one alone); answers are among its random steps.
+The simulation gets one more check after the quiet end: every stored version with a `beat` and other values than its successor is open on both phones or on neither, unless a list was full, or both had answered and one pressed Undo (then it may be open on that one alone), or a phone's storage was restored to a day it held the question as answered, its parent having pressed Undo since (then that one doesn't ask); answers are among its random steps.
 
 **Tasks:** (1) server: `beaten` with D-12.70 to .74; the PO reads this Python. It is safe alone: with today's app both phones ask, and each answers for itself. (2) App: `conflictKey`, `writePairs`, `sync.ts` with
 D-12.75 to .90, .92 and N-09.40. (3) Simulation, D-12.91, traceability, and SYNC-19 for vv-plan.md. (4) On the TEST copy: D-12.M4. Tasks 1 and 2 don't depend on each other. Both need the security review (sync).

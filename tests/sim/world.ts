@@ -154,6 +154,12 @@ export interface Phone {
   /** Its list of notices was full at some time, so a question may have been pushed out (4.3). */
   listWasFull: boolean;
   snapshot?: Record<string, Row[]>;
+  /** How often this phone's parent has taken back an answer to each question. */
+  takenBack: Map<string, number>;
+  /** The questions the snapshot holds as answered, each with `takenBack` as it then was. */
+  snapshotAnswered?: [string, number][];
+  /** Questions its storage holds as answered although its parent has taken the answer back since (4.5). */
+  answeredStill: Set<string>;
   /** Rows the phone still has to offer before it may fetch, after `lost-changes` or a new server (section 5.3). */
   owed: Set<string>;
   /** Every phone number this phone has sent under. */
@@ -288,6 +294,8 @@ export class World {
       told: new Set(),
       settingsTold: new Set(),
       did: new Map(),
+      takenBack: new Map(),
+      answeredStill: new Set(),
       listWasFull: false,
     } as unknown as Phone;
   }
@@ -972,7 +980,10 @@ export class World {
         const last = p.answerUndo;
         if (!last) return;
         p.answerUndo = undefined;
-        for (const q of last.about) p.did.set(q, 'took back');
+        for (const q of last.about) {
+          p.did.set(q, 'took back');
+          p.takenBack.set(q, (p.takenBack.get(q) ?? 0) + 1);
+        }
         this.count('answer taken back');
         return this.parent(p, 'undo of an answer', last.run);
       }
@@ -1089,6 +1100,10 @@ export class World {
         const copy: Record<string, Row[]> = {};
         for (const s of STORES) copy[s] = (await p.db.table(s).toArray()) as Row[];
         p.snapshot = copy;
+        p.snapshotAnswered = [
+          ...[...p.did].filter(([, what]) => what === 'answered').map(([name]): [string, number] => [name, p.takenBack.get(name) ?? 0]),
+          ...[...p.answeredStill].map((name): [string, number] => [name, -1]), // taken back already
+        ];
         return this.log(`${p.name}: the phone is backed up (whole phone)`);
       }
       case 'prestore': {
@@ -1109,6 +1124,7 @@ export class World {
         await this.boot(p);
         this.lost.add(p);
         p.real = true;
+        p.answeredStill = new Set(p.snapshotAnswered!.filter(([name, then]) => (p.takenBack.get(name) ?? 0) > then).map(([name]) => name));
         await this.excuse(`${p.name} restored to an older day`, p, unsent);
         return this.log(`${p.name}: the whole phone is restored to that older day`);
       }
@@ -1118,6 +1134,7 @@ export class World {
         p.owed.clear();
         p.factory = new IDBFactory();
         p.snapshot = undefined;
+        p.answeredStill = new Set();
         await this.boot(p);
         this.lost.add(p);
         p.real = true;
@@ -1615,8 +1632,9 @@ export class World {
    * Section 4.5, after the quiet end, by what each parent sees (`notices()`, not the stored list): an open question is
    * on both phones, a settled one on neither. It is settled by an answer the server holds, or while the entry has the
    * other version's values. The exceptions the design names: a list was full; a version that was also `lost` is still
-   * shown where it was lost; and when both had answered and one pressed Undo, it may be open on that one alone. With a
-   * newer app's record on the server an old phone does not get all of it, so nothing is judged.
+   * shown where it was lost; when both had answered and one pressed Undo, it may be open on that one alone; and a phone
+   * restored to a day when it held the question as answered, its parent having taken the answer back since, does not ask. With a newer app's record on the server an old phone
+   * does not get all of it, so nothing is judged.
    */
   private async checkQuestions(): Promise<void> {
     if (this.newerKeys.size > 0 || this.phones.some((p) => p.listWasFull)) return;
@@ -1638,6 +1656,8 @@ export class World {
         const open = !answered && !equal;
         if (shown === open) continue;
         if (shown && !answered && lost[i]!.has(`${q.id}\n${q.same}`)) continue;
+        // Its storage holds an answer that its parent has taken back since.
+        if (!shown && q.names.some((name) => p.answeredStill.has(name))) continue;
         // Both had answered, and the other one pressed Undo.
         if (!shown && did(p, 'answered') && this.phones.some((o) => o !== p && did(o, 'took back'))) continue;
         this.note(

@@ -5342,6 +5342,9 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 Bring back, and its Undo: the record, the entry and the copy | passing |
 | D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 two questions on one entry answered: the entry goes once, with the first | passing |
 | D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.92 a request with room for one item still takes both | passing |
+| D-12, D-07, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.93 a diaper: the list is read, not an error | passing |
+| D-12, D-07, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.93 a medicine: the list is read, not an error | passing |
+| D-12, D-07, F-21 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.93 an answer that a sync brings, with no entry changed, takes the question from the list | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.77 D-04 both phones ask about one conflict | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.77 D-04 %s on phone %s: gone on the other after one sync | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.78 D-04 apart: %s on Alex's phone, %s on Robin's, %s syncs first | passing |
@@ -5382,14 +5385,14 @@ The simulation's random steps include answers to a question (Keep as it is, Use 
 
 Long run of 2026-12-30: 20 minutes, 3 processes, seeds from 266000: 1,390 runs, 176,824 steps. Its faults in the check of the questions were mistakes of the check, corrected, but one seed. Open (`BT_SIM_SEED=n` replays each):
 
-- Seed 266072, `question-hidden`: a parent answers, the phone is backed up, the parent presses Undo, and the phone is restored to that backup. The phone still holds the answer as given and does not ask; the server holds no answer, so the other phone asks. Section 4.5 does not name this case.
+- Seed 266072, `question-hidden`, closed: a parent answers, the phone is backed up, the parent presses Undo, and the phone is restored to that backup. The phone still holds the answer as given and does not ask; the server holds no answer, so the other phone asks. Accepted in section 4.5; the simulation allows that case only, and the seed now passes.
 - Seeds 266040 and 267356 (`silently-replaced`, another server), 266136 (`rev-fell`, a place), 267067 (the app cannot import its own export: `duplicate-timer`): each also happens with the simulation as it was at 1d065d1.
 
 ## #266 A conflict question on both phones: two browsers (D-12.91)
 
-Playwright, the home build and the real local server (`npm run test:home`). Failing: Home does not show the question in WebKit or Chromium, because `notices()` throws `PrematureCommitError` inside Home's live query and `home.ts` turns that into no notices. "Events to check" itself shows it.
+Playwright, the home build and the real local server (`npm run test:home`). First failed: Home did not show the question in WebKit or Chromium, because `notices()` threw `PrematureCommitError` inside Home's live query (the transaction was lost through `async` helpers awaiting one another) and `home.ts` turned that into no notices. `notices()` now awaits only Dexie inside its transaction; `home.ts` writes a failed read to the console and these tests fail on it. Passing in WebKit (the suite) and, run by hand, in Chromium.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change was replaced taps "Keep as it is" and the button goes on the other phone | failing |
-| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change won taps "Use the other version" and the button goes on the other phone | failing |
+| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change was replaced taps "Keep as it is" and the button goes on the other phone | passing |
+| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change won taps "Use the other version" and the button goes on the other phone | passing |
