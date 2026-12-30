@@ -1,8 +1,15 @@
 name: CI
 
+# Each commit is tested once: a branch by its pull request, main by the push (#271).
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer commit on a pull request cancels its older run. A run on main has its own group, so nothing cancels it (#144).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -42,13 +49,21 @@ jobs:
   e2e:
     needs: test
     runs-on: ubuntu-latest
-    # Normal is 4 to 7 minutes; slow package mirror days have reached 23. A lost runner once held a job for 47 (#180).
-    timeout-minutes: 30
+    # Normal is under 10 minutes. A lost runner once held a job for 47 (#180).
+    timeout-minutes: 15
+    # The browsers and their system packages, ready: no apt, whose mirror has taken 30 minutes (#271).
+    # The version must equal @playwright/test in package-lock.json (ci-workflow.test.ts).
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      options: --user 1001 --ipc=host
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
         # Must be 1 to the total given to --shard below.
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -64,8 +79,7 @@ jobs:
           path: dist
           digest-mismatch: error
       - run: test -s dist/index.html && test -s dist/sw.js || { echo '::error::dist from the test job is missing or empty'; exit 1; }
-      - run: npx playwright install --with-deps webkit chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
 
   # The home server (#232). Its own job: the app's jobs and the Pages deploy do not depend on it.
   server:

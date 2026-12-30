@@ -221,7 +221,7 @@ test('F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; t
 
 // F-18.35 (#72): the recent-food chips show at most 8 foods AND at most 2 rows; chips that would wrap to a 3rd row are hidden (oldest first).
 const LONG_FOODS = Array.from({ length: 8 }, (_, i) => `Roasted butternut squash mash ${i + 1}`); // index 0 = newest
-const MEDIUM_FOODS = Array.from({ length: 8 }, (_, i) => `Pear ${i + 1}`); // short, equal-length names; index 0 = newest
+const MEDIUM_FOODS = Array.from({ length: 8 }, (_, i) => `Pear sauce ${i + 1}`); // equal-length names, 2 to 3 per row in portrait whatever the font; index 0 = newest
 async function seedLongFoods(page: Page, baseURL: string | undefined, foods: string[] = LONG_FOODS) {
   await open(page, baseURL);
   for (let i = 0; i < foods.length; i++) {
@@ -318,6 +318,7 @@ test('F-18.35 the chips are trimmed again on an orientation change', async ({ pa
   await fixClock(context);
   await seedLongFoods(page, baseURL, MEDIUM_FOODS);
   const portrait = await chipRows(page);
+  expect(portrait.texts.length, 'precondition: portrait hides some chips (font not too narrow for these names)').toBeLessThan(8);
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.height, height: size.width });
   await expect.poll(async () => (await chipRows(page)).texts.length).toBeGreaterThan(portrait.texts.length);

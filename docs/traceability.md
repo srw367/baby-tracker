@@ -3006,7 +3006,13 @@ Deploy order (#144) and the parallel browser test jobs (#175) have no requiremen
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the workflow sets no env, so CI stays set and a shard never rebuilds | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 only deploy has its own permissions, and nothing runs on pull_request_target | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 Pages publishes the default artifact, with no other name given | passing |
-| none (#180) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #180 a shard is stopped after 30 minutes | passing |
+| none (#180) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #180 #271 a shard is stopped after 15 minutes | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 push runs only on main, and every pull request runs | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 #144 a newer commit cancels only the older run of the same pull request, never a run on main | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 P-09 e2e uses the image of the locked @playwright/test version, pinned by digest | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 no other job has a container | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 e2e runs in bash as the runner user, with node from setup-node | passing |
+| none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 e2e installs no browsers or system packages: the image has them | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the commit that is the head of main | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 skips an older commit and says so, ending green | passing |
 | none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 takes only refs/heads/main, not a longer name ending the same | passing |

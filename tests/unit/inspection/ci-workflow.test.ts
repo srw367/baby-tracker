@@ -111,7 +111,7 @@ describe('#175 browser tests in parallel jobs', () => {
     const commands = runs(e2e).filter((r) => r.startsWith(shardRun));
     expect(commands).toHaveLength(1);
     const total = Number((commands[0] ?? '').slice(shardRun.length));
-    expect(total).toBe(4);
+    expect(total).toBe(8);
     expect(shards).toEqual(Array.from({ length: total }, (_, i) => i + 1));
     // Nothing else may add or drop matrix jobs.
     const matrix = e2e.slice(e2e.indexOf('matrix:') + 1, e2e.indexOf('steps:'));
@@ -126,7 +126,7 @@ describe('#175 browser tests in parallel jobs', () => {
   });
 
   test('#175 a shard never builds: it checks the downloaded dist and tests that', () => {
-    expect(runs(e2e)).toEqual(['npm ci', distCheck, 'npx playwright install --with-deps webkit chromium', `${shardRun}4`]);
+    expect(runs(e2e)).toEqual(['npm ci', distCheck, `${shardRun}8`]);
   });
 
   test('#175 the shards download the dist that check:bundle scanned and Pages publishes', () => {
@@ -205,8 +205,55 @@ describe('#175 browser tests in parallel jobs', () => {
 });
 
 describe('#180 the browser jobs have a time limit', () => {
-  test('#180 a shard is stopped after 30 minutes', () => {
+  test('#180 #271 a shard is stopped after 15 minutes', () => {
     const e2e = block(/^  e2e:\s*$/, 2);
-    expect(e2e.filter((l) => l.startsWith('timeout-minutes:'))).toEqual(['timeout-minutes: 30']);
+    expect(e2e.filter((l) => l.startsWith('timeout-minutes:'))).toEqual(['timeout-minutes: 15']);
+  });
+});
+
+describe('#271 each commit is tested once', () => {
+  test('#271 push runs only on main, and every pull request runs', () => {
+    expect(block(/^on:\s*$/, 0)).toEqual(['push:', 'branches: [main]', 'pull_request:']);
+  });
+
+  test('#271 #144 a newer commit cancels only the older run of the same pull request, never a run on main', () => {
+    // A push has no pull request number, so each run on main is alone in its group: neither cancelled nor replaced while pending.
+    expect(block(/^concurrency:\s*$/, 0)).toEqual([
+      'group: ci-${{ github.event.pull_request.number || github.run_id }}',
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+    ]);
+  });
+});
+
+describe('#271 the browser shards run in the Playwright image', () => {
+  const job = (name: string) => block(new RegExp(`^  ${name}:\\s*$`), 2).filter((l) => !l.startsWith('#'));
+  const lock = JSON.parse(readFileSync(resolve(__dirname, '../../../package-lock.json'), 'utf8')) as {
+    packages: Record<string, { version: string }>;
+  };
+  const version = lock.packages['node_modules/@playwright/test']?.version ?? 'missing';
+
+  test('#271 P-09 e2e uses the image of the locked @playwright/test version, pinned by digest', () => {
+    const images = job('e2e').filter((l) => l.startsWith('image:'));
+    expect(images).toHaveLength(1);
+    const found = /^image: mcr\.microsoft\.com\/playwright:v([\d.]+)-noble@sha256:[0-9a-f]{64}$/.exec(images[0] ?? '');
+    expect(found?.[1]).toBe(version);
+  });
+
+  test('#271 no other job has a container', () => {
+    // The sync job cannot use it: setup-python's Python has no ssl module in that image.
+    expect(lines.filter((l) => l.trim() === 'container:')).toHaveLength(1);
+    expect(lines.filter((l) => l.trim().startsWith('image:'))).toHaveLength(1);
+  });
+
+  test('#271 e2e runs in bash as the runner user, with node from setup-node', () => {
+    const j = job('e2e');
+    // User 1001 owns the workspace and HOME (/github/home); as root the browsers refuse that HOME.
+    expect(j).toContain('options: --user 1001 --ipc=host');
+    expect(j).toContain('shell: bash');
+    expect(j).toContain('node-version: 26');
+  });
+
+  test('#271 e2e installs no browsers or system packages: the image has them', () => {
+    expect(job('e2e').filter((l) => /playwright install|apt-get|apt /.test(l))).toEqual([]);
   });
 });
