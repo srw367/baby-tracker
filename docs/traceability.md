@@ -5340,3 +5340,12 @@ The simulation's random steps include answers to a question (Keep as it is, Use 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
 | D-04, D-07, D-12, N-09, SYNC-19 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
+
+## #266 A conflict question on both phones: two browsers (D-12.91)
+
+Playwright, the home build and the real local server (`npm run test:home`). Failing: Home does not show the question in WebKit or Chromium, because `notices()` throws `PrematureCommitError` inside Home's live query and `home.ts` turns that into no notices. "Events to check" itself shows it.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change was replaced taps "Keep as it is" and the button goes on the other phone | failing |
+| D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change won taps "Use the other version" and the button goes on the other phone | failing |
