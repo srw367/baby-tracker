@@ -143,11 +143,19 @@ describe('P-09 what a reply may say', () => {
   });
 
   test.each([0, 1, Date.parse('2019-12-31T23:59:59.999Z'), Date.parse('2100-01-01T00:00:00.001Z'), Number.MAX_SAFE_INTEGER])(
-    'P-06 backupAt %s is outside 2020 to 2100: the reply is not applied',
+    'P-06 backupAt %s is outside 2020 to 2100: the reply is applied and the time counts as unknown',
     (at) => {
-      expect(checkSyncReply(body(at), request)).toBeNull();
+      expect(checkSyncReply(body(at), request)).toMatchObject({ backupAt: null });
     },
   );
+
+  test('P-06 D-07 a backupAt out of bounds does not stop syncing', async () => {
+    const h = await connectedPhone();
+    await put(h, fDiaper(1));
+    const r = rig(h, (sent) => ({ status: 200, body: reply({ token: TOKEN, request: sent }, { backupAt: 5 }) }));
+    await r.engine.syncNow();
+    expect(await r.engine.status()).toMatchObject({ problem: null, waiting: 0, backupAt: null });
+  });
 });
 
 describe('P-05 P-09 the request', () => {
