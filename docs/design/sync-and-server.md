@@ -1,6 +1,6 @@
 # Design: home server, sync and the move to a new address (Phase 2)
 
-Status: proposed, 2026-12-29. Only pieces 3 and 4 of §13 are built (#232, #238). The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
+Status: proposed, 2026-12-29; rules of §3.3, §4.1 and §5.3 changed 2026-12-30 after the simulation (#245), not yet in the code. Pieces 3 and 4 of §13 are built (#232, #238). The findings of the security review and of the sync rules review are included. Needs the PO's answers (§12).
 
 ADRs, all proposed: [0065](../decisions/0065-one-server-one-sync-call.md) (server and API),
 [0066](../decisions/0066-the-server-only-adds-versions.md) (storage),
@@ -10,7 +10,9 @@ ADRs, all proposed: [0065](../decisions/0065-one-server-one-sync-call.md) (serve
 [0070](../decisions/0070-network-rule-and-a-token-per-phone.md) (access),
 [0071](../decisions/0071-moving-by-backup-file.md) (the move),
 [0072](../decisions/0072-nightly-copy-to-usb.md) (backup),
-[0073](../decisions/0073-records-upgrade-on-the-phones.md) (versions and updates).
+[0073](../decisions/0073-records-upgrade-on-the-phones.md) (versions and updates),
+[0074](../decisions/0074-a-later-change-of-the-same-phone-wins.md) (two requests at once),
+[0075](../decisions/0075-a-rev-proves-only-what-the-server-has.md) (what a `rev` proves).
 
 The repo is public: this text names no host, address, port or other service. The PM keeps those privately.
 
@@ -91,7 +93,7 @@ interface SyncReply {
              seq: number;             // the highest seq stored for this id under this phoneNo, or 0
              record?: object;         // the newest version now, if it doesn't equal what was sent
              lost?: object }[];       // merged, kept: the sent record, if its values weren't taken
-  beaten: { table; id; rev: number; record: object }[];   // versions this phone's edits replaced (§4.1)
+  beaten: { table; id; rev: number; record: object }[];   // versions this phone's edits and offers replaced (§4.1)
   records: { table; rev: number; record: object }[];   // newer than `since`, by rev, newest version of each only
   since: number;                      // the rev of the last one in `records`; as sent if there is none
   more: boolean; stop?: 'update-app' | 'lost-changes';
@@ -248,14 +250,17 @@ repeat while `more`, or something is unsent or to be offered
     the new request's id in the same transaction, also with `lost-changes`. Otherwise the reply is 409 `new-number` and the saved id stays.
   - So a phone restored to an older day is noticed however often it has tried offline: it can't know the ids of the requests it no longer remembers. A late request is refused
     and changes nothing, because its list lacks the ids that came after it.
-  - On `new-number` the phone makes a new `phoneNo`, empties the list and sends its unsent rows again at once. Rows, `rev`, `localSeq`, `since`, `seen` and `offerFrom` stay.
+  - On `new-number` the phone looks whether the refused request's id is still the last one in its list.
+    **If not, a later request overtook it:** the phone keeps its number and list and just sends again. This is ordinary: a parent logs something and leaves the app while a sync is under way, so two requests are under way at once. Two tabs do the same.
+    **If it is,** the phone makes a new `phoneNo`, empties the list and sends its unsent rows again at once. Rows, `rev`, `localSeq`, `since`, `seen` and `offerFrom` stay.
   - **The bound:** with 500 ids in the list (about 20 kB, some 16 hours on screen without an answer) the phone does the same by itself before its next request. That is as safe as `new-number`; at worst a
     parent sees a notice too many. It never shortens the list in any other way.
   - **A new number means:** in `decide()` the phone's earlier versions count as another phone's. An edit made on an old state is then a conflict that a parent sees, not
-    an ordinary edit that overwrites silently. Token, name and `deviceId` stay the same, and `beaten` goes by the phone's name, so no notice is lost.
+    an ordinary edit that overwrites silently. Token, name and `deviceId` stay the same, and `beaten` goes by the phone's name, so no notice is lost. Rows 8 and 9 go by the name too.
+  - **So a new number is rare:** a phone or a server was restored, the phone was connected again, or the bound above was reached. What remains then: a timer whose start was stored without a reply, and that
+    was stopped after the new number, runs on, and the Stop is listed (row 7). The server can't tell it from an old backup (ADR 0074).
   - **Connecting again** to the same database makes a new number and empties the list as well. `since`, `seen` and `offerFrom` stay: with `seen = 0` the phone wouldn't notice a restored server, and
     an entry it had deleted could come back.
-  - Two tabs may overtake each other. That costs a new number and nothing else.
 
 ### 3.4 Checking that nothing is missing [D-07, UN-2]
 
@@ -282,8 +287,9 @@ and, only where they apply, `stopped` (§3.2), `fullRound` and `mismatch` (§3.4
 | --- | --- |
 | `now` | The newest version |
 | `mine` | The versions stored under this request's `phoneNo`, offers included |
-| `newer` | The versions with `rev` > `base`; all of them if `base` is null |
 | `baseV` | The version with `rev` = `base`, if the server has it |
+| `newer` | The versions with `rev` > `base`. **All of them if `base` is null or there is no `baseV`:** a `rev` that the server lost, or that another server gave, proves nothing about what the phone knew |
+| own newer | A version in `newer` that came from the same phone *name*, under any `phoneNo` |
 | equal | The same JSON apart from `rev` and `schemaVersion`. Compared as text with sorted keys, because in Python `True == 1` |
 | same values | Equal, also apart from `updatedAt` and `deleted`. Needed because a delete changes `updatedAt` |
 
@@ -300,12 +306,12 @@ First match wins:
 | 1 | No versions | store. For an offer with `was = base` |
 | 2 | The record equals `now` | Nothing added, outcome `same` |
 | 3 | It is an offer | The offer rule, §5.3 |
-| 4 | A repeat: `mine` has a version with `seq` ≥ the item's `seq` **and** `rev` > `base` (any `rev` if `base` is null) | keep(the record). keep(nothing) if any version equals the record, or if `mine` has one with exactly this `seq` and `dropped = 0` |
+| 4 | A repeat: a version that is in both `mine` and `newer` has a `seq` ≥ the item's `seq` | keep(the record). keep(nothing) if any version equals the record, or if `mine` has one with exactly this `seq` and `dropped = 0` |
 | 5 | `now` has a higher `schemaVersion` than the record | Outcome `refused`, code `newer-stored`: update the app first |
-| 6 | An ordinary edit: `newer` is empty, or all of `newer` is in `mine` | store |
-| 7 | Two histories meet: `base` is null and `mine` is empty | Record deleted: delete(the record), or delete(nothing) if any version has the same values. Otherwise: keep(the record), or keep(nothing) if any version equals it |
-| 8 | None of `newer` is in `mine`, `baseV` exists and is live, the record is deleted and has the same values as `baseV` | delete(nothing): a deletion brings no values |
-| 9 | None of `newer` is in `mine`, `baseV` exists, the record has the same values and the same `deleted` as `baseV` | keep(nothing) |
+| 6 | An ordinary edit: `newer` is empty, or all of `newer` is in `mine`, or `now` is in `mine` and live | store |
+| 7 | Two histories meet: `base` was sent as null and `mine` is empty | Record deleted: delete(the record), or delete(nothing) if any version has the same values. Otherwise: keep(the record), or keep(nothing) if any version equals it |
+| 8 | There is no own newer version, `baseV` exists and is live, the record is deleted and has the same values as `baseV` | delete(nothing): a deletion brings no values |
+| 9 | There is no own newer version, `baseV` exists, the record has the same values and the same `deleted` as `baseV` | keep(nothing) |
 | 10 | The record is running and `now` isn't | keep(the record) |
 | 11 | Anything else: both changed it | store with `beat` = the `rev` of `now`. **The later arrival wins,** whole |
 
@@ -314,8 +320,13 @@ the same phone *name*, the version it beat. So it is repeated until `since` has 
 
 - Row 11 is D-04 as written. "Last" means last to reach the server, as the PO decided (Q9). A phone that was offline for a week can so
   replace yesterday's edit. That is why the beaten version is shown.
+- **Nothing is replaced silently:** a stored version replaces only one that the phone provably knew (row 6), or notes it as `beat` (row 11 and offers, §5.3).
+- Row 6, "`now` is in `mine` and live": this phone's own earlier change is on top, and what that one replaced is already noted. A later change of the same phone goes on top of it, also
+  an Undo of Stop after the other parent's edit. A deleted `now` is left out, because its values may be the other phone's.
 - Row 10 stops an old copy from restarting a stopped timer. An Undo of Stop still works: it falls under row 6.
-- "None of `newer` is in `mine`" in rows 8 and 9: after a lost reply, an Undo looks like "nothing changed" against its old `base`, but it is a real edit.
+- "No own newer version" in rows 8 and 9: after a lost reply, an Undo looks like "nothing changed" against its old `base`, but it is a real edit. It goes by the phone's name, so that it also
+  holds after a new number. Row 7 must not: a reinstalled phone with an old backup has the same name.
+- A `base` without a `baseV` occurs only after a restore or on another server, so in ordinary use the rule costs no notice.
 - **Places and settings** follow the same table, each setting key by itself; what lost isn't shown for them. A removed place stays removed.
 
 ### 4.2 Running timers [F-04, F-09, TZ-02]
@@ -409,20 +420,36 @@ The phones then know changes that the server has lost. Two rules find and repair
 
 | # | Case | Answer |
 | --- | --- | --- |
-| 3a | The age of `now` < `base` | store with `was = base`: the phone's copy is newer |
+| 3a | The age of `now` < `base` | store with `was = base` and `beat` = the `rev` of `now`: the phone's copy is probably newer, and what it replaces is listed |
 | 3b | No version equals the record | keep(the record): a copy the server doesn't know and doesn't take is always listed, never dropped silently |
 | 3c | Otherwise | keep(nothing) |
+
+**A higher `rev` doesn't prove that the phone knew the server's version:** after two restores, or when a server's clock had run ahead, the two may come from different histories. Hence the `beat` in 3a (ADR 0075).
+The cost: after a restore, one "Changed on both" for each entry that is in the backup and was changed after it, on the phone that syncs first. With nightly copies that is a few. New entries give none.
 
 By keep, an offered deletion always wins. `was` settles the case where a phone with an older copy offers first. Until both phones have synced, the server may lack entries. What neither phone
 ever fetched and the backup lacks is gone, which can only be history on a phone that was lost too.
 
-**`restore` keeps the larger rev counter** (piece 7): that of the backup or that of the database it replaces. So no rev given out since the
-backup is used again, and a phone's `seen` is never above the counter, also if the server's clock once ran ahead. If the old file can't be
-read, `restore` gives the server a new `server` id: the phones then connect again (below).
+**`restore` keeps the `server` id only if it can read the file it replaces and that file has the same id as the backup** (piece 7). It then also keeps the larger of the two rev counters, so no rev given out since the
+backup is used again, and a phone's `seen` is never above the counter, also if the server's clock once ran ahead. **In every other case the server gets a new random `server` id**, and the phones connect again (below).
+So an id never comes back with a lower counter. Otherwise a rev could be given out twice, and a phone that knew the first one would notice nothing: the two phones could differ for good.
 
 A database with another `server` id (a TEST database, or a new empty one) gets 409 `other-server` instead. Joining a new one is a
 parent's choice in Settings when connecting: the phone sees another `server` in `PairReply`, asks, and then starts as after `lost-changes`, with a new number.
 Offers go first, so each row the new server has gets its `rev` before anything is fetched.
+
+**Joining another server moves the phone's revs apart.** In the transaction that saves the new `server`, every row with a `rev` above 1,500,000,000,000 gets that much taken off; `dirty` and `localSeq` stay. Every
+server's revs are above that number (it is a moment in 2017, and a rev is at least the server's time), and a moved one is below it, until 2065. So:
+
+- An unsent change sends the moved number as its `base`. The new server never has a version for it, so it proves nothing (§4.1), also if the new server happens to have given out the same rev as the old one.
+- An offer adds the number again. There the old `rev` only says which copy is older, and whatever is replaced is listed.
+- The row's first result or fetched record gives it a `rev` of the new server. A moved one is lower than any of those, so the rules of §3.2 work as they are. A row that is moved already isn't moved again.
+
+It is still a whole number above 0, so neither the storage version nor the protocol changes.
+
+**Is it a restored copy or an unrelated server that shares ids through an imported backup?** Neither side can tell, and the rules don't need to know. The old `rev`s prove nothing there: an unsent
+edit is decided by rows 10 and 11 instead of row 6, and an offer notes what it replaces. So after a restore the phone's newer copy wins as before, and in both cases
+a parent sees every version that was replaced or not taken. For places and settings that isn't shown, as everywhere.
 
 ## 6. Who may use it [P-02 to P-05, P-09, F-09]
 
@@ -454,7 +481,7 @@ CREATE TABLE versions (            -- rows are only ever added
   body TEXT NOT NULL,              -- the record as JSON
   phone_no TEXT NOT NULL, seq INTEGER NOT NULL, base INTEGER,    -- as sent
   was INTEGER,                     -- stored offers only: = base (5.3)
-  beat INTEGER,                    -- row 11 only: the rev it replaced
+  beat INTEGER,                    -- row 11 and offer rule 3a: the rev it replaced
   dropped INTEGER NOT NULL,        -- 1: a deletion was taken from the record, its values were not
   phone INTEGER NOT NULL, at INTEGER NOT NULL);     -- which phone (phones.id), server time
 CREATE INDEX versions_key ON versions (tbl, id, rev);
@@ -507,8 +534,8 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 **Restore,** in the README, at most 15 minutes, led by `restore`:
 
 1. The server lets go of the database and answers 503. The socket keeps the port (§1).
-2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`. The rev counter becomes the
-   larger of the backup's and the old file's; if the old file can't be read, the server gets a new `server` id (§5.3).
+2. *Move* the database and its `-wal` and `-shm` files aside, never delete them. Copy the backup in. `check`. If the old file can be read and has the
+   backup's `server` id, the rev counter becomes the larger of the two. Otherwise the server gets a new `server` id (§5.3), `restore` says so, and both phones must be connected again. The marker on the drive (step 1 of the backup) gets the new id.
 3. **`phones list`: revoke again every phone revoked since the backup.** The backup still holds its token as valid. The command waits for this answer.
 4. The server opens the database. Open both phones and wait for `Synced`. They bring back what is newer than the backup (§5.3). A phone connected after the backup was made must be
    connected again.
@@ -622,8 +649,9 @@ V = Vitest, Y = pytest, P = Playwright with a real local server, M = on the phon
 
 Pieces 3 to 7 change nothing for the parents: the app makes no request until a phone is connected.
 
-**The model** is the reviewer's small Python program for the rules of §3.2 to §5.3. With them, 1.36 million random histories ran without a fault. It moves to `server/tests/model/` with piece 3, with the options
-`ids keepseen late list` always on. Any change to these rules is tried there first.
+**The model** is the reviewer's small Python program for the rules of §3.2 to §5.3. It is in `server/tests/model/`; its README has the commands. Any change to these rules is tried there first.
+Before #245, 1.36 million random histories ran without a fault, although the simulation then found four: the model had one server, a clock that was always right, and no check that a phone's later change wins over its own earlier one. It
+has these now. Each rule can be switched off, and the model must then report a fault.
 
 **The simulation (piece 5)** is the main evidence for "never lose anything". It covers what the model doesn't: row 5 and data upgrades, limits and refused records, places, clocks, `more`, the bound of 500 ids, joining
 another database, and the real app code. Two app databases and the real server, thousands of random runs: logs, edits, deletes, undos, timers and imports; lost, repeated and late requests, lost replies, app
@@ -633,6 +661,7 @@ closed midway, clocks hours off, the server killed or restored from an older cop
 2. Every edit a parent saved is the current version, a stored version, or on a phone that was wiped before it could send.
 3. Nothing deleted is live, except copies made by Bring back or Undo.
 4. Every `lost` and `beaten` version is in a notice, and every medicine entry deleted by a sync was named.
+5. No later change of a phone gave way to its own earlier one, except after a real new number, and then it is listed (§3.3).
 
 **New cases for vv-plan.md** (final ids from the test-engineer): SYNC-08 lost reply, then an edit on the other phone; SYNC-09 first sync with a shared id that differs; SYNC-10 one timer, started and stopped on different phones, one clock 10 min
 fast; SYNC-11 server restored from yesterday, phones reconnect in both orders; SYNC-12 old app against a new server; SYNC-13 old backup imported on a reinstalled phone; SYNC-14 the check of §3.4 finds a removed row; SYNC-15 a phone restored to

@@ -1,7 +1,7 @@
 # 0069. Phones notice a server that lost changes, and fill it up again
 
 - Date: 2026-12-29
-- Status: proposed
+- Status: proposed; amended by 0075 (an offer lists what it replaces)
 - Requirements: D-04, D-07, P-07, N-06, BKP-02
 - Design: `docs/design/sync-and-server.md` §3.4, §5.3
 
