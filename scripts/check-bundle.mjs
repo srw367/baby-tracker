@@ -13,6 +13,8 @@ const ALLOWLIST_FILE = join(dirname(fileURLToPath(import.meta.url)), 'bundle-all
 const defaultAllowlist = () => JSON.parse(readFileSync(ALLOWLIST_FILE, 'utf8'));
 // N-04.13: gzip budget for the precached JS + CSS (decision 55; raised by 267, 370, then by 391).
 export const BUDGET_BYTES = 140_000;
+// The home build (`--home`): the same app with sync (PO decision 395). It alone may fetch from the page.
+export const HOME_BUDGET_BYTES = 150_000;
 const FETCH_CALL = /\bfetch\s*\(/;
 
 export function findExternalUrls(text, allowlist = defaultAllowlist()) {
@@ -47,7 +49,10 @@ function* walk(dir) {
 }
 
 function main() {
-  const dir = resolve(process.argv[2] ?? 'dist');
+  const args = process.argv.slice(2);
+  const home = args.includes('--home');
+  const budget = home ? HOME_BUDGET_BYTES : BUDGET_BYTES;
+  const dir = resolve(args.find((a) => !a.startsWith('--')) ?? 'dist');
   let bad = 0;
   let gz = 0;
   for (const file of walk(dir)) {
@@ -57,17 +62,17 @@ function main() {
       console.error(`External URL in ${file}: ${url}`);
       bad++;
     }
-    // P-09: only the top-level service worker (dist/sw.js) may call fetch.
-    if (/\.m?js$/i.test(file) && relative(dir, file) !== 'sw.js' && FETCH_CALL.test(text)) {
+    // P-09: only the top-level service worker (dist/sw.js) may call fetch; in the home build the page may too.
+    if (!home && /\.m?js$/i.test(file) && relative(dir, file) !== 'sw.js' && FETCH_CALL.test(text)) {
       console.error(`fetch( in JS ${file}: only top-level dist/sw.js may call fetch (P-09)`);
       bad++;
     }
     // Precached JS + CSS only: not the worker itself, not source maps.
     if (/\.(js|mjs|css)$/i.test(file) && !/(^|[\\/])sw\.js$/.test(file)) gz += gzipSync(text).length;
   }
-  console.log(`check-bundle: precached JS + CSS = ${(gz / 1000).toFixed(1)} kB gzip (budget ${BUDGET_BYTES / 1000} kB)`);
-  if (gz > BUDGET_BYTES) {
-    console.error(`Over the ${BUDGET_BYTES / 1000} kB gzip budget (N-04, decisions 55, 267, 370, 391)`);
+  console.log(`check-bundle: precached JS + CSS = ${(gz / 1000).toFixed(1)} kB gzip (budget ${budget / 1000} kB)`);
+  if (gz > budget) {
+    console.error(`Over the ${budget / 1000} kB gzip budget (N-04, decisions 55, 267, 370, 391, 395)`);
     bad++;
   }
   if (bad) process.exit(1);

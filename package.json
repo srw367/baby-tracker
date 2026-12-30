@@ -16,6 +16,7 @@
     "preview:trial": "vite preview -c vite.trial.config.ts",
     "preview": "vite preview",
     "check:bundle": "node scripts/check-bundle.mjs dist",
+    "check:bundle:home": "node scripts/check-bundle.mjs dist-home --home",
     "test:e2e": "playwright test",
     "test:home": "playwright test -c playwright.home.config.ts",
     "test:e2e:trial": "playwright test -c playwright.trial.config.ts"

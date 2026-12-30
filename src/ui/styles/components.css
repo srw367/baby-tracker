@@ -407,3 +407,10 @@ html.stopped #app { padding-top: calc(env(safe-area-inset-top) + var(--stopped-h
 .twice-flag > :empty { display: none; }
 .row-flag { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 16px 8px; font-weight: 600; }
 .row-flag .btn { flex: none; }
+
+/* The home server (home build only): Home's header line and the Settings part. */
+.server-head p { margin: 0; overflow-wrap: anywhere; color: var(--text-muted); }
+.server-head p[hidden] { display: none; }
+.server-part > p, .server-ask p, .server-lines p { margin: 0; overflow-wrap: anywhere; }
+.server-part [hidden] { display: none; }
+.server-ask, .server-lines { display: grid; gap: 8px; }

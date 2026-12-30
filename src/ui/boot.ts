@@ -10,6 +10,7 @@ import { createSettingsRepository } from '../repo/settings';
 import { createUpdateClient } from '../sw/client';
 import type { ServiceWorkerContainerLike, UpdateClient } from '../sw/client';
 import { createApp } from './app';
+import type { ServerParts } from './context';
 import { BootTimeoutError, classifyBootError, createWatchdog } from './boot-error';
 import type { BootErrorKind } from './boot-error';
 import { createFormGuard } from './form-guard';
@@ -29,8 +30,14 @@ export interface BootEnv {
   hasIndexedDb(): boolean;
   hasRandomUuid(): boolean;
   registerSw: (() => void) | undefined;
-  /** The home build's sync starts here, once the app is usable. The Pages build has none. */
-  onReady?: (db: AppDb, deps: Deps, checkUpdate: () => void) => void;
+  /** The home build's parts for the home server, made before the first screen. The Pages build has none. */
+  server?: (db: AppDb, deps: Deps, app: ServerApp) => Promise<ServerParts>;
+}
+
+export interface ServerApp {
+  entries: ReturnType<typeof createEntryRepository>;
+  settings: ReturnType<typeof createSettingsRepository>;
+  checkUpdate(): void;
 }
 
 export function defaultBootEnv(): BootEnv {
@@ -161,8 +168,12 @@ export async function boot(env: BootEnv): Promise<void> {
     // A committed import empties the undo slot: an Undo must never write over imported data (N-09, D-05).
     const backup = createBackupRepository(db, deps, { onImported: () => entries.forgetUndo() });
 
+    const client = update;
+    const server = await env.server?.(db, deps, { entries, settings, checkUpdate: () => void client.check() });
+    if (done) return;
+
     root.dataset.state = 'loading'; // the app replaces whatever is shown: the updating or a timeout screen
-    app = createApp(root, { entries, settings, backup, live: { watch }, ticker: createTicker(), forms, stopped: rule.stopped, update, now: deps.now, zone: deps.zone }, db.writes, env.reload);
+    app = createApp(root, { entries, settings, backup, server, live: { watch }, ticker: createTicker(), forms, stopped: rule.stopped, update, now: deps.now, zone: deps.zone }, db.writes, env.reload);
     await app.ready;
     if (done) return;
     root.dataset.state = 'ready';
@@ -173,9 +184,8 @@ export async function boot(env: BootEnv): Promise<void> {
     window.removeEventListener('error', onError);
 
     const u = update;
-    const opened = db;
     setTimeout(() => {
-      env.onReady?.(opened, deps, () => void u.check());
+      server?.start();
       env.registerSw?.();
       void u.check();
       document.addEventListener('visibilitychange', () => {

@@ -9,7 +9,7 @@ import type { ImportSummary } from '../../io/merge';
 import { createExportPanel } from '../components/export-panel';
 import { READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Wait } from '../components/wait-to-read';
-import type { Screen } from '../context';
+import type { Screen, Takeover } from '../context';
 import { h } from '../dom';
 import { readPickedFile } from '../files';
 import { formatDateTime } from '../view/export-vm';
@@ -25,6 +25,7 @@ export const importScreen: Screen = (root, ctx) => {
   let confirmWait: Wait | undefined; // of the drawn "Delete and import"
   let gone = false;
   let toCheck: string[] = []; // D-12: what the finished import left to check
+  let takeover: Takeover | null = null; // home build: "Yes, this backup was made on this phone"
 
   const input = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', 'aria-label': 'Backup file' });
   input.hidden = true;
@@ -66,6 +67,7 @@ export const importScreen: Screen = (root, ctx) => {
   async function choose(file: File) {
     token += 1;
     const mine = token;
+    takeover = null;
     // By the name alone, before the file is read (#216).
     if (isForeignTestFile(file.name)) return refused({ reason: 'test-file', problems: [], problemCount: 0 });
     set({ kind: 'checking' });
@@ -77,6 +79,24 @@ export const importScreen: Screen = (root, ctx) => {
     const planned = await ctx.backup.planImport(checked.checked);
     if (mine !== token) return;
     if (!planned.ok) return refused(planned.refusal);
+    if (ctx.server) {
+      try {
+        const same = await ctx.server.samePhone(checked.checked.meta.exportedBy);
+        if (mine !== token) return;
+        if (same) {
+          set({ kind: 'checking' });
+          body.replaceChildren();
+          const yes = await same.ask(body);
+          if (mine !== token) return;
+          takeover = yes;
+          // With nothing to import there is no later step: the answer is taken now.
+          if (takeover && planned.plan.summary.nothingToDo) await takeover.now();
+        }
+      } catch {
+        if (mine === token) set({ kind: 'phone-read-failed' });
+        return;
+      }
+    }
     // Read before the summary is drawn, so that no line arrives late and moves a button (#189).
     if (planned.plan.summary.deletedMedicine.length > 0) {
       try {
@@ -98,7 +118,7 @@ export const importScreen: Screen = (root, ctx) => {
       const name = await ctx.settings.getParentName(id);
       if (name !== null) names.set(id, name);
     }
-    return { homeZone: zone, phoneZone: ctx.zone(), now: ctx.now(), deviceId, names };
+    return { homeZone: zone, phoneZone: ctx.zone(), now: ctx.now(), deviceId: takeover?.id ?? deviceId, names };
   }
 
   input.addEventListener('change', () => {
@@ -113,7 +133,7 @@ export const importScreen: Screen = (root, ctx) => {
     const updated = vm.otherUpdates(s.plan);
     set({ kind: 'importing' });
     await ctx.entries.searchDue(); // D-12: said before the write, so that it holds if the app is closed during it
-    const res = await ctx.backup.applyImport(s.checked, s.plan, s.size);
+    const res = await ctx.backup.applyImport(s.checked, s.plan, s.size, takeover?.within);
     if (!res.ok) return refused(res.refusal, true); // nothing is drawn once the parent has left (set)
     set({ kind: 'done', summary: res.summary, updated });
     // D-12: the full search runs once the result is on screen, and also when the parent has left: Home needs its numbers.
@@ -169,7 +189,7 @@ export const importScreen: Screen = (root, ctx) => {
 
   function renderSummary(s: Extract<ImportState, { kind: 'summary' }>) {
     const sum: ImportSummary = s.plan.summary;
-    body.append(para(sum.file.fromThisPhone ? vm.TEXT.fromThisPhone : vm.TEXT.fromOtherPhone, 'status-title'));
+    body.append(para(sum.file.fromThisPhone || takeover ? vm.TEXT.fromThisPhone : vm.TEXT.fromOtherPhone, 'status-title'));
     const when = sum.file.exportedAt === null ? null : formatDateTime(sum.file.exportedAt, homeZone);
     if (when !== null || sum.file.appVersion !== null) {
       const line = h('p', {});

@@ -1,9 +1,12 @@
 // Types of the UI frame that the feature screens (#6-#12) plug into (design 10).
+import type { Question } from '../domain/same-event';
 import type { DayKey, EntryKind, IanaZone, UtcMs, Uuid } from '../domain/types';
 import type { BackupRepository } from '../repo/backup';
 import type { EntryRepository, UndoToken } from '../repo/entries';
 import type { SettingsRepository } from '../repo/settings';
+import type { SyncNotice } from '../repo/sync';
 import type { FormGuard, UpdateClient } from '../sw/client';
+import type { HomeFlags, OlderCounts, Part } from './view/twice-vm';
 
 /** A named form under a log route: the bottle form and the "past" forms (design 8.1). */
 export type LogVariant = 'bottle' | 'past';
@@ -43,8 +46,47 @@ export interface AppContext {
   /** Nothing can be saved any more: the database is closed for good (design data-model-and-storage.md 7.4.8). */
   stopped(): boolean;
   update: UpdateClient;
+  /** Home build only. */
+  server?: ServerParts;
   now(): UtcMs;
   zone(): IanaZone;
+}
+
+/** One notice of a sync, under "Events to check" (sync-and-server.md 4.3). */
+export interface CheckItem {
+  key: string;
+  medicine: boolean;
+  /** Changes when anything shown does. */
+  sig: string;
+  intro: Part[];
+  lines: Part[][];
+  /** `run` gives back what to say when the answer was not taken, else null. */
+  choices: { label: string; run(): Promise<string | null> }[];
+}
+
+/** A "Yes" to "Was this backup made on this phone?" (section 9): this phone takes the old id. */
+export interface Takeover {
+  id: Uuid;
+  /** Inside the import's transaction; call what it returns once that has committed. */
+  within(): Promise<() => void>;
+  /** When there is nothing to import. */
+  now(): Promise<void>;
+}
+
+/** What the home build adds for the home server (sync-and-server.md). The Pages build has none of it. */
+export interface ServerParts {
+  /** Home's header line and backup notice: first in `root`, only while there is something to say. */
+  homeHead(root: HTMLElement, ctx: AppContext): () => void;
+  /** Read inside Home's live query. */
+  notices(): Promise<SyncNotice[]>;
+  flags(questions: Question[], older: OlderCounts, notices: SyncNotice[]): HomeFlags;
+  /** The notices as "Events to check" shows them; read inside its live query. */
+  checks(): Promise<CheckItem[]>;
+  settingsSection(ctx: AppContext): { el: HTMLElement; dispose(): void };
+  /** null: nothing to ask. Else `ask` draws the question into `host` and resolves with the answer; null is No. */
+  samePhone(exportedBy: Uuid | null): Promise<{ ask(host: HTMLElement): Promise<Takeover | null> } | null>;
+  /** The app is usable: sync may begin. */
+  start(): void;
 }
 
 /** Renders into `root`; returns an unmount function that cancels every watch and tick. */
