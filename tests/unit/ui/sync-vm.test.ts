@@ -141,7 +141,7 @@ describe('D-06 the Settings part', () => {
   });
 
   test('P-06 connected, told by the server, and no backup yet', () => {
-    expect(lines()).toContain('No backup yet.');
+    expect(lines()).toContain('The server has no backup yet.');
     // Before the first reply the phone has not been told.
     expect(lines({ lastSyncAt: null }).join('\n')).not.toMatch(/backup/i);
     expect(lines({ connected: false, problem: 'not-connected' }).join('\n')).not.toMatch(/backup/i);
@@ -158,7 +158,7 @@ describe('D-06 the Settings part', () => {
     expect(backupNotice(NOW - 48 * 60 * MIN, NOW, NY)).toBeNull();
     expect(backupNotice(NOW - 48 * 60 * MIN - 1, NOW, NY)).toBe('No backup since Jan 13');
     expect(backupNotice(at('2026-12-27T07:00:00Z'), NOW, NY)).toBe('No backup since Dec 27');
-    expect(backupNotice(null, NOW, NY)).toBeNull();
+    expect(backupNotice(null, NOW, NY)).toBe('The server has no backup yet.');
     expect(backupNotice(NOW + 60 * MIN, NOW, NY)).toBeNull();
   });
 

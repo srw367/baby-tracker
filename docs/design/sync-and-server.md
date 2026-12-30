@@ -380,7 +380,7 @@ unsent. The phone can't know whether a lost request reached the server. If it ha
 - "Was this backup made on this phone?" Yes is stored in the import's own transaction, or at once if there is nothing to import.
 - A phone stopped by `other-server` offers Disconnect as well as Connect. A disconnected phone keeps `since` and `seen`.
 - A refusal code the app does not know is kept as `bad-record`. A `backupAt` that is not a number or `null` still makes the reply invalid.
-- The "Home server" part of Settings stands after "Data". It says `No backup yet.` once a reply has said there is none.
+- The "Home server" part of Settings stands after "Data". It says `The server has no backup yet.` once a reply has said there is none.
 - `device-in-use` says `The server already knows this phone's ID under the other name. If that is the other parent's phone, stop.` A phone that was never connected (a wrong "Yes" to the "same phone" question) is offered a new ID. Unsent entries are still sent. Those logged here since the "Yes" get the new ID, as an ordinary change, so that the other phone's record of the same event is asked about (D-12); imported ones keep their author. The "Yes" notes, on this phone only, which entries did not start here (`deviceMeta` `takenId`), by id so that a clock set back changes nothing.
 - The number waiting comes after the first screen. Above 500 unsent rows it is the index's count, which includes damaged ones.
 
@@ -547,7 +547,7 @@ Every night a systemd timer (`Persistent=true`: a missed night is made up at the
 **Who can read the copies:** only the service's user. FAT and exFAT drives have no file owners, so the drive is mounted with that user as owner and `umask=077`. Copies on the SD card have mode 0600.
 
 **No drive, or a failed step:** nothing on the drive is removed, and a copy goes to the SD card (newest 3). When `backupAt` is more than 2 days old, both phones show
-`No backup since Dec 27` on Home. Nobody needs to read a log.
+`No backup since Dec 27` on Home; when the server names no backup (none reached the drive, or its note of the last one can't be true), a connected phone that has had an answer shows `The server has no backup yet.` there and in Settings. Nobody needs to read a log.
 
 **Restore,** in the README, at most 15 minutes, led by `restore`:
 

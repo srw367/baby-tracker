@@ -5040,6 +5040,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 the check of 3.4: both counts, with a thousands separator | passing |
 | P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 the last backup | passing |
 | P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 No backup since: only when the last one is more than 2 days old | passing |
+| P-06 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone (Home says the server has no backup yet) | passing |
 | P-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-05 each way a setup code can fail has its own words | passing |
 | F-09, D-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 D-09 asked for a backup of another id, before connecting, on a phone with no entries of its own | passing |
 | F-09, D-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 D-09 not asked when {case} | passing |

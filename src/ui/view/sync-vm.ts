@@ -53,9 +53,15 @@ export function headerLine(s: SyncStatus, c: Clock): string | null {
   return `Synced ${ago < MIN ? 'just now' : `${sleepText(ago)} ago`}${waiting}`;
 }
 
-/** 'No backup since Dec 27', once the last one is more than 2 days older than `now`. */
+const NO_BACKUP_TEXT = 'The server has no backup yet.';
+
+/**
+ * For a connected phone the server has answered: 'No backup since Dec 27' once the last one is more than 2 days older than
+ * `now`, and that there is none when the server names none (none reached the drive, or its note of it can't be true).
+ */
 export function backupNotice(backupAt: UtcMs | null, now: UtcMs, homeZone: IanaZone): string | null {
-  return backupAt !== null && now - backupAt > BACKUP_OLD_MS ? `No backup since ${dayText(backupAt, homeZone)}` : null;
+  if (backupAt === null) return NO_BACKUP_TEXT;
+  return now - backupAt > BACKUP_OLD_MS ? `No backup since ${dayText(backupAt, homeZone)}` : null;
 }
 
 export const CONNECTED_TEXT = 'Connected to the home server.';
@@ -78,7 +84,7 @@ export function syncSettingsVm(s: SyncStatus, c: Clock): SyncSettingsVm {
   const lines: string[] = s.connected ? [CONNECTED_TEXT] : [];
   if (s.problem !== null) lines.push(headerLine(s, c)!);
   if (s.backupAt !== null) lines.push(`Last backup: ${dayText(s.backupAt, c.homeZone)}, ${clockLabel(s.backupAt, c.homeZone)}`);
-  else if (s.connected && s.lastSyncAt !== null) lines.push('No backup yet.'); // said once the server has answered
+  else if (s.connected && s.lastSyncAt !== null) lines.push(NO_BACKUP_TEXT); // said once the server has answered
   if (s.clockFastMs !== null) {
     lines.push(`This phone's clock is ${Math.round(Math.abs(s.clockFastMs) / MIN)} min ${s.clockFastMs > 0 ? 'fast' : 'slow'}.`);
   }

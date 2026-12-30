@@ -17,6 +17,7 @@ test('D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server with
   await connect(server, b.page, 'android', CODE_B.toLowerCase()); // either case (section 6)
   await open(a.page, server.url, '#/');
   await expect(synced(a.page)).toBeVisible();
+  await expect(a.page.getByText('The server has no backup yet.')).toBeVisible(); // P-06: this server never made one
 
   await goTo(a.page, '#/log/diaper');
   await btn(a.page, 'Wet').click();
