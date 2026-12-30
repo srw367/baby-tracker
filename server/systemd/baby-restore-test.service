@@ -10,6 +10,8 @@ UMask=0077
 WorkingDirectory=/opt/baby-server/current/server
 ExecStart=/opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite restore-test --drive @DRIVE@
 Environment=PYTHONDONTWRITEBYTECODE=1
+# A log line that stderr can't take must not stay buffered: the flush at exit would fail and end with 120.
+Environment=PYTHONUNBUFFERED=1
 MemoryMax=300M
 
 # No network at all.

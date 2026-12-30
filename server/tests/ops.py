@@ -170,6 +170,7 @@ def run(home, *words, capsys, monkeypatch, answer="", now=NIGHT, mounts=None):
 
 
 def environment(home, **more):
+    # PYTHONUNBUFFERED as in the units under server/systemd: the tests run the commands as they do.
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(SERVER), str(SERVER / "tests")]),
            "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1", "BT_MOUNTS": str(home.drive)}
     env.pop("BT_DIE_AT", None)

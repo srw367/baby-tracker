@@ -11,6 +11,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the class NightlyBackup and the dataclass Facts, the behaviour unchanged
+#   SRW 12/30/26 - Logs its steps
 
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from . import store
+from .applog import AppLog
 from .decide import RecordCheck
 from .store import DatabaseFile, Facts
 
@@ -100,14 +102,18 @@ class NightlyBackup:
         self.status = read_json(status_file(self.database))
         target = self.drive / name
         # Copy to the drive, and to the SD card if that can't be done.
+        AppLog.info(f"backup: copying to the drive as {name}")
         try:
             self._check_drive()
             remove_leftovers(self.drive)
             facts = copy_checked(self.database, target, at_least=self._last_good(self.drive))
         except (Problem, *Problem.FILE_ERRORS) as why:
+            AppLog.warning(f"backup: the drive can't be used ({AppLog.where(why)}), copying to the SD card")
             self._forget_future_time()
             card = self._copy_to_card(name, self._last_good())
+            AppLog.info(f"backup: {name} is on the SD card")
             raise Problem(f"NO BACKUP ON THE DRIVE: {why}.\nA copy is on the SD card: {card}") from None
+        AppLog.info(f"backup: the copy on the drive is sound, versions={facts.records}")
         # A restore that ran meanwhile has set a new starting point: this copy must not raise it again.
         if restore_unfinished(self.database) or read_json(status_file(self.database)) != self.status:
             raise Problem("A restore ran while this copy was made. Run `backup` again.")
@@ -116,6 +122,7 @@ class NightlyBackup:
         write_text(status_file(self.database), json.dumps(self.status))
         # Only now, with a good new copy, the old ones go.
         remove_all_but_newest(dated_copies(self.drive), self.DRIVE_COPIES, target)
+        AppLog.info("backup: done")
         return f"Backed up to {target} ({facts.records} versions)."
 
     def _forget_future_time(self) -> None:
@@ -128,6 +135,7 @@ class NightlyBackup:
         if type(status.get("backupAt")) is int and status["backupAt"] > self.now_ms:
             del status["backupAt"]
             write_text(status_file(self.database), json.dumps(status))
+            AppLog.warning("backup: removed a last backup time that lay in the future")
 
     def _check_drive(self) -> None:
         """ Refuse anything but this database's own drive, and mark a drive that is to become it. """
@@ -149,6 +157,7 @@ class NightlyBackup:
             raise Problem(f"the drive is marked for another database, perhaps a test. To use it for this one, move "
                           f"{self.MARKER} and the copies into a folder on it, then run `backup --new-drive`")
         write_text(marker, f"{self.server}\n")
+        AppLog.info("backup: the drive is marked for this database")
 
     def _last_good(self, drive: Path | None = None) -> Facts | None:
         """ Find what the next copy must at least hold.
@@ -185,6 +194,9 @@ class NightlyBackup:
                 # Another database's copies are not ours to remove.
                 ours = [copy for copy in dated_copies(folder) if self._server_of(copy) == self.server]
                 remove_all_but_newest(ours, self.CARD_COPIES, folder / name)
+            else:
+                AppLog.warning("backup: the database has lost something or could not be restored, "
+                               "so older copies on the SD card stay")
         except Problem.FILE_ERRORS as why:
             raise Problem(f"NO BACKUP AT ALL: not on the drive, and not on the SD card either ({why}). "
                           "Run `check` on the database.") from None

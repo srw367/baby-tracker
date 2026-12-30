@@ -10,6 +10,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the class Restore, the behaviour unchanged
+#   SRW 12/30/26 - Logs its steps
 
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from . import backup
+from .applog import AppLog
 from .backup import NightlyBackup, Problem, ServerName
 from .store import DatabaseFile, Facts
 
@@ -55,15 +57,20 @@ class Restore:
             :return message: What to say
         """
         # 1. Try the copy first. If it is no good, nothing has been touched.
+        AppLog.info("restore: started")
         facts = self._prepare()
+        AppLog.info(f"restore: the copy is sound, versions={facts.records}")
         # 2. From here on the server answers 503.
         aside, old = self._start()
+        AppLog.info("restore: the note is written, the server stays closed")
         # 3. Move the database that is there aside, with its -wal and -shm files.
         self._set_aside(aside)
+        AppLog.info("restore: nothing is left in the database's place")
         # 4. Put the copy in place. No phone gets in that the replaced database would not have let in.
         server, counter = self._identity(old, facts)
         DatabaseFile(self.prepared).adjust_restored(server, counter, old.tokens if old else {})
         backup.publish(self.prepared, self.database)
+        AppLog.info("restore: the copy is in place")
         # 5. The drive and the next backup must know which database this is now.
         restored = DatabaseFile(self.database).facts()
         marked = self._mark_drive(server)
@@ -71,6 +78,7 @@ class Restore:
         # 6. The server may open the database again.
         backup.restore_note(self.database).unlink()
         backup.flush_folder(self.database.parent)
+        AppLog.info("restore: finished, the server may open the database")
         return self._summary(old, restored, marked)
 
     @staticmethod
@@ -154,6 +162,7 @@ class Restore:
         except Problem.FILE_ERRORS as why:
             if "locked" in str(why):
                 raise Problem("The database is busy. Wait a minute, then try again.") from None
+            AppLog.warning(f"restore: the database being replaced can't be read ({AppLog.where(why)})")
             return None  # damaged, or something else altogether
 
     def _set_aside(self, folder: Path) -> None:
@@ -215,11 +224,15 @@ class Restore:
             :param server: The id
             :return marked: False if the drive is not there
         """
-        if self.drive is None or not os.path.ismount(self.drive):
+        if self.drive is None:
+            return False
+        if not os.path.ismount(self.drive):
+            AppLog.warning("restore: no drive is mounted, so its marker was not written")
             return False
         try:
             backup.write_text(self.drive / NightlyBackup.MARKER, f"{server}\n")
-        except OSError:
+        except OSError as error:
+            AppLog.warning(f"restore: the drive's marker could not be written ({AppLog.where(error)})")
             return False
         return True
 
@@ -271,6 +284,7 @@ def try_out(drive: Path) -> str:
     if not copies:
         raise Problem(f"There is no copy on {drive} to test.")
     newest = copies[-1]
+    AppLog.info(f"restore-test: reading {newest.name}")
     # The folder and what is in it are deleted at the end, also after an error.
     with tempfile.TemporaryDirectory() as folder:
         trial = Path(folder) / "trial.sqlite"
@@ -280,4 +294,5 @@ def try_out(drive: Path) -> str:
             DatabaseFile(trial).read_every_record()
         except (*Problem.FILE_ERRORS, ValueError) as why:
             raise Problem(f"THE NEWEST COPY CANNOT BE READ: {newest.name} ({type(why).__name__}).") from None
+    AppLog.info(f"restore-test: it can be read, versions={facts.records}")
     return f"{newest.name} can be read: {facts.records} versions."

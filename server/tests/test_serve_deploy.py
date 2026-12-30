@@ -295,6 +295,15 @@ def test_N_06_each_service_runs_its_command(name, words):
         assert word in command.split()
 
 
+def test_P_06_every_unit_that_runs_a_command_keeps_no_output_back():
+    # A line left in Python's buffer on a broken stderr fails the flush at exit: the process ends with 120.
+    names = [path.name for path in sorted(UNITS.glob("*.service"))
+             if "baby_server.cli" in path.read_text(encoding="utf-8")]
+    assert set(names) >= set(SERVICES)
+    for name in names:
+        assert "PYTHONUNBUFFERED=1" in unit(name)[("Service", "Environment")], name
+
+
 def test_N_06_the_server_restarts_after_a_crash_and_has_a_memory_limit():
     service = unit("baby-server.service")
     assert service[("Service", "Restart")][-1] in ("always", "on-failure")

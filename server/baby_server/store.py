@@ -7,6 +7,7 @@
 #   SRW 12/30/26 - Rebuilt with the classes Store and DatabaseFile, the SQL unchanged
 #   SRW 12/30/26 - DatabaseFile returns the dataclass Facts
 #   SRW 12/30/26 - beaten tells every phone, and leaves out versions replaced by the same values
+#   SRW 12/30/26 - Logs table steps, a file it refuses and a full database
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
+from .applog import AppLog
 from .decide import Addition, Item, RecordCheck, Rules, Version, equal, same_values, to_json
 
 
@@ -199,8 +201,9 @@ class Store:
         except sqlite3.OperationalError:  # for instance locked or unreadable, which is not damage
             raise
         except sqlite3.DatabaseError:
-            raise DamagedDatabase(message) from None
+            found = None
         if found != [("ok",)]:
+            AppLog.warning("the database file is damaged")
             raise DamagedDatabase(message)
 
     def steps_done(self) -> int:
@@ -217,6 +220,7 @@ class Store:
         """
         count = self.steps_done()
         if count > len(self.STEPS):
+            AppLog.warning(f"the database is from a newer program, step={count}")
             raise NewerDatabase(f"the database is at step {count}, this program knows {len(self.STEPS)}")
         return count
 
@@ -226,6 +230,7 @@ class Store:
         self.check_sound()
         done = self.known_steps_done()
         if done == 0 and self.connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone():
+            AppLog.warning("the database belongs to another program")
             raise ForeignDatabase("the database belongs to another program")
         # WAL with FULL: a commit returns only when the data is on disk.
         self.connection.execute("PRAGMA journal_mode = WAL").fetchone()
@@ -247,6 +252,7 @@ class Store:
         # What an interrupted start left behind, also SQLite's own files, which it would apply to the new copy.
         for leftover in (temporary, f"{temporary}-journal", f"{temporary}-wal", f"{name}-journal", f"{name}-wal"):
             Path(leftover).unlink(missing_ok=True)
+        AppLog.info(f"copying the database before table step {step}")
         with closing(sqlite3.connect(temporary)) as copy:
             self.connection.backup(copy)
         with open(temporary, "rb+") as file:
@@ -256,7 +262,9 @@ class Store:
     def _run_steps(self) -> None:
         """ Run the missing table steps, all of them or none. """
         with self.request():
-            for step in self.STEPS[self.steps_done():]:
+            done = self.steps_done()
+            for number, step in enumerate(self.STEPS[done:], done + 1):
+                AppLog.info(f"running table step {number}")
                 for statement in step:
                     self.connection.execute(statement)
             self.connection.execute(f"PRAGMA user_version = {len(self.STEPS)}")  # PRAGMA takes no parameters
@@ -430,7 +438,10 @@ class Store:
             :return results: One per item, in the same order, as they are sent (section 2): {"table", "id", "outcome",
                 "rev", "seq", and only where they apply "code", "record", "lost"}
         """
-        return [self._push_one(item, phone_no, phone, now_ms) for item in items]
+        results = [self._push_one(item, phone_no, phone, now_ms) for item in items]
+        if any(result.get("code") == "full" for result in results):  # once, not for every record
+            AppLog.warning("the database is full: not everything that was sent is stored")
+        return results
 
     def _push_one(self, item: Item, phone_no: str, phone: int, now_ms: int) -> dict:
         """ Check, decide and store one item.
@@ -633,14 +644,17 @@ class DatabaseFile:
             :return facts: What `facts` returns
         """
         if self.path.stat().st_size > 2 * Store.MAX_DB_BYTES:  # the server stops adding at MAX_DB_BYTES
+            AppLog.warning("the database file is larger than the server ever makes it")
             raise ForeignDatabase("the file is larger than the server ever makes its database")
         with closing(Store(self.path, as_it_is="ro")) as store:
             store.check_sound()
             done = store.known_steps_done()
             # An extra trigger could undo what `restore` writes, and a missing one lets versions be changed.
             if done == 0 or _shape(store.connection) != _shape_after(Store.STEPS[:done]):
+                AppLog.warning("the database's tables are not those of this program")
                 raise ForeignDatabase("the file's tables are not those of this program")
             if not _is_valid_meta(dict(store.connection.execute("SELECT key, value FROM meta"))):
+                AppLog.warning("the database's meta table is not valid")
                 raise ForeignDatabase("the database's `meta` table is not valid")
             return self._facts(store)
 

@@ -4456,6 +4456,34 @@ A failing test first for each fix. The tests for mutations that had survived pas
 | P-05 | 2 | `server/tests/test_api_privacy.py` | `test_P_05_the_server_takes_only_a_few_requests_at_once` | passing |
 | P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_bad_request_with_a_good_token_is_logged_with_the_phones_name` | passing |
 | P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_each_phone_is_logged_and_recorded_under_its_own_name` | passing |
+| P-09 | 2 | `server/tests/test_applog.py` | `test_P_09_lines_name_their_level_and_caller` | passing |
+| P-09 | 2 | `server/tests/test_applog.py` | `test_P_09_silent_until_started_and_after_stop` | passing |
+| P-09 | 2 | `server/tests/test_applog.py` | `test_P_09_starting_again_doubles_no_line` | passing |
+| P-09 | 2 | `server/tests/test_applog.py` | `test_P_09_nothing_is_written_to_a_file` | passing |
+| P-09 | 2 | `server/tests/test_applog.py` | `test_P_09_other_programs_logs_are_silenced` | passing |
+| P-09 | 2 | `server/tests/test_applog.py` | `test_P_09_where_gives_the_type_and_our_place_but_no_message` | passing |
+| P-09 | 2 | `server/tests/test_applog.py` | `test_P_09_where_names_only_the_type_of_an_error_from_elsewhere` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_the_line_on_screen_has_the_time_the_level_and_the_caller` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_call_is_named_by_a_fixed_word_and_never_by_its_path` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_refusal_is_a_warning` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_an_unusable_database_is_an_error_without_a_place` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_phones_name_cannot_add_a_line_or_a_field` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_connected_phone_is_logged_by_its_name_only` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_connected_phones_name_cannot_add_a_line_or_a_field` | passing |
+| P-07 | 2 | `server/tests/test_api_privacy.py` | `test_P_07_closing_for_a_restore_and_opening_again_are_logged_once` | passing |
+| P-09, P-06 | 2 | `server/tests/test_cli_log.py` | `test_P_09_P_06_a_backup_logs_its_steps_and_nothing_of_the_data` | passing |
+| P-09, BKP-03 | 2 | `server/tests/test_cli_log.py` | `test_P_09_BKP_03_without_the_drive_the_log_warns_and_names_the_card_copy` | passing |
+| P-09, P-07 | 2 | `server/tests/test_cli_log.py` | `test_P_09_P_07_a_restore_and_its_trial_log_their_steps` | passing |
+| P-09, P-07 | 2 | `server/tests/test_cli_log.py` | `test_P_09_P_07_a_restore_over_a_damaged_database_warns` | passing |
+| P-09 | 2 | `server/tests/test_cli_log.py` | `test_P_09_a_command_that_works_logs_no_failure_and_no_data` | passing |
+| P-09 | 2 | `server/tests/test_cli_log.py` | `test_P_09_a_command_that_fails_logs_one_line_without_the_message` | passing |
+| P-09, D-08 | 2 | `server/tests/test_cli_log.py` | `test_P_09_D_08_a_damaged_file_is_warned_of` | passing |
+| P-09, N-07 | 2 | `server/tests/test_cli_log.py` | `test_P_09_N_07_table_steps_and_the_copy_before_one_are_logged` | passing |
+| P-09, N-06 | 2 | `server/tests/test_cli_log.py` | `test_P_09_N_06_a_deploy_logs_its_steps` | passing |
+| P-09 | 2 | `server/tests/test_cli_log.py` | `test_P_09_the_serve_command_logs_its_start_and_nothing_of_the_data` | passing |
+| P-09 | 2 | `server/tests/test_cli_log.py` | `test_P_09_a_full_database_is_warned_of_once_for_all_that_was_sent` | passing |
+| P-06 | 2 | `server/tests/test_cli_log.py` | `test_P_06_a_closed_stderr_stops_no_backup` | passing |
+| P-06, P-07 | 2 | `server/tests/test_cli_log.py` | `test_P_06_P_07_a_broken_pipe_for_the_log_stops_nothing` | passing |
 | N-07 | 2 | `server/tests/test_api_sync.py` | `test_N_07_another_protocol_in_a_new_shape_is_named` | passing |
 | D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_repeating_seen_cannot_move_the_rev_counter_past_a_day_ahead` | passing |
 | P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_shows_that_a_phone_is_revoked_until_it_connects_again` | passing |
@@ -5182,6 +5210,7 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | P-09 | 2 | `server/tests/test_serve_deploy.py` | `test_P_09_no_service_has_a_way_out_of_the_pi` | passing |
 | N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_each_service_runs_its_command` | passing |
 | N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_the_server_restarts_after_a_crash_and_has_a_memory_limit` | passing |
+| P-06 | 2 | `server/tests/test_serve_deploy.py` | `test_P_06_every_unit_that_runs_a_command_keeps_no_output_back` | passing |
 | N-06, P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_P_05_the_socket_unit_holds_the_port_on_127_0_0_1_only` | passing |
 | P-06, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_P_06_P_07_the_timers_make_a_missed_run_up` | passing |
 | N-08, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_N_08_P_07_the_readme_shows_how_to_run_each_command` | passing |
