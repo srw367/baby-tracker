@@ -6,6 +6,7 @@
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the classes Store and DatabaseFile, the SQL unchanged
 #   SRW 12/30/26 - DatabaseFile returns the dataclass Facts
+#   SRW 12/30/26 - beaten tells every phone, and leaves out versions replaced by the same values
 
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
-from .decide import Addition, Item, RecordCheck, Rules, Version, equal, to_json
+from .decide import Addition, Item, RecordCheck, Rules, Version, equal, same_values, to_json
 
 
 class NewerDatabase(Exception):
@@ -539,24 +540,27 @@ class Store:
             " WHERE tbl = ? AND id = ? ORDER BY rev", (table, record_id))
         return [Version(rev, json.loads(body), *others) for rev, body, *others in rows]
 
-    def beaten(self, phone: int, since: int, max_bytes: int = NO_CUT) -> tuple[list[dict], int]:
-        """ Read the versions that this phone's edits newer than `since` replaced (section 4.1).
+    def beaten(self, since: int, max_bytes: int = NO_CUT) -> tuple[list[dict], int]:
+        """ Read the versions that edits newer than `since` replaced, for every phone alike (sections 4.1 and 4.5).
 
-            :param phone: The phone
-            :param since: The rev up to which the phone was told
+            A version that was replaced by the same values is left out.
+
+            :param since: The rev up to which the asking phone was told
             :param max_bytes: How much JSON they may be together; the oldest come first
             :return told: {"table", "id", "rev", "record"} of each, as they are sent
-            :return cut: NO_CUT if they all fit. Otherwise the rev just before the first one left out: the phone's
-                `since` must not pass it, or that one would never be told
+            :return cut: NO_CUT if they all fit. Otherwise the rev just before the first one that did not fit: the
+                phone's `since` must not pass it, or that one would never be told
         """
-        # By phone, not phone number, so a new number loses no notice.
         rows = self.connection.execute(
-            "SELECT new.rev, old.tbl, old.id, old.rev, old.body FROM versions AS new"
+            "SELECT new.rev, new.body, old.tbl, old.id, old.rev, old.body FROM versions AS new"
             " JOIN versions AS old ON old.rev = new.beat"
-            " WHERE new.phone = ? AND new.rev > ? AND new.beat IS NOT NULL ORDER BY new.rev", (phone, since))
+            " WHERE new.rev > ? AND new.beat IS NOT NULL ORDER BY new.rev", (since,))
         told, size = [], 0
-        for new_rev, table, record_id, rev, body in rows:
-            entry = {"table": table, "id": record_id, "rev": rev, "record": json.loads(body)}
+        for new_rev, new_body, table, record_id, rev, body in rows:
+            record = json.loads(body)
+            if same_values(json.loads(new_body), record):  # a parent would have nothing to choose between
+                continue
+            entry = {"table": table, "id": record_id, "rev": rev, "record": record}
             size += len(to_json(entry).encode()) + 1  # the comma
             if size > max_bytes:
                 return told, new_rev - 1

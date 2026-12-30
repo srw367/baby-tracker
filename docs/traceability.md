@@ -4273,7 +4273,6 @@ pytest, from `server/`: `python -m pip install --require-hashes -r requirements-
 | SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_nothing_sent_later_brings_a_deleted_entry_back` | passing |
 | SYNC-06 | 2 | `server/tests/test_push.py` | `test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing` | passing |
 | D-12 | 2 | `server/tests/test_push.py` | `test_D_12_a_beaten_version_is_listed_until_the_phone_has_fetched_past_it` | passing |
-| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_only_the_phone_that_replaced_it_is_told` | passing |
 | D-12 | 2 | `server/tests/test_push.py` | `test_D_12_the_notice_goes_by_the_phone_not_its_number` | passing |
 | D-04 | 2 | `server/tests/test_push.py` | `test_D_04_an_empty_server_has_no_changes` | passing |
 | D-04 | 2 | `server/tests/test_push.py` | `test_D_04_changes_are_the_newest_version_of_each_record_by_rev` | passing |
@@ -5266,3 +5265,15 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_install_refuses_an_app_that_does_not_fit_the_name` | passing in CI (Linux only) |
 | N-06 | 2 | `server/tests/test_test_copy.py` | `test_N_06_a_unit_that_cannot_be_written_stops_the_install` | passing in CI (Linux only) |
 | P-05, N-06 | 2 | `server/tests/test_test_copy.py` | `test_P_05_N_06_deploy_refuses_a_release_from_the_other_servers_folder` | passing |
+
+## #266 Both phones are told of a conflict (server part, ADR 0077)
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_70_both_phones_are_told_until_their_since_has_passed_it` | passing |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_71_a_version_replaced_by_the_same_values_is_not_told` | passing |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_72_a_conflict_of_one_phone_under_two_numbers_is_told_to_both` | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_73_the_phone_that_sent_nothing_also_gets_all_in_several_replies` | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_73_a_version_that_is_left_out_takes_no_room` | passing |
+| D-12 | 2 | `server/tests/test_beaten.py` | `test_D_12_74_the_answer_to_a_question_is_accepted` | passing |
+| D-12, N-07 | 2 | `server/tests/test_beaten.py` | `test_D_12_74_N_07_older_conflicts_of_a_database_at_step_1_are_told_to_both` | passing |

@@ -5,6 +5,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the class HomeServer and a dataclass per request, the replies unchanged
+#   SRW 12/30/26 - Every phone is told the replaced versions
 
 from __future__ import annotations
 
@@ -576,7 +577,7 @@ class HomeServer:
         else:
             results = store.push(asked.push, asked.phone_no, phone.id, now)
             # What doesn't fit holds `since` back, so it is told in a later reply.
-            beaten, cut = store.beaten(phone.id, asked.since, self.MAX_BEATEN_BYTES)
+            beaten, cut = store.beaten(asked.since, self.MAX_BEATEN_BYTES)
             if asked.pull:
                 page = store.changes(asked.since, asked.schema_version, cut=cut)
         store.note_seen(phone.id, asked.app_version, now)
