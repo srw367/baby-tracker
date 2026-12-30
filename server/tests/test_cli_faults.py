@@ -137,7 +137,7 @@ def test_P_07_a_move_that_keeps_failing_says_what_to_do_and_loses_nothing(ready,
     bodies = ready.bodies()
     with monkeypatch.context() as patch:
         patch.setattr(os, "rename", fail(PermissionError("in use")))
-        patch.setattr(restore, "MOVE_TRIES", 2)
+        patch.setattr(restore.Restore, "MOVE_TRIES", 2)
         result = restore_(ready, tools).refused()
     assert "restart" in result.err and ready.bodies() == bodies
     restore_(ready, tools).ok()
@@ -169,7 +169,7 @@ def test_P_07_a_marker_that_cannot_be_written_is_put_right_by_the_next_backup(re
     real = backup.write_text
 
     def write_text(path, text):
-        if path.name == backup.MARKER:
+        if path.name == backup.NightlyBackup.MARKER:
             raise OSError("made-up fault")
         real(path, text)
 
@@ -197,10 +197,15 @@ def test_P_05_root_is_refused_at_another_users_database(home, tools, monkeypatch
 # deploy. These don't need a link: they stop, or call the parts alone.
 
 def release(folder):
-    for name in deploy.NEEDED:
+    for name in deploy.Deploy.NEEDED:
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text("made up", encoding="utf-8")
     return folder
+
+
+def one_deploy(database, now=0, wait=0, restart=None):
+    """A Deploy to call one of its steps on. That step uses neither the release nor the link."""
+    return deploy.Deploy(database, ops.Path("unused"), ops.Path("unused"), 8400, now, wait, restart)
 
 
 def deploy_(home, tools, folder, link, *more):
@@ -235,15 +240,15 @@ def test_P_05_funnel_off_lets_the_deploy_go_on(monkeypatch, which, answer):
 
 
 def test_N_06_a_restart_command_that_fails_or_is_missing_counts_as_not_started(home):
-    assert not deploy._starts([ops.sys.executable, "-c", "raise SystemExit(1)"], 8400, 1, home.db)
-    assert not deploy._starts(["no-such-command-made-up"], 8400, 1, home.db)
+    assert not one_deploy(home.db, wait=1, restart=[ops.sys.executable, "-c", "raise SystemExit(1)"])._starts()
+    assert not one_deploy(home.db, wait=1, restart=["no-such-command-made-up"])._starts()
 
 
 def test_N_06_without_a_database_a_release_that_answers_503_has_started(home, monkeypatch):
     monkeypatch.setattr(deploy, "_health", lambda port: 503)
     nothing = [ops.sys.executable, "-c", ""]
-    assert deploy._starts(nothing, 8400, 0, home.db.with_name("not-yet.sqlite"))
-    assert not deploy._starts(nothing, 8400, 0, home.db), "with a database, 503 is a fault"
+    assert one_deploy(home.db.with_name("not-yet.sqlite"), restart=nothing)._starts()
+    assert not one_deploy(home.db, restart=nothing)._starts(), "with a database, 503 is a fault"
 
 
 @pytest.mark.parametrize("error, status", [(ConnectionRefusedError(), None),
@@ -256,10 +261,10 @@ def test_N_06_health_is_the_status_or_nothing(monkeypatch, error, status):
 
 def test_N_07_the_newest_3_copies_from_before_updates_are_kept(home):
     for n in range(5):
-        deploy._copy_database_first(home.db, ops.NIGHT + n * ops.DAY)
+        one_deploy(home.db, ops.NIGHT + n * ops.DAY)._copy_database_first()
     names = sorted(p.name for p in (home.db.parent / "before-update").iterdir())
     assert len(names) == 3 and names[0].startswith("20270117")
-    assert deploy._copy_database_first(home.db.with_name("not-yet.sqlite"), ops.NIGHT) is None
+    assert one_deploy(home.db.with_name("not-yet.sqlite"), ops.NIGHT)._copy_database_first() is None
 
 
 def test_P_07_restore_test_fails_on_a_copy_that_lacks_a_table(ready, tools):

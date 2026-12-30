@@ -5,6 +5,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - Rebuilt with the classes Store and DatabaseFile, the SQL unchanged
+#   SRW 12/30/26 - DatabaseFile returns the dataclass Facts
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import sqlite3
 import uuid
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
@@ -58,6 +59,64 @@ class Page:
     since: int  # the rev from which the phone asks next time
     more: bool  # whether it should ask again at once
     stop: str | None = None  # why it gets no more: "update-app" or "lost-changes"
+
+
+@dataclass(frozen=True)
+class Facts:
+    """ What `backup` and `restore` compare of one database. Where only the versions were counted, the server,
+        the counter and the tokens are not read.
+    """
+
+    records: int  # versions
+    highest_rev: int  # 0 without one
+    server: str | None = None  # the server id
+    counter: int | None = None  # the rev counter
+    tokens: dict[str, str] = field(default_factory=dict)  # phone name -> hash of its token, connected phones only
+
+    def holds_less(self, other: Facts) -> bool:
+        """ Whether this has fewer records or a lower highest rev. The server only ever adds, so it shouldn't.
+
+            :param other: What it is compared with
+            :return less: True if it does
+        """
+        return self.records < other.records or self.highest_rev < other.highest_rev
+
+    def status_counts(self) -> dict[str, int]:
+        """ Give the counts as the backup's status file holds them.
+
+            :return counts: {"records", "highestRev"}
+        """
+        return {"records": self.records, "highestRev": self.highest_rev}
+
+    @classmethod
+    def from_status(cls, status: dict[str, object], server: str | None) -> Facts | None:
+        """ Read the counts from the backup's status file.
+
+            :param status: What the file holds
+            :param server: Whose counts are wanted
+            :return facts: The counts, or None if the file has none of this server
+        """
+        records, highest = status.get("records"), status.get("highestRev")
+        if status.get("server") == server and type(records) is int and type(highest) is int:
+            return cls(records, highest, server)
+        return None
+
+    def to_note(self) -> dict[str, object]:
+        """ Give the facts as the note of a restore holds them.
+
+            :return note: {"server", "counter", "records", "highest_rev", "tokens"}
+        """
+        return {"server": self.server, "counter": self.counter, "records": self.records,
+                "highest_rev": self.highest_rev, "tokens": self.tokens}
+
+    @classmethod
+    def from_note(cls, note: dict[str, object]) -> Facts:
+        """ Read what `to_note` wrote.
+
+            :param note: The object
+            :return facts: The facts
+        """
+        return cls(**note)
 
 
 class Store:
@@ -563,7 +622,7 @@ class DatabaseFile:
         with closing(Store(self.path, as_it_is="ro")) as store:
             return store.steps_done() > 0
 
-    def check(self) -> dict:
+    def check(self) -> Facts:
         """ Refuse a file that is not a sound database of exactly this program's shape. Only reads it.
 
             :return facts: What `facts` returns
@@ -580,16 +639,15 @@ class DatabaseFile:
                 raise ForeignDatabase("the database's `meta` table is not valid")
             return self._facts(store)
 
-    def facts(self) -> dict:
+    def facts(self) -> Facts:
         """ Read what `backup` and `restore` compare.
 
-            :return facts: {"server", "counter", "records", "highest_rev", "tokens": {phone name: hash of its token}},
-                with the tokens of the phones that are connected
+            :return facts: All of them
         """
         with closing(Store(self.path, as_it_is="ro")) as store:
             return self._facts(store)
 
-    def _facts(self, store: Store) -> dict:
+    def _facts(self, store: Store) -> Facts:
         """ Read the facts through an open connection.
 
             :param store: The file, open
@@ -597,27 +655,27 @@ class DatabaseFile:
         """
         tokens = store.connection.execute("SELECT name, token_hash FROM phones"
                                           " WHERE token_hash IS NOT NULL AND revoked IS NOT 1 ORDER BY name")
-        return {"server": store.server_id(), "counter": store.last_rev(), **self._count(store),
-                "tokens": dict(tokens.fetchall())}
+        server, counter, count = store.server_id(), store.last_rev(), self._count(store)
+        return Facts(count.records, count.highest_rev, server, counter, dict(tokens.fetchall()))
 
-    def count_versions(self) -> dict:
+    def count_versions(self) -> Facts:
         """ Count the versions of a sound file, asking no more of it. For the copy on the SD card: a database that is
             not quite right still gets one.
 
-            :return count: {"records", "highest_rev"}
+            :return count: Only the records and the highest rev
         """
         with closing(Store(self.path, as_it_is="ro")) as store:
             store.check_sound()
             return self._count(store)
 
-    def _count(self, store: Store) -> dict:
+    def _count(self, store: Store) -> Facts:
         """ Count the versions through an open connection.
 
             :param store: The file, open
-            :return count: {"records", "highest_rev"}
+            :return count: Only the records and the highest rev
         """
         records, highest = store.connection.execute("SELECT COUNT(*), MAX(rev) FROM versions").fetchone()
-        return {"records": records, "highest_rev": highest or 0}
+        return Facts(records, highest or 0)
 
     def server_id(self) -> str | None:
         """ Read the server's id from a file that may lack it.

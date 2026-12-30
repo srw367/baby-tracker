@@ -12,8 +12,6 @@ line-length = 120
 src = [".", "tests", "tests/model"]
 extend-exclude = [
     "tests/model",  # the reviewer's own check of the rules, kept as it was written
-    # Until step B of #263 rebuilds them:
-    "baby_server/backup.py", "baby_server/restore.py", "baby_server/deploy.py", "baby_server/cli.py",
 ]
 
 [tool.ruff.lint]
@@ -21,8 +19,5 @@ select = ["E", "F", "I", "B", "UP", "ANN", "D1"]
 ignore = ["D100"]
 
 [tool.ruff.lint.per-file-ignores]
-# Until step B of #263: the tests' docstrings and types.
+# The tests' docstrings and types are not written yet (#263).
 "tests/*" = ["D1", "ANN"]
-# These two only run commands. They stay as they are while the code under them is rebuilt.
-"tests/test_serve_deploy.py" = ["F401"]
-"tests/test_test_copy.py" = ["E501", "F401"]

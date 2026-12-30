@@ -22,7 +22,7 @@ It reads and writes nothing.
   the app's own JSON.
 
 **`baby_server/store.py`** is the only file with SQL. `Store` is the open database. `DatabaseFile` looks at a file
-without opening it as the store, for backup, restore and deploy.
+without opening it as the store, for backup, restore and deploy; what it counts there is a `Facts`.
 
 - Rows in `versions` are only ever added. The database itself refuses to change, replace or
   remove one, so every edit the server ever accepted can be found again.
@@ -41,11 +41,12 @@ limits, the headers and the log. `HomeServer` holds the settings and the open st
 (`_every_request`), and every error reply is made in one (`_error_reply`). No error or log line
 repeats what was sent; a log line holds the time, the phone's name, two counts, a code and the duration.
 
-**`baby_server/backup.py`** is the nightly copy, and the rules for writing a file safely.
-**`baby_server/restore.py`** puts a copy back, and tries the newest one out.
-**`baby_server/deploy.py`** switches to a new release, and back if it does not start.
+**`baby_server/backup.py`** is the nightly copy (`NightlyBackup`), and the rules for writing a file safely.
+`ServerName` tells the real server from a TEST copy by the database's folder.
+**`baby_server/restore.py`** puts a copy back (`Restore`), and tries the newest one out (`try_out`).
+**`baby_server/deploy.py`** switches to a new release (`Deploy`), and back if it does not start.
 
-**`baby_server/cli.py`** is the command line. It only calls the files above; `phones add`,
+**`baby_server/cli.py`** is the command line (`CommandLine`). It only calls the files above; `phones add`,
 `list` and `revoke` are in it. The phone names are `iphone` and `android`.
 
 **`systemd/`** are the units, **`install.sh`** puts them and a release on the Pi, and
