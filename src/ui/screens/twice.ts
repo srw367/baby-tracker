@@ -4,7 +4,7 @@
 import type { Question } from '../../domain/same-event';
 import type { IanaZone, Uuid } from '../../domain/types';
 import { ConflictError } from '../../repo/errors';
-import type { AnswerResult } from '../../repo/entries';
+import type { AnswerResult, WriteResult } from '../../repo/entries';
 import { dayKeyOf } from '../../time/days';
 import { READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Wait } from '../components/wait-to-read';
@@ -78,21 +78,33 @@ export const twice: Screen = (root, ctx, route) => {
   };
 
   /** An answer to a sync's notice (home build). One transaction, refused when what it named has changed. */
-  async function tell(item: CheckItem, run: () => Promise<string | null>, sig: string): Promise<void> {
+  async function tell(item: CheckItem, run: CheckItem['choices'][number]['run'], sig: string): Promise<void> {
     if (busy || locked === sig) return;
     busy = true;
     say('');
-    const failed = await run().catch(() => SAVE_FAILED_TEXT);
+    const result = await run().catch(() => ({ failed: SAVE_FAILED_TEXT }));
     busy = false;
-    if (failed === null) {
+    if (!('failed' in result)) {
       locked = sig;
       answered.add(item.key);
       focusNext = true;
-    } else if (left) ctx.toast.show({ parts: [failed] });
+      offerBack(item.key, result);
+    } else if (left) ctx.toast.show({ parts: [result.failed] });
     else {
-      say(failed);
+      say(result.failed);
       subscribe(); // read again: the change may not have been announced
     }
+  }
+
+  /** The same Undo as after a "Logged twice?" answer (N-09). */
+  function offerBack(id: string, { done, undo }: { done: string; undo: (() => Promise<void>) | null }): void {
+    if (!undo) return ctx.toast.show({ parts: [done] });
+    const undoLast = async (): Promise<WriteResult> => {
+      await undo();
+      recount();
+      return {} as WriteResult; // offerUndo only asks whether there was something to undo
+    };
+    offerUndo({ entries: { ...ctx.entries, undoLast }, toast: ctx.toast }, { undo: { id, before: null } }, { parts: [done] });
   }
 
   async function answer(q: Question, c: Choice, sig: string): Promise<void> {

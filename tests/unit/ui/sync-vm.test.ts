@@ -140,6 +140,19 @@ describe('D-06 the Settings part', () => {
     expect(lines({ backupAt: at('2027-01-14T07:00:00Z') }).find((l) => /backup/i.test(l))).toContain('Jan 14');
   });
 
+  test('P-06 connected, told by the server, and no backup yet', () => {
+    expect(lines()).toContain('No backup yet.');
+    // Before the first reply the phone has not been told.
+    expect(lines({ lastSyncAt: null }).join('\n')).not.toMatch(/backup/i);
+    expect(lines({ connected: false, problem: 'not-connected' }).join('\n')).not.toMatch(/backup/i);
+  });
+
+  test('F-09 a phone id the server has under the other name: only what is known, and when to stop', () => {
+    expect(connectResultText('device-in-use')).toBe(
+      "The server already knows this phone's ID under the other name. If that is the other parent's phone, stop.",
+    );
+  });
+
   test('P-06 No backup since: only when the last one is more than 2 days old', () => {
     // NOW - 48 h is 13 Jan 19:12Z.
     expect(backupNotice(NOW - 48 * 60 * MIN, NOW, NY)).toBeNull();
@@ -202,7 +215,7 @@ describe('D-12 F-21 what a parent is told', () => {
 
   test('D-12.63 F-21 a deleted medicine entry is named: medicine, dose, time', () => {
     const vm = render(deleted, dose({ deleted: 1 }));
-    expect(flat(vm.text)).toBe('Deleted on the other phone: Tylenol · 2.5 mL · 3:02 AM');
+    expect(flat(vm.text)).toBe('Deleted: Tylenol · 2.5 mL · 3:02 AM');
     expect(vm.buttons).toEqual([
       { answer: 'ok', label: 'OK' },
       { answer: 'bring-back', label: 'Bring back' },
@@ -230,7 +243,7 @@ describe('D-12 F-21 what a parent is told', () => {
 
   test('D-04 D-12 changed on both: both versions and the two answers', () => {
     const vm = render(changed, mine);
-    expect(flat(vm.text)).toBe('Both phones changed this entry.');
+    expect(flat(vm.text)).toBe('The phones had different versions of this entry.');
     const both = vm.lines.map(flat).join('\n');
     for (const part of ['Wet diaper', 'Wet + dirty diaper', 'mine', 'rash cream']) expect(both).toContain(part);
     expect(vm.buttons.map((b) => b.label)).toEqual(['Keep as it is', 'Use the other version']);

@@ -14,7 +14,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
-import { btn, fixClock, getAll, main, open, T } from '../integration/twice-support';
+import { btn, fixClock, getAll, main, open, STORE_DB, T } from '../integration/twice-support';
 
 export * from '../integration/twice-support';
 
@@ -147,7 +147,7 @@ export async function typeCode(page: Page, baseURL: string, code: string) {
 }
 
 export async function connect(server: Server, page: Page, phone: 'iphone' | 'android', code: string) {
-  await server.code(phone, code);
+  await server.code(phone, code.toUpperCase()); // as `phones add` stores it: capitals
   await typeCode(page, server.url, code);
   await expect(connected(page)).toBeVisible();
 }
@@ -170,4 +170,25 @@ export async function arrives(page: Page, id: string, check: (e: Record<string, 
       { message: `entry ${id} arrives` },
     )
     .toBe(true);
+}
+
+/** The phone's author id, written as an import's "Yes" leaves it. */
+export async function putDeviceId(page: Page, id: string) {
+  await page.evaluate(
+    ([db, value]) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(db!);
+        req.onerror = () => reject(new Error('open failed'));
+        req.onsuccess = () => {
+          const tx = req.result.transaction('deviceMeta', 'readwrite');
+          tx.objectStore('deviceMeta').put({ key: 'deviceId', value });
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(new Error('write failed'));
+        };
+      }),
+    [STORE_DB, id] as const,
+  );
 }

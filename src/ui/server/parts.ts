@@ -16,7 +16,7 @@ import type { Wait } from '../components/wait-to-read';
 import type { AppContext, CheckItem, ServerParts, Takeover } from '../context';
 import { h } from '../dom';
 import { watch } from '../live';
-import { backupNotice, checkFlags, headerLine, noticeVm, samePhoneQuestion } from '../view/sync-vm';
+import { ANSWER_DONE, backupNotice, checkFlags, headerLine, noticeVm, samePhoneQuestion } from '../view/sync-vm';
 import { CHANGED_TEXT, SAVE_FAILED_TEXT } from '../view/twice-vm';
 import { serverSettings } from './settings-section';
 
@@ -79,13 +79,18 @@ export async function createServerParts(db: AppDb, deps: Deps, app: ServerApp): 
     listeners.add(listener);
     return () => void listeners.delete(listener);
   };
-  const read = async (): Promise<ServerView> => ({ status: await engine.status(true), homeZone: await app.settings.getHomeZone() });
+  const read = async (quick: true | 'state' = true): Promise<ServerView> => ({
+    status: await engine.status(quick),
+    homeZone: await app.settings.getHomeZone(),
+  });
   const publish = (next: ServerView | null) => {
     view = next;
     for (const l of listeners) l();
   };
-  publish(await read().catch(() => null)); // before the first screen: the header line must not come in late
-  watch(read, publish, () => {});
+  // Before the first screen, so that the header line does not come in late. Without the number waiting: counting
+  // thousands of rows takes seconds, and Home does not wait for it (N-04). The watch brings it.
+  publish(await read('state').catch(() => null));
+  watch(() => read(), publish, () => {});
   engine.onChange(() => void read().then(publish, () => {}));
 
   function homeHead(root: HTMLElement, ctx: AppContext): () => void {
@@ -122,7 +127,11 @@ export async function createServerParts(db: AppDb, deps: Deps, app: ServerApp): 
     ]);
     return notices.map((n: SyncNotice) => {
       const vm = noticeVm(n, { homeZone, now: deps.now(), deviceId, names: new Map<Uuid, string>(), units }, n.current ?? null);
-      const run = (answer: NoticeAnswer) => () => repo.answer(n.key, answer, n.version).then(() => null, failureText);
+      const run = (answer: NoticeAnswer) => () =>
+        repo.answer(n.key, answer, n.version).then(
+          (undo) => ({ done: ANSWER_DONE[answer], undo }),
+          (e: unknown) => ({ failed: failureText(e) }),
+        );
       return {
         key: n.key,
         medicine: n.medicine,

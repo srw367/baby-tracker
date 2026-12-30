@@ -53,6 +53,9 @@ export interface AppContext {
 }
 
 /** One notice of a sync, under "Events to check" (sync-and-server.md 4.3). */
+/** Taken: what to say, and how to take it back. Else what to say instead. */
+export type CheckAnswer = { failed: string } | { done: string; undo: (() => Promise<void>) | null };
+
 export interface CheckItem {
   key: string;
   medicine: boolean;
@@ -60,8 +63,7 @@ export interface CheckItem {
   sig: string;
   intro: Part[];
   lines: Part[][];
-  /** `run` gives back what to say when the answer was not taken, else null. */
-  choices: { label: string; run(): Promise<string | null> }[];
+  choices: { label: string; run(): Promise<CheckAnswer> }[];
 }
 
 /** A "Yes" to "Was this backup made on this phone?" (section 9): this phone takes the old id. */

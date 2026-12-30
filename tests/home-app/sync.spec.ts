@@ -3,7 +3,7 @@ import { commentBox, openComment, patchRaw, goTo, undoBtn } from '../integration
 import {
   CODE_A, CODE_B, NOT_CONNECTED, T0, TODAY, WRONG, arrives, btn, connect, connected, counter, deviceId, diaper, eid,
   entriesNow, expect, getAll, keepOnly, main, med, open, seed, setupCode, stored, syncNow, synced, tap, test, typeCode,
-  asFile, envelope, fileDiaper, homePlace, pickFile, openImport, importButton, DEVICE,
+  asFile, envelope, fileDiaper, homePlace, pickFile, openImport, importButton, DEVICE, putDeviceId,
 } from './support';
 
 const CHANGED = 'The entry changed. Reopen it to review the current values.';
@@ -112,7 +112,7 @@ test('D-12.63 F-21 a medicine entry deleted by the other phone is named on Home 
   await open(b.page, server.url, '#/'); // also after a restart
   await expect(flag).toBeVisible();
   await flag.click();
-  const named = main(b.page).getByText('Deleted on the other phone: Tylenol · 2.5 mL · 2:20 AM');
+  const named = main(b.page).getByText('Deleted: Tylenol · 2.5 mL · 2:20 AM');
   await expect(named).toBeVisible();
   await expect(counter(b.page, '1 of 2')).toBeVisible(); // medicine first
   await tap(b.page, btn(b.page, 'OK'));
@@ -199,4 +199,90 @@ test('N-04 Home of a connected phone opens within 2 s', async ({ server, newPhon
   await expect(page.locator('#app[data-state="ready"]')).toBeVisible();
   await expect(synced(page)).toBeVisible();
   expect(Date.now() - started).toBeLessThan(2_000);
+});
+
+test('D-07 N-09 an answer to a notice can be undone: the other version is offered again', async ({ server, newPhone }) => {
+  const a = await newPhone();
+  const b = await newPhone();
+  await seed(a.page, [diaper(1, 'me', T0)]);
+  await connect(server, a.page, 'iphone', CODE_A);
+  await expect.poll(async () => (await server.newest(eid(1)))?.kind).toBe('diaper');
+  await connect(server, b.page, 'android', CODE_B);
+  await arrives(b.page, eid(1));
+  const edit = async (page: typeof a.page, comment: string) =>
+    patchRaw(page, eid(1), { comment, dirty: 1, localSeq: Number((await stored(page, eid(1)))!.localSeq) + 1 });
+  await edit(a.page, 'from Alex');
+  await syncNow(a.page);
+  await expect.poll(async () => (await server.newest(eid(1)))?.comment).toBe('from Alex');
+  await edit(b.page, 'from Robin');
+  await syncNow(b.page);
+
+  await open(b.page, server.url, '#/twice');
+  const told = main(b.page).getByText('The phones had different versions of this entry.');
+  await expect(told).toBeVisible();
+  await tap(b.page, btn(b.page, 'Keep as it is'));
+  await expect(told).toHaveCount(0);
+  await undoBtn(b.page).click();
+  await expect(told).toBeVisible();
+  await tap(b.page, btn(b.page, 'Use the other version'));
+  await expect.poll(async () => (await stored(b.page, eid(1)))?.comment).toBe('from Alex');
+  await undoBtn(b.page).click();
+  await expect.poll(async () => (await stored(b.page, eid(1)))?.comment).toBe('from Robin');
+  await expect(told).toBeVisible();
+});
+
+test('P-05 Settings: the code is left as typed by the phone, goes once another server answers it, and Cancel keeps the focus', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  await open(page, server.url, '#/settings');
+  for (const [name, value] of [['autocorrect', 'off'], ['autocapitalize', 'characters'], ['spellcheck', 'false']]) {
+    await expect(setupCode(page)).toHaveAttribute(name!, value!);
+  }
+  await connect(server, page, 'iphone', CODE_A);
+  await btn(page, 'Disconnect').click();
+  await btn(page, 'Cancel').click();
+  await expect(btn(page, 'Disconnect')).toBeFocused();
+
+  await server.control('new', { name: `o${Date.now()}`, server: '99999999-9999-4999-8999-999999999999' });
+  await syncNow(page);
+  await server.code('iphone', CODE_B);
+  await typeCode(page, server.url, CODE_B);
+  await expect(main(page).getByText('This is not the server this phone was connected to before.')).toBeVisible();
+  await btn(page, 'Cancel').click();
+  await expect(setupCode(page)).toBeFocused();
+  await expect(setupCode(page)).toHaveValue('');
+});
+
+test("F-09 a phone that holds the other phone's ID is told when to stop, and can take an ID of its own", async ({ server, newPhone }) => {
+  const a = await newPhone();
+  const b = await newPhone();
+  await connect(server, a.page, 'iphone', CODE_A);
+  const taken = await deviceId(a.page);
+  await putDeviceId(b.page, taken); // as a wrong "Yes" leaves it
+  await open(b.page, server.url, '#/');
+  await b.page.reload();
+  await server.code('android', CODE_B);
+  await typeCode(b.page, server.url, CODE_B);
+  await expect(main(b.page).getByText("If that is the other parent's phone, stop.", { exact: false })).toBeVisible();
+  await tap(b.page, btn(b.page, 'Give this phone a new ID'));
+  await expect.poll(() => deviceId(b.page)).not.toBe(taken);
+  await typeCode(b.page, server.url, CODE_B);
+  await expect(connected(b.page)).toBeVisible();
+});
+
+test('N-04 Home opens within 2 s with 16,666 entries unsent and no connection', async ({ server, newPhone }) => {
+  test.setTimeout(240_000);
+  const { context, page } = await newPhone();
+  await connect(server, page, 'iphone', CODE_A);
+  await context.setOffline(true);
+  await seed(page, Array.from({ length: 16_666 }, (_, i) => diaper(i + 1, 'me', T0 - i * 600_000)));
+  await open(page, server.url, '#/');
+  const started = Date.now();
+  await page.reload();
+  // Looked for on every frame: `expect` looks at ever longer intervals, which is coarse beside 2 s.
+  const shown = () => !!document.querySelector('#app[data-state="ready"]') && /synced/i.test(document.querySelector('.server-head')?.textContent ?? '');
+  await page.waitForFunction(shown, null, { polling: 'raf', timeout: 60_000 });
+  const took = Date.now() - started;
+  console.log(`N-04 16,666 unsent: ${took} ms`);
+  expect(took).toBeLessThan(2_000);
+  await expect(page.getByText(/16666 waiting/)).toBeVisible({ timeout: 60_000 });
 });

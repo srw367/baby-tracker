@@ -6,7 +6,7 @@ import { READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Wait } from '../components/wait-to-read';
 import type { AppContext } from '../context';
 import { h } from '../dom';
-import { connectResultText, syncSettingsVm } from '../view/sync-vm';
+import { connectResultText, NEW_ID_DONE_TEXT, NEW_ID_TEXT, syncSettingsVm } from '../view/sync-vm';
 import { SAVE_FAILED_TEXT } from '../view/twice-vm';
 import type { ServerView } from './parts';
 
@@ -32,6 +32,7 @@ export function serverSettings(
     maxlength: '20',
     autocomplete: 'off',
     autocapitalize: 'characters',
+    autocorrect: 'off',
     spellcheck: 'false',
     enterkeyhint: 'go',
   });
@@ -92,7 +93,8 @@ export function serverSettings(
     asking = false;
     paint();
   };
-  function question(title: string, text: string, yes: string, run: () => Promise<void>, failed: string): void {
+  /** `from`: what Cancel puts the focus back on. */
+  function question(title: string, text: string, yes: string, run: () => Promise<void>, failed: string, from: HTMLElement): void {
     close();
     const head = h('p', { tabindex: '-1' }, title);
     const ok = h('button', { type: 'button', class: 'btn btn-wait' }, yes);
@@ -102,7 +104,10 @@ export function serverSettings(
       void run().catch(() => say(failed));
     });
     const cancel = h('button', { type: 'button', class: 'btn' }, 'Cancel');
-    cancel.addEventListener('click', close);
+    cancel.addEventListener('click', () => {
+      close();
+      from.focus({ preventScroll: true });
+    });
     ask.append(head, h('p', { class: 'muted' }, text), ok, cancel);
     asking = true;
     paint();
@@ -124,16 +129,33 @@ export function serverSettings(
     void (async () => {
       const done = await engine.connect(code);
       if (done.result === 'connected') connected();
-      else if (done.result !== 'other-server') say(connectResultText(done.result));
-      else if (!left) {
+      else if (done.result === 'other-server') {
+        input.value = ''; // the code has been used
+        if (!left) {
+          question(
+            'This is not the server this phone was connected to before.',
+            "Connecting sends this phone's entries to it. They stay on this phone too.",
+            'Connect to this server',
+            () => done.join().then(connected),
+            connectResultText('failed'),
+            input,
+          );
+        }
+      } else if (done.result === 'device-in-use' && !left && (await repo.state()) === null) {
         question(
-          'This is not the server this phone was connected to before.',
-          "Connecting sends this phone's entries to it. They stay on this phone too.",
-          'Connect to this server',
-          () => done.join().then(connected),
-          connectResultText('failed'),
+          connectResultText(done.result),
+          NEW_ID_TEXT,
+          'Give this phone a new ID',
+          () =>
+            repo.newDeviceId().then(() => {
+              input.value = '';
+              ctx.toast.show({ parts: [NEW_ID_DONE_TEXT] });
+              input.focus({ preventScroll: true });
+            }),
+          SAVE_FAILED_TEXT,
+          input,
         );
-      }
+      } else say(connectResultText(done.result));
     })()
       .catch(() => say(connectResultText('failed')))
       .finally(() => {
@@ -150,6 +172,7 @@ export function serverSettings(
       'Disconnect',
       () => engine.disconnect(),
       SAVE_FAILED_TEXT,
+      cut,
     );
   });
 

@@ -78,6 +78,7 @@ export function syncSettingsVm(s: SyncStatus, c: Clock): SyncSettingsVm {
   const lines: string[] = s.connected ? [CONNECTED_TEXT] : [];
   if (s.problem !== null) lines.push(headerLine(s, c)!);
   if (s.backupAt !== null) lines.push(`Last backup: ${dayText(s.backupAt, c.homeZone)}, ${clockLabel(s.backupAt, c.homeZone)}`);
+  else if (s.connected && s.lastSyncAt !== null) lines.push('No backup yet.'); // said once the server has answered
   if (s.clockFastMs !== null) {
     lines.push(`This phone's clock is ${Math.round(Math.abs(s.clockFastMs) / MIN)} min ${s.clockFastMs > 0 ? 'fast' : 'slow'}.`);
   }
@@ -102,13 +103,18 @@ export function connectResultText(result: 'bad-code' | 'device-in-use' | 'offlin
     case 'bad-code':
       return "That code didn't work.";
     case 'device-in-use':
-      return 'The server already knows this phone under its other name. Use a code made for that name.';
+      return "The server already knows this phone's ID under the other name. If that is the other parent's phone, stop.";
     case 'offline':
       return "Couldn't reach the home server. Check the connection, then try again.";
     case 'failed':
       return "Connecting didn't work. Try again; a new code may be needed.";
   }
 }
+
+/** The way back from a wrong "Yes" below, offered to a phone that was never connected. */
+export const NEW_ID_TEXT =
+  "This phone can take a new ID instead. Every entry stays, and unsent ones are still sent. Entries logged here so far will show as the other phone's. Then use a new code.";
+export const NEW_ID_DONE_TEXT = 'This phone has a new ID. Enter a code to connect.';
 
 export const SAME_PHONE_QUESTION = 'Was this backup made on this phone?';
 
@@ -129,6 +135,14 @@ export interface NoticeVm {
   lines: Part[][];
   buttons: { answer: NoticeAnswer; label: string }[];
 }
+
+/** Said with the Undo button after an answer. */
+export const ANSWER_DONE: Record<NoticeAnswer, string> = {
+  ok: 'Taken off the list.',
+  keep: 'Kept as it is.',
+  'use-other': 'Used the other version.',
+  'bring-back': 'Brought back.',
+};
 
 const ANSWER_LABEL: Record<NoticeAnswer, string> = { ok: 'OK', keep: 'Keep as it is', 'use-other': 'Use the other version', 'bring-back': 'Bring back' };
 export const UNREADABLE_VERSION = "This version can't be read here.";
@@ -164,7 +178,8 @@ function versionParts(record: unknown, c: NoticeContext): Part[] {
 }
 
 function textOf(n: SyncNotice, c: NoticeContext): Part[] {
-  if (n.type === 'changed') return ['Both phones changed this entry.'];
+  // A version the server did not take may come from one change only: the app does not know who changed what.
+  if (n.type === 'changed') return ['The phones had different versions of this entry.'];
   if (n.type === 'repaired') return ["A damaged entry was replaced by the home server's copy."];
   if (n.type === 'setting') {
     if (!n.change) return ['A setting was changed by the first sync.'];
@@ -174,7 +189,7 @@ function textOf(n: SyncNotice, c: NoticeContext): Part[] {
     return ['Changed by the first sync: ', label, ...(parts.value === null ? [] : [{ user: parts.value }])];
   }
   const e = read(n.other);
-  const lead = 'Deleted on the other phone: ';
+  const lead = 'Deleted: '; // this phone may have deleted it itself
   if (e?.kind !== 'medicine') return [`${lead}a medicine entry that can't be read here`];
   return [lead, { user: e.details.medicineName }, ` \u00b7 ${doseText(e.details.dose)} \u00b7 ${whenText(e.start, c)}`];
 }
