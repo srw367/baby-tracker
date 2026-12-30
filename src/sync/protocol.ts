@@ -127,8 +127,9 @@ function isResult(r: unknown, item: PushItem): boolean {
   if (!isObject(r) || r.table !== item.table || r.id !== recordId(item.table, item.record)) return false;
   if (!OUTCOMES.includes(r.outcome) || !isCount(r.seq)) return false;
   if (r.outcome === 'refused' ? r.rev !== null : !isRev(r.rev)) return false;
-  // What the server didn't take comes back with the record it kept.
-  if (r.record === undefined && (r.outcome === 'merged' || r.outcome === 'kept')) return false;
+  // What the server didn't take comes back with the record it kept. Only a deletion can be `merged` into a version that
+  // equals what was sent, and that one is left out (section 2).
+  if (r.record === undefined && (r.outcome === 'kept' || (r.outcome === 'merged' && item.record.deleted !== 1))) return false;
   if (r.code !== undefined && typeof r.code !== 'string') return false;
   return [r.record, r.lost].every((v) => v === undefined || isRecordOf(item.table, v, r.id));
 }

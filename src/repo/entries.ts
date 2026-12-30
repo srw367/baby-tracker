@@ -273,6 +273,8 @@ const idText = (id: unknown): string => (typeof id === 'string' ? id : String(id
 /** The undo slot: the token of the last write and the record's localSeq right after it (ADR 0028). */
 interface UndoSlot {
   beforeDoseConfirmed: boolean;
+  /** The other timers that ran beside this one when it was written. */
+  beside?: Uuid[];
   token: UndoToken;
   afterSeq: number;
   /** A batch's ids: the slot's private frozen copy, the only list an Undo reads (F-22.54). */
@@ -318,6 +320,9 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
    * `join`: the token of the previous write of the same action; kept when it still owns the slot (ADR 0028).
    */
   async function commit(rec: EntryRecord | null, next: Entry, join?: UndoToken, confirmDose = false): Promise<WriteResult> {
+    // Timers of this kind that already ran beside a running one: an Undo may run it beside them again (F-04).
+    const beside =
+      rec?.running === 1 ? (await validRunning()).filter((r) => r.kind === rec.kind && r.id !== rec.id).map((r) => r.id) : [];
     const seq = nextSeq(rec?.localSeq);
     const stored: EntryRecord = { ...next, dirty: 1, localSeq: seq };
     if (next.kind === 'medicine' && isRec(next.details) && next.details.medicineProductId != null && isRec(next.details.dose) && (confirmDose || (
@@ -329,7 +334,12 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     const joined =
       join !== undefined && join.batch === undefined && rec !== null && slot !== null && slot.token === join && join.id === next.id && rec.localSeq === slot.afterSeq;
     const undo: UndoToken = joined ? slot!.token : { id: next.id, before: rec ? toEntry(rec) : null };
-    slot = { token: undo, afterSeq: seq, beforeDoseConfirmed: joined ? slot!.beforeDoseConfirmed : rec?.doseHistoryConfirmed === 1 };
+    slot = {
+      token: undo,
+      afterSeq: seq,
+      beforeDoseConfirmed: joined ? slot!.beforeDoseConfirmed : rec?.doseHistoryConfirmed === 1,
+      beside: joined ? [...(slot!.beside ?? []), ...beside] : beside,
+    };
     return { entry: next, undo };
   }
 
@@ -362,8 +372,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
   }
 
   /** Does a valid running timer of this kind exist (another entry than `exceptId`)? */
-  const refuseSecondTimer = async (next: Entry): Promise<void> => {
-    if (next.running === 1 && (await hasRunning(next.kind, next.id))) {
+  const refuseSecondTimer = async (next: Entry, beside: readonly Uuid[] = []): Promise<void> => {
+    if (next.running === 1 && (await validRunning()).some((r) => r.kind === next.kind && r.id !== next.id && !beside.includes(r.id))) {
       throw new ConflictError(`A ${next.kind} timer is already running`, 'timer-running');
     }
   };
@@ -927,7 +937,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         // Once connected, the deletion may have reached the server although it looks unsent, and would win over an Undo.
         if (before !== null && before.deleted === 0 && rec.deleted === 1 && (await isConnected(db))) {
           const values = { ...toEntry(rec), deleted: 0 as const, updatedAt };
-          await refuseSecondTimer(values);
+          await refuseSecondTimer(values, s.beside);
           const copy = await addCopy(db, deps, rec.id, values, rec.kind === 'medicine' && s.beforeDoseConfirmed);
           slot = null; // no redo
           return { entry: copy, undo: { id: copy.id, before: toEntry(rec) } };
@@ -944,7 +954,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           const issues = validateEntry(next, { now: t, mode: 'import' }); // structure only
           if (issues.length > 0) throw new ValidationError(issues);
         }
-        if (next.deleted === 0) await refuseSecondTimer(next);
+        // Only when the Undo sets a timer going again: changing one that runs starts nothing (ADR 0075).
+        if (next.deleted === 0 && (rec.running !== 1 || rec.deleted === 1)) await refuseSecondTimer(next, s.beside);
         const stored: EntryRecord = { ...next, dirty: 1, localSeq: nextSeq(rec.localSeq) };
         if (next.kind === 'medicine' && s.beforeDoseConfirmed) stored.doseHistoryConfirmed = 1;
         await db.entries.put(stored);

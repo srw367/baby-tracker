@@ -92,7 +92,7 @@ function run(text: string, opts: { limits?: Partial<ImportLimits> | 'none' } | u
   };
   const out: { entries: Entry[]; places: PlaceExport[]; sharedSettings: SettingExport[] } = { entries: [], places: [], sharedSettings: [] };
   const seen: Record<Table, Set<string>> = { entries: new Set(), places: new Set(), sharedSettings: new Set() };
-  const running = new Map<string, number>(); // kind -> live running entries so far
+  const running = new Map<string, number>(); // kind and creating device -> live running entries so far
 
   TABLES.forEach((table, t) => {
     const list = lists[t] as unknown[];
@@ -124,8 +124,11 @@ function run(text: string, opts: { limits?: Partial<ImportLimits> | 'none' } | u
       if (table === 'entries') {
         const e = rebuilt as Entry;
         if (e.running === 1 && e.deleted === 0) {
-          const n = (running.get(e.kind) ?? 0) + 1;
-          running.set(e.kind, n);
+          // Each phone may have started one while apart, so a synced phone's backup can hold several. One phone never
+          // runs two of a kind: more than that is a damaged file (ADR 0075).
+          const timer = `${e.kind} ${e.createdBy}`;
+          const n = (running.get(timer) ?? 0) + 1;
+          running.set(timer, n);
           if (n > 1) problem('running', 'duplicate-timer');
         }
         out.entries.push(e);

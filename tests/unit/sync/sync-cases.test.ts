@@ -429,9 +429,7 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(kept).toContain('corrected, not sent yet');
   });
 
-  // FAULT, high. Seed 2536, 10 steps: each phone starts a timer, both connect, export. A parent sees: the export is made,
-  // and no phone can ever import it ("bad records"). Section 4.2 lets both timers run; src/io/import-check.ts line 129
-  // (export-import.md section 6, duplicate-timer) refuses such a file.
+  // Fixed (ADR 0075). Seed 2536, 10 steps: each phone starts a timer, both connect, export. No phone could import the file.
   test('D-09 F-04 FAULT a backup made while each phone\'s nap timer runs cannot be imported', async () => {
     await connectBoth();
     const nap = (p: Phone) => does(p, 'start a nap', () => p.entries.startSleep({ type: 'nap', rating: null, settleMinutes: null }));
@@ -444,9 +442,19 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(checked.ok ? 'readable' : checked.refusal.reason).toBe('readable');
   });
 
-  // FAULT, low. Seed 2330, 7 steps: both hold an entry from one backup, one deletes it before connecting. A parent sees:
-  // one sync fails ("bad reply"), the next succeeds. Suspect: src/sync/protocol.ts line 131 requires `record` with `merged`;
-  // server/baby_server/store.py line 306 leaves it out when it equals what was sent, as section 2 says.
+  test('D-09 F-04 a phone with its own running nap imports a backup with another phone\'s: both run, each can be stopped', async () => {
+    const nap = (p: Phone) => does(p, 'start a nap', () => p.entries.startSleep({ type: 'nap', rating: null, settleMinutes: null }));
+    await nap(a);
+    await nap(b);
+    await imports(b, await backupFile(a));
+    const both = await b.entries.listRunning();
+    expect(both).toHaveLength(2);
+    for (const e of both) await does(b, 'stop it', () => b.entries.stopTimer(e.id));
+    expect(await b.entries.listRunning()).toEqual([]);
+  });
+
+  // Fixed. Seed 2330, 7 steps: both hold an entry from one backup, one deletes it before connecting. One sync
+  // failed ("bad reply"): the server leaves `record` out of `merged` when it equals what was sent, as section 2 says.
   test('D-07 D-05 FAULT a deletion that matches the server\'s entry: the app rejects the whole reply', async () => {
     a.skew = 10 * MIN; // so a delete on the other phone, whose clock is right, leaves updatedAt at createdAt
     const id = await logs(a);
@@ -459,9 +467,8 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect(await row(b, id)).toMatchObject({ deleted: 1, dirty: 0 });
   });
 
-  // FAULT, low. Seed 4133, 15 steps: a reply is still under way, the server is restored, another tab syncs, then the old
-  // reply arrives. A parent sees: nothing; the row has a `rev` no server has, until the daily check.
-  // Suspect: src/repo/sync.ts line 486 takes the result's `rev` also when it is lower than the row's.
+  // Fixed. Seed 4133, 15 steps: a reply is still under way, the server is restored, another tab syncs, then the old
+  // reply arrives. The row took a `rev` no server has, until the daily check.
   test('D-04 D-07 FAULT a reply from before a server restore arrives late and puts an old rev back', async () => {
     await world.connect(a);
     await world.drain();
@@ -485,6 +492,22 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect((await row(a, id))!.rev).toBe(rev);
   });
 
+  test('D-04 D-07 a lower rev in a reply that is not late is taken: a new server after a clock that ran ahead', async () => {
+    await connectBoth();
+    const empty = await nightlyCopy();
+    world.serverSkew = 3 * 60 * MIN;
+    const id = await logs(a);
+    await syncAll();
+    const ahead = (await row(a, id))!.rev as number;
+    world.serverSkew = 0;
+    await restore(empty, a.deps.uuid(), MIN);
+    await connectAgain(a);
+    await connectAgain(b);
+    await syncAll();
+    const rev = world.current(`entries|${id}`)!.rev;
+    expect(rev).toBeLessThan(ahead);
+    for (const p of [a, b]) expect((await row(p, id))!.rev, p.name).toBe(rev);
+  });
 
   /**
    * A slow network and nothing else: the phone sends, the app is left and sends again, the second request arrives
@@ -536,9 +559,7 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     expect((await row(a, id))!.running).toBe(0);
   });
 
-  // FAULT, low (needs an unreadable record). Seed 54, 4 steps. A parent sees: deleted here and "synced"; the other phone and
-  // the server keep it for good. Undo makes a copy that never leaves the phone. Suspect: `itemOf` in src/repo/sync.ts never
-  // sends a damaged row (section 3.2), also when the only change is the deletion.
+  // Fixed. Seed 54, 4 steps (needs an unreadable record): deleted here and "synced"; the other phone and the server kept it.
   test('D-05 F-07 FAULT deleting an entry this app cannot read never reaches the other phone', async () => {
     await connectBoth();
     await world.foreign('odd', 0);
@@ -550,5 +571,17 @@ describe.skipIf(!python)('sync cases with two phones and the real server', () =>
     await syncAll();
     expect(onServer(id).deleted).toBe(1);
     expect((await row(b, id))!.deleted).toBe(1);
+  });
+
+  test('D-05 D-04 deleting a row that is damaged on this phone only: the server deletes its own version and keeps the values', async () => {
+    await connectBoth();
+    const id = await logs(a, { kind: 'diaper', details: { type: 'wet' }, comment: 'kept' });
+    await syncAll();
+    await a.db.entries.update(id, { details: { type: 'damaged' } } as never); // by something that is not the app
+    await does(a, 'delete it', () => a.entries.softDelete(id));
+    await syncAll();
+    expect(onServer(id)).toMatchObject({ deleted: 1, comment: 'kept', details: { type: 'wet' } });
+    for (const p of [a, b]) expect(await row(p, id), p.name).toMatchObject({ deleted: 1, dirty: 0, details: { type: 'wet' } });
+    expect(await a.sync.notices()).toEqual([]);
   });
 });

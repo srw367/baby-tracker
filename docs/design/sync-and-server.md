@@ -194,10 +194,13 @@ repeat while `more`, or something is unsent or to be offered
    | Result | Row unchanged | Row changed meanwhile |
    | --- | --- | --- |
    | `stored`, `same` | `rev` set, `dirty = 0`. With a `record` (the entry was deleted): replaced by it, `localSeq + 1` | Only if the row is unsent and the result's `rev` is higher than its own (`null` = 0): `rev` set, still unsent |
-   | `merged`, `kept` | Replaced by `record`, `rev` set, `dirty = 0`, `localSeq + 1`; `lost` goes on the list | Nothing: the next round settles it |
+   | `merged`, `kept` | Replaced by `record`, `rev` set, `dirty = 0`, `localSeq + 1`; `lost` goes on the list. `merged` without a `record` (only for a sent deletion: the newest version equals it): as `stored` | Nothing: the next round settles it |
    | `refused` | Nothing | Nothing |
 
    Then, if `localSeq` is lower than the result's `seq`, or equal to it on a row changed meanwhile: `localSeq = seq + 1`.
+   **A late reply** (a later request of this phone has been answered meanwhile) never lowers a `rev`: a result or a fetched
+   record with a lower `rev` than the row's leaves the row as it is. The server may have been restored in between. A reply
+   that isn't late may lower it, as after a restore or on another server.
    A `record` with a higher `schemaVersion` than the app's isn't applied: `lost` goes on the list, the row stays as it is and is settled after the update.
    The phone then stops as for `update-app` and doesn't send that row again before the next start.
 3. Each fetched record, if `pull` was true, up to the first with a higher `schemaVersion` than the app's (`since` = the one before). First match wins:
@@ -224,6 +227,11 @@ repeat while `more`, or something is unsent or to be offered
   phone is shown as the last dose but not filled in until confirmed here (ADR 0033, §11).
 - Running screens refresh place, comment and details from the live row when nothing typed is waiting (ADR 0026, rule 11).
 - A damaged row is never sent or offered. If it has a `rev`, it is fetched again (§3.4). Settings counts the others.
+- **The one exception is its deletion.** An unsent, deleted entry or place that the app can't read and that has a `rev` is
+  sent as an offer with `base = 1`, below every `rev`. Rows 1 to 3c of §5.3 then do what is needed with no change on the
+  server: the server only deletes its own newest version and takes no values (if it has no version at all, it stores the
+  tombstone with `was = 1`, which any real copy replaces and keeps deleted). Its `lost` isn't listed. A row so damaged that
+  the server's checks of §2 refuse it shows as `can't be sent`.
 
 ### 3.3 Repeats and interruptions [D-04, D-07, SYNC-02, SYNC-05, SYNC-07]
 
@@ -315,7 +323,8 @@ the same phone *name*, the version it beat. So it is repeated until `since` has 
 - A running timer is an ordinary entry. Within seconds it is on both phones with whose it is. Either can switch sides, edit, stop or delete it.
 - Both stop it: the later arrival wins, the other is shown.
 - Each phone started one while apart: both run and both show on Home. Nothing is stopped by itself. "Logged twice?" asks once both are stopped. While
-  any runs, a new one of that kind can't be started, as today.
+  any runs, a new one of that kind can't be started, as today. A backup made then holds both, and an import takes both
+  (ADR 0075).
 
 **Wrong clocks break today's code.** If the other phone's clock is ahead, an entry can start in this phone's future. Then Stop is refused (end
 before start) and so is any edit (`updatedAt` before `createdAt`, or "in the future"). Three changes, needed before sync:

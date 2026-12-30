@@ -184,6 +184,22 @@ function readable(table: SyncTable, row: unknown): Row | null {
   }
 }
 
+/** The `base` of a deletion of a row this app can't read. It is below every rev (those are times in ms). */
+const DELETION_ONLY = 1;
+
+/**
+ * An unsent deletion of a row this app can't read, or null. It is sent as an offer with `base` 1: whatever the row holds,
+ * the server then only deletes its own version and takes no values (4.1, 5.3 rule 3b).
+ */
+function unreadDeletion(table: SyncTable, row: Row): Row | null {
+  if (table === 'sharedSettings' || row.deleted !== 1 || row.dirty !== 1 || !isRev(row.rev)) return null;
+  try {
+    return JSON.parse(JSON.stringify(without(row, LOCAL))) as Row;
+  } catch {
+    return null;
+  }
+}
+
 /** A record from the server through the import's steps. One that fails them is taken as it came, so nothing is lost. */
 function incoming(table: SyncTable, raw: WireRecord): { record: Row; ok: boolean } {
   const clean = without(raw, LOCAL);
@@ -304,11 +320,13 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     const id = keyOf(name, row);
     if (skip.has(`${name}:${id}`) || isUntouchedDefault(name, id, row)) return null;
     const record = readable(name, row);
-    if (!record) return null;
+    const deletion = record ? null : unreadDeletion(name, row);
+    if (!record && !deletion) return null;
     // The reply is matched by the edit number, so a row without a usable one gets one first.
     const seq = isRev(row.localSeq) ? row.localSeq : 1;
     if (seq !== row.localSeq) repairs.push([name, { ...row, localSeq: seq }]);
-    return { table: name, base: record.rev as number | null, seq, record: without(record, ['rev']) };
+    if (deletion) return { table: name, base: DELETION_ONLY, seq, offer: true, record: deletion };
+    return { table: name, base: record!.rev as number | null, seq, record: without(record!, ['rev']) };
   }
 
   /** One request's items, within its count and its bytes. */
@@ -395,7 +413,8 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     for (const name of TABLES) {
       for (const key of await table(name).where('dirty').equals(1).primaryKeys()) {
         const row = await table(name).get(key);
-        if (row && !isUntouchedDefault(name, key, row) && !aside(name, String(key), row) && readable(name, row)) return true;
+        if (!row || isUntouchedDefault(name, key, row) || aside(name, String(key), row)) continue;
+        if (readable(name, row) || unreadDeletion(name, row)) return true;
       }
     }
     return false;
@@ -470,6 +489,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     result: SyncResult,
     out: Pick<Applied, 'refused' | 'held'>,
     wrote: (name: SyncTable, before: Row | undefined, after: Row) => void,
+    late: boolean,
   ): Promise<{ lost: WireRecord; newer: WireRecord | null } | null> {
     const { id, outcome, record } = result;
     const name = result.table;
@@ -480,9 +500,12 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     let next: Row | null = null;
     if (outcome === 'refused') {
       if (same) out.refused.push({ table: name, id, code: result.code ?? 'bad-record' });
+    } else if (late && isRev(row.rev) && result.rev! < row.rev) {
+      // A later request has been answered meanwhile, perhaps by a restored server: an older rev is not taken.
     } else if (newer && same) {
       out.held.push({ table: name, id });
-    } else if (outcome === 'stored' || outcome === 'same') {
+    } else if (outcome === 'stored' || outcome === 'same' || record === undefined) {
+      // `merged` without a record: the server's newest version equals what was sent.
       if (same) next = record ? replaced(name, row, record, result.rev!) : { ...row, rev: result.rev, dirty: 0 };
       else if (row.dirty === 1 && result.rev! > (isRev(row.rev) ? row.rev : 0)) next = { ...row, rev: result.rev };
     } else if (same) {
@@ -496,7 +519,8 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
       await table(name).put(next);
       wrote(name, row, next);
     }
-    return same && result.lost && name === 'entries' ? { lost: result.lost, newer } : null;
+    // Of a deletion that only deletes, the values are not a version anyone made.
+    return same && result.lost && name === 'entries' && item.base !== DELETION_ONLY ? { lost: result.lost, newer } : null;
   }
 
   /** Step 3: one fetched record. The first case that matches wins. */
@@ -506,9 +530,11 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
     raw: WireRecord,
     notices: Notices,
     wrote: (name: SyncTable, before: Row | undefined, after: Row) => void,
+    late: boolean,
   ): Promise<void> {
     const id = keyOf(name, raw);
     const row = await table(name).get(id);
+    if (late && row && isRev(row.rev) && row.rev > rev) return; // as in applyResult
     let next: Row;
     if (!row) {
       next = replaced(name, undefined, raw, rev);
@@ -631,7 +657,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
         let seen = next.seen;
         for (const [i, result] of reply.results.entries()) {
           seen = Math.max(seen, result.rev ?? 0);
-          const notTaken = await applyResult(request.push[i]!, result, out, wrote);
+          const notTaken = await applyResult(request.push[i]!, result, out, wrote, answered < 0);
           if (notTaken) lost.push(notTaken);
         }
 
@@ -642,7 +668,7 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
             seen = Math.max(seen, r.rev);
             newerFrom ||= isNewer(r.record);
             if (newerFrom) continue;
-            await applyRecord(r.table, r.rev, r.record, notices, wrote);
+            await applyRecord(r.table, r.rev, r.record, notices, wrote, answered < 0);
             last = r.rev;
           }
           // A late reply doesn't move it back, nor past a full round started meanwhile.
@@ -715,8 +741,10 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
         let damaged = 0;
         for (const name of TABLES) {
           for (const row of await table(name).toArray()) {
-            if (!readable(name, row)) damaged += 1;
-            else if (row.dirty === 1 && !isUntouchedDefault(name, keyOf(name, row), row)) waiting += 1;
+            const unread = !readable(name, row);
+            if (unread) damaged += 1;
+            if (unread && !unreadDeletion(name, row)) continue;
+            if (row.dirty === 1 && !isUntouchedDefault(name, keyOf(name, row), row)) waiting += 1;
           }
         }
         return { waiting, damaged };
@@ -766,7 +794,8 @@ export function createSyncRepository(db: AppDb, deps: Deps): SyncRepository {
           if (current && !readable('entries', next)) {
             throw new ConflictError('The entry changed. Reopen it to review the current values.', 'entry-changed');
           }
-          if (next.running === 1) {
+          // "Use the other version" of a timer that runs starts nothing.
+          if (next.running === 1 && current?.running !== 1) {
             const running = await db.entries.where('running').equals(1).toArray();
             const second = running.some(
               (r) => r.id !== notice.id && r.deleted === 0 && r.kind === next.kind && readable('entries', r) !== null,

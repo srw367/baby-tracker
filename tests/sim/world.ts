@@ -178,10 +178,8 @@ export interface Stats {
 export interface WorldOptions {
   /**
    * Also what leads to the faults reported on #242, each of which has its own test in sync-cases.test.ts: joining an
-   * unrelated server that shares ids; deleting a record this app cannot read; importing a file made while two timers
-   * of one kind run; a change giving way to the phone's own earlier one after a new phone number; an offer replacing
-   * another's version without a notice; a `merged` answer without `record`; a late reply from before a server
-   * restore. Off by default, so that they don't hide others.
+   * unrelated server that shares ids; a change giving way to the phone's own earlier one after a new phone number; an
+   * offer replacing another's version without a notice. Off by default, so that they don't hide others.
    */
   known?: boolean;
 }
@@ -404,6 +402,7 @@ export class World {
     reply.results.forEach((r, i) => {
       if (!r.lost || r.table !== 'entries' || this.raced.has(`entries|${r.id}`)) return;
       const item = sent.request.push[i]!;
+      if (item.offer && item.base === 1) return; // a deletion alone (3.2): the row's values are no one's edit
       const was = before.get(`entries|${r.id}`);
       if (was?.localSeq !== item.seq) return; // changed meanwhile: it is sent again and decided again
       if (differs(after.get(`entries|${r.id}`), r.lost) && !p.told.has(vals(asRead('entries', r.lost))) && !listFull)
@@ -608,9 +607,6 @@ export class World {
     }
     const reply = checkSyncReply(wire.body, request);
     if (!reply) {
-      // The reported fault: `merged` without `record`, which the server leaves out when it equals what was sent.
-      const results = (wire.body as { results?: { outcome?: string; record?: unknown }[] }).results ?? [];
-      if (!this.opts.known && results.some((r) => r.outcome === 'merged' && r.record === undefined)) return;
       return void this.note(new Fault('bad-reply', 'the app cannot apply what the server answered'));
     }
     if (reply.stop === 'lost-changes') return;
@@ -780,10 +776,7 @@ export class World {
         const rev = was.rev as number | null;
         if (rev !== null && rev !== undefined && (row.rev === null || (row.rev as number) < rev)) {
           const held = this.model.byKey.get(key) ?? [];
-          // The reported fault: a late reply from before a server restore puts its rev, which no server has now, back.
-          const ghost = !held.some((v) => v.rev === row.rev);
-          if (held.some((v) => v.rev === rev) && ghost && !this.opts.known) this.needsDailyCheck = true;
-          else if (held.some((v) => v.rev === rev))
+          if (held.some((v) => v.rev === rev))
             this.note(new Fault('rev-fell', `${p.name}: the rev of ${name} fell from ${rev} to ${String(row.rev)}`));
         }
         if ((row.localSeq as number) < (was.localSeq as number))
@@ -808,10 +801,7 @@ export class World {
     const tok = () => `note ${++this.token}`;
     const pick = <T>(list: T[]): T | undefined => list[b % Math.max(1, list.length)];
     const entries = async (filter: (r: Row) => boolean = () => true): Promise<Row[]> => {
-      // A record this app cannot read is left alone unless asked for: deleting one is a known fault (#242).
-      const all = ((await p.db.entries.toArray()) as unknown as Row[]).filter(
-        (r) => !isDel(r) && filter(r) && (this.opts.known || !this.asCame.has(`entries|${String(r.id)}`)),
-      );
+      const all = ((await p.db.entries.toArray()) as unknown as Row[]).filter((r) => !isDel(r) && filter(r));
       // Half of the time, one that is in a request under way (edited, stopped or deleted while it is).
       const hot = new Set(this.hotIds(p));
       const some = all.filter((r) => hot.has(String(r.id)));
@@ -882,7 +872,10 @@ export class World {
       case 'del': {
         const e = pick(await entries());
         if (!e) return;
-        return write(`delete ${this.label(String(e.id))}`, () => p.entries.softDelete(String(e.id)));
+        await write(`delete ${this.label(String(e.id))}`, () => p.entries.softDelete(String(e.id)));
+        // The app offers no Undo for a record it can't read (the Timeline's damaged row).
+        if (this.asCame.has(`entries|${String(e.id)}`)) p.undo = undefined;
+        return;
       }
       case 'undo':
         if (!p.undo) return;
@@ -1005,7 +998,7 @@ export class World {
         try {
           const done = await (c % 3 === 0 ? q.entries.softDelete(id) : c % 3 === 1 && row.running === 1 ? q.entries.stopTimer(id) : q.entries.update(id, { comment: tok() }));
           written.add(`entries|${id}`);
-          q.undo = done.undo;
+          q.undo = this.asCame.has(`entries|${id}`) ? undefined : done.undo; // as in `del`
           this.record(q.name, `entries|${id}`, done.entry as unknown as Row, (done.undo.before ?? undefined) as Row | undefined, 'write during a reply');
           this.log(`${q.name}: the reply arrives while the parent writes ${this.label(id)}`);
         } catch (e) {
@@ -1252,9 +1245,6 @@ export class World {
     const backup = createBackupRepository(p.db, p.deps);
     const checked = checkImportText(text);
     if (!checked.ok) {
-      // The reported fault: a file made while two timers of one kind run (both phones started one, apart).
-      const running = (JSON.parse(text) as { entries: Row[] }).entries.filter((e) => e.running === 1 && e.deleted === 0).map((e) => e.kind);
-      if (!this.opts.known && new Set(running).size < running.length) return;
       throw new Fault('import', `the app cannot read its own export (${checked.refusal.reason})`);
     }
     const planned = await backup.planImport(checked.checked);

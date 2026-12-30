@@ -1476,7 +1476,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 after importing a file, choosing it again says everything is already here, with no Import button; nothing changes | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 the summary of a file made by this phone says so | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 %s: reason text, "Nothing was changed", no Import button, stores unchanged | passing |
-| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a running timer on the phone and a different running sleep in the file: the running-timer text, nothing changed | passing |
+| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a running timer on the phone and a different running sleep in the file: the running-timer text, nothing changed | failing: expects the refusal that ADR 0075 replaces for another device's timer; PM to decide |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a bad record is listed as app text with each variable part in a bdi, and Choose another file returns to the picker | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 touch targets on the import screen: the file chooser, Import, Cancel, Choose another file are at least 60 px | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 / N-02.3 the picker, the summary and a refusal use the dark tokens | passing |
@@ -4708,7 +4708,7 @@ Vitest. Code: `src/sync/`, `src/repo/sync.ts`, `src/home.ts`, `vite.home.config.
 
 ## #242 Simulation and sync cases (Phase 2 piece 5, step b)
 
-Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's Python). Two app databases with the real repository code and the real server, started by `tests/sim/`. The simulation takes random steps from a seed, checks after every step that no unsent change is lost, revs never fall and `dirty` is right, and after a quiet end the four checks of design section 13. `npm run sim:long` runs new seeds for minutes. The FAULT rows fail until the app is fixed. By default the random runs leave out the known faults; `BT_SIM_KNOWN=1` lets them in. Not covered: damaged local rows, a real browser and service worker, a phone's app upgrade, the nightly backup and restore commands (piece 7), D-12 pair answers, two requests inside the server at the same moment.
+Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's Python). Two app databases with the real repository code and the real server, started by `tests/sim/`. The simulation takes random steps from a seed, checks after every step that no unsent change is lost, revs never fall and `dirty` is right, and after a quiet end the four checks of design section 13. `npm run sim:long` runs new seeds for minutes. Rows marked `failing: fault` fail until the app is fixed (#245). By default the random runs leave out the known faults; `BT_SIM_KNOWN=1` lets them in. Not covered: damaged local rows, a real browser and service worker, a phone's app upgrade, the nightly backup and restore commands (piece 7), D-12 pair answers, two requests inside the server at the same moment.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
@@ -4730,9 +4730,18 @@ Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's
 | D-09, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC D-09 D-04 FAULT joining an unrelated server: an unsent edit replaces a different entry without a word | failing: fault |
 | D-04, N-09 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 N-09 FAULT an Undo while the change is on its way is dropped without a word, and the change comes back | failing: fault |
 | D-04, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 F-04 FAULT a Stop is undone by sync when the start was still on its way: the timer runs again | failing: fault |
-| D-05, F-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-05 F-07 FAULT deleting an entry this app cannot read never reaches the other phone | failing: fault |
+| D-05, F-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-05 F-07 FAULT deleting an entry this app cannot read never reaches the other phone | passing |
 | D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT server restored twice: one parent's edit replaces the other's and nobody is told | failing: fault |
 | D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT a new server id after the server clock ran ahead: an old copy replaces an unsent edit | failing: fault |
-| D-09, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-09 F-04 FAULT a backup made while each phone's nap timer runs cannot be imported | failing: fault |
-| D-07, D-05 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-07 D-05 FAULT a deletion that matches the server's entry: the app rejects the whole reply | failing: fault |
-| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT a reply from before a server restore arrives late and puts an old rev back | failing: fault |
+| D-09, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-09 F-04 FAULT a backup made while each phone's nap timer runs cannot be imported | passing |
+| D-07, D-05 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-07 D-05 FAULT a deletion that matches the server's entry: the app rejects the whole reply | passing |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT a reply from before a server restore arrives late and puts an old rev back | passing |
+| D-09, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-09 F-04 a phone with its own running nap imports a backup with another phone's: both run, each can be stopped | passing |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 a lower rev in a reply that is not late is taken: a new server after a clock that ran ahead | passing |
+| D-05, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-05 D-04 deleting a row that is damaged on this phone only: the server deletes its own version and keeps the values | passing |
+| D-07, D-05 | 2 | `tests/unit/sync/engine.test.ts` | D-07 D-05 is read for a deletion, and refused for a record that was not one or for `kept` | passing |
+| D-09, F-04 | 2 | `tests/unit/io/import-check.test.ts` | D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0075) | passing |
+| D-09, F-04 | 2 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has another phone's running sleep B: B comes in beside it (ADR 0075) | passing |
+| F-04, N-09 | 2 | `tests/unit/repo/two-timers.test.ts` | F-04 N-09 one is switched and stopped, and each Undo works while the other runs | passing |
+| F-04, N-09 | 2 | `tests/unit/repo/two-timers.test.ts` | F-04 N-09 a timer started after the Stop still refuses its Undo, also beside an older one | passing |
+| F-04, D-09 | 2 | `tests/integration/two-timers.spec.ts` | F-04 D-09 two running feeds from a backup both show on Home; each is switched, stopped and undone | passing |

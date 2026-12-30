@@ -192,6 +192,8 @@ isPoint(e)           = e.running === 0 && (e.end === null || e.end === e.start)
 
 At most one running entry per kind (`sleep`, `feed`, `outing`) at a time on one phone.
 Starting a second is a `ConflictError`; the UI offers to stop the first.
+A sync or an import may bring a second one that another phone started: both run, and each can be switched, stopped and
+undone (ADR 0075).
 
 #### 2.4.1 Breast-feed segments [F-01, F-04, F-05, D-10, ADR 0011]
 

@@ -298,26 +298,34 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   }
   if (futureCount > 0) return { ok: false, refusal: refuse('future-time', future, futureCount) };
 
-  // Check 2: a running timer on this phone is never changed, and no kind may end up with two (F-04).
-  const runningAfter = new Map<string, Set<string>>();
-  const addRunning = (rec: Rec) => {
-    const kind = String(rec.kind);
-    const set = runningAfter.get(kind) ?? new Set<string>();
-    set.add(String(rec.id));
-    runningAfter.set(kind, set);
+  // Check 2: a running timer on this phone is never changed, and an import starts no second one of a kind from one
+  // device (F-04). Another device's may run beside this phone's, as after a sync (ADR 0075).
+  const running = new Map<string, Set<string>>(); // kind and creating device -> ids
+  const timersLike = (rec: Rec): Set<string> => {
+    const key = `${String(rec.kind)} ${String(rec.createdBy)}`;
+    const ids = running.get(key) ?? new Set<string>();
+    running.set(key, ids);
+    return ids;
   };
   for (const raw of Array.isArray(locals.runningLocal) ? locals.runningLocal : []) {
     const l = readLocal('entries', raw);
-    if (l.valid && isLiveRunning(l.rebuilt!)) addRunning(l.rebuilt!);
+    if (l.valid && isLiveRunning(l.rebuilt!)) timersLike(l.rebuilt!).add(String(l.rebuilt!.id));
   }
+  const incoming: Rec[] = [];
   for (const w of written) {
     if (w.table !== 'entries') continue;
     const lrec = w.local?.valid ? w.local.rebuilt! : null;
     if (w.outcome === 'updated' && lrec !== null && isLiveRunning(lrec)) return { ok: false, refusal: refuse('running-conflict') };
-    if (lrec !== null && isLiveRunning(lrec)) addRunning(lrec);
-    if ((w.outcome === 'new' || w.outcome === 'updated') && isLiveRunning(w.rec)) addRunning(w.rec);
+    if (lrec !== null && isLiveRunning(lrec)) timersLike(lrec).add(String(lrec.id));
+    if ((w.outcome === 'new' || w.outcome === 'updated') && isLiveRunning(w.rec)) incoming.push(w.rec);
   }
-  for (const ids of runningAfter.values()) if (ids.size > 1) return { ok: false, refusal: refuse('running-conflict') };
+  for (const rec of incoming) {
+    const ids = timersLike(rec).add(String(rec.id));
+    if (ids.size > 1) return { ok: false, refusal: refuse('running-conflict') };
+  }
+  // What runs here beside a timer the file brings. A change between the preview and the confirmation is asked again.
+  const kinds = new Set(incoming.map((r) => String(r.kind)));
+  const beside = [...running].filter(([key]) => kinds.has(key.split(' ')[0]!)).flatMap(([, ids]) => [...ids]).sort();
 
   // Check 3: totals on the phone after the merge (N-10).
   const added = (t: Table) => outcomes.filter((o) => o.table === t && o.outcome === 'new' && !isPair(t, o.id)).length;
@@ -398,7 +406,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
     },
   };
   planWrites.set(result, writes);
-  previewState.set(result, JSON.stringify({ outcomes, replacements, writes, willDelete: result.summary.willDelete, ambiguousMedicineChoices }));
+  previewState.set(result, JSON.stringify({ outcomes, replacements, writes, beside, willDelete: result.summary.willDelete, ambiguousMedicineChoices }));
   return { ok: true, plan: result };
 }
 

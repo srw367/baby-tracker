@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createSyncEngine } from '../../../src/sync/engine';
 import type { SyncEngine } from '../../../src/sync/engine';
 import type { Send, WireReply, WireRequest } from '../../../src/sync/http';
+import { checkSyncReply } from '../../../src/sync/protocol';
 import type { SyncReply, SyncRequest } from '../../../src/sync/protocol';
 import { MIN, NOW, OTHER_DEVICE_ID } from '../../fixtures/builders';
 import { eid, fDiaper, fPlace, PLACE_ID, type Rec } from '../../fixtures/export-builders';
@@ -590,5 +591,19 @@ describe('P-09 the token stays in the header', () => {
     for (const s of r.seen) expect(s.wire.body).not.toContain(TOKEN);
     expect(JSON.stringify(statuses)).not.toContain(TOKEN);
     for (const log of logs) expect(log.mock.calls.map((c) => c.map(String).join(' ')).join('\n')).not.toContain(TOKEN);
+  });
+});
+
+describe('D-07 a `merged` reply without a record', () => {
+  const answer = (deleted: 0 | 1, outcome: 'merged' | 'kept') => {
+    const record = fDiaper(1, { deleted });
+    const request = { server: SERVER, since: 0, push: [{ table: 'entries', base: null, seq: 1, record }] } as unknown as SyncRequest;
+    const results = [{ table: 'entries' as const, id: eid(1), outcome, rev: 5, seq: 1 }];
+    return checkSyncReply(reply({ token: TOKEN, request }, { results }), request);
+  };
+  test('D-07 D-05 is read for a deletion, and refused for a record that was not one or for `kept`', () => {
+    expect(answer(1, 'merged')).not.toBeNull();
+    expect(answer(0, 'merged')).toBeNull();
+    expect(answer(1, 'kept')).toBeNull();
   });
 });

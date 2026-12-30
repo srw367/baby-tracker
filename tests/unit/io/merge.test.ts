@@ -337,6 +337,14 @@ describe('D-09.25 running timers are never changed by an import [F-04]', () => {
     expect(r.reason).toBe('running-conflict');
   });
 
+  test('D-09.25 F-04 this phone runs sleep A, the file has another phone\'s running sleep B: B comes in beside it (ADR 0075)', () => {
+    const theirs = fRunningSleep(2, { createdBy: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
+    expect(oc(planOf(fileOf([theirs]), { entries: [stored(A())] }), 'entries', eid(2))).toMatchObject({ outcome: 'new' });
+    // With both on the phone, a file that brings no timer is read as usual.
+    const both = { entries: [stored(A()), stored(theirs)] };
+    expect(oc(planOf(fileOf([fDiaper(3)]), both), 'entries', eid(3))).toMatchObject({ outcome: 'new' });
+  });
+
   test('D-09.25 a file tombstone for running sleep A: refused (running-conflict)', () => {
     expect(refusalOf(fileOf([tomb(A())]), { entries: [stored(A())] }).reason).toBe('running-conflict');
   });
