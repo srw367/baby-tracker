@@ -156,7 +156,18 @@ stats, so they get scripted cases run at both integration and system level.
 | SYNC-05 | Crash before sync | Offline, log 3 entries; force-close app; reboot phone; reconnect | All 3 entries survive and sync |
 | SYNC-06 | Clock skew | Set Phone B's clock 10 min fast; repeat SYNC-03 | Ordering still correct (server revisions, not clocks) |
 | SYNC-07 | Interrupted sync | Kill the network mid-sync of 200 entries; reconnect | No partial or duplicate entries; sync completes |
-| BKP-01 | Nightly backup | Let the backup job run 3 nights | 3 dated, readable SQLite copies on USB; files older than 30 days pruned |
+| SYNC-08 | Lost answer, then the other phone | A edits and the server's answer is lost; B syncs, edits that entry and syncs; A syncs | Both hold B's edit; A's repeat adds nothing and nothing is listed |
+| SYNC-09 | First sync, shared id that differs | B holds A's entry from A's export, changed; connect A, then B | A's version stays on both phones; B's is in a notice |
+| SYNC-10 | One timer, two phones, one clock 10 min fast | A starts a nap; B syncs and stops it; repeat with the clock of the other phone fast | Stopped on both; the end is not before the start; nothing is listed |
+| SYNC-11 | Server restored from yesterday | Back the server up; edit, log and delete on both phones; sync; restore; reconnect in either order. Again with a restored copy under a new server id, after which both phones connect again | Server and phones hold everything made before the restore, deletions too. With a new server id an unsent edit is stored as an ordinary edit, and the other phone is told what was not taken |
+| SYNC-12 | Old app, new server | A newer app's version of an entry is on the server; the old phone logs one entry and edits the newer one | The new entry is stored; the newer version is not replaced; the old phone says to update the app and keeps its edit |
+| SYNC-13 | Old backup on a reinstalled phone | Export; change and delete after it; reinstall one phone; import the old file before connecting, and in a second run after | The newer version and the deletion stand on both phones |
+| SYNC-14 | A row lost on one phone | Remove a synced row from one phone's database; sync; a day later sync again | The daily check brings the row back and reports no mismatch |
+| SYNC-15 | Phone restored to an older day | Put a phone's database back a day; offline, edit the entry, try to sync, edit again, try again; reconnect | Both phones converge; the version that was not kept is in a notice |
+| SYNC-16 | Home time zone | Choose a zone on A before the first sync; then another on B | The other phone takes each one |
+| SYNC-17 | Server restored twice in a row | Back up; edit; sync; restore; A syncs; B edits; restore the same copy again; both sync | Both edits are kept: one is current, the other current or in a notice |
+| SYNC-18 | Server restored, then a phone connected again | Delete an entry and sync; restore an earlier copy; connect that phone again before it syncs | The deletion reaches the server; the entry stays deleted |
+| BKP-01 | Nightly backup | Let the backup job run 3 nights | 3 dated, readable SQLite copies on USB; only the newest 30 copies kept |
 | BKP-02 | Restore | Corrupt or delete the live database; restore last backup | Service up within 15 min; data matches the backup |
 | TZ-01 | Parents in different zones | Phone A on Eastern, Phone B on Pacific; each logs entries; sync | Both phones show every entry in Eastern time, in the same order; Phone B's entries also show their Pacific time |
 | TZ-02 | Travel during a timer | Start a sleep timer on Eastern; switch the phone to Central mid-sleep; stop after 2 h | Duration 2 h; start and end times shown correctly in their own zones |

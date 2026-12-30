@@ -12,6 +12,7 @@ import { keepingPlaces } from '../components/wait-to-read';
 import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
 import { homeFlags } from '../view/twice-vm';
 import type { OlderCounts } from '../view/twice-vm';
+import type { SyncNotice } from '../../repo/sync';
 import type { Screen } from '../context';
 import { h } from '../dom';
 
@@ -26,6 +27,7 @@ interface HomeData {
   medicine: MedicineEntry | undefined;
   temperature: TemperatureEntry | undefined;
   twice: { recent: Question[]; older: OlderCounts };
+  notices: SyncNotice[];
 }
 
 const CARE_WINDOW = 86_400_000;
@@ -125,6 +127,7 @@ export const home: Screen = (root, ctx) => {
     setText(b.children[1] as HTMLElement, second ?? '');
   };
   root.append(nowBox, careTiles, medicineFlag, nightCard, feedsCard, diapersCard, quick, more, allFlag, outsideCard, timers);
+  const stopHead = ctx.server?.homeHead(root, ctx); // above everything, on a connected phone
 
   // #189: the first read brings the timer cards and care tiles, which push the buttons down. Until it has, has failed or
   // SHOW_LIMIT_MS has passed, the buttons keep their room but are not there. After that Home is in use (ADR 0050).
@@ -225,7 +228,8 @@ export const home: Screen = (root, ctx) => {
     setText(wetPill, `Wet ${t.diapers.wet}`);
     setText(dirtyPill, `Dirty ${t.diapers.dirty}`);
     setText(outside, t.outsideMs > 0 ? sleepText(t.outsideMs) : 'None yet');
-    const flags = homeFlags(data.twice.recent, data.twice.older);
+    const { recent, older } = data.twice;
+    const flags = ctx.server?.flags(recent, older, data.notices) ?? homeFlags(recent, older);
     keepingPlaces(() => {
       setFlag(medicineFlag, flags.medicine, null);
       setFlag(allFlag, flags.all?.title ?? null, flags.all?.second ?? null);
@@ -259,7 +263,8 @@ export const home: Screen = (root, ctx) => {
     });
     // The section leads the page only while a timer runs, so the strip is the first element otherwise (S-13.15).
     // Empty, it stays in the page (tests and assistive tech find the region) but at the end, out of the way.
-    if (running.length > 0 && root.firstElementChild !== timers) root.prepend(timers);
+    const top = root.firstElementChild?.classList.contains('server-head') ? root.firstElementChild.nextElementSibling : root.firstElementChild;
+    if (running.length > 0 && top !== timers) root.insertBefore(timers, top);
     else if (running.length === 0 && root.lastElementChild !== timers) root.append(timers);
   };
 
@@ -288,7 +293,7 @@ export const home: Screen = (root, ctx) => {
         const [homeZone, unit] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
         const now = ctx.now();
         const key = dayKeyOf(now, homeZone);
-        const [running, dayEntries, prevEntries, feed, sleep, diaper, medicine, temperature, twice] = await Promise.all([
+        const [running, dayEntries, prevEntries, feed, sleep, diaper, medicine, temperature, twice, notices] = await Promise.all([
           ctx.entries.listRunning(),
           ctx.entries.listByDay(key, homeZone),
           ctx.entries.listByDay(addDays(key, -1), homeZone),
@@ -298,10 +303,11 @@ export const home: Screen = (root, ctx) => {
           ctx.entries.latestCare('medicine', now, { after: now - CARE_WINDOW }),
           ctx.entries.latestCare('temperature', now, { after: now - CARE_WINDOW }),
           readTwice(now),
+          ctx.server?.notices().catch(() => []) ?? [],
         ]);
         const seen = new Set(dayEntries.map((e) => e.id));
         const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];
-        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper }, medicine, temperature, twice };
+        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper }, medicine, temperature, twice, notices };
       }),
       (v) => {
         data = v;
@@ -340,6 +346,7 @@ export const home: Screen = (root, ctx) => {
     clearExpiry();
     stopWatch();
     stopTick();
+    stopHead?.();
     for (const c of cards.values()) c.dispose();
   };
 };

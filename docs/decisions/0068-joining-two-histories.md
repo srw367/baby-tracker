@@ -1,7 +1,7 @@
 # 0068. First sync: nothing is replaced where the order is unknown
 
 - Date: 2026-12-29
-- Status: proposed
+- Status: proposed; amended by 0075 (joining another server)
 - Requirements: D-04, D-09, D-12, F-16, F-21
 - Design: `docs/design/sync-and-server.md` §5.1, §5.2
 

@@ -401,6 +401,11 @@ describe('D-09.20 problems carry app values only', () => {
     );
   });
 
+  test('D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0076)', () => {
+    const other = fRunningSleep(2, { createdBy: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
+    expect(check(goodFile({ entries: [fRunningSleep(1), other] })).ok).toBe(true);
+  });
+
   test('D-09.20 one running sleep and one running feed together are fine; a deleted running sleep does not count', () => {
     expect(check(goodFile({ entries: [fRunningSleep(1), fRunningBreast(2)] })).ok).toBe(true);
     expect(check(goodFile({ entries: [fRunningSleep(1), tomb(fRunningSleep(2))] })).ok).toBe(true);

@@ -608,8 +608,8 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 137 kB gzip, under 140 kB | passing (limit 140 kB, decision 391) |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 75 kB + 75 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
-| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts | passing |
-| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file that fetches (same-origin fallback) | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts and src/sync/http.ts | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file of the worker that fetches (same-origin fallback) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains innerHTML | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains outerHTML | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09.S2 no file under src/ contains insertAdjacentHTML | passing |
@@ -1476,7 +1476,8 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 after importing a file, choosing it again says everything is already here, with no Import button; nothing changes | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 the summary of a file made by this phone says so | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 %s: reason text, "Nothing was changed", no Import button, stores unchanged | passing |
-| D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a running timer on the phone and a different running sleep in the file: the running-timer text, nothing changed | passing |
+| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running timer on the phone and another phone's running sleep in the file: accepted, both run | passing |
+| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running timer on the phone and a second running sleep from the same phone in the file: the running-timer text, nothing changed | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a bad record is listed as app text with each variable part in a bdi, and Choose another file returns to the picker | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 touch targets on the import screen: the file chooser, Import, Cancel, Choose another file are at least 60 px | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 / N-02.3 the picker, the summary and a refusal use the dark tokens | passing |
@@ -4144,6 +4145,654 @@ D-09.22 above still holds for new records and for phone rows with no rev; D-09.1
 | F-15, D-04 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-15.20 D-04 the running sleep shows the type, rating and time to put down changed elsewhere | passing (pins existing behaviour) |
 | F-15 | 2 | `tests/integration/sync-running-refresh.spec.ts` | F-15.21 a time to put down being typed is not replaced by a change elsewhere | passing (pins existing behaviour) |
 
+## #232 Server core: `store.py` and `decide.py` (Phase 2 piece 3)
+
+pytest, from `server/`: `python -m pip install --require-hashes -r requirements-dev.txt`, then `python -m pytest` (`--long` runs 20 times as many random histories). The new CI job `server` runs the same. The tests were written before the code; all pass, with `--long` too. SYNC and BKP rows cover only the server's part; the V&V cases themselves run later with the app and the phones. Not covered here: the request limits, the call order and the HTTP codes (piece 4). Coverage was measured once with coverage.py outside the repo (not part of CI): `decide.py` 100% of lines and branches, `store.py` over the design's 90% of branches.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_1_a_record_the_server_never_saw_is_stored` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_1_an_offer_the_server_never_saw_is_stored_with_its_age` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_1_a_first_version_that_is_deleted_is_stored_deleted` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_the_newest_version_again_adds_nothing` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_rev_schema_version_and_key_order_are_ignored` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_true_is_not_the_number_1` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_2_an_offer_of_the_newest_version_adds_nothing` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_after_the_other_phone_edited_is_not_listed` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_4_an_older_edit_that_arrives_late_is_kept_and_listed` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_whose_values_were_taken_is_not_listed` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_a_repeat_of_a_deletion_whose_values_were_dropped_is_listed_again` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_4_a_deletion_wins_even_in_a_repeat` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_4_an_edit_number_used_before_the_base_is_not_a_repeat` | passing |
+| SYNC-07 | 2 | `server/tests/test_decide.py` | `test_SYNC_07_row_4_with_no_base_any_earlier_rev_counts` | passing |
+| N-07 | 2 | `server/tests/test_decide.py` | `test_N_07_row_5_an_older_data_version_cannot_replace_a_newer_one` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_6_an_edit_of_the_newest_version_is_stored` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_6_newer_versions_of_this_phone_alone_are_no_conflict` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_6_an_edit_of_a_deleted_entry_stays_deleted` | passing |
+| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_6_undo_of_stop_starts_the_timer_again` | passing |
+| SYNC-15 | 2 | `server/tests/test_decide.py` | `test_SYNC_15_row_11_after_a_new_phone_number_the_old_edits_count_as_another_phones` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_7_two_histories_the_server_copy_stays_and_the_other_is_listed` | passing |
+| D-09 | 2 | `server/tests/test_decide.py` | `test_D_09_row_7_an_old_backup_the_server_has_seen_is_not_listed` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_7_a_deletion_with_unknown_values_is_taken_and_listed` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_7_a_deletion_of_a_copy_the_server_had_is_not_listed` | passing |
+| SYNC-04 | 2 | `server/tests/test_decide.py` | `test_SYNC_04_row_8_a_deletion_of_the_old_values_keeps_the_new_ones` | passing |
+| SYNC-04 | 2 | `server/tests/test_decide.py` | `test_SYNC_04_row_11_a_deletion_that_also_changed_values_takes_them` | passing |
+| SYNC-03 | 2 | `server/tests/test_decide.py` | `test_SYNC_03_row_9_an_unchanged_copy_does_not_replace_an_edit` | passing |
+| N-09 | 2 | `server/tests/test_decide.py` | `test_N_09_row_11_an_undo_after_a_lost_reply_is_a_real_edit` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_11_a_base_the_server_does_not_have_is_a_change` | passing |
+| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_10_an_old_running_copy_does_not_restart_a_stopped_timer` | passing |
+| F-04 | 2 | `server/tests/test_decide.py` | `test_F_04_row_11_two_edits_of_a_running_timer_are_an_ordinary_conflict` | passing |
+| SYNC-03 | 2 | `server/tests/test_decide.py` | `test_SYNC_03_row_11_both_changed_it_and_the_later_arrival_wins` | passing |
+| SYNC-06 | 2 | `server/tests/test_decide.py` | `test_SYNC_06_row_11_a_phone_clock_does_not_decide` | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_11_a_setting_without_deleted_or_running_follows_the_same_table` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_11_a_removed_place_stays_removed` | passing |
+| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3a_a_newer_copy_than_the_servers_is_stored` | passing |
+| SYNC-17 | 2 | `server/tests/test_decide.py` | `test_SYNC_17_offer_3a_the_age_is_was_where_there_is_one` | passing |
+| SYNC-17 | 2 | `server/tests/test_decide.py` | `test_SYNC_17_offer_3b_an_equal_age_is_not_newer` | passing |
+| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3b_a_copy_the_server_never_had_is_listed` | passing |
+| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3c_an_older_copy_the_server_has_is_dropped_quietly` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_offer_3b_an_offered_deletion_always_wins` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_offer_3a_a_newer_offered_copy_never_brings_a_deleted_entry_back` | passing |
+| D-04 | 2 | `server/tests/test_decide_against_model.py` | `test_D_04_random_histories_decide_as_the_model_does` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_each_known_form_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_every_kind_of_entry_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_details_of_a_kind_are_not_checked` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_an_unknown_table_kind_id_or_key_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_an_entry_with_a_frame_field_missing_is_refused` | passing |
+| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_the_apps_own_data_version_is_accepted` | passing |
+| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_data_version_1_is_accepted` | passing |
+| N-07 | 2 | `server/tests/test_check_record.py` | `test_N_07_a_data_version_that_is_not_1_or_more_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_at_either_end_of_2020_to_2100_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_just_outside_2020_to_2100_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_time_that_is_not_a_whole_number_is_refused` | passing |
+| D-05 | 2 | `server/tests/test_check_record.py` | `test_D_05_a_flag_that_is_not_0_or_1_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_longest_texts_the_app_writes_are_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_text_one_character_too_long_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_text_field_that_is_no_text_of_sane_length_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_16000_bytes_is_accepted` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_record_of_16001_bytes_is_too_big` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_the_size_is_counted_in_bytes_not_characters` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_number_json_does_not_have_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_version_is_read_back_with_all_it_was_added_with` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_versions_are_read_oldest_first_and_for_one_table_and_id` | passing |
+| D-05 | 2 | `server/tests/test_store.py` | `test_D_05_the_database_refuses_to_change_or_remove_a_version` | passing |
+| D-05 | 2 | `server/tests/test_store.py` | `test_D_05_a_version_cannot_be_replaced` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_rev_is_the_server_time_when_that_is_ahead` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_within_one_millisecond` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_when_the_server_clock_is_set_back` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_revs_rise_after_a_restart_with_a_clock_set_back` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_server_time_of_a_version_is_kept_beside_its_rev` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_after_a_restore_new_revs_are_above_the_lost_ones` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_after_a_restore_and_a_clock_set_back_no_rev_is_used_twice` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_phone_that_was_given_nothing_has_lost_nothing` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_rev_of_any_version_is_not_lost` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_an_empty_database_has_lost_what_a_phone_was_given` | passing |
+| SYNC-11 | 2 | `server/tests/test_store.py` | `test_SYNC_11_a_rev_missing_below_the_newest_is_noticed_and_lowers_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_an_error_in_a_request_keeps_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_crash_in_the_middle_of_a_request_keeps_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_crash_after_a_request_loses_nothing` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_commit_waits_for_the_disk` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_an_unknown_phone_number_is_accepted` | passing |
+| SYNC-07 | 2 | `server/tests/test_store.py` | `test_SYNC_07_a_request_that_knows_the_last_accepted_id_is_accepted` | passing |
+| SYNC-15 | 2 | `server/tests/test_store.py` | `test_SYNC_15_a_phone_restored_to_an_older_day_needs_a_new_number` | passing |
+| SYNC-07 | 2 | `server/tests/test_store.py` | `test_SYNC_07_a_request_that_arrives_late_is_refused` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_number_of_another_phone_is_refused` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_request_ids_are_kept_per_phone_number` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_request_ids_survive_a_restart` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_an_empty_file_gets_the_tables_of_the_design` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_database_keeps_its_id_and_each_new_one_has_another` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_missing_step_runs_after_a_copy_of_the_file` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_steps_that_fail_leave_the_database_as_it_was` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_database_newer_than_the_program_is_refused_and_not_touched` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_second_writer_waits_and_then_sees_the_first` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_reader_sees_only_what_is_committed` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_stored_record_answers_with_its_rev_and_edit_number` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_version_keeps_the_phone_number_edit_number_and_base` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_settings_and_places_are_stored_under_their_key_and_id` | passing |
+| SYNC-07 | 2 | `server/tests/test_push.py` | `test_SYNC_07_the_same_edit_sent_again_adds_nothing` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_a_kept_record_answers_with_the_newest_version_and_what_was_lost` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_the_edit_number_answered_is_the_highest_this_phone_stored` | passing |
+| D-10 | 2 | `server/tests/test_push.py` | `test_D_10_a_night_across_the_autumn_clock_change_comes_back_as_sent` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_one_bad_record_does_not_stop_the_good_ones` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_that_cannot_be_handled_does_not_stop_the_good_ones` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_that_is_too_big_is_refused_with_its_code` | passing |
+| N-07 | 2 | `server/tests/test_push.py` | `test_N_07_an_edit_in_an_older_data_version_is_refused_as_newer_stored` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_database_at_its_size_cap_stores_nothing_more` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_database_just_below_its_size_cap_still_stores` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_full_database_still_answers_what_adds_nothing` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_an_id_that_cannot_be_sent_back_is_answered_without_it` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_the_size_counted_grows_with_what_is_stored` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_the_caps_are_200_MB_and_the_apps_own_numbers_of_records` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_new_record_over_its_tables_cap_is_refused_as_full` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_record_the_server_has_can_still_be_edited_at_the_cap` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_pair_records_have_their_own_cap` | passing |
+| SYNC-03 | 2 | `server/tests/test_push.py` | `test_SYNC_03_both_edit_offline_the_one_that_arrives_last_is_on_both` | passing |
+| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_an_edit_after_a_delete_stays_deleted` | passing |
+| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_a_delete_after_an_edit_deletes_and_keeps_the_edit` | passing |
+| SYNC-04 | 2 | `server/tests/test_push.py` | `test_SYNC_04_nothing_sent_later_brings_a_deleted_entry_back` | passing |
+| SYNC-06 | 2 | `server/tests/test_push.py` | `test_SYNC_06_a_phone_clock_10_minutes_fast_changes_nothing` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_a_beaten_version_is_listed_until_the_phone_has_fetched_past_it` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_only_the_phone_that_replaced_it_is_told` | passing |
+| D-12 | 2 | `server/tests/test_push.py` | `test_D_12_the_notice_goes_by_the_phone_not_its_number` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_an_empty_server_has_no_changes` | passing |
+| D-04 | 2 | `server/tests/test_push.py` | `test_D_04_changes_are_the_newest_version_of_each_record_by_rev` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_changes_come_in_pages` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_one_reply_holds_at_most_500_records` | passing |
+| N-07 | 2 | `server/tests/test_push.py` | `test_N_07_changes_end_before_the_first_record_the_app_cannot_read` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_the_totals_of_an_empty_server_are_zero` | passing |
+| D-07 | 2 | `server/tests/test_push.py` | `test_D_07_totals_count_each_record_once_with_its_newest_rev` | passing |
+| SYNC-03 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_03_a_history_from_a_review_finding_ends_without_a_fault` | passing |
+| SYNC-02 | 2 | `server/tests/test_model_phones.py` | `test_SYNC_02_random_histories_of_two_phones_end_without_a_fault` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_a_seen_that_no_rev_can_be_is_an_error_and_writes_nothing` | passing |
+| D-04 | 2 | `server/tests/test_store.py` | `test_D_04_the_highest_seen_allowed_still_lets_later_versions_be_added` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_database_with_an_index_row_missing_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_database_whose_index_disagrees_with_its_table_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_store.py` | `test_D_08_a_file_that_is_no_sound_database_is_refused_and_not_touched` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_another_programs_database_is_refused_and_not_touched` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_a_broken_copy_from_an_earlier_start_does_not_block_the_next` | passing |
+| N-07 | 2 | `server/tests/test_store.py` | `test_N_07_the_copy_gets_its_name_only_when_it_is_complete_and_on_disk` | passing |
+| D-08 | 2 | `server/tests/test_check_record.py` | `test_D_08_a_location_without_its_place_id_is_refused` | passing |
+| D-05 | 2 | `server/tests/test_check_record.py` | `test_D_05_a_setting_with_a_deleted_field_is_refused` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_base_or_seq_that_is_no_whole_number_refuses_that_item_only` | passing |
+| D-08 | 2 | `server/tests/test_push.py` | `test_D_08_a_base_or_seq_at_either_end_is_stored` | passing |
+
+## #238 Server API: `api.py` and `cli.py` (Phase 2 piece 4)
+
+pytest, from `server/`, as for #232. All pass, with `--long` too. Coverage, measured once with coverage.py outside the repo: `api.py` 99% and `cli.py` 98% of lines and branches. Tried once by hand on a PC, with made-up data on 127.0.0.1: the built app opens and works with the server stopped, and a script pairs, syncs one entry and gets it back. Not covered here: everything on the Pi (the socket unit, the start command, `tailscale serve`, backup and restore; pieces 7 and 8) and the app's side (pieces 5 and 6).
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_the_first_sync_of_an_empty_server` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_a_reply_is_json_and_never_cached` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_one_call_stores_and_returns_what_was_sent` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_results_are_in_the_order_of_push_with_a_setting_named_by_its_key` | passing |
+| SYNC-02 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_02_the_other_phone_gets_the_records` | passing |
+| F-09 | 2 | `server/tests/test_api_sync.py` | `test_F_09_a_record_keeps_who_logged_it_even_when_another_phone_sends_it` | passing |
+| D-10 | 2 | `server/tests/test_api_sync.py` | `test_D_10_a_night_across_the_spring_clock_change_reaches_the_other_phone` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_unknown_fields_of_a_request_and_of_an_item_are_ignored` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_unknown_fields_of_a_record_are_stored_and_returned` | passing |
+| D-07 | 2 | `server/tests/test_api_sync.py` | `test_D_07_an_accepted_request_notes_the_app_version_and_the_time` | passing |
+| N-07 | 2 | `server/tests/test_api_sync.py` | `test_N_07_a_newer_data_version_gets_server_older_and_stores_nothing` | passing |
+| N-07 | 2 | `server/tests/test_api_sync.py` | `test_N_07_a_newer_protocol_gets_server_older` | passing |
+| N-07 | 2 | `server/tests/test_api_sync.py` | `test_N_07_an_older_protocol_gets_app_older_and_stores_nothing` | passing |
+| N-07 | 2 | `server/tests/test_api_sync.py` | `test_N_07_an_older_app_is_taken_but_told_to_update_at_a_record_it_cannot_read` | passing |
+| SYNC-11 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_11_a_server_that_lost_changes_says_so_and_looks_at_nothing` | passing |
+| SYNC-11 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_11_lost_changes_saves_the_request_id_and_raises_the_rev_counter` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_another_database_gets_other_server_and_stores_nothing` | passing |
+| SYNC-15 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_15_a_request_without_the_last_accepted_id_gets_new_number` | passing |
+| SYNC-15 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_15_the_same_changes_under_a_new_phone_number_are_taken` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_the_phone_number_of_another_phone_gets_new_number` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_a_body_that_is_no_request_is_bad_request` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_every_field_of_the_request_must_be_there` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_every_field_of_an_item_must_be_there` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_a_field_of_the_wrong_shape_is_bad_request` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_an_unknown_table_is_bad_request` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_the_same_record_twice_in_one_request_is_bad_request` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_an_offer_without_a_base_is_bad_request` | passing |
+| SYNC-11 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_11_an_offer_with_a_base_is_taken` | passing |
+| D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_a_bad_record_is_refused_by_itself_with_status_200` | passing |
+| D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_a_record_over_16000_bytes_is_refused_as_too_big` | passing |
+| D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_a_full_server_refuses_with_full_and_status_200` | passing |
+| D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_a_bad_base_or_seq_refuses_that_item_only` | passing |
+| D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_the_largest_base_and_seq_are_taken` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_the_checks_run_in_the_order_of_the_design` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_200_records_are_taken` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_201_records_are_bad_request` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_1_to_500_request_ids` | passing |
+| P-09 | 2 | `server/tests/test_api_sync.py` | `test_P_09_an_app_version_that_matches_the_pattern_is_taken` | passing |
+| P-09 | 2 | `server/tests/test_api_sync.py` | `test_P_09_an_odd_app_version_is_bad_request` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_the_largest_since_is_taken_and_comes_back` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_a_seen_far_ahead_of_the_server_clock_is_bad_request_and_writes_nothing` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_a_seen_up_to_a_day_ahead_of_the_server_clock_is_taken` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_a_rev_the_server_gave_out_is_taken_after_its_clock_was_set_back` | passing |
+| D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_a_request_that_fails_at_the_end_keeps_nothing` | passing |
+| SYNC-07 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_07_the_same_request_again_adds_nothing` | passing |
+| SYNC-07 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_07_the_repeat_with_a_new_request_id_adds_nothing` | passing |
+| SYNC-07 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_07_a_request_that_arrives_late_changes_nothing` | passing |
+| D-07 | 2 | `server/tests/test_api_sync.py` | `test_D_07_600_records_come_in_two_pages` | passing |
+| D-07 | 2 | `server/tests/test_api_sync.py` | `test_D_07_nothing_newer_leaves_since_as_sent` | passing |
+| D-07 | 2 | `server/tests/test_api_sync.py` | `test_D_07_without_pull_no_records_come_and_since_stays` | passing |
+| SYNC-03 | 2 | `server/tests/test_api_sync.py` | `test_SYNC_03_a_replaced_version_is_listed_until_since_has_passed_it` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_sync_is_a_post` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_code_gives_a_token_the_device_id_and_the_server_id` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_every_phone_gets_its_own_token` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_every_code_is_new` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_code_works_once` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_code_is_valid_for_15_minutes` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_only_the_newest_code_of_a_name_works` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_code_still_works_after_4_wrong_tries` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_after_5_wrong_tries_every_open_code_is_void` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_code_made_after_the_wrong_tries_works` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_wrong_tries_leave_a_connected_phone_connected` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_an_odd_pair_request_connects_nothing` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_the_old_token_works_until_the_new_code_is_used` | passing |
+| F-09 | 2 | `server/tests/test_api_pair.py` | `test_F_09_a_reinstalled_phone_gets_its_old_device_id_back` | passing |
+| F-09 | 2 | `server/tests/test_api_pair.py` | `test_F_09_a_device_id_held_by_another_phone_is_refused` | passing |
+| F-09 | 2 | `server/tests/test_api_pair.py` | `test_F_09_the_device_id_of_a_revoked_phone_is_free` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_missing_or_unknown_token_gets_401_and_stores_nothing` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_token_without_the_word_bearer_is_refused` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_revoked_phone_gets_401_and_the_other_stays` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_revoking_also_voids_an_open_code` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_revoked_phone_connects_again_with_a_new_code_and_token` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_the_database_holds_only_the_hash_of_a_token` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_the_database_never_holds_a_code` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_tokens_are_compared_in_constant_time` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_codes_are_compared_in_constant_time` | passing |
+| N-05 | 2 | `server/tests/test_api_limits.py` | `test_N_05_a_body_of_exactly_1_MB_is_taken` | passing |
+| N-05 | 2 | `server/tests/test_api_limits.py` | `test_N_05_one_byte_more_is_too_big_and_stores_nothing` | passing |
+| N-05 | 2 | `server/tests/test_api_limits.py` | `test_N_05_a_huge_sync_body_is_cut_off_without_being_read_to_the_end` | passing |
+| N-05 | 2 | `server/tests/test_api_limits.py` | `test_N_05_a_huge_pair_body_is_cut_off_too` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_without_a_token_no_body_is_read` | passing |
+| N-05 | 2 | `server/tests/test_api_limits.py` | `test_N_05_the_size_is_checked_before_the_shape` | passing |
+| SYNC-07 | 2 | `server/tests/test_api_limits.py` | `test_SYNC_07_a_connection_that_drops_midway_stores_nothing` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_no_error_reply_repeats_what_was_sent` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_no_log_holds_what_was_sent_or_a_token` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_no_log_holds_a_setup_code` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_code_sent_with_a_bad_request_is_not_repeated` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_half_a_character_in_a_record_is_refused_without_an_error` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_sync_writes_one_line_with_the_allowed_fields` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_every_other_request_writes_one_line_too` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_refused_request_writes_its_code` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_crash_logs_type_and_line_only` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_uvicorn_writes_no_log_of_its_own` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_the_server_lines_are_written_once_it_is_served` | passing |
+| P-04 | 2 | `server/tests/test_api_privacy.py` | `test_P_04_the_server_listens_on_this_machine_only` | passing |
+| N-06 | 2 | `server/tests/test_api_privacy.py` | `test_N_06_the_server_can_use_the_socket_that_systemd_holds` | passing |
+| P-01 | 2 | `server/tests/test_api_privacy.py` | `test_P_01_nothing_is_measured_for_telemetry` | passing |
+| P-01 | 2 | `server/tests/test_api_privacy.py` | `test_P_01_settings_in_the_environment_switch_no_telemetry_on` | passing |
+| P-01 | 2 | `server/tests/test_api_files.py` | `test_P_01_the_root_redirects_to_the_app` | passing |
+| P-01 | 2 | `server/tests/test_api_files.py` | `test_P_01_the_app_path_serves_the_index` | passing |
+| P-01 | 2 | `server/tests/test_api_files.py` | `test_P_01_each_file_is_served_with_its_content_type` | passing |
+| P-01 | 2 | `server/tests/test_api_files.py` | `test_P_01_what_is_not_a_file_of_the_app_is_not_found` | passing |
+| P-05 | 2 | `server/tests/test_api_files.py` | `test_P_05_no_path_leads_outside_the_app_folder` | passing |
+| P-09 | 2 | `server/tests/test_api_files.py` | `test_P_09_every_reply_has_the_security_headers` | passing |
+| D-02 | 2 | `server/tests/test_api_files.py` | `test_D_02_nothing_under_api_is_cached` | passing |
+| N-07 | 2 | `server/tests/test_api_files.py` | `test_N_07_the_service_worker_is_not_cached_for_long` | passing |
+| P-01 | 2 | `server/tests/test_api_files.py` | `test_P_01_there_are_no_docs_pages` | passing |
+| P-01 | 2 | `server/tests/test_api_files.py` | `test_P_01_no_other_origin_is_allowed_in` | passing |
+| N-06 | 2 | `server/tests/test_api_files.py` | `test_N_06_health_says_ok_and_nothing_else_without_a_token` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_without_a_database_the_api_answers_503_and_makes_none` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_damaged_database_gets_503_and_is_left_as_it_is` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_another_programs_database_gets_503` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_database_another_program_holds_gets_503` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_add_on_a_new_database_makes_it_and_prints_one_code` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_names_only_the_phones_that_were_added` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_shows_the_names` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_shows_no_token_code_or_hash` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_only_neutral_names_can_be_added` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_revoking_a_phone_that_was_never_added_fails` | passing |
+| D-04 | 2 | `server/tests/test_api_sync.py` | `test_D_04_a_seen_up_to_the_rev_counter_is_taken_when_the_clock_once_ran_ahead` | passing |
+| D-08 | 2 | `server/tests/test_api_sync.py` | `test_D_08_a_value_nested_too_deeply_to_send_back_is_never_stored` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_database_found_damaged_in_a_request_gets_503_and_is_checked_again` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_device_in_use_leaves_the_code_valid_but_counts_as_a_try` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_after_5_times_device_in_use_the_code_is_void` | passing |
+| F-09 | 2 | `server/tests/test_api_pair.py` | `test_F_09_a_revoked_phone_loses_a_device_id_that_another_took_over` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_code_typed_in_small_letters_works` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_code_has_no_characters_that_look_alike` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_shows_the_last_sync` | passing |
+| D-08 | 2 | `server/tests/test_cli_phones.py` | `test_D_08_only_add_makes_a_database` | passing |
+| D-08 | 2 | `server/tests/test_cli_phones.py` | `test_D_08_a_damaged_database_is_reported_and_left_as_it_is` | passing |
+| D-08 | 2 | `server/tests/test_cli_phones.py` | `test_D_08_a_place_that_cannot_be_written_is_reported_without_a_traceback` | passing |
+
+### Review findings on the API (#238)
+
+A failing test first for each fix. The tests for mutations that had survived passed at once; each was seen to fail with its mutation in place. `test_D_04_a_seen_up_to_the_rev_counter_is_taken_when_the_clock_once_ran_ahead` replaces the test of the margin on the last rev, which the PM dropped. Memory, the 200 kB header and two phones loading the app's files were checked by a script outside the repo against a real server on 127.0.0.1.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_an_empty_file_gets_503_and_stays_empty` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_database_emptied_while_it_is_open_gets_503` | passing |
+| D-08 | 2 | `server/tests/test_api_files.py` | `test_D_08_a_database_without_tables_gets_503_and_is_left_as_it_is` | passing |
+| D-02 | 2 | `server/tests/test_api_files.py` | `test_D_02_a_post_to_an_unknown_call_is_not_found` | passing |
+| D-02 | 2 | `server/tests/test_api_files.py` | `test_D_02_a_known_call_with_the_wrong_method_is_405` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_pair_body_of_1000_bytes_is_taken` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_pair_body_of_1001_bytes_is_too_big` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_body_that_stops_arriving_is_given_up_and_the_connection_closed` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_refused_body_does_not_keep_its_connection` | passing |
+| P-05 | 2 | `server/tests/test_api_limits.py` | `test_P_05_a_body_that_fails_is_not_kept_in_memory` | passing |
+| N-07 | 2 | `server/tests/test_api_pair.py` | `test_N_07_another_protocol_of_pair_in_a_new_shape_is_named` | passing |
+| P-05 | 2 | `server/tests/test_api_pair.py` | `test_P_05_a_new_code_starts_with_no_wrong_tries` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_asyncio_prints_no_traceback_of_its_own` | passing |
+| P-05 | 2 | `server/tests/test_api_privacy.py` | `test_P_05_the_server_takes_only_a_few_requests_at_once` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_a_bad_request_with_a_good_token_is_logged_with_the_phones_name` | passing |
+| P-09 | 2 | `server/tests/test_api_privacy.py` | `test_P_09_each_phone_is_logged_and_recorded_under_its_own_name` | passing |
+| N-07 | 2 | `server/tests/test_api_sync.py` | `test_N_07_another_protocol_in_a_new_shape_is_named` | passing |
+| D-02 | 2 | `server/tests/test_api_sync.py` | `test_D_02_repeating_seen_cannot_move_the_rev_counter_past_a_day_ahead` | passing |
+| P-05 | 2 | `server/tests/test_cli_phones.py` | `test_P_05_list_shows_that_a_phone_is_revoked_until_it_connects_again` | passing |
+
+## #242 Sync in the app, without screens (Phase 2 piece 5, step a)
+
+Vitest. Code: `src/sync/`, `src/repo/sync.ts`, `src/home.ts`, `vite.home.config.ts`. Written before the code. The server's replies are written by hand in each test, except in `real-server.test.ts`, which runs one round against the real server and is skipped without a Python that has the server's packages (so CI skips it). No SYNC, TZ or BKP case is passed by these rows alone; the simulation and the sync cases (step b) are in the next section. Guard rows passed before the code and must stay so.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 %s: rev is set, the row is sent, content and localSeq stay | passing |
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 %s with a record (the entry was deleted): the row is replaced, localSeq + 1 | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 %s: the row is replaced by the record, rev set, sent, localSeq + 1 | passing |
+| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 %s: the version that was not taken goes on the list | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 refused: the row is left as it is, unsent, and the refusal is reported | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a place is marked sent like an entry | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a setting is found by its key, and a merged value replaces it | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 %s: rev rises on the unsent row; the edit stays and is still unsent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 the next request sends the edit, based on the rev of the first answer | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 stored with rev %s, not higher than the row rev: rev is left | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a row that never had a rev takes the first one | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a row that is no longer unsent (another tab settled it) keeps its rev | passing |
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 stored with a deleted record: the edit is not replaced; rev rises and the edit goes next | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 %s: nothing changes, the next round settles it | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 refused: nothing changes | passing |
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 an entry deleted while it was being sent stays deleted and unsent | passing |
+| F-04 | 2 | `tests/unit/repo/sync-results.test.ts` | F-04 a timer stopped while its start was being sent stays stopped and is sent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-07 changes while sending do not stop the other rows of the same reply from being marked sent | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq lower than the result seq: it becomes seq + 1 | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq equal to the result seq on a row changed meanwhile: it becomes seq + 1 | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 localSeq equal to the result seq on an unchanged row stays | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a replaced row whose new localSeq is still lower than the result seq gets seq + 1 | passing |
+| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 it stays when product, name and dose are unchanged | passing |
+| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 it goes when the %s changed | passing |
+| F-21 | 2 | `tests/unit/repo/sync-results.test.ts` | F-21 a record that claims it does not bring it | passing |
+| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 each beaten version goes on the list, also when nothing was sent | passing |
+| D-12 | 2 | `tests/unit/repo/sync-results.test.ts` | D-12 a beaten version of a place or a setting is not listed | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 a lost reply: the next request repeats the same item with the same base and seq | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 the same reply applied twice changes nothing the second time | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 a late reply to an older request does not undo a newer one: rows, since, seen and the id list | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 a reply that arrives after the phone was connected again is thrown away whole | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-results.test.ts` | SYNC-07 the app closed after sending: the reply of the same request can still be applied after the restart | passing |
+| D-10 | 2 | `tests/unit/repo/sync-results.test.ts` | D-10 the stored times are taken as they are: no time of this phone enters a synced record | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 none here: added, sent, localSeq 1, with the rev of the reply | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 none here and deleted: stored as a tombstone | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row is replaced | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 a damaged row that was deleted stays deleted, and that is unsent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row with an unsent change is replaced and listed as repaired | passing |
+| D-11 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 an untouched Home is replaced although it is marked unsent: sent, localSeq + 1 | passing |
+| D-11, SYNC-16 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 SYNC-16 an untouched home time zone takes the one chosen on the other phone | passing |
+| D-11 | 2 | `tests/unit/repo/sync-records.test.ts` | D-11 a home time zone chosen here is not an untouched default: it is skipped and sent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 an unsent change is skipped, also by a higher rev | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 rev %s is the same as or older than the row: skipped | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 an equal record with a higher rev: only rev is set, localSeq stays | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 any other record replaces the row and raises localSeq | passing |
+| D-04, SYNC-06 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 SYNC-06 the order comes from rev alone: an older updatedAt with a higher rev replaces the row | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a stored localSeq that is not a whole number restarts at 1 when the row is replaced | passing |
+| SYNC-02 | 2 | `tests/unit/repo/sync-records.test.ts` | SYNC-02 the same record fetched in two rounds is one row | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 records are ignored when the request did not pull | passing |
+| F-21 | 2 | `tests/unit/repo/sync-records.test.ts` | F-21 a fetched medicine entry never arrives with a confirmed dose | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 since takes the reply value and seen the highest rev of the records | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 seen also takes the rev of a result, and since does not | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 seen never goes down | passing |
+| D-04 | 2 | `tests/unit/repo/sync-records.test.ts` | D-04 the next request asks from the new since and names the highest rev seen | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 its own rev, dirty, localSeq and dose confirmation are dropped: only the reply rev counts | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 replacing a row: localSeq is the row number plus 1, not the record value | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 the same holds for a record that comes back in a result | passing |
+| D-05 | 2 | `tests/unit/repo/sync-records.test.ts` | D-05 the Timeline lists it as a record that cannot be read | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 it is never sent and is counted as damaged | passing |
+| D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | D-07 a damaged row that is marked unsent is not sent either | passing |
+| N-07, D-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 D-07 it survives a data upgrade: still there, same content, still sent, same rev and localSeq | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a version %s record is migrated on arrival | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 an older record equal to the row after migration only sets rev | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a newer record is not stored, and since does not pass it | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 a newer record in a result is not applied: the row stays unsent and the version not taken is listed | passing |
+| N-07 | 2 | `tests/unit/repo/sync-records.test.ts` | N-07 stop update-app: what came before it is applied and the reply says stop | passing |
+| D-02, P-01 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 P-01 prepare gives no request and writes nothing | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the frame: protocol 1, data version 4, app version, server, phone number, since, seen, pull | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 an item: the table, the row rev as base, localSeq as seq, the record without rev, dirty, localSeq | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a new record has base null, and a deletion is sent like any change | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a sent row is not sent again | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 settings go first, then places, then entries | passing |
+| D-11 | 2 | `tests/unit/repo/sync-request.test.ts` | D-11 untouched defaults are not sent and do not count as waiting | passing |
+| D-11 | 2 | `tests/unit/repo/sync-request.test.ts` | D-11 a default that was changed is sent and counts | passing |
+| D-07, SYNC-05 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 SYNC-05 rows logged before connecting, and before a restart, are all sent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 the request is read in one go: it names the localSeq it read, not a later one | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 450 unsent entries go as 200, 200 and 50, each once | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 a smaller limit is kept (after a 413) | passing |
+| D-02 | 2 | `tests/unit/repo/sync-request.test.ts` | D-02 a byte limit is kept, counted as UTF-8 | passing |
+| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 a skipped (refused) record does not stop the others | passing |
+| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 a pair record goes in one request with the unsent entry it names | passing |
+| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 both entries of one answer go with its pair record | passing |
+| D-12 | 2 | `tests/unit/repo/sync-request.test.ts` | D-12 150 pair records and their 150 entries: never over 200, never a record without its entry | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the id is saved before the request leaves, at the end of the list | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 unanswered requests stay in the list, also over a restart | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 an applied reply drops the ids before the answered one, and keeps that one and the later | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 the answered id is no longer in the list: nothing is dropped | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a lost-changes reply also drops the earlier ids | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 499 ids: one more is added and the phone number stays | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 500 ids: the phone takes a new number and starts the list again before the request | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 new-number: a new phone number and an empty list; rows, since, seen and offerFrom stay | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 new-number for a request made under an older number changes nothing | passing |
+| P-05 | 2 | `tests/unit/repo/sync-request.test.ts` | P-05 the first connection stores token, server, a phone number, and starts from 0 | passing |
+| F-09 | 2 | `tests/unit/repo/sync-request.test.ts` | F-09 a reinstalled phone takes over the device id the server has for its name | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 connecting again: new number and empty list; since, seen, offerFrom and the rows stay | passing |
+| P-05 | 2 | `tests/unit/repo/sync-request.test.ts` | P-05 after %s nothing is prepared until the phone is connected again | passing |
+| D-08 | 2 | `tests/unit/repo/sync-request.test.ts` | D-08 another server: nothing is stored until the parent chooses to join | passing |
+| D-08 | 2 | `tests/unit/repo/sync-request.test.ts` | D-08 joining another server starts as after lost-changes, with a new number | passing |
+| D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-07 an applied reply stores when it was, by this phone clock, and the server backup time | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 since and seen become 0, offers start, and no row changes | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 what is unsent goes first, without offers in between, and with pull false | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 then every clean row is offered, with its rev as base: entries, deleted ones, places | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 damaged rows and untouched defaults are not offered | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 450 rows are offered once each, in three requests, then the phone pulls from 0 | passing |
+| SYNC-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | SYNC-07 a lost reply to an offer: the same rows are offered again, also after a restart | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 something logged during the offers is sent before the next offers | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 an offered row edited while the offer was under way is sent as a change | passing |
+| D-04 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04 seen rises again with the results of the offers, so a second restore is noticed | passing |
+| BKP-02, D-12 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 D-12 an offered copy that the server does not take is replaced and listed | passing |
+| BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | BKP-02 a second lost-changes during the offers starts them again | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 equal counts and sums: no full round, and the time of the check is stored | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 a count that differs starts one full round: since 0, offers, seen stays | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 the same count with another sum starts a full round too | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 a damaged row with a rev starts a full round although the totals agree | passing |
+| D-07, SYNC-14 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 SYNC-14 still different after the full round: reported, no second round, no data changed | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 no check while something is unsent | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 no check while there are more pages | passing |
+| D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 the check is made once a day: %s after the last one | passing |
+| D-07, BKP-02 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-07 BKP-02 it is made after the offers of a restore, although the last check was just now | passing |
+| D-11 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-11 an untouched Home does not count, a fetched one does | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 by a fetched record: listed with the values it had here | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 by a result: an edit sent here meets a deletion | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 OK takes it off the list and changes no entry | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 %s is not listed | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 a deletion made on this phone is not listed when it comes back from the server | passing |
+| F-21, N-09 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 N-09 Bring back makes a live copy with a new id and its pair:back; the deletion stays | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a version with the same values as the entry is not listed | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a beaten version that comes again makes one notice | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 an answered beaten version is not listed again, also after a restart | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a lost version equal to one already listed for the entry is not listed again | passing |
+| D-07 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-07 the list survives a restart | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 Keep as it is changes no entry | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 D-04 Use the other version is an ordinary edit: its values, rev kept, unsent, localSeq + 1 | passing |
+| F-04 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-04 a running copy of a stopped timer is not offered | passing |
+| N-09, D-05 | 2 | `tests/unit/repo/sync-notices.test.ts` | N-09 D-05 on a deleted entry the answer is Bring back, with the values of the other version | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 medicine comes first | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 at most 50: the oldest goes | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 when the list is full, a medicine notice is never the one that goes | passing |
+| N-09 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 a sync does not empty Undo: after "stored" the last entry can still be undone | passing |
+| N-09, D-05 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-05 Undo of a create while it is being sent: the deletion is not marked sent and goes next | passing |
+| N-09, D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-07 Undo of an edit while it is being sent: the old values stay and go next | passing |
+| N-09, D-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 D-04 Undo is refused after a sync replaced the entry | passing |
+| N-09 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 once connected, Undo of a delete makes a copy also when nothing of it was ever sent | passing |
+| N-09, SYNC-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 SYNC-04 once connected, Undo of a delete makes a copy, %s | passing |
+| N-09, F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | N-09 F-04 once connected, Undo of a delete is refused when the copy would be a second running timer | passing |
+| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 an export holds unsent and sent records alike and changes no send state | passing |
+| P-09 | 2 | `tests/unit/repo/sync-local.test.ts` | P-09 the token is in neither export | passing |
+| D-09, P-05 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 P-05 an import leaves the sync state as it is | passing |
+| D-09, D-05 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 D-05 a deletion imported while the entry is being sent is not lost | passing |
+| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 records imported while a request is under way are not marked sent by its reply | passing |
+| D-09, D-04 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 D-04 an import skips a damaged row that has a rev and starts a full round | passing |
+| D-09 | 2 | `tests/unit/repo/sync-local.test.ts` | D-09 an import repairs a damaged row without a rev from the file | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 the other phone timer runs here, with whose it is | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 either phone can stop it, and the stop is sent based on what was fetched | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 each started one while apart: both run, none is stopped, and no third can start | passing |
+| F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | F-04 both stopped it: the later arrival is shown and this phone version is listed | passing |
+| TZ-02, F-04 | 2 | `tests/unit/repo/sync-local.test.ts` | TZ-02 F-04 a sleep started on Eastern on the other phone and stopped here on Central lasts 2 h | passing |
+| TZ-04 | 2 | `tests/unit/repo/sync-local.test.ts` | TZ-04 a night sleep over %s is fetched with its UTC times | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 SYNC-07 applying a reply: a failure at any write leaves everything as it was | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 an id that cannot be saved means no request | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 an answer to a notice: a failure at any write leaves entry and list as they were | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 connecting: a failure at any write leaves the phone as it was | passing |
+| D-07 | 2 | `tests/unit/repo/sync-local.test.ts` | D-07 the other phone home zone and places arrive in the same step as its entries | passing |
+| D-02, P-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 P-01 opening, coming back, saving, leaving, waiting and syncing send nothing | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 when the app is usable after opening | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 when the app comes back to the front or online | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 one second after a saved change, not sooner | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 several saves within a second make one request | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/sync/engine.test.ts` | D-02 SYNC-01 every 2 minutes while on screen | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 after failures: 5 s, 15 s, 60 s, then every 2 minutes | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 a success starts the delays again at 5 s | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 stop cancels every timer | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 a change saved while a request is under way follows it without another trigger | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 it is sent at once with keepalive | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 also while another request is under way | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 the keepalive body stays within 60,000 bytes | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 nothing unsent: nothing is sent, and the 2 minute timer stops | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 its reply is lost: the next start sends the same again, and nothing is lost | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 more pages are fetched at once, from the last rev | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 450 unsent entries are all sent in one go | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 %s: the status says so, rows and the id list are kept, nothing is resent at once | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a success clears the problem and keeps the time of the last one until then | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 %s: it tries again later and the entry then arrives | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 %s stops everything, also after a restart | passing |
+| N-07 | 2 | `tests/unit/sync/engine.test.ts` | N-07 app-older looks for the app update | passing |
+| N-07 | 2 | `tests/unit/sync/engine.test.ts` | N-07 stop update-app: what was sent is taken, it stops, says so and looks for the update | passing |
+| D-04 | 2 | `tests/unit/sync/engine.test.ts` | D-04 409 new-number: a new phone number, and the unsent rows are sent again at once | passing |
+| BKP-02 | 2 | `tests/unit/sync/engine.test.ts` | BKP-02 stop lost-changes: it goes on at once with offers, without pulling first | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 413 halves the batch until it is taken, and everything arrives | passing |
+| D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-02 413 for a single record ends the round with the problem, without looping | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a refused record does not stop the others, and is named in the status | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 a refused record is not sent again until the next start | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 an id that cannot be saved: nothing is sent, and it does not fail loudly | passing |
+| D-07, SYNC-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 SYNC-07 a reply that cannot be stored leaves the rows unsent; the next round repeats them | passing |
+| D-04, SYNC-06 | 2 | `tests/unit/sync/engine.test.ts` | D-04 SYNC-06 a clock %s | passing |
+| D-06 | 2 | `tests/unit/sync/engine.test.ts` | D-06 the last backup | passing |
+| D-07 | 2 | `tests/unit/sync/engine.test.ts` | D-07 damaged rows are counted | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 one pair call: protocol, code and device id, no token; then the phone syncs with the token | passing |
+| F-09 | 2 | `tests/unit/sync/engine.test.ts` | F-09 the device id of the reply is taken over | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 %s: the phone stays unconnected | passing |
+| D-08 | 2 | `tests/unit/sync/engine.test.ts` | D-08 another server: nothing changes until join is chosen | passing |
+| P-05 | 2 | `tests/unit/sync/engine.test.ts` | P-05 connecting again after 401 lets the phone sync again, unsent rows included | passing |
+| P-09 | 2 | `tests/unit/sync/engine.test.ts` | P-09 it is in no log, status, problem or request body, whatever happens | passing |
+| P-01 | 2 | `tests/unit/sync/http.test.ts` | P-01 %s is a POST to api/<call> with no host: the app server only | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 the token is only in the Authorization header | passing |
+| P-05 | 2 | `tests/unit/sync/http.test.ts` | P-05 without a token there is no Authorization header | passing |
+| D-02 | 2 | `tests/unit/sync/http.test.ts` | D-02 keepalive is passed on | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 the reply is its status and its JSON | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 a body that is not JSON gives null | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 a network error rejects with nothing of the request in it | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 it gives up after 30 s, not sooner | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 a good reply is taken, with fields it does not know | passing |
+| BKP-02 | 2 | `tests/unit/sync/http.test.ts` | BKP-02 lost-changes comes with empty lists although something was sent | passing |
+| D-07 | 2 | `tests/unit/sync/http.test.ts` | D-07 %s is refused | passing |
+| P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-01 no field of the wire or token header in any file, and no server call path in the page code | passing (guard) |
+| P-09 | 2 | `tests/unit/build/home-build.test.ts` | P-09 only the service worker has a fetch | passing (guard) |
+| D-02 | 2 | `tests/unit/build/home-build.test.ts` | D-02 the page code has %s | passing |
+| D-02 | 2 | `tests/unit/build/home-build.test.ts` | D-02 the page code has its one fetch | passing |
+| P-09, D-02 | 2 | `tests/unit/inspection/source-scan.test.ts` | P-09 D-02 src/sync/http.ts is where the page fetches | passing |
+| D-07 | 2 | `tests/unit/inspection/source-scan.test.ts` | D-07 src/sync/ reaches storage only through src/repo/sync.ts: it imports no Dexie and no db module | passing (guard) |
+| D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 the home time zone chosen on the other phone | passing |
+| F-16, F-19, F-09, D-12 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | F-16 F-19 F-09 D-12 home name, temporary place, baby, parent names and pair answers, as the import lists them | passing |
+| D-09 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-09 settings equal to this phone's, other places and entries give nothing | passing |
+| D-11, D-07 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 D-07 nothing is listed while pages are left; the list comes with the last one, also after a restart | passing |
+| D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 a setting of this phone that the server does not take is listed with the server's value | passing |
+| D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 a phone whose own settings are stored is told nothing | passing |
+| D-11, D-02 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 D-02 a later sync lists no setting | passing |
+| D-11, D-12 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-11 D-12 OK takes it off the list and leaves the setting | passing |
+| D-08, D-11 | 2 | `tests/unit/repo/sync-first-settings.test.ts` | D-08 D-11 joining another server is a first sync with it | passing |
+| D-09, D-04 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09 D-04 it is skipped, byte for byte, and a full round starts; the rest of the file is imported | passing |
+| D-09 | 2 | `tests/unit/repo/sync-import-rev.test.ts` | D-09.110 a damaged row without a rev is still repaired from the file, and no full round starts | passing |
+| F-21 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 more than 50 medicine notices are all kept | passing |
+| F-21, D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | F-21 D-12 with 50 medicine notices a new one that is not medicine is left out | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a new notice pushes out the oldest that is not medicine, also when that is the only one | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 the values of a newer version's record: not listed | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a newer version's record with other values: listed | passing |
+| D-07, D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-07 D-12 a record that can't be read, so nothing to compare with: listed | passing |
+| D-02, SYNC-01 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 logging, editing, deleting and saving a setting | passing |
+| D-02 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 the entry is stored as ever | passing |
+| D-02 | 2 | `tests/unit/repo/sync-saved-hook.test.ts` | D-02 what a sync stores as sent or fetched is not one | passing |
+| D-04, D-05 | 2 | `tests/unit/sync/real-server.test.ts` | D-04 D-05 log, edit on both, delete: the same records on both phones and on the server | passing |
+
+## #242 Simulation and sync cases (Phase 2 piece 5, step b)
+
+Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's Python). Two app databases with the real repository code and the real server, started by `tests/sim/`. The simulation takes random steps from a seed, checks after every step that no unsent change is lost, revs never fall and `dirty` is right, and after a quiet end the four checks of design section 13. `npm run sim:long` runs new seeds for minutes. The faults of #245 are fixed, so the random runs leave nothing out: joining an unrelated server is one of their steps. Not covered: damaged local rows, a real browser and service worker, a phone's app upgrade, the nightly backup and restore commands (piece 7), D-12 pair answers, two requests inside the server at the same moment.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-04, D-05, D-07, D-02 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
+| D-04 | 2 | `tests/unit/sync/simulation.test.ts` | a seed repeats a run exactly | passing |
+| SYNC-08, D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-08 D-04 D-07 a lost answer, then an edit on the other phone | passing |
+| SYNC-09, D-09, D-12 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-09 D-09 D-12 first sync with a shared id that differs: the first one stays, the other is listed | passing |
+| SYNC-10, F-04, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-10 F-04 D-04 one timer, started and stopped on different phones: %s | passing |
+| SYNC-11, D-04, P-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-11 D-04 P-07 the server is restored from yesterday: %s | passing |
+| SYNC-11, D-04, D-09 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-11 D-09 D-04 a restored copy with a new server id: nothing is lost after both phones join it | passing |
+| SYNC-12, D-07, D-10, N-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-12 D-07 D-10 N-07 an old app against a new server: its entries are taken, newer records are left alone | passing |
+| SYNC-13, D-09, D-05 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-13 D-09 D-05 an old backup imported on a reinstalled phone %s replaces nothing newer | passing |
+| SYNC-14, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-14 D-07 the daily check finds a row that is missing on a phone | passing |
+| SYNC-15, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-15 D-04 a phone restored to an older day, edited twice and tried offline before it syncs | passing |
+| SYNC-16, D-11 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-16 D-11 a home time zone chosen on one phone reaches the other | passing |
+| SYNC-17, D-04, P-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-17 D-04 P-07 the server is restored twice in a row | passing |
+| SYNC-18, D-04, P-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-18 D-04 P-07 the server is restored and a phone is connected again before it syncs | passing |
+| D-09, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC D-09 D-04 FAULT joining an unrelated server: a synced entry replaces a different one without a word | passing |
+| D-09, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC D-09 D-04 FAULT joining an unrelated server: an unsent edit replaces a different entry without a word | passing |
+| D-04, N-09 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 N-09 FAULT an Undo while the change is on its way is dropped without a word, and the change comes back | passing |
+| D-04, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 F-04 FAULT a Stop is undone by sync when the start was still on its way: the timer runs again | passing |
+| D-05, F-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-05 F-07 FAULT deleting an entry this app cannot read never reaches the other phone | passing |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT server restored twice: one parent's edit replaces the other's and nobody is told | passing |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT a new server id after the server clock ran ahead: an old copy replaces an unsent edit | passing |
+| D-09, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-09 F-04 FAULT a backup made while each phone's nap timer runs cannot be imported | passing |
+| D-07, D-05 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-07 D-05 FAULT a deletion that matches the server's entry: the app rejects the whole reply | passing |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 FAULT a reply from before a server restore arrives late and puts an old rev back | passing |
+| D-09, F-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-09 F-04 a phone with its own running nap imports a backup with another phone's: both run, each can be stopped | passing |
+| D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-04 D-07 a lower rev in a reply that is not late is taken: a new server after a clock that ran ahead | passing |
+| D-05, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | D-05 D-04 deleting a row that is damaged on this phone only: the server deletes its own version and keeps the values | passing |
+| D-07, D-05 | 2 | `tests/unit/sync/engine.test.ts` | D-07 D-05 is read for a deletion, and refused for a record that was not one or for `kept` | passing |
+| D-09, F-04 | 2 | `tests/unit/io/import-check.test.ts` | D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0076) | passing |
+| D-09, F-04 | 2 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has another phone's running sleep B: B comes in beside it (ADR 0076) | passing |
+| F-04, N-09 | 2 | `tests/unit/repo/two-timers.test.ts` | F-04 N-09 one is switched and stopped, and each Undo works while the other runs | passing |
+| F-04, N-09 | 2 | `tests/unit/repo/two-timers.test.ts` | F-04 N-09 a timer started after the Stop still refuses its Undo, also beside an older one | passing |
+| F-04, D-09 | 2 | `tests/integration/two-timers.spec.ts` | F-04 D-09 two running feeds from a backup both show on Home; each is switched, stopped and undone | flaky (#245): the spec reloads before the import has finished; alone it failed 7 of 10 times |
+
+## #245 The corrected sync rules in the app, the server and the simulation
+
+Sync design 3.3, 4.1, 5.3 and 8 (ADRs 0074, 0075): `src/repo/sync.ts`, `server/baby_server/decide.py`, `tests/sim/`. One test for each changed rule, written before the code. `test_decide_against_model.py` and `test_model_phones.py` now run with all the model's rules; the FAULT cases of #242 above pass.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-04, N-09 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 N-09 a request that a later one overtook: the number and the list stay, and the phone sends again | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a refused request whose id a later answered one has already dropped changes nothing | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 every row with a rev gets 1,500,000,000,000 taken off, also a damaged one; dirty and localSeq stay | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 a row that is moved already is not moved again | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 connecting again to the same server, or not joining, moves nothing | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 D-07 the revs move in the transaction that saves the new server: a write that fails changes nothing | passing |
+| D-04 | 2 | `tests/unit/repo/sync-request.test.ts` | D-04 an unsent change sends the moved number as base; an offer adds the number again | passing |
+| D-05 | 2 | `tests/unit/repo/sync-request.test.ts` | D-05 the deletion of a row this app cannot read is still sent with base 1 after joining | passing |
+| D-04 | 2 | `server/tests/test_decide.py` | `test_D_04_row_6_a_base_the_server_does_not_have_proves_nothing` | passing |
+| N-09 | 2 | `server/tests/test_decide.py` | `test_N_09_row_6_an_undo_of_stop_wins_over_this_phones_own_stop_after_the_other_phone_edited` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_6_this_phones_own_deletion_on_top_is_not_an_ordinary_edit` | passing |
+| N-09 | 2 | `server/tests/test_decide.py` | `test_N_09_row_9_after_a_new_phone_number_an_undo_is_still_a_real_edit` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_row_8_after_a_new_phone_number_a_delete_of_the_old_values_is_a_real_edit` | passing |
+| D-05 | 2 | `server/tests/test_decide.py` | `test_D_05_offer_an_unread_deletion_with_base_1_only_deletes` | passing |
+| BKP-02 | 2 | `server/tests/test_decide.py` | `test_BKP_02_offer_3a_a_newer_copy_than_the_servers_is_stored` (now records `beat`) | passing |
+| D-04 | 2 | `server/tests/test_model_phones.py` | `test_D_04_a_history_of_issue_245_ends_without_a_fault` (the histories of the model's `CASES_245` this server can be given) | passing |
+
+Long run of 2026-12-30: 25 minutes, 4 processes, seeds from 245000: 2,875 runs, 365,597 steps, six faults. Five were in the simulation's own checks, now corrected. One stays open, and the text of the design has it too:
+
+- Seed 246297 (`BT_SIM_SEED=246297`): a connected phone loses a row (not by the app) and then imports a backup that holds it. The import starts the edit number at 1 again, row 4 of 4.1 takes it for a repeat, and the imported version is neither stored nor listed. **Fixed** in the next section.
+- Found by reading, not by a seed: a phone joins a restored copy while the server is full. Its offer of a newer copy is refused, the fetch then replaces it with the older one, and there is no notice (5.3). **Fixed** in the next section.
+
+## #242, #245 Findings of the second sync reviews
+
+| Requirement | Phase | Test file | Test | Status |
+|---|---|---|---|---|
+| D-05 | 2 | `tests/unit/repo/sync-results.test.ts` | D-05 it is thrown away: a delayed edit, answered by a restored server, brings no deleted entry back | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04 the row is unsent again, so a fetched record does not replace it | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a first sync with 60 differing shared entries lists all 60 | passing |
+| D-12 | 2 | `tests/unit/repo/sync-notices.test.ts` | D-12 a beaten version that is then lost too is kept from then on | passing |
+| D-11 | 2 | `tests/unit/repo/home-zone.test.ts` | D-11 the default is used, and the stored value stays | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 500 records of 16,000 bytes are taken | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 %s is refused (501 records, records over 16,000 bytes, rev, seq and since after 2100) | passing |
+| P-09 | 2 | `tests/unit/sync/http.test.ts` | P-09 a body over the cap is dropped while it is read, not to the end | passing |
+| D-09 | 2 | `server/tests/test_decide.py` | `test_D_09_row_4_a_repeat_of_a_stored_edit_number_with_values_no_version_has_is_listed` | passing |
+| F-04, D-09 | 2 | `tests/integration/two-timers.spec.ts` | (waits for the import to end before leaving the screen) | passing |
+
+The simulation has a `chain` step (fixed histories that random steps almost never make), does not count versions of an abandoned server, and allows a later change to give way after a new phone number only if the numbers differ.
+
 ## #250 Phase 2, piece 2: ask about events logged twice (D-12, same-event.md 2 to 5, 8 and 9)
 
 `{case}` stands for the cases of a `test.each` or a loop. Not covered here: D-12.60 to .63
@@ -4366,3 +5015,228 @@ D-09.22 above still holds for new records and for phone rows with no rev; D-09.1
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 after a search it runs again only when more than a day has passed | passing |
 | D-12, D-07 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 D-07 a search with no question and no stored number opens no write transaction | passing |
 | D-12 | 2 | `tests/unit/repo/pair-answers.test.ts` | D-12.42 with nothing stored, only a question that Home found sets the day to look back from | passing |
+
+## #253 Connect the phones, header line, Settings, notices (sync-and-server.md section 13, piece 6)
+
+`{case}` stands for the cases of a `test.each`. The browser tests run with `npm run test:home`.
+
+| Requirement | Phase | Test file | Test | Status |
+| --- | --- | --- | --- | --- |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 a phone that was never connected, or was disconnected by a parent, has no line | passing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 connected: Synced 2 min ago, and nothing about waiting when nothing waits | passing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 connected with unsent changes: the number waiting | passing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 just now, and connected before the first reply | passing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 offline: the time of the last sync in the home zone, and what waits | passing |
+| D-06, D-11 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 D-11 offline since before midnight: the day is said | passing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 minutes are counted across midnight | passing |
+| D-06, D-10 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 D-10 the fall-back night: elapsed time, not the clock faces (1:30 EDT to 1:32 EST is 1 h 2 min) | passing |
+| D-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 {case}: the words of section 2 | passing |
+| D-06, P-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-06 P-05 not connected offers Connect; connected offers Disconnect | passing |
+| P-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-05 {case} offers Connect again, with the words of section 2 | passing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 server full and other refused records: how many and the code | passing |
+| P-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-09 a code that is not a known word is never shown | passing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 damaged rows are counted | passing |
+| D-04 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-04 the clock line, fast and slow; none while the clocks agree | passing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 the check of 3.4: both counts, with a thousands separator | passing |
+| P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 the last backup | passing |
+| P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 No backup since: only when the last one is more than 2 days old | passing |
+| P-06 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone (Home says the server has no backup yet) | passing |
+| P-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-05 each way a setup code can fail has its own words | passing |
+| F-09, D-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 D-09 asked for a backup of another id, before connecting, on a phone with no entries of its own | passing |
+| F-09, D-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 D-09 not asked when {case} | passing |
+| D-12, F-21 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 F-21 a deleted medicine entry is named: medicine, dose, time | passing |
+| D-12, P-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 P-09 the medicine name is user text | passing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 an older dose says its day | passing |
+| D-12, F-21 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 F-21 facts only: no advice about the dose | passing |
+| D-04, D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-04 D-12 changed on both: both versions and the two answers | passing |
+| D-05 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-05 changed on both, entry deleted: the second answer is Bring back | passing |
+| D-04 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-04 only the answers the notice has are offered | passing |
+| D-07 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-07 a repaired entry | passing |
+| D-11 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-11 a setting changed by the first sync, in the import's words: {case} | passing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 nothing to check, no button | passing |
+| D-12, F-21 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12.63 F-21 a deleted medicine entry has the medicine button | passing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 questions and notices are counted together | passing |
+| D-12 | 2 | `tests/unit/ui/sync-vm.test.ts` | D-12 without notices it says what it said before | passing |
+| P-05, D-07 | 2 | `tests/unit/sync/connect.test.ts` | P-05 D-07 a 401 removes the token and keeps every entry and unsent change | passing |
+| D-06, P-05 | 2 | `tests/unit/sync/connect.test.ts` | D-06 P-05 disconnect removes the token and keeps every entry; nothing more is sent, also after a restart | passing |
+| D-04, D-06 | 2 | `tests/unit/sync/connect.test.ts` | D-04 D-06 a reply that arrives after disconnecting changes nothing and brings no token back | passing |
+| D-06 | 2 | `tests/unit/sync/connect.test.ts` | D-06 connecting again to the same server keeps since and seen, and sends what waited | passing |
+| P-09 | 2 | `tests/unit/sync/connect.test.ts` | P-09 a refusal code that is not a known word is not kept: {case} | passing |
+| P-06 | 2 | `tests/unit/sync/connect.test.ts` | P-06 backupAt {case} is accepted | passing (pins existing behaviour) |
+| P-06 | 2 | `tests/unit/sync/connect.test.ts` | P-06 backupAt {case} is outside 2020 to 2100: the reply is applied and the time counts as unknown | passing |
+| P-09, P-05 | 2 | `tests/unit/sync/connect.test.ts` | P-09 P-05 {case} is sent with credentials 'omit' | passing |
+| F-09, D-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 D-09 the phone is then that id, for new entries, after a restart and when it connects | passing |
+| F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused on a connected phone | passing |
+| F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused once the phone has an entry of its own | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 145 kB passes as the home build and fails as the Pages build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 150 kB fails as the home build | passing |
+| P-09, D-02 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 D-02 the page may fetch in the home build only | passing |
+| P-09, P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 P-01 an outside address still fails the home build | passing (pins existing behaviour) |
+| P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-01 package.json has one script per build | passing |
+| P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-01 CI checks the home bundle and runs the browser tests against the home server | passing (pins existing behaviour) |
+| P-09 | 2 | `tests/unit/build/home-build.test.ts` | P-09 the policy has connect-src 'none' | passing (pins existing behaviour) |
+| P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-01 nothing of Connect is in any file | passing (pins existing behaviour) |
+| D-06 | 2 | `tests/unit/build/home-build.test.ts` | D-06 the home build has Connect: {case} | passing |
+| P-09, P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-09 P-01 the home policy allows connections to its own origin only, and is otherwise the Pages policy | passing |
+| P-09, N-04 | 2 | `tests/unit/build/home-build.test.ts` | P-09 N-04 the built home app passes its bundle check, within 150 kB | passing |
+| D-06, SYNC-01, D-02, F-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone | passing |
+| P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 a wrong code connects nothing and says so; the right one then works | passing |
+| P-05, D-07 | 2 | `tests/home-app/sync.spec.ts` | P-05 D-07 a phone cut off keeps its entries, drops its token, and sends them after a new code | passing |
+| D-06, N-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 N-09 a change that arrives while a parent is typing keeps the typed text, and Save does not overwrite it | passing |
+| D-12, F-21 | 2 | `tests/home-app/sync.spec.ts` | D-12.63 F-21 a medicine entry deleted by the other phone is named on Home until tapped away, before other events | passing |
+| D-12 | 2 | `tests/home-app/sync.spec.ts` | D-12.60 D-12.62 the same diaper on both phones: both ask; settled on one it is gone on the other; Undo brings both back on both | passing |
+| F-09, D-09 | 2 | `tests/home-app/sync.spec.ts` | F-09 D-09 "Was this backup made on this phone?": Yes takes over the old id, also for what is sent | passing |
+| N-01 | 2 | `tests/home-app/sync.spec.ts` | N-01 the header line and the Settings part fit 320 px | passing |
+| N-04 | 2 | `tests/home-app/sync.spec.ts` | N-04 Home of a connected phone opens within 2 s | passing; on a busy PC it can exceed 2 s (the reload interrupts the first upload of 200 entries) |
+| P-06, D-07 | 2 | `tests/unit/sync/connect.test.ts` | P-06 D-07 a backupAt out of bounds does not stop syncing | passing |
+| D-12 | 2 | `tests/unit/sync/same-event-sync.test.ts` | D-12.61 row {6, 7, 11, 12, 19, 21 to 28}: each in both orders of sync (`npm run sim`) | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 D-07 the entry changed since: refused, nothing is written and the notice stays | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 D-04 both versions of a notice can be read on the screen | passing |
+| D-12, D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 D-05 Bring back is not offered while a copy is live, so a dose is not doubled | passing |
+| D-12, D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12.62 {case}: the removed entry comes back as a copy, the deletion stays | passing |
+| D-12 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 a sync that brought an entry older than 7 days asks for the full search; a newer one does not | passing |
+| F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-09 a phone with no entries of its own says so | passing |
+| D-07, N-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 N-09 "Keep as it is" and "Use the other version" undone {at once, after a sync}; "Bring back" undone; an OK undone | passing |
+| D-07, D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 N-09 after a sync {changed, deleted} the entry: "Keep as it is" undone brings the notice back; "Use the other version" and "Bring back" leave the entry and list the notice again | passing |
+| F-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-04 Undo or "Bring back" never starts a second timer | passing |
+| D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 a deleted notice offers no Bring back while a copy is live | passing |
+| D-05, SYNC-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 SYNC-04 a connected phone undoes the delete of an entry with rev null with a copy | passing |
+| F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-09 a new id before connecting (every entry stays); refused once connected | passing |
+| P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 connected, told by the server, and no backup yet | passing |
+| F-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 a phone id the server has under the other name: only what is known, and when to stop | passing |
+| D-07, N-09 | 2 | `tests/home-app/sync.spec.ts` | D-07 N-09 an answer to a notice can be undone: the other version is offered again | passing |
+| P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 Settings: the code is left as typed by the phone, goes once another server answers it, and Cancel keeps the focus | passing |
+| F-09 | 2 | `tests/home-app/sync.spec.ts` | F-09 a phone that holds the other phone's ID is told when to stop, and can take an ID of its own | passing |
+| N-04 | 2 | `tests/home-app/sync.spec.ts` | N-04 Home opens within 2 s with 16,666 entries unsent and no connection | passing |
+| D-12, F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 the same dose from the other phone is asked about{, the clock set back}; what came in by import keeps its author | passing |
+| D-12, F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 F-09 an import after a new id works and notes nothing as taken | passing |
+| D-06 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-06 the app's own untouched Home and time zone are not counted | passing |
+| D-07 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 the server's next word of the same version is not dropped as answered | passing |
+
+## #256 Start command, deploy, backup and restore (Phase 2 piece 7)
+
+pytest, from `server/`. The commands, options and file names assumed are listed at the top of `server/tests/ops.py`. Tests of file modes and of the socket from systemd are skipped on Windows and run in CI on Linux. Real systemd, a real drive and the README on a Pi are left to piece 8 (design §13).
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_BKP_01_three_nights_give_three_dated_readable_copies` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_new_drive_is_marked_with_this_databases_server_id` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_new_drive_never_takes_over_another_databases_drive` | passing |
+| BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_01_the_name_is_the_utc_date_also_at_midnight_and_on_dst_nights` | passing |
+| BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_01_a_second_backup_on_one_day_keeps_one_good_copy_of_that_day` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_an_empty_database_is_backed_up_too` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_missing_database_is_refused_and_not_made` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_missing_drive_gives_a_copy_on_the_sd_card` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_folder_that_is_not_a_mount_point_gets_nothing` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_drive_without_this_databases_marker_gets_nothing` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_full_drive_or_a_damaged_copy_leaves_the_drive_as_it_was` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_copy_with_fewer_records_than_the_last_good_one_is_not_taken` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_copy_with_a_lower_highest_rev_than_the_last_good_one_is_not_taken` | passing |
+| P-06, BKP-02 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_BKP_02_the_first_backup_after_a_restore_of_an_older_copy_succeeds` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_entries_written_while_it_copies_give_a_whole_copy` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_it_takes_the_entries_that_are_only_in_the_wal_file` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_it_keeps_the_newest_30_by_count_not_by_date` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_failed_night_removes_none_of_the_30` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_week_without_the_drive_keeps_the_newest_3_on_the_sd_card` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_backupAt_is_null_until_a_backup_was_made` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_backupAt_is_the_time_of_the_last_good_copy_on_the_drive` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_backup.py` | `test_BKP_03_a_failed_backup_and_the_sd_copy_leave_backupAt_as_it_was` | passing |
+| P-06 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_a_damaged_status_file_gives_no_backup_time_and_sync_still_works` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_backup.py` | `test_P_06_BKP_01_killed_at_any_step_the_drive_holds_only_whole_copies` | passing |
+| P-05 | 2 | `server/tests/test_cli_backup.py` | `test_P_05_copies_and_the_status_file_can_be_read_by_their_owner_only` | passing in CI (Linux only) |
+| P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_the_data_is_the_backups` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_the_old_database_is_moved_aside_never_deleted` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_a_second_restore_keeps_what_the_first_one_put_aside` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_after_a_power_cut_the_wal_file_is_moved_with_its_database` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_the_same_server_keeps_its_id_and_the_larger_rev_counter` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_the_backups_counter_is_kept_when_it_is_the_larger` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_a_clock_that_once_ran_ahead_does_not_lock_the_phones_out` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_restore.py` | `test_D_04_P_07_without_a_readable_file_of_the_same_server_the_server_gets_a_new_id` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_without_the_drive_it_restores_the_sd_card_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_a_backup_that_is_no_good_stops_everything` | passing |
+| P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_the_running_server_lets_go_and_answers_503_until_the_answer` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_after_restore_the_server_writes_into_the_restored_file` | passing |
+| P-07, BKP-02 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_02_killed_at_any_step_it_can_be_run_again` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_check_accepts_a_sound_database_and_changes_nothing` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_check_refuses_what_is_no_sound_database` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_check_does_not_make_a_missing_database` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_opens_no_port_and_leaves_no_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_fails_on_a_bad_newest_copy_and_still_cleans_up` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_takes_the_newest_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_restore_test_without_a_copy_to_read_says_so` | passing |
+| P-05 | 2 | `server/tests/test_cli_restore.py` | `test_P_05_the_restored_and_the_moved_files_can_be_read_by_their_owner_only` | passing in CI (Linux only) |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_starts_the_server_with_the_apps_files` | passing |
+| P-09, P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_09_P_05_serve_opens_only_the_named_port_on_127_0_0_1` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_without_a_database_answers_503_and_makes_none` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_with_a_damaged_database_still_starts_and_answers_503` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_without_a_port_or_a_socket_from_systemd_is_refused` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_serve_without_a_port_uses_the_socket_that_systemd_holds` | passing in CI (Linux only) |
+| P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_05_phones_add_makes_a_database_only_its_owner_can_read` | passing in CI (Linux only) |
+| P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_05_every_command_runs_with_umask_077` | passing in CI (Linux only) |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_deploy_switches_to_a_release_that_starts` | passing |
+| N-06, N-07 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_N_07_deploy_copies_the_database_before_the_update` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_a_release_that_does_not_start_leaves_the_old_one_running` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_deploy_refuses_what_is_no_release_and_restarts_nothing` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_deploy_does_not_update_over_a_damaged_database` | passing |
+| P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_P_05_each_service_runs_as_its_own_user_with_umask_077` | passing |
+| P-09 | 2 | `server/tests/test_serve_deploy.py` | `test_P_09_no_service_has_a_way_out_of_the_pi` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_each_service_runs_its_command` | passing |
+| N-06 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_the_server_restarts_after_a_crash_and_has_a_memory_limit` | passing |
+| N-06, P-05 | 2 | `server/tests/test_serve_deploy.py` | `test_N_06_P_05_the_socket_unit_holds_the_port_on_127_0_0_1_only` | passing |
+| P-06, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_P_06_P_07_the_timers_make_a_missed_run_up` | passing |
+| N-08, P-07 | 2 | `server/tests/test_serve_deploy.py` | `test_N_08_P_07_the_readme_shows_how_to_run_each_command` | passing |
+| P-01, P-05 | 2 | `server/tests/test_repo_files.py` | `test_P_01_P_05_git_ignores_databases_and_the_host_file` | passing |
+| P-01, P-05 | 2 | `server/tests/test_repo_files.py` | `test_P_01_P_05_no_committed_file_names_the_real_machine_or_a_home_folder` | passing |
+| P-05 | 2 | `server/tests/test_repo_files.py` | `test_P_05_the_deploy_files_hold_no_port_number` | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_beaten_is_capped_and_every_replaced_version_is_still_told` | passing |
+| D-12, BKP-02 | 2 | `server/tests/test_beaten_cap.py` | `test_D_12_BKP_02_what_offers_replace_is_all_told_although_offers_do_not_fetch` | passing |
+| P-06 | 2 | `server/tests/test_cli_faults.py` | `test_P_06_a_copy_that_holds_more_is_kept_when_the_day_is_copied_again` | passing |
+| P-06 | 2 | `server/tests/test_cli_faults.py` | `test_P_06_without_a_status_file_the_newest_copy_on_the_drive_is_the_measure` | passing |
+| P-06 | 2 | `server/tests/test_cli_faults.py` | `test_P_06_a_damaged_copy_of_the_same_day_is_replaced` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_faults.py` | `test_BKP_03_when_the_card_fails_too_it_says_that_there_is_no_backup_at_all` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_faults.py` | `test_BKP_03_an_sd_copy_of_a_database_that_lost_entries_pushes_no_older_copy_out` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_no_backup_while_a_restore_is_unfinished` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_no_phone_command_while_a_restore_is_unfinished` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_the_database_itself_is_not_taken_as_a_copy` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_busy_database_stops_the_restore_and_it_can_be_run_again` | passing |
+| D-04, P-07 | 2 | `server/tests/test_cli_faults.py` | `test_D_04_P_07_an_unreadable_note_gives_a_new_id` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_move_that_keeps_failing_says_what_to_do_and_loses_nothing` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_file_that_is_gone_before_it_is_moved_is_no_fault` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_an_error_in_the_middle_says_how_to_go_on` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_a_marker_that_cannot_be_written_is_put_right_by_the_next_backup` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_serve_refuses_a_folder_without_the_app` | passing |
+| P-05 | 2 | `server/tests/test_cli_faults.py` | `test_P_05_root_is_refused_at_another_users_database` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_deploy_leaves_a_real_folder_in_the_links_place_alone` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_no_deploy_while_a_restore_is_unfinished` | passing |
+| P-05 | 2 | `server/tests/test_cli_faults.py` | `test_P_05_deploy_changes_nothing_unless_funnel_is_surely_off` | passing |
+| P-05 | 2 | `server/tests/test_cli_faults.py` | `test_P_05_funnel_off_lets_the_deploy_go_on` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_a_restart_command_that_fails_or_is_missing_counts_as_not_started` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_without_a_database_a_release_that_answers_503_has_started` | passing |
+| N-06 | 2 | `server/tests/test_cli_faults.py` | `test_N_06_health_is_the_status_or_nothing` | passing |
+| N-07 | 2 | `server/tests/test_cli_faults.py` | `test_N_07_the_newest_3_copies_from_before_updates_are_kept` | passing |
+| P-07 | 2 | `server/tests/test_cli_faults.py` | `test_P_07_restore_test_fails_on_a_copy_that_lacks_a_table` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_a_phone_cut_off_since_the_copy_stays_out_without_a_question` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_a_lost_phones_token_does_not_come_back_with_a_new_phone_of_its_name` | passing |
+| P-07, BKP-04 | 2 | `server/tests/test_cli_restore.py` | `test_P_07_BKP_04_an_interrupted_restore_keeps_the_server_closed` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_as_root_deploy_works_in_the_servers_folder_as_its_owner` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_the_readme_shows_how_to_cut_off_a_lost_phone_and_after_disconnect` | passing |
+| N-08, P-07 | 2 | `server/tests/test_cli_review.py` | `test_N_08_P_07_the_readme_covers_a_dead_card_a_replugged_drive_and_a_failed_update` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_a_copy_whose_tables_are_not_exactly_ours_is_refused` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_check_refuses_a_meta_table_that_is_not_valid` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_check_refuses_a_file_larger_than_the_server_makes_them` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_review.py` | `test_BKP_03_a_database_that_is_not_quite_right_still_gets_a_copy_on_the_sd_card` | passing |
+| P-05 | 2 | `server/tests/test_cli_review.py` | `test_P_05_install_runs_python_isolated_and_from_the_root_folder` | passing |
+| N-06, N-07 | 2 | `server/tests/test_cli_review.py` | `test_N_06_N_07_deploy_prints_the_restore_line_when_no_release_answers` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_restore_works_without_a_drive` | passing |
+| N-06 | 2 | `server/tests/test_cli_review.py` | `test_N_06_each_release_brings_its_own_libraries` | passing |
+| BKP-03 | 2 | `server/tests/test_cli_review.py` | `test_BKP_03_copies_of_another_database_on_the_card_are_left_alone` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_while_a_restore_is_unfinished_every_refusal_says_how_to_finish` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_review.py` | `test_P_06_BKP_01_a_copy_with_a_broken_index_is_refused` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_restore_refuses_a_copy_with_a_broken_index` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_the_wal_file_of_an_unreadable_database_is_moved_aside` | passing |
+| P-07 | 2 | `server/tests/test_cli_review.py` | `test_P_07_a_request_already_under_way_saves_nothing_once_a_restore_began` | passing |
+| P-06, BKP-01 | 2 | `server/tests/test_cli_review.py` | `test_P_06_BKP_01_a_copy_is_flushed_before_it_gets_its_name_and_its_folder_after` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_a_backup_time_from_a_clock_that_was_ahead_is_forgotten` | passing |
+| N-07 | 2 | `server/tests/test_cli_review.py` | `test_N_07_deploy_keeps_its_new_copy_when_the_clock_is_behind` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_new_drive_on_another_databases_drive_says_what_to_do` | passing |
+| P-06 | 2 | `server/tests/test_cli_review.py` | `test_P_06_a_restore_during_a_backup_keeps_its_own_starting_point` | passing |

@@ -16,6 +16,7 @@ npm ci
 - `npm run test:tz -- <Zone>` runs them under a given time zone, e.g. `npm run test:tz -- Asia/Kolkata`. A plain `TZ=... npm test` is silently ignored on some platforms (Windows Git Bash), and the dev machine's own zone can hide host-zone bugs, so CI runs UTC, Asia/Kolkata and Pacific/Kiritimati.
 - `npm run test:e2e` runs the Playwright tests (iPhone 13 WebKit; the upgrade-in-another-tab and Android backup download tests also run in Android Chromium). First run `npx playwright install webkit chromium`.
 - `npm run typecheck` runs the TypeScript check.
+- `npm run sim` runs the sync cases and the simulation of two phones and the real server (about a minute); `npm run sim:long -- 15 4` runs new random histories for 15 minutes in 4 processes. Both need the server's Python packages (`server/.venv`, or `BT_SERVER_PYTHON`); without them `npm test` skips these tests. CI runs `npm run sim` in the job `sync`. A failure prints a seed: `BT_SIM_SEED=n npm run sim` shows its shortest history.
 
 ## Build
 
@@ -25,6 +26,8 @@ npm run check:bundle
 ```
 
 `check:bundle` fails if the built output references any external URL.
+
+`npm run build:home` makes the build for the home server in `dist-home/`: the same commit plus the sync code (`vite.home.config.ts`, `src/home.ts`). Settings in that build has "Home server" for connecting a phone with a setup code; see `docs/design/sync-and-server.md`. `npm run check:bundle:home` checks it (at most 150 kB). `npm run test:home` runs two phones in a browser against the real server on 127.0.0.1; it needs the server's Python packages (`server/.venv`, or `BT_SERVER_PYTHON`). The Pages build has no sync code.
 
 `npm run build:trial` makes the clearly marked test build in `dist-trial/`, for trying a change with made-up data only: the name "Baby TEST", another icon colour, a "TEST" line on every screen and backups named `TEST-…`. `npm run test:e2e:trial` runs its browser tests (not part of CI). CI never publishes `dist-trial/`. See ADR 0062.
 

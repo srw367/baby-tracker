@@ -8,7 +8,7 @@ import type { AnswerResult } from '../../repo/entries';
 import { dayKeyOf } from '../../time/days';
 import { READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Wait } from '../components/wait-to-read';
-import type { Screen } from '../context';
+import type { CheckAnswer, CheckItem, Screen } from '../context';
 import { h } from '../dom';
 import { offerUndo } from '../undo';
 import { buildTwiceVm, CHANGED_TEXT, doneText, NOTHING_LEFT_TEXT, SAVE_FAILED_TEXT } from '../view/twice-vm';
@@ -20,6 +20,7 @@ interface Data {
   deviceId: Uuid;
   units: 'us' | 'metric';
   names: Map<Uuid, string>;
+  notices: CheckItem[];
 }
 
 const nodes = (parts: Part[]): Array<Node | string> => parts.map((p) => (typeof p === 'string' ? p : h('bdi', {}, p.user)));
@@ -75,6 +76,36 @@ export const twice: Screen = (root, ctx, route) => {
     if (c.do === 'back') return ctx.entries.bringBack(q, c.id);
     return ctx.entries.leaveDeleted(q);
   };
+
+  /** An answer to a sync's notice (home build). One transaction, refused when what it named has changed. */
+  async function tell(item: CheckItem, run: CheckItem['choices'][number]['run'], sig: string): Promise<void> {
+    if (busy || locked === sig) return;
+    busy = true;
+    say('');
+    const result = await run().catch(() => ({ failed: SAVE_FAILED_TEXT }));
+    busy = false;
+    if (!('failed' in result)) {
+      locked = sig;
+      answered.add(item.key);
+      focusNext = true;
+      offerBack(result);
+    } else if (left) ctx.toast.show({ parts: [result.failed] });
+    else {
+      say(result.failed);
+      subscribe(); // read again: the change may not have been announced
+    }
+  }
+
+  /** The same Undo as after a "Logged twice?" answer (N-09). */
+  function offerBack({ done, undo }: Extract<CheckAnswer, { done: string }>): void {
+    if (!undo) return ctx.toast.show({ parts: [done] });
+    const back = () =>
+      void undo().then((said) => {
+        ctx.toast.show({ parts: [said] });
+        recount();
+      });
+    ctx.toast.show({ parts: [done], undo: back });
+  }
 
   async function answer(q: Question, c: Choice, sig: string): Promise<void> {
     if (busy || locked === sig) return;
@@ -148,26 +179,47 @@ export const twice: Screen = (root, ctx, route) => {
     return box;
   }
 
+  /** Questions and notices in one list, medicine first (sync-and-server.md 4.3). */
+  function listOf(d: Data): Array<Question | CheckItem> {
+    if (only !== undefined) return d.questions.filter((q) => q.a.entry.id === only || q.b?.entry.id === only);
+    const medicine = (x: Question | CheckItem) => ('ask' in x ? x.a.entry.kind === 'medicine' : x.medicine);
+    const all = [...d.notices, ...d.questions];
+    return [...all.filter(medicine), ...all.filter((x) => !medicine(x))];
+  }
+  const idOf = (x: Question | CheckItem): string => ('ask' in x ? keyOf(x) : x.key);
+
+  function noticeNodes(item: CheckItem, sig: string): Node[] {
+    return [
+      h('p', { class: 'twice-intro' }, ...nodes(item.intro)),
+      h('ol', { class: 'twice-cards' }, ...item.lines.map((line) => h('li', { class: 'twice-card' }, h('span', {}, ...nodes(line))))),
+      h('div', { class: 'twice-answers' }, ...item.choices.map((c) => button(c.label, true, () => void tell(item, c.run, sig)))),
+    ];
+  }
+
   function paint(): void {
     if (!data) return;
     const d = data;
-    const list = only === undefined ? d.questions : d.questions.filter((q) => q.a.entry.id === only || q.b?.entry.id === only);
-    const q = list[0];
+    const list = listOf(d);
+    const first = list[0];
+    const q = first && 'ask' in first ? first : undefined;
+    const item = first && !('ask' in first) ? first : undefined;
     const vm = q ? buildTwiceVm({ question: q, homeZone: d.homeZone, now: ctx.now(), deviceId: d.deviceId, names: d.names, units: d.units }) : null;
     // "2 of 3": the answers of this visit that are still answered come before the open ones.
-    const before = [...answered].filter((k) => !list.some((x) => keyOf(x) === k)).length;
-    const position = q ? `${before + 1} of ${before + list.length}` : '';
-    const sig = JSON.stringify([vm, position, q && [q.a.localSeq, q.a.entry.rev, q.b?.localSeq, q.b?.entry.rev]]);
+    const before = [...answered].filter((k) => !list.some((x) => idOf(x) === k)).length;
+    const position = first ? `${before + 1} of ${before + list.length}` : '';
+    const sig = JSON.stringify([vm, item?.sig, position, q && [q.a.localSeq, q.a.entry.rev, q.b?.localSeq, q.b?.entry.rev]]);
     if (sig === signature) return;
     signature = sig;
     locked = '';
-    const key = q ? keyOf(q) : '';
+    const key = first ? idOf(first) : '';
     if (key !== shownKey) say('');
     shownKey = key;
     dropWaits();
     counter.textContent = position;
     title.textContent = vm ? vm.heading : 'Events to check';
-    if (!q || !vm) {
+    if (item) {
+      body.replaceChildren(...noticeNodes(item, sig));
+    } else if (!q || !vm) {
       body.replaceChildren(h('p', {}, NOTHING_LEFT_TEXT));
     } else {
       body.replaceChildren(
@@ -195,6 +247,8 @@ export const twice: Screen = (root, ctx, route) => {
         ...vm.beside.map((x) => h('p', { class: 'muted twice-beside' }, `${x.label} `, ...x.items.flatMap((item, i) => [...(i > 0 ? ['; '] : []), ...nodes(item)]))),
         answers(q, vm, sig),
       );
+    }
+    if (first) {
       // The wait is counted from when the question is on screen (D-12): showing it, on a slow phone, comes first.
       const drawn = waits;
       requestAnimationFrame(() =>
@@ -210,8 +264,9 @@ export const twice: Screen = (root, ctx, route) => {
   }
 
   const load = async (): Promise<Data> => {
-    const [homeZone, deviceId, units, questions] = await Promise.all([
+    const [homeZone, deviceId, units, questions, notices] = await Promise.all([
       ctx.settings.getHomeZone(), ctx.settings.getDeviceId(), ctx.settings.getUnits(), ctx.entries.questions(),
+      only === undefined ? (ctx.server?.checks() ?? []) : [],
     ]);
     const names = new Map<Uuid, string>();
     const q = only === undefined ? questions[0] : questions.find((x) => x.a.entry.id === only || x.b?.entry.id === only);
@@ -219,7 +274,7 @@ export const twice: Screen = (root, ctx, route) => {
       const name = typeof id === 'string' ? await ctx.settings.getParentName(id) : null;
       if (name !== null) names.set(id as Uuid, name);
     }
-    return { questions, homeZone, deviceId, units, names };
+    return { questions, homeZone, deviceId, units, names, notices };
   };
   function subscribe(): void {
     stopWatch();

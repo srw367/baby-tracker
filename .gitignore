@@ -12,6 +12,7 @@ __pycache__/
 develop-eggs/
 dist/
 dist-trial/
+dist-home/
 downloads/
 eggs/
 .eggs/
@@ -236,3 +237,9 @@ playwright-report/
 baby-tracker-*.json
 baby-tracker-*.txt
 *baby-tracker-[0-9]*
+
+# Server databases hold real entries (Phase 2)
+*.sqlite*
+
+# The host names, addresses and ports of the real machine (server/host.env.example shows the shape)
+host.env

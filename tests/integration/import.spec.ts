@@ -287,13 +287,27 @@ test.describe('D-09.34 refusals show their reason, change nothing and offer anot
     });
   }
 
-  test('D-09.34 a running timer on the phone and a different running sleep in the file: the running-timer text, nothing changed', async ({ page, context, baseURL }) => {
+  // ADR 0076: another phone's running timer comes in beside this phone's; a second one from the same phone does not.
+  test("D-09.34 F-04 a running timer on the phone and another phone's running sleep in the file: accepted, both run", async ({ page, context, baseURL }) => {
+    await fixClock(context);
+    await open(page, baseURL, '#/settings');
+    await seedSleep(page, { id: ID_SLEEP, start: T - 20 * MIN, type: 'night' });
+    await openImport(page, baseURL);
+    await pickFile(page, asFile(envelope({ entries: [fileRunningSleep(E3, T - 10 * MIN)] }))); // createdBy: DEVICE, not this phone
+    await importButton(page).click();
+    await expect(main(page).getByText(IMPORTED)).toBeVisible();
+    const running = (await getAll<{ id: string; running: number }>(page, 'entries')).filter((e) => e.running === 1);
+    expect(running.map((e) => e.id).sort()).toEqual([ID_SLEEP, E3].sort());
+  });
+
+  test('D-09.34 F-04 a running timer on the phone and a second running sleep from the same phone in the file: the running-timer text, nothing changed', async ({ page, context, baseURL }) => {
     await fixClock(context);
     await open(page, baseURL, '#/settings');
     await seedSleep(page, { id: ID_SLEEP, start: T - 20 * MIN, type: 'night' });
     const before = await dumpAll(page);
+    const createdBy = (await getAll<{ createdBy: string }>(page, 'entries'))[0]!.createdBy;
     await openImport(page, baseURL);
-    await pickFile(page, asFile(envelope({ entries: [fileRunningSleep(E3, T - 10 * MIN)] })));
+    await pickFile(page, asFile(envelope({ entries: [fileRunningSleep(E3, T - 10 * MIN, { createdBy })] })));
     await refusedShown(page);
     await expect(main(page).getByText(TXT.running)).toBeVisible();
     expect(await dumpAll(page)).toEqual(before);

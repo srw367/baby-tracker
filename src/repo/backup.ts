@@ -18,6 +18,7 @@ import { matchesPreview, planMerge, writesOf } from '../io/merge';
 import type { ImportPlan, ImportSummary, LocalSnapshot, PlanResult } from '../io/merge';
 import { EARLIEST_TIME_MS, LATEST_TIME_MS } from '../domain/limits';
 import type { Deps } from './deps';
+import { isConnected, noteImported, startFullRound } from './sync-flag';
 
 export type ApplyResult = { ok: true; summary: ImportSummary } | { ok: false; refusal: Refusal };
 
@@ -38,7 +39,7 @@ export interface BackupHooks {
 export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks = {}) {
   /** Reads what planMerge needs. Call inside a transaction that covers the three tables. */
   async function readLocals(checked: CheckedFile): Promise<LocalSnapshot> {
-    const [entries, places, settings, running, nEntries, nPlaces, nSettings, nPairs, medicineProducts] = await Promise.all([
+    const [entries, places, settings, running, nEntries, nPlaces, nSettings, nPairs, medicineProducts, connected] = await Promise.all([
       db.entries.bulkGet(checked.entries.map((e) => e.id)),
       db.places.bulkGet(checked.places.map((p) => p.id)),
       db.sharedSettings.bulkGet([...checked.sharedSettings.map((s) => s.key), 'tempLocation']),
@@ -49,6 +50,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
       db.sharedSettings.where('key').startsWith(PAIR_PREFIX).count(),
       checked.sharedSettings.some((s) => s.key.startsWith(MEDICINE_PRODUCT_PREFIX))
         ? db.sharedSettings.where('key').startsWith(MEDICINE_PRODUCT_PREFIX).toArray() : [],
+      isConnected(db),
     ]);
     const map = (keys: string[], rows: unknown[]) => {
       const m = new Map<string, unknown>();
@@ -63,6 +65,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
       sharedSettings: map([...checked.sharedSettings.map((s) => s.key), 'tempLocation'], settings),
       runningLocal: running,
       medicineProducts,
+      connected,
       counts: { entries: nEntries, places: nPlaces, sharedSettings: nSettings - nPairs, pairSettings: nPairs },
     };
   }
@@ -96,7 +99,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
     async planImport(checked: CheckedFile): Promise<PlanResult> {
       try {
         if (!isCheckedFile(checked)) return { ok: false, refusal: refuse('bad-envelope') };
-        const locals = await db.transaction('r', db.entries, db.places, db.sharedSettings, () => readLocals(checked));
+        const locals = await db.transaction('r', db.entries, db.places, db.sharedSettings, db.deviceMeta, () => readLocals(checked));
         return planFrom(checked, locals);
       } catch {
         return { ok: false, refusal: refuse('write-failed') };
@@ -104,7 +107,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
     },
 
     /** The write: all or nothing. Never rejects; every failure is a Refusal value. */
-    async applyImport(checked: CheckedFile, plan: ImportPlan, fileSize: number): Promise<ApplyResult> {
+    async applyImport(checked: CheckedFile, plan: ImportPlan, fileSize: number, within?: () => Promise<() => void>): Promise<ApplyResult> {
       try {
         if (!isCheckedFile(checked) || writesOf(plan) === undefined) return { ok: false, refusal: refuse('changed') };
 
@@ -119,10 +122,12 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
           return { ok: false, refusal: refuse('over-budget') };
         }
 
-        const summary = await db.transaction('rw', db.entries, db.places, db.sharedSettings, async () => {
+        let committed: (() => void) | undefined;
+        const summary = await db.transaction('rw', db.entries, db.places, db.sharedSettings, db.deviceMeta, async () => {
           const again = planFrom(checked, await readLocals(checked));
           if (!again.ok) throw new RefusedError(again.refusal);
           if (!matchesPreview(plan, again.plan)) throw new ImportChangedError();
+          committed = await within?.(); // part of the same write (the "same phone" answer), before any record
           const writes = writesOf(again.plan) ?? [];
           for (const w of writes) if (!isValidToWrite(w.table, w.record)) throw new ImportChangedError();
           const rows = (table: Table, mode: 'add' | 'put') => writes.filter((w) => w.table === table && w.mode === mode).map((w) => w.record);
@@ -133,8 +138,11 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
           await db.sharedSettings.bulkPut(rows('sharedSettings', 'put') as never[]);
           await db.entries.bulkAdd(rows('entries', 'add') as never[]);
           await db.entries.bulkPut(rows('entries', 'put') as never[]);
+          await noteImported(db, (rows('entries', 'add') as unknown as { id: string }[]).map((r) => r.id));
+          if (again.plan.outcomes.some((o) => o.reason === 'local-damaged')) await startFullRound(db);
           return again.plan.summary;
         });
+        committed?.();
         try {
           hooks.onImported?.();
         } catch {

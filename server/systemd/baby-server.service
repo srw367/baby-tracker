@@ -1,0 +1,47 @@
+# The server. It is started by the socket, at the first request after a start of the Pi.
+[Unit]
+Description=Baby tracker: the server
+Requires=baby-server.socket
+# Revs come from the clock, so the clock must be set first (design section 5.3).
+Wants=time-sync.target
+After=baby-server.socket time-sync.target
+StartLimitIntervalSec=0
+
+[Service]
+User=baby-server
+Group=baby-server
+UMask=0077
+WorkingDirectory=/opt/baby-server/current/server
+ExecStart=/opt/baby-server/current/venv/bin/python -m baby_server.cli --db /var/lib/baby-server/baby.sqlite serve --app /opt/baby-server/current/app
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=2
+MemoryMax=300M
+TasksMax=64
+
+# It talks to this Pi only: no way out to the network.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+# It may write in its own folder and nowhere else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/baby-server
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

@@ -287,6 +287,10 @@ export const settings: Screen = (root, ctx) => {
     return b;
   };
 
+  // The home server (home build only). Above Baby's box, so it is shown with the other sections.
+  const server = ctx.server?.settingsSection(ctx);
+  if (server) root.append(server.el);
+
   // Birth date and sex (design outings-and-growth.md 2.3): shown only when something is stored, so that it can be cleared.
   // The screen is told that it is there and never what it says.
   const babyBox = h('div');
@@ -518,6 +522,7 @@ export const settings: Screen = (root, ctx) => {
     clearTimeout(showLimit);
     stopWatch();
     stopLast();
+    server?.dispose();
     stopUnits();
     stopName();
     stopBaby();
