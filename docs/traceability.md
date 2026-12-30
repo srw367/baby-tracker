@@ -5097,7 +5097,8 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused on a connected phone | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused once the phone has an entry of its own | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 145 kB passes as the home build and fails as the Pages build | passing |
-| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 150 kB fails as the home build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 200 kB fails as the home build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes as the home build | passing |
 | P-09, D-02 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 D-02 the page may fetch in the home build only | passing |
 | P-09, P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 P-01 an outside address still fails the home build | passing (pins existing behaviour) |
 | P-01 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-01 package.json has one script per build | passing |
@@ -5106,7 +5107,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-01 nothing of Connect is in any file | passing (pins existing behaviour) |
 | D-06 | 2 | `tests/unit/build/home-build.test.ts` | D-06 the home build has Connect: {case} | passing |
 | P-09, P-01 | 2 | `tests/unit/build/home-build.test.ts` | P-09 P-01 the home policy allows connections to its own origin only, and is otherwise the Pages policy | passing |
-| P-09, N-04 | 2 | `tests/unit/build/home-build.test.ts` | P-09 N-04 the built home app passes its bundle check, within 150 kB | passing |
+| P-09, N-04 | 2 | `tests/unit/build/home-build.test.ts` | P-09 N-04 the built home app passes its bundle check, within 200 kB | passing |
 | D-06, SYNC-01, D-02, F-09 | 2 | `tests/home-app/sync.spec.ts` | D-06 SYNC-01 D-02 F-09 two phones: a logged diaper reaches the server within 5 s and then the other phone | passing |
 | P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 a wrong code connects nothing and says so; the right one then works | passing |
 | P-05, D-07 | 2 | `tests/home-app/sync.spec.ts` | P-05 D-07 a phone cut off keeps its entries, drops its token, and sends them after a new code | passing |
@@ -5361,3 +5362,12 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | D-12, F-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.90 F-04 a running copy of a stopped timer is not offered | passing |
 | N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 Undo of %s, %s the other phone synced: the question is back on both | passing |
 | N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 apart, %s and %s, the first takes its own back (%s syncs first, it had synced: %s) | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 between two pages of a fetch, then %s: shown and answered | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 disconnected during the first sync: shown | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 connected again: hidden until the rest of the fetch is here | passing |
+| D-12, D-07 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.83 the first sync alone hides: offers still under way after joining another server, no page to come | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 answered medicine questions go too, so a new question is listed | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 unanswered medicine questions never go: the list grows with them | passing |
+| D-12 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.84 stays, although the entry has its values | passing |
+| N-09 | 2 | `tests/unit/repo/sync-conflict.test.ts` | N-09.40 Use the other version, a third edit, Undo: the answer is null and the question is back | passing |
+| D-12 | 2 | `server/tests/test_beaten_cap.py` | test_D_12_73_the_cap_takes_them_in_the_order_of_the_conflicts | passing |

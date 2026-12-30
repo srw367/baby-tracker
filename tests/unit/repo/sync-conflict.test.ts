@@ -10,7 +10,7 @@ import { NOW } from '../../fixtures/builders';
 import { eid, fDiaper, tomb, type Rec } from '../../fixtures/export-builders';
 import { medicine } from '../../fixtures/phase-1b';
 import {
-  R, connectedPhone, dump, failWrite, fetched, noticesOf, prepare, put, putSynced, reply, restart, result, row, setState,
+  OTHER_SERVER, R, SERVER, TOKEN, connectedPhone, dump, failWrite, fetched, noticesOf, prepare, put, putSynced, reply, restart, result, row, setState,
   stored, type Phone,
 } from '../../fixtures/sync';
 
@@ -262,6 +262,54 @@ describe('D-12.83 D-07 a question is not shown before the phone has all that cou
   });
 });
 
+describe('D-12.83 D-07 a phone that has stopped syncing shows its questions', () => {
+  // Nothing more is fetched, so waiting for the rest would hide them for good.
+  const stops = {
+    disconnected: async (h: Phone) => h.sync.disconnect(),
+    'token revoked': async (h: Phone) => h.sync.halt(await prepare(h), 'not-connected'),
+    'another server': async (h: Phone) => h.sync.halt(await prepare(h), 'other-server'),
+  };
+
+  test.each(Object.keys(stops) as (keyof typeof stops)[])('D-12.83 between two pages of a fetch, then %s: shown and answered', async (why) => {
+    const h = await connectedPhone();
+    await putSynced(h, mine(), R(5));
+    await round(h, { beaten: [beat(theirs(), R(3))], more: true });
+    await stops[why](h);
+    await h.sync.answer((await only(h)).key, 'keep');
+    expect(await settingsOf(h)).toMatchObject([{ key: conflictKey(ID, R(3)), value: true, dirty: 1 }]);
+  });
+
+  test('D-12.83 disconnected during the first sync: shown', async () => {
+    const h = await connectedPhone();
+    await setState(h, { lastSyncAt: null });
+    await putSynced(h, mine(), R(5));
+    await round(h, { beaten: [beat(theirs(), R(3))], more: true });
+    await h.sync.disconnect();
+    expect(await h.sync.notices()).toHaveLength(1);
+  });
+
+  test('D-12.83 connected again: hidden until the rest of the fetch is here', async () => {
+    const h = await connectedPhone();
+    await putSynced(h, mine(), R(5));
+    await round(h, { beaten: [beat(theirs(), R(3))], more: true });
+    await h.sync.disconnect();
+    await h.sync.connect({ token: TOKEN, deviceId: h.deviceId, server: SERVER });
+    expect(await h.sync.notices()).toEqual([]);
+  });
+
+  test('D-12.83 the first sync alone hides: offers still under way after joining another server, no page to come', async () => {
+    const h = await connectedPhone();
+    await putSynced(h, mine(), R(5));
+    await h.sync.connect({ token: TOKEN, deviceId: h.deviceId, server: OTHER_SERVER }, { joinOther: true });
+    await round(h, { beaten: [beat(theirs(), R(3))] }); // the entry is offered: nothing is fetched yet
+    const state = await stored(h);
+    expect(state).toHaveProperty('first');
+    expect(state).not.toHaveProperty('paging');
+    expect(await h.sync.notices()).toEqual([]);
+    expect(await listed(h)).toHaveLength(1);
+  });
+});
+
 describe('D-12.84 every replaced version is listed, and the list is cut when a fetch has finished', () => {
   /** Entries `from` to `from + n - 1` on the phone, and the replaced version of each. */
   async function conflicts(h: Phone, from: number, n: number): Promise<ReturnType<typeof beat>[]> {
@@ -313,6 +361,36 @@ describe('D-12.84 every replaced version is listed, and the list is cut when a f
     expect(left).toContain(eid(2));
   });
 
+  test('D-12.84 answered medicine questions go too, so a new question is listed', async () => {
+    const h = await connectedPhone();
+    const meds = Array.from({ length: 50 }, (_, i) => 800 + i);
+    const beaten = [];
+    for (const n of meds) {
+      await putSynced(h, medicine(n), R(n));
+      beaten.push(beat(medicine(n, {}, { comment: 'theirs' }), R(n - 700)));
+    }
+    await round(h, { beaten });
+    expect(await listed(h)).toHaveLength(50);
+    const settled = meds.map((n, i) => ({
+      rev: R(2000 + i), table: 'sharedSettings' as const, record: answerRecord(String(medicine(n).id), R(n - 700)),
+    }));
+    await round(h, {}, settled);
+    await round(h, { beaten: await conflicts(h, 1, 1) });
+    expect(await listed(h)).toHaveLength(50);
+    expect((await h.sync.notices()).map((n) => n.id)).toEqual([ID]);
+  });
+
+  test('D-12.84 unanswered medicine questions never go: the list grows with them', async () => {
+    const h = await connectedPhone();
+    const beaten = [];
+    for (let n = 800; n < 855; n++) {
+      await putSynced(h, medicine(n), R(n));
+      beaten.push(beat(medicine(n, {}, { comment: 'theirs' }), R(n - 700)));
+    }
+    await round(h, { beaten });
+    expect(await h.sync.notices()).toHaveLength(55);
+  });
+
   test('D-12.84 the replaced phone gets the conflict on one page and the entry on the next: it asks', async () => {
     const h = await connectedPhone();
     await putSynced(h, theirs(), R(5)); // this phone's version, which was replaced
@@ -338,6 +416,35 @@ describe('D-12.84 every replaced version is listed, and the list is cut when a f
     }));
     await h.entries.update(ID, { comment: 'mine' });
     expect(await h.sync.notices()).toHaveLength(1);
+  });
+});
+
+describe('D-12.84 a version that was replaced and also lost', () => {
+  test('D-12.84 stays, although the entry has its values', async () => {
+    const h = await connectedPhone();
+    await put(h, mine(), { localSeq: 3 });
+    const sent = await prepare(h);
+    const lost = sent.request.push[0]!.record;
+    await h.sync.apply(sent, reply(sent, {
+      results: [result(sent.request.push[0]!, 0, { outcome: 'kept', record: fDiaper(1), lost })],
+      beaten: [beat(mine(), R(3))],
+    }));
+    expect(await listed(h)).toHaveLength(1); // one notice for both
+    await h.entries.update(ID, { comment: 'mine' });
+    expect(await h.sync.notices()).toHaveLength(1);
+  });
+});
+
+describe('N-09.40 Undo of an answer after the entry changed again', () => {
+  test('N-09.40 Use the other version, a third edit, Undo: the answer is null and the question is back', async () => {
+    const h = await asking();
+    const shown = await only(h);
+    const undo = await h.sync.answer(shown.key, 'use-other');
+    await h.entries.update(ID, { comment: 'a third' });
+    await expect(undo!()).rejects.toMatchObject({ reason: 'undo-changed' });
+    expect(await settingsOf(h)).toMatchObject([{ key: conflictKey(ID, R(3)), value: null, dirty: 1 }]);
+    expect((await h.sync.notices()).map((n) => n.key)).toContain(shown.key);
+    expect((await row(h, ID)).comment).toBe('a third');
   });
 });
 

@@ -370,8 +370,8 @@ until each is answered.
 
 "Use the other version" is a normal edit; it isn't offered for a running copy of a stopped timer. On a deleted entry the button is "Bring back", D-12's copy. A `beaten` version comes
 several times: its `rev` makes it one notice, and the phone remembers the ones already answered. A `lost` record equal to one already listed for that entry isn't listed again. A `lost` version with the entry's own values isn't listed, also when the
-entry's version is from a newer app; one that can't be compared is listed. A medicine notice is never dropped, and neither is one for a `lost` version (the server never stored a `kept` one, so the list may be its only trace).
-When the list is full, an answered one goes first (§4.5), then the oldest that is neither; if there is none, a new one of those two makes the list longer and any other (a `beaten` version)
+entry's version is from a newer app; one that can't be compared is listed. An unanswered medicine notice is never dropped, and neither is one for a `lost` version (the server never stored a `kept` one, so the list may be its only trace).
+When the list is full, an answered one goes first, whatever its kind (§4.5), then the oldest that is neither; if there is none, a new one of those two makes the list longer and any other (a `beaten` version)
 is left out. It is still on that server, but maybe not after a restore from before the conflict or on a newly joined one. The list is cut only when `apply()`'s `complete` is true (a fetch finished, no
 `stop`, no offers left), because an answer can come on a later page than its question; a `pull: false` reply or `update-app` also has no `more`.
 
@@ -421,14 +421,16 @@ beaten version in hexadecimal, filled up with zeros. For entry `3f0c1a52-7b1e-4c
 | When | What |
 | --- | --- |
 | A reply is applied | Each `beaten` version goes on the list, **also if the entry here still has its values** or its answer is already here. Today's check for equal values would lose the question: the phone's `since` can pass the conflict on one page while the entry's newest version comes on a later one |
-| The list is read (Home, "Events to check") | A `beaten` question is hidden while **its answer is `true`**, or this phone's first sync isn't finished (`state.first`), or the server has more to send than it has fetched (`state.paging`: set by a `pull` reply with `more`, cleared by one without `more` or with a `stop`, so an app too old for a record still shows it), or its entry isn't on this phone yet, or the entry has the other version's values (`deleted` aside). The last one not if the version is also `lost` |
+| The list is read (Home, "Events to check") | A `beaten` question is hidden while **its answer is `true`**, or its entry isn't on this phone yet, or the entry has the other version's values (`deleted` aside; not if the version is also `lost`). While the phone is syncing (not `state.stopped`) it is also hidden while this phone's first sync isn't finished (`state.first`), or the server has more to send than it has fetched (`state.paging`: set by a `pull` reply with `more`, cleared by one without `more` or with a `stop`, so an app too old for a record still shows it) |
+| The first sync stops with `update-app` | `state.first` stays, so the question stays hidden until the app is updated (accepted) |
+| The phone has stopped syncing (disconnected, token revoked, another server) | `state.first` and `state.paging` hide nothing, or the question would never show. It may have been settled elsewhere; an answer is kept and sent once the phone is connected again (edge cases) |
 | Keep as it is | One transaction: Q = `true`, unsent; the notice leaves this phone's list. The entry isn't touched |
 | Use the other version | The same, and the edit of §4.3: the other version's values, on the row's `rev` |
 | Bring back (the entry is deleted) | The same, and D-12's copy with its `pair:back` |
 | Undo | As in §4.4, and Q = `null`. The question is back on this phone, and on the other at its next sync (not if that parent has answered it there too) |
 | A tap on a question that was settled meanwhile | Nothing is written: `These entries changed. Look again.` |
 
-- **Hidden, not removed:** else an Undo here couldn't bring the question back there. Answered ones are the first to go when the list is full; those hidden for another reason aren't.
+- **Hidden, not removed:** else an Undo here couldn't bring the question back there. Answered ones, of any kind, are the first to go when the list is full; those hidden for another reason aren't.
 - On the phone that answered, `answered` still blocks relisting. Else a repeated `beaten` would list the question again, and `takeBack()` does nothing for a notice already listed: Undo would take back nothing.
 - A notice that stands for several `beaten` versions (the same JSON) writes one record for each. One of them being `true` is enough to hide it.
 - 5,000 `pair:` records reached: the answer counts on this phone only, as today, and the other phone keeps asking.
@@ -438,6 +440,7 @@ beaten version in hexadecimal, filled up with zeros. For entry `3f0c1a52-7b1e-4c
 
 | Case | Outcome |
 | --- | --- |
+| A phone that had stopped syncing answers a question settled elsewhere, then is connected again | "Keep as it is": no entry changes; the server keeps the answer it has (row 7). "Use the other version": if the server's entry is still the version this phone has, the old values count, as for "Keep" and "Use the other version" below. If it has been edited since, the two edits collide: the later arrival (this one) counts and both phones are asked about the one it replaced. An entry deleted there stays deleted (D-05), and a timer stopped there stays stopped (row 10) |
 | Both "Keep as it is" while apart | Q is `true` on both. The second record equals the first but for its time; the server keeps the first (row 7), silently, as for every setting |
 | Both "Use the other version" | Both edits have the same values. The second notes a `beat`, which isn't told. No question |
 | One "Keep", one "Use the other version", in either order | The other version counts, no new question. "Keep" is no edit. Both parents saw both versions, and only one asked for a change |
@@ -459,7 +462,7 @@ beaten version in hexadecimal, filled up with zeros. For entry `3f0c1a52-7b1e-4c
 | `beaten` is cut (1,500,000 bytes) | As in §4.1, for each phone by its own `since`. An answer can't overtake its question in a way that matters: hiding is worked out when the list is read |
 
 **No value is lost.** (1) Both versions are stored on the server and never removed (a restore aside). (2) A phone's `since` passes a conflict only in the transaction that lists it. (3) An open question is hidden only by an answer, which a parent gave on a
-screen with both versions, or while the entry has those values anyway, or until the entry, the first sync and the rest of a fetch are here. (4) A later edit is no answer. What the limit of 50 pushes out on one phone: §4.3.
+screen with both versions, or while the entry has those values anyway, or until the entry and, on a phone that is still syncing, the first sync and the rest of a fetch are here. (4) A later edit is no answer. What the limit of 50 pushes out on one phone: §4.3.
 
 **No back and forth.** A sync never makes an edit or an answer; only a tap does. A new question needs an edit whose author didn't know the newest version. "Keep" makes no version. "Use the other version" makes one that knows what it
 replaces, so once the phones have synced it raises none. So, a restore aside, there are at most as many questions as edits made unseen, and each ends with one tap.

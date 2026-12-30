@@ -311,15 +311,14 @@ async function openNotices(db: AppDb) {
       changed = true;
     },
     /**
-     * Cuts a full list: answered questions go first, then the oldest. Medicine and a lost version never do, so a list of
-     * those alone grows. Only once a fetch has finished: an answer can come on a later page than its question.
+     * Cuts a full list: answered questions go first, whatever their kind, then the oldest. Unanswered medicine and lost
+     * versions never do, so a list of those alone grows. Only once a fetch has finished: an answer can come on a later page than its question.
      */
     async cut(): Promise<void> {
       const over = data.list.length - NOTICES_MAX;
       if (over <= 0) return;
-      const may = data.list.filter((o) => !o.medicine && !o.lost);
-      const settled = await Promise.all(may.map((o) => answered(db, conflictKeys(o))));
-      const order = [...may.filter((_, i) => settled[i]), ...may.filter((_, i) => !settled[i])];
+      const settled = await Promise.all(data.list.map((o) => answered(db, conflictKeys(o))));
+      const order = [...data.list.filter((_, i) => settled[i]), ...data.list.filter((o, i) => !settled[i] && !o.medicine && !o.lost)];
       const go = new Set(order.slice(0, over));
       data.list = data.list.filter((o) => !go.has(o));
       changed ||= go.size > 0;
@@ -418,11 +417,13 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
   /**
    * Whether a question about replaced versions is not to be shown now (4.5): it is answered, or this phone does not yet
    * have all that could settle it, or the entry has the other version's values (not for a version that was also lost).
+   * A phone that has stopped syncing gets no more, so it does not wait for the rest.
    */
   async function hidden(n: StoredNotice, row: Row | undefined, state: SyncState | null): Promise<boolean> {
     const keys = conflictKeys(n);
     if (keys.length === 0) return false;
-    if (state?.first || state?.paging || !row || (await answered(db, keys))) return true;
+    const waiting = !state?.stopped && (state?.first || state?.paging);
+    if (waiting || !row || (await answered(db, keys))) return true;
     const current = readable('entries', row);
     return !n.lost && current !== null && comparable('entries', current, NOT_VALUES) === comparable('entries', n.other!, NOT_VALUES);
   }
@@ -918,7 +919,8 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
           const row = await table('entries').get(b.id);
           noteOtherVersion(notices, row, null, b.record, `beaten:${b.id}:${b.rev}`);
         }
-        // With `stop` the fetch goes no further, so nothing stays hidden until an update.
+        // With `stop` the fetch goes no further, so `paging` hides nothing until an update. `first` still does when the first
+        // sync stops with `update-app`: accepted (4.5).
         if (request.pull) {
           if (more) next.paging = true;
           else delete next.paging;

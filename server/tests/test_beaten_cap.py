@@ -5,6 +5,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - D-12.73: the phone that sent nothing, and versions that are left out
+#   SRW 12/30/26 - D-12.73: the oldest conflict comes first, not the oldest replaced version
 
 """`beaten` is capped so that a reply stays within the phone's limits (section 2), and nothing is lost (D-12)."""
 
@@ -126,3 +127,19 @@ def test_D_12_73_a_version_that_is_left_out_takes_no_room(db, order, told, cut_b
         listed, cut = db.beaten(0, 20_000)
     assert len(listed) == told
     assert cut == (Store.NO_CUT if cut_before is None else newest[cut_before] - 1)
+
+
+def test_D_12_73_the_cap_takes_them_in_the_order_of_the_conflicts(db):
+    """The replaced versions were saved in the other order. 20,000 bytes hold one of them."""
+    with db.request():
+        olds = [record(0, "the iPhone"), record(1, "the iPhone")]
+        bases = []
+        for old in olds:
+            db.push([Item.from_json(item(record(olds.index(old), "start")))], "A", 1, T0)
+            bases.append(db.versions("entries", old["id"])[-1].rev)
+            db.push([Item.from_json(item(old, base=bases[-1], seq=2))], "A", 1, T0)
+        newest = {n: db.push([Item.from_json(item(record(n, "Android"), base=bases[n]))], "B", 2, T0)[0]["rev"]
+                  for n in (1, 0)}
+        listed, cut = db.beaten(0, 20_000)
+    assert [b["id"] for b in listed] == [olds[1]["id"]]
+    assert cut == newest[0] - 1
