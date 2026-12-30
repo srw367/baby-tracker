@@ -4,11 +4,11 @@
 import type { Question } from '../../domain/same-event';
 import type { IanaZone, Uuid } from '../../domain/types';
 import { ConflictError } from '../../repo/errors';
-import type { AnswerResult, WriteResult } from '../../repo/entries';
+import type { AnswerResult } from '../../repo/entries';
 import { dayKeyOf } from '../../time/days';
 import { READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Wait } from '../components/wait-to-read';
-import type { CheckItem, Screen } from '../context';
+import type { CheckAnswer, CheckItem, Screen } from '../context';
 import { h } from '../dom';
 import { offerUndo } from '../undo';
 import { buildTwiceVm, CHANGED_TEXT, doneText, NOTHING_LEFT_TEXT, SAVE_FAILED_TEXT } from '../view/twice-vm';
@@ -88,7 +88,7 @@ export const twice: Screen = (root, ctx, route) => {
       locked = sig;
       answered.add(item.key);
       focusNext = true;
-      offerBack(item.key, result);
+      offerBack(result);
     } else if (left) ctx.toast.show({ parts: [result.failed] });
     else {
       say(result.failed);
@@ -97,14 +97,14 @@ export const twice: Screen = (root, ctx, route) => {
   }
 
   /** The same Undo as after a "Logged twice?" answer (N-09). */
-  function offerBack(id: string, { done, undo }: { done: string; undo: (() => Promise<void>) | null }): void {
+  function offerBack({ done, undo }: Extract<CheckAnswer, { done: string }>): void {
     if (!undo) return ctx.toast.show({ parts: [done] });
-    const undoLast = async (): Promise<WriteResult> => {
-      await undo();
-      recount();
-      return {} as WriteResult; // offerUndo only asks whether there was something to undo
-    };
-    offerUndo({ entries: { ...ctx.entries, undoLast }, toast: ctx.toast }, { undo: { id, before: null } }, { parts: [done] });
+    const back = () =>
+      void undo().then((said) => {
+        ctx.toast.show({ parts: [said] });
+        recount();
+      });
+    ctx.toast.show({ parts: [done], undo: back });
   }
 
   async function answer(q: Question, c: Choice, sig: string): Promise<void> {

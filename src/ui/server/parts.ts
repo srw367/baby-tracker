@@ -16,7 +16,8 @@ import type { Wait } from '../components/wait-to-read';
 import type { AppContext, CheckItem, ServerParts, Takeover } from '../context';
 import { h } from '../dom';
 import { watch } from '../live';
-import { ANSWER_DONE, backupNotice, checkFlags, headerLine, noticeVm, samePhoneQuestion } from '../view/sync-vm';
+import { ANSWER_DONE, backupNotice, checkFlags, headerLine, NOTICE_LEFT_TEXT, noticeVm, samePhoneQuestion } from '../view/sync-vm';
+import { UNDO_DONE_TEXT, undoFailureText } from '../view/undo-vm';
 import { CHANGED_TEXT, SAVE_FAILED_TEXT } from '../view/twice-vm';
 import { serverSettings } from './settings-section';
 
@@ -33,6 +34,9 @@ function failureText(e: unknown): string {
   if (e.reason === 'timer-running') return TIMER_TEXT;
   return e.reason === 'entry-changed' ? CHANGED_TEXT : SAVE_FAILED_TEXT;
 }
+
+const undoText = (e: unknown): string =>
+  e instanceof ConflictError && e.reason === 'undo-changed' ? NOTICE_LEFT_TEXT : undoFailureText(e);
 
 export async function createServerParts(db: AppDb, deps: Deps, app: ServerApp): Promise<ServerParts> {
   let wanted = false;
@@ -129,7 +133,7 @@ export async function createServerParts(db: AppDb, deps: Deps, app: ServerApp): 
       const vm = noticeVm(n, { homeZone, now: deps.now(), deviceId, names: new Map<Uuid, string>(), units }, n.current ?? null);
       const run = (answer: NoticeAnswer) => () =>
         repo.answer(n.key, answer, n.version).then(
-          (undo) => ({ done: ANSWER_DONE[answer], undo }),
+          (undo) => ({ done: ANSWER_DONE[answer], undo: undo && (() => undo().then(() => UNDO_DONE_TEXT, undoText)) }),
           (e: unknown) => ({ failed: failureText(e) }),
         );
       return {

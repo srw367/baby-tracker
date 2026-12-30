@@ -183,24 +183,52 @@ describe('D-07 N-09 Undo of an answer to a notice', () => {
     expect(await noticesOf(h, 'deleted')).toHaveLength(1);
   });
 
-  test.each(['keep', 'use-other'] as const)('D-07 %s: the entry changed since, so Undo is refused and writes nothing', async (answer) => {
+  /** A sync brings a newer version of the entry. */
+  const newer = (h: Phone, over: Rec) => pull(h, [{ rev: R(2000), record: dose(1, 3, over) }]);
+
+  test.each([
+    ['changed', {}, ['keep', 'use-other']],
+    ['deleted', { deleted: 1 }, ['keep', 'bring-back']],
+  ])('D-07 N-09 "Keep as it is", then a sync %s the entry: Undo brings the other version back', async (_n, over, answers) => {
     const { h, notice } = await correctedHere();
-    const undo = await h.sync.answer(notice.key, answer, notice.version);
-    await h.entries.update(eid(1), { comment: 'edited since' });
-    const before = await dump(h);
-    await expect(undo!()).rejects.toMatchObject({ reason: 'undo-changed' });
-    expect(await dump(h)).toEqual(before);
+    const undo = await h.sync.answer(notice.key, 'keep', notice.version);
+    await newer(h, over);
+    const entry = await row(h, eid(1));
+    await undo!();
+    expect(await row(h, eid(1))).toEqual(entry);
+    const [again] = await noticesOf(h, 'changed');
+    expect(again).toMatchObject({ key: notice.key, other: notice.other, answers });
+    expect(again!.current).toMatchObject({ details: { dose: { value: 3 } } });
   });
 
-  test('D-07 the copy changed since, so Undo of "Bring back" is refused', async () => {
+  test('D-07 "Use the other version", then a sync changes the entry: it is left, and both earlier versions are listed', async () => {
+    const { h, notice } = await correctedHere();
+    const undo = await h.sync.answer(notice.key, 'use-other', notice.version);
+    await sync(h);
+    await newer(h, {});
+    const entry = await row(h, eid(1));
+    await expect(undo!()).rejects.toMatchObject({ reason: 'undo-changed' });
+    expect(await row(h, eid(1))).toEqual(entry);
+    const listed = await noticesOf(h, 'changed');
+    const doses = listed.map((n) => (n.other!.details as { dose: { value: number } }).dose.value);
+    expect(doses.sort()).toEqual([2.5, 5]); // the other version, and the one the answer wrote over
+    const [first] = listed.filter((n) => n.key === notice.key);
+    expect(first!.answers).toEqual(['keep', 'use-other']);
+    await expect(undo!()).resolves.toBeUndefined(); // a second tap adds nothing
+    expect(await noticesOf(h, 'changed')).toHaveLength(2);
+  });
+
+  test('D-07 the copy changed since "Bring back": it stays, and the notice is listed again', async () => {
     const h = await connectedPhone();
     const notice = await deletedOne(h);
     const undo = await h.sync.answer(notice.key, 'bring-back', notice.version);
     const copy = (await entries(h)).find((e) => e.deleted === 0)!;
     await h.entries.update(String(copy.id), { comment: 'edited since' });
-    const before = await dump(h);
+    const before = await entries(h);
     await expect(undo!()).rejects.toMatchObject({ reason: 'undo-changed' });
-    expect(await dump(h)).toEqual(before);
+    expect(await entries(h)).toEqual(before);
+    const [again] = await noticesOf(h, 'deleted');
+    expect(again).toMatchObject({ key: notice.key, answers: ['ok'] }); // no second dose while the copy is live
   });
 });
 

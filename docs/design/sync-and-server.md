@@ -374,7 +374,7 @@ unsent. The phone can't know whether a lost request reached the server. If it ha
 **As built (piece 6).**
 
 - A notice's answer names the version it was shown: if the entry or the notice has changed since, nothing is written. The buttons wait before they take a tap (ADR 0050).
-- Every answer has the Undo of a "Logged twice?" answer. It puts the notice and the entry back in one transaction, only while the entry (and a copy that "Bring back" made) is as the answer left it; a sync that only stores it doesn't count. It never starts a second timer of a kind.
+- Every answer has the Undo of a "Logged twice?" answer. It lists the notice again and takes back what the answer wrote, in one transaction. "Keep as it is" and "OK" wrote no entry, so their notice always comes back. "Use the other version" and "Bring back" are taken back only while the entry (and the copy) is as the answer left it (a sync that only stores it doesn't count); else the entry is left, the notice comes back, so does the version "Use the other version" wrote over, and the parent is told that the entry changed. It never starts a second timer of a kind.
 - Bring back is not offered while a copy of the entry is live.
 - "No backup since" is judged at the time of the last reply, not at the time of looking.
 - "Was this backup made on this phone?" Yes is stored in the import's own transaction, or at once if there is nothing to import.

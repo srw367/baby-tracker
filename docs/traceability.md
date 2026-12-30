@@ -5096,7 +5096,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | D-12 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 a sync that brought an entry older than 7 days asks for the full search; a newer one does not | passing |
 | F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-09 a phone with no entries of its own says so | passing |
 | D-07, N-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 N-09 "Keep as it is" and "Use the other version" undone {at once, after a sync}; "Bring back" undone; an OK undone | passing |
-| D-07, D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 the entry or the copy changed since: Undo is refused and writes nothing | passing |
+| D-07, D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 N-09 after a sync {changed, deleted} the entry: "Keep as it is" undone brings the notice back; "Use the other version" and "Bring back" leave the entry and list the notice again | passing |
 | F-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-04 Undo or "Bring back" never starts a second timer | passing |
 | D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 a deleted notice offers no Bring back while a copy is live | passing |
 | D-05, SYNC-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 SYNC-04 a connected phone undoes the delete of an entry with rev null with a copy | passing |

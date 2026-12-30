@@ -144,6 +144,9 @@ export const ANSWER_DONE: Record<NoticeAnswer, string> = {
   'bring-back': 'Brought back.',
 };
 
+/** After an Undo that found the entry changed: it was left, and the notice is listed again. */
+export const NOTICE_LEFT_TEXT = 'The entry changed meanwhile and was left as it is. The notice is listed again.';
+
 const ANSWER_LABEL: Record<NoticeAnswer, string> = { ok: 'OK', keep: 'Keep as it is', 'use-other': 'Use the other version', 'bring-back': 'Bring back' };
 export const UNREADABLE_VERSION = "This version can't be read here.";
 export const HIDDEN_DIFFERENCE = 'They differ in a detail that is not shown here.';

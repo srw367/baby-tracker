@@ -53,8 +53,8 @@ export interface AppContext {
 }
 
 /** One notice of a sync, under "Events to check" (sync-and-server.md 4.3). */
-/** Taken: what to say, and how to take it back. Else what to say instead. */
-export type CheckAnswer = { failed: string } | { done: string; undo: (() => Promise<void>) | null };
+/** Taken: what to say, and how to take it back; `undo` gives what to say then. Else what to say instead. */
+export type CheckAnswer = { failed: string } | { done: string; undo: (() => Promise<string>) | null };
 
 export interface CheckItem {
   key: string;

@@ -95,7 +95,10 @@ export interface Applied {
 }
 
 export type NoticeAnswer = 'ok' | 'keep' | 'use-other' | 'bring-back';
-/** Takes one answer back: the notice and the entry, in one transaction. Refused once the entry has changed (N-09). */
+/**
+ * Takes one answer back, in one transaction (N-09): the notice is listed again, and what the answer wrote is taken back.
+ * 'undo-changed': the entry has changed since and was left as it is; the notice is listed all the same.
+ */
 export type NoticeUndo = () => Promise<void>;
 
 export interface SyncNotice {
@@ -404,30 +407,44 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     copy?: { id: string; row: string };
   }
 
-  /** Inside a transaction over everything. Writes only when the entry, and the copy, are as the answer left them. */
-  async function takeBack({ notice, keys, row: left, before, copy }: Answered): Promise<void> {
+  /**
+   * Inside a transaction over everything. The notice is listed again whatever has happened since. What the answer wrote is
+   * taken back only while the entry, and the copy, are as it left them. True: they are not, and were left.
+   */
+  async function takeBack({ notice, keys, row: left, before, copy }: Answered): Promise<boolean> {
     const data = await readNotices(db);
-    if (data.list.some((n) => n.key === notice.key)) return; // back already
+    if (data.list.some((n) => n.key === notice.key)) return false; // back already
     const row = notice.table === 'entries' ? await table('entries').get(notice.id) : undefined;
-    if (notice.table === 'entries' && contentOf(row) !== left) throw changedSince();
+    const made = copy && (await table('entries').get(copy.id));
+    const back = copy && (await db.sharedSettings.get(`${PAIR_PREFIX}back:${notice.id}:${copy.id}`));
+    // "Keep as it is" and "OK" wrote no entry: nothing of theirs can be in the way.
+    const changed =
+      (before !== undefined || copy !== undefined) &&
+      (contentOf(row) !== left || (copy !== undefined && (contentOf(made) !== copy.row || back?.value !== true)));
     const t = deps.now();
     const written = (rec: Row) => ({ dirty: 1 as const, localSeq: nextSeq(rec.localSeq as number) });
-    if (before) {
+    if (before && !changed) {
       if (before.running === 1 && row!.running !== 1 && before.deleted === 0) await refuseSecondTimer(db, notice.id, before.kind);
       const updatedAt = updatedAtFor(before.createdAt as number, t);
       await table('entries').put({ ...before, rev: row!.rev, updatedAt, ...written(row!) });
     }
-    if (copy) {
-      const made = await table('entries').get(copy.id);
-      const back = await db.sharedSettings.get(`${PAIR_PREFIX}back:${notice.id}:${copy.id}`);
-      if (!made || contentOf(made) !== copy.row || back?.value !== true) throw changedSince();
+    if (made && back && !changed) {
       await table('entries').put({ ...made, deleted: 1, updatedAt: updatedAtFor(made.createdAt as number, t), ...written(made) });
       await db.sharedSettings.put({ ...back, value: null, updatedAt: t, dirty: 1, localSeq: nextSeq(back.localSeq) });
     }
-    // A later first sync may have said the same setting anew: that notice stands.
-    const newer = notice.type === 'setting' && data.list.some((n) => n.type === 'setting' && n.id === notice.id);
-    const list = newer ? data.list : [...data.list, notice];
+    // The same version may have been listed anew, or a later first sync have said the same setting: that notice stands.
+    const stands = data.list.some(
+      (n) => n.type === notice.type && n.id === notice.id && (n.type === 'setting' || (n.same !== undefined && n.same === notice.same)),
+    );
+    const list = stands ? data.list : [...data.list, notice];
     await db.deviceMeta.put({ key: NOTICES_KEY, value: { list, answered: data.answered.filter((k) => !keys.includes(k)) } });
+    // The version "Use the other version" wrote over is not put back: it is listed, so that it is not lost.
+    if (before && changed) {
+      const notices = await openNotices(db);
+      noteOtherVersion(notices, before, row ?? null, without(before, LOCAL), '', true);
+      await notices.save();
+    }
+    return changed;
   }
 
   async function countWaiting(): Promise<number> {
@@ -1037,7 +1054,11 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
         await db.deviceMeta.put({ key: NOTICES_KEY, value: { list, answered: done } });
         did.keys = notice.keys.filter((k) => done.includes(k) && !data.answered.includes(k));
         if (notice.table === 'entries') did.row = contentOf(await table('entries').get(notice.id));
-        return () => all(() => takeBack(did));
+        return async () => {
+          // Thrown once the transaction has committed: the notice it listed again stays.
+          // An async scope, or Dexie loses the transaction at the first await of a helper.
+          if (await all(async () => await takeBack(did))) throw changedSince();
+        };
       });
     },
   };
