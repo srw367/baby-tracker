@@ -381,7 +381,7 @@ unsent. The phone can't know whether a lost request reached the server. If it ha
 - A phone stopped by `other-server` offers Disconnect as well as Connect. A disconnected phone keeps `since` and `seen`.
 - A refusal code the app does not know is kept as `bad-record`. A `backupAt` that is not a number or `null` still makes the reply invalid.
 - The "Home server" part of Settings stands after "Data". It says `No backup yet.` once a reply has said there is none.
-- `device-in-use` says `The server already knows this phone's ID under the other name. If that is the other parent's phone, stop.` A phone that was never connected (a wrong "Yes" to the "same phone" question) is offered a new ID: no entry changes, unsent ones are still sent, and what was logged here so far shows as the other phone's.
+- `device-in-use` says `The server already knows this phone's ID under the other name. If that is the other parent's phone, stop.` A phone that was never connected (a wrong "Yes" to the "same phone" question) is offered a new ID. Unsent entries are still sent. Those logged here since the "Yes" get the new ID, as an ordinary change, so that the other phone's record of the same event is asked about (D-12); imported ones keep their author. The "Yes" notes, on this phone only, which entries did not start here (`deviceMeta` `takenId`), by id so that a clock set back changes nothing.
 - The number waiting comes after the first screen. Above 500 unsent rows it is the index's count, which includes damaged ones.
 
 ## 5. Special situations

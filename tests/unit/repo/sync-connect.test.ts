@@ -1,10 +1,12 @@
 // Piece 6 (#253): what an answer to a notice or an Undo does once a phone is connected, and when the older questions
 // are searched for again. The server's answers are written by hand. Made-up data only.
 import { describe, expect, test, vi } from 'vitest';
+import { checkImportText } from '../../../src/io/import-check';
+import { createBackupRepository } from '../../../src/repo/backup';
 import { createSyncRepository } from '../../../src/repo/sync';
 import { noticeVm } from '../../../src/ui/view/sync-vm';
 import { MIN, NOW } from '../../fixtures/builders';
-import { eid, fDiaper, fSleep, type Rec } from '../../fixtures/export-builders';
+import { eid, fDiaper, fSleep, makeFile, text, type Rec } from '../../fixtures/export-builders';
 import { medicine } from '../../fixtures/phase-1b';
 import { connectedPhone, dump, fetched, noticesOf, openPhone, prepare, pull, put, putSynced, R, reply, result, row, SERVER, TOKEN, type Phone } from '../../fixtures/sync';
 
@@ -291,7 +293,7 @@ describe('D-05 Bring back while a copy is live, and Undo of a delete never synce
 
 describe('F-09 the way back to an id of its own', () => {
   const OTHER_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-  test('F-09 a new id before connecting: every entry stays as it was and the unsent ones are still sent', async () => {
+  test('F-09 a new id before connecting: every entry stays, what was logged here gets the new id, and it is still sent', async () => {
     const h = await openPhone();
     await h.sync.takeDeviceId(OTHER_ID);
     await h.entries.create({ kind: 'diaper', details: { type: 'wet' } } as never);
@@ -300,7 +302,10 @@ describe('F-09 the way back to an id of its own', () => {
     const id = h.deps.deviceId;
     expect(id).not.toBe(OTHER_ID);
     expect((await h.db.deviceMeta.get('deviceId'))!.value).toBe(id);
-    expect((await dump(h)).entries).toEqual(before);
+    // Only the author changes, as an ordinary edit (D-12, below).
+    expect((await dump(h)).entries).toEqual(
+      before.map((e) => ({ ...e, createdBy: id, dirty: 1, localSeq: (e.localSeq as number) + 1, updatedAt: expect.any(Number) })),
+    );
     await h.sync.connect({ token: TOKEN, deviceId: id, server: SERVER });
     expect((await prepare(h)).request.push.map((i) => i.table)).toContain('entries');
   });
@@ -310,5 +315,71 @@ describe('F-09 the way back to an id of its own', () => {
     const id = h.deviceId;
     await expect(h.sync.newDeviceId()).rejects.toThrow();
     expect(h.deps.deviceId).toBe(id);
+  });
+});
+
+describe('D-12 a wrong "Yes", then a new id: what was logged here is this phone\'s again', () => {
+  const OTHER_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  /** A backup of the other phone, imported with Yes (`take`) or later, without the question. */
+  async function importOthers(h: Phone, n: number, take: boolean) {
+    const file = makeFile({ entries: [fDiaper(n, { createdBy: OTHER_ID })], places: [], sharedSettings: [] });
+    const checked = checkImportText(text(file), { limits: 'none' });
+    if (!checked.ok) throw new Error('fixture refused');
+    const backup = createBackupRepository(h.db, h.deps);
+    const plan = await backup.planImport(checked.checked);
+    if (!plan.ok) throw new Error('plan refused');
+    const within = take ? () => h.sync.takeDeviceIdWithin(OTHER_ID) : undefined;
+    expect((await backup.applyImport(checked.checked, plan.plan, text(file).length, within)).ok).toBe(true);
+  }
+  const DOSE = { medicineName: 'Tylenol', medicineProductId: null, dose: { value: 2.5, unit: 'ml' }, temperatureEntryId: null };
+  const logDose = async (h: Phone) => (await h.entries.create({ kind: 'medicine', details: DOSE } as never)).entry;
+
+  test.each([
+    ['', 0],
+    [', the clock set back in between', -3_600_000],
+  ])('D-12 the same dose from the other phone is asked about%s', async (_n, shift) => {
+    const h = await openPhone();
+    await importOthers(h, 1, true);
+    h.clock.advance(shift);
+    const here = await logDose(h);
+    await h.sync.newDeviceId();
+    const own = h.deps.deviceId;
+    expect(await row(h, here.id)).toMatchObject({ createdBy: own, rev: null, dirty: 1 });
+    await h.sync.connect({ token: TOKEN, deviceId: own, server: SERVER });
+    await pull(h, [{ rev: R(1), record: dose(2, 2.5, { createdBy: OTHER_ID, start: here.start + 2 * MIN, createdAt: here.start + 2 * MIN, updatedAt: here.start + 2 * MIN }) }]);
+    const asked = await h.entries.questions();
+    expect(asked.map((q) => [q.ask, q.a.entry.kind])).toEqual([['twice', 'medicine']]);
+  });
+
+  test('D-12 F-09 what came in by import keeps its author, also from a later import', async () => {
+    const h = await openPhone();
+    await importOthers(h, 1, true);
+    await importOthers(h, 3, false);
+    const here = await logDose(h);
+    await h.sync.newDeviceId();
+    for (const id of [eid(1), eid(3)]) expect(await row(h, id)).toMatchObject({ createdBy: OTHER_ID });
+    expect(await row(h, here.id)).toMatchObject({ createdBy: h.deps.deviceId });
+    expect(await h.db.deviceMeta.get('takenId')).toBeUndefined();
+  });
+});
+
+describe('D-06 the number waiting, above 500', () => {
+  test('D-06 the app\'s own untouched Home and time zone are not counted', async () => {
+    const h = await connectedPhone();
+    for (let n = 1; n <= 501; n++) await put(h, fDiaper(n));
+    expect((await h.db.places.get('home'))!.dirty).toBe(1); // the harness has them, unsent
+    expect((await h.db.sharedSettings.get('homeZone'))!.dirty).toBe(1);
+    expect(await h.sync.waiting()).toBe(501);
+  });
+});
+
+describe('D-07 an Undo forgets that the notice was answered', () => {
+  test('D-07 the server\'s next word of the same version is not dropped as answered', async () => {
+    const { h, notice } = await correctedHere();
+    const undo = await h.sync.answer(notice.key, 'keep', notice.version);
+    const said = async () => ((await h.db.deviceMeta.get('syncNotices'))!.value as { answered: string[] }).answered;
+    expect(await said()).toContain(notice.key);
+    await undo!();
+    expect(await said()).not.toContain(notice.key);
   });
 });

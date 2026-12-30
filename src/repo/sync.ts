@@ -17,7 +17,8 @@ import type { PairReply, PushItem, SyncReply, SyncRequest, SyncResult, SyncTable
 import { addCopy } from './copy-entry';
 import type { Deps } from './deps';
 import { ConflictError } from './errors';
-import { OFFER_START, SYNC_KEY } from './sync-flag';
+import { OFFER_START, SYNC_KEY, TAKEN_KEY } from './sync-flag';
+import type { Taken } from './sync-flag';
 
 export type StopReason = 'not-connected' | 'other-server';
 
@@ -464,6 +465,8 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     const own = await db.entries.filter((e) => e.createdBy === deps.deviceId).count();
     if (own > 0) throw new ConflictError('This phone has entries of its own', 'entry-changed');
     await db.deviceMeta.put({ key: 'deviceId', value: id });
+    const others = (await db.entries.toCollection().primaryKeys()) as string[];
+    await db.deviceMeta.put({ key: TAKEN_KEY, value: { id, others } });
     return () => {
       deps.deviceId = id;
     };
@@ -981,8 +984,20 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
 
     async newDeviceId() {
       const id = deps.uuid();
-      await db.transaction('rw', db.deviceMeta, async () => {
+      await db.transaction('rw', db.deviceMeta, db.entries, async () => {
         if (await load()) throw new ConflictError('This phone has been connected', 'entry-changed');
+        const taken = (await db.deviceMeta.get(TAKEN_KEY))?.value as Taken | undefined;
+        // What was logged here under the taken id is this phone's, or the other phone's record of the same event would
+        // never be asked about (D-12). An ordinary change, still unsent.
+        if (taken && taken.id === deps.deviceId) {
+          const others = new Set(taken.others);
+          const t = deps.now();
+          const here = await db.entries.filter((e) => e.createdBy === taken.id && e.rev === null && !others.has(e.id)).toArray();
+          await db.entries.bulkPut(
+            here.map((e) => ({ ...e, createdBy: id, updatedAt: updatedAtFor(e.createdAt, t), dirty: 1 as const, localSeq: nextSeq(e.localSeq) })),
+          );
+          await db.deviceMeta.delete(TAKEN_KEY);
+        }
         await db.deviceMeta.put({ key: 'deviceId', value: id });
       });
       deps.deviceId = id;

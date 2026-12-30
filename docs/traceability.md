@@ -5100,10 +5100,13 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | F-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-04 Undo or "Bring back" never starts a second timer | passing |
 | D-05 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 a deleted notice offers no Bring back while a copy is live | passing |
 | D-05, SYNC-04 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-05 SYNC-04 a connected phone undoes the delete of an entry with rev null with a copy | passing |
-| F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-09 a new id before connecting; refused once connected | passing |
+| F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | F-09 a new id before connecting (every entry stays); refused once connected | passing |
 | P-06 | 2 | `tests/unit/ui/sync-vm.test.ts` | P-06 connected, told by the server, and no backup yet | passing |
 | F-09 | 2 | `tests/unit/ui/sync-vm.test.ts` | F-09 a phone id the server has under the other name: only what is known, and when to stop | passing |
 | D-07, N-09 | 2 | `tests/home-app/sync.spec.ts` | D-07 N-09 an answer to a notice can be undone: the other version is offered again | passing |
 | P-05 | 2 | `tests/home-app/sync.spec.ts` | P-05 Settings: the code is left as typed by the phone, goes once another server answers it, and Cancel keeps the focus | passing |
 | F-09 | 2 | `tests/home-app/sync.spec.ts` | F-09 a phone that holds the other phone's ID is told when to stop, and can take an ID of its own | passing |
 | N-04 | 2 | `tests/home-app/sync.spec.ts` | N-04 Home opens within 2 s with 16,666 entries unsent and no connection | passing |
+| D-12, F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 the same dose from the other phone is asked about{, the clock set back}; what came in by import keeps its author | passing |
+| D-06 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-06 the app's own untouched Home and time zone are not counted | passing |
+| D-07 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 the server's next word of the same version is not dropped as answered | passing |

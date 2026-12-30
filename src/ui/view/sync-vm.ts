@@ -113,7 +113,7 @@ export function connectResultText(result: 'bad-code' | 'device-in-use' | 'offlin
 
 /** The way back from a wrong "Yes" below, offered to a phone that was never connected. */
 export const NEW_ID_TEXT =
-  "This phone can take a new ID instead. Every entry stays, and unsent ones are still sent. Entries logged here so far will show as the other phone's. Then use a new code.";
+  'This phone can take a new ID instead. Every entry stays, and unsent ones are still sent. Then use a new code.';
 export const NEW_ID_DONE_TEXT = 'This phone has a new ID. Enter a code to connect.';
 
 export const SAME_PHONE_QUESTION = 'Was this backup made on this phone?';

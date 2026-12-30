@@ -147,7 +147,7 @@ export type DeviceMeta =
   | { key: 'lastExportAt'; value: UtcMs } // when a JSON backup was last saved on this phone (D-09.15); never synced, never exported
   | { key: 'ratingSkipped'; value: Uuid[] } // ids of sleeps whose start prompt was skipped, newest last, bounded (decision 100)
   // Sync state and what a parent is to be told (sync-and-server.md 3.5). Never exported: the token is in the first.
-  | { key: 'sync' | 'syncNotices'; value: unknown }
+  | { key: 'sync' | 'syncNotices' | 'takenId'; value: unknown }
   // D-12 (same-event.md 3): what the last full search found older than 7 days, and when it ran. Local, never exported.
   | { key: 'olderToCheck'; value: { medicine: number; other: number } }
   | { key: 'olderSearch'; value: { at: UtcMs; deleted: number } };

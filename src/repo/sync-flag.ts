@@ -15,3 +15,20 @@ export async function startFullRound(db: AppDb): Promise<void> {
   const row = await db.deviceMeta.get(SYNC_KEY);
   if (row) await db.deviceMeta.put({ key: SYNC_KEY, value: { ...(row.value as object), since: 0, offerFrom: OFFER_START } });
 }
+
+/**
+ * deviceMeta, set by a "same phone" Yes and never exported: the id that was taken, and the entries that did not start on
+ * this phone (there when it was taken, or imported since). A new id later gets the others (D-12). By id, not by time, so
+ * that a clock set back changes nothing.
+ */
+export const TAKEN_KEY = 'takenId';
+export interface Taken {
+  id: string;
+  others: string[];
+}
+
+/** Inside a rw transaction over deviceMeta, for entries an import has added. */
+export async function noteImported(db: AppDb, ids: string[]): Promise<void> {
+  const taken = (await db.deviceMeta.get(TAKEN_KEY))?.value as Taken | undefined;
+  if (taken && ids.length > 0) await db.deviceMeta.put({ key: TAKEN_KEY, value: { ...taken, others: [...taken.others, ...ids] } });
+}

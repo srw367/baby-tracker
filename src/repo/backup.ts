@@ -18,7 +18,7 @@ import { matchesPreview, planMerge, writesOf } from '../io/merge';
 import type { ImportPlan, ImportSummary, LocalSnapshot, PlanResult } from '../io/merge';
 import { EARLIEST_TIME_MS, LATEST_TIME_MS } from '../domain/limits';
 import type { Deps } from './deps';
-import { isConnected, startFullRound } from './sync-flag';
+import { isConnected, noteImported, startFullRound } from './sync-flag';
 
 export type ApplyResult = { ok: true; summary: ImportSummary } | { ok: false; refusal: Refusal };
 
@@ -138,6 +138,7 @@ export function createBackupRepository(db: AppDb, deps: Deps, hooks: BackupHooks
           await db.sharedSettings.bulkPut(rows('sharedSettings', 'put') as never[]);
           await db.entries.bulkAdd(rows('entries', 'add') as never[]);
           await db.entries.bulkPut(rows('entries', 'put') as never[]);
+          await noteImported(db, (rows('entries', 'add') as unknown as { id: string }[]).map((r) => r.id));
           if (again.plan.outcomes.some((o) => o.reason === 'local-damaged')) await startFullRound(db);
           return again.plan.summary;
         });
