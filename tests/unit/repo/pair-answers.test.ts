@@ -511,6 +511,14 @@ describe('D-12.42 the full search that Home starts', () => {
     expect(await h.entries.olderSearch()).toEqual({ at: NOW, deleted: 0 });
   });
 
+  test('D-12.42 D-07 a search with no question and no stored number opens no write transaction', async () => {
+    const h = await phone();
+    const opened = vi.spyOn(h.db, 'transaction');
+    await h.entries.keepOlderCurrent(false); // the first search after the update
+    await h.entries.searchAll();
+    expect(opened.mock.calls.map((c) => String(c[0])).filter((mode) => mode.startsWith('rw'))).toEqual([]);
+  });
+
   test('D-12.42 with nothing stored, only a question that Home found sets the day to look back from', async () => {
     const h = await phone();
     await h.entries.keepOlderCurrent(false);
