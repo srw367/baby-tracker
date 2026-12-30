@@ -359,7 +359,16 @@ describe('D-12 a wrong "Yes", then a new id: what was logged here is this phone\
     await h.sync.newDeviceId();
     for (const id of [eid(1), eid(3)]) expect(await row(h, id)).toMatchObject({ createdBy: OTHER_ID });
     expect(await row(h, here.id)).toMatchObject({ createdBy: h.deps.deviceId });
-    expect(await h.db.deviceMeta.get('takenId')).toBeUndefined();
+    expect((await h.db.deviceMeta.get('takenId'))!.value).toBeNull();
+  });
+
+  test('D-12 F-09 an import after a new id works and notes nothing as taken', async () => {
+    const h = await openPhone();
+    await importOthers(h, 1, true);
+    await h.sync.newDeviceId();
+    await importOthers(h, 3, false);
+    expect(await row(h, eid(3))).toMatchObject({ createdBy: OTHER_ID });
+    expect((await h.db.deviceMeta.get('takenId'))!.value).toBeNull();
   });
 });
 

@@ -986,7 +986,7 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
       const id = deps.uuid();
       await db.transaction('rw', db.deviceMeta, db.entries, async () => {
         if (await load()) throw new ConflictError('This phone has been connected', 'entry-changed');
-        const taken = (await db.deviceMeta.get(TAKEN_KEY))?.value as Taken | undefined;
+        const taken = (await db.deviceMeta.get(TAKEN_KEY))?.value as Taken | null | undefined; // null: emptied by a new id
         // What was logged here under the taken id is this phone's, or the other phone's record of the same event would
         // never be asked about (D-12). An ordinary change, still unsent.
         if (taken && taken.id === deps.deviceId) {
@@ -996,7 +996,7 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
           await db.entries.bulkPut(
             here.map((e) => ({ ...e, createdBy: id, updatedAt: updatedAtFor(e.createdAt, t), dirty: 1 as const, localSeq: nextSeq(e.localSeq) })),
           );
-          await db.deviceMeta.delete(TAKEN_KEY);
+          await db.deviceMeta.put({ key: TAKEN_KEY, value: null }); // emptied, not deleted (D-05)
         }
         await db.deviceMeta.put({ key: 'deviceId', value: id });
       });

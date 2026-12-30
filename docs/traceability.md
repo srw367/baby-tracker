@@ -5109,5 +5109,6 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | F-09 | 2 | `tests/home-app/sync.spec.ts` | F-09 a phone that holds the other phone's ID is told when to stop, and can take an ID of its own | passing |
 | N-04 | 2 | `tests/home-app/sync.spec.ts` | N-04 Home opens within 2 s with 16,666 entries unsent and no connection | passing |
 | D-12, F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 the same dose from the other phone is asked about{, the clock set back}; what came in by import keeps its author | passing |
+| D-12, F-09 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-12 F-09 an import after a new id works and notes nothing as taken | passing |
 | D-06 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-06 the app's own untouched Home and time zone are not counted | passing |
 | D-07 | 2 | `tests/unit/repo/sync-connect.test.ts` | D-07 the server's next word of the same version is not dropped as answered | passing |

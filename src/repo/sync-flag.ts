@@ -29,6 +29,6 @@ export interface Taken {
 
 /** Inside a rw transaction over deviceMeta, for entries an import has added. */
 export async function noteImported(db: AppDb, ids: string[]): Promise<void> {
-  const taken = (await db.deviceMeta.get(TAKEN_KEY))?.value as Taken | undefined;
+  const taken = (await db.deviceMeta.get(TAKEN_KEY))?.value as Taken | null | undefined; // null: emptied by a new id
   if (taken && ids.length > 0) await db.deviceMeta.put({ key: TAKEN_KEY, value: { ...taken, others: [...taken.others, ...ids] } });
 }
