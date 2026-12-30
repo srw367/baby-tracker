@@ -1,7 +1,7 @@
 # 0077. Both phones ask about a conflict, and the first answer settles it for both
 
 - Date: 2026-12-30
-- Status: Proposed
+- Status: Accepted (PO decision 413)
 - Requirements: D-04, D-07, D-12, N-09
 - Issue: #266. Design: `docs/design/sync-and-server.md` §4.5
 - Amends: 0067 ("only the later sender is told"), 0075 (who is told after a restore)
