@@ -92,7 +92,7 @@ System tests are a manual checklist rerun before each release.
 | D-01 | T | Integration | In airplane mode, log an entry; it is there after reload |
 | D-02 | T | Integration | SYNC-01 |
 | D-03 | I | Unit | Schema review; new entries get a UUIDv4 and timestamps |
-| D-04 | T | Integration | SYNC-03, SYNC-06 |
+| D-04 | T | Integration | SYNC-03, SYNC-06, SYNC-19 |
 | D-05 | T | Integration | SYNC-04 |
 | D-06 | D | System | Indicator shows last sync and pending count, offline and online |
 | D-07 | T | System | SYNC-05 |
@@ -100,7 +100,7 @@ System tests are a manual checklist rerun before each release.
 | D-09 | T | Integration | Export JSON, wipe, import; data identical |
 | D-10 | T | Integration | TZ-02, TZ-04 |
 | D-11 | T | System | TZ-01, TZ-03, TZ-05 |
-| D-12 | T | Integration | Import a backup with an event also logged on this phone: the pair is flagged and both entries stay until a parent chooses; keep both is remembered; removing one is a soft delete with Undo. Detailed cases come with the design (#184) |
+| D-12 | T | Integration | Import a backup with an event also logged on this phone: the pair is flagged and both entries stay until a parent chooses; keep both is remembered; removing one is a soft delete with Undo. Detailed cases come with the design (#184). A conflict of two edits: SYNC-19 |
 | P-01 | I | System | No external URLs in the build; phone network log shows only the Pi |
 | P-02 | T | System | Plain HTTP refused; valid certificate on both phones |
 | P-03 | T | System | From cellular without Tailscale, no port on the Pi answers |
@@ -167,6 +167,7 @@ stats, so they get scripted cases run at both integration and system level.
 | SYNC-16 | Home time zone | Choose a zone on A before the first sync; then another on B | The other phone takes each one |
 | SYNC-17 | Server restored twice in a row | Back up; edit; sync; restore; A syncs; B edits; restore the same copy again; both sync | Both edits are kept: one is current, the other current or in a notice |
 | SYNC-18 | Server restored, then a phone connected again | Delete an entry and sync; restore an earlier copy; connect that phone again before it syncs | The deletion reaches the server; the entry stays deleted |
+| SYNC-19 | Both change one entry | Offline, change the same entry on both phones; reconnect both; answer the question on one; let the other sync | Both phones ask, showing both versions; after the one answer the question is gone on both, and both hold the same entry |
 | BKP-01 | Nightly backup | Let the backup job run 3 nights | 3 dated, readable SQLite copies on USB; only the newest 30 copies kept |
 | BKP-02 | Restore | Corrupt or delete the live database; restore last backup | Service up within 15 min; data matches the backup |
 | TZ-01 | Parents in different zones | Phone A on Eastern, Phone B on Pacific; each logs entries; sync | Both phones show every entry in Eastern time, in the same order; Phone B's entries also show their Pacific time |

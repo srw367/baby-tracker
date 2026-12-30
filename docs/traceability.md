@@ -5332,3 +5332,11 @@ pytest, from `server/`. The commands, options and file names assumed are listed 
 | D-12, F-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.90 F-04 a running copy of a stopped timer is not offered | passing |
 | N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 Undo of %s, %s the other phone synced: the question is back on both | passing |
 | N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | N-09.40 apart, %s and %s, the first takes its own back (%s syncs first, it had synced: %s) | passing |
+
+## #266 A conflict question on both phones: simulation (ADR 0077)
+
+The simulation's random steps include answers to a question (Keep as it is, Use the other version, Bring back) and their Undo. After the quiet end it checks, by `notices()`, that an open question is on both phones and a settled one on neither (design section 4.5). Checked with two temporary mutants, each of which the check reports as `question-hidden`: conflict questions always hidden, and the answer not written as a `pair:gone:` record. Not judged in a run where a list was full or a newer app's record is on the server.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-04, D-07, D-12, N-09, SYNC-19 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
