@@ -14,7 +14,8 @@ export type Route =
   | { name: 'log'; kind: EntryKind; id?: Uuid; variant?: LogVariant }
   | { name: 'settings' }
   | { name: 'import' }
-  | { name: 'catch-up' };
+  | { name: 'catch-up' }
+  | { name: 'twice'; id?: Uuid };
 
 export interface ToastInput {
   /** string = app text; { user } = user text, shown in its own bdi element. */

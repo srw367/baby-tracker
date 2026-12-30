@@ -30,6 +30,8 @@ export interface TimelineInput {
   units?: 'us' | 'metric';
   /** The phone's zone, used to judge whether a stop of a damaged timer would be valid. Defaults to the home zone. */
   deviceZone?: IanaZone;
+  /** Entries that are part of a "Logged twice?" question (D-12). */
+  twice?: ReadonlySet<Uuid>;
 }
 export interface RowVm {
   id: Uuid;
@@ -42,6 +44,7 @@ export interface RowVm {
   comment: string | null;
   running: boolean;
   overlapsSleep: boolean;
+  flag?: string;
 }
 export interface DamagedRowVm {
   key: string;
@@ -374,6 +377,7 @@ export function buildTimelineVm(i: TimelineInput): TimelineVm {
     try {
       const row = rowVm(e, c);
       row.overlapsSleep = overlaps.has(e.id);
+      if (i.twice?.has(e.id)) row.flag = e.kind === 'medicine' ? 'One dose or two?' : 'May be logged twice';
       if (i.filter === 'all' || row.group === i.filter) rows.push(row);
     } catch {
       // A record the row builder cannot read is a damaged row with no texts (never dropped, D-05).

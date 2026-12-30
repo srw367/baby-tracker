@@ -6,11 +6,16 @@
 // listByDay and listTimelineDay are reads (design 4.2, timeline.md 3.2): they take the home zone from the
 // caller and write nothing. undoLast(token) (#11, ADR 0028) undoes only the write the token names: the slot
 // lives in memory, is set inside the write transaction, and is checked against the stored localSeq.
+import type { Collection } from 'dexie';
+import { PAIR_SETTINGS_MAX } from '../io/limits';
 import { checkSides } from '../domain/feed-sides';
+import { findQuestions, looksAlike, readAnswers } from '../domain/same-event';
+import type { Question, Shown } from '../domain/same-event';
 import { pickRecentFoods } from '../domain/foods';
 import { cleanDetails, own } from '../domain/rebuild';
 import { normalizeComment as normalizeCommentText, normalizeFoodName, normalizePlaceName } from '../domain/text';
 import { resolveDefaultLocation } from './locations';
+import { markSearched, searched } from './search-mark';
 import type {
   BottleFeed,
   BreastSegment,
@@ -27,12 +32,13 @@ import type {
   LocationRef,
   SleepEntry,
   SolidsDetails,
+  TemperatureEntry,
   UtcMs,
   Uuid,
 } from '../domain/types';
 import { BATCH_MAX, EARLIEST_TIME_MS, LATEST_TIME_MS, MAX_INTERVAL_MS, RECENT_FOODS_MAX, RECENT_FOODS_SCAN } from '../domain/limits';
 import { effectiveEnd, overlapsDay } from '../domain/time-rules';
-import { validateEntry } from '../domain/validate';
+import { PAIR_PREFIX, validateEntry } from '../domain/validate';
 import { nextSeq, sameMedicineDose, updatedAtFor } from '../domain/write-rules';
 import { dayBounds, dayKeyOf } from '../time/days';
 import type { Issue } from '../domain/validate';
@@ -115,6 +121,12 @@ export interface TimelineDayData {
 }
 export const DAMAGED_CAP = 20;
 
+/** The result of one answer about a pair (D-12). `copy`: the entry Bring back added. */
+export interface AnswerResult {
+  undo: UndoToken;
+  copy?: Entry;
+}
+
 export interface EntryRepository {
   create(input: NewEntryInput, guard?: CareSaveGuard): Promise<WriteResult>;
   /**
@@ -178,6 +190,30 @@ export interface EntryRepository {
   createBatch(inputs: readonly NewEntryInput[], opts: { expectedZone: IanaZone; ids?: readonly Uuid[] }): Promise<BatchResult>;
   /** Mints n UUIDv4 with deps.uuid(); the catch-up screen calls it once per save attempt. */
   newBatchIds(n: number): Uuid[];
+
+  // D-12 (docs/design/same-event.md 3, 5 and 8).
+  /** The open questions. With `range`, entries starting in [from, to] and the row bounds of design 8; else all. */
+  questions(range?: { from: UtcMs; to: UtcMs }): Promise<Question[]>;
+  /** The full search: every question, and `olderToCheck` is stored (design 3). */
+  searchAll(): Promise<Question[]>;
+  /** Open questions with both starts more than 7 days ago, as the last full search counted them. */
+  olderToCheck(): Promise<{ medicine: number; other: number }>;
+  /** When the last full search ran (null: never) and how many of the older questions were about deleted entries. */
+  olderSearch(): Promise<{ at: UtcMs | null; deleted: number }>;
+  /** A full search is due: said before an import writes, so that it happens even if the app closes meanwhile. */
+  searchDue(): Promise<void>;
+  /**
+   * What opening Home does: the full search if none has run since the update or the last import; and, so that a question
+   * stays on Home as it ages past 7 days, again a day after the last one that stored its numbers.
+   */
+  keepOlderCurrent(found: boolean): Promise<void>;
+  /** Each answer is one rw transaction with one Undo (design 5.1). ConflictError 'entry-changed' when not as shown. */
+  keepOne(pair: Question, keepId: Uuid): Promise<AnswerResult>;
+  keepBoth(pair: Question): Promise<AnswerResult>;
+  bringBack(question: Question, id: Uuid): Promise<AnswerResult>;
+  leaveDeleted(question: Question): Promise<AnswerResult>;
+  /** The reading a medicine entry links to; a live look-alike or copy when that one is deleted (design 5.6). */
+  linkedReading(readingId: Uuid): Promise<TemperatureEntry | undefined>;
 }
 
 // ---- Helpers ---------------------------------------------------------------
@@ -279,7 +315,21 @@ interface UndoSlot {
   afterSeq: number;
   /** A batch's ids: the slot's private frozen copy, the only list an Undo reads (F-22.54). */
   batchIds?: readonly Uuid[];
+  /** An answer about a pair (D-12): what its Undo checks and takes back. */
+  answer?: AnswerSlot;
 }
+interface AnswerSlot {
+  /** Every entry of the answer, as it was left. `revert`: what Undo does to it. */
+  rows: Array<{ id: Uuid; seq: number; revert?: 'live' | 'delete' }>;
+  /** The `pair:` records Undo sets to null. */
+  keys: Array<{ key: string; seq: number }>;
+}
+const DAY_MS = 86_400_000;
+const OLDER_MS = 7 * DAY_MS;
+/** Rows read for Home and the Timeline, of medicine and of everything else (design 8). */
+const RANGE_ROWS = 1_000;
+
+const shownOf = (r: EntryRecord): Shown => ({ entry: toEntry(r), localSeq: r.localSeq });
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BATCH_KINDS: readonly string[] = ['diaper', 'feed', 'sleep'];
 
@@ -332,7 +382,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     if (rec) await db.entries.put(stored);
     else await db.entries.add(stored);
     const joined =
-      join !== undefined && join.batch === undefined && rec !== null && slot !== null && slot.token === join && join.id === next.id && rec.localSeq === slot.afterSeq;
+      join !== undefined && join.batch === undefined && rec !== null && slot !== null && slot.answer === undefined && slot.token === join && join.id === next.id && rec.localSeq === slot.afterSeq;
     const undo: UndoToken = joined ? slot!.token : { id: next.id, before: rec ? toEntry(rec) : null };
     slot = {
       token: undo,
@@ -470,7 +520,253 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
     return entry;
   }
 
+  // ---- D-12: questions about two look-alikes (same-event.md) ----------------
+
+  /** The keys of the `pair:` records that are true. */
+  async function answerKeys(): Promise<Set<string>> {
+    const rows = await db.sharedSettings.where('key').startsWith(PAIR_PREFIX).toArray();
+    return new Set(rows.filter((r) => r.value === true).map((r) => r.key));
+  }
+
+  /**
+   * At most RANGE_ROWS of a range, the newest. A range within the bound is read in one request: a cursor, which newest-first
+   * needs, costs a round trip for every row and was too slow for Home (design 8).
+   */
+  async function newestRows(range: () => Collection<EntryRecord, string>, keep: (r: EntryRecord) => boolean = () => true): Promise<EntryRecord[]> {
+    if ((await range().count()) <= RANGE_ROWS) return (await range().toArray()).filter(keep);
+    return range().reverse().filter(keep).limit(RANGE_ROWS).toArray();
+  }
+
+  function findIn(range?: { from: UtcMs; to: UtcMs }): Promise<Question[]> {
+    return db.transaction('r', db.entries, db.sharedSettings, async () => {
+      const keys = await answerKeys();
+      if (!range) return findQuestions((await db.entries.toArray()).map(shownOf), keys);
+      const [medicine, rest] = await Promise.all([
+        newestRows(() => db.entries.where('[kind+start]').between(['medicine', range.from], ['medicine', range.to], true, true)),
+        newestRows(() => db.entries.where('start').between(range.from, range.to, true, true), (r) => r.kind !== 'medicine'),
+      ]);
+      const rows = new Map<Uuid, EntryRecord>([...medicine, ...rest].map((r) => [r.id, r]));
+      const inRange = new Set(rows.keys());
+      // An entry that a record names outside the range is fetched by id.
+      const linked = new Map<Uuid, Uuid[]>();
+      for (const key of keys) {
+        const [, what, x, y] = key.split(':') as [string, string, Uuid, Uuid | undefined];
+        if (what === 'gone' || y === undefined) continue;
+        for (const [a, b] of [[x, y], [y, x]] as const) linked.set(a, [...(linked.get(a) ?? []), b]);
+      }
+      const asked = new Set<Uuid>(inRange);
+      for (let from = [...inRange]; from.length > 0; ) {
+        const need = [...new Set(from.flatMap((id) => linked.get(id) ?? []))].filter((id) => !asked.has(id));
+        for (const id of need) asked.add(id);
+        for (const r of await db.entries.bulkGet(need)) if (r) rows.set(r.id, r);
+        from = need;
+      }
+      return findQuestions([...rows.values()].map(shownOf), keys).filter((q) => inRange.has(q.a.entry.id) || (q.b !== null && inRange.has(q.b.entry.id)));
+    });
+  }
+
+  async function searchAll(): Promise<Question[]> {
+    const found = await findIn();
+    const now = deps.now();
+    const older = found.filter((q) => Math.max(q.a.entry.start, q.b?.entry.start ?? 0) < now - OLDER_MS);
+    const medicine = older.filter((q) => q.a.entry.kind === 'medicine').length;
+    await db.transaction('rw', db.deviceMeta, async () => {
+      // With no question and no number stored there is nothing to keep, and nothing is written.
+      if (found.length === 0 && !(await db.deviceMeta.get('olderToCheck')) && !(await db.deviceMeta.get('olderSearch'))) return;
+      await db.deviceMeta.put({ key: 'olderToCheck', value: { medicine, other: older.length - medicine } });
+      await db.deviceMeta.put({ key: 'olderSearch', value: { at: now, deleted: older.filter((q) => q.ask !== 'twice').length } });
+    });
+    markSearched(db.name, true);
+    return found;
+  }
+
+  const count = (v: unknown): number => (typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : 0);
+
+  async function olderSearch(): Promise<{ at: UtcMs | null; deleted: number }> {
+    const value: unknown = (await db.deviceMeta.get('olderSearch'))?.value;
+    const at = isRec(value) && Number.isSafeInteger(value.at) ? (value.at as UtcMs) : null;
+    return { at, deleted: isRec(value) ? count(value.deleted) : 0 };
+  }
+
+  const changed = (): never => {
+    throw new ConflictError('These entries changed. Look again.', 'entry-changed');
+  };
+
+  /** The stored record of a shown entry, only while it is as it was shown. */
+  async function asShown(s: Shown): Promise<EntryRecord> {
+    const rec = await db.entries.get(s.entry.id);
+    if (!rec || rec.localSeq !== s.localSeq || rec.rev !== s.entry.rev || rec.deleted !== s.entry.deleted || rec.running === 1) return changed();
+    return rec;
+  }
+
+  /** Sets `pair:` records to true. New ones count against the limit (design 6.4). null: no room. */
+  async function writePairs(keys: string[], t: UtcMs): Promise<AnswerSlot['keys'] | null> {
+    const old = await db.sharedSettings.bulkGet(keys);
+    const fresh = old.filter((r) => !r).length;
+    if (fresh > 0 && (await db.sharedSettings.where('key').startsWith(PAIR_PREFIX).count()) + fresh > PAIR_SETTINGS_MAX) return null;
+    const out: AnswerSlot['keys'] = [];
+    for (const [i, key] of keys.entries()) {
+      const rec = old[i];
+      if (rec?.value === true) continue;
+      const seq = nextSeq(rec?.localSeq);
+      const next = { ...(rec ?? { key, rev: null }), value: true, schemaVersion: SCHEMA_VERSION, updatedAt: t, dirty: 1 as const, localSeq: seq };
+      if (rec) await db.sharedSettings.put(next);
+      else await db.sharedSettings.add(next);
+      out.push({ key, seq });
+    }
+    return out;
+  }
+
+  const noRoom = (): never => fail('pair', 'limit');
+
+  /** One transaction for one answer; its Undo takes the slot once it has committed. */
+  async function answer(write: (t: UtcMs) => Promise<{ slot: AnswerSlot; copy?: Entry }>): Promise<AnswerResult> {
+    // An async scope, or Dexie loses the transaction at the first await of a helper.
+    const done = await tx(async () => await write(deps.now()));
+    const undo: UndoToken = { id: done.slot.rows[0]!.id, before: null };
+    slot = { token: undo, afterSeq: 0, beforeDoseConfirmed: false, answer: done.slot };
+    return done.copy ? { undo, copy: done.copy } : { undo };
+  }
+
+  const liveCards = async (pair: Question): Promise<[EntryRecord, EntryRecord]> => {
+    if (!pair.b) return changed();
+    const a = await asShown(pair.a);
+    const b = await asShown(pair.b);
+    return a.deleted === 0 && b.deleted === 0 ? [a, b] : changed();
+  };
+
+  const twoKey = (x: Uuid, y: Uuid): string => `${PAIR_PREFIX}two:${x < y ? `${x}:${y}` : `${y}:${x}`}`;
+
+  async function undoAnswer(a: AnswerSlot, t: UtcMs): Promise<WriteResult> {
+    const rows = await db.entries.bulkGet(a.rows.map((r) => r.id));
+    const settings = await db.sharedSettings.bulkGet(a.keys.map((k) => k.key));
+    if (rows.some((r, i) => !r || r.localSeq !== a.rows[i]!.seq) || settings.some((s, i) => !s || s.localSeq !== a.keys[i]!.seq)) {
+      slot = null;
+      throw new ConflictError('The entry changed since', 'undo-changed');
+    }
+    for (const [i, { revert }] of a.rows.entries()) {
+      if (revert === undefined) continue;
+      const rec = rows[i]!;
+      // A synced deletion is final (design 7, point 1: the copy that undoes it comes with sync).
+      if (revert === 'live' && rec.rev !== null) throw new ConflictError('A synced deletion cannot be restored');
+      await db.entries.put({ ...rec, deleted: revert === 'live' ? 0 : 1, updatedAt: updatedAtFor(rec.createdAt, t), dirty: 1, localSeq: nextSeq(rec.localSeq) });
+    }
+    for (const s of settings) await db.sharedSettings.put({ ...s!, value: null, updatedAt: t, dirty: 1, localSeq: nextSeq(s!.localSeq) });
+    const entry = toEntry(rows[0]!);
+    slot = null; // no redo
+    return { entry, undo: { id: entry.id, before: entry } };
+  }
+
   return {
+    questions: findIn,
+    searchAll,
+    olderSearch,
+
+    async olderToCheck() {
+      const value: unknown = (await db.deviceMeta.get('olderToCheck'))?.value;
+      return { medicine: isRec(value) ? count(value.medicine) : 0, other: isRec(value) ? count(value.other) : 0 };
+    },
+
+    async searchDue() {
+      markSearched(db.name, false);
+    },
+
+    async keepOlderCurrent(found) {
+      // Not since this version came, or since an import: pairs of any age may be waiting.
+      if (!searched(db.name)) return void (await searchAll());
+      const { at } = await olderSearch();
+      const now = deps.now();
+      if (at !== null) {
+        if (now - at > DAY_MS) await searchAll();
+      } else if (found) {
+        // Never searched: from here on Home looks back from this moment until the first full search.
+        await db.transaction('rw', db.deviceMeta, () => db.deviceMeta.put({ key: 'olderSearch', value: { at: now, deleted: 0 } }));
+      }
+    },
+
+    keepOne(pair, keepId) {
+      return answer(async (t) => {
+        const cards = await liveCards(pair);
+        const kept = cards.find((r) => r.id === keepId);
+        const removed = cards.find((r) => r.id !== keepId);
+        if (!kept || !removed) return changed();
+        const seq = nextSeq(removed.localSeq);
+        await db.entries.put({ ...removed, deleted: 1, updatedAt: updatedAtFor(removed.createdAt, t), dirty: 1, localSeq: seq });
+        // With no room for the record the entry is still removed (design 6.4).
+        const keys = (await writePairs([`${PAIR_PREFIX}one:${removed.id}:${kept.id}`], t)) ?? [];
+        return { slot: { rows: [{ id: removed.id, seq, revert: 'live' }, { id: kept.id, seq: kept.localSeq }], keys } };
+      });
+    },
+
+    keepBoth(pair) {
+      return answer(async (t) => {
+        const cards = await liveCards(pair);
+        const keys = (await writePairs([twoKey(cards[0].id, cards[1].id)], t)) ?? noRoom();
+        if (keys.length === 0) return changed(); // answered already, in another tab
+        return { slot: { rows: cards.map((r) => ({ id: r.id, seq: r.localSeq })), keys } };
+      });
+    },
+
+    bringBack(question, id) {
+      return answer(async (t) => {
+        const card = [question.a, question.b].find((s) => s?.entry.id === id);
+        if (!card || card.entry.deleted !== 1) return changed();
+        const rec = await asShown(card);
+        const copies = readAnswers(await answerKeys()).copies(id);
+        if ((await db.entries.bulkGet(copies)).some((r) => r?.deleted === 0)) return changed();
+        const copy: Entry = { ...toEntry(rec), id: deps.uuid(), deleted: 0, rev: null };
+        await db.entries.add({ ...copy, dirty: 1, localSeq: 1 });
+        const back = `${PAIR_PREFIX}back:${id}:${copy.id}`;
+        const other = question.ask === 'two' ? [question.a, question.b].find((s) => s !== null && s.entry.id !== id) : undefined;
+        const two = other ? twoKey(copy.id, other.entry.id) : null;
+        const keys = (await writePairs(two ? [back, two] : [back], t)) ?? noRoom();
+        // `pair:back` stays after an Undo: it is still true.
+        return { slot: { rows: [{ id: copy.id, seq: 1, revert: 'delete' }], keys: keys.filter((k) => k.key !== back) }, copy };
+      });
+    },
+
+    leaveDeleted(question) {
+      return answer(async (t) => {
+        const rows: AnswerSlot['rows'] = [];
+        const marked: Uuid[] = [];
+        for (const s of [question.a, question.b]) {
+          if (!s) continue;
+          const rec = await asShown(s);
+          rows.push({ id: rec.id, seq: rec.localSeq });
+          if (rec.deleted === 1) marked.push(rec.id);
+        }
+        const said = readAnswers(await answerKeys());
+        const copies = await db.entries.bulkGet(marked.flatMap((id) => said.copies(id)));
+        for (const c of copies) if (c?.deleted === 1) marked.push(c.id);
+        const keys = (await writePairs([...new Set(marked)].map((id) => `${PAIR_PREFIX}gone:${id}`), t)) ?? noRoom();
+        if (keys.length === 0) return changed(); // nothing left to mark
+        return { slot: { rows, keys } };
+      });
+    },
+
+    linkedReading(readingId) {
+      return db.transaction('r', db.entries, db.sharedSettings, async () => {
+        const good = (r: EntryRecord | undefined): r is EntryRecord & TemperatureEntry => {
+          try {
+            return r?.kind === 'temperature' && validateEntry(toEntry(r), { now: deps.now(), mode: 'import' }).length === 0;
+          } catch {
+            return false;
+          }
+        };
+        const linked = await db.entries.get(readingId);
+        if (!good(linked)) return undefined;
+        if (linked.deleted === 0) return toEntry(linked) as TemperatureEntry;
+        const copy = (await db.entries.bulkGet(readAnswers(await answerKeys()).copies(readingId))).find((r) => good(r) && r.deleted === 0);
+        const near = copy ? [copy] : (await db.entries
+          .where('[kind+start]')
+          .between(['temperature', linked.start - DAY_MS], ['temperature', linked.start + DAY_MS], true, true)
+          .toArray())
+          .filter((r) => good(r) && r.deleted === 0 && looksAlike(toEntry(r), toEntry(linked)))
+          .sort((x, y) => Math.abs(x.start - linked.start) - Math.abs(y.start - linked.start) || (x.id < y.id ? -1 : 1));
+        return near[0] ? (toEntry(near[0]) as TemperatureEntry) : undefined;
+      });
+    },
+
     async create(input, guard) {
       const t = deps.now();
       const z = deps.zone();
@@ -911,6 +1207,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         const s = slot;
         if (!s) return null;
         if (token !== s.token) throw new ConflictError('Something else was saved since', 'undo-stale');
+        if (s.answer !== undefined) return undoAnswer(s.answer, t);
         if (s.batchIds !== undefined) {
           // A batch (F-22): all or nothing. The ids are the slot's own copy, never the caller's token.
           const recs = await Promise.all(s.batchIds.map((id) => db.entries.get(id)));
