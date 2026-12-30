@@ -5341,6 +5341,11 @@ The simulation's random steps include answers to a question (Keep as it is, Use 
 | --- | --- | --- | --- | --- |
 | D-04, D-07, D-12, N-09, SYNC-19 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
 
+Long run of 2026-12-30: 20 minutes, 3 processes, seeds from 266000: 1,390 runs, 176,824 steps. Its faults in the check of the questions were mistakes of the check, corrected, but one seed. Open (`BT_SIM_SEED=n` replays each):
+
+- Seed 266072, `question-hidden`: a parent answers, the phone is backed up, the parent presses Undo, and the phone is restored to that backup. The phone still holds the answer as given and does not ask; the server holds no answer, so the other phone asks. Section 4.5 does not name this case.
+- Seeds 266040 and 267356 (`silently-replaced`, another server), 266136 (`rev-fell`, a place), 267067 (the app cannot import its own export: `duplicate-timer`): each also happens with the simulation as it was at 1d065d1.
+
 ## #266 A conflict question on both phones: two browsers (D-12.91)
 
 Playwright, the home build and the real local server (`npm run test:home`). Failing: Home does not show the question in WebKit or Chromium, because `notices()` throws `PrematureCommitError` inside Home's live query and `home.ts` turns that into no notices. "Events to check" itself shows it.

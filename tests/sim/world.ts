@@ -73,6 +73,8 @@ export function stable(v: unknown): string {
 
 const omit = (r: Row, names: readonly string[]): Row => Object.fromEntries(Object.entries(r).filter(([k]) => !names.includes(k)));
 const NOT_VALUES = ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed', 'schemaVersion', 'updatedAt', 'deleted'];
+/** As a phone tells two listed versions apart: everything but what only the phone or the server keeps. */
+const listedAs = (r: Row): string => stable(omit(asRead('entries', r), ['rev', 'dirty', 'localSeq', 'doseHistoryConfirmed', 'schemaVersion']));
 /** What a parent sees of a record: without what only the phone or the server keeps, and without the deleted flag. */
 export const vals = (r: Row): string => stable(omit(r, NOT_VALUES));
 const isDel = (r: Row | undefined): boolean => r?.deleted === 1;
@@ -147,9 +149,8 @@ export interface Phone {
   undo?: UndoToken;
   /** The Undo of this phone's last answer to a notice, and the questions that answer was about (4.5). */
   answerUndo?: { run: () => Promise<void>; about: string[] };
-  /** What this phone's parent has answered, and taken back: names of questions. Survives a wipe: they did it. */
-  answered: Set<string>;
-  tookBack: Set<string>;
+  /** What this phone's parent did last with each question they answered. Survives a wipe: they did it. */
+  did: Map<string, 'answered' | 'took back'>;
   /** Its list of notices was full at some time, so a question may have been pushed out (4.3). */
   listWasFull: boolean;
   snapshot?: Record<string, Row[]>;
@@ -286,8 +287,7 @@ export class World {
       real: false,
       told: new Set(),
       settingsTold: new Set(),
-      answered: new Set(),
-      tookBack: new Set(),
+      did: new Map(),
       listWasFull: false,
     } as unknown as Phone;
   }
@@ -964,7 +964,7 @@ export class World {
           const run = await p.sync.answer(notice.key, answer);
           if (!run) return;
           p.answerUndo = { run, about };
-          for (const q of about) p.answered.add(q);
+          for (const q of about) p.did.set(q, 'answered');
           this.count(`answered ${answer}`);
         });
       }
@@ -972,7 +972,7 @@ export class World {
         const last = p.answerUndo;
         if (!last) return;
         p.answerUndo = undefined;
-        for (const q of last.about) p.tookBack.add(q);
+        for (const q of last.about) p.did.set(q, 'took back');
         this.count('answer taken back');
         return this.parent(p, 'undo of an answer', last.run);
       }
@@ -1585,11 +1585,11 @@ export class World {
 
   /**
    * The questions the server's versions ask (4.5): one for each version that an edit which had not seen it replaced with
-   * other values. Versions of one entry with the same values are one question, since a phone lists them as one. Its
-   * names are the ids of its `pair:gone:` records, worked out here as the design says, not with the app's function.
+   * other values. Versions of one entry that are equal but for their rev are one question, since a phone lists them as
+   * one. Its names are the ids of its `pair:gone:` records, worked out here as the design says, not with the app's function.
    */
-  private questions(): { id: string; values: string; names: string[] }[] {
-    const out = new Map<string, { id: string; values: string; names: string[] }>();
+  private questions(): { id: string; same: string; values: string; names: string[] }[] {
+    const out = new Map<string, { id: string; same: string; values: string; names: string[] }>();
     for (const [key, versions] of this.model.byKey) {
       if (!key.startsWith('entries|') || this.asCame.has(key)) continue;
       for (const v of versions) {
@@ -1597,17 +1597,18 @@ export class World {
         if (!old) continue;
         const values = vals(asRead('entries', old.record));
         if (values === vals(asRead('entries', v.record))) continue;
-        const q = out.get(`${v.id}\n${values}`) ?? { id: v.id, values, names: [] };
+        const same = listedAs(old.record);
+        const q = out.get(`${v.id}\n${same}`) ?? { id: v.id, same, values, names: [] };
         q.names.push(v.id.slice(0, 24) + old.rev.toString(16).padStart(12, '0'));
-        out.set(`${v.id}\n${values}`, q);
+        out.set(`${v.id}\n${same}`, q);
       }
     }
     return [...out.values()];
   }
 
   private questionsShown(id: string, other: Row): string[] {
-    const values = vals(asRead('entries', other));
-    return this.questions().filter((q) => q.id === id && q.values === values).flatMap((q) => q.names);
+    const same = listedAs(other);
+    return this.questions().filter((q) => q.id === id && q.same === same).flatMap((q) => q.names);
   }
 
   /**
@@ -1623,22 +1624,22 @@ export class World {
     const lost = await Promise.all(
       this.phones.map(async (p) => {
         const list = ((await p.db.deviceMeta.get('syncNotices'))?.value as { list: { id: string; other: Row | null; lost?: true }[] } | undefined)?.list;
-        return new Set((list ?? []).filter((n) => n.lost && n.other).map((n) => `${n.id}\n${vals(asRead('entries', n.other!))}`));
+        return new Set((list ?? []).filter((n) => n.lost && n.other).map((n) => `${n.id}\n${listedAs(n.other!)}`));
       }),
     );
     for (const q of this.questions()) {
       const now = this.current(`entries|${q.id}`)!;
       const answered = q.names.some((name) => this.current(`sharedSettings|pair:gone:${name}`)?.record.value === true);
       const equal = vals(asRead('entries', now.record)) === q.values;
-      const did = (p: Phone, what: Set<string>) => q.names.some((name) => what.has(name));
-      const oneTookItBack = this.phones.every((p) => did(p, p.answered)) && this.phones.some((p) => did(p, p.tookBack));
+      const did = (p: Phone, what: 'answered' | 'took back') => q.names.some((name) => p.did.get(name) === what);
       this.count(answered ? 'question settled by an answer' : equal ? 'question settled by equal values' : 'question open');
       for (const [i, { p, notices }] of seen.entries()) {
-        const shown = notices.some((n) => n.type === 'changed' && n.id === q.id && vals(asRead('entries', n.other as unknown as Row)) === q.values);
+        const shown = notices.some((n) => n.type === 'changed' && n.id === q.id && listedAs(n.other as unknown as Row) === q.same);
         const open = !answered && !equal;
         if (shown === open) continue;
-        if (shown && !answered && lost[i]!.has(`${q.id}\n${q.values}`)) continue;
-        if (!shown && oneTookItBack && !did(p, p.tookBack)) continue;
+        if (shown && !answered && lost[i]!.has(`${q.id}\n${q.same}`)) continue;
+        // Both had answered, and the other one pressed Undo.
+        if (!shown && did(p, 'answered') && this.phones.some((o) => o !== p && did(o, 'took back'))) continue;
         this.note(
           new Fault(
             shown ? 'question-shown' : 'question-hidden',
