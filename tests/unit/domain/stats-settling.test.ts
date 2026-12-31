@@ -1,17 +1,21 @@
 // #292 piece 6a: the settling figures (S-15, D-05, D-10, D-11; design stats-and-charts.md 3.3, 4.6; ADR 0081).
 //
-//   settlingFigures(data, days, homeZone) = {     homeZone: for noon of the day before the range (its first night)
+//   settlingFigures(data, days, homeZone, places) = {
+//                                                 homeZone: for noon of the day before the range (its first night);
+//                                                 places: the saved places, for Home (isHome, places.ts)
 //     days: { day,                                in the order given; a night is named after its morning
 //             night: { mean | null, ratings, away },  night sleeps that start from noon the day before to noon of `day`;
-//                                                 away: any of them, rated or not, was not at Home
+//                                                 away: any of them, rated or not, was not at Home (isHome)
 //             nap: { mean | null, ratings } }[],  naps that start in the day
 //     averages: { night, nap },                   each { mean | null, ratings, days }: over all ratings of the rows,
-//   }                                             each weighing the same; days = the rows that have one
+//   }                                             each weighing the same; days = the rows that have one. Exactly the
+//                                                 ratings behind the rows: this evening's night sleep is tomorrow's
 import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
 import { settlingFigures } from '../../../src/domain/stats/settling';
-import type { DayKey, Entry, IanaZone } from '../../../src/domain/types';
-import { CHI, DAY, MIN, NOW, NY, PLACE_ID } from '../../fixtures/builders';
+import type { DayKey, Entry, IanaZone, PlaceRecord } from '../../../src/domain/types';
+import { SCHEMA_VERSION } from '../../../src/db/schema';
+import { CHI, DAY, DEVICE_ID, MIN, NOW, NY, PLACE_ID } from '../../fixtures/builders';
 import { bottle, diaper, edt, est, sleep, statsData, type Group } from '../../fixtures/stats';
 
 interface SettlingDay {
@@ -29,14 +33,28 @@ interface SettlingFigures {
   averages: { night: RangeRating; nap: RangeRating };
 }
 
-type Opts = { now?: number; zone?: IanaZone; first?: Partial<Record<Group, number | null>> };
+type Opts = { now?: number; zone?: IanaZone; first?: Partial<Record<Group, number | null>>; places?: PlaceRecord[] };
 type Type = 'nap' | 'night';
+
+const place = (id: PlaceRecord['id'], name: string): PlaceRecord => ({
+  id,
+  name,
+  schemaVersion: SCHEMA_VERSION,
+  createdBy: DEVICE_ID,
+  createdAt: NOW,
+  updatedAt: NOW,
+  rev: null,
+  deleted: 0,
+  dirty: 1,
+  localSeq: 1,
+});
+const PLACES: PlaceRecord[] = [place('home', 'Home'), place(PLACE_ID, 'Cabin')];
 
 /** The figures of `from` to `to`. By default NOW (Fri 15 January 2027, 10 PM) in New York. */
 const figures = (entries: Entry[], from = '2027-01-09', to = '2027-01-15', opts: Opts = {}): SettlingFigures => {
   const zone = opts.zone ?? NY;
   const data = statsData(entries, { now: opts.now ?? NOW, ...(opts.first ? { first: opts.first } : {}) });
-  return settlingFigures(data, statsDays(from, to, zone), zone);
+  return settlingFigures(data, statsDays(from, to, zone), zone, opts.places ?? PLACES);
 };
 
 const rowOf = (got: SettlingFigures, day: DayKey): SettlingDay => got.days.find((d) => d.day === day)!;
@@ -275,6 +293,17 @@ describe('S-15.1 the rating per night and per nap day', () => {
     expect(away(got)).toEqual([true]);
   });
 
+  test('S-15.1 S-16 a night at a typed place named like Home is not marked as away', () => {
+    // Home has been renamed, so only its present name, in any case and spacing, is Home.
+    const got = figures(
+      [night(1, est('2027-01-10 20:00'), 2, { location: { placeId: null, name: 'our  FLAT' } })],
+      '2027-01-11',
+      '2027-01-11',
+      { places: [place('home', 'Our flat')] },
+    );
+    expect(rowOf(got, '2027-01-11').night).toEqual({ mean: 2, ratings: 1, away: false });
+  });
+
   test('S-15.1 tonight after midnight: a running night sleep counts at once', () => {
     const got = figures([running('night', 1, est('2027-01-14 23:00'), 4, CABIN)], '2027-01-14', '2027-01-15', {
       now: est('2027-01-15 02:00'),
@@ -431,6 +460,29 @@ describe('S-15.2 the night borders and the range averages', () => {
     ]);
     expect(away(got)).toEqual([false, false]);
     expect(got.averages.night).toEqual({ mean: 2, ratings: 1, days: 1 });
+  });
+
+  // This evening's night sleep (the 14th, 10 PM, in the Cabin, rated 5) belongs to the night of the 15th.
+  const THIS_EVENING = [night(1, est('2027-01-13 20:00'), 1), running('night', 2, est('2027-01-14 22:00'), 5, CABIN)];
+
+  test('S-15.2 up to midnight this evening’s rating is in no row and not in the range average', () => {
+    const got = figures(THIS_EVENING, '2027-01-13', '2027-01-14', { now: est('2027-01-14 23:59') });
+    expect(nights(got)).toEqual([
+      [null, 0],
+      [1, 1],
+    ]);
+    expect(away(got)).toEqual([false, false]);
+    expect(got.averages.night).toEqual({ mean: 1, ratings: 1, days: 1 });
+  });
+
+  test('S-15.2 from midnight this evening’s rating is in the new day’s row and in the range average', () => {
+    const got = figures(THIS_EVENING, '2027-01-14', '2027-01-15', { now: est('2027-01-15 00:00') });
+    expect(nights(got)).toEqual([
+      [1, 1],
+      [5, 1],
+    ]);
+    expect(away(got)).toEqual([false, true]);
+    expect(got.averages.night).toEqual({ mean: 3, ratings: 2, days: 2 }); // (1 + 5) / 2
   });
 
   test('S-15.2 naps of the day before and the day after the range are in no figure', () => {

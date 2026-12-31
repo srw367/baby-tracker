@@ -5811,7 +5811,7 @@ Design stats-and-charts.md sections 3 and 4.5, table S-04.1 to S-04.3, ADR 0079,
 
 ## #292 Phase 4 piece 6a: the settling figures (S-15, D-10, D-11)
 
-Design stats-and-charts.md sections 3.3 and 4.6, table S-15.1 and S-15.2, ADR 0081. The tests were written before the code (`src/domain/stats/settling.ts`). Figures only: the drawing, the away sign, legend and table (S-15.3) and sleep by location (S-16) are not in this part. The away flag of a night is tested for the cases where the design is clear.
+Design stats-and-charts.md sections 3.3, 4.6 and 4.7, table S-15.1 and S-15.2, ADR 0081, decision 433. The tests were written before the code (`src/domain/stats/settling.ts`, and `isHome` in `src/domain/places.ts`). Figures only: the drawing, the away sign, legend and table (S-15.3) and the sleep by location figures (S-16) are not in this part; of S-16 only what counts as Home is.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
@@ -5833,6 +5833,7 @@ Design stats-and-charts.md sections 3.3 and 4.6, table S-15.1 and S-15.2, ADR 00
 | S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 an away nap marks no night | failing (#292) |
 | S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 Home is the place with the id of Home, whatever name the entry kept | failing (#292) |
 | S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 a typed place with another name is away | failing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 a night at a typed place named like Home is not marked as away | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 tonight after midnight: a running night sleep counts at once | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a night sleep rated as it starts, of no length yet, counts at once | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a stopped sleep of no length keeps its rating | failing (#292) |
@@ -5847,6 +5848,8 @@ Design stats-and-charts.md sections 3.3 and 4.6, table S-15.1 and S-15.2, ADR 00
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 3 PM, 4 PM, 11:59 PM, midnight and the next morning are one night | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the first night of the range takes the night sleeps from noon of the day before | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the last night of a past range ends at noon of its last day | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 up to midnight this evening’s rating is in no row and not in the range average | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 from midnight this evening’s rating is in the new day’s row and in the range average | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 naps of the day before and the day after the range are in no figure | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the night average is over all 8 ratings, in 5 nights | failing (#292) |
 | S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the nap average is over all 6 ratings, on 4 days | failing (#292) |
@@ -5858,3 +5861,13 @@ Design stats-and-charts.md sections 3.3 and 4.6, table S-15.1 and S-15.2, ADR 00
 | S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 naps on the days the clocks change stay on their day | failing (#292) |
 | S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 noon and midnight are those of the home zone, not of New York or the computer | failing (#292) |
 | S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 a sleep logged in another zone goes by the home zone | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 placeId home is Home, whatever name the entry carries | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a typed place with Home’s name in other case and spacing is Home | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a typed place with another name is away | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a saved place with another name is away | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a saved place whose present name is Home’s is Home | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a removed place goes by the name on the entry, not by the removed record’s | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a placeId that is not in the list goes by the name on the entry | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 an entry with an old name of a renamed place goes by the present name | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 after Home is renamed a typed "Home" is away and the new name is Home | failing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 with no Home record in the list only placeId home is Home | failing (#292) |
