@@ -24,3 +24,13 @@ test('P-09.S51 after some openings, no request to the home server holds the reco
   expect(list.at(-1)).toEqual(SEEDED);
   for (const request of sent) for (const word of ['openings', String(SEEDED.t), '"marks"']) expect(request).not.toContain(word);
 });
+
+test('N-04.35 in the home build the section stands right after "Home server"', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  await open(page, server.url, '#/settings');
+  const pair = async () => {
+    const names = await page.locator('main h2:visible').allInnerTexts();
+    return names.slice(names.indexOf('Home server'), names.indexOf('Home server') + 2);
+  };
+  await expect.poll(pair).toEqual(['Home server', 'Opening times']);
+});

@@ -228,6 +228,7 @@ test.describe('Settings', () => {
     for (const line of [ABOVE, ...BELOW]) await expect(section(page).getByText(line)).toBeVisible();
     await expect(section(page).getByText(NO_ROWS)).toBeHidden();
 
+    await page.waitForTimeout(500); // a person's pace: a quicker tap on the same spot is ignored (ADR 0050)
     await hideButton(page).click();
     await expect(showButton(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(section(page).getByText(ABOVE)).toBeHidden();
@@ -265,6 +266,7 @@ test.describe('Settings', () => {
     await noSideways();
     expect(await headingsAbove(page)).toEqual(before);
 
+    await page.waitForTimeout(500); // a person's pace: a quicker tap on the same spot is ignored (ADR 0050)
     await clearButton(page).click();
     await expect(section(page).getByRole('status')).toHaveText('Cleared.');
     await expect(section(page).getByText(NO_ROWS)).toBeVisible();
@@ -320,6 +322,24 @@ test.describe('Settings', () => {
     });
     await open(page, baseURL, '#/settings');
     await expect.poll(async () => (await names()).slice(-2)).toEqual(['Opening times', 'Baby']);
+  });
+
+  test('N-04.35 not shown before the other sections', async ({ page, context, baseURL }) => {
+    await page.goto(baseURL!);
+    await claimed(page);
+    const holder = await context.newPage();
+    await open(holder, baseURL);
+    await open(page, baseURL);
+    await page.clock.install(); // the limit that shows the sections without their reads does not run out
+    const held = await hold(holder, ALL_STORES, 'readwrite');
+    await page.evaluate(() => (location.hash = '#/settings'));
+    const own = page.locator('section[aria-labelledby="openings-h"]');
+    await expect(own).toHaveCount(1);
+    await expect(own).toBeHidden();
+    await expect(page.locator('section[aria-labelledby="units-h"]')).toBeHidden();
+    await held.release();
+    await expect(own).toBeVisible();
+    await expect(page.locator('section[aria-labelledby="units-h"]')).toBeVisible();
   });
 
   test('N-04.34 another page holds the data for 3 s: Settings shows that opening as slow, with "Saved data" as the long part', async ({ page, context, baseURL }) => {
