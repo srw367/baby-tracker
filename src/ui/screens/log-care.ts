@@ -128,8 +128,9 @@ export const logCare: Screen = (root, ctx, route) => {
     let looks = 0;
     function setMayBeLater(value: boolean) {
       mayBeLater = value;
-      if (value && medSource) clearDose(); // a copied dose only: typing takes medSource away
-      paint();
+      // A copied dose only: typing takes medSource away. The buttons are rebuilt only when it is cleared: a read can land
+      // between a press and its release, and a rebuilt button loses that press.
+      if (value && medSource) { clearDose(); paint(); } else paintSource();
     }
     // Every refusal is said right above Save (frame.errorAbove, #116, #123). The reopen message stays.
     const dropError = () => { if (!requiresReopen) frame.showError(''); };
@@ -308,7 +309,11 @@ export const logCare: Screen = (root, ctx, route) => {
         }
         paint();
       } catch {
-        if (!disposed && gen === generation) frame.showError('Could not load the previous entry.');
+        // Said although a dose has been typed since: the line is as it was before the change.
+        if (disposed || look !== looks) return;
+        frame.showError('Could not load the previous entry.');
+        if (gen === generation && !numericIsManual) late();
+        else if (save.isConnected) saveWait.again(); // the message has moved Save, and nothing hid it
       }
     }
     // Time passes and other tabs write while the form is open (#116). This rereads for the text only: a value
