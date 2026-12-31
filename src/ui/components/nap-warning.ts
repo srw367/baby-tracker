@@ -14,7 +14,6 @@ export interface NapWarning {
   /** Shows or removes the box. `start` null: no start is set. `zone` is the entry's own. */
   update(type: SleepType | null, start: UtcMs | null, zone: IanaZone): void;
   shown(): boolean;
-  setDisabled(disabled: boolean): void;
 }
 
 /** `toNap` does what the Nap chip does and places the focus. */
@@ -40,8 +39,5 @@ export function createNapWarning(toNap: () => void): NapWarning {
       }
     },
     shown: () => on,
-    setDisabled(disabled) {
-      button.disabled = disabled;
-    },
   };
 }

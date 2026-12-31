@@ -272,7 +272,6 @@ export const catchUp: Screen = (root, ctx) => {
         return h('div', { class: 'chips', role: 'group', 'aria-label': label }, ...buttons.map((x) => x.b));
       };
       const details = h('div', { class: 'catch-details' });
-      let napWarning: ReturnType<typeof createNapWarning> | null = null;
       if (row.kind === 'diaper') {
         details.append(
           choices('Diaper type', [{ v: 'wet', text: 'Wet' }, { v: 'dirty', text: 'Dirty' }, { v: 'both', text: 'Both' }] as const, () => row.diaperType, (v) => (row.diaperType = v)),
@@ -300,7 +299,6 @@ export const catchUp: Screen = (root, ctx) => {
           nap.click();
           (types.hidden ? summary : nap).focus();
         });
-        napWarning = warning;
         const rf = createRatingField({
           type: 'night',
           rating: (row.rating as 1 | 2 | 3 | 4 | 5 | null) ?? null,
@@ -348,7 +346,6 @@ export const catchUp: Screen = (root, ctx) => {
           remove.disabled = d;
           summary.disabled = d;
           for (const b of Array.from(details.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input'))) b.disabled = d;
-          napWarning?.setDisabled(d);
         },
       };
     };

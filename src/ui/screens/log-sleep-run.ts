@@ -8,7 +8,6 @@
 // repaints from the stored entry; Stop is queued last and only stops when its own flush succeeded.
 import type { Entry, SleepEntry } from '../../domain/types';
 import { createFormFrame } from '../components/form-frame';
-import { holdPress } from '../components/hold-press';
 import { createNapWarning } from '../components/nap-warning';
 import { createRatingField } from '../components/rating';
 import { createRunningFields } from '../components/running-fields';
@@ -325,8 +324,6 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     );
     root.append(frame.el);
     frame.errorByTap();
-    // A box that comes when the Started time is left would move Stop from under the tap that left it (#126).
-    holdPress(frame.body);
 
     // ---- display, from the stored UTC time only
     const paint = (now: number) => {
