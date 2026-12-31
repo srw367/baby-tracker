@@ -1,5 +1,5 @@
 // The home build's parts for the home server (sync-and-server.md sections 3.1, 4.3 and 9): the engine and when it runs,
-// Home's header line, the notices and the "same phone" question. Only src/home.ts imports this, so the Pages build has none
+// pull to sync, Home's header line, the notices and the "same phone" question. Only src/home.ts imports this, so the Pages build has none
 // of it.
 import type { AppDb } from '../../db/schema';
 import type { IanaZone, Uuid } from '../../domain/types';
@@ -11,12 +11,14 @@ import { createSyncEngine } from '../../sync/engine';
 import type { SyncStatus } from '../../sync/engine';
 import { sendHome } from '../../sync/http';
 import type { ServerApp } from '../boot';
+import { mountPullToSync } from '../components/pull-to-sync';
 import { keepingPlaces, READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Wait } from '../components/wait-to-read';
 import type { AppContext, CheckItem, ServerParts, Takeover } from '../context';
 import { h } from '../dom';
 import { watch } from '../live';
-import { ANSWER_DONE, backupNotice, checkFlags, headerLine, NOTICE_LEFT_TEXT, noticeVm, samePhoneQuestion } from '../view/sync-vm';
+import { parseRoute } from '../router';
+import { ANSWER_DONE, backupNotice, checkFlags, headerLine, NOTICE_LEFT_TEXT, noticeVm, pullResultText, samePhoneQuestion } from '../view/sync-vm';
 import { UNDO_DONE_TEXT, undoFailureText } from '../view/undo-vm';
 import { CHANGED_TEXT, SAVE_FAILED_TEXT } from '../view/twice-vm';
 import { serverSettings } from './settings-section';
@@ -26,6 +28,9 @@ export interface ServerView {
   status: SyncStatus;
   homeZone: IanaZone;
 }
+
+/** The screens with pull to sync (D-13). */
+const PULL_SCREENS: readonly string[] = ['home', 'timeline', 'stats'];
 
 const TIMER_TEXT = 'A timer of this kind is running. Stop it first.';
 
@@ -184,6 +189,19 @@ export async function createServerParts(db: AppDb, deps: Deps, app: ServerApp): 
     return { ask };
   }
 
+  function pullToSync(): void {
+    const onScreen = () => PULL_SCREENS.includes(parseRoute(location.hash).name);
+    mountPullToSync({
+      onScreen,
+      allowed: () => onScreen() && view?.status.connected === true,
+      async sync() {
+        const through = await engine.pull();
+        const { status, homeZone } = await read();
+        return pullResultText(status, through, { now: deps.now(), homeZone });
+      },
+    });
+  }
+
   return {
     homeHead,
     notices: () => repo.notices(),
@@ -199,6 +217,7 @@ export async function createServerParts(db: AppDb, deps: Deps, app: ServerApp): 
       window.addEventListener('online', () => {
         if (document.visibilityState === 'visible') engine.resume();
       });
+      pullToSync();
       engine.open();
     },
   };

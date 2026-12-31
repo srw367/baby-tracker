@@ -6040,14 +6040,70 @@ After the reviews: the check now forgets a parent's answers with a wipe (and tak
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
 
+## #306 Pull down at the top of a screen to sync (D-13, N-03)
+
+Tests written before the code. The browser specs run on webkit-iphone-13 and chromium-android against the real home server (`npm run test:home`; N-03.14 on chromium only). Their touches are made by the page, so they do not show what iOS or Android send, whether a real drag bounces the page, or Android's own pull to reload: try a pull on both phones.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.1 past the mark, letting go says go exactly once | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.2 let go before the mark: nothing | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.3 the mark is 72 px of finger travel: 71 is not there, 72 is | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.4 moving back up past the mark takes it back; to the start, the line goes | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.5 a second finger ends it, also when it is lifted again | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.5 two fingers from the start are no pull | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.6 touchcancel ends it | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.7 a pull that starts further down the page never counts | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.8 more down than sideways: a sideways swipe is no pull | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.9 a finger that goes up, or does not move, is no pull | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.10 moves and ends without a start are nothing, and the next pull starts fresh | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.11 pull, let go, syncing | passing |
+| D-13 | 2 | `tests/unit/build/home-build.test.ts` | D-13.12 nothing of pull to sync is in any file | passing (guard: holds before the change) |
+| D-13 | 2 | `tests/unit/build/home-build.test.ts` | D-13.13 the home build has pull to sync: %s | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.14 {Home, Timeline, Stats}: pull, let go, syncing, synced; one request; the line goes after about 2 s | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.15 nothing happens: let go before the mark, moved back up, a second finger, touchcancel | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.16 not on a form, catch-up, Settings, import or the events to check | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.17 not while a dialog is open or a text field has the focus | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.18 only on a connected phone: not before connecting, not after disconnecting | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.19 a pull that starts further down the page never counts, even when it reaches the top | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.20 a pull while a pulled sync still runs starts no second one | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.21 leaving the screen or the app during a pulled sync breaks nothing | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.22 offline: the pull says since when, and how many wait, also after midnight | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.23 a phone cut off by the server is told so by the pull, and the next pull does nothing | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.24 the result is announced to a screen reader; the pulling words are not | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.25 the line is at the top and does not move the content | passing |
+| N-03 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.12 passive listeners; no touch is prevented; taps log as before | passing |
+| N-03 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.13 the browser's own pull to reload is off, and a pull reloads nothing | passing |
+| N-03, D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.14 D-13.26 real touches in Chrome: the page scrolls as before, and a drag from the top syncs once | passing |
+| D-13 | 2 | `tests/unit/build/home-build.test.ts` | D-13.13 the home trial build has pull to sync: %s | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.27 the pull adds nothing to the page height | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.28 an empty Timeline: after a swipe up, the first pull down syncs | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.29 {Home, Timeline}: what is under the finger is redrawn during the pull: it goes on and syncs once | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.30 after a redraw under the finger, moving back up or a cancelled touch still ends the pull | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.31 no touch listener stays on an element after a pull, a tap or a cancelled one | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.32 the phone's storage refuses the write: the pull does not say synced | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.33 a change of screen takes the line off a form and ends a pull under way | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.34 a dialog or a field that appears during the pull: letting go does nothing | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.35 not on a page that is zoomed in and moved down | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.36 a tap goes through the line | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.37 logging during a slow pulled sync: back on Home it still says syncing | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.38 the app hidden in the middle of a pull: the pull is cancelled | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.39 not while a date or time field has the focus; a box that opens no keyboard or picker does not count | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.40 failed pulls do not delay the automatic retries | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.41 a failed pull just before the 2 minute sync leaves it where it was | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.42 a successful pull starts the delays again, as any success does | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.43 a pull during an automatic sync: never two at once, and the retries stay those of the automatic one | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.44 an automatic trigger during a pull counts as ever | passing |
+| D-13 | 2 | `tests/unit/sync/engine.test.ts` | D-13.45 a pull says whether the sync happened | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.46 a sync that happened has the header line's words | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.47 a sync that did not happen never reads as the one before it | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.48 a problem keeps its own words, and a phone that is not connected says nothing new | passing |
 ## #290 Phase 4 piece 4b: the Feeds and Diapers tabs (S-02, S-03, F-13)
 
 Design stats-and-charts.md sections 3, 4.3, 4.4, 5 and 6, wireframes charts/3-feeds and 5-diapers. View models `feedsVm(figures, units, unreadable)` and `diapersVm(figures, unreadable)`, routes `#/stats/feeds` and `#/stats/diapers` (each also `/30`), and the tabs. Written before the code, except the last rows of the table (decisions of the PM on open points, written with the code). The browser specs ran on webkit-iphone-13 and, with a Pixel 7 copy of the specs, on Chromium. A row with `%s` or `<, ...>` stands for each of its cases. `tests/integration/stats-screen.spec.ts` "S-01.12 no tab leads to a screen that is not built" no longer counts Feeds and Diapers among the unbuilt tabs.
 
 S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within about a second.
 
-| Requirement | Phase | Test file | Test name | Status |
-| --- | --- | --- | --- | --- |
 | S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 four charts with their titles and units, one column per day in order with its state | passing |
 | S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 feeds, bottle and nursing per day; a day without a feed is a gap, a day without a bottle or nursing a 0 | passing |
 | S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 time between feeds per day: a day without a pair of feeds is a gap, not 0 | passing |

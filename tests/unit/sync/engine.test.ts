@@ -607,3 +607,85 @@ describe('D-07 a `merged` reply without a record', () => {
     expect(answer(1, 'kept')).toBeNull();
   });
 });
+
+describe('D-13 a sync that a pull asks for (3.1)', () => {
+  const times = (seen: Seen[]) => seen.map((s) => s.at);
+
+  test('D-13.40 failed pulls do not delay the automatic retries', async () => {
+    const r = await connected();
+    r.always(noAnswer);
+    await open(r);
+    await r.advance(1_000);
+    for (let i = 0; i < 4; i++) await r.engine.pull();
+    await r.advance(5_000 - 1_000 + 15_000 + 60_000);
+    expect(times(r.seen)).toEqual([0, 1_000, 1_000, 1_000, 1_000, 5_000, 20_000, 80_000]);
+  });
+
+  test('D-13.41 a failed pull just before the 2 minute sync leaves it where it was', async () => {
+    const r = await connected();
+    await open(r);
+    await r.advance(119_000);
+    r.always(noAnswer);
+    await r.engine.pull();
+    await r.advance(6_000);
+    expect(times(r.seen)).toEqual([0, 119_000, 120_000, 125_000]);
+  });
+
+  test('D-13.42 a successful pull starts the delays again, as any success does', async () => {
+    const r = await connected();
+    r.always(noAnswer);
+    await open(r);
+    await r.advance(20_000); // failed at 0, 5 s and 20 s: the next is due at 80 s
+    r.next(ok());
+    await r.engine.pull();
+    await r.advance(120_000 + 5_000);
+    expect(times(r.seen)).toEqual([0, 5_000, 20_000, 20_000, 140_000, 145_000]);
+  });
+
+  test('D-13.43 a pull during an automatic sync: never two at once, and the retries stay those of the automatic one', async () => {
+    const r = await connected();
+    r.always(noAnswer);
+    const first = held();
+    r.next(first.answer);
+    r.engine.open();
+    await r.received(1);
+    const pulled = r.engine.pull();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(r.seen).toHaveLength(1);
+    first.release(noAnswer);
+    await expect(pulled).resolves.toBe(false);
+    expect(times(r.seen)).toEqual([0, 0]);
+    await r.advance(5_000 + 15_000);
+    expect(times(r.seen)).toEqual([0, 0, 5_000, 20_000]);
+  });
+
+  test('D-13.44 an automatic trigger during a pull counts as ever', async () => {
+    const r = await connected();
+    await open(r);
+    await r.advance(10_000);
+    r.always(noAnswer);
+    const first = held();
+    r.next(first.answer);
+    const pulled = r.engine.pull();
+    await r.received(2);
+    r.engine.resume();
+    first.release(noAnswer);
+    await pulled;
+    await r.advance(5_000);
+    expect(times(r.seen)).toEqual([0, 10_000, 10_000, 15_000]);
+  });
+
+  test('D-13.45 a pull says whether the sync happened', async () => {
+    const r = await connected();
+    await expect(r.engine.pull()).resolves.toBe(true);
+    r.next(noAnswer);
+    await expect(r.engine.pull()).resolves.toBe(false);
+    await expect(r.engine.pull()).resolves.toBe(true);
+    const before = r.seen.length;
+    failWrite(1); // the phone's storage refuses the request id: nothing is sent, and no reply names a problem
+    await expect(r.engine.pull()).resolves.toBe(false);
+    expect(r.seen).toHaveLength(before);
+    expect((await r.engine.status()).problem).toBeNull();
+    await expect(rig(await openPhone()).engine.pull()).resolves.toBe(false);
+  });
+});
