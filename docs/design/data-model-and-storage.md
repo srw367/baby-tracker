@@ -646,8 +646,8 @@ a running breast feed shows `state: 'running'` since that start, and the UI can
 show `currentSide`); bottle → its `start`; sleep → `end` (time awake), or
 running; diaper → `start`. Deleted entries never count (`latestByKind` skips
 them). Solids are not a feed (ADR 0024): `latestByKind('feed')` never returns
-one, so solids never reset "time since last feed". If a solids card is added
-later, its anchor is `start`.
+one. Since ADR 0085 Home also reads the last solids entry, and "Last feed" counts
+from the newer of the two by `start`; a running breast feed stays `running`.
 
 ### 5.3 Today totals [S-13]
 
