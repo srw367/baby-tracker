@@ -1,57 +1,101 @@
-// Sleep per day and longest stretch (S-01; design stats-and-charts.md 4.1, 4.2; ADR 0079, 0081). Pure.
-// The day's sums are summarizeDay's, so Home and Stats agree.
-import { merge } from '../intervals';
-import { summarizeDay } from '../summary';
-import type { DayKey } from '../types';
-import { averageOf, dayIndex, dayStates, isNapOrNight, longTimers, takesPart } from './days';
+// Sleep per day and longest stretch (S-01). Pure. A bar of sleep per day is the night that ended that morning plus the
+// day's naps (design whole-nights-and-nap-warning.md 1 and 2; ADR 0087); the longest stretch is as design
+// stats-and-charts.md 4.2 has it.
+import type { Bounds } from '../../time/days';
+import { addDays, dayKeyOf } from '../../time/days';
+import { merge, subtract, total } from '../intervals';
+import type { DayKey, IanaZone, SleepEntry } from '../types';
+import { averageOf, dayIndex, dayStates, isNapOrNight, longTimers, nightBounds, statsDays, takesPart } from './days';
 import type { DayState, StatsData, StatsDay } from './days';
 
-export interface SleepDay {
+export interface NightDay {
   day: DayKey;
   state: DayState;
   totalMs: number;
   nightMs: number;
   napMs: number;
-  naps: { count: number; ms: number };
+}
+
+export interface StretchDay {
+  day: DayKey;
+  state: DayState;
   /** The longest merged sleep that ended on the day, at full length; a running one so far. null if none ended or none has a length. */
   longestMs: number | null;
 }
 
-export function sleepFigures(data: StatsData, days: readonly StatsDay[]) {
+/**
+ * The length of each bar: the sleeps of `list` that start in it, merged, without the time that `taken` has or that a
+ * sleep of `list` from before the bar has. So a shared minute is in the earliest bar only.
+ */
+function lengths(bars: readonly Bounds[], list: readonly Bounds[], taken: readonly Bounds[]): number[] {
+  return bars.map((bar) => {
+    const own = list.filter((s) => s.start >= bar.start && s.start < bar.end);
+    const earlier = list.filter((s) => s.start < bar.start);
+    return total(subtract(merge(own), merge([...taken, ...earlier])));
+  });
+}
+
+export function sleepFigures(data: StatsData, days: readonly StatsDay[], homeZone: IanaZone) {
   const all = data.entries.filter(isNapOrNight);
-  const sleeps = all.filter((e) => takesPart(e, data.now));
+  const sleeps = all.filter((e) => takesPart(e, data.now)) as SleepEntry[];
+  const spans = (list: readonly SleepEntry[]): Bounds[] => list.map((e) => ({ start: e.start, end: e.end ?? data.now }));
+  const slept = spans(sleeps);
+  const nights = spans(sleeps.filter((e) => e.details.type === 'night'));
+  const naps = spans(sleeps.filter((e) => e.details.type === 'nap'));
+
+  // The day before the range too: its bar may be the first of the log, and its evening is the first day's.
+  const eve = addDays(days[0]!.day, -1);
+  const withEve = [...statsDays(eve, eve, homeZone), ...days];
+  const nightMs = lengths(nightBounds(withEve, homeZone), nights, []);
+  const napMs = lengths(withEve, naps, nights);
+
+  // The day of the first bar of the log that has minutes. A first sleep from before `eve` has its bar before the range.
+  // With no such bar yet, the day after the first sleep, so that its own day is still before.
+  let first: DayKey | null = null;
+  if (data.first.sleep !== null) {
+    const day = dayKeyOf(data.first.sleep, homeZone);
+    first = day < eve ? day : (withEve.find((_, i) => nightMs[i]! + napMs[i]! > 0)?.day ?? addDays(day, 1));
+  }
+
+  const live = data.entries.filter((e) => takesPart(e, data.now));
+  const sleptIn = (from: number, to: number) => slept.some((s) => s.end > s.start && s.start < to && s.end > from);
+  /** A night, logged from its evening to its morning, and logging that went on to the evening of the day. */
+  const isFull = (d: StatsDay, before: StatsDay, night: number) =>
+    night > 0 &&
+    sleptIn(before.at18, before.end) &&
+    sleptIn(d.start, d.at6) &&
+    (sleptIn(d.at18, d.end) || live.some((e) => e.start >= d.at18 && e.start < d.end));
+
+  const bars = days.map((d, i): NightDay => {
+    const night = nightMs[i + 1]!;
+    const nap = napMs[i + 1]!;
+    let state: DayState;
+    if (data.now < d.end) state = 'today';
+    else if (first === null || d.day < first) state = 'before';
+    else if (night + nap === 0) state = 'none';
+    else if (d.day === first) state = 'first';
+    else state = isFull(d, withEve[i]!, night) ? 'counted' : 'partial';
+    return { day: d.day, state, totalMs: night + nap, nightMs: night, napMs: nap };
+  });
 
   const longest: (number | null)[] = days.map(() => null);
   // All sleeps read, those after the range too: a day's stretch must not depend on the range (design 7.1).
-  for (const s of merge(sleeps.map((e) => ({ start: e.start, end: e.end ?? data.now })))) {
+  for (const s of merge(slept)) {
     if (s.end === s.start) continue; // no length: no stretch
     const i = dayIndex(days, Math.max(s.start, s.end - 1)); // one that ends at 00:00 belongs to the day that ends there
     if (i >= 0) longest[i] = Math.max(longest[i] ?? 0, s.end - s.start);
   }
-
   const states = dayStates(days, data, 'sleep');
-  const rows: SleepDay[] = days.map((d, i) => {
-    const sum = summarizeDay(sleeps, d, data.now, 'us'); // the unit is for bottles only
-    return {
-      day: d.day,
-      state: states[i]!,
-      totalMs: sum.sleepMs,
-      nightMs: sum.nightSleepMs,
-      napMs: sum.napSleepMs,
-      naps: sum.naps,
-      longestMs: longest[i]!,
-    };
-  });
+  const stretches = days.map((d, i): StretchDay => ({ day: d.day, state: states[i]!, longestMs: longest[i]! }));
 
-  const mean = (value: (d: SleepDay) => number | null) => averageOf(rows, value);
+  const today = dayKeyOf(data.now, homeZone);
+  const noon = statsDays(today, today, homeZone)[0]!.at12;
+
   return {
-    days: rows,
-    averages: {
-      total: mean((d) => d.totalMs),
-      night: mean((d) => d.nightMs),
-      nap: mean((d) => d.napMs),
-      longest: mean((d) => d.longestMs),
-    },
+    perDay: { days: bars, average: averageOf(bars, (d) => d.totalMs) },
+    longest: { days: stretches, average: averageOf(stretches, (d) => d.longestMs) },
+    /** A night sleep has started from noon today on: it is in tomorrow's bar. */
+    tonight: nights.some((s) => s.start >= noon),
     /** Running sleep timers over 24 h, left out. */
     longTimers: longTimers(all, data.now),
   };

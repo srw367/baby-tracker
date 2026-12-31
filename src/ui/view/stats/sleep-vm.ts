@@ -1,44 +1,56 @@
 // Sleep per day and longest stretch, from figures to columns, words and table rows (S-01; design
-// stats-and-charts.md 3.2, 3.3, 4.2, 6; ADR 0080). Pure.
-import type { SleepDay, sleepFigures } from '../../../domain/stats/sleep';
+// stats-and-charts.md 3.2, 3.3, 4.2, 6 and whole-nights-and-nap-warning.md 3; ADR 0080, 0087). Pure.
+import type { DayState } from '../../../domain/stats/days';
+import type { sleepFigures } from '../../../domain/stats/sleep';
 import type { BarsVm } from '../../charts/bars';
 import { chart, duration, leftOutNotes, minutes, nothing } from './shared';
 
 type Figures = ReturnType<typeof sleepFigures>;
 
-/** Today with nothing logged yet is a gap, not a zero. */
-const logged = (d: SleepDay): boolean => d.state !== 'before' && d.state !== 'none' && (d.state !== 'today' || d.totalMs > 0);
+/** Today with nothing to show yet is a gap, not a zero. */
+const logged = (state: DayState, ms: number | null): boolean => state !== 'before' && state !== 'none' && (state !== 'today' || !!ms);
 const format = (mean: number): string => duration(minutes(mean));
+/** As Home counts them. */
+const wholeMinutes = (ms: number): number => Math.floor(ms / 60_000);
 
 /** `unreadable` is the read's count of entries left out. */
-export function sleepVm({ days, averages, longTimers }: Figures, unreadable: number): { perDay: BarsVm; longest: BarsVm } {
-  const shared = { unit: 'time' as const, days, logged, format };
+export function sleepVm({ perDay: bars, longest: stretches, tonight, longTimers }: Figures, unreadable: number): { perDay: BarsVm; longest: BarsVm } {
+  const shared = { unit: 'time' as const, format };
   const perDay = chart({
     ...shared,
     title: 'Sleep per day',
-    average: averages.total,
-    series: ['night', 'nap'],
-    head: ['Total', 'Night', 'Nap'],
+    days: bars.days,
+    logged: (d) => logged(d.state, d.totalMs),
+    average: bars.average,
+    series: ['night before', 'naps'],
+    head: ['Total', 'Night before', 'Naps'],
     cell: (d) => {
-      if (!logged(d)) {
+      if (!logged(d.state, d.totalMs)) {
         const text = nothing(d.state);
         return { parts: null, text, cells: [text, text, text] };
       }
-      // The total and the night are rounded and the nap is their difference, so the three add up.
-      const total = minutes(d.totalMs);
-      const night = minutes(d.nightMs);
-      const cells = [total, night, total - night].map(duration);
-      return { parts: [d.nightMs, d.napMs], text: `${cells[0]}: night ${cells[1]}, nap ${cells[2]}`, cells };
+      // The total is the sum of the two rounded parts, so the three add up.
+      const night = wholeMinutes(d.nightMs);
+      const nap = wholeMinutes(d.napMs);
+      const [total, before, naps] = [night + nap, night, nap].map(duration) as [string, string, string];
+      const none = d.nightMs === 0;
+      return {
+        parts: [d.nightMs, d.napMs],
+        text: `${total}: ${none ? 'no night logged' : `night before ${before}`}, naps ${naps}`,
+        cells: [total, none ? 'none logged' : before, naps],
+      };
     },
   });
   const longest = chart({
     ...shared,
     title: 'Longest stretch',
-    average: averages.longest,
+    days: stretches.days,
+    logged: (d) => logged(d.state, d.longestMs),
+    average: stretches.average,
     head: ['Longest stretch'],
     cell: (d) => {
       if (d.longestMs === null) {
-        const text = logged(d) ? 'no sleep ended' : nothing(d.state);
+        const text = logged(d.state, d.longestMs) ? 'no sleep ended' : nothing(d.state);
         return { parts: null, text, cells: [text] };
       }
       const text = duration(minutes(d.longestMs));
@@ -46,6 +58,8 @@ export function sleepVm({ days, averages, longTimers }: Figures, unreadable: num
     },
   });
   longest.gapText = 'nothing logged, or no sleep ended';
+  perDay.about = "Each bar is the night that ended that morning plus that day's naps.";
+  if (tonight) perDay.notes.push("Sleep since this evening's bedtime counts for tomorrow.");
   perDay.notes.push(...leftOutNotes(unreadable, longTimers, 'sleep'));
   return { perDay, longest };
 }
