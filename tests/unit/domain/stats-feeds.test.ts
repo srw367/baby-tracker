@@ -441,6 +441,29 @@ describe('S-02.7 nursing time per day', () => {
     expect(got.averages.bottleVolume.days).toBe(3);
   });
 
+  test('S-02.7 a stopped feed whose sides all have length 0, with a break between them, is "without a length"', () => {
+    // 9th first. 10th: 10 min and the feed of length 0. 11th: 20 min.
+    const at = est('2027-01-10 14:00');
+    const got = figures(
+      [
+        oz(1, est('2027-01-09 09:00'), 4),
+        nursing(2, est('2027-01-10 08:00'), est('2027-01-10 08:10')),
+        feedFromSegments([seg('left', at, at), seg('right', at + 5 * MIN, at + 5 * MIN)], { id: uid(3) }),
+        oz(4, est('2027-01-10 20:00'), 4),
+        nursing(5, est('2027-01-11 08:00'), est('2027-01-11 08:20')),
+        oz(6, est('2027-01-11 14:00'), 4),
+        oz(7, est('2027-01-11 20:00'), 4),
+      ],
+      '2027-01-10',
+      '2027-01-11',
+    );
+    expect(got.days.map((d) => [d.state, d.breastWithoutLength, ...nursed(d)])).toEqual([
+      ['counted', 1, 10, 0],
+      ['counted', 0, 20, 0],
+    ]);
+    expect(got.averages.nursing).toMatchObject({ mean: 20 * MIN, days: 1 });
+  });
+
   test('S-02.7 a feed with one side of length 0 and one with a length has a length', () => {
     const at = est('2027-01-12 10:00');
     const got = figures([feedFromSegments([seg('left', at, at), seg('right', at, at + 10 * MIN)])], '2027-01-12', '2027-01-12');

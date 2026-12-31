@@ -105,6 +105,11 @@ describe('S-03.1 D-10 D-11 midnight, clock changes and the home zone', () => {
     expect(rows(figures([wet(1, est('2027-01-11 23:59')), dirty(2, est('2027-01-12 00:00'))], '2027-01-11', '2027-01-12'))).toEqual([[1, 0], [0, 1]]);
   });
 
+  test('S-03.1 D-10 the last millisecond of the range is on its last day, the next one is outside', () => {
+    const midnight = est('2027-01-13 00:00');
+    expect(rows(figures([wet(1, midnight - 1), dirty(2, midnight)], '2027-01-11', '2027-01-12'))).toEqual([[0, 0], [1, 0]]);
+  });
+
   test.each([
     ['23', '2027-03-14', '2027-03-15', est('2027-03-14 00:00'), edt('2027-03-14 23:59'), edt('2027-03-15 00:00'), '2027-03-20T12:00:00Z'],
     ['25', '2027-11-07', '2027-11-08', edt('2027-11-07 00:00'), est('2027-11-07 23:59'), est('2027-11-08 00:00'), '2027-11-20T12:00:00Z'],
