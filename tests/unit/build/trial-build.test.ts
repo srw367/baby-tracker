@@ -180,10 +180,10 @@ describe('N-07 D-07 the test build (#193)', () => {
     expect(list(trial)).toBe(list(release));
   });
 
-  test('N-07 CI publishes dist only, and dist-trial is git-ignored', () => {
+  test('N-07 CI publishes no test build (Pages gets the old copy, #275), and dist-trial is git-ignored', () => {
     const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
     expect(ci).not.toMatch(/dist-trial|build:trial|vite\.trial/);
-    expect([...ci.matchAll(/^\s*path:\s*(\S+)/gm)].map((m) => m[1])).toEqual(['dist', 'dist', 'dist']);
+    expect([...ci.matchAll(/^\s*path:\s*(\S+)/gm)].map((m) => m[1])).toEqual(['dist', 'dist-old', 'dist']); // e2e's dist up, Pages (#275), e2e's dist down
     expect(readFileSync('.gitignore', 'utf8')).toMatch(/^dist-trial\/\r?$/m);
   });
 });

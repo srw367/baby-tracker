@@ -5402,3 +5402,26 @@ Playwright, the home build and the real local server (`npm run test:home`). Firs
 | --- | --- | --- | --- | --- |
 | D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change was replaced taps "Keep as it is" and the button goes on the other phone | passing |
 | D-12, D-04, P-09, SYNC-19 | 2 | `tests/home-app/conflict.spec.ts` | D-12.91 SYNC-19 D-04 P-09 both Homes ask; the phone whose change won taps "Use the other version" and the button goes on the other phone | passing |
+
+## #275 The old copy on Pages (D-07, P-01, N-07)
+
+Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm scripts and the CI steps exist. The Playwright spec is run by hand (`npm run test:e2e:old`), not in CI. Step 3 of #275 (main stops deploying) has no test yet: second pull request. "Shows the line after its next start" on the real phones is a system test.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| N-07 | 2 | `tests/unit/build/old-build.test.ts` | N-07 #275 the release build carries no trace of the mark | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the old copy has the release files under the same names, plus one stylesheet | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 app script, assets, manifest and icons are byte-identical, so storage and backup file names are the release ones | failing (red at the handoff) |
+| D-07, P-01 | 2 | `tests/unit/build/old-build.test.ts` | D-07 P-01 #275 index.html differs only by the line above the app and its stylesheet, and keeps the CSP | failing (red at the handoff) |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 neither the line nor its stylesheet holds an address or a link | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the line keeps the top safe area of the phone | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | failing (red at the handoff) |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | #175 #275 each upload directly follows the check of the folder it takes, so nothing can change it in between | failing (red at the handoff) |
+| D-07, P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 P-01 #275 the only Pages artifact is dist-old, and the browser jobs never see it | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored | failing (red at the handoff) |
+| D-07, N-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 N-07 #275 the line is at the top of Home, a log form, Timeline and Settings and covers no control (320, 390) | failing (red at the handoff) |
+| D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 an entry can be logged and is still there after a reload (320, 390) | failing (red at the handoff) |
+| D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 the old copy works offline, line included | failing (red at the handoff) |
+| D-07, N-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 N-07 #275 the update shows the line, keeps the entry and still exports it | failing (red at the handoff) |

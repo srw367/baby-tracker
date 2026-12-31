@@ -18,6 +18,7 @@ import {
   sharedFiles,
 } from '../integration/transfer-support';
 import { claimed, goToReady, open, putRaw, seedSleep } from '../integration/support';
+import { expectTopLineClear } from '../support/top-line';
 import { stored } from '../fixtures/export-builders';
 import { fBaby, fGrowth, fOuting, fRunningOuting } from '../fixtures/growth-outing';
 import { closedByBrowser, watchStorage } from '../integration/version-support';
@@ -25,33 +26,7 @@ import { closedByBrowser, watchStorage } from '../integration/version-support';
 const TEXT = 'TEST · made-up data only';
 const line = (page: Page) => page.getByText(TEXT, { exact: true });
 
-/** The line is at the very top, the app starts below it, and no control of the page is ever left under it. */
-async function expectLineClear(page: Page, where: string, selector = '#app :is(button, a[href], input, textarea, select, summary)') {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(line(page), where).toBeVisible();
-  const at = (await line(page).boundingBox())!;
-  expect(at.y, where).toBe(0);
-  expect(at.width, where).toBe(page.viewportSize()!.width);
-  const appTop = await page.locator('#app').evaluate((e) => e.getBoundingClientRect().top);
-  expect(appTop, where).toBeGreaterThanOrEqual(at.height - 0.5);
-  const hidden = await page.evaluate(async (selector) => {
-    const out: string[] = [];
-    const banner = document.querySelector('.trial-line')!;
-    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
-      if (!el.checkVisibility() || el.getBoundingClientRect().height < 2) continue;
-      el.scrollIntoView({ block: 'start' }); // the worst case: scrolled to the very top
-      const r = el.getBoundingClientRect();
-      const bottom = banner.getBoundingClientRect().bottom;
-      if (r.top < bottom - 0.5) out.push(`${el.textContent || el.getAttribute('name') || el.tagName} at ${r.top}`);
-    }
-    return out;
-  }, selector);
-  expect(hidden, where).toEqual([]);
-  // The line stays put while the page is scrolled.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  expect((await line(page).boundingBox())!.y, where).toBe(0);
-  await page.evaluate(() => window.scrollTo(0, 0));
-}
+const expectLineClear = (page: Page, where: string, selector?: string) => expectTopLineClear(page, line(page), where, selector);
 
 for (const size of [
   { width: 320, height: 568 },
