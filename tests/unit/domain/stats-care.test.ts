@@ -8,6 +8,7 @@
 //                                                  only medicines with a dose from the start of the range up to now
 //     temperature: { day, state,
 //                    readings: { start, reading, method, atOrAbove }[] }[],  reading: in the phone's unit
+//     ahead,                                       doses left out only because their time is ahead of the clock
 //   }
 //
 // The state is that of the group (dayStates), so `counted` with no dose is "none logged" and `none` is a day on which
@@ -47,6 +48,7 @@ interface TemperatureDay {
 interface CareFigures {
   medicines: Medicine[];
   temperature: TemperatureDay[];
+  ahead: number;
 }
 type Unit = 'us' | 'metric';
 type Over = Record<string, unknown>;
@@ -175,6 +177,7 @@ describe('S-11.1 doses of two medicines: the newest dose and the doses per day o
         },
         { day: '2027-01-15', state: 'today', readings: [] },
       ],
+      ahead: 0,
     });
   });
 
@@ -229,6 +232,21 @@ describe('S-11.1 doses of two medicines: the newest dose and the doses per day o
     const got = figures([give(1, est('2027-01-15 18:00')), give(2, NOW)]);
     expect(med(got, byName('Tylenol')).lastStart).toBe(NOW);
     expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 0, 2]);
+  });
+
+  // The screen says so (design 4.9): a dose that is not shown must not pass for one that was not given.
+  test('S-11.1 a dose ahead of the clock is counted as left out; one that starts exactly now is not', () => {
+    expect(figures([give(1, NOW)]).ahead).toBe(0);
+    expect(figures([give(1, NOW + 1)]).ahead).toBe(1);
+    // Every such dose counts, also one of a medicine that has no card.
+    const got = figures([give(1, est('2027-01-15 18:00')), give(2, NOW + 1), give(3, NOW + 3 * MIN, MOTRIN)]);
+    expect(got.ahead).toBe(2);
+    expect(keys(got)).toEqual([byName('Tylenol')]);
+  });
+
+  test('S-11.1 D-05 a deleted dose ahead of the clock and a temperature ahead of it are not counted as left out', () => {
+    const got = figures([give(1, NOW + MIN, TYLENOL, { deleted: 1 }), take(2, NOW + MIN, f(99)), diaper(3, NOW + MIN)]);
+    expect(got.ahead).toBe(0);
   });
 
   test('S-11.1 just after midnight the newest dose is still the one of the evening before', () => {

@@ -3,7 +3,7 @@
 import { isNewerCare, readingValue } from '../care-measurements';
 import type { DayKey, MedicineEntry, TemperatureDetails, TemperatureEntry, TemperatureReading, UtcMs } from '../types';
 import { round2 } from '../units';
-import { byDay, dayStates, takesPart } from './days';
+import { byDay, dayStates, isAhead, takesPart } from './days';
 import type { DayState, StatsData, StatsDay } from './days';
 
 export interface MedicineDay {
@@ -102,7 +102,9 @@ function temperatureRows(data: StatsData, days: readonly StatsDay[], unit: 'us' 
   }));
 }
 
-/** `unit` is the phone's, `feverLine` the line as set. */
+/** `unit` is the phone's, `feverLine` the line as set. `ahead`: the doses left out only until their time comes. */
 export function careFigures(data: StatsData, days: readonly StatsDay[], unit: 'us' | 'metric', feverLine: TemperatureReading) {
-  return { medicines: medicineRows(data, days), temperature: temperatureRows(data, days, unit, feverLine) };
+  // A medicine entry is never a timer, so one that is not deleted and ahead is left out for that reason alone.
+  const ahead = data.entries.filter((e) => e.kind === 'medicine' && e.deleted !== 1 && isAhead(e, data.now)).length;
+  return { medicines: medicineRows(data, days), temperature: temperatureRows(data, days, unit, feverLine), ahead };
 }
