@@ -1,6 +1,6 @@
 # Baby Tracker — Requirements
 
-Baseline as of 2026-12-09. 77 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21, F-22 wording changed by PO 2026-12-21, D-12 added 2026-12-28, D-13 and S-19 to S-23 added 2026-12-31). Verification for each is in
+Baseline as of 2026-12-09. 78 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21, F-22 wording changed by PO 2026-12-21, D-12 added 2026-12-28, D-13, F-23 and S-19 to S-23 added 2026-12-31). Verification for each is in
 `docs/vv-plan.md`; phase assignment is in `docs/build-plan.md`.
 
 ## Purpose and scope
@@ -51,6 +51,7 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-20 | Temperature entries record an optional method: rectal, forehead, ear or armpit | Should |
 | F-21 | Medicine entries pick from a medicine list preset with Tylenol and Motrin, with others addable; each entry records the dose given (mL or mg), pre-filled with the last dose of that medicine confirmed on this phone (the plain Tylenol and Motrin presets name no strength, so their dose stays empty until typed), and can link to a temperature reading. The app never suggests a dose (changed by PO 2026-12-23 and 2026-12-30) | Must |
 | F-22 | A catch-up screen logs several past entries for one day in one go. Each row is one entry, or one side of a breast feed; side rows close together are saved as one feed. A row holds its kind, its details, and a time (or a start and end for sleep and breast feeds). All rows are checked before anything is saved, are saved together, and one Undo removes them all | Should |
+| F-23 | A sleep logged as a night that starts between noon and 4 PM gets a warning that it looks like a nap, with one tap to change it; it never blocks saving and nothing is changed by itself. Stats name the days that have such an entry (added by PO 2026-12-31) | Must |
 
 ## Statistics
 
