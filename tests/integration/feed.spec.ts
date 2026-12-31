@@ -107,7 +107,7 @@ const main = (page: Page) => page.locator('main');
 const btn = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
 const timeChip = (page: Page, label: RegExp) => main(page).getByRole('group', { name: 'Time' }).getByRole('button', { name: label });
 const timers = (page: Page) => page.locator('section[aria-label="Running timers"]');
-const toast = (page: Page) => page.getByRole('status');
+const toast = (page: Page) => page.getByRole('status').and(page.locator('.toast'));
 const goTo = (page: Page, hash: string) => page.evaluate((h) => (location.hash = h), hash);
 const home = (page: Page) => page.getByRole('button', { name: 'Feed', exact: true });
 const saveBtn = (page: Page) => main(page).getByRole('button', { name: 'Save', exact: true });
