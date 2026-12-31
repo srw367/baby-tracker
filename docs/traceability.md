@@ -5589,7 +5589,8 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days are labelled by weekday and the axis in hours | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days label the Mondays only | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 the drawing is one image named by the title and the average | passing |
-| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 sleep per day names its series; longest stretch has none and so no legend | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 sleep per day names its series; longest stretch has none, and without a gap no legend | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 N-02 longest stretch with a gap names only the dashed box, for both of its reasons | passing |
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 a full day of night sleep only: night alone | passing |
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 night, nap, a day left out and a gap: all four, in this order | passing |
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 nothing logged at all: only that | passing |
@@ -5642,3 +5643,25 @@ Tests written before the code. Made-up week: `tests/integration/stats-support.ts
 | S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all | passing |
 | S-08 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 with 2 years of data each chart is drawn in time after the tap, on Sleep at 7 and 30 days (median of 3 under 1 s) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else | passing |
+
+## #288 Phase 4 piece 3: fix round after the review (S-01, N-02)
+
+Made-up entries only.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 steady saves cannot hold the redraw back for more than 2 s | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 once Stats is left, coming back to the app reads nothing and subscribes to nothing | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 leaving Stats stops watching the width of both charts | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 an entry a few minutes ahead joins the figures when the clock reaches it | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an entry that cannot be read is left out, and the screen says so | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the chosen day is announced when the parent changes it, and not before | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the longest stretch names its dashed box when it shows one, and has no legend otherwise | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 30 days: each run of days without a bar is one dashed box, in both charts | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again keeps the focus when the read fails again, and moves it to the heading when it works | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again by a tap, which leaves no focus in WebKit, still ends on the heading | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a read the parent did not ask for never moves the focus | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 the durations of the chosen day line do not break; the spoken text and the table keep plain spaces | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at 320 px with <20px\|24px> text and the tables open: nothing sticks out | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days: one box from the first to the last day of each run, a single day as before | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days: one box from the first to the last day of each run, a single day as before | passing |
