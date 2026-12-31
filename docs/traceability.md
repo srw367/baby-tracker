@@ -5554,38 +5554,42 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01, D-11 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / D-11 the read window follows the home zone at both ends | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 reads the entries only through an index and a range, never the whole table | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 writes nothing, and returns the entries without the local fields | passing |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 two charts of time with one column per day, in order, with its state | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 sleep per day is night then nap; a day without data is null and a real zero is 0 | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 longest stretch is one part; a day on which no sleep ended is a gap, not 0 | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 an empty log: every column is a gap, today too, and there is no average | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 thirty days give thirty columns and thirty rows | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the average is over the full days, shown with their number | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the fixture week: 11 h 17 min and 8 h 40 min over 3 full days | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 one full day is "1 full day" | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the note names the days left out: today, the first day, the partly logged ones | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no note about days when none is left out | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no full day: no average, and the words say so | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 entries that cannot be read give a line with their number | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a sleep timer running for more than 24 hours gives its line | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a day with night and nap reads as total, night and nap | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the total and the night are rounded and the nap is their difference | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 every column of both charts has words; gaps, partly logged days and today say what they are | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the table rows are the columns, with the values in words | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 under an hour is said in minutes | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes back is 11 h, 7 h of them on the 25-hour day | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes forward is 9 h, 5 h of them on the 23-hour day | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 the two sleep charts of the wireframe: 0 5 10 15 h and 0 4 8 h | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s up to %d: from 0, even steps, 2 or 3 lines above 0, reaching the highest value | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s with nothing to show still has an axis above 0 | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 10 h night and 3 h nap on a 15 h axis of 150 px | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a real zero is a short mark on the baseline | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a part of 0 under another takes no room: the nap stands on the baseline | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %d columns in %d px: equal, in order, apart and inside | failing (#288, before 3a) |
-| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a tap picks the nearest column, also left of the first and right of the last | failing (#288, before 3a) |
-| S-01, N-02 | 4 | `tests/unit/ui/stats-tokens.test.ts` | S-01.13 %s: on %s night is %s and nap %s, each at least 3:1 with the card; text 4.5:1 | failing (#288, before 3a) |
-| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: solid, hollow, zero and gap differ in shape, not only in colour (N-02) | failing (#288, before 3a) |
-| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: marks are at least 3:1 and text 4.5:1 with the card | failing (#288, before 3a) |
-| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 at <320\|375\|412> px: 7 and 30 days fit, text is at least 12 px | failing (#288, before 3a) |
-| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days are labelled by weekday and the axis in hours | failing (#288, before 3a) |
-| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days label the Mondays only | failing (#288, before 3a) |
-| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 the drawing is one image named by the title and the average | failing (#288, before 3a) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 two charts of time with one column per day, in order, with its state | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 sleep per day is night then nap; a day without data is null and a real zero is 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 longest stretch is one part; a day on which no sleep ended is a gap, not 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 an empty log: every column is a gap, today too, and there is no average | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 thirty days give thirty columns and thirty rows | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the average is over the full days, shown with their number | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the fixture week: 11 h 17 min and 8 h 40 min over 3 full days | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 one full day is "1 full day" | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the note names the days left out: today, the first day, the partly logged ones | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no note about days when none is left out | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no full day: no average, and the words say so | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 entries that cannot be read give a line with their number | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a sleep timer running for more than 24 hours gives its line | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a day with night and nap reads as total, night and nap | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the total and the night are rounded and the nap is their difference | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 every column of both charts has words; gaps, partly logged days and today say what they are | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the table rows are the columns, with the values in words | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 under an hour is said in minutes | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes back is 11 h, 7 h of them on the 25-hour day | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes forward is 9 h, 5 h of them on the 23-hour day | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 the two sleep charts of the wireframe: 0 5 10 15 h and 0 4 8 h | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s up to %d: from 0, even steps, 2 or 3 lines above 0, reaching the highest value | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s with nothing to show still has an axis above 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 10 h night and 3 h nap on a 15 h axis of 150 px | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a real zero is a short mark on the baseline | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a part of 0 under another takes no room: the nap stands on the baseline | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %d columns in %d px: equal, in order, apart and inside | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a tap picks the nearest column, also left of the first and right of the last | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-tokens.test.ts` | S-01.13 %s: on %s night is %s and nap %s, each at least 3:1 with the card; text 4.5:1 | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: solid, hollow, zero and gap differ in shape, not only in colour (N-02) | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: marks are at least 3:1 and text 4.5:1 with the card | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 at <320\|375\|412> px: 7 and 30 days fit, text is at least 12 px | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days are labelled by weekday and the axis in hours | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days label the Mondays only | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 the drawing is one image named by the title and the average | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 sleep per day names its series; longest stretch has none and so no legend | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 a full day of night sleep only: night alone | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 night, nap, a day left out and a gap: all four, in this order | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 nothing logged at all: only that | passing |
