@@ -3,7 +3,7 @@
 import { merge } from '../intervals';
 import { summarizeDay } from '../summary';
 import type { DayKey } from '../types';
-import { average, dayIndex, dayStates, isForgotten, isNapOrNight, takesPart } from './days';
+import { averageOf, dayIndex, dayStates, isNapOrNight, longTimers, takesPart } from './days';
 import type { DayState, StatsData, StatsDay } from './days';
 
 export interface SleepDay {
@@ -43,7 +43,7 @@ export function sleepFigures(data: StatsData, days: readonly StatsDay[]) {
     };
   });
 
-  const mean = (value: (d: SleepDay) => number | null) => average(rows.map((d) => ({ state: d.state, value: value(d) })));
+  const mean = (value: (d: SleepDay) => number | null) => averageOf(rows, value);
   return {
     days: rows,
     averages: {
@@ -53,6 +53,6 @@ export function sleepFigures(data: StatsData, days: readonly StatsDay[]) {
       longest: mean((d) => d.longestMs),
     },
     /** Running sleep timers over 24 h, left out. */
-    longTimers: all.filter((e) => e.deleted !== 1 && isForgotten(e, data.now)).length,
+    longTimers: longTimers(all, data.now),
   };
 }

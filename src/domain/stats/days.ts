@@ -68,6 +68,29 @@ export function takesPart(e: Entry, now: UtcMs): boolean {
   return e.deleted !== 1 && e.start <= now && !isForgotten(e, now);
 }
 
+/** Running timers over 24 h among these entries: left out of the figures, and the screen says so. */
+export function longTimers(entries: readonly Entry[], now: UtcMs): number {
+  return entries.filter((e) => e.deleted !== 1 && isForgotten(e, now)).length;
+}
+
+/**
+ * The entries of each day, in one pass. An entry is on each day that its time from start to `endOf` touches; without
+ * `endOf`, on the day it starts. The days must follow each other without a gap.
+ */
+export function byDay(days: readonly Bounds[], entries: readonly Entry[], endOf: (e: Entry) => UtcMs = (e) => e.start): Entry[][] {
+  const out = days.map((): Entry[] => []);
+  if (days.length === 0) return out;
+  const from = days[0]!.start;
+  const to = days[days.length - 1]!.end - 1;
+  for (const e of entries) {
+    const end = Math.max(e.start, endOf(e));
+    if (end < from || e.start > to) continue;
+    const last = dayIndex(days, Math.min(end, to));
+    for (let i = dayIndex(days, Math.max(e.start, from)); i <= last; i++) out[i]!.push(e);
+  }
+  return out;
+}
+
 /** A sleep of another type is in no sleep figure (design 4.1). */
 export function isNapOrNight(e: Entry): boolean {
   return e.kind === 'sleep' && (e.details.type === 'nap' || e.details.type === 'night');
@@ -119,4 +142,9 @@ export function average(rows: readonly { state: DayState; value: number | null }
     }
   }
   return { mean: days === 0 ? null : sum / days, days, leftOut };
+}
+
+/** The average of one figure of the days' rows. */
+export function averageOf<Row extends { state: DayState }>(rows: readonly Row[], value: (row: Row) => number | null): Average {
+  return average(rows.map((r) => ({ state: r.state, value: value(r) })));
 }
