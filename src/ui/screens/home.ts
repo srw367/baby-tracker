@@ -8,10 +8,12 @@ import { addDays, dayKeyOf } from '../../time/days';
 import { SHOW_LIMIT_MS } from '../components/late-list';
 import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
+import { unreadableDoseLine } from '../components/unreadable-dose-line';
 import { keepingPlaces } from '../components/wait-to-read';
 import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
 import { homeFlags } from '../view/twice-vm';
 import type { OlderCounts } from '../view/twice-vm';
+import { CARE_WINDOW_MS as CARE_WINDOW } from '../../repo/care-history';
 import type { SyncNotice } from '../../repo/sync';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -30,8 +32,6 @@ interface HomeData {
   twice: { recent: Question[]; older: OlderCounts };
   notices: SyncNotice[];
 }
-
-const CARE_WINDOW = 86_400_000;
 
 /** A label and a value; only changed text is repainted. */
 function makeCell(attr: string, key: string, label: string, cls: string) {
@@ -66,8 +66,7 @@ export const home: Screen = (root, ctx) => {
   const careTiles = h('section', { class: 'now-strip care-tiles', 'aria-label': 'Recent care' }, medicineTile, temperatureTile);
   careTiles.hidden = true;
   // #294: an older dose on the tile, or none, must not pass for the last one. Nothing of the record itself is shown.
-  const unreadable = h('p', { class: 'warn care-unreadable' }, "A medicine entry can't be read. A later dose may be missing.");
-  unreadable.hidden = true;
+  const unreadable = unreadableDoseLine();
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const clearExpiry = () => { if (expiry !== undefined) clearTimeout(expiry); expiry = undefined; };
 

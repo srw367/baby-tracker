@@ -11,6 +11,7 @@ import { createDeleteControl } from '../components/delete-button';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
 import { SHOW_LIMIT_MS } from '../components/late-list';
+import { unreadableDoseLine } from '../components/unreadable-dose-line';
 import { BURST_WAIT_MS, READ_WAIT_MS, waitToBeRead } from '../components/wait-to-read';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -105,7 +106,11 @@ export const logCare: Screen = (root, ctx, route) => {
           allMedicine = false;
           dropError();
           release();
-          untilRead(refresh(false));
+          // With a typed dose only the line is read, and nothing is hidden meanwhile: the tap that committed the time is
+          // often on a box below (F-21.64).
+          const typed = numericIsManual;
+          const read = refresh(false);
+          if (!typed) untilRead(read);
         }
       },
     });
@@ -115,6 +120,17 @@ export const logCare: Screen = (root, ctx, route) => {
     const sourceText = h('p', { class: 'muted' });
     const newestText = h('p', { class: 'muted' });
     newestText.hidden = true;
+    // #294: while an unreadable record may be a later dose than the one of the chosen medicine, this line says so and no
+    // earlier dose is filled in. `looks` counts the changes of medicine or time, which alone make an answer stale for it:
+    // typing a dose makes it stale for filling in only.
+    const unreadable = unreadableDoseLine();
+    let mayBeLater = false;
+    let looks = 0;
+    function setMayBeLater(value: boolean) {
+      mayBeLater = value;
+      if (value && medSource) clearDose(); // a copied dose only: typing takes medSource away
+      paint();
+    }
     // Every refusal is said right above Save (frame.errorAbove, #116, #123). The reopen message stays.
     const dropError = () => { if (!requiresReopen) frame.showError(''); };
     const productChoices = h('div', { class: 'chips', role: 'group', 'aria-label': 'Medicine' });
@@ -161,7 +177,11 @@ export const logCare: Screen = (root, ctx, route) => {
             product = p;
             allMedicine = false;
             if (keep) {
-              if (!same) { unavailable = ''; newest = undefined; untilRead(recheck()); }
+              if (!same) {
+                unavailable = ''; newest = undefined;
+                // The dose stays; the line is looked up anew for this medicine.
+                if (!editing) untilRead(Promise.all([refresh(false), recheck()]));
+              }
               paint();
               return;
             }
@@ -197,6 +217,7 @@ export const logCare: Screen = (root, ctx, route) => {
     function paintSource() {
       // Nothing refreshes these lines once stopped, and their age would keep counting from data the other tab may have
       // replaced (design 7.4.8). A copied dose still on the form says it was not typed here.
+      unreadable.hidden = !mayBeLater || ctx.stopped();
       if (ctx.stopped()) {
         setText(sourceText, medSource ? COPIED_DOSE : '');
         setText(newestText, '');
@@ -234,7 +255,7 @@ export const logCare: Screen = (root, ctx, route) => {
     // #189: what a read says about the last dose goes above Save. After the parent's own change of medicine or time, Save
     // and all below it are not there to tap until it is read, the read has failed or SHOW_LIMIT_MS has passed.
     let awaited = 0;
-    function untilRead(read: Promise<void>): void {
+    function untilRead(read: Promise<unknown>): void {
       if (kind !== 'medicine') return; // a temperature's line was read before the form was drawn
       const mine = ++awaited;
       const show = () => { if (mine === awaited) sourceText.classList.remove('list-pending'); };
@@ -245,34 +266,41 @@ export const logCare: Screen = (root, ctx, route) => {
 
     async function refresh(choose: boolean): Promise<void> {
       const gen = ++generation;
+      const look = ++looks;
       const at = eventTime();
       const began = performance.now();
+      // #208: it came late, and what it puts above Save moves Save under a finger. Not on the first opening.
+      const late = () => { if (save.isConnected && performance.now() - began >= BURST_WAIT_MS) saveWait.again(); };
       try {
         if (kind === 'medicine') {
-          if (numericIsManual) return;
           const id = product?.id;
-          const [latest, choices] = await Promise.all([
-            allMedicine ? ctx.entries.latestCare('medicine', at) : id ? ctx.entries.latestCare('medicine', at, { productId: id }) : undefined,
+          const [{ latest, unreadable }, choices] = await Promise.all([
+            ctx.entries.lookUpDose(at, allMedicine ? {} : id ? { productId: id } : null),
             ctx.entries.listProducts(),
           ]);
-          if (disposed || gen !== generation) return;
+          if (disposed || look !== looks) return;
+          const before = mayBeLater;
+          setMayBeLater(unreadable !== undefined);
+          if (gen !== generation || numericIsManual) {
+            if (mayBeLater !== before && save.isConnected) saveWait.again(); // Save has moved, and nothing hid it
+            return;
+          }
           const usable = !!latest && eligibleDose(latest, choices) && (choose || latest.details.medicineProductId === id);
           const upToNow = usable ? await ctx.entries.latestCare('medicine', ctx.now(), { productId: latest!.details.medicineProductId! }) : undefined;
           if (disposed || gen !== generation) return;
           products = choices;
           clearDose();
           newest = upToNow;
-          if (latest && usable) {
+          if (latest && usable && !mayBeLater) {
             product = { id: latest.details.medicineProductId, label: latest.details.medicineName };
             medSource = latest;
             doseUnit = latest.details.dose.unit;
             numeric.value = String(latest.details.dose.value);
-          } else if (latest) {
+          } else if (latest && !usable) {
             unavailable = needsConfirmation(latest, choices)
               ? `${UNAVAILABLE} After a restore, enter the dose given and save it once; it can be filled in after that.` : UNAVAILABLE;
           }
-          // #208: it came late, and what it puts above Save moves Save under a finger. Not on the first opening.
-          if (latest && save.isConnected && performance.now() - began >= BURST_WAIT_MS) saveWait.again();
+          if (latest || mayBeLater) late();
         } else {
           const latest = await ctx.entries.latestCare('temperature', ctx.now());
           if (disposed || gen !== generation) return;
@@ -302,6 +330,7 @@ export const logCare: Screen = (root, ctx, route) => {
     // second tap finds nothing unseen to store (ADR 0033). Only the parent's own action fills it again.
     async function clearRefused(source: CareRecord<'medicine'>, checked: { productId?: Uuid }, tapped: number): Promise<void> {
       generation += 1;
+      const look = ++looks;
       allMedicine = false;
       const cleared = !numericIsManual;
       if (cleared) clearDose();
@@ -315,14 +344,16 @@ export const logCare: Screen = (root, ctx, route) => {
       try {
         const at = eventTime();
         const of = { productId: source.details.medicineProductId! };
-        const [current, same, latest, choices] = await Promise.all([
-          ctx.entries.latestCare('medicine', at, checked), ctx.entries.latestCare('medicine', at, of),
+        const [current, { latest: same, unreadable }, latest, choices] = await Promise.all([
+          ctx.entries.latestCare('medicine', at, checked), ctx.entries.lookUpDose(at, of),
           ctx.entries.latestCare('medicine', ctx.now(), of), ctx.entries.listProducts(),
         ]);
         newer = !!current && isNewerCare(current, source);
         if (newer && current!.details.medicineProductId !== source.details.medicineProductId) other = current!.details.medicineName;
-        fill = !!same && eligibleDose(same, choices);
+        fill = !!same && eligibleDose(same, choices) && unreadable === undefined;
         newest = latest;
+        // The chosen medicine is the source's unless the parent has changed it, and then `look` is stale.
+        if (look === looks) setMayBeLater(unreadable !== undefined);
       } catch { /* The message below is still true without the detail. */ }
       if (actions !== acted) { paintSource(); return; } // the parent has moved on: nothing to say, nothing to hold Save for
       paintSource();
@@ -380,6 +411,7 @@ export const logCare: Screen = (root, ctx, route) => {
         // A first choice keeps what was typed; a change of medicine does not carry it over.
         if (previous || !hasOwnDose()) { numericIsManual = false; clearDose(); }
         stopAdd();
+        if (!editing) untilRead(refresh(false)); // the line, for the added medicine (#294)
       } catch (error) {
         productError.textContent = error instanceof ValidationError ? 'Use a visible, distinguishable product label. This label may already be used or reserved.' : 'Could not save the product.';
       } finally { submitProduct.disabled = false; }
@@ -601,7 +633,7 @@ export const logCare: Screen = (root, ctx, route) => {
       ? h('label', { class: 'dose-field' }, h('span', { class: 'field-label' }, 'Dose given'), numeric)
       : h('label', {}, 'Reading', numeric, unitLabel);
     frame.body.append(...(fields.timeEl ? [fields.timeEl] : []), ...(kind === 'medicine'
-      ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, linkSummary, pick, clearLink, linkPanel]
+      ? [productChoices, selectedLabel, addButton, addPanel, numericField, doseUnits, sourceText, newestText, unreadable, linkSummary, pick, clearLink, linkPanel]
       : [numericField, sourceText, newestText, methodField]), save, fields.optionalEl, ...(remove ? [remove.el] : []));
     root.append(frame.el);
     frame.errorAbove(save);
