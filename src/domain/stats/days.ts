@@ -1,0 +1,122 @@
+// The days of a stats range, which entries take part, the state of each day and the average over the days
+// (design stats-and-charts.md 3; ADR 0080). Pure: `now` comes with the data and the home zone is an argument.
+import type { Bounds } from '../../time/days';
+import { addDays, dayBounds } from '../../time/days';
+import { fromLocal } from '../../time/zones';
+import { MAX_INTERVAL_MS } from '../limits';
+import type { DayKey, Entry, EntryKind, IanaZone, UtcMs } from '../types';
+
+export type Group = 'sleep' | 'feeds' | 'diapers' | 'outings' | 'medicine' | 'temperature';
+
+export const KINDS_OF: Record<Group, readonly EntryKind[]> = {
+  sleep: ['sleep'],
+  feeds: ['feed', 'solids'],
+  diapers: ['diaper'],
+  outings: ['outing'],
+  medicine: ['medicine'],
+  temperature: ['temperature'],
+};
+
+/** What statsRange reads (design 7.1). */
+export interface StatsData {
+  now: UtcMs;
+  /** Live and readable, all kinds, by start. */
+  entries: Entry[];
+  unreadable: number;
+  /** The start of the earliest entry of each group, however old. */
+  first: Record<Group, UtcMs | null>;
+}
+
+export interface StatsDay extends Bounds {
+  day: DayKey;
+  at6: UtcMs;
+  at12: UtcMs;
+  at18: UtcMs;
+}
+
+/** The home-zone days from `from` to `to`, both included, oldest first. */
+export function statsDays(from: DayKey, to: DayKey, homeZone: IanaZone): StatsDay[] {
+  const out: StatsDay[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+    const at = (hour: number) => fromLocal({ year, month, day: date, hour, minute: 0 }, homeZone);
+    out.push({ day, ...dayBounds(day, homeZone), at6: at(6), at12: at(12), at18: at(18) });
+  }
+  return out;
+}
+
+/** The index of the day holding the instant, else -1. No time zone call. */
+export function dayIndex(days: readonly Bounds[], instant: UtcMs): number {
+  let low = 0;
+  let high = days.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (instant < days[mid]!.start) high = mid - 1;
+    else if (instant >= days[mid]!.end) low = mid + 1;
+    else return mid;
+  }
+  return -1;
+}
+
+/** A timer this old was probably forgotten (design 3.3). */
+export function isForgotten(e: Entry, now: UtcMs): boolean {
+  return e.running === 1 && now - e.start > MAX_INTERVAL_MS;
+}
+
+/** Not deleted, not ahead of the clock and not a forgotten timer (design 3.3). */
+export function takesPart(e: Entry, now: UtcMs): boolean {
+  return e.deleted !== 1 && e.start <= now && !isForgotten(e, now);
+}
+
+/** A sleep of another type is in no sleep figure (design 4.1). */
+export function isNapOrNight(e: Entry): boolean {
+  return e.kind === 'sleep' && (e.details.type === 'nap' || e.details.type === 'night');
+}
+
+export type DayState = 'today' | 'before' | 'first' | 'none' | 'partial' | 'counted';
+
+export function dayStates(days: readonly StatsDay[], data: StatsData, group: Group): DayState[] {
+  const live = data.entries.filter((e) => takesPart(e, data.now));
+  // A sleep covers its time, so one of no length covers nothing; everything else counts at its start.
+  const spans = live
+    .filter((e) => KINDS_OF[group].includes(e.kind) && (e.kind !== 'sleep' || (isNapOrNight(e) && (e.end ?? data.now) > e.start)))
+    .map((e) => ({ start: e.start, end: e.kind === 'sleep' ? (e.end ?? data.now) : e.start }));
+  const has = (from: UtcMs, to: UtcMs) => spans.some((s) => s.start < to && (s.end > from || s.start >= from));
+  const first = data.first[group];
+  return days.map((d) => {
+    if (data.now < d.end) return 'today';
+    if (first === null || first >= d.end) return 'before';
+    // Outings and care need not happen: a day on which anything was logged is a real zero.
+    if (group === 'outings' || group === 'medicine' || group === 'temperature') {
+      return live.some((e) => e.start >= d.start && e.start < d.end) ? 'counted' : 'none';
+    }
+    if (!has(d.start, d.end)) return 'none';
+    if (first >= d.start) return 'first';
+    const full =
+      group === 'sleep' ? has(d.start, d.at6) && has(d.at18, d.end) : has(d.at6, d.at12) && has(d.at12, d.at18) && has(d.at18, d.end);
+    return full ? 'counted' : 'partial';
+  });
+}
+
+export interface Average {
+  /** null when no day counts. */
+  mean: number | null;
+  /** The days in the mean. */
+  days: number;
+  leftOut: { today: number; first: number; partial: number };
+}
+
+/** Counted days with a value only. */
+export function average(rows: readonly { state: DayState; value: number | null }[]): Average {
+  const leftOut = { today: 0, first: 0, partial: 0 };
+  let sum = 0;
+  let days = 0;
+  for (const { state, value } of rows) {
+    if (state === 'today' || state === 'first' || state === 'partial') leftOut[state] += 1;
+    else if (state === 'counted' && value !== null) {
+      sum += value;
+      days += 1;
+    }
+  }
+  return { mean: days === 0 ? null : sum / days, days, leftOut };
+}

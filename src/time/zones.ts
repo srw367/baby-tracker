@@ -19,14 +19,24 @@ export function fixedOffsetMinutes(zone: string): number | null {
   return match[1] === '+' || minutes === 0 ? minutes : -minutes;
 }
 
+// Reading many entries asks about the same few names, and each question builds a formatter.
+const namedZones = new Map<string, boolean>();
+const NAMED_ZONES_MAX = 200;
+
 export function isNamedZone(zone: string): boolean {
   if (typeof zone !== 'string' || zone.length === 0 || /^[+\-\u2212]/u.test(zone)) return false;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return true;
-  } catch {
-    return false;
+  let named = namedZones.get(zone);
+  if (named === undefined) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: zone });
+      named = true;
+    } catch {
+      named = false;
+    }
+    if (namedZones.size >= NAMED_ZONES_MAX) namedZones.clear();
+    namedZones.set(zone, named);
   }
+  return named;
 }
 
 export function isValidZone(zone: string): boolean {

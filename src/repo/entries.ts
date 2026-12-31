@@ -45,6 +45,8 @@ import { SCHEMA_VERSION } from '../db/schema';
 import type { AppDb } from '../db/schema';
 import { addCopy } from './copy-entry';
 import { writePairs } from './pair-records';
+import { statsRange } from './stats-read';
+import type { StatsData } from './stats-read';
 import type { Deps } from './deps';
 import { isConnected } from './sync-flag';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
@@ -158,6 +160,8 @@ export interface EntryRepository {
   get(id: Uuid, opts?: { includeDeleted?: boolean }): Promise<Entry | undefined>;
   /** The valid, live row of this kind and its localSeq, for edits that check for a newer change (ADR 0038). */
   getForEdit(kind: EntryKind, id: Uuid): Promise<{ entry: Entry; localSeq: number } | undefined>;
+  /** The only read of the stats (design stats-and-charts.md 7.1). */
+  statsRange(from: DayKey, to: DayKey, homeZone: IanaZone): Promise<StatsData>;
   listByDay(day: DayKey, homeZone: IanaZone): Promise<Entry[]>;
   /** The timeline's day: readable entries (as listByDay) and damaged records (F-11, D-05). */
   listTimelineDay(day: DayKey, homeZone: IanaZone): Promise<TimelineDayData>;
@@ -1057,6 +1061,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .toArray();
       return pickRecentFoods(recs, limit);
     },
+
+    statsRange: (from, to, homeZone) => statsRange(db, from, to, homeZone, deps.now()),
 
     async listByDay(day, homeZone) {
       const now = deps.now();
