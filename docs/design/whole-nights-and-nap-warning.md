@@ -73,7 +73,8 @@ On an ordinary day, "Last night" plus "Naps" on Home equals today's bar. Differe
 | Unreadable entries, timers over 24 h, entries ahead of the clock | As before (`stats-and-charts.md` 3.3, 4.1) |
 
 Minutes: Home rounds down. This chart then does the same for the night and for the naps, and the total
-is their sum. The average is still worked out from the exact times.
+is their sum. The average is still worked out from the exact times, so it can differ by a minute from the
+rounded days. That is accepted.
 
 Home's code doesn't change.
 
@@ -87,6 +88,9 @@ A finished day is **full** for this chart when all of these hold:
 4. Something of any kind was logged from 6 PM to midnight on D: an entry that starts then, or a sleep
    that touches it.
 
+For 4, a sleep of no length that starts from 6 PM on D is something logged then. It adds no minutes, and for
+2 and 3 it touches nothing.
+
 1 to 3 say that the night was logged from its evening to its morning. 1 also catches a whole night
 logged as a nap by mistake. 4 says that logging went on to the end of the day; without it, a day on
 which logging stopped at noon would count with too few naps. A forgotten nap still can't be noticed.
@@ -97,15 +101,19 @@ States, in this order:
 | --- | --- |
 | `today` | The current day |
 | `before` | Before the first bar of the log that has minutes |
-| `first` | That first bar |
+| `first` | The first bar that has minutes |
 | `none` | The bar has no minutes: a gap, not a 0 |
 | `counted` | Full, as above |
 | `partial` | All others |
 
 - **First day of the log**: the first bar can be one day after the first entry. If the first sleep is a
   night on Monday at 8 PM, Monday is a gap and Tuesday is the hollow first day. To find it: let A be the
-  home day of `first.sleep`. The first bar is A if A's bar has minutes, else A+1. Work out the bar of the
+  home day of `first.sleep`. If that sleep has a length, the first bar is A if A's bar has minutes, else A+1. Work out the bar of the
   day before the range too, so that this works at the range's edge.
+- **No bar with minutes yet**: if the only sleep so far has no length, there is no first bar. Its own day A is
+  `before` and the later days are `none`.
+  A sleep of no length from before the day before the range is still taken as the start of the log: the read
+  has no later first, so the first real sleep after it is not marked `first`.
 - **First day of the range**: like any other day. Its night began the evening before, which is read.
 - **Yesterday, just after midnight**: judged at once. It doesn't wait for the night now going on.
 
@@ -152,6 +160,7 @@ what earlier bars have → state → view model. `summarizeDay` stays for Home, 
 | Chosen day | 12 h 45 min: night before 10 h 0 min, naps 2 h 45 min |
 | Chosen day, today | 11 h 30 min: night before 10 h 0 min, naps 1 h 30 min, so far |
 | Chosen day without a night | 2 h 0 min: no night logged, naps 2 h 0 min, partly logged |
+| Today without a night | 1 h 30 min: no night logged, naps 1 h 30 min, so far |
 | Table head | Day · Total · Night before · Naps |
 | Table cell without a night | none logged |
 | Note, while a night sleep has started from noon today on | Sleep since this evening's bedtime counts for tomorrow. |

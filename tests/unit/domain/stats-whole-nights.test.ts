@@ -522,8 +522,14 @@ describe('S-01.41 S-19 when a day is full', () => {
     ['a nap that ends at 6 PM', [sleep(3, jan('12 17:00'), jan('12 18:00'))], 'partial'],
     ['a nap that ends at 6:01 PM', [sleep(3, jan('12 17:00'), jan('12 18:01'))], 'counted'],
     ['the next night from 8 PM', [night(3, jan('12 20:00'), jan('13 06:00'))], 'counted'],
+    ['a sleep of no length at 8 PM', [sleep(3, jan('12 20:00'), jan('12 20:00'))], 'counted'],
   ])('S-01.41 condition 4, logging went on to the evening: %s', (_label, extra, expected) => {
     expect(state(theNight, ...extra)).toBe(expected);
+  });
+
+  test('S-01.41 the sleep of no length in the evening adds no minutes', () => {
+    const got = figures([older, theNight, sleep(3, jan('12 20:00'), jan('12 20:00'))], '2027-01-12', '2027-01-12').perDay.days;
+    expect(rows(got)).toEqual([[12, 600, 600, 0]]);
   });
 
   test('S-01.41 the current day is today, even when it is full', () => {
@@ -598,5 +604,14 @@ describe('S-01.42 S-19 the first day of the log', () => {
 
   test('S-01.42 a first sleep of no length gives its own day no bar', () => {
     expect(first([sleep(1, jan('10 13:00'), jan('10 13:00'))], '2027-01-10', '2027-01-10')).toEqual(['before']);
+  });
+
+  test('S-01.42 when the only sleep so far has no length, its day is before and the later days are none', () => {
+    expect(first([sleep(1, jan('10 13:00'), jan('10 13:00'))])).toEqual(['before', 'none', 'none']);
+  });
+
+  test('S-01.42 first is the first bar that has minutes, also after a sleep of no length', () => {
+    const entries = [sleep(1, jan('10 13:00'), jan('10 13:00')), sleep(2, jan('12 13:00'), jan('12 14:00'))];
+    expect(first(entries)).toEqual(['before', 'before', 'first']);
   });
 });
