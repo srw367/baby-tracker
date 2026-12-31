@@ -1,6 +1,6 @@
 // Pure view model for the Home screen (design 10).
 import type { DayKey, Entry, EntryKind, IanaZone, UtcMs, Uuid } from '../../domain/types';
-import { summarizeDay, summarizeNight, timeSinceLast } from '../../domain/summary';
+import { lastFeed, summarizeDay, summarizeNight, timeSinceLast } from '../../domain/summary';
 import type { DaySummary, NightSummary, TimeSince } from '../../domain/summary';
 import { dayBounds, dayKeyOf } from '../../time/days';
 import { formatInZone } from '../../time/format';
@@ -40,7 +40,7 @@ export interface HomeInput {
   /** Entries spanning yesterday 18:00 to now (listByDay for yesterday and today) for the night card. */
   nightEntries?: Entry[];
   /** latestByKind per kind. */
-  latest?: { feed?: Entry; sleep?: Entry; diaper?: Entry };
+  latest?: { feed?: Entry; solids?: Entry; sleep?: Entry; diaper?: Entry };
 }
 
 export function buildHomeVm(i: HomeInput): HomeVm {
@@ -56,7 +56,7 @@ export function buildHomeVm(i: HomeInput): HomeVm {
       start: e.start,
       elapsedMs: Math.max(0, i.now - e.start),
     })),
-    since: { feed: timeSinceLast(latest.feed, i.now), sleep: timeSinceLast(latest.sleep, i.now), diaper: timeSinceLast(latest.diaper, i.now) },
+    since: { feed: timeSinceLast(lastFeed(latest.feed, latest.solids), i.now), sleep: timeSinceLast(latest.sleep, i.now), diaper: timeSinceLast(latest.diaper, i.now) },
     totals: summarizeDay(i.dayEntries ?? [], dayBounds(dayKey, i.homeZone), i.now, i.unit ?? 'us'),
     night: summarizeNight(i.nightEntries ?? i.dayEntries ?? [], i.now, i.homeZone),
   };

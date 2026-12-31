@@ -117,6 +117,9 @@ merges (`:162-172`). From now on, sleeps that overlap or touch are merged first,
 | `naps.ms` | Naps that start in the day, merged, full length, without the minutes that are night |
 | `naps.count` | Those merged naps, without any that lies wholly inside night sleep |
 
+Naps are first filtered to those that start in the day, then merged. A nap of zero length inside or at the edge of a night counts 0: "inside night" wins over "just started counts 1".
+A sleep whose start or end is not a finite number, or that ends before it starts, is skipped.
+
 Example: night 8 PM to 6 AM and a nap 5 AM to 7 AM. The day has 6 h night and 1 h nap, 7 h in all
 (today 8 h). Stats use this same function. Home and Stats can still differ in two cases, both named
 on the Stats screen (section 3.3): an entry that can't be read, and a timer over 24 hours.
