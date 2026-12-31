@@ -42,11 +42,12 @@ Coming back from the background:
 
 3, C and ii.
 
-- The record has the time of the start, the end of four parts, how it ended, and what the worker says about its files.
+- The record has the time of the start, the end of four parts, how it ended, and what the worker says: when it was asked for the page, when it
+  handed it over, and how many files came from the server.
   A quick start is saved after the first screen is usable; a slow one is first saved at 1 s, so that a start that never
   finishes is on record too. A failure of the storage is silent.
 - The worker answers the page first. Beside that, it stores the reply only if it is a plain 200 from our own server,
-  not redirected, and its hash is the one built in for that file.
+  not redirected, and its hash is the one built in for that file. The stored copy drops `content-encoding` and `content-length`.
 - There is no limit on waiting for the network: without the cached file there is nothing else to show.
 
 Details: `docs/design/pwa-shell.md` §14.

@@ -983,6 +983,7 @@ is a tool for this search and can be taken out again (§14.8).
 | --- | --- | --- |
 | a | A file is missing from the cache, or no worker serves the page, and the network is slow (the VPN wakes) | "App files" is long, with "… came from the server" or "The app was loaded from the server." |
 | b1 | iOS starts the page at once but the stopped worker slowly | "App files" is long, with "The phone took … to start the app." |
+| b3 | The phone reads the app's files slowly | "The phone took 4.0 s to read the app." |
 | b2 | iOS is slow before the page begins | Not measurable. The row is **short** although the opening felt long |
 | c | The database open waits (another connection, a slow disk), or the first reads do | "Saved data" or "First screen" is long |
 | d | A waiting new version is applied: two starts | Two rows; the first says "then started again for a new version" |
@@ -1012,17 +1013,22 @@ interface OpeningRow {
   marks: number[];    // ms since t at the end of each finished part, in order: app files, update check, saved data,
                       // first screen. Four marks = opened; the last one is the total
   seen: number;       // ms since t at the last save
-  why?: 'update' | 'error' | 'left';   // how a start ended, or was disturbed
+  why?: 'update' | 'error' | 'left';   // how a start ended, or was disturbed. Reaching ready drops 'update' and 'error'
   blocked?: 1;        // openDb reported 'blocked'
-  upgraded?: 1;       // openDb reported 'upgrade'
-  worker?: 'none' | { wait: number; server: number };
-                      // none: no worker controlled the page. wait: ms from t until the worker was asked for the page.
-                      // server: files of this start that were not in the cache
+  worker?: 'none' | 'silent' | { wait: number; read: number; server: number };
+                      // none: no worker controlled the page. silent: one did, but had not answered 2 s after ready.
+                      // wait: ms from t until the worker was asked for the page. read: ms from asked until it handed
+                      // the page over. server: files of this start that were not in the cache, the page included
 }
 ```
 
 Only these fields: times, counts and fixed words. No entry, name, place, device id, address, file name, error text or
 user agent [P-09]. The times do show when the app was opened, as the entries already do.
+
+**A stored row is untrusted** (the Pages origin is shared). At most the first 20 elements of the stored list are read.
+A row is accepted only if every number is finite, `t` is from 2026-01-01 to before 2100-01-01 (UTC), `marks` has at
+most 4 numbers, each 0 or more and not less than the one before (two parts can end in the same millisecond), and
+`why`, `blocked` and `worker` are the words and shapes above. Anything else is dropped; no other key is returned.
 
 The parts end at these points in `boot`:
 
@@ -1050,11 +1056,31 @@ boot() ── mark 1 ── 2 ── 3 ── 4 = usable ── setTimeout 0: sa
   because the total then contains time away.
 - Each save reads the list again and replaces or adds the row with its `t`. Two windows starting at the same moment
   could lose one row; accepted.
-- The worker is asked once, after the save, over a `MessageChannel` as for `GET_VERSION`. No reply (an older worker)
-  leaves the row without `worker`. A `shellAt` more than 1 s before `t` belongs to another start and is ignored;
-  `wait` is never below 0.
+- The worker is asked once, after the save, over a `MessageChannel` as for `GET_VERSION`. No usable reply within 2 s
+  after ready gives `'silent'` (an older or a restarted worker). A reply whose `shellAt` is null, or more than 1 s
+  before `t` (another start), is not usable. `wait` and `read` are never below 0; `handedAt: null` gives `read` 0.
 - Everything in the log is inside `try/catch`, the access to `localStorage` itself included. If it fails, there is no
   row, no message, and the app opens as before.
+- An uncaught error in one of the log's timers or listeners would reach `boot`'s page error handlers and raise the
+  app's error screen. So every callback has its own `try/catch` (the 1 s timer, the save after ready, the reply and
+  its time limit, `visibilitychange`, `pagehide`).
+
+```ts
+export const OPENINGS_KEY = 'baby-tracker:openings';
+export interface OpeningEnv {
+  storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;   // may throw, as may its methods
+  now(): number;                                                    // Date.now
+  elapsed(): number;                                                // performance.now
+  doc: { readonly visibilityState: string; addEventListener(t: 'visibilitychange', cb: () => void): void };
+  win: { addEventListener(t: 'pagehide', cb: () => void): void };
+  worker(): { postMessage(m: unknown, ports: MessagePort[]): void } | null;   // the controller
+  applying(): boolean;                                              // the update client is applying a version
+}
+// Called as boot() begins. mark(): end of parts 1, 2 and 3. ready(): end of part 4. failed(): the error screen.
+export function startOpeningLog(env: OpeningEnv): { mark(): void; blocked(): void; failed(): void; ready(): void };
+export function readOpenings(storage: OpeningEnv['storage']): OpeningRow[];   // never throws
+export function clearOpenings(storage: OpeningEnv['storage']): void;          // never throws
+```
 
 **Why `localStorage`:** it is separate from our database, so a blocked or damaged database does not stop it, and a
 write as the page goes away is not lost. `src/repo/search-mark.ts` is the precedent. In iOS, both may share one
@@ -1071,7 +1097,9 @@ About 150 bytes a row, 3 kB in all [N-10].
 A section "Opening times" after "Home server" and above Baby's box, shown with the other sections so that nothing
 moves under a finger (#186). The list is closed at first. Drawing: `docs/wireframes/opening-times-dark.html`.
 
-| Where | Exact words |
+**The words below still wait for the product owner (PO).** No test checks them yet.
+
+| Where | Exact words (proposed, not yet agreed by the PO) |
 | --- | --- |
 | Heading | Opening times |
 | Under it | How long the app took to open. Kept on this phone only. |
@@ -1081,15 +1109,17 @@ moves under a finger (#186). The list is closed at first. Drawing: `docs/wirefra
 | Row, 2 s or more | Dec 31, 3:12 AM · 5.1 s, slow |
 | Second line, from 1 s | App files 4.4 s · Update check 0.1 s · Saved data 0.4 s · First screen 0.2 s |
 | Row, new version | Dec 31, 3:12 AM · 0.4 s, then started again for a new version |
-| Row, left | Dec 31, 3:12 AM · left while opening, after 1.8 s |
+| Row, left (fewer than four marks) | Dec 31, 3:12 AM · left while opening, after 1.8 s |
 | Row, error screen | Dec 31, 3:12 AM · did not open, 4.0 s or more |
 | Row, other unfinished | Dec 31, 3:12 AM · did not finish, 1.0 s or more |
 | Second line, unfinished | the finished parts, then: Saved data not finished |
 | Third line, `server` ≥ 1 | 1 file came from the server. / 2 files came from the server. |
 | Third line, `wait` ≥ 0.5 s | The phone took 4.0 s to start the app. |
+| Third line, `read` ≥ 0.5 s | The phone took 4.0 s to read the app. |
+| Third line, `worker: 'silent'` | No details from the phone for this opening. |
 | Third line, `worker: 'none'` | The app was loaded from the server. |
 | Third line, `blocked` | Another open copy of the app held the data. |
-| Third line, `upgraded` | The data was being updated. |
+| Third line, four marks and `why: 'left'` | The app was left while it opened. |
 | Under the list | Felt slow, but the time is short? The wait was in the phone, before the app started. |
 | | No line for that time? The app was still open and only came back. That is not measured. |
 | Button under it | Clear opening times |
@@ -1097,6 +1127,8 @@ moves under a finger (#186). The list is closed at first. Drawing: `docs/wirefra
 | No rows | No openings recorded yet. |
 
 - Rows with a third line show it only where the second line is shown. Several third lines may apply; each is a sentence.
+- A row with four marks always shows its total, "slow" and parts like any other; `why: 'left'` only adds its third
+  line. "left while opening, after …" is only for a start without four marks.
 - Newest first, so a slow opening just now is on the first screen also at 320 px and with large text. Lines wrap;
   nothing scrolls sideways.
 - The clock is the phone's, not the home zone: it has to match the clock in the screenshot, and it needs no read. These
@@ -1126,7 +1158,8 @@ handled request, not in the cache
   → beside it (waitUntil): keepIfSame(cache, <scope URL of the key>, reply.clone(), hash of the key)
         status 200, type 'basic', not redirected     else: stop
         SHA-256 of the body = the built-in hash      else: stop
-        cache.put(url, the checked bytes with the reply's headers)
+        cache.put(url, the checked bytes with the reply's headers,
+                  without content-encoding and content-length)
 ```
 
 **How the version is checked: by the bytes.** The worker knows the hash of each of its own files. A newer
@@ -1142,6 +1175,9 @@ names is needed, and the shell can be repaired like any other file while the ser
 
 **Details that matter:**
 
+- The stored bytes are the decoded body, so `content-encoding` and `content-length` would be wrong; every other header
+  is kept, the CSP included.
+- What is given to `waitUntil` settles on every path: a cache hit, the 503, a body that breaks off.
 - `waitUntil` is called in the fetch handler itself, not after an `await`, and the clone is taken before the reply is
   handed over.
 - The put uses the `Cache` object already opened for the lookup. Opening it again by name could bring back an old
@@ -1153,9 +1189,10 @@ names is needed, and the shell can be repaired like any other file while the ser
 **No limit on waiting.** Without the cached file there is no other copy to show, so a limit would only turn a slow
 opening into an error page.
 
-**For the record** the worker keeps two values in memory: `shellAt`, the time the last page was asked of it, and
-`server`, the files fetched since then (reset with each page). It answers `OPENING` with them. They are lost when the
-worker stops; the row then has no third line from it.
+**For the record** the worker keeps three values in memory: `shellAt`, the time the last page was asked of it,
+`handedAt`, the time it handed that page over, and `server`, the files fetched since then (all reset with each page).
+To `{ type: 'OPENING' }` it answers `{ type: 'OPENING', shellAt: number | null, handedAt: number | null, server }` on
+the port it was given. The values are lost when the worker stops; the row is then `'silent'`.
 
 ### 14.6 Files to change
 
@@ -1163,9 +1200,9 @@ worker stops; the row then has no third line from it.
 | --- | --- |
 | `scripts/precache-manifest.mjs` | `computeManifest` also returns `hashes` |
 | `src/sw/routing.ts` | `keepIfSame` |
-| `src/sw/worker.ts` | the repair; `shellAt`, `server`; the `OPENING` message |
+| `src/sw/worker.ts` | the repair; `shellAt`, `handedAt`, `server`; the `OPENING` message |
 | `src/ui/opening-log.ts` (new) | the record, `readOpenings()`, `clearOpenings()`; storage, clocks and worker injected |
-| `src/ui/boot.ts` | the marks, `blocked` and `upgrade` from `onStep`, the error screen, the ready save |
+| `src/ui/boot.ts` | the marks, `blocked` from `onStep`, the error screen, the ready save |
 | `src/ui/view/opening-vm.ts` (new, pure) | rows → lines |
 | `src/ui/components/opening-times.ts` (new) | the section |
 | `src/ui/screens/settings.ts` | mounts it above `babyBox` |
@@ -1180,21 +1217,22 @@ V = Vitest, P = Playwright, M = on the iPhone.
 
 | ID | Level | Behaviour |
 | --- | --- | --- |
-| N-04.23 | V | `keepIfSame` stores a good reply with the right bytes, once, under the given URL |
+| N-04.23 | V | `keepIfSame` stores a good reply with the right bytes, once, under the given URL, without `content-encoding` and `content-length`, with the other headers (CSP included) |
 | N-04.24 | V | It stores nothing for: other bytes, 206, 404, 503, a redirected reply, a type other than `basic`. A failing hash or `put` gives `false`, no throw |
 | N-04.25 | V | `computeManifest`: `hashes` matches `urls` one to one; `version` for a fixed input is the same as before this change |
 | N-04.26 | P | Delete the script from the cache, reload: the app opens and the file is back; then it opens offline |
-| N-04.27 | P | Delete `index.html` from the cache. While the server has another version's page, the app opens and the cache stays without it. With this version's page it is put back |
+| N-04.27 | P | Delete `index.html` from the cache. While the server has another version's page, the app opens and the cache stays without it. With this version's page it is put back. A navigation to `api/…` then, answered with something else, is not stored |
 | N-04.28 | P | A repair still running while a new version is applied: afterwards only the new version's cache exists, with exactly its files |
 | N-04.29 | V | A quick start: no storage access before ready, then one row with four rising marks |
 | N-04.30 | V | A start stuck in each part is on record after 1 s with the finished parts; the error screen gives `error`; `pagehide` while applying gives `update`; hidden gives `left`; recovery behind the timeout screen gives four marks and no `error` |
-| N-04.31 | V | At most 20 rows, newest first. Broken JSON and rows of another shape are dropped. `localStorage` that throws on access, read or write: `boot` still reaches ready |
-| N-04.32 | V | Worker reply: `wait` and `server` stored; one from an earlier start ignored; no reply leaves the row; no controller gives `none` |
+| N-04.31 | V | At most 20 rows, newest first. Broken JSON and rows of another shape are dropped. `localStorage` that throws on access, read or write: `boot` still reaches ready. No callback of the log lets an error out |
+| N-04.32 | V | Worker reply: `wait`, `read` and `server` stored; one from an earlier start ignored; no reply gives `silent`; no controller gives `none`. The worker answers with `shellAt`, `handedAt`, `server` |
 | N-04.33 | V | Every line of the table in §14.4, word for word, with the limits 0.5, 1, 2 and 100 s |
 | N-04.34 | P | Another page holds the data for 3 s: after opening, Settings shows that row as slow with "Saved data" as the long part |
 | N-04.35 | P | Settings at 320 px and with 200 % text: no sideways scroll, buttons at least 60 px, `aria-expanded`, Clear empties the list, says "Cleared." and moves the focus; the sections above do not move |
 | P-09.S50 | V | A stored row has only the keys of §14.2, with numbers and the fixed words |
 | P-09.S51 | P | After some openings, neither export, nor a sync request, holds the record; an import leaves it as it was |
+| N-04.37 | V | The worker's `waitUntil` settles, without rejecting, for a cache hit, the 503 and a body that breaks off |
 | N-04.36 | M | After a slow opening on the iPhone: screenshot, and compare with §14.1. Also once after coming back from the background: no new row |
 
 N-04.8 to N-04.11, F-04.U4 to U6 and P-09.S7 to S9 must pass unchanged.
@@ -1205,13 +1243,17 @@ Points to check:
 
 1. No path puts bytes into a cache whose hash is not that worker's own hash for that key, also with a query, a
    navigation to another path, or a newer server.
-2. A redirected, partial, opaque or error reply is never stored; `api/` replies never reach `keepIfSame`.
+2. A redirected, partial, opaque or error reply is never stored. A request under `api/` passes through, but a
+   navigation to `api/…` is routed as the shell: with `index.html` missing from the cache, its reply does reach
+   `keepIfSame`, and the hash stops it.
 3. An old worker can't create its cache again through a late repair.
 4. The record holds only the fields of §14.2; nothing from an error object, a URL or the database gets in.
 5. The record leaves the phone in no way: sync, export, server log. A screenshot is the parent's own act.
 6. Stored text is parsed as untrusted (the Pages origin is shared) and reaches the page only as numbers and fixed
    words.
-7. The `OPENING` reply gives two numbers, and only on the port of the page that asked.
+7. The `OPENING` reply gives three numbers, and only on the port of the page that asked.
+
+A screenshot of the list shows when the parents used the app: it never goes into the public repo or an issue.
 
 To take the record out: remove the three new files, their calls in `boot.ts` and `settings.ts`, the `OPENING` message,
 and delete the key once at a start. The repair is separate and stays.
