@@ -11,8 +11,9 @@
 Replaced versions of one entry with the same JSON share one question. It has a name (`rev`) for each, and until now an answer
 under any of them hid it. So an answer about an older version also hid a later question that no parent had seen.
 
-Two versions are only the same, `updatedAt` included, if a phone's clock ran ahead when the entry was logged: until the
-real time has caught up, every edit gets the entry's `createdAt`. The simulation found it (seeds 5051266 and 5051798).
+`updatedAt` is part of the JSON, so with right clocks two versions made at different times differ. They can be the same while the
+editing phone's clock is behind the entry's `createdAt` (it runs behind, or the clock ran ahead when the entry was logged):
+every edit then gets `createdAt`. The simulation found it (seeds 5051266, 5051798 and, after joining another server, 8800030).
 
 ## Options
 
@@ -28,6 +29,9 @@ still writes a record for every name.
 
 ## Consequences
 
-- After a server restore, a settled question whose version gets a new `rev` is asked once more. 0077 already accepts this.
+- After a server restore, or after joining another server, a settled question whose version gets a new `rev` is asked once
+  more. 0077 already accepts this for a restore.
+- "The same one" holds once both phones have heard of the same names. If one of them knows only an older name, for example after
+  a restore and a wipe, its answer doesn't settle the question on the other, which asks once more.
 - It relies on a later `rev` being higher. They are times of the server, so this fails only if its clock was set back over a restore.
 - No change to stored data, the protocol or the server.
