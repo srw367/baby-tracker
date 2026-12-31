@@ -602,11 +602,11 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~150 kB over) | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~202 kB over) | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 140 kB gzip of JS | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 137 kB gzip, under 140 kB | passing (limit 140 kB, decision 391) |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 75 kB + 75 kB gzip-ish fails although each is under | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 200 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 197 kB gzip, under 200 kB | passing (limit 200 kB, decision 437) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 105 kB + 105 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts and src/sync/http.ts | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file of the worker that fetches (same-origin fallback) | passing |
@@ -5102,7 +5102,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | F-09, D-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 D-09 the phone is then that id, for new entries, after a restart and when it connects | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused on a connected phone | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused once the phone has an entry of its own | passing |
-| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 145 kB passes as the home build and fails as the Pages build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes and over 200 kB fails as the Pages build too | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 200 kB fails as the home build | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes as the home build | passing |
 | P-09, D-02 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 D-02 the page may fetch in the home build only | passing |
@@ -5612,7 +5612,7 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 
 ## #288 piece 3b: Stats screen, Sleep tab, refresh and measurement (design stats-and-charts.md 3, 5, 6, 7)
 
-Tests written before the code. Made-up week: `tests/integration/stats-support.ts`. All pass on webkit-iphone-13 and chromium-android (2026-12-30). The Pages build is over its 140 kB limit with this piece (N-04), see #288.
+Tests written before the code. Made-up week: `tests/integration/stats-support.ts`. All pass on webkit-iphone-13 and chromium-android (2026-12-30). The Pages build was over its 140 kB limit with this piece; the limit is now 200 kB (N-04, decision 437), see #288.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
