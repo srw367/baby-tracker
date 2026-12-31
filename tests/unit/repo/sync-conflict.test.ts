@@ -649,3 +649,114 @@ describe('D-12.94 #270 a first sync stopped by update-app keeps its question unt
     expect(await questions(h)).toHaveLength(1);
   });
 });
+
+// ADR 0086: two replaced versions can be the same JSON (a phone's clock ran ahead when the entry was logged, so every
+// edit got the entry's createdAt). They share one question, which has a name for each of their revs.
+describe('D-12.95 D-04 #297 a question for several replaced versions is settled by the answer about the newest', () => {
+  const [OLDER, NEWER] = [R(3), R(7)];
+  const same = () => beat(theirs(), OLDER);
+  const again = () => beat(theirs(), NEWER);
+  const later = () => fDiaper(1, { comment: 'later' });
+  /** What the questions about replaced versions say (a first sync also lists the settings it changed). */
+  const about = async (h: Phone) => (await h.sync.notices()).filter((n) => n.type === 'changed').map((n) => (n.other as unknown as Rec).comment);
+  const answerFrom = (rev: number, at: number, value: true | null = true) =>
+    ({ rev: at, table: 'sharedSettings' as const, record: answerRecord(ID, rev, value) });
+  const wordOf = async (h: Phone, rev: number) => (await h.db.sharedSettings.get(conflictKey(ID, rev)))?.value;
+
+  test.each(['the other phone', 'this phone'] as const)('D-12.95 D-04 #297 the same JSON replaced again after an answer on %s: asked', async (who) => {
+    const h = await asking();
+    if (who === 'this phone') await h.sync.answer((await only(h)).key, 'keep');
+    // The other phone's "Use the other version": its answer, and the entry with those values again.
+    else await round(h, {}, [answerFrom(OLDER, R(6)), { rev: NEWER, record: theirs() }]);
+    expect(await h.sync.notices()).toEqual([]);
+    // An edit that had not seen them replaces them once more: the same JSON, and no parent has seen this conflict.
+    await round(h, { beaten: [again()] }, [{ rev: R(8), record: later() }]);
+    expect((await row(h, ID))!.comment).toBe('later');
+    expect(await about(h)).toEqual(['theirs']);
+  });
+
+  test('D-12.96 D-04 #297 a new phone told of both versions at once, only the older answered: it asks, and one tap settles both', async () => {
+    const h = await connectedPhone();
+    await setState(h, { lastSyncAt: null, checkedAt: null });
+    await round(h, { beaten: [same(), again()] }, [answerFrom(OLDER, R(6)), { rev: R(8), record: later() }]);
+    expect(await about(h)).toEqual(['theirs']);
+    const question = (await h.sync.notices()).find((n) => n.type === 'changed')!;
+    await h.sync.answer(question.key, 'keep');
+    expect([await wordOf(h, OLDER), await wordOf(h, NEWER)]).toEqual([true, true]);
+    expect(await about(h)).toEqual([]);
+  });
+
+  test.each([
+    ['the newest answered, the older not', 'oldest first', 0],
+    ['the newest answered, the older not', 'newest first', 0],
+    ['the older answered, the newest not', 'oldest first', 1],
+    ['the older answered, the newest not', 'newest first', 1],
+    ['the older answered, the newest taken back', 'oldest first', 1],
+    ['the older answered, the newest taken back', 'newest first', 1],
+  ] as const)('D-12.97 D-04 #297 %s, heard %s: %i questions shown', async (words, order, shown) => {
+    const h = await connectedPhone();
+    await putSynced(h, mine(), R(5));
+    for (const version of order === 'oldest first' ? [same(), again()] : [again(), same()]) await round(h, { beaten: [version] });
+    const records = words === 'the newest answered, the older not'
+      ? [answerFrom(NEWER, R(9))]
+      : words === 'the older answered, the newest not'
+        ? [answerFrom(OLDER, R(9))]
+        : [answerFrom(OLDER, R(9)), answerFrom(NEWER, R(10), null)];
+    await round(h, {}, records);
+    expect(await listed(h)).toHaveLength(1);
+    expect(await h.sync.notices()).toHaveLength(shown);
+  });
+
+  test.each(['no version answered before', 'the older version answered before'] as const)(
+    'D-12.98 D-04 N-09 #297 %s: an answer, then Undo, and the question is back on this phone and on the other',
+    async (before) => {
+      const two = async (): Promise<Phone> => {
+        const h = await asking();
+        if (before === 'the older version answered before') await round(h, {}, [answerFrom(OLDER, R(6))]);
+        await round(h, { beaten: [again()] });
+        return h;
+      };
+      const h = await two();
+      const other = await two();
+      /** What this phone has unsent, fetched by the other one. */
+      const reaches = async (from: number) => {
+        const sent = await prepare(h);
+        await round(other, {}, sent.request.push.map((item, i) => ({ rev: R(from + i), table: 'sharedSettings' as const, record: item.record as Rec })));
+      };
+      expect(await about(h)).toEqual(['theirs']);
+      expect(await about(other)).toEqual(['theirs']);
+
+      const shown = await only(h);
+      const undo = await h.sync.answer(shown.key, 'keep');
+      expect(await h.sync.notices()).toEqual([]);
+      await reaches(20);
+      expect(await other.sync.notices()).toEqual([]);
+
+      await undo!();
+      expect(await only(h)).toMatchObject({ key: shown.key, other: shown.other });
+      await reaches(30);
+      expect(await about(other)).toEqual(['theirs']);
+    },
+  );
+
+  test.each([
+    ['the older', 'stays', OLDER, true],
+    ['the newest', 'goes first', NEWER, false],
+  ] as const)('D-12.99 D-12.84 D-04 #297 a full list is cut: the oldest question, with only %s version answered, %s', async (_which, _what, rev, kept) => {
+    const h = await connectedPhone();
+    for (let i = 1; i <= 61; i++) await putSynced(h, fDiaper(i), R(100 + i));
+    const others = Array.from({ length: 60 }, (_, i) => beat(theirs(2 + i), R(2 + i)));
+    // Entry 1's question is the oldest of the list. Its two versions are the same JSON.
+    await round(h, { beaten: [beat(theirs(), R(1)), ...others, beat(theirs(), R(200))], more: true });
+    expect(await listed(h)).toHaveLength(61);
+    // 60 answered, and one version of entry 1's two: 11 must go.
+    await round(h, {}, [
+      answerFrom(rev === OLDER ? R(1) : R(200), R(1000)),
+      ...others.map((o, i) => ({ rev: R(1001 + i), table: 'sharedSettings' as const, record: answerRecord(o.id, R(2 + i)) })),
+    ]);
+    const ids = (await listed(h)).map((n) => n.id);
+    expect(ids).toHaveLength(50);
+    expect(ids.includes(ID)).toBe(kept);
+    expect((await h.sync.notices()).map((n) => n.id)).toEqual(kept ? [ID] : []);
+  });
+});
