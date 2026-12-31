@@ -68,6 +68,7 @@ temporary default), comment box.
 - Location: temporary default banner [Clear]; saved places list (Home = permanent default; others Edit / Set as temporary default); + Add place
 - Preferences: home time zone (Eastern), units (US), fever line (100.4 °F), PIN lock
 - Data: sync status, export / import
+- "Opening times", after Home server: the last openings, closed at first; Show / Hide, the list, Clear (N-04, `docs/wireframes/opening-times-dark.html`)
 
 ## Temperature entry (Phase 3)
 - Big reading with − / + (0.1 °F steps)

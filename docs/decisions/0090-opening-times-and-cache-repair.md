@@ -1,7 +1,7 @@
 # 0090. Opening times stay on the phone, and the worker repairs its cache by file hash
 
 - Date: 2026-12-31
-- Status: proposed
+- Status: accepted (decision 465)
 - Requirements: N-04, D-01, P-01, P-09
 - Adds to: ADR 0013 (service worker), ADR 0017 (opening the app)
 

@@ -1098,9 +1098,9 @@ About 150 bytes a row, 3 kB in all [N-10].
 A section "Opening times" after "Home server" and above Baby's box, shown with the other sections so that nothing
 moves under a finger (#186). The list is closed at first. Drawing: `docs/wireframes/opening-times-dark.html`.
 
-**The words below still wait for the product owner (PO).** No test checks them yet.
+The product owner (PO) approved the words below on 2026-12-31 (decision 465).
 
-| Where | Exact words (proposed, not yet agreed by the PO) |
+| Where | Exact words |
 | --- | --- |
 | Heading | Opening times |
 | Under it | How long the app took to open. Kept on this phone only. |
