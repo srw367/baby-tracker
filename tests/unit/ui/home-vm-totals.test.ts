@@ -10,6 +10,7 @@
 // Run under another host zone with: npm run test:tz -- Asia/Kolkata tests/unit/ui/home-vm-totals.test.ts
 import { describe, expect, test } from 'vitest';
 import { buildHomeVm } from '../../../src/ui/view/home-vm';
+import { openHarness } from '../../fixtures/harness';
 import { buildBottle, buildDiaper, buildRunningBreast, buildSleep, buildSolids, HOUR, MIN, NOW, NY, S0 } from '../../fixtures/builders';
 
 const at = (iso: string): number => Date.parse(iso);
@@ -123,5 +124,23 @@ describe('S-13.13 Home night bar gets merged segments (#84)', () => {
     const vm = buildHomeVm(input({ now, nightEntries }) as never);
     expect(vm.night!.segments).toEqual([{ start: at('2027-01-15T00:26:00Z'), end: at('2027-01-15T06:00:00Z'), running: false }]);
     expect(vm.night).toMatchObject({ asleepMs: 334 * MIN, wakeCount: 0 });
+  });
+});
+
+describe('S-13.54 the night card gets sleeps from 16:00 yesterday (#285)', () => {
+  test('S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts', async () => {
+    const now = at('2027-01-15T20:00:00Z'); // 15:00 EST
+    const h = await openHarness({ now });
+    const details = { type: 'night' as const, rating: null, settleMinutes: null };
+    // 14 Jan EST: 16:00-16:30, 17:30-18:00, 20:00-23:00.
+    for (const [a, b] of [['2027-01-14T21:00:00Z', '2027-01-14T21:30:00Z'], ['2027-01-14T22:30:00Z', '2027-01-14T23:00:00Z'], ['2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z']]) {
+      await h.entries.create({ kind: 'sleep', details, start: at(a!), end: at(b!) });
+    }
+    const dayEntries = await h.entries.listByDay('2027-01-15', NY);
+    const prev = await h.entries.listByDay('2027-01-14', NY);
+    const seen = new Set(dayEntries.map((e) => e.id));
+    const nightEntries = [...prev.filter((e) => !seen.has(e.id)), ...dayEntries];
+    const vm = buildHomeVm(input({ now, dayEntries, nightEntries }) as never);
+    expect(vm.night).toMatchObject({ label: 'last', asleepMs: 240 * MIN, wakeCount: 2, firstStart: at('2027-01-14T21:00:00Z') });
   });
 });
