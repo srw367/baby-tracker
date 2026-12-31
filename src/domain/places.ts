@@ -1,5 +1,5 @@
 // Place matching helpers (design entry-logging-ui 3.2, 3.3). Pure.
-import type { PlaceRecord } from './types';
+import type { LocationRef, PlaceRecord } from './types';
 import { normalizePlaceName } from './text';
 import { validatePlace } from './validate';
 
@@ -35,4 +35,16 @@ function beats(a: PlaceRecord, b: PlaceRecord): boolean {
   if ((a.id === 'home') !== (b.id === 'home')) return a.id === 'home';
   if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt;
   return a.id < b.id;
+}
+
+/**
+ * Whether an entry was at Home (S-16, decision 433; design stats-and-charts.md 4.7). The place goes by the saved place's
+ * present name, else, typed or removed, by the name on the entry. That name is Home if it has the key of Home's.
+ */
+export function isHome(entry: { location: LocationRef }, places: readonly PlaceRecord[]): boolean {
+  const { placeId, name } = entry.location;
+  if (placeId === 'home') return true;
+  const saved = (id: PlaceRecord['id'] | null) => places.find((p) => p.id === id && p.deleted === 0);
+  const home = saved('home');
+  return home !== undefined && placeKey(saved(placeId)?.name ?? name) === placeKey(home.name);
 }
