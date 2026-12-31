@@ -2,7 +2,7 @@
 // 4.4, 5 and 6). Pure.
 import type { DiaperDay, diaperFigures } from '../../../domain/stats/diapers';
 import type { BarsVm } from '../../charts/bars';
-import { chart, leftOutNotes, nothing } from './shared';
+import { chart, fullDayText, leftOutNotes, nothing } from './shared';
 
 type Figures = ReturnType<typeof diaperFigures>;
 
@@ -20,14 +20,14 @@ export function diapersVm({ days, averages }: Figures, unreadable: number): { we
       average: averages[kind],
       format: (mean) => mean.toFixed(1),
       head: [head],
-      // Both charts say both counts: the chosen day is that of the first one.
       cell: (d) => {
         if (!logged(d)) return { parts: null, text: nothing(d.state), cells: [nothing(d.state)] };
-        return { parts: [d[kind]], text: `${d.wet} wet, ${d.dirty} dirty`, cells: [String(d[kind])] };
+        return { parts: [d[kind]], text: `${d[kind]} ${kind}`, cells: [String(d[kind])] };
       },
     });
   const wet = of('Wet per day', 'Wet', 'wet');
   wet.marks = true;
+  wet.fullDay = fullDayText('A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight.');
   wet.notes.push(...leftOutNotes(unreadable, 0, 'nursing'));
   return { wet, dirty: of('Dirty per day', 'Dirty', 'dirty') };
 }

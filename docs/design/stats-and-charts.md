@@ -1,7 +1,8 @@
 # Stats and charts (Phase 4)
 
 Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, S-19 to S-23, and the
-correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085 and 0087.
+correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085, 0087 and 0088. Sections 6.1 to
+6.3 (#315) are approved by the PO, 2026-12-31 (decision 460).
 
 All of it is worked out on the phone from the stored entries. There is no change to storage,
 schema, sync or server, no library and no network call [P-01, P-09]. Examples are made up.
@@ -174,7 +175,8 @@ comes.
   hollow and its pairs are not in the average. A day without a pair has no value (null), not 0. The
   "6 full days" beside this average are those of feeds per day: a counted day has 3 feeds or more, so it
   always has a pair. A logged day without a pair says "no time between feeds to show"; its box is dashed, and
-  the key of this chart calls the dashed box that.
+  the key of this chart calls the dashed box that. The key's words also cover the days with nothing logged, which
+  share the same dashed box; the line of the chosen day and the table call those "nothing logged".
 - **A carried-over nursing day**: nursing that runs over midnight into a day without a feed start of its own
   gives that day a hollow bar in nursing time. It is in no average, its mark reads "not in the average", and
   the note under the nursing chart names it: "nursing carried over into Tue, Jan 12".
@@ -415,12 +417,127 @@ interface BarsVm {
   Mondays are labelled.
 - **Gaps**: neighboring days without a bar share one dashed box; choosing, the spoken text and the table stay
   per day. The longest stretch names its box "nothing logged, or no sleep ended".
-- **Choosing a day**: a tap anywhere in the chart picks the nearest column; ‹ and › (48 px) do the
-  same step by step. Open day goes to the Timeline. A 10 px bar is never a target by itself.
+- **Choosing a day**: a tap anywhere in the first card's chart picks the nearest column; ‹ and › (48 px) do the
+  same step by step. Open day goes to the Timeline. A 10 px bar is never a target by itself. The day holds for the
+  whole tab (6.1).
 - **Screen reader**: the drawing is one image whose name is the title and the average. The table has
   every value in words: "partly logged", "nothing logged", "none logged". The line of the chosen day
   is announced when the parent changes it, not when data arrives.
 - No movement or animation.
+
+### 6.1 One chosen day for a tab [S-20, N-02] (ADR 0088, decision 448)
+
+Drawing: `docs/wireframes/charts/9-chosen-day-dark.html`. The day is chosen on the first card, by a tap in its
+chart or with ‹ and ›. Every other chart of the tab marks it and its card says the figure. A tap on a later chart
+does nothing. Open day is there once per tab, on the first card.
+
+**Where the day lives.** The open tab holds `picked`, the day the parent chose, or null. The day that is shown
+follows from it: `picked` if the range has it, else the newest day before today, else the last day of the range.
+
+| What happens | The chosen day |
+| --- | --- |
+| Other tab, other range | Stays |
+| Open day, then Back | Stays |
+| Stats left and opened again, or the app started again | Forgotten: the newest day before today. Only after Open day the next opening of Stats still has it, whichever way it is opened |
+| Stats tapped in the bottom bar while Stats is open | Forgotten: Sleep, 7 days, the newest day before today, as a fresh opening. Only while no tab or range button was pressed since Stats was opened from the bar, the tap does nothing and the day stays |
+| The range doesn't have it (30 to 7 days, or midnight moved the range) | The newest day before today is shown. `picked` is kept, so going back to 30 days shows it again, until another day is chosen |
+| Midnight, nothing chosen | The shown day moves on by one |
+| Midnight, a day chosen | Stays, as long as the range has it |
+| A sync, a pull or an own save | Stays. Marks and lines are drawn with the new figures; nothing is announced |
+
+**Shapes.** No new read, nothing stored, nothing in the URL.
+
+```ts
+// ui/view/stats/shared.ts, pure
+shownDay(range: { from: DayKey; to: DayKey; today: DayKey }, picked: DayKey | null): DayKey
+
+// ui/screens/stats/tab.ts; made by screens/stats.ts, one per mount
+interface DayChoice { picked: DayKey | null; open(day: DayKey): void }
+
+// ui/charts/frame.ts; `chooser` on the first card only
+chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayKey): void }): ChartFrame
+interface ChartFrame {
+  el: HTMLElement;
+  show(vm: BarsVm, day: DayKey, first?: BarsVm): void;
+  mark(day: DayKey): void;                     // mark and line only, from the view model it already has
+  dispose(): void;
+}
+```
+
+```
+tap, ‹ or › on the first card ─ choose(day) ─ tab: picked = day ─ mark(day) on every card
+                                                └ the first card fills the spoken line
+other tab, other range, Open day ─ screens/stats.ts keeps `picked` for the next mount, as it does `pressed`
+```
+
+A card needs only `mark(day)` to take part. The Overview, Health, Outings and Solids cards do that with a chart of
+their own kind; a card without days (weeks, places, foods) ignores it. On the Overview the 24-hour pattern has the
+chooser, and there a tap picks the nearest row. The age of the last dose (4.9) never follows the chosen day.
+
+**The mark.** Three signs together, the same in light and dark:
+
+| Chart | Mark |
+| --- | --- |
+| Bars, also hollow, zero and gap | The band behind the column (as now), a 3 px line in the text colour right under the baseline, and the day's label in bold where it has one |
+| 24-hour pattern | The band behind the row, a 3 px upright line between label and row, the label in bold |
+| Dots | The band over the day's 24 hours, the 3 px line under it |
+
+- The line is what carries the mark: the band is too faint by itself, and with 30 days most days have no label. It has
+  a contrast of at least 3:1 with card and band, is at least 8 px wide and stays inside the plot.
+- It is under the axis, so it can't be taken for a bar, an outline, a dashed box or the sign for away. In a run of gaps
+  with one shared box it shows which day is meant.
+- All of it is SVG attributes and classes. No `style`.
+- It has no entry in the key: the day's name stands in every card.
+
+**The line of each card.** The first card keeps its line under the buttons, which have the day's name. A later card has
+one line below its chart and key: the day, a colon, and the same text the column already has (`columns[].text`). So the
+line, the table and the bar can't disagree. Words, *new* where the PO has not seen them:
+
+| Card | Ordinary day | Special cases |
+| --- | --- | --- |
+| Sleep per day (first) | 13 h 5 min: night before 9 h 45 min, naps 3 h 20 min | no sleep counted · no sleep counted yet |
+| Longest stretch | *Tue, Dec 29: 6 h 15 min* | *Tue, Dec 29: no sleep ended* |
+| Feeds per day (first) | 8 feeds: 5 breast, 2 bottle, 1 solids | |
+| Bottle per day | *Tue, Dec 29: 7.5 oz* | *Tue, Dec 29: 0.0 oz* (no bottle that day) · *at least 7.5 oz, 1 bottle without an amount* |
+| Nursing time per day | *Tue, Dec 29: 1 h 25 min: left 45 min, right 40 min* | *0 min: left 0 min, right 0 min* · *at least 45 min: left 45 min, right 0 min, 1 feed without a length* · carried over midnight: *5 min: left 5 min, right 0 min, not in the average* |
+| Average time between feeds | *Tue, Dec 29: 2 h 55 min* | *no time between feeds to show* |
+| Wet per day (first) | *5 wet* (was "5 wet, 2 dirty") | *0 wet* |
+| Dirty per day | *Tue, Dec 29: 2 dirty* | *0 dirty* |
+
+On every card but Sleep per day a day with nothing logged says "nothing logged", and today "nothing logged yet". A day
+that is not full ends with ", so far", ", first day" or ", partly logged", judged by each card's own rule. Diapers say one
+count per card, because each card now has its own line.
+
+The words for the pattern, put-down, outings, doses, temperature and solids are proposed with their pieces.
+
+**Screen reader and keyboard.** Only the first card has a live region. After a tap, ‹ or › it reads the day and the first
+card's line, once. The lines of the other cards are plain text, read when one gets there. ‹ and › keep the focus, also
+at the ends. A chart is no tab stop; everything a tap does can be done with ‹ and ›. The lines that can change height
+are all below the buttons, so ‹ and › never move under the finger.
+
+**Speed [S-08].** A choice makes no read and works out no figures. No chart is drawn again: the mark moves inside the SVG
+that is there, and the lines come from the view model each card holds. With 92 days and 4 cards, from tap to drawn: under 100 ms in CI.
+
+### 6.2 "What is a full day?" [S-19]
+
+A closed fold on the first card of each tab, above "Show as a table" and looking like it. Words, to be approved:
+
+| Tab | Text |
+| --- | --- |
+| All, first | Averages use full days only, so that missing entries don't change them. Today, the first day and days with nothing logged are never full. |
+| Sleep | Sleep per day: a day is full when its night is logged, with sleep between 4 PM and midnight the evening before and between midnight and 6 AM, and something is logged after 4 PM on the day itself. A nap that runs past midnight makes the day partly logged, because it may be a night. |
+| Sleep | Longest stretch: a day is full with sleep between midnight and 6 AM and between 4 PM and midnight. |
+| Feeds | A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. |
+| Diapers | A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. |
+| All, last | Other days are partly logged. Their bars are hollow. |
+
+`BarsVm` gets `fullDay?: string[]`, one paragraph each.
+
+### 6.3 Very small outlined bars [S-19, N-02]
+
+An outlined part of 1 or 2 minutes is all outline and looks solid. An outlined part above 0 is drawn at least 6 px high, so
+it has a hole and is higher than the 4 px box of a zero. A part on top of it moves up with it. Solid parts keep 1 px. The
+words have the exact figure. With 92 days a column is about 2 px wide and has no room for a hole: piece 10 must settle that.
 
 ## 7. Reading and refreshing
 
@@ -591,6 +708,38 @@ Files: `domain/stats/feeds.ts`, `diapers.ts`, their view models and tabs.
 | S-03.1 V | Fixture week: wet and dirty; "both" in each; a day with wet only has a real 0 for dirty |
 | S-02.6 P, S-03.2 P | The tabs show the fixture; gaps are named in the table |
 
+### Piece 4b. One chosen day, and what a full day is (#315) [S-19, S-20] — 1 kB, after 4 and before 5
+
+Files: `ui/charts/bars.ts` (line, smallest outline), `ui/charts/frame.ts` (`mark`, line on every card, fold),
+`ui/screens/stats/tab.ts`, `sleep.ts`, `feeds.ts`, `diapers.ts` (pass the choice on), `ui/screens/stats.ts` (keep the day),
+`ui/view/stats/shared.ts` (`shownDay`), `sleep-vm.ts`, `feeds-vm.ts`, `diapers-vm.ts` (`fullDay`, one count per card),
+`ui/styles/stats.css`. Nothing in `domain/`, `repo/` or sync.
+
+| ID | Test |
+| --- | --- |
+| S-20.1 V | `shownDay`: chosen and in the range; before and after it; nothing chosen; a range that ends before today; a range of one day |
+| S-20.2 V | The text of each card for a full, a hollow and an empty day and for each special case of 6.1; wet and dirty say their own count |
+| S-20.3 P | On Sleep, Feeds and Diapers a tap, ‹ and › on the first card mark the same day in every chart, and each line has the figures of that day's row in its table |
+| S-20.4 P | The chosen day stays over a change of tab, 7 to 30 days, and Open day with Back. It is forgotten after Stats is left by the bar and opened again |
+| S-20.5 P | 30 to 7 days with an older day chosen shows the newest day before today; back at 30 days the older day is there again |
+| S-20.6 P | Midnight: nothing chosen moves on by one; a chosen day stays; one that leaves the range gives way |
+| S-20.7 P | A sync while a day is chosen: marks and lines have the new figures, the day and the focus stay, nothing is announced |
+| S-20.8 P | A tap on a later chart changes nothing; there is one Open day per tab |
+| S-20.9 P, N-02 | One live region per tab, filled once per choice with the first card's words |
+| S-20.10 P, N-02 | Light and dark: the line is at least 3:1 with card and band, 8 px wide or more and inside the plot, on a solid, hollow, zero and gap day and on the first and last day; no `style` attribute |
+| S-20.11 P, S-08 | 92 columns and 4 cards: a choice makes no database read and is drawn in under 100 ms |
+| S-20.12 P, N-02 | At 320 px with large text the lines and the open fold fit |
+| S-19.1 V, P | "What is a full day?" on each tab, closed at first, with the words of 6.2; the fold stays open over a redraw |
+| S-19.2 V | An outlined part of 1 minute is 6 px high, a part on top of it moves up, a zero stays 4 px, a solid part keeps 1 px |
+| S-02.12 V, F-13 | The `1e-9` in `volume()`: amounts whose sum lands just below a half tenth are rounded up. The issue's example of 1.45 oz doesn't prove it, because `1.45 * 10` is exactly 14.5: first find a sum that fails without the guard. If none can be stored, remove the guard |
+| S-01.46 V, S-19, TZ-04 | `napPast`: a nap of 24 hours from 11:30 PM on the day before the clocks go forward ends at 12:30 AM two days on. The day it started is not full; the 23-hour day between is judged by its other rules only. The same with a made-up nap of over 24 hours, which can't be stored |
+
+Tests that change: the Diapers texts in `stats-diapers-vm.test.ts` and `stats-tabs.spec.ts` ("5 wet, 2 dirty"), and any
+test that expects no line on a later card.
+
+`docs/traceability.md`, with the new rows: "S-20 was partly met until #315: only the first card of a tab showed a chosen day.
+S-21 is partly met: Sleep, Feeds and Diapers exist; Overview, Health and Outings are not built yet."
+
 ### Piece 5. Overview and 24-hour pattern [S-04] — 4 kB, after 4
 
 Files: `domain/stats/pattern.ts`, `ui/charts/pattern.ts`, view model, `stats/overview.ts`. Stats now
@@ -723,6 +872,8 @@ get their own tab.
 | S-11, S-12 | 4.9, 4.10; pieces 8, 9 |
 | S-13 | 4.1; piece 1 |
 | S-15, S-16 | 4.6, 4.7; piece 6 |
+| S-19 | 3.2, 6.2, 6.3; piece 4b |
+| S-20 | 6, 6.1; pieces 3, 4b |
 | D-05 | 3.3 |
 | D-10, D-11 | 3.1, 4.5; pieces 2, 5 |
 | F-13 | 4.3, 4.10 |

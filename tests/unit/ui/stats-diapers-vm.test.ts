@@ -2,7 +2,7 @@
 // charts/5-diapers-light.png).
 //
 //   diapersVm(diaperFigures(data, days), data.unreadable) = { wet: BarsVm, dirty: BarsVm }
-//   One part per column, a count; null is a gap. The chosen day is that of the first chart: "6 wet, 3 dirty".
+//   One part per column, a count; null is a gap. Each chart says its own count (#315): "6 wet", "3 dirty".
 import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
 import { diaperFigures } from '../../../src/domain/stats/diapers';
@@ -69,15 +69,25 @@ describe('S-03.3 diapers', () => {
     expect(dirty.columns[3]!.text).toBe('nothing logged');
   });
 
-  test('S-03.3 the chosen day reads wet and dirty, and marks days that are not in the average', () => {
-    expect(vm(WEEK).wet.columns.map((c) => c.text)).toEqual([
-      '1 wet, 0 dirty, first day',
-      '3 wet, 1 dirty',
-      '4 wet, 0 dirty',
+  test('S-20.2 each chart says its own count for the chosen day, and marks days that are not in the average', () => {
+    const { wet, dirty } = vm(WEEK);
+    expect(wet.columns.map((c) => c.text)).toEqual([
+      '1 wet, first day',
+      '3 wet',
+      '4 wet',
       'nothing logged',
-      '0 wet, 1 dirty, partly logged',
-      '2 wet, 3 dirty',
-      '1 wet, 0 dirty, so far',
+      '0 wet, partly logged',
+      '2 wet',
+      '1 wet, so far',
+    ]);
+    expect(dirty.columns.map((c) => c.text)).toEqual([
+      '0 dirty, first day',
+      '1 dirty',
+      '0 dirty',
+      'nothing logged',
+      '1 dirty, partly logged',
+      '3 dirty',
+      '0 dirty, so far',
     ]);
   });
 
@@ -138,5 +148,19 @@ describe('S-03.3 diapers', () => {
   test('S-03.3 text from entries is in no title, column, note or table', () => {
     const typed = { comment: '<img src=x>Zzcomment', location: { placeId: null, name: 'Zzplace' } };
     expect(JSON.stringify(vm([...WEEK, made(30, jan('14 10:00'), 'wet', typed)]))).not.toMatch(/Zz|<img/);
+  });
+});
+
+// #315: design stats-and-charts.md 6.2, the words as the PO approved them.
+const FIRST = 'Averages use full days only, so that missing entries don\'t change them. Today, the first day and days with nothing logged are never full.';
+const LAST = 'Other days are partly logged. Their bars are hollow.';
+
+describe('S-19.1 "What is a full day?" on the Diapers tab', () => {
+  test('S-19.1 the first card has the three paragraphs, with or without entries; the second card none', () => {
+    for (const entries of [WEEK, []]) {
+      const { wet, dirty } = vm(entries);
+      expect(wet.fullDay).toEqual([FIRST, 'A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight.', LAST]);
+      expect(dirty.fullDay).toBeUndefined();
+    }
   });
 });

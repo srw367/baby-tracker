@@ -14,6 +14,7 @@ export interface BarsVm {
   series: string[]; // the name of each part, for the legend; none: no legend but for `marks` or a gap with `gapText`
   marks?: boolean; // without series names: the legend still explains the hollow bar and the dashed box
   about?: string; // a line under the average that says what is counted
+  fullDay?: string[]; // the paragraphs of "What is a full day?"; only the first card of a tab has them
   gapText?: string; // what the legend calls the dashed box, if not 'nothing logged'
   average: { value: number; text: string } | null;
   notes: string[];
@@ -51,16 +52,26 @@ const ZERO_MARK = 3;
 /** A zero that is in no average: an outlined box, higher than the mark, so that it has a hole. */
 const ZERO_BOX = 4;
 
-/** The place of each part, bottom up, on an axis from 0 to `top` that is `height` px high. */
-export function stack(parts: readonly number[], top: number, height: number): { y: number; height: number }[] {
+/** An outlined part of a minute or two is all outline: this high it has a hole and is higher than the box of a zero. */
+const LEAST_OUTLINED = 6;
+
+/**
+ * The place of each part, bottom up, on an axis from 0 to `top` that is `height` px high. A part above 0 is at least
+ * `least` px high; the parts on it move up.
+ */
+export function stack(parts: readonly number[], top: number, height: number, least = 0): { y: number; height: number }[] {
   const zero = parts.every((p) => p <= 0);
   let below = 0;
+  let lift = 0;
   return parts.map((p, i) => {
     if (zero && i === 0) return { y: height - ZERO_MARK, height: ZERO_MARK };
-    const bottom = height - (below / top) * height - (below > 0 && p > 0 ? SPACE : 0);
+    const bottom = height - (below / top) * height - (below > 0 && p > 0 ? SPACE : 0) - lift;
     below += Math.max(0, p);
-    const y = height - (below / top) * height;
-    return { y, height: p > 0 ? Math.max(1, bottom - y) : 0 };
+    const y = height - (below / top) * height - lift;
+    if (p <= 0) return { y, height: 0 };
+    const more = Math.max(0, least - (bottom - y));
+    lift += more;
+    return { y: y - more, height: Math.max(1, bottom - y + more) };
   });
 }
 
@@ -84,6 +95,34 @@ export function nearestColumn(slots: readonly Slot[], x: number): number {
 export const GUTTER = 30;
 const TOP = 16;
 const BOTTOM = 24;
+/** The line under the axis that marks the chosen day: never narrower, also with 92 columns. */
+const LEAST_LINE = 8;
+
+/** The columns of a chart that is `width` px wide, right of the axis labels. */
+const slotsIn = (count: number, width: number): Slot[] =>
+  columnSlots(count, width - GUTTER).map((slot) => ({ x: slot.x + GUTTER, width: slot.width }));
+
+/**
+ * Puts the mark of the chosen day on column `chosen` of a chart drawn with one: the band behind it, the line under the
+ * axis and the bold label where it has one. The line carries the mark; the band alone is too faint (S-20, N-02).
+ */
+export function markColumn(svg: SVGSVGElement, count: number, chosen: number): void {
+  const width = Number(svg.getAttribute('width'));
+  const picked = slotsIn(count, width)[chosen];
+  if (!picked) return;
+  const centre = picked.x + picked.width / 2;
+  const band = Math.max(picked.width + 4, (width - GUTTER) / count - 5);
+  const line = Math.max(LEAST_LINE, band);
+  const place = (cls: string, x: number, w: number) => {
+    const rect = svg.querySelector(`rect.${cls}`)!;
+    rect.setAttribute('x', String(x));
+    rect.setAttribute('width', String(w));
+  };
+  place('chosen', centre - band / 2, band);
+  place('chosen-line', Math.min(Math.max(centre - line / 2, GUTTER), width - line), line);
+  svg.querySelector('text.chosen-day')?.removeAttribute('class');
+  svg.querySelector(`text[data-column="${chosen}"]`)?.setAttribute('class', 'chosen-day');
+}
 
 /** A box with rounded top corners; radius 0 gives square ones. */
 function box(x: number, y: number, w: number, h: number, radius: number): string {
@@ -97,23 +136,19 @@ const axisText = (v: number, unit: BarUnit): string =>
 /** `chosen` is the column to mark, `plot` the height of the axis in px. */
 export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 } = {}): SVGSVGElement {
   const base = TOP + plot;
-  const slots = columnSlots(vm.columns.length, width - GUTTER).map((slot) => ({ x: slot.x + GUTTER, width: slot.width }));
+  const slots = slotsIn(vm.columns.length, width);
   const totals = vm.columns.map((c) => (c.parts ?? []).reduce((a, b) => a + b, 0));
   const steps = axisSteps(Math.max(0, vm.average?.value ?? 0, ...totals), vm.unit);
   const top = steps.at(-1)!;
   const y = (v: number) => base - (v / top) * plot;
   const name = vm.average ? `${vm.title}. ${vm.average.text}` : vm.title;
   const svg = s('svg', { class: 'bars', width, height: base + BOTTOM, role: 'img', 'aria-label': name });
-  const text = (content: string, x: number, at: number, anchor: string, cls = '') =>
-    svg.append(s('text', { x, y: at, 'text-anchor': anchor, class: cls }, content));
+  const text = (content: string, x: number, at: number, anchor: string, attrs: Record<string, number> = {}) =>
+    svg.append(s('text', { x, y: at, 'text-anchor': anchor, ...attrs }, content));
 
-  const picked = slots[chosen];
-  if (picked) {
-    const w = Math.max(picked.width + 4, (width - GUTTER) / slots.length - 5);
-    svg.append(
-      s('rect', { class: 'chosen', x: picked.x + (picked.width - w) / 2, y: 0, width: w, height: base + BOTTOM - 1, rx: 6 }),
-    );
-  }
+  const marked = slots[chosen] !== undefined;
+  // Behind everything else.
+  if (marked) svg.append(s('rect', { class: 'chosen', y: 0, height: base + BOTTOM - 1, rx: 6 }));
   for (const v of steps) {
     svg.append(s('line', { class: 'grid', x1: GUTTER, x2: width, y1: y(v), y2: y(v) }));
     text(axisText(v, vm.unit), GUTTER - 6, y(v) + 4, 'end');
@@ -134,7 +169,7 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
     } else {
       const hollow = isHollow(c.state);
       const zeroBox = hollow && totals[i] === 0;
-      const marks = zeroBox ? [{ y: plot - ZERO_BOX, height: ZERO_BOX }] : stack(c.parts, top, plot);
+      const marks = zeroBox ? [{ y: plot - ZERO_BOX, height: ZERO_BOX }] : stack(c.parts, top, plot, hollow ? LEAST_OUTLINED : 0);
       const highest = marks.reduce((found, m, p) => (m.height > 0 ? p : found), 0);
       marks.forEach((m, p) => {
         if (m.height === 0) return;
@@ -149,12 +184,16 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
     if ((week || weekday(c.day) === 'Mon') && (week || centre - lastLabel >= 44)) {
       lastLabel = centre;
       const atEnd = !week && centre + 22 > width; // a date near the edge ends there
-      text(week ? weekday(c.day) : monthDay(c.day), atEnd ? width : centre, base + 17, atEnd ? 'end' : 'middle', i === chosen ? 'chosen-day' : '');
+      text(week ? weekday(c.day) : monthDay(c.day), atEnd ? width : centre, base + 17, atEnd ? 'end' : 'middle', { 'data-column': i });
     }
   });
 
   if (vm.average) {
     svg.append(s('line', { class: 'average', x1: GUTTER, x2: width, y1: y(vm.average.value), y2: y(vm.average.value) }));
+  }
+  if (marked) {
+    svg.append(s('rect', { class: 'chosen-line', y: base + 2, height: 3 }));
+    markColumn(svg, slots.length, chosen);
   }
   return svg;
 }
