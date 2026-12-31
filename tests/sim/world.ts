@@ -22,7 +22,7 @@ import type { EntryRepository, UndoToken, WriteResult } from '../../src/repo/ent
 import { createSettingsRepository } from '../../src/repo/settings';
 import type { SettingsRepository } from '../../src/repo/settings';
 import { createSyncRepository, onUnsentWrite } from '../../src/repo/sync';
-import type { SyncRepository } from '../../src/repo/sync';
+import type { SyncNotice, SyncRepository } from '../../src/repo/sync';
 import { createSyncEngine } from '../../src/sync/engine';
 import type { SyncEngine } from '../../src/sync/engine';
 import { sendHome } from '../../src/sync/http';
@@ -1658,11 +1658,12 @@ export class World {
 
   /**
    * Section 4.5, after the quiet end, by what each parent sees (`notices()`, not the stored list): an open question is
-   * on both phones, a settled one on neither. It is settled by an answer the server holds, or while the entry has the
-   * other version's values. The exceptions the design names: a list was full; a version that was also `lost` is still
+   * on both phones, a settled one on neither. It is settled by an answer the server holds about the newest version it
+   * stands for (ADR 0086), or while the entry has the other version's values. The exceptions the design names: a list was full; a version that was also `lost` is still
    * shown where it was lost; when both had answered and one pressed Undo, it may be open on that one alone; and a phone
-   * restored to a day when it held the question as answered, its parent having taken the answer back since, does not ask. With a newer app's record on the server an old phone
-   * does not get all of it, so nothing is judged.
+   * restored to a day when it held the question as answered, its parent having taken the answer back since, does not ask.
+   * So does a phone whose parent's last word is an answer while the server holds an Undo, but only if the other phone
+   * asks (#297). With a newer app's record on the server an old phone does not get all of it, so nothing is judged.
    */
   private async checkQuestions(): Promise<void> {
     if (this.newerKeys.size > 0 || this.phones.some((p) => p.listWasFull)) return;
@@ -1675,12 +1676,17 @@ export class World {
     );
     for (const q of this.questions()) {
       const now = this.current(`entries|${q.id}`)!;
-      const answered = q.names.some((name) => this.current(`sharedSettings|pair:gone:${name}`)?.record.value === true);
+      // The names differ only in the rev, in hexadecimal of one length: the last one sorted is the newest.
+      const newest = [...q.names].sort().at(-1)!;
+      const word = this.current(`sharedSettings|pair:gone:${newest}`)?.record.value;
+      const answered = word === true;
       const equal = vals(asRead('entries', now.record)) === q.values;
       const did = (p: Phone, what: 'answered' | 'took back') => q.names.some((name) => p.did.get(name) === what);
       this.count(answered ? 'question settled by an answer' : equal ? 'question settled by equal values' : 'question open');
+      const asks = (notices: SyncNotice[]) =>
+        notices.some((n) => n.type === 'changed' && n.id === q.id && listedAs(n.other as unknown as Row) === q.same);
       for (const [i, { p, notices }] of seen.entries()) {
-        const shown = notices.some((n) => n.type === 'changed' && n.id === q.id && listedAs(n.other as unknown as Row) === q.same);
+        const shown = asks(notices);
         const open = !answered && !equal;
         if (shown === open) continue;
         if (shown && !answered && lost[i]!.has(`${q.id}\n${q.same}`)) continue;
@@ -1688,6 +1694,9 @@ export class World {
         if (!shown && q.names.some((name) => p.answeredStill.has(name))) continue;
         // Both had answered, and the other one pressed Undo.
         if (!shown && did(p, 'answered') && this.phones.some((o) => o !== p && did(o, 'took back'))) continue;
+        // Its parent answered, and the server holds an Undo: the other parent took an answer back, answered again and was
+        // restored to a day before that, so only that phone asks. A question that neither phone asks is lost.
+        if (!shown && word === null && p.did.get(newest) === 'answered' && seen.some((o) => o.p !== p && asks(o.notices))) continue;
         this.note(
           new Fault(
             shown ? 'question-shown' : 'question-hidden',
