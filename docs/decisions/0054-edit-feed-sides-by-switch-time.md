@@ -74,3 +74,7 @@ its Start moves every side and the End by the same amount, so it still has no le
 the one case in which an edit may store a side of zero length: as the moved copy of a stored
 one, and only when no side of the stored feed has a length. A length is stored when a parent
 enters an End or a side's times.
+
+The edit form goes by the stored feed and by what was entered in this edit, never by what the
+fields pass through. An entered End stays where it was put while the Start moves, and a side
+that was given a time keeps it. A feed stored with a length is edited as before #318.

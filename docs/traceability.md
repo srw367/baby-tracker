@@ -6399,3 +6399,17 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 Start set to Now moves the whole feed and it still has no length | passing |
 | S-13 | 1 | `tests/integration/breast-no-length.spec.ts` | S-13 Home shows 1 min of breast time for a feed under a minute (#320) | passing |
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 "Edit sides" names no end while no length is logged, and names the one that is entered | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: End set to the Start and then an earlier Start is saved as typed | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: Start put on the End and then before it is saved as typed | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: Start put on the End and back leaves nothing to save | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length and a 0-second first side: the Start moves only that side | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: an End at the Start is refused under End | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: Start set to Now leaves the End | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 an End on Now stays on Now after the Start leaves Now, and is stored as now | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 Start and End both on Now save the feed at now with no length | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a time typed after Now, at this very moment, shows in End too | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a comment leaves what is typed in the End box of a feed with no length logged | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a switch added after an entered End stays where it was typed when the Start moves | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 once a switch with a time is removed from the middle, the Start moves only the first side | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with no length logged still moves after a side is removed | passing |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07 is refused as an end before the start, and nothing is written | passing (guard) |
