@@ -251,9 +251,17 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 ### 4.9 Medicine [S-11]
 
 One card per medicine, never merged by a similar name (ADR 0032): the product id, or for the two
-built-in names the name itself.
+built-in names the name itself. A medicine with neither goes by its name, apart from a product of the
+same name. The card has the name on its newest dose, as on Home. The card with the newest dose comes
+first (at the same moment by name, then key), so of two cards with one name the later dose is on top.
 
-- **Time since last dose**: from its newest dose up to now, refreshed each minute.
+- **Time since last dose**: from its newest dose up to now, refreshed each minute. An age that stands
+  still or misses a dose looks safer than it is, so:
+  - the screen's clock runs while a medicine card is shown, not only for a running timer
+  - once nothing can be saved or read any more (`ctx.stopped()`), the age is hidden, as on Home
+  - it is shown only when the range ends today; a past range (S-05) has the doses per day alone
+  - when entries can't be read, the tab says above the cards: "Some entries can't be read. A dose may
+    be missing here."
 - **Doses per day**: the count that start in the day. Amounts are not added up.
 - No average, no limit, no time for a next dose, no word that a number is high or low (CLAUDE.md,
   decision 219).
@@ -601,6 +609,8 @@ Files: `domain/stats/care.ts`, `ui/charts/dots.ts`, view model, tab.
 | --- | --- |
 | S-11.1 V | Doses of 2 medicines: time since last and doses per day of each |
 | S-11.2 V | Equal labels with different ids stay apart; no dose on a logged day is "none logged" |
+| S-11.4 V | The cards are in order of the newest dose; the age is missing for a past range and after a stop; the line about entries that can't be read |
+| S-11.5 P | The age goes on by itself with no timer running |
 | S-11.3 V | None of the words "next", "safe", "limit", "max", "too" and no added-up amount in any text |
 | S-12.1 V | 100.3, 100.4 and 38.0 °C against the line; both units |
 | S-12.2 P | The line and its value are shown; readings at or above it differ in shape and carry their number; contrast in both modes |
