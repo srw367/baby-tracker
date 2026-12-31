@@ -426,3 +426,12 @@ html.stopped #app { padding-top: calc(env(safe-area-inset-top) + var(--stopped-h
 .server-part > p, .server-ask p, .server-lines p { margin: 0; overflow-wrap: anywhere; }
 .server-part [hidden] { display: none; }
 .server-ask, .server-lines { display: grid; gap: 8px; }
+
+/* Settings: opening times (#325). */
+.openings-content { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.openings-content p { margin: 0; }
+.openings-content [role="status"]:empty { position: absolute; }
+.openings { margin: 0; padding: 0; list-style: none; }
+.openings li { padding: 5px 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.openings li p + p { color: var(--text-muted); font-size: 0.9em; }
+.openings .slow { color: var(--accent); font-weight: 600; }
