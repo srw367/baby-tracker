@@ -142,16 +142,11 @@ on the Stats screen (section 3.3): an entry that can't be read, and a timer over
 - **Nursing time per day**: `breastMs` of the day, left and right together, with the split in the
   line of the chosen day. A breast feed of length 0 is "without a length": the day reads "at least"
   and is left out of this average, as with the bottle volume.
-- **Meals**: a feed of any kind that starts less than 30 minutes after the start of the previous one
-  belongs to the same meal. The number of feeds is not affected. (Open: count from the *end* of the
-  nursing instead, section 11.)
-- **Average time between feeds**: from the start of one meal to the start of the next. Breast, bottle
-  and solids all count. A pair counts when the later meal is on a counted day and the earlier one is
-  on that day or on the day before, and that day is `counted` or `first`. A pair across a gap in the
-  log never counts. Shown with the number of pairs.
-- **The meals of the chosen day** are listed below the chart with what was in them: "2:10 PM ·
-  nursed 18 min · bottle 2 oz". So a bottle after nursing is one meal, and both its ounces and the
-  nursing time stay visible. Solids are named by the word "solids".
+- **Average time between feeds**: from the start of one feed to the start of the next. Breast, bottle
+  and solids all count, and every feed counts separately: a bottle right after nursing is its own
+  feed. A pair counts when the later feed is on a counted day and the earlier one is on that day or
+  on the day before, and that day is `counted` or `first`. A pair across a gap in the log never
+  counts. Shown with the number of pairs.
 - **Home** follows the same rule: "Last feed" counts from the newest of breast, bottle and solids. A
   running nursing timer always shows as running, also when solids were logged after it started.
 
@@ -306,7 +301,7 @@ Six tabs in two rows of three, each at least 48 px high:
 ```
 
 **Feeds** [S-02]: feeds per day, bottle volume per day, nursing time per day, average time between
-feeds, the meals of the chosen day.
+feeds.
 **Diapers** [S-03]: wet per day, dirty per day.
 **Health** [S-12, S-11]: temperature, then one card per medicine.
 **Outings** [S-09]: time outside per day, weeks, places.
@@ -502,7 +497,7 @@ Files: `domain/stats/feeds.ts`, `diapers.ts`, their view models and tabs.
 | --- | --- |
 | S-02.1 V | Fixture week: feeds per day with the split, volume, average time between feeds |
 | S-02.2 V | A pair across a day without feeds doesn't count; across midnight between counted days it does |
-| S-02.3 V | Bottle 10 min after nursing: 2 feeds, one meal, with its ounces and nursing time; solids are part of meals too |
+| S-02.3 V | Nursing 2:00 to 2:20 and a bottle at 2:25: 2 feeds, 25 min between them; solids are part of the pairs too |
 | S-02.4 V | A bottle without an amount: "at least", and the day is not in the volume average; a day without bottles is 0 |
 | S-02.7 V | Nursing time per day with left and right; cut at midnight; a feed of length 0 gives "at least" |
 | S-02.5 V | oz and mL mixed, both units, rounded once |
@@ -607,18 +602,14 @@ S-08.M2, the measurement of section 7.3 on both phones.
 
 1. Partly logged days are left out of the averages, shown hollow and counted.
 2. Solids count in feeds per day and in the time between feeds. "Last feed" on Home counts them too.
-3. Feeds within 30 minutes are one meal for the time between feeds. The ounces of the bottle and the
-   nursing time are shown.
+3. Every feed counts separately, also a bottle right after nursing (changed the same day; first
+   answer: one meal within 30 minutes). The ounces of the bottles and the nursing time are shown.
 4. Nights at Home and away are compared by the whole night's sleep.
 5. The fever line is set on each phone, like the units. It adds one local setting and no storage
    version.
 
 Told to the PO, who can object: a custom range is at most 3 months long, anywhere in the log; diapers
 get their own tab.
-
-**Open, needed before piece 4**: are the 30 minutes counted from the start of the feed before (as
-asked and answered), or from the end of the nursing? From the start, a bottle after 35 minutes of
-nursing would be a second meal. The PM proposes the end.
 
 ## 12. Traceability
 
