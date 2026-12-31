@@ -616,11 +616,10 @@ describe('D-12.93 D-07 F-21 the question as Home reads it, in a live query', () 
   });
 });
 
-// #270: a first sync that stops with `update-app` can't finish before the app is updated, so it must not hide a question.
-describe('D-12.94 #270 a first sync stopped by update-app shows its questions', () => {
-  const NEWER = SCHEMA_VERSION + 1;
+// #270: a first sync that stops with `update-app` can't finish before the app is updated. Its question stays hidden until
+// then (4.5, accepted): a phone on the old version can't fetch an answer given after the newer record.
+describe('D-12.94 #270 a first sync stopped by update-app keeps its question until it is finished', () => {
   const conflict = () => [beat(theirs(), R(3))];
-  /** The questions about entry 1: a held record may list another notice beside it. */
   const questions = async (h: Phone) => (await h.sync.notices()).filter((n) => n.id === ID);
 
   async function firstSync(): Promise<Phone> {
@@ -630,43 +629,14 @@ describe('D-12.94 #270 a first sync stopped by update-app shows its questions', 
     return h;
   }
 
-  const stops = {
-    'the server says so': (h: Phone) => round(h, { beaten: conflict(), stop: 'update-app' }),
-    'a fetched record is newer than the app': (h: Phone) =>
-      round(h, { beaten: conflict() }, [{ rev: R(20), record: theirs(2, { schemaVersion: NEWER }) }]),
-    'a result holds a newer record': async (h: Phone) => {
-      await put(h, fDiaper(3));
-      const sent = await prepare(h);
-      const record = fDiaper(3, { comment: 'newer app', schemaVersion: NEWER });
-      await h.sync.apply(sent, reply(sent, {
-        results: [result(sent.request.push[0]!, 0, { outcome: 'kept', rev: R(20), record, lost: sent.request.push[0]!.record })],
-        beaten: conflict(),
-      }));
-    },
-  };
-
-  test.each(Object.keys(stops) as (keyof typeof stops)[])('D-12.94 #270 %s: the question shows and can be answered', async (how) => {
-    const h = await firstSync();
-    await stops[how](h);
-    expect(await stored(h)).toHaveProperty('first'); // the first sync is not finished
-    const list = await questions(h);
-    expect(list).toHaveLength(1);
-    await h.sync.answer(list[0]!.key, 'keep');
-    expect(await settingsOf(h)).toMatchObject([{ key: conflictKey(ID, R(3)), value: true, dirty: 1 }]);
-  });
-
-  test('D-12.94 #270 listed on an earlier page: hidden while the first sync is under way, shown once it stops', async () => {
-    const h = await firstSync();
-    await round(h, { beaten: conflict(), more: true });
-    expect(await questions(h)).toEqual([]);
-    await round(h, { stop: 'update-app' });
-    expect(await questions(h)).toHaveLength(1);
-  });
-
-  test('D-12.94 #270 still shown after the app is closed and opened again', async () => {
+  test('D-12.94 #270 stopped by update-app: the question is stored and hidden, and shows once the app is updated and the first sync is finished', async () => {
     let h = await firstSync();
     await round(h, { beaten: conflict(), stop: 'update-app' });
-    h = await restart(h);
+    expect(await listed(h)).toMatchObject([{ id: ID }]);
+    expect(await questions(h)).toEqual([]);
+    h = await restart(h); // the updated app, whose first round ends the first sync
+    await round(h);
+    expect(await stored(h)).not.toHaveProperty('first');
     expect(await questions(h)).toHaveLength(1);
   });
 
@@ -677,29 +647,5 @@ describe('D-12.94 #270 a first sync stopped by update-app shows its questions', 
     expect(await questions(h)).toEqual([]);
     await round(h);
     expect(await questions(h)).toHaveLength(1);
-  });
-
-  test('D-12.94 #270 the app updated and the first sync goes on: hidden again until it is finished', async () => {
-    let h = await firstSync();
-    await round(h, { beaten: conflict(), stop: 'update-app' });
-    expect(await questions(h)).toHaveLength(1);
-    h = await restart(h);
-    await round(h, { more: true });
-    expect(await questions(h)).toEqual([]);
-    h = await restart(h);
-    expect(await questions(h)).toEqual([]);
-    await round(h);
-    expect(await questions(h)).toHaveLength(1);
-    expect(await stored(h)).not.toHaveProperty('first');
-  });
-
-  test('D-12.94 #270 another server joined after the stop: its first sync hides while under way', async () => {
-    const h = await firstSync();
-    await round(h, { beaten: conflict(), stop: 'update-app' });
-    expect(await questions(h)).toHaveLength(1);
-    await h.sync.connect({ token: TOKEN, deviceId: h.deviceId, server: OTHER_SERVER }, { joinOther: true });
-    await round(h); // the entry is offered: nothing is fetched yet
-    expect(await stored(h)).toHaveProperty('first');
-    expect(await questions(h)).toEqual([]);
   });
 });
