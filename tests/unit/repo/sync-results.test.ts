@@ -347,3 +347,56 @@ describe('D-04 an offer that is refused', () => {
     expect(await row(h, ID)).toMatchObject({ comment: 'the newer edit', dirty: 1 });
   });
 });
+
+// #270: two requests carry the same unsent row, as from two tabs. The server answers the second one, is restored from a
+// backup, and then gets the first one. The reply made after the restore arrives first, with a higher rev.
+describe('D-04.6 D-07 #270 a late reply from before a server restore does not write an old rev', () => {
+  const rows = [
+    { table: 'entries' as const, id: ID, rec: () => fDiaper(1, { comment: 'mine' }) },
+    { table: 'places' as const, id: PLACE_ID, rec: () => fPlace(PLACE_ID, 'Park') },
+    { table: 'sharedSettings' as const, id: 'homeZone', rec: () => fHomeZone(CHI) },
+  ];
+  type Sent = Awaited<ReturnType<typeof prepare>>;
+  const answered = (h: Phone, sent: Sent, over: Parameters<typeof result>[2]) =>
+    h.sync.apply(sent, reply(sent, { results: sent.request.push.map((i, n) => result(i, n, over)) }));
+
+  /** The row is unsent; both requests are under way. */
+  async function twoRequests(table: 'entries' | 'places' | 'sharedSettings', rec: Rec) {
+    const h = await connectedPhone();
+    await put(h, rec, { localSeq: 2 }, table);
+    return { h, first: await prepare(h), second: await prepare(h) };
+  }
+
+  test.each(rows)('D-04.6 #270 $table: the late `same` is ignored', async ({ table, id, rec }) => {
+    const { h, first, second } = await twoRequests(table, rec());
+    await answered(h, first, { outcome: 'stored', rev: R(30) });
+    const after = await row(h, id, table);
+    expect(await answered(h, second, { outcome: 'same', rev: R(20) })).not.toBeNull(); // accepted, not thrown away
+    expect(await row(h, id, table)).toEqual(after);
+    expect(after).toMatchObject({ rev: R(30), dirty: 0 });
+  });
+
+  test.each(['merged', 'kept'] as const)('D-04.6 #270 a late `%s` with a record does not bring back the old values', async (outcome) => {
+    const { h, first, second } = await twoRequests('entries', fDiaper(1, { comment: 'mine' }));
+    await answered(h, first, { outcome: 'stored', rev: R(30) });
+    const after = await row(h, ID);
+    await answered(h, second, { outcome, rev: R(20), record: THEIRS(), lost: second.request.push[0]!.record });
+    expect(await row(h, ID)).toEqual(after);
+    expect(await h.sync.notices()).toEqual([]);
+  });
+
+  test('D-04.7 #270 a later reply with a higher rev is still taken', async () => {
+    const { h, first, second } = await twoRequests('entries', fDiaper(1));
+    await answered(h, first, { outcome: 'stored', rev: R(20) });
+    await answered(h, second, { outcome: 'same', rev: R(30) });
+    expect(await row(h, ID)).toMatchObject({ rev: R(30), dirty: 0, localSeq: 2 });
+  });
+
+  test('D-04.7 #270 the same reply applied twice changes nothing', async () => {
+    const { h, sent } = await sentDiaper();
+    await apply(h, sent, { outcome: 'stored', rev: R(20) });
+    const after = await row(h, ID);
+    await apply(h, sent, { outcome: 'stored', rev: R(20) });
+    expect(await row(h, ID)).toEqual(after);
+  });
+});

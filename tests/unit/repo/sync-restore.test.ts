@@ -258,3 +258,70 @@ describe('D-07 the check that nothing is missing (3.4)', () => {
     expect((await stored(h)).since).toBe(R(5));
   });
 });
+
+// #270: here the lower rev is the right one. A server restored twice can hold the very record this phone has, under an
+// older rev: it was offered back under R(100) after one restore, and the copy put back by the next still has it at R(10).
+// The server answers the offer `same` with its own rev (row 2 of section 4.1).
+describe('D-04.8 D-07 #270 after a server restore an older rev can be the right one', () => {
+  const ID = eid(1);
+  async function offering(): Promise<Phone> {
+    const h = await connectedPhone();
+    await putSynced(h, fDiaper(1), R(100));
+    await setState(h, { since: R(100), seen: R(100) });
+    await lostChanges(h);
+    return h;
+  }
+  type Sent = Awaited<ReturnType<typeof prepare>>;
+  const answered = (h: Phone, sent: Sent, outcome: 'same' | 'stored', rev: number) =>
+    h.sync.apply(sent, reply(sent, { results: sent.request.push.map((i, n) => result(i, n, { outcome, rev })) }));
+
+  test('D-04.8 #270 an offer answered `same` with a lower rev takes it', async () => {
+    const h = await offering();
+    const sent = await prepare(h);
+    expect(sent.request.push).toMatchObject([{ offer: true, base: R(100) }]);
+    await answered(h, sent, 'same', R(10));
+    expect(await row(h, ID)).toMatchObject({ rev: R(10), dirty: 0 });
+  });
+
+  test('D-04.8 #270 then the fetch and the check: the phone agrees with the server, no mismatch is left', async () => {
+    const h = await offering();
+    // Everything the restored server has: entry 1 under R(10).
+    const totals = { ...ZERO_TOTALS, entries: { count: 1, sum: MOD + 10 } };
+    // As the engine does: one request after another until nothing is left to send or fetch.
+    for (let i = 0; i < 8; i++) {
+      const sent = await prepare(h);
+      const { pull, since } = sent.request;
+      const records = pull && since < R(10) ? [{ table: 'entries' as const, rev: R(10), record: fDiaper(1) }] : [];
+      const applied = await h.sync.apply(sent, reply(sent, {
+        results: sent.request.push.map((item, n) => result(item, n, { outcome: 'same', rev: R(10) })),
+        records,
+        since: records.length ? R(10) : since,
+        totals,
+      }));
+      if (!applied!.more && !applied!.unsent) break;
+    }
+    // In one, so that a failure shows both: the old rev kept, and the mismatch that the daily check can't repair.
+    expect({ row: await row(h, ID), state: await stored(h) }).toMatchObject({
+      row: { rev: R(10), dirty: 0 },
+      state: { checkedAt: NOW, mismatch: null },
+    });
+  });
+
+  test('D-04.8 #270 a late offer reply does not lower a rev that has risen since the offer was sent', async () => {
+    const h = await offering();
+    const first = await prepare(h);
+    const second = await prepare(h); // the same offer; answered before a restore, its reply arrives last
+    await answered(h, first, 'stored', R(120));
+    await answered(h, second, 'same', R(100));
+    expect(await row(h, ID)).toMatchObject({ rev: R(120), dirty: 0 });
+  });
+
+  test('D-04.8 #270 a refused offer of a row with a rev still marks it unsent', async () => {
+    const h = await offering();
+    const sent = await prepare(h);
+    await h.sync.apply(sent, reply(sent, {
+      results: [result(sent.request.push[0]!, 0, { outcome: 'refused', rev: null, code: 'full', seq: 0 })],
+    }));
+    expect(await row(h, ID)).toMatchObject({ rev: R(100), dirty: 1 });
+  });
+});
