@@ -50,7 +50,9 @@ chat, and out of shared folders. Never commit a backup or an export.
 
 ## Deploy
 
-Pushing to `main` runs CI and, if it passes, deploys `dist/` to GitHub Pages. One-time repo setting: Settings -> Pages -> Source: GitHub Actions.
+Pushing to `main` runs CI and, if it passes, deploys `dist-old/` to GitHub Pages. One-time repo setting: Settings -> Pages -> Source: GitHub Actions.
+
+Pages carries the old copy of the app: `npm run build:old` makes it in `dist-old/`, the release build of the same commit plus the line "Old copy · use the new app" at the top of every screen (`old/`, `vite.old.config.ts`). Storage, manifest, icons and backup file names are the release's, so an installed app updates in place and keeps its entries and export. `npm run test:e2e:old` runs its browser tests (not part of CI). The browser tests in CI run against `dist/`.
 
 The browser tests run in four parallel jobs, so before merging, `test` and all four `e2e` checks must be green. If a run on `main` fails on a flaky test, use "Re-run failed jobs" within a day; after that the built files have expired and "Re-run all jobs" is needed.
 
