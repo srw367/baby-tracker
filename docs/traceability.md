@@ -5497,32 +5497,32 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 a counted 0 is a real value | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 a counted day without a value is not in the mean | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 no counted day gives null, never 0 | passing |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 total, night before, naps and longest stretch per day, with sleeps across midnight | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 S-19 the state of each day of the week, in each chart | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the naps of each day, without their night minutes | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 a nap on the last day of a range sees the night that starts the next day | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the first day of a range gets the whole night that began before it, and its stretch | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 nap plus night is the total on every day of the week | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 the averages: sleep per day over the full days 11 to 13, the longest stretch over 10 to 13 | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 8 PM to 6 AM is 10 h on the morning day and not on the evening day | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 the same 10 h from two %s entries | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a gap of one minute keeps two stretches | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending one minute before or after midnight | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at midnight is the stretch of one of the two days, once, at full length | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a counted day on which no stretch ended has none and is not in that average; its bar can pass 24 h | failing until built (#312) |
-| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 spring forward: 10 PM to 6 AM is 7 h, all in the bar of the 14th | failing until built (#312) |
-| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 fall back: 10 PM to 6 AM is 9 h, all in the bar of the 7th | failing until built (#312) |
-| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 a %s h day: the night at its full length, and 12 h of naps without the night minutes | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a night running since this evening is the stretch so far; it is tonight, not in the bar of today | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a running night across midnight is whole in the bar of today, as is the stretch so far | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running exactly 24 h still counts | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running longer than 24 h is left out of every figure and reported | failing until built (#312) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 total, night before, naps and longest stretch per day, with sleeps across midnight | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 S-19 the state of each day of the week, in each chart | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the naps of each day, without their night minutes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 a nap on the last day of a range sees the night that starts the next day | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the first day of a range gets the whole night that began before it, and its stretch | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 nap plus night is the total on every day of the week | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 the averages: sleep per day over the full days 11 to 13, the longest stretch over 10 to 13 | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 8 PM to 6 AM is 10 h on the morning day and not on the evening day | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 the same 10 h from two %s entries | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a gap of one minute keeps two stretches | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending one minute before or after midnight | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at midnight is the stretch of one of the two days, once, at full length | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a counted day on which no stretch ended has none and is not in that average; its bar can pass 24 h | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 spring forward: 10 PM to 6 AM is 7 h, all in the bar of the 14th | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 fall back: 10 PM to 6 AM is 9 h, all in the bar of the 7th | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 a %s h day: the night at its full length, and 12 h of naps without the night minutes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a night running since this evening is the stretch so far; it is tonight, not in the bar of today | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a running night across midnight is whole in the bar of today, as is the stretch so far | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running exactly 24 h still counts | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running longer than 24 h is left out of every figure and reported | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a long nursing timer is not reported as a sleep timer | passing |
-| S-01, D-05 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 deleted entries are ignored, running and forgotten ones too (D-05) | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 an entry that starts after now is left out until its time comes | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a sleep that is neither nap nor night is in no figure | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 an empty log: every figure is empty and every average is null | failing until built (#312) |
-| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.7 naps logged in Tokyo and Los Angeles fall on the day of the New York clock (D-10, D-11) | failing until built (#312) |
+| S-01, D-05 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 deleted entries are ignored, running and forgotten ones too (D-05) | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 an entry that starts after now is left out until its time comes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a sleep that is neither nap nor night is in no figure | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 an empty log: every figure is empty and every average is null | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.7 naps logged in Tokyo and Los Angeles fall on the day of the New York clock (D-10, D-11) | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 an empty store | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 live entries of all kinds, by start, with the clock reading | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 finds sleeps and feeds that began before the range, up to 2 days before | passing |
@@ -5531,48 +5531,48 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 counts the entries that cannot be read and leaves them out | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first is the earliest start of each group, however old | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first skips deleted entries | passing |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.6 a timer forgotten for 40 days is reported, not added | failing until built (#312) |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a nap at the end of a past range: the night that starts after the range is seen | failing until built (#312) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.6 a timer forgotten for 40 days is reported, not added | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a nap at the end of a past range: the night that starts after the range is seen | passing |
 | S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 %s is a zone, asked twice | passing |
 | S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 "%s" is no zone, asked twice | passing |
 | S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 offsets are still no named zone but a valid one, and other values are neither | passing |
 | S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 a name checked before builds no formatter, for a right and a wrong name | passing |
 | S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 the cache holds at most 200 names and still answers right | passing |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at 00:00 counts on the day that is ending | failing until built (#312) |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 of the 24 hours after the range only the naps and nights are returned, and none is counted | failing until built (#312) |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a night %s, after the range, adds to no day, nor does the evening before it | failing until built (#312) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at 00:00 counts on the day that is ending | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 of the 24 hours after the range only the naps and nights are returned, and none is counted | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a night %s, after the range, adds to no day, nor does the evening before it | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a timer over 24 h does not make a day first | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first skips entries that cannot be read | passing |
 | S-01, S-09 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / S-09 outings are read from 2 days before the Monday of the first week, other kinds not | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 at exactly midnight the day that ended is over and the new one is today | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 a first entry at exactly 00:00 makes its day first and the day before it before | passing |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 makes no day full, is no stretch, adds no minute and puts no 0 in an average | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a first sleep of no length makes its day neither first nor full | failing until built (#312) |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a sleep just started is no stretch | failing until built (#312) |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.2 a %s from 00:00 gives the same longest stretches for a range of one day or two | failing until built (#312) |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first and the states of an entry at exactly now | failing until built (#312) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 makes no day full, is no stretch, adds no minute and puts no 0 in an average | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a first sleep of no length makes its day neither first nor full | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a sleep just started is no stretch | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.2 a %s from 00:00 gives the same longest stretches for a range of one day or two | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first and the states of an entry at exactly now | passing |
 | S-01, D-11 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / D-11 the read window follows the home zone at both ends | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 reads the entries only through an index and a range, never the whole table | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 writes nothing, and returns the entries without the local fields | passing |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 two charts of time with one column per day, in order, with its state | failing until built (#312) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 sleep per day is the night before, then the naps; a day without data is null and a real zero is 0 | failing until built (#312) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 two charts of time with one column per day, in order, with its state | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 sleep per day is the night before, then the naps; a day without data is null and a real zero is 0 | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 longest stretch is one part; a day on which no sleep ended is a gap, not 0 | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 an empty log: every column is a gap, today too, and there is no average | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 thirty days give thirty columns and thirty rows | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the average is over the full days, shown with their number | passing |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the fixture week: 11 h 20 min over 1 full day, and a longest stretch of 8 h 40 min over 3 | failing until built (#312) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the fixture week: 11 h 20 min over 1 full day, and a longest stretch of 8 h 40 min over 3 | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 one full day is "1 full day" | passing |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the note names the days left out: today, the first day, the partly logged ones | failing until built (#312) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the note names the days left out: today, the first day, the partly logged ones | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no note about days when none is left out | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no full day: no average, and the words say so | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 entries that cannot be read give a line with their number | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a sleep timer running for more than 24 hours gives its line | passing |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a day with night and nap reads as total, night before and naps | failing until built (#312) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 every column of both charts has words; gaps, partly logged days and today say what they are | failing until built (#312) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the table rows are the columns, with the values in words | failing until built (#312) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a day with night and nap reads as total, night before and naps | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 every column of both charts has words; gaps, partly logged days and today say what they are | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the table rows are the columns, with the values in words | passing |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 under an hour is said in minutes | passing |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes back is 11 h, all in the bar of the 25-hour day | failing until built (#312) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes forward is 9 h, all in the bar of the 23-hour day | failing until built (#312) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes back is 11 h, all in the bar of the 25-hour day | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes forward is 9 h, all in the bar of the 23-hour day | passing |
 | S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 the two sleep charts of the wireframe: 0 5 10 15 h and 0 4 8 h | passing |
 | S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s up to %d: from 0, even steps, 2 or 3 lines above 0, reaching the highest value | passing |
 | S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s with nothing to show still has an axis above 0 | passing |
@@ -5588,10 +5588,10 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days are labelled by weekday and the axis in hours | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days label the Mondays only | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 the drawing is one image named by the title and the average | passing |
-| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 sleep per day names its series; longest stretch has none, and without a gap no legend | failing until built (#312) |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 sleep per day names its series; longest stretch has none, and without a gap no legend | passing |
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 N-02 longest stretch with a gap names only the dashed box, for both of its reasons | passing |
-| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 a full day of night sleep only: night before alone | failing until built (#312) |
-| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 night, nap, a day left out and a gap: all four, in this order | failing until built (#312) |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 a full day of night sleep only: night before alone | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 night, nap, a day left out and a gap: all four, in this order | passing |
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 nothing logged at all: only that | passing |
 
 
@@ -5619,22 +5619,22 @@ Tests written before the code. Made-up week: `tests/integration/stats-support.ts
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.11 <hash> shows Sleep with 7 days | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats is the third item in the bar and opens Sleep with 7 days | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 no tab leads to a screen that is not built | passing |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 7 days: average, bars, legend, what is left out, and the longest stretch | failing until built (#312) |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the chosen day starts at yesterday; ‹ and › step through the days and stop at both ends | failing until built (#312) |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a tap in the chart chooses the day, and Open day shows that day in the Timeline | failing until built (#312) |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the table says what the bars show, day by day | failing until built (#312) |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 30 days: the range, the average, the bars, the days left out and 30 table rows | failing until built (#312) |
-| S-01, D-11 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-11 the days are the home zone days, and the screen says so | failing until built (#312) |
-| S-01, D-10 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-10 on the spring forward night today counts the whole night of 9 hours | failing until built (#312) |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 7 days: average, bars, legend, what is left out, and the longest stretch | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the chosen day starts at yesterday; ‹ and › step through the days and stop at both ends | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a tap in the chart chooses the day, and Open day shows that day in the Timeline | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the table says what the bars show, day by day | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 30 days: the range, the average, the bars, the days left out and 30 table rows | passing |
+| S-01, D-11 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-11 the days are the home zone days, and the screen says so | passing |
+| S-01, D-10 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-10 on the spring forward night today counts the whole night of 9 hours | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an empty log: both charts say that nothing is logged and draw no average | passing |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a failed read shows words and Try again, not a blank or half drawn screen | failing until built (#312) |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats works offline | failing until built (#312) |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a failed read shows words and Try again, not a blank or half drawn screen | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats works offline | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at <320\|375\|412> px (also with large text): no side scrolling and targets of at least 48 px | passing |
-| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 two incoming changes inside the pause redraw once, after it, and keep the chosen day, scroll, table and focus | failing until built (#312) |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 two incoming changes inside the pause redraw once, after it, and keep the chosen day, scroll, table and focus | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a change that leaves the sleep figures as they are redraws nothing | passing |
-| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a save from this screen (Undo) redraws once and keeps the chosen day | failing until built (#312) |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a save from this screen (Undo) redraws once and keeps the chosen day | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 nothing is read or redrawn for Stats once it is left | passing |
-| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 while a sleep timer runs the figures move on | failing until built (#312) |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 while a sleep timer runs the figures move on | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 midnight moves the range of <7\|30> days | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 coming back to the app days later moves the range, over the new year | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 Back leaves Stats in one step, also after changing the range, and focus stays on the pressed button | passing |
@@ -5652,18 +5652,18 @@ Made-up entries only.
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 steady saves cannot hold the redraw back for more than 2 s | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 once Stats is left, coming back to the app reads nothing and subscribes to nothing | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 leaving Stats stops watching the width of both charts | passing |
-| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 an entry a few minutes ahead joins the figures when the clock reaches it | failing until built (#312) |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an entry that cannot be read is left out, and the screen says so | failing until built (#312) |
-| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the chosen day is announced when the parent changes it, and not before | failing until built (#312) |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 an entry a few minutes ahead joins the figures when the clock reaches it | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an entry that cannot be read is left out, and the screen says so | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the chosen day is announced when the parent changes it, and not before | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the longest stretch names its dashed box when it shows one, and has no legend otherwise | passing |
-| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 30 days: each run of days without a bar is one dashed box, in both charts | failing until built (#312) |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 30 days: each run of days without a bar is one dashed box, in both charts | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again keeps the focus when the read fails again, and moves it to the heading when it works | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again by a tap, which leaves no focus in WebKit, still ends on the heading | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a read the parent did not ask for never moves the focus | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again by a tap keeps the focus on it when the read fails again | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a parent who moves on before Try again answers keeps their place, whether the read fails or works | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a read the parent did not ask for leaves nothing focused, before and after a press of Try again | passing |
-| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 the durations of the chosen day line do not break; the spoken text and the table keep plain spaces | failing until built (#312) |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 the durations of the chosen day line do not break; the spoken text and the table keep plain spaces | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at 320 px with <20px\|24px> text and the tables open: nothing sticks out | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days: one box from the first to the last day of each run, a single day as before | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days: one box from the first to the last day of each run, a single day as before | passing |
@@ -6131,74 +6131,77 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-22 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a nursing timer over 24 hours is left out and said once, in the singular and the plural | passing |
 | S-22 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | passing |
 
-## #312 Sleep per day shows whole nights, like Home (ADR 0087): failing tests written before the code
+## #312 Sleep per day shows whole nights, like Home (ADR 0087)
 
-Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, pieces A1 (S-01.30 to S-01.42) and A2 (S-01.43 to S-01.45). The nap warning (pieces B1 to B4) is not in these rows. Older Sleep stats rows marked "failing until built (#312)" were changed for the new bar.
+Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, pieces A1 (S-01.30 to S-01.42) and A2 (S-01.43 to S-01.45). The nap warning (pieces B1 to B4) is not in these rows. The tests were written before the code; older Sleep stats tests were changed for the new bar.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.30 night before, naps and total per day; a night in two pieces; bedtime on the last day is in no bar | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.30 S-19 the states and the average of that week | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.30 an empty log: every bar is empty and nothing is tonight | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.31 300 random sets of overlapping, touching and separate sleeps: the bars add up to all sleep merged | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.32 the same 300 sets agree with a slow count, minute by minute, by the two rules of 1.1 | failing until built |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.30 night before, naps and total per day; a night in two pieces; bedtime on the last day is in no bar | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.30 S-19 the states and the average of that week | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.30 an empty log: every bar is empty and nothing is tonight | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.31 300 random sets of overlapping, touching and separate sleeps: the bars add up to all sleep merged | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.32 the same 300 sets agree with a slow count, minute by minute, by the two rules of 1.1 | passing |
 | S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.31 S-01.32 the sets hold what they are meant to hold | passing |
-| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 a night sleep from %s on the 12th is in the bar of the %s | failing until built |
-| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 noon to noon is 24 h, all in one bar; so is 24 h from a minute before noon | failing until built |
-| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 a nap from %s is in the bar of the day it starts, at full length | failing until built |
-| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 nightBounds gives noon of the day before to noon, in the home zone | failing until built |
-| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 / TZ-04 nightBounds finds noon by the clock over both clock changes | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 night and night: the night that runs past noon keeps the shared minutes | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 nap and nap: the earlier day keeps the shared minutes | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 a nap and the next night: the shared minutes are night, in the next bar | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 a nap over midnight into a night that starts after it | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 a night and a nap that starts inside it | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 the same night from two phones counts once | failing until built |
-| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 the night the clocks go %s: 8 PM to 6 AM is %s in one bar | failing until built |
-| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 the clocks go %s: noon by the clock still parts the two nights | failing until built |
-| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 noon to noon is 23 h when the clocks go forward | failing until built |
-| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 the night and the naps of a changed day add up in real time | failing until built |
-| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.36 D-10 D-11 the zone of the phone that logged does not move a sleep to another bar | failing until built |
-| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.36 D-11 another home zone moves the noon | failing until built |
-| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 before midnight a night running since 8 PM is in no bar of today, and today does not change | failing until built |
-| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 S-19 after midnight it is in the new bar up to now, and yesterday is judged at once | failing until built |
-| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 a night that started after midnight, and one still running after noon, stay in the bar of their start | failing until built |
-| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 a nap running over midnight stays in the bar of the day it started | failing until built |
-| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 S-22 a timer over 24 h is left out and reported; one of exactly 24 h counts | failing until built |
-| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 tonight: %s | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.38 the %sth at 3 PM and at 9 PM: the bar is "Last night" plus "Naps" | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.38 once Home says "Tonight", the bar of today still says what Home said before the bedtime | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.39 the %s in ranges of 1, 7 and 30 days, as first and as last day | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 a night logged from its evening to its morning and something in the evening of the day: counted | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 1: without night minutes in the bar the day is partly logged | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 a whole night logged as a nap is not full: it is a nap of the day before | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 2, the evening before: %s | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 3, midnight to 6 AM: %s | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 4, logging went on to the evening: %s | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 the current day is today, even when it is full | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 a day whose only sleep is the bedtime has no bar: a gap, not a 0 | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 days before the first bar are before | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 yesterday just after midnight does not wait for the night now going on | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first sleep is %s | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a first night after noon makes its own day first when a nap gives that day a bar | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 and not when that nap is wholly inside the night, which is in the next bar | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first bar at, before and after the start of a range | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first sleep was the evening before the range: the first day of the range is the first bar | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a first nap on the day before the range does not make the first day of the range first | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a log that began long ago has no first day in the range | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first night ended this morning: today, and before it nothing | failing until built |
-| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a first sleep of no length gives its own day no bar | failing until built |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.40 the longest stretches and their average of the fixture week are as before | failing until built |
+| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 a night sleep from %s on the 12th is in the bar of the %s | passing |
+| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 noon to noon is 24 h, all in one bar; so is 24 h from a minute before noon | passing |
+| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 a nap from %s is in the bar of the day it starts, at full length | passing |
+| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 nightBounds gives noon of the day before to noon, in the home zone | passing |
+| S-01, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.33 / TZ-04 nightBounds finds noon by the clock over both clock changes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 night and night: the night that runs past noon keeps the shared minutes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 nap and nap: the earlier day keeps the shared minutes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 a nap and the next night: the shared minutes are night, in the next bar | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 a nap over midnight into a night that starts after it | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 a night and a nap that starts inside it | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.34 the same night from two phones counts once | passing |
+| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 the night the clocks go %s: 8 PM to 6 AM is %s in one bar | passing |
+| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 the clocks go %s: noon by the clock still parts the two nights | passing |
+| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 noon to noon is 23 h when the clocks go forward | passing |
+| S-01, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.35 / TZ-04 the night and the naps of a changed day add up in real time | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.36 D-10 D-11 the zone of the phone that logged does not move a sleep to another bar | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.36 D-11 another home zone moves the noon | passing |
+| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 before midnight a night running since 8 PM is in no bar of today, and today does not change | passing |
+| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 S-19 after midnight it is in the new bar up to now, and yesterday is judged at once | passing |
+| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 a night that started after midnight, and one still running after noon, stay in the bar of their start | passing |
+| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 a nap running over midnight stays in the bar of the day it started | passing |
+| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 S-22 a timer over 24 h is left out and reported; one of exactly 24 h counts | passing |
+| S-01, S-22 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.37 tonight: %s | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.38 the %sth at 3 PM and at 9 PM: the bar is "Last night" plus "Naps" | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.38 once Home says "Tonight", the bar of today still says what Home said before the bedtime | passing |
+| S-01 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.39 the %s in ranges of 1, 7 and 30 days, as first and as last day | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 a night logged from its evening to its morning and something in the evening of the day: counted | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 1: without night minutes in the bar the day is partly logged | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 a whole night logged as a nap is not full: it is a nap of the day before | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 2, the evening before: %s | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 3, midnight to 6 AM: %s | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 4, logging went on to the evening: %s | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 the current day is today, even when it is full | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 a day whose only sleep is the bedtime has no bar: a gap, not a 0 | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 days before the first bar are before | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 yesterday just after midnight does not wait for the night now going on | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 the sleep of no length in the evening adds no minutes | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first sleep is %s | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a first night after noon makes its own day first when a nap gives that day a bar | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 and not when that nap is wholly inside the night, which is in the next bar | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first bar at, before and after the start of a range | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first sleep was the evening before the range: the first day of the range is the first bar | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a first nap on the day before the range does not make the first day of the range first | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a log that began long ago has no first day in the range | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 the first night ended this morning: today, and before it nothing | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 a first sleep of no length gives its own day no bar | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 when the only sleep so far has no length, its day is before and the later days are none | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.42 first is the first bar that has minutes, also after a sleep of no length | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.40 the longest stretches and their average of the fixture week are as before | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.40 the 24-hour pattern of the fixture week still cuts at midnight | passing |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 the title, the line under the average, the key and the head of the table | failing until built |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a chosen day and its row | failing until built |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 today ends with "so far" | failing until built |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a day without a night says so, in words and in the table | failing until built |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a night without naps says 0 min of naps, and today with nothing is not a 0 | failing until built |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 night and naps are rounded down, as on Home, and add up to the total; the average keeps the exact times | failing until built |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 while a night sleep from noon today on exists, a note says it counts for tomorrow: %s | failing until built |
-| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 no such note with %s | failing until built |
-| S-01, S-20 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.44 S-20 the line under the average, the key, a chosen day and the table say the same | failing until built |
-| S-01, S-20 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.44 S-01 after bedtime the bar of today stays and the note appears; after midnight the new bar is there | failing until built |
-| S-01, N-02 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.45 N-02 at 320 px with <20px\|24px> text the new words fit | failing until built |
-| S-01, N-02 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.45 N-02 a bar over 24 h fits its axis | failing until built |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 the title, the line under the average, the key and the head of the table | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a chosen day and its row | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 today ends with "so far" | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a day without a night says so, in words and in the table | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a night without naps says 0 min of naps, and today with nothing is not a 0 | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 night and naps are rounded down, as on Home, and add up to the total; the average keeps the exact times | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 while a night sleep from noon today on exists, a note says it counts for tomorrow: %s | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 no such note with %s | passing |
+| S-01, S-20 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.44 S-20 the line under the average, the key, a chosen day and the table say the same | passing |
+| S-01, S-20 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.44 S-01 after bedtime the bar of today stays and the note appears; after midnight the new bar is there | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.45 N-02 at 320 px with <20px\|24px> text the new words fit | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.45 N-02 a bar over 24 h fits its axis | passing |
