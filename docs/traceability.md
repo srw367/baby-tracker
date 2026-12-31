@@ -5425,6 +5425,14 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 an entry can be logged and is still there after a reload (320, 390) | failing (red at the handoff) |
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 the old copy works offline, line included | failing (red at the handoff) |
 | D-07, N-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 N-07 #275 the update shows the line, keeps the entry and still exports it | failing (red at the handoff) |
+| D-09 | 2 | `tools/paper_logs/tests/test_convert.py` | test_d09_* (#246): the table is read, anything with two meanings is refused, ids are pinned and made from all an entry stores, one backup file per table that is replaced in one step or not at all, no option to choose a file, row order warning, zone and folder checks, messages and the command | passing |
+| F-01 | 2 | `tools/paper_logs/tests/test_convert.py` | test_f01_diaper (#246) | passing |
+| F-02 | 2 | `tools/paper_logs/tests/test_convert.py` | test_f02_* (#246): sleeps, next-day End, daylight saving, long nap, long night and overlap warnings | passing |
+| F-03 | 2 | `tools/paper_logs/tests/test_convert.py` | test_f03_* (#246): bottle, breast and the older minute columns | passing |
+| D-09, F-01, F-02, F-03 | 2 | `tests/unit/io/paper-logs-import.test.ts` | D-09 F-01 F-02 F-03 a backup made from paper logs (#246) | passing |
+| D-05 | 2 | `tools/paper_logs/tests/test_convert.py` | test_d05_* (#246): every entry ever made stays in the file, rows gone or changed as deleted, deleted ids are never used again, versions never imported, undo without the table, two tables in one folder, foreign, damaged and older-version files left alone and ids checked against the entry, same time zone, a table with no unchanged row refused, warning for identical rows, a random chain | passing |
+| F-16 | 2 | `tools/paper_logs/tests/test_convert.py` | test_f16_* (#246): the Place column, Home, names cleaned and limited as in the app, two spellings, counts per place | passing |
+| D-05, D-09 | 2 | `tests/unit/io/paper-logs-import.test.ts` | D-05 D-09 one backup file of paper logs, changed and undone, against the real import (#246) | passing |
 | S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 night 8 PM to 6 AM and nap 5 to 7 AM: night 6 h, nap 1 h, total 7 h on the day | passing |
 | S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 a deleted night takes nothing from the nap; a deleted nap adds nothing to the night (D-05) | passing |
 | S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 a nap that only touches the night end (night to 6 AM, nap 6 to 7 AM) stays a whole nap | passing |

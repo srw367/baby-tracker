@@ -25,8 +25,10 @@ const nonSyntheticIds = (text: string): string[] => (text.match(UUID_ANY) ?? [])
  * " (1)", ".json.txt", ".txt.zip", no ending), and any CSV.
  */
 const EXPORT_NAME = /baby-tracker-[0-9]|^baby-tracker-.*\.(json|txt)$|\.csv$/i;
-/** Files allowed to look like an export. None today; add a path (from the repository root) here only for a synthetic fixture. */
-const NAME_EXCEPTIONS: string[] = [];
+/** Files allowed to look like an export; add a path (from the repository root) here only for synthetic data. */
+const NAME_EXCEPTIONS: string[] = [
+  'tools/paper_logs/sample.csv', // made-up example table of the paper log script (#246)
+];
 
 describe('P-09.S23 .gitignore keeps real exports out of the repository', () => {
   const lines = readFileSync(join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/).map((l) => l.trim());
@@ -91,7 +93,7 @@ describe('P-09.S23 no tracked file is named like an export', () => {
     expect(files).toContain('tests/fixtures/exports/v1-sample.json');
   });
 
-  test('P-09.S23 no tracked file is named like an export (except the listed exceptions, none today)', () => {
+  test('P-09.S23 no tracked file is named like an export (except the listed exceptions)', () => {
     const bad = files.filter((f) => EXPORT_NAME.test(f.split('/').pop()!) && !NAME_EXCEPTIONS.includes(f));
     expect(bad).toEqual([]);
   });

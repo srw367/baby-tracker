@@ -236,6 +236,10 @@ playwright-report/
 # Real data exports must never be committed (public repo)
 *export*.json
 *.csv
+*.xlsx
+*.xls
+*.ods
+*.numbers
 baby-tracker-*.json
 baby-tracker-*.txt
 *baby-tracker-[0-9]*
@@ -245,3 +249,14 @@ baby-tracker-*.txt
 
 # The host names, addresses and ports of the real machine (server/host.env.example shows the shape)
 host.env
+
+# Paper log tool (tools/paper_logs): only its own files. A real table or a file made from one must never be committed.
+/tools/paper_logs/*
+!/tools/paper_logs/convert.py
+!/tools/paper_logs/README.md
+!/tools/paper_logs/sample.csv
+!/tools/paper_logs/tests/
+/tools/paper_logs/tests/*
+!/tools/paper_logs/tests/test_convert.py
+# Its temporary file, left only if it is stopped while writing. It can be in any folder.
+*.paper-log-part

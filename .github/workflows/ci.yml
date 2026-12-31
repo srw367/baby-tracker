@@ -94,6 +94,9 @@ jobs:
       - run: python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
       - run: python -m ruff check .
       - run: python -m pytest
+      # The paper logs script (#246), with the server's pinned tools.
+      - run: python -m ruff check --config pyproject.toml ../tools/paper_logs
+      - run: python -m pytest ../tools/paper_logs/tests
 
   # Two phones and the real server: the sync simulation and cases (#242), which the test job skips for lack of Python.
   # Its own job: the app's jobs do not depend on it.
