@@ -433,3 +433,17 @@ describe('S-19.1 "What is a full day?" on the Feeds tab', () => {
     }
   });
 });
+
+describe('S-02.19 the meal rule reaches the words, the table and the average (#323, decision 463)', () => {
+  test('S-02.19 8, 11 (two foods), 2 PM and 8 PM: the bar, the line, the table and the average all say 4 h', () => {
+    const v = vm([oz(1, jan('10 09:00'), 4), oz(2, jan('12 08:00'), 4), solids(3, jan('12 11:00')), solids(4, jan('12 11:00')), oz(5, jan('12 14:00'), 4), oz(6, jan('12 20:00'), 4)], {
+      from: day(12),
+      to: day(12),
+    });
+    expect(parts(v.between)).toEqual([[h(4)]]);
+    expect(texts(v.between)).toEqual(['4 h 0 min']);
+    expect(cells(v.between)[0]![0]).toBe('4 h 0 min');
+    expect(v.between.average?.text).toBe('Average 4 h 0 min · 1 full day');
+    expect(texts(v.perDay)).toEqual(['5 feeds: 0 breast, 3 bottle, 2 solids']);
+  });
+});

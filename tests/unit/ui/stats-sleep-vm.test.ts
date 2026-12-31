@@ -12,7 +12,7 @@ import type { Entry } from '../../../src/domain/types';
 import { legendItems } from '../../../src/ui/charts/frame';
 import { sleepVm } from '../../../src/ui/view/stats/sleep-vm';
 import { HOUR, MIN, NOW, NY } from '../../fixtures/builders';
-import { diaper, edt, est, night, sleep, statsData } from '../../fixtures/stats';
+import { bottle, diaper, dose, edt, est, night, outing, reading, sleep, solids, statsData } from '../../fixtures/stats';
 
 const vm = (entries: Entry[], from = '2027-01-09', to = '2027-01-15', now = NOW, unreadable = 0) => {
   const data = { ...statsData(entries, { now }), unreadable };
@@ -350,5 +350,80 @@ describe('S-19.1 "What is a full day?" on the Sleep tab', () => {
     const made = sleepVm(sleepFigures(data, statsDays('2027-01-09', '2027-01-15', zone), zone), 0);
     expect(made.perDay.fullDay).toEqual(FULL_DAY);
     expect(made.longest.fullDay).toBeUndefined();
+  });
+});
+
+// #323, decision 464: the longest stretch says "no sleep ended" for a day on which something was logged.
+describe('S-01.47 longest stretch: "no sleep ended" or "nothing logged"', () => {
+  const later = sleep(40, jan('14 12:00'), jan('14 13:00')); // the only sleep: the days before it are before the sleep log
+  const onDay = (entries: Entry[], d: string, now = NOW) => {
+    const { longest } = vm(entries, `2027-${d}`, `2027-${d}`, now);
+    return { text: longest.columns[0]!.text, cell: longest.table.rows[0]![1] };
+  };
+  const NONE = { text: 'no sleep ended', cell: 'no sleep ended' };
+  const NOTHING = { text: 'nothing logged', cell: 'nothing logged' };
+
+  test.each([
+    ['a diaper', diaper(41, jan('12 09:00'))],
+    ['a bottle', bottle(41, jan('12 09:00'))],
+    ['solids', solids(41, jan('12 09:00'))],
+    ['an outing', outing(41, jan('12 09:00'))],
+    ['a medicine dose', dose(41, jan('12 09:00'))],
+    ['a temperature', reading(41, jan('12 09:00'))],
+  ])('S-01.47 a day with only %s and no sleep ended, after the first sleep', (_what, entry) => {
+    const first = sleep(39, jan('10 12:00'), jan('10 13:00'));
+    expect(onDay([first, entry, later], '01-12')).toEqual(NONE);
+    expect(onDay([first, entry, later], '01-11')).toEqual(NOTHING);
+  });
+
+  test('S-01.47 the same before the first sleep of the log', () => {
+    expect(onDay([diaper(41, jan('12 09:00')), later], '01-12')).toEqual(NONE);
+    expect(onDay([diaper(41, jan('12 09:00')), later], '01-11')).toEqual(NOTHING);
+  });
+
+  test('S-01.47 an empty log says "nothing logged"', () => {
+    expect(onDay([], '01-12')).toEqual(NOTHING);
+  });
+
+  test('S-01.48 D-11 midnight: 00:00 is the new day, the millisecond before is the old one', () => {
+    const at = jan('12 00:00');
+    expect(onDay([diaper(41, at), later], '01-12')).toEqual(NONE);
+    expect(onDay([diaper(41, at), later], '01-11')).toEqual(NOTHING);
+    expect(onDay([diaper(41, at - 1), later], '01-11')).toEqual(NONE);
+    expect(onDay([diaper(41, at - 1), later], '01-12')).toEqual(NOTHING);
+  });
+
+  test('S-01.48 D-10 D-11 a diaper logged at 10 PM in Los Angeles counts on the next day of the home zone', () => {
+    const entry = diaper(41, Date.parse('2027-01-11T22:00:00-08:00'), { startZone: 'America/Los_Angeles' });
+    expect(onDay([entry, later], '01-12')).toEqual(NONE);
+    expect(onDay([entry, later], '01-11')).toEqual(NOTHING);
+  });
+
+  test('S-01.48 the 23 hour day of 14 March 2027: 12:30 AM on the 15th is not on the 14th', () => {
+    const now = edt('2027-03-20 12:00');
+    const entry = diaper(41, edt('2027-03-15 00:30'));
+    expect(onDay([entry], '03-15', now)).toEqual(NONE);
+    expect(onDay([entry], '03-14', now)).toEqual(NOTHING);
+  });
+
+  test('S-01.49 D-05 a deleted entry is not something logged', () => {
+    expect(onDay([diaper(41, jan('12 09:00'), { deleted: 1 }), later], '01-12')).toEqual(NOTHING);
+  });
+
+  test('S-01.49 an entry ahead of the clock is not something logged yet', () => {
+    expect(onDay([diaper(41, jan('15 23:00')), later], '01-15').text).toBe('nothing logged yet');
+  });
+
+  test('S-01.50 today with something logged and no sleep ended says "no sleep ended", not "nothing logged"', () => {
+    const got = onDay([diaper(41, jan('15 09:00')), later], '01-15');
+    // The PO has not given today's words: "no sleep ended yet" or with the mark ", so far".
+    expect(got.text).toMatch(/^no sleep ended( yet|, so far)?$/);
+    expect(got.cell).toMatch(/^no sleep ended( yet)?$/);
+  });
+
+  test('S-01.51 sleep per day keeps its own words on such a day, and the key is unchanged', () => {
+    const { perDay, longest } = vm([diaper(41, jan('12 09:00')), later], '2027-01-12', '2027-01-12');
+    expect(perDay.columns[0]!.text).toBe('no sleep counted');
+    expect(legendItems(longest).map((i) => i.text)).toEqual(['nothing logged, or no sleep ended']);
   });
 });
