@@ -6040,3 +6040,39 @@ After the reviews: the check now forgets a parent's answers with a wipe (and tak
 | D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.104 D-04 #297 a restore loses the newer version a phone knows of: it asks once more, and the simulation's check agrees | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
+
+## #306 Pull down at the top of a screen to sync (D-13, N-03)
+
+Written before the code. The browser specs run on webkit-iphone-13 and chromium-android against the real home server (`npm run test:home`; N-03.14 on chromium only). Their touches are made by the page, so they do not show what iOS or Android send, whether a real drag bounces the page, or Android's own pull to reload: try a pull on both phones.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.1 past the mark, letting go says go exactly once | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.2 let go before the mark: nothing | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.3 the mark is 72 px of finger travel: 71 is not there, 72 is | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.4 moving back up past the mark takes it back; to the start, the line goes | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.5 a second finger ends it, also when it is lifted again | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.5 two fingers from the start are no pull | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.6 touchcancel ends it | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.7 a pull that starts further down the page never counts | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.8 more down than sideways: a sideways swipe is no pull | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.9 a finger that goes up, or does not move, is no pull | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.10 moves and ends without a start are nothing, and the next pull starts fresh | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.11 pull, let go, syncing | failing (red at the handoff) |
+| D-13 | 2 | `tests/unit/build/home-build.test.ts` | D-13.12 nothing of pull to sync is in any file | passing (guard: holds before the change) |
+| D-13 | 2 | `tests/unit/build/home-build.test.ts` | D-13.13 the home build has pull to sync: %s | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.14 {Home, Timeline, Stats}: pull, let go, syncing, synced; one request; the line goes after about 2 s | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.15 nothing happens: let go before the mark, moved back up, a second finger, touchcancel | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.16 not on a form, catch-up, Settings, import or the events to check | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.17 not while a dialog is open or a text field has the focus | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.18 only on a connected phone: not before connecting, not after disconnecting | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.19 a pull that starts further down the page never counts, even when it reaches the top | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.20 a pull while a pulled sync still runs starts no second one | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.21 leaving the screen or the app during a pulled sync breaks nothing | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.22 offline: the pull says since when, and how many wait, also after midnight | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.23 a phone cut off by the server is told so by the pull, and the next pull does nothing | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.24 the result is announced to a screen reader; the pulling words are not | failing (red at the handoff) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.25 the line is at the top and does not move the content | failing (red at the handoff) |
+| N-03 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.12 passive listeners; no touch is prevented; taps log as before | failing (red at the handoff) |
+| N-03 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.13 the browser's own pull to reload is off, and a pull reloads nothing | failing (red at the handoff) |
+| N-03, D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.14 D-13.26 real touches in Chrome: the page scrolls as before, and a drag from the top syncs once | failing (red at the handoff) |
