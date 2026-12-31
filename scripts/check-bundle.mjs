@@ -11,8 +11,8 @@ const ALLOWED_AFTER_SCHEME =
 // Decision 50: exact-match allow-list of documentation links inside library code.
 const ALLOWLIST_FILE = join(dirname(fileURLToPath(import.meta.url)), 'bundle-allowlist.json');
 const defaultAllowlist = () => JSON.parse(readFileSync(ALLOWLIST_FILE, 'utf8'));
-// N-04.13: gzip budget for the precached JS + CSS (decision 55; raised by 267, 370, then by 391).
-export const BUDGET_BYTES = 140_000;
+// N-04.13: gzip budget for the precached JS + CSS (decision 55; raised by 267, 370, 391, then by 437).
+export const BUDGET_BYTES = 200_000;
 // The home build (`--home`): the same app with sync (PO decisions 395 and 411). It alone may fetch from the page.
 export const HOME_BUDGET_BYTES = 200_000;
 const FETCH_CALL = /\bfetch\s*\(/;
@@ -72,7 +72,7 @@ function main() {
   }
   console.log(`check-bundle: precached JS + CSS = ${(gz / 1000).toFixed(1)} kB gzip (budget ${budget / 1000} kB)`);
   if (gz > budget) {
-    console.error(`Over the ${budget / 1000} kB gzip budget (N-04, decisions 55, 267, 370, 391, 395, 411)`);
+    console.error(`Over the ${budget / 1000} kB gzip budget (N-04, decisions 55, 267, 370, 391, 395, 411, 437)`);
     bad++;
   }
   if (bad) process.exit(1);

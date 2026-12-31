@@ -111,7 +111,7 @@ describe('D-07 P-01 N-07 the old copy (#275)', () => {
 
   test('P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit', () => {
     const out = execFileSync(process.execPath, ['scripts/check-bundle.mjs', oldDir], { encoding: 'utf8' });
-    expect(out).toContain('budget 140 kB');
+    expect(out).toContain('budget 200 kB');
     expect(out).toContain('no external URLs');
   });
 });
