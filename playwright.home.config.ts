@@ -7,5 +7,9 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 3,
   outputDir: 'test-results/home',
   globalSetup: './tests/home-app/build.ts',
-  projects: [{ name: 'webkit-iphone-13', use: { ...devices['iPhone 13'] } }],
+  projects: [
+    { name: 'webkit-iphone-13', use: { ...devices['iPhone 13'] } },
+    // D-13 (#306): the pull gesture and Android's own pull to reload, on Android's Chrome too. Only that file.
+    { name: 'chromium-android', testMatch: ['**/pull-to-sync.spec.ts'], use: { ...devices['Pixel 7'] } },
+  ],
 });

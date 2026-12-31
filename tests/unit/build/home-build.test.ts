@@ -27,6 +27,8 @@ const isPageCode = (path: string) => path.endsWith('.js') && path !== 'sw.js';
 const FETCH = /\bfetch\s*\(/;
 /** Words of the Connect screens (piece 6): in the home build only. */
 const CONNECT_WORDS = ['Setup code', 'Home server', 'Was this backup made on this phone?', 'Not synced since'];
+/** D-13 (issue #306), pull to sync: its words and the line's class, in the home build only. */
+const PULL_WORDS = ['Pull down to sync', 'Let go to sync', 'pull-line'];
 const directives = (html: string) =>
   Object.fromEntries(
     /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i
@@ -56,6 +58,10 @@ describe.each(['release', 'trial'] as const)('P-01 the %s build for GitHub Pages
 
   test('P-01 nothing of Connect is in any file', () => {
     for (const f of files) for (const word of CONNECT_WORDS) expect(f.text.includes(word), `${f.path}: ${word}`).toBe(false);
+  });
+
+  test('D-13.12 nothing of pull to sync is in any file', () => {
+    for (const f of files) for (const word of PULL_WORDS) expect(f.text.includes(word), `${f.path}: ${word}`).toBe(false);
   });
 
   test('P-09 only the service worker has a fetch', () => {
@@ -89,6 +95,10 @@ describe('D-02 the home build has the sync code', () => {
   }, 120_000);
 
   test.each(CONNECT_WORDS)('D-06 the home build has Connect: %s', async (word) => {
+    expect(await page()).toContain(word);
+  }, 120_000);
+
+  test.each(PULL_WORDS)('D-13.13 the home build has pull to sync: %s', async (word) => {
     expect(await page()).toContain(word);
   }, 120_000);
 
