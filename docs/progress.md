@@ -129,7 +129,7 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-31, 02:00 UTC. Both phones are on the real app on the Pi and sync both ways. Next: charts and stats (decision 419). GitHub Issues are the task list; this is the summary.
+As of 2026-12-31, 01:00 UTC. Both phones are on the real app on the Pi and sync both ways. Next: charts and stats (decision 419). GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
