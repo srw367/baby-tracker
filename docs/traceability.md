@@ -5569,6 +5569,71 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285) | passing |
 
+## #294 An unreadable medicine record that may be a later dose (S-18, F-20)
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.1 an unreadable dose 1 h ago, newer than the readable one 5 h ago, is reported by its start | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.2 it is reported when there is no readable dose to show | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.3 a dose whose amount is not a number is as unreadable as one with no details | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.4 nothing is reported with no records, with readable doses only, or when the unreadable one is older | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.5 of several, the newest unreadable one is reported, also with an older one behind the dose shown | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.6 the 24 h border: exactly 24 h old is out, one millisecond younger is in | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.7 a record ahead of the clock does not count, one at this moment does | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.8 a deleted unreadable record does not count | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.9 a later dose that is deleted or ahead of the clock is not shown, so it does not hide the unreadable one | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.10 an unreadable temperature is not reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.11 asking changes no record, and a record that can be read again is no longer reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/latest-care.test.ts` | S-18 F-20 #294 latestCare for one product skips a record with no details and returns the readable dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 an unreadable dose 1 h ago: Home keeps the 5 h dose on the tile and says a later one may be missing | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 with no dose to show, the line stands alone where the care tiles are | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line with {readable doses only, an unreadable dose older than the one shown, a deleted unreadable dose, an unreadable dose ahead of the clock, an unreadable dose 24 h old, an unreadable temperature} | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line on a Home with no entries | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the unreadable record is deleted | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the record can be read, and the tile then shows that dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes on its own at 24 elapsed hours, on the night the clocks spring forward | passing |
+| S-18, F-20, N-07 | 1b | `tests/integration/upgrade-tab.spec.ts` | S-18 F-20 N-07 #294 Home with the unreadable-dose line, then a refused reopen: the line is gone with the tiles | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.12 a record with no details and `deleted` {undefined, null, false, 2, the text '0'} counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.13 a record damaged only in `deleted` ({undefined, null, false, 2, the text '0'}) counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.14 a record with `deleted` 1 does not count | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.15 {any medicine, the chosen medicine}: an unreadable record with the same start as the dose shown counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.16 {any medicine, the chosen medicine}: one 1 ms older than the dose shown does not count | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.17 for a chosen medicine it counts although another medicine has a newer readable dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.18 a chosen medicine with no dose: any unreadable record of the last 24 h counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.19 a chosen medicine last given over 24 h ago: the record counts only within 24 h | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.20 refused when a later record with {no details, a damaged amount} has appeared (history of {all medicines, one medicine}) | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.21 refused when the record has the same start as the source (history of {all medicines, one medicine}) | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.22 refused for one medicine although another has a newer readable dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.23 a backdated dose is refused for an unreadable record after its time and before now | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.31 a backdated dose is refused although a dose after its time is newer than the record | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.24 refused when the record is damaged only in `deleted` | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.25 `confirmDose` does not let a filled-in dose past the check | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.26 a source over 24 h old: refused for a record 1 ms under 24 h old, saved for one 24 h old | passing |
+| S-18, F-20, F-21, TZ-04 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 TZ-04 #294.27 {spring forward, fall back}: the 24 h are elapsed hours, not the clock's | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.28 saved when the unreadable record is {older than the source, deleted, ahead of the clock, a temperature} | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.29 a dose typed by hand is saved, with or without `confirmDose` | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.30 an existing entry can still be edited, and the unreadable record stays as it was | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a later record with {no details, a damaged amount}: the line, no dose filled in, and a typed dose saves | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form with no readable dose: the line, and nothing filled in | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a record with the same start as the dose shown: the line, and no dose filled in | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, the chosen medicine: the record counts although another medicine has a newer dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a time set back before the unreadable record still holds the dose back | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a backdated time: the record counts against the dose shown, not against a later one | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, older and deleted unreadable records: the dose fills in, with no line, and saves | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form {as opened, after choosing the medicine}: a record that appears is not saved over, and the parent is told | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 Home, a record with the same start as the dose on the tile: the line | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose and time: a held press on {mg, Motrin, Sample infant 160 mg/5 mL} is not lost | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a held press on mg while the typed time brings the line | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a held press on mg while the typed time takes the line away | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a dose typed after a change of {medicine, time}, then a failed read: it is said, and Save waits | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, late answers: first-second-first landing 3, 1, 2 keeps the line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, late answers: second-first-second landing 3, 2, 1 keeps the dose, with no line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: a change of time brings the line, and the value stays | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: the first choice of medicine brings the line, and the value stays | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, Add medicine brings the line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: the line moves Save, and Save waits | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, {Tylenol, Motrin} with a readable dose newer than the unreadable record: the line | passing (guards behaviour that must not change) |
+
 ## #270 Sync leftovers: update-app in a first sync, and a late reply after a server restore (D-04, D-12)
 
 | Requirement | Phase | Test file | Test name | Status |

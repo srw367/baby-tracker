@@ -50,8 +50,8 @@ import type { StatsData } from './stats-read';
 import type { Deps } from './deps';
 import { isConnected } from './sync-flag';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
-import { addProduct, checkCareSave, getCare, latestCare, listProducts } from './care-history';
-import type { CareKind, CareRecord, CareSaveGuard, Product } from './care-history';
+import { addProduct, checkCareSave, getCare, latestCare, latestUnreadableDose, listProducts, lookUpDose } from './care-history';
+import type { CareKind, CareRecord, CareSaveGuard, DoseLookup, Product } from './care-history';
 import type { MedicineDetails, TemperatureDetails } from '../domain/types';
 
 // ---- Input and result types (design 6.2) --------------------------------
@@ -177,6 +177,10 @@ export interface EntryRepository {
   latestGrowth(measure: 'weight' | 'height', at: UtcMs): Promise<GrowthEntry | undefined>;
   getCare<K extends CareKind>(kind: K, id: Uuid): Promise<CareRecord<K> | undefined>;
   latestCare<K extends CareKind>(kind: K, at: UtcMs, opts?: { after?: UtcMs; productId?: Uuid }): Promise<CareRecord<K> | undefined>;
+  /** The start of a medicine record in (after, now] that can't be read and may be later than the last dose (#294). */
+  latestUnreadableDose(now: UtcMs, opts: { after: UtcMs; productId?: Uuid }): Promise<UtcMs | undefined>;
+  /** The last dose at `at` and the unreadable record that may be later than it, read together (#294). */
+  lookUpDose(at: UtcMs, of: { productId?: Uuid } | null): Promise<DoseLookup>;
   listProducts(): Promise<Product[]>;
   addProduct(name: string): Promise<Product>;
   /** The newest non-deleted bottle (design 6.3), for "Repeat last bottle" and the prefill. */
@@ -775,7 +779,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
 
         const next = entry as unknown as Entry;
         checkValid(next, t);
-        const confirmed = next.kind === 'medicine' || next.kind === 'temperature' ? await checkCareSave(db, next, null, guard) : false;
+        const confirmed = next.kind === 'medicine' || next.kind === 'temperature' ? await checkCareSave(db, next, null, guard, t) : false;
         return commit(null, next, undefined, confirmed);
       });
     },
@@ -882,7 +886,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
           if (issues.length > 0) throw new ValidationError(issues);
         }
         const confirmed = (candidate.kind === 'medicine' || candidate.kind === 'temperature') && (rec.kind === 'medicine' || rec.kind === 'temperature')
-          ? await checkCareSave(db, candidate, rec, opts?.care) : false;
+          ? await checkCareSave(db, candidate, rec, opts?.care, t) : false;
         return commit(rec, candidate, isRec(opts) ? opts.joinUndo : undefined, confirmed);
       });
     },
@@ -1039,6 +1043,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
 
     getCare: (kind, id) => getCare(db, kind, id),
     latestCare: (kind, at, opts) => db.transaction('r', db.entries, () => latestCare(db, kind, at, opts)),
+    latestUnreadableDose: (now, opts) => db.transaction('r', db.entries, () => latestUnreadableDose(db, now, opts)),
+    lookUpDose: (at, of) => db.transaction('r', db.entries, () => lookUpDose(db, at, deps.now(), of)),
     listProducts: () => listProducts(db),
     addProduct: (name) => addProduct(db, name, deps.uuid(), deps.now()),
 
