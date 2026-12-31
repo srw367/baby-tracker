@@ -3,7 +3,8 @@
 //   statsRange(from, to, homeZone) = { now, entries (live, valid, all kinds, by start), unreadable,
 //                                      first: { sleep, feeds, diapers, outings, medicine, temperature } }
 // Made-up data only. NOW = 15 Jan 2027, 10 PM in New York.
-import { describe, expect, test } from 'vitest';
+import { IDBIndex, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
+import { describe, expect, test, vi } from 'vitest';
 import { dayStates, statsDays } from '../../../src/domain/stats/days';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
 import type { Entry, EntryRecord } from '../../../src/domain/types';
@@ -149,30 +150,109 @@ describe('S-01 from the store to the sleep figures', () => {
 describe('S-01.8 the edges of the read (design 7.1)', () => {
   const figures = async (h: Harness, from: string, to: string) => sleepFigures(await read(h, from, to), statsDays(from, to, NY));
 
-  test('S-01.8 of the 24 hours after the range only the night sleeps are returned, and none is counted', async () => {
+  test('S-01.8 of the 24 hours after the range only the naps and nights are returned, and none is counted', async () => {
     const h = await withEntries(
       night(1, est('2027-01-13 00:00'), est('2027-01-13 01:00')),
       night(2, est('2027-01-13 23:59'), est('2027-01-14 01:00')),
       night(3, est('2027-01-14 00:00'), est('2027-01-14 01:00')), // 24 h after: not read
       sleep(4, est('2027-01-13 09:00'), est('2027-01-13 10:00')), // a nap
+      sleep(9, est('2027-01-13 11:00'), est('2027-01-13 12:00'), 'dream'), // neither nap nor night
       diaper(5, est('2027-01-13 09:00')),
       diaper(6, est('2027-01-13 10:00'), { startZone: 'Mars/Olympus' }),
       night(7, est('2027-01-13 02:00'), est('2027-01-13 03:00'), { deleted: 1 }),
       night(8, est('2027-01-13 04:00'), est('2027-01-13 05:00'), { startZone: 'Mars/Olympus' }),
     );
     const data = await read(h, '2027-01-12', '2027-01-12');
-    expect(ids(data)).toEqual([uid(1), uid(2)]);
+    expect(ids(data)).toEqual([uid(1), uid(4), uid(2)]);
     expect(data.unreadable).toBe(0);
+    const days = statsDays('2027-01-12', '2027-01-12', NY);
+    const got = sleepFigures(data, days);
+    expect(got.days.map((d) => [d.totalMs, d.naps.count, d.longestMs])).toEqual([[0, 0, null]]);
+    expect(dayStates(days, data, 'sleep')).toEqual(['before']);
+    expect(got.longTimers).toBe(0);
   });
 
   test.each([
-    ['later', '22:00', '23:00', '01:00', 1],
-    ['from 00:00 on', '20:00', '00:00', '00:00', 4],
-  ])('S-01.8 a night %s, after the range, is in no day and no figure', async (_label, from, to, nextFrom, hours) => {
+    ['later', '22:00', '23:00', '01:00', 1, 1 * HOUR],
+    // Joined without a gap: one stretch, which ended on the 13th, outside the range.
+    ['from 00:00 on', '20:00', '00:00', '00:00', 4, null],
+  ])('S-01.8 a night %s, after the range, adds to no day', async (_label, from, to, nextFrom, hours, longest) => {
     const end = to === '00:00' ? est('2027-01-13 00:00') : est(`2027-01-12 ${to}`);
     const h = await withEntries(night(1, est(`2027-01-12 ${from}`), end), night(2, est(`2027-01-13 ${nextFrom}`), est('2027-01-13 06:00')));
     const got = await figures(h, '2027-01-12', '2027-01-12');
-    expect(got.days.map((d) => [d.day, d.totalMs, d.longestMs])).toEqual([['2027-01-12', hours * HOUR, hours * HOUR]]);
+    expect(got.days.map((d) => [d.day, d.totalMs, d.longestMs])).toEqual([['2027-01-12', hours * HOUR, longest]]);
+  });
+
+  test.each(['night', 'nap'])('S-01.2 a %s from 00:00 gives the same longest stretches for a range of one day or two', async (type) => {
+    const h = await withEntries(
+      night(1, est('2027-01-11 20:00'), est('2027-01-12 00:00')),
+      sleep(2, est('2027-01-12 00:00'), est('2027-01-12 06:00'), type),
+    );
+    const longest = async (from: string, to: string) => (await figures(h, from, to)).days.map((d) => d.longestMs);
+    expect(await longest('2027-01-11', '2027-01-11')).toEqual([null]);
+    expect(await longest('2027-01-11', '2027-01-12')).toEqual([null, 10 * HOUR]);
+  });
+
+  test('S-01.8 first and the states of an entry at exactly now', async () => {
+    const h = await withEntries(diaper(1, NOW), sleep(2, NOW, null));
+    const data = await read(h);
+    expect(data.first).toEqual({ ...NOTHING, diapers: NOW, sleep: NOW });
+    expect(sleepFigures(data, statsDays('2027-01-15', '2027-01-15', NY)).days[0]!.naps.count).toBe(1);
+  });
+
+  test('S-01.8 / D-11 the read window follows the home zone at both ends', async () => {
+    const jst = (wall: string) => Date.parse(`${wall.replace(' ', 'T')}:00+09:00`);
+    // Range 10 to 12 January in Tokyo: read from 8 January 00:00 to 13 January 00:00, naps and nights 24 hours more.
+    const h = await withEntries(
+      diaper(1, jst('2027-01-07 23:59')),
+      diaper(2, jst('2027-01-08 00:00')),
+      diaper(3, jst('2027-01-12 23:59')),
+      diaper(4, jst('2027-01-13 00:00')),
+      night(5, jst('2027-01-13 23:59'), jst('2027-01-14 01:00')),
+      night(6, jst('2027-01-14 00:00'), jst('2027-01-14 01:00')),
+    );
+    const data = await (h.entries as typeof h.entries & Reader).statsRange('2027-01-10', '2027-01-12', 'Asia/Tokyo');
+    expect(ids(data)).toEqual([2, 3, 5].map(uid));
+  });
+
+  test('S-01.8 reads the entries only through an index and a range, never the whole table', async () => {
+    const h = await withEntries(
+      diaper(1, est('2027-01-12 09:00')),
+      sleep(2, NOW - HOUR, null),
+      outing(3, est('2027-01-04 09:00')),
+    );
+    const reads = ['get', 'getKey', 'getAll', 'getAllKeys', 'count', 'openCursor', 'openKeyCursor'] as const;
+    const spies = (proto: object) => reads.map((name) => vi.spyOn(proto as Record<typeof name, (...args: unknown[]) => unknown>, name));
+    const onStore = spies(IDBObjectStore.prototype);
+    const onIndex = spies(IDBIndex.prototype);
+    try {
+      expect(ids(await read(h))).toHaveLength(3);
+      expect(onStore.flatMap((s) => s.mock.calls)).toEqual([]);
+      const ranges = onIndex.flatMap((s) => s.mock.calls.map((call) => call[0]));
+      expect(ranges.length).toBeGreaterThan(0);
+      // Dexie hands getAll an options object with the range as `query`.
+      for (const range of ranges) expect((range as { query?: unknown } | undefined)?.query ?? range).toBeInstanceOf(IDBKeyRange);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  test('S-01.8 writes nothing, and returns the entries without the local fields', async () => {
+    const h = await withEntries(
+      diaper(1, est('2027-01-12 09:00')),
+      sleep(2, NOW - 40 * DAY, null),
+      diaper(3, est('2027-01-12 10:00'), { startZone: 'Mars/Olympus' }),
+      night(4, est('2027-01-13 01:00'), est('2027-01-13 05:00')),
+    );
+    const stored = () => Promise.all(h.db.tables.map((t) => t.toArray()));
+    const before = await stored();
+    const data = await read(h, '2027-01-12', '2027-01-12');
+    expect(await stored()).toEqual(before);
+    expect(ids(data)).toEqual([2, 1, 4].map(uid));
+    for (const e of data.entries) {
+      expect(e).not.toHaveProperty('dirty');
+      expect(e).not.toHaveProperty('localSeq');
+    }
   });
 
   test('S-01.8 a timer over 24 h does not make a day first', async () => {

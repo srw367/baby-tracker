@@ -160,6 +160,39 @@ describe('S-01.2 the longest stretch is at full length on the day it ended', () 
   });
 });
 
+describe('S-01.5 a sleep of no length', () => {
+  const at = (wall: string) => sleep(9, est(wall), est(wall));
+
+  test('S-01.5 makes no day full, is no stretch and puts no 0 in an average; the naps stay counted', () => {
+    const got = figures(
+      [
+        sleep(1, est('2027-01-09 10:00'), est('2027-01-09 11:00')),
+        at('2027-01-10 03:00'), // alone on the 10th
+        sleep(2, est('2027-01-11 10:00'), est('2027-01-11 11:00')),
+        sleep(3, est('2027-01-11 03:00'), est('2027-01-11 03:00')), // no night half
+        sleep(4, est('2027-01-11 20:00'), est('2027-01-11 20:00')), // no evening half
+      ],
+      '2027-01-10',
+      '2027-01-11',
+    );
+    expect(got.days.map((d: SleepDay) => [d.state, d.totalMs, d.naps.count, d.longestMs])).toEqual([
+      ['none', 0, 1, null],
+      ['partial', HOUR, 3, HOUR],
+    ]);
+    for (const a of [got.averages.total, got.averages.longest]) expect(a).toMatchObject({ mean: null, days: 0 });
+  });
+
+  test('S-01.5 a first sleep of no length makes its day none, not first', () => {
+    const got = figures([at('2027-01-12 10:00')], '2027-01-12', '2027-01-12');
+    expect(got.days.map((d: SleepDay) => [d.state, d.longestMs])).toEqual([['none', null]]);
+  });
+
+  test('S-01.5 a sleep just started is no stretch', () => {
+    const [today] = figures([night(1, NOW, null)], '2027-01-15', '2027-01-15').days;
+    expect([today!.totalMs, today!.longestMs]).toEqual([0, null]);
+  });
+});
+
 describe('S-01.3 / TZ-04 daylight saving nights', () => {
   test('S-01.3 / TZ-04 spring forward: 10 PM to 6 AM is 7 h, 2 h on the 13th and 5 h on the 14th', () => {
     const { days } = figures([night(1, est('2027-03-13 22:00'), edt('2027-03-14 06:00'))], '2027-03-13', '2027-03-14', Date.parse('2027-03-20T12:00:00Z'));

@@ -77,9 +77,9 @@ export type DayState = 'today' | 'before' | 'first' | 'none' | 'partial' | 'coun
 
 export function dayStates(days: readonly StatsDay[], data: StatsData, group: Group): DayState[] {
   const live = data.entries.filter((e) => takesPart(e, data.now));
-  // A sleep covers its time; everything else counts at its start.
+  // A sleep covers its time, so one of no length covers nothing; everything else counts at its start.
   const spans = live
-    .filter((e) => KINDS_OF[group].includes(e.kind) && (e.kind !== 'sleep' || isNapOrNight(e)))
+    .filter((e) => KINDS_OF[group].includes(e.kind) && (e.kind !== 'sleep' || (isNapOrNight(e) && (e.end ?? data.now) > e.start)))
     .map((e) => ({ start: e.start, end: e.kind === 'sleep' ? (e.end ?? data.now) : e.start }));
   const has = (from: UtcMs, to: UtcMs) => spans.some((s) => s.start < to && (s.end > from || s.start >= from));
   const first = data.first[group];
@@ -90,8 +90,8 @@ export function dayStates(days: readonly StatsDay[], data: StatsData, group: Gro
     if (group === 'outings' || group === 'medicine' || group === 'temperature') {
       return live.some((e) => e.start >= d.start && e.start < d.end) ? 'counted' : 'none';
     }
-    if (first >= d.start) return 'first';
     if (!has(d.start, d.end)) return 'none';
+    if (first >= d.start) return 'first';
     const full =
       group === 'sleep' ? has(d.start, d.at6) && has(d.at18, d.end) : has(d.at6, d.at12) && has(d.at12, d.at18) && has(d.at18, d.end);
     return full ? 'counted' : 'partial';

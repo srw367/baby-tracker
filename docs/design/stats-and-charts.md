@@ -98,6 +98,9 @@ as "none logged".
   it. "Left out" means everywhere in Stats, also of the day states and `first`, so such a timer
   doesn't make a day `first`.
 - An entry that starts after now (5 minutes ahead is allowed) is left out until its time comes.
+- A sleep of no length (start = end, finished or just started) makes no day full, is no longest
+  stretch and puts no 0 in an average: a day with only such sleeps is `none`. The total and the
+  number of naps stay those of `summarizeDay`.
 
 `validateEntry` builds a time zone formatter for each zone it checks (`src/time/zones.ts:22-30`),
 which is slow for many entries. `isNamedZone` gets a small cache by zone name (at most 200 names),
@@ -125,7 +128,9 @@ A sleep whose type is neither nap nor night is left out of all sleep totals, as 
 
 Example: night 8 PM to 6 AM and a nap 5 AM to 7 AM. The day has 6 h night and 1 h nap, 7 h in all
 (today 8 h). Stats use this same function. Home and Stats can still differ in two cases, both named
-on the Stats screen (section 3.3): an entry that can't be read, and a timer over 24 hours.
+on the Stats screen (section 3.3): an entry that can't be read, and a timer over 24 hours. They also
+differ for a sleep that starts up to 5 minutes ahead of the clock: Stats leave it out until its time
+comes.
 
 ### 4.2 Sleep per day and longest stretch [S-01]
 
@@ -135,8 +140,10 @@ on the Stats screen (section 3.3): an entry that can't be read, and a timer over
 - **Longest stretch**: the longest merged sleep, nap or night, at its **full length on the day it
   ended** (ADR 0081). 8 PM to 6 AM is 10 h on the morning's day, not 4 h and 6 h. The running
   stretch belongs to today, so far. A sleep that ends exactly at 00:00 counts on the day that is
-  ending (days are half-open, as in the Timeline). A day on which no sleep ended has none. Average:
-  counted days that have one.
+  ending (days are half-open, as in the Timeline); if another sleep starts at that 00:00, the two are
+  one stretch, which belongs to the day it really ended. A day's stretch does not depend on the
+  chosen range (but see 7.1). A day on which no sleep ended has none. Average: counted days that have
+  one.
 
 ### 4.3 Feeds [S-02, F-05] (ADR 0085)
 
@@ -370,9 +377,12 @@ its end, plus the `running` index, like `listByDay` (`entries.ts:1061`). The 2 d
 that began earlier and for the feed before the first one. `first` is one short look per kind in the
 `[kind+start]` index. Places and settings come from the settings repository.
 
-- The read also takes the entries that start up to 24 hours after the range, so that a nap at the
-  end of a past range loses its night minutes. Only the night sleeps among them are handed on, only
-  for that: they appear as no day and in no figure.
+- The read also takes the entries that start up to 24 hours after the range. Only the naps and nights
+  among them are handed on, for two things: a nap at the end of a past range loses its night minutes,
+  and a stretch that goes on past the range is not cut off there. They appear as no day, add to no
+  total or count and make no state.
+- The read is still a window: for sleeps joined without a gap for over 48 hours, a day's longest
+  stretch can still differ with the range.
 - `unreadable` counts the read window without those 24 hours.
 - `first` skips deleted and unreadable entries.
 
@@ -585,7 +595,7 @@ S-08.M2, the measurement of section 7.3 on both phones.
 
 | ID | Test |
 | --- | --- |
-| S-05.1 P | Today, 7, 30 and custom show the right days; end before start and more than 92 days are refused with words |
+| S-05.1 P | Today, 7, 30 and custom show the right days; a custom range ends today at the latest; end before start and more than 92 days are refused with words |
 | S-05.2 V | A custom range in the past: "time since last dose" is still counted from the newest dose |
 | S-14.1 V | Two fixture weeks: changes and signs match the hand calculation |
 | S-14.2 V | Fewer than 3 counted days gives the sentence, not a number; an equal shown value is "same" |

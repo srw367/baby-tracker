@@ -13,7 +13,7 @@ export interface SleepDay {
   nightMs: number;
   napMs: number;
   naps: { count: number; ms: number };
-  /** The longest merged sleep that ended on the day, at full length; a running one so far. null if none ended. */
+  /** The longest merged sleep that ended on the day, at full length; a running one so far. null if none ended or none has a length. */
   longestMs: number | null;
 }
 
@@ -22,9 +22,9 @@ export function sleepFigures(data: StatsData, days: readonly StatsDay[]) {
   const sleeps = all.filter((e) => takesPart(e, data.now));
 
   const longest: (number | null)[] = days.map(() => null);
-  // Sleeps that start after the range are read only for the night minutes of its naps (design 7.1).
-  const rangeEnd = days[days.length - 1]?.end ?? 0;
-  for (const s of merge(sleeps.filter((e) => e.start < rangeEnd).map((e) => ({ start: e.start, end: e.end ?? data.now })))) {
+  // All sleeps read, those after the range too: a day's stretch must not depend on the range (design 7.1).
+  for (const s of merge(sleeps.map((e) => ({ start: e.start, end: e.end ?? data.now })))) {
+    if (s.end === s.start) continue; // no length: no stretch
     const i = dayIndex(days, Math.max(s.start, s.end - 1)); // one that ends at 00:00 belongs to the day that ends there
     if (i >= 0) longest[i] = Math.max(longest[i] ?? 0, s.end - s.start);
   }

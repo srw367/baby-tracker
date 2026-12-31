@@ -8,7 +8,7 @@ import { describe, expect, test } from 'vitest';
 import { average, dayIndex, dayStates, statsDays } from '../../../src/domain/stats/days';
 import type { DayState, StatsDay } from '../../../src/domain/stats/days';
 import type { Entry } from '../../../src/domain/types';
-import { HOUR, NY } from '../../fixtures/builders';
+import { HOUR, NOW, NY } from '../../fixtures/builders';
 import { bottle, diaper, dose, edt, est, night, nursing, outing, reading, sleep, solids, statsData, type Group } from '../../fixtures/stats';
 
 const WEEK = () => statsDays('2027-01-09', '2027-01-15', NY);
@@ -251,5 +251,19 @@ describe('S-01.5 the average uses counted days only', () => {
       leftOut: { today: 1, first: 0, partial: 1 },
     });
     expect(average([])).toEqual({ mean: null, days: 0, leftOut: { today: 0, first: 0, partial: 0 } });
+  });
+});
+
+describe('S-01.4 the edges at 00:00', () => {
+  const states = (first: number, now: number) =>
+    dayStates(statsDays('2027-01-11', '2027-01-12', NY), statsData([diaper(1, first)], { now }), 'diapers');
+
+  test('S-01.4 at exactly midnight the day that ended is over and the new one is today', () => {
+    expect(states(est('2027-01-09 09:00'), est('2027-01-12 00:00'))).toEqual(['none', 'today']);
+  });
+
+  test('S-01.4 a first entry at exactly 00:00 makes its day first and the day before it before', () => {
+    expect(states(est('2027-01-12 00:00'), NOW)).toEqual(['before', 'first']);
+    expect(states(est('2027-01-11 00:00'), NOW)).toEqual(['first', 'none']);
   });
 });

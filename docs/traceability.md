@@ -5539,8 +5539,18 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 a name checked before builds no formatter, for a right and a wrong name | passing |
 | S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 the cache holds at most 200 names and still answers right | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at 00:00 counts on the day that is ending | passing |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 of the 24 hours after the range only the night sleeps are returned, and none is counted | passing |
-| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a night %s, after the range, is in no day and no figure | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 of the 24 hours after the range only the naps and nights are returned, and none is counted | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a night %s, after the range, adds to no day | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a timer over 24 h does not make a day first | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first skips entries that cannot be read | passing |
 | S-01, S-09 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / S-09 outings are read from 2 days before the Monday of the first week, other kinds not | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 at exactly midnight the day that ended is over and the new one is today | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 a first entry at exactly 00:00 makes its day first and the day before it before | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 makes no day full, is no stretch and puts no 0 in an average; the naps stay counted | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a first sleep of no length makes its day none, not first | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a sleep just started is no stretch | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.2 a %s from 00:00 gives the same longest stretches for a range of one day or two | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first and the states of an entry at exactly now | passing |
+| S-01, D-11 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / D-11 the read window follows the home zone at both ends | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 reads the entries only through an index and a range, never the whole table | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 writes nothing, and returns the entries without the local fields | passing |

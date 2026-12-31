@@ -1,6 +1,6 @@
 // statsRange(): the only read of the stats (design stats-and-charts.md 3.3, 7.1; ADR 0082). It writes nothing.
 import type { AppDb } from '../db/schema';
-import { KINDS_OF, takesPart } from '../domain/stats/days';
+import { isNapOrNight, KINDS_OF, takesPart } from '../domain/stats/days';
 import type { Group, StatsData } from '../domain/stats/days';
 import type { DayKey, Entry, EntryKind, EntryRecord, IanaZone, UtcMs } from '../domain/types';
 import { validateEntry } from '../domain/validate';
@@ -48,11 +48,12 @@ export function statsRange(db: AppDb, from: DayKey, to: DayKey, homeZone: IanaZo
       if (entry) entries.push(entry);
       else unreadable += 1;
     }
-    // The day after the range: only night sleeps, so that a nap at its end loses its night minutes.
+    // The day after the range: only naps and nights. A night takes its minutes from a nap at the range's end, and either can
+    // carry on a stretch that reaches it (design 7.1).
     for (const r of after) {
       if (seen.has(r.id) || r.deleted === 1 || r.kind !== 'sleep') continue;
       const entry = readable(r, now);
-      if (entry?.kind === 'sleep' && entry.details.type === 'night') entries.push(entry);
+      if (entry && isNapOrNight(entry)) entries.push(entry);
     }
     entries.sort((a, b) => a.start - b.start || a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
