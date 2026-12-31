@@ -245,3 +245,12 @@ baby-tracker-*.txt
 
 # The host names, addresses and ports of the real machine (server/host.env.example shows the shape)
 host.env
+
+# Paper log tool (tools/paper_logs): only its own files. A real table or a file made from one must never be committed.
+/tools/paper_logs/*
+!/tools/paper_logs/convert.py
+!/tools/paper_logs/README.md
+!/tools/paper_logs/sample.csv
+!/tools/paper_logs/tests/
+/tools/paper_logs/tests/*
+!/tools/paper_logs/tests/test_convert.py
