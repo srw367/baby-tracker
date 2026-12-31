@@ -8,6 +8,7 @@
 #   SRW 12/30/26 - First version (issue #246: D-09, F-01, F-02, F-03)
 #   SRW 12/30/26 - Fixes after review: times, long naps, minute columns, quotes, messages (#246)
 #   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
+#   SRW 12/31/26 - Place column, --corrects, --undo, row reader split (#246: D-05, D-09, F-16)
 
 from __future__ import annotations
 
@@ -58,11 +59,13 @@ class Record:
     day: date  # local date the event started
     clock: time  # local time the event started
     start: int  # UTC ms
-    end: int | None  # UTC ms; sleeps only
-    side: str | None  # left, right or both; breast only
-    amount: Decimal | None  # oz; bottle only
-    milk: str | None  # breast_milk or formula; bottle only
     comment: str
+    place: str  # the name as the app stores it; "Home" for home
+    until: time | None = None  # local time the event ended; sleeps only
+    end: int | None = None  # UTC ms; sleeps only
+    side: str | None = None  # left, right or both; breast only
+    amount: Decimal | None = None  # oz; bottle only
+    milk: str | None = None  # breast_milk or formula; bottle only
 
 
 class CellReader:
@@ -222,6 +225,90 @@ class CellReader:
         return clean
 
 
+class Places:
+    """ The Place column. The app compares places by name, so a typed place needs no entry in the app's list."""
+
+    HOME: str = "Home"
+    NAME_MAX: int = 80  # UTF-16 units, so an emoji is two
+    JOINER: str = "\u200d"  # zero-width joiner: holds some emoji together, so it stays
+    BLANK: str = "\u3164\u115f\u1160\uffa0\u2800"  # characters that look like nothing (Hangul fillers, blank braille)
+
+    def read(self, text: str) -> str:
+        """ Read one Place cell.
+
+            :param text: Cell text
+            :return name: The stored name; Home for an empty cell and for any spelling of home
+        """
+        name = self.clean(text)
+        if not text or self.loose_key(name) == "home":
+            return self.HOME
+        visible = any(unicodedata.category(c)[0] not in "MZ" and unicodedata.category(c) not in ("Cc", "Cf")
+                      and c not in self.BLANK for c in name)
+        if not visible or len(name.encode("utf-16-le")) // 2 > self.NAME_MAX:
+            raise Refused(f"Place '{text}' is not one the app takes. Write a name of 1 to {self.NAME_MAX} characters, "
+                          "or leave it empty for Home.")
+        return name
+
+    def clean(self, text: str) -> str:
+        """ Clean a name as the app's normalizePlaceName does (src/domain/text.ts); the app refuses any other form.
+
+            :param text: Cell text
+            :return name: One line, single spaces, no invisible characters
+        """
+        kept = []
+        for char in unicodedata.normalize("NFC", text):
+            category = unicodedata.category(char)
+            if category in ("Cc", "Zl", "Zp"):
+                kept.append(" ")
+            elif category != "Cf" or char == self.JOINER:
+                kept.append(char)
+        return unicodedata.normalize("NFC", " ".join("".join(kept).split()))
+
+    def loose_key(self, name: str) -> str:
+        """ The app treats names that differ in capitals as one place (placeKey in src/domain/places.ts). Spaces are
+        ignored here as well, to catch a typing slip.
+
+            :param name: Stored name
+            :return key: Never stored
+        """
+        return unicodedata.normalize("NFKC", name).lower().replace(" ", "")
+
+    def location(self, name: str) -> dict[str, str | None]:
+        """ The location of an entry.
+
+            :param name: Stored name
+            :return location: Home, or a typed place without an id
+        """
+        return {"placeId": "home" if name == self.HOME else None, "name": name}
+
+    def counts(self, records: list[Record]) -> list[tuple[str, int]]:
+        """ Count the rows of each place.
+
+            :param records: Rows of the table
+            :return counts: Home first, then in the order of the table
+        """
+        counts = Counter(record.place for record in records)
+        return sorted(counts.items(), key=lambda item: item[0] != self.HOME)
+
+    def warnings(self, records: list[Record]) -> list[Note]:
+        """ Point out one place written two ways.
+
+            :param records: Rows without problems
+            :return warnings: One note per further spelling
+        """
+        first: dict[str, Record] = {}  # by loose key
+        seen: set[str] = set()
+        warnings = []
+        for record in records:
+            earlier = first.setdefault(self.loose_key(record.place), record)
+            if record.place != earlier.place and record.place not in seen:
+                warnings.append(Note(record.line, f"Place '{record.place}' here and '{earlier.place}' on line "
+                                                  f"{earlier.line} look like one place written two ways. If it is one, "
+                                                  "write it the same way on both."))
+            seen.add(record.place)
+        return warnings
+
+
 class LocalZone:
     """ The time zone the paper log was written in."""
 
@@ -261,7 +348,7 @@ class Table:
     """ The CSV file: finds columns by name and hands out rows."""
 
     REQUIRED: tuple[str, ...] = ("date", "time", "what")
-    OPTIONAL: tuple[str, ...] = ("end", "side", "amount", "milk", "comment", "leftmin", "rightmin")
+    OPTIONAL: tuple[str, ...] = ("end", "side", "amount", "milk", "place", "comment", "leftmin", "rightmin")
     UNITS: ClassVar[dict[str, str]] = {"amount(oz)": "amount"}
 
     def __init__(self, text: str) -> None:
@@ -285,7 +372,7 @@ class Table:
         key = self.UNITS.get(key, key)
         if key and key not in self.REQUIRED + self.OPTIONAL:
             raise Refused(f"Column '{name.strip()}' is not known. Use: Date, Time, End, What, Side, Amount (oz), "
-                          "Milk, Comment.")
+                          "Milk, Place, Comment.")
         return key
 
     def rows(self) -> list[tuple[int, int, dict[str, str], bool]]:
@@ -327,6 +414,46 @@ class Table:
             raise Refused(f"A column is named twice: {', '.join(twice)}. Keep one.")
 
 
+class Findings:
+    """ What is wrong or odd about one row."""
+
+    def __init__(self, line: int) -> None:
+        """ Nothing found yet.
+
+            :param line: Line number in the file
+        """
+        self.line = line
+        self.problems: list[Note] = []
+        self.warnings: list[Note] = []
+
+    def refuse(self, text: str) -> None:
+        """ Keep a problem.
+
+            :param text: What is wrong and what to write instead
+        """
+        self.problems.append(Note(self.line, text))
+
+    def warn(self, text: str) -> None:
+        """ Keep a warning.
+
+            :param text: What looks odd
+        """
+        self.warnings.append(Note(self.line, text))
+
+    def attempt(self, read: Callable[..., object], *args: object) -> object:
+        """ Read one value, keeping the message if it is refused, so that every problem of a row is reported.
+
+            :param read: Function that reads the value
+            :param args: What it is given
+            :return value: The value, or None
+        """
+        try:
+            return read(*args)
+        except Refused as error:
+            self.refuse(str(error))
+            return None
+
+
 class RowReader:
     """ Turns the cells of one row into a Record."""
 
@@ -339,6 +466,7 @@ class RowReader:
         self.zone = zone
         self.h24 = h24
         self.cells = CellReader()
+        self.places = Places()
 
     def read(self, line: int, row: dict[str, str], extra: bool) -> tuple[Record | None, list[Note], list[Note]]:
         """ Read one row and collect everything wrong with it.
@@ -348,102 +476,164 @@ class RowReader:
             :param extra: True if the row has cells outside the named columns
             :return result: The record (None if there is any problem), problems, warnings
         """
-        problems: list[Note] = []
-        warnings: list[Note] = []
-
-        def attempt(read: Callable[[], object]) -> object:
-            """ Read one value, keeping the message if it is refused.
-
-                :param read: Function that reads the value
-                :return value: The value, or None
-            """
-            try:
-                return read()
-            except Refused as error:
-                problems.append(Note(line, str(error)))
-                return None
-
+        found = Findings(line)
         if extra:
-            problems.append(Note(line, "There is text past the last column. Put quote marks around a comment "
-                                       "that has a comma in it."))
-        what = attempt(lambda: self.cells.what(row.get("what", "")))
-        day = attempt(lambda: self.cells.day(row.get("date", "")))
-        clock = attempt(lambda: self.cells.clock(row.get("time", ""), h24=self.h24))
-        comment = attempt(lambda: self.cells.comment(row.get("comment", "")))
-        start = end = side = amount = milk = None
+            found.refuse("There is text past the last column. Put quote marks around a comment that has a comma in it.")
+        what = found.attempt(self.cells.what, row.get("what", ""))
+        day = found.attempt(self.cells.day, row.get("date", ""))
+        clock = found.attempt(self.cells.clock, row.get("time", ""), "Time", self.h24)
+        comment = found.attempt(self.cells.comment, row.get("comment", ""))
+        place = found.attempt(self.places.read, row.get("place", ""))
+        start = None
         if day is not None and clock is not None:
-            start = attempt(lambda: self._instant(line, day, clock, warnings))
+            start = found.attempt(self._instant, day, clock, found)
 
+        of_kind: dict[str, object] = {}  # the fields only this kind of row has
         if what in ("nap", "night"):
-            if not row.get("end"):
-                problems.append(Note(line, "A sleep needs an End. Write the time it ended, or take the row out."))
-            else:
-                until = attempt(lambda: self.cells.clock(row["end"], "End", self.h24))
-                if until is not None and clock is not None and start is not None:
-                    end = attempt(lambda: self._sleep_end(line, day, clock, start, until, warnings))
-        elif row.get("end") and what is not None:
-            problems.append(Note(line, f"Only nap and night have an End. Clear the End of this {what} row."))
+            of_kind = self._sleep(what, row, day, clock, start, found)
+        elif what == "breast":
+            of_kind = self._breast(what, row, found)
+        elif what == "bottle":
+            of_kind = self._bottle(what, row, found)
+        elif what is not None:  # an unknown What says nothing about the other cells
+            self._diaper(what, row, found)
 
-        if what == "breast":
-            side = attempt(lambda: self._breast_side(line, row, warnings))
-        elif what is not None and (row.get("side") or row.get("leftmin") or row.get("rightmin")):
-            problems.append(Note(line, f"Only breast has a Side. Clear it on this {what} row."))
+        if found.problems:
+            return None, found.problems, found.warnings
+        return Record(line, what, day, clock, start, comment, place, **of_kind), found.problems, found.warnings
 
-        if what == "bottle":
-            amount = attempt(lambda: self.cells.amount(row.get("amount", "")))
-            milk = attempt(lambda: self.cells.milk(row.get("milk", "")))
-        elif what is not None and (row.get("amount") or row.get("milk")):
-            problems.append(Note(line, f"Only bottle has an Amount and Milk. Clear them on this {what} row, "
-                                       "or change What to bottle."))
+    def _diaper(self, what: str, row: dict[str, str], found: Findings) -> None:
+        """ Check a diaper row, which has nothing of its own.
 
-        if problems:
-            return None, problems, warnings
-        return Record(line, what, day, clock, start, end, side, amount, milk, comment), problems, warnings
+            :param what: wet, dirty or both
+            :param row: Cells by column key
+            :param found: Gets the problems
+        """
+        self._no_end(what, row, found)
+        self._no_side(what, row, found)
+        self._no_bottle(what, row, found)
 
-    def _instant(self, line: int, day: date, clock: time, warnings: list[Note]) -> int:
+    def _sleep(self, what: str, row: dict[str, str], day: date | None, clock: time | None, start: int | None,
+               found: Findings) -> dict[str, object]:
+        """ Read a nap or night row.
+
+            :param what: nap or night
+            :param row: Cells by column key
+            :param day: Local date the sleep started, or None if it can't be read
+            :param clock: Local start time, or None
+            :param start: Start in UTC ms, or None
+            :param found: Gets the problems and warnings
+            :return fields: until and end
+        """
+        until = end = None
+        if not row.get("end"):
+            found.refuse("A sleep needs an End. Write the time it ended, or take the row out.")
+        else:
+            until = found.attempt(self.cells.clock, row["end"], "End", self.h24)
+            if until is not None and start is not None:
+                end = found.attempt(self._sleep_end, day, clock, start, until, found)
+        self._no_side(what, row, found)
+        self._no_bottle(what, row, found)
+        return {"until": until, "end": end}
+
+    def _breast(self, what: str, row: dict[str, str], found: Findings) -> dict[str, object]:
+        """ Read a breast feed row.
+
+            :param what: breast
+            :param row: Cells by column key
+            :param found: Gets the problems and warnings
+            :return fields: side
+        """
+        self._no_end(what, row, found)
+        side = found.attempt(self._breast_side, row, found)
+        self._no_bottle(what, row, found)
+        return {"side": side}
+
+    def _bottle(self, what: str, row: dict[str, str], found: Findings) -> dict[str, object]:
+        """ Read a bottle row.
+
+            :param what: bottle
+            :param row: Cells by column key
+            :param found: Gets the problems
+            :return fields: amount and milk
+        """
+        self._no_end(what, row, found)
+        self._no_side(what, row, found)
+        return {"amount": found.attempt(self.cells.amount, row.get("amount", "")),
+                "milk": found.attempt(self.cells.milk, row.get("milk", ""))}
+
+    def _no_end(self, what: str, row: dict[str, str], found: Findings) -> None:
+        """ Refuse an End on a row that is not a sleep.
+
+            :param what: The What value
+            :param row: Cells by column key
+            :param found: Gets the problem
+        """
+        if row.get("end"):
+            found.refuse(f"Only nap and night have an End. Clear the End of this {what} row.")
+
+    def _no_side(self, what: str, row: dict[str, str], found: Findings) -> None:
+        """ Refuse a Side or minutes on a row that is not a breast feed.
+
+            :param what: The What value
+            :param row: Cells by column key
+            :param found: Gets the problem
+        """
+        if row.get("side") or row.get("leftmin") or row.get("rightmin"):
+            found.refuse(f"Only breast has a Side. Clear it on this {what} row.")
+
+    def _no_bottle(self, what: str, row: dict[str, str], found: Findings) -> None:
+        """ Refuse an Amount or Milk on a row that is not a bottle.
+
+            :param what: The What value
+            :param row: Cells by column key
+            :param found: Gets the problem
+        """
+        if row.get("amount") or row.get("milk"):
+            found.refuse(f"Only bottle has an Amount and Milk. Clear them on this {what} row, or change What to "
+                         "bottle.")
+
+    def _instant(self, day: date, clock: time, found: Findings) -> int:
         """ Turn a local time into UTC ms.
 
-            :param line: Line number in the file
             :param day: Local date
             :param clock: Local time
-            :param warnings: Gets a warning when the clock read this time twice
+            :param found: Gets a warning when the clock read this time twice
             :return instant: UTC ms, the first of two
         """
-        found = self.zone.instants(day, clock)
+        instants = self.zone.instants(day, clock)
         said = f"{clock.strftime('%I:%M %p').lstrip('0')} on {day.month}/{day.day}/{day.year}"
-        if not found:
+        if not instants:
             raise Refused(f"There was no {said}: the clocks skipped it for daylight saving. "
                           "Write a time before 2:00 AM or from 3:00 AM.")
-        if len(found) > 1:
-            warnings.append(Note(line, f"The clock read {said} twice (daylight saving ended). The first one is used."))
-        return found[0]
+        if len(instants) > 1:
+            found.warn(f"The clock read {said} twice (daylight saving ended). The first one is used.")
+        return instants[0]
 
-    def _sleep_end(self, line: int, day: date, clock: time, start: int, until: time, warnings: list[Note]) -> int:
+    def _sleep_end(self, day: date, clock: time, start: int, until: time, found: Findings) -> int:
         """ Find when a sleep ended. An End earlier than the Time is on the next day.
 
-            :param line: Line number in the file
             :param day: Local date the sleep started
             :param clock: Local start time
             :param start: Start in UTC ms
             :param until: Local end time
-            :param warnings: Gets a warning when the clock read the end twice
+            :param found: Gets a warning when the clock read the end twice
             :return end: UTC ms
         """
         if until == clock:
             raise Refused("End is the same as Time. Write the time the sleep ended.")
-        end = self._instant(line, day + timedelta(days=1) if until < clock else day, until, warnings)
+        end = self._instant(day + timedelta(days=1) if until < clock else day, until, found)
         if end <= start:
             raise Refused("End is not after Time. Check both times.")
         if end - start > 24 * 3_600_000:
             raise Refused("This sleep is over 24 hours long, which the app can't hold. Check Time and End.")
         return end
 
-    def _breast_side(self, line: int, row: dict[str, str], warnings: list[Note]) -> str:
+    def _breast_side(self, row: dict[str, str], found: Findings) -> str:
         """ Read the side of a breast feed, also from the Left min and Right min columns of an older table.
 
-            :param line: Line number in the file
             :param row: Cells by column key
-            :param warnings: Gets a warning when minutes are written, which are not imported
+            :param found: Gets a warning when minutes are written, which are not imported
             :return side: left, right or both
         """
         minutes = {side: self.cells.minutes(row.get(f"{side}min", ""), f"{side.title()} min")
@@ -456,31 +646,54 @@ class RowReader:
             raise Refused("Side does not agree with Left min and Right min. Correct one of them.")
         if from_minutes is None:
             return written
-        warnings.append(Note(line, f"Left min and Right min only say which side. Side taken: {from_minutes}. "
-                                   "The minutes are not imported."))
+        found.warn(f"Left min and Right min only say which side. Side taken: {from_minutes}. "
+                   "The minutes are not imported.")
         return from_minutes
 
 
 class EntryIds:
-    """ Makes the same id for the same row every time, so importing a table twice adds nothing."""
+    """ Makes the same id for the same row every time, so importing a table twice adds nothing and a correction
+    leaves the rows that did not change alone.
+    """
 
-    def make(self, day: date, clock: time, what: str, number: int) -> str:
-        """ Hash the date, time and kind into an id of UUID v4 form.
+    def cells(self, record: Record, zone_name: str) -> str:
+        """ Everything a row says, as it was read: 3.5 and 3.50 are the same.
 
-            :param day: Local date
-            :param clock: Local time
-            :param what: The What value
+            :param record: The row
+            :param zone_name: Zone of the times; another zone makes other entries
+            :return cells: One text for all of them
+        """
+        return json.dumps([record.day.isoformat(), f"{record.clock:%H:%M}",
+                           None if record.until is None else f"{record.until:%H:%M}", record.what, record.side,
+                           None if record.amount is None else f"{record.amount:.2f}", record.milk, record.place,
+                           record.comment, zone_name], ensure_ascii=False)
+
+    def make(self, record: Record, zone_name: str, number: int) -> str:
+        """ Hash the cells into an id of UUID v4 form.
+
+            :param record: The row
+            :param zone_name: Zone of the times
             :param number: 0 for the first such row, 1 for the second, and so on
             :return id: UUID text
         """
-        name = f"paper-log|{day.isoformat()}|{clock:%H:%M}|{what}|{number}"
+        name = f"paper-log|{self.cells(record, zone_name)}|{number}"
         digest = hashlib.sha256(name.encode("utf-8")).digest()
         return str(uuid.UUID(bytes=digest[:16], version=4))
+
+
+@dataclass(frozen=True)
+class Changes:
+    """ How a corrected table differs from the backup it corrects, in entries."""
+
+    new: int
+    unchanged: int
+    deleted: int  # to be deleted by this file; entries already deleted before are not counted
 
 
 class Backup:
     """ Builds the backup file the app imports (docs/design/export-import.md 2.1)."""
 
+    FORMAT: str = "baby-tracker-export"
     SCHEMA_VERSION: int = 4  # the app's src/domain/schema-version.ts
     PAPER_LOG: str = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"  # made up: stands for "paper log" as the creator
 
@@ -492,25 +705,69 @@ class Backup:
         """
         self.zone_name = zone_name
         self.ids = ids
+        self.places = Places()
 
-    def build(self, records: list[Record], exported_at: int) -> str:
-        """ Write the whole file as JSON text.
+    def build(self, records: list[Record], exported_at: int,
+              earlier: EarlierBackup | None = None) -> tuple[str, Changes]:
+        """ Write the whole file. With an earlier backup, its entries that the table no longer has are in the file
+        too, marked as deleted, and so is everything that was deleted before.
 
             :param records: Rows of the table, without problems
             :param exported_at: UTC ms of this run
+            :param earlier: The backup made from the table as it was last imported
+            :return result: File content and what changed
+        """
+        old = [] if earlier is None else earlier.entries
+        gone = {entry["id"] for entry in old if entry["deleted"]}
+        before = {entry["id"] for entry in old} - gone
+        entries = self._entries(records, gone)
+        now = {entry["id"] for entry in entries}
+        entries += [{**entry, "deleted": 1} for entry in old if entry["id"] not in now]
+        changes = Changes(new=len(now - before), unchanged=len(now & before), deleted=len(before - now))
+        return self.file(entries, exported_at), changes
+
+    @classmethod
+    def undo(cls, earlier: EarlierBackup, exported_at: int) -> str:
+        """ Write a file that deletes every entry of an earlier backup.
+
+            :param earlier: The backup to undo
+            :param exported_at: UTC ms of this run
             :return text: File content
         """
-        seen: Counter[tuple[date, time, str]] = Counter()
-        entries = []
-        for record in records:
-            key = (record.day, record.clock, record.what)
-            entries.append(self._entry(record, self.ids.make(*key, seen[key])))
-            seen[key] += 1
-        entries.sort(key=lambda entry: (entry["start"], entry["id"]))
-        file = {"format": "baby-tracker-export", "schemaVersion": self.SCHEMA_VERSION, "exportedAt": exported_at,
-                "exportedBy": self.PAPER_LOG, "appVersion": "paper-logs", "entries": entries, "places": [],
+        return cls.file([{**entry, "deleted": 1} for entry in earlier.entries], exported_at)
+
+    @classmethod
+    def file(cls, entries: list[dict], exported_at: int) -> str:
+        """ Put entries into the app's file format.
+
+            :param entries: Live and deleted entries
+            :param exported_at: UTC ms of this run
+            :return text: File content
+        """
+        file = {"format": cls.FORMAT, "schemaVersion": cls.SCHEMA_VERSION, "exportedAt": exported_at,
+                "exportedBy": cls.PAPER_LOG, "appVersion": "paper-logs",
+                "entries": sorted(entries, key=lambda entry: (entry["start"], entry["id"])), "places": [],
                 "sharedSettings": []}
         return json.dumps(file, ensure_ascii=False, separators=(",", ":"))
+
+    def _entries(self, records: list[Record], gone: set[str]) -> list[dict[str, object]]:
+        """ Build the entries of the table. Equal rows are numbered. A number whose id was deleted is passed over,
+        because the app never brings back a deleted entry.
+
+            :param records: Rows of the table
+            :param gone: Ids deleted by earlier files
+            :return entries: One per row
+        """
+        numbers: Counter[str] = Counter()  # next number to try, by the cells of the row
+        entries = []
+        for record in records:
+            cells = self.ids.cells(record, self.zone_name)
+            number = numbers[cells]
+            while (entry_id := self.ids.make(record, self.zone_name, number)) in gone:
+                number += 1
+            numbers[cells] = number + 1
+            entries.append(self._entry(record, entry_id))
+        return entries
 
     def _entry(self, record: Record, entry_id: str) -> dict[str, object]:
         """ Build one entry with the app's fields.
@@ -539,8 +796,67 @@ class Backup:
         return {"id": entry_id, "kind": kind, "schemaVersion": self.SCHEMA_VERSION, "createdBy": self.PAPER_LOG,
                 "createdAt": made, "updatedAt": made, "rev": None, "deleted": 0, "start": record.start,
                 "startZone": self.zone_name, "end": end, "endZone": None if end is None else self.zone_name,
-                "running": 0, "location": {"placeId": "home", "name": "Home"}, "comment": record.comment,
+                "running": 0, "location": self.places.location(record.place), "comment": record.comment,
                 "details": details}
+
+
+class EarlierBackup:
+    """ A backup this script wrote before, read for --corrects and --undo. Anything else is refused: its entries are
+    marked as deleted, and that must never happen to an entry logged in the app.
+    """
+
+    FIELDS: frozenset[str] = frozenset(("id", "kind", "schemaVersion", "createdBy", "createdAt", "updatedAt", "rev",
+                                        "deleted", "start", "startZone", "end", "endZone", "running", "location",
+                                        "comment", "details"))
+    KINDS: tuple[str, ...] = ("diaper", "feed", "sleep")
+    ID: str = r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+
+    def __init__(self, text: str, now: datetime) -> None:
+        """ Read and check the file.
+
+            :param text: File content
+            :param now: Time of this run
+        """
+        try:
+            file = json.loads(text)
+        except (ValueError, RecursionError):
+            file = None
+        if not isinstance(file, dict) or file.get("format") != Backup.FORMAT:
+            raise Refused("It is not a baby tracker backup.")
+        if file.get("exportedBy") != Backup.PAPER_LOG:
+            raise Refused("This script did not make it: it may be a backup exported from the app.")
+        if file.get("schemaVersion") != Backup.SCHEMA_VERSION:
+            raise Refused("It was made by another version of this script or of the app.")
+        entries = file.get("entries")
+        if not isinstance(entries, list) or file.get("places") != [] or file.get("sharedSettings") != []:
+            raise Refused("It holds something this script does not write.")
+        latest = int(now.timestamp() * 1000) + 24 * 3_600_000  # the app refuses a time further ahead
+        ids: set[str] = set()
+        for entry in entries:
+            self._check(entry, latest)
+            if entry["id"] in ids:
+                raise Refused("The same id is in it twice.")
+            ids.add(entry["id"])
+        self.entries: list[dict] = entries
+
+    def _check(self, entry: object, latest: int) -> None:
+        """ Refuse an entry this script would not have written.
+
+            :param entry: One entry of the file
+            :param latest: Latest time the app takes, UTC ms
+        """
+        if (not isinstance(entry, dict) or set(entry) != self.FIELDS or entry["createdBy"] != Backup.PAPER_LOG
+                or entry["schemaVersion"] != Backup.SCHEMA_VERSION or entry["kind"] not in self.KINDS):
+            raise Refused("An entry in it was not made by this script.")
+        flag = entry["deleted"]
+        if (not isinstance(entry["id"], str) or not re.fullmatch(self.ID, entry["id"]) or type(flag) is not int
+                or flag not in (0, 1)):
+            raise Refused("An entry in it has a damaged id or deleted mark.")
+        times = [entry["start"], entry["createdAt"], entry["updatedAt"]]
+        if entry["end"] is not None:
+            times.append(entry["end"])
+        if not all(type(value) is int and value <= latest for value in times):
+            raise Refused("A time in it is damaged or in the future. Check the computer's clock.")
 
 
 @dataclass(frozen=True)
@@ -551,6 +867,7 @@ class Result:
     problems: list[Note]
     warnings: list[Note]
     backup: str | None  # None when there is a problem
+    changes: Changes | None = None  # only for a correction
 
 
 class Converter:
@@ -562,7 +879,7 @@ class Converter:
 
             :param zone_name: Zone the times were written in
             :param h24: True when the table uses the 24-hour clock
-            :param ids: Id maker; the default hashes date, time and kind
+            :param ids: Id maker; the default hashes all the cells of a row
             :param now: Clock, fixed in tests
         """
         self.zone = LocalZone(zone_name)
@@ -570,10 +887,11 @@ class Converter:
         self.ids = ids or EntryIds()
         self.now = now
 
-    def convert(self, text: str) -> Result:
+    def convert(self, text: str, earlier: EarlierBackup | None = None) -> Result:
         """ Check every row, then build the backup.
 
             :param text: The CSV file
+            :param earlier: The backup this table corrects, if any
             :return result: Records, problems, warnings and the backup
         """
         records: list[Record] = []
@@ -603,10 +921,12 @@ class Converter:
             records.append(record)
         if not rows:
             problems.append(Note(0, "The table has no rows."))
-        warnings += self._warnings(records)
+        warnings += self._warnings(records) + self.rows.places.warnings(records)
         warnings.sort(key=lambda note: note.line)
-        backup = None if problems else Backup(self.zone.name, self.ids).build(records, now)
-        return Result(records, problems, warnings, backup)
+        if problems:
+            return Result(records, problems, warnings, None)
+        backup, changes = Backup(self.zone.name, self.ids).build(records, now, earlier)
+        return Result(records, problems, warnings, backup, None if earlier is None else changes)
 
     def _warnings(self, records: list[Record]) -> list[Note]:
         """ Point out what is allowed but looks odd: rows out of order, long or overlapping sleeps, repeated rows.
@@ -647,31 +967,111 @@ class Command:
     """ The command line: py -3 convert.py table.csv"""
 
     def run(self, args: list[str] | None = None) -> int:
-        """ Check the table, report, and write the backup.
+        """ Do what the command line asks.
 
             :param args: Command line arguments; None reads them from the system
-            :return code: 0 when the backup was written, 1 otherwise
+            :return code: 0 when a file was written, 1 otherwise
         """
         if isinstance(sys.stdout, io.TextIOWrapper):
             sys.stdout.reconfigure(errors="backslashreplace")  # a redirected Windows output lacks most characters
         options = self._options(args)
+        if options.undo is not None:
+            return self._undo(options)
+        if options.table is None:
+            print("Give the CSV file of your table. To undo an import, give --undo and the backup file instead.")
+            return 1
+        return self._convert(options)
+
+    def _convert(self, options: argparse.Namespace) -> int:
+        """ Check the table, report, and write the backup.
+
+            :param options: Parsed command line
+            :return code: 0 when the backup was written
+        """
         table: Path = options.table
         if table.is_dir() or not table.name:  # '.', '..' and a drive give no name for the backup
             print(f"'{table}' is not a CSV file. Give the path of the table itself.")
             return 1
-        out: Path = options.output or table.with_name(f"baby-tracker-paper-{table.stem}.json")
-        result = self._check(options)
+        earlier = None
+        if options.corrects is not None:
+            earlier = self._earlier(options.corrects)
+            if earlier is None:
+                return 1
+        out: Path = options.output or self._default_name(table, earlier is not None)
+        result = self._check(options, earlier)
         if result is None:
             if out.exists() and not (table.exists() and out.samefile(table)):
                 print(f"{out} is an older file that is still there. It does not hold this table.")
             return 1
         self._summary(result.records, options.zone)
-        return self._write(table, out, result.backup, options.force)
+        if result.changes is not None:
+            self._changes(options.corrects, result.changes)
+        elif options.force:
+            print("Warning. Without --corrects, rows that changed since an earlier import come in a second time.")
+        code = self._write(out, result.backup, options, table)
+        if code == 0:
+            print("Keep this file, outside the repository folder. Once it is imported, it is the one to give to "
+                  "--corrects or --undo.")
+        return code
 
-    def _check(self, options: argparse.Namespace) -> Result | None:
+    def _undo(self, options: argparse.Namespace) -> int:
+        """ Write the file that deletes every entry of an earlier backup.
+
+            :param options: Parsed command line
+            :return code: 0 when the file was written
+        """
+        if options.table is not None or options.corrects is not None:
+            print("--undo takes only the backup to undo: no table and no --corrects. Nothing was written.")
+            return 1
+        old: Path = options.undo
+        earlier = self._earlier(old)
+        if earlier is None:
+            return 1
+        out: Path = options.output or old.with_name(f"baby-tracker-undo-{old.stem.removeprefix('baby-tracker-')}.json")
+        live = sum(not entry["deleted"] for entry in earlier.entries)
+        print(f"{live} entries will be deleted when you import this file, with any changes made to them in the app.")
+        print("Entries logged in the app are not touched.")
+        code = self._write(out, Backup.undo(earlier, int(datetime.now(UTC).timestamp() * 1000)), options)
+        if code == 0:
+            print(f"Nothing is deleted until you import it. To bring the rows in again later, run your table with "
+                  f"--corrects {out}")
+        return code
+
+    def _earlier(self, path: Path) -> EarlierBackup | None:
+        """ Read the backup given to --corrects or --undo, printing why it can't be used.
+
+            :param path: The file
+            :return earlier: The backup, or None
+        """
+        try:
+            return EarlierBackup(path.read_bytes().decode("utf-8-sig"), datetime.now(UTC))
+        except OSError as error:
+            print(f"Can't open {path}: {error.strerror}. Nothing was written.")
+        except (Refused, UnicodeDecodeError) as error:
+            reason = str(error) if isinstance(error, Refused) else "It is not a baby tracker backup."
+            print(f"{path} can't be used. {reason} Give a file that convert.py wrote. Nothing was written.")
+        return None
+
+    def _default_name(self, table: Path, correction: bool) -> Path:
+        """ Name the backup after the table. A correction gets the next free number, so no earlier file is replaced.
+
+            :param table: The table file
+            :param correction: True with --corrects
+            :return out: Path next to the table
+        """
+        name = f"baby-tracker-paper-{table.stem}"
+        if not correction:
+            return table.with_name(f"{name}.json")
+        number = 1
+        while (out := table.with_name(f"{name}-correction-{number}.json")).exists():
+            number += 1
+        return out
+
+    def _check(self, options: argparse.Namespace, earlier: EarlierBackup | None) -> Result | None:
         """ Read and check the table, printing what is wrong or odd.
 
             :param options: Parsed command line
+            :param earlier: The backup this table corrects, if any
             :return result: A result with a backup, or None
         """
         table: Path = options.table
@@ -687,7 +1087,7 @@ class Command:
         except OSError as error:
             print(f"Can't open {table}: {error.strerror}")
             return None
-        result = converter.convert(text)
+        result = converter.convert(text, earlier)
         for note in result.warnings:
             print(f"Warning. {note}")
         if result.problems:
@@ -704,7 +1104,11 @@ class Command:
             :return options: Parsed options
         """
         parser = argparse.ArgumentParser(description="Turn a table of paper logs into a baby tracker backup file.")
-        parser.add_argument("table", type=Path, help="CSV file")
+        parser.add_argument("table", type=Path, nargs="?", help="CSV file")
+        parser.add_argument("--corrects", type=Path, metavar="OLD.json",
+                            help="the backup of the last import: changed and removed rows are replaced")
+        parser.add_argument("--undo", type=Path, metavar="OLD.json",
+                            help="no table: write a file that deletes every entry of this backup")
         parser.add_argument("-o", "--output", type=Path, help="backup file to write (default: next to the table)")
         parser.add_argument("--force", action="store_true", help="replace the backup file if it exists")
         parser.add_argument("--zone", type=str.strip, default="America/New_York",
@@ -713,7 +1117,7 @@ class Command:
         return parser.parse_args(args)
 
     def _summary(self, records: list[Record], zone_name: str) -> None:
-        """ Print the counts per kind, the dates covered and the zone.
+        """ Print the counts per kind and place, the dates covered and the zone.
 
             :param records: Rows of the table
             :param zone_name: Zone the times were read in
@@ -725,25 +1129,44 @@ class Command:
         print(f"{len(records)} rows of the table read.")  # without problems, every row is one entry
         days = [record.day for record in records]
         print(f"{len(records)} entries from {min(days):%m/%d/%Y} to {max(days):%m/%d/%Y}.")
+        print("Entries per place:")
+        for name, count in Places().counts(records):
+            print(f"    {name}: {count}")
         print(f"Times read in the time zone {zone_name}.")
 
-    def _write(self, table: Path, out: Path, backup: str, force: bool) -> int:
-        """ Write the backup without replacing anything by accident.
+    def _changes(self, old: Path, changes: Changes) -> None:
+        """ Say what a correction does.
 
-            :param table: The table file, which is never written over
-            :param out: Where the backup goes
+            :param old: The backup that is corrected
+            :param changes: Counts of entries
+        """
+        print(f"Compared with {old.name}: {changes.new} new, {changes.unchanged} unchanged, {changes.deleted} to be "
+              "deleted.")
+        print("A row you changed counts as one new entry and one to be deleted.")
+
+    def _write(self, out: Path, backup: str, options: argparse.Namespace, table: Path | None = None) -> int:
+        """ Write the file without replacing anything by accident.
+
+            :param out: Where it goes
             :param backup: File content
-            :param force: True to replace an existing backup
+            :param options: Parsed command line
+            :param table: The table file, which is never written over
             :return code: 0 when written
         """
-        if out.exists() and out.samefile(table):
+        if table is not None and out.exists() and out.samefile(table):
             print("The backup can't be written over the table. Choose another name with -o.")
             return 1
         try:
-            with out.open("w" if force else "x", encoding="utf-8", newline="") as file:
+            with out.open("w" if options.force else "x", encoding="utf-8", newline="") as file:
                 file.write(backup)
         except FileExistsError:
-            print(f"{out} is already there. Nothing was written. Add --force to replace it.")
+            if options.corrects is None and options.undo is None:
+                print(f"{out} is already there. Nothing was written. To correct rows you already imported, run again "
+                      "with --corrects and the file you imported last: the old versions are then deleted in the app. "
+                      "To replace the file instead, add --force.")
+            else:
+                print(f"{out} is already there. Nothing was written. Choose another name with -o, or add --force to "
+                      "replace it.")
             return 1
         except OSError as error:
             print(f"Can't write {out}: {error.strerror}")
