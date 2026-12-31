@@ -286,9 +286,6 @@ async function readNotices(db: AppDb): Promise<NoticeData> {
 const trueKeys = (records: readonly ({ key: string; value: unknown } | undefined)[]): Set<string> =>
   new Set(records.flatMap((r) => (r?.value === true ? [r.key] : [])));
 
-/** Whether one of a question's answers is `true`, given on either phone. */
-const answered = (yes: Set<string>, keys: string[]): boolean => keys.some((k) => yes.has(k));
-
 /** The list inside one transaction: `add` what happened, then `save`. */
 async function openNotices(db: AppDb) {
   const data = await readNotices(db);
@@ -323,7 +320,7 @@ async function openNotices(db: AppDb) {
       const over = data.list.length - NOTICES_MAX;
       if (over <= 0) return;
       const yes = trueKeys(await db.sharedSettings.bulkGet(data.list.flatMap(conflictKeys)));
-      const settled = data.list.map((o) => answered(yes, conflictKeys(o)));
+      const settled = data.list.map((o) => isSettled(yes, o));
       const order = [...data.list.filter((_, i) => settled[i]), ...data.list.filter((o, i) => !settled[i] && !o.medicine && !o.lost)];
       const go = new Set(order.slice(0, over));
       data.list = data.list.filter((o) => !go.has(o));
@@ -375,9 +372,21 @@ async function refuseSecondTimer(db: AppDb, id: string, kind: unknown): Promise<
 /** What a notice shows: its own values and the entry's edit number. A later answer must still name it. */
 const versionOf = (n: StoredNotice, row: Row | undefined): string => stable([n.other, n.change ?? null, row?.localSeq ?? null]);
 
+/** The `rev` of each replaced version a question stands for. Another kind of notice has none. */
+const beatenRevs = (n: StoredNotice): number[] =>
+  n.keys.filter((k) => k.startsWith('beaten:')).map((k) => Number(k.split(':')[2]));
+
 /** The `pair:` records of a question about replaced versions, one for each it stands for (4.5). Else none. */
-const conflictKeys = (n: StoredNotice): string[] =>
-  n.keys.filter((k) => k.startsWith('beaten:')).map((k) => conflictKey(n.id, Number(k.split(':')[2])));
+const conflictKeys = (n: StoredNotice): string[] => beatenRevs(n).map((rev) => conflictKey(n.id, rev));
+
+/**
+ * Whether the answer about the newest version the question stands for is `true`, given on either phone. One about an
+ * older version does not settle it: that parent may not have seen the later change (4.5, ADR 0086).
+ */
+const isSettled = (yes: Set<string>, n: StoredNotice): boolean => {
+  const revs = beatenRevs(n);
+  return revs.length > 0 && yes.has(conflictKey(n.id, revs.reduce((a, b) => Math.max(a, b))));
+};
 
 const lookAgain = () => new ConflictError('These entries changed. Look again.', 'entry-changed');
 
@@ -453,7 +462,7 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     if (keys.length === 0) return false;
     const waiting = !state?.stopped && (state?.first || state?.paging);
     const row = rowOf(n, facts);
-    if (waiting || !row || answered(facts.yes, keys)) return true;
+    if (waiting || !row || isSettled(facts.yes, n)) return true;
     const current = readable('entries', row);
     return !n.lost && current !== null && comparable('entries', current, NOT_VALUES) === comparable('entries', n.other!, NOT_VALUES);
   }
@@ -742,13 +751,18 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     const row = await table(name).get(id);
     if (!row) return null;
     const same = row.localSeq === item.seq; // unchanged since it was sent
-    const newer = record !== undefined && isNewer(record) ? record : null;
+    // A late reply from before a server restore: the clean row has had a higher rev since the request left, so nothing of
+    // this result goes into it. With the sent rev still there, the lower one is right, as after two restores (3.2).
+    const late = row.dirty !== 1 && isRev(row.rev) && isRev(result.rev) && row.rev > result.rev && row.rev !== item.base;
+    const newer = !late && record !== undefined && isNewer(record) ? record : null;
     let next: Row | null = null;
     if (outcome === 'refused') {
       const code = REFUSED_CODES.includes(result.code!) ? result.code! : 'bad-record';
       if (same) out.refused.push({ table: name, id, code });
       // The server lacks the offered row: unsent, or the next fetch would replace it.
       if (item.offer) next = { ...row, dirty: 1 };
+    } else if (late) {
+      // The row stays. A `lost` version below is still listed, judged against the row as it is.
     } else if (newer && same) {
       out.held.push({ table: name, id });
     } else if (outcome === 'stored' || outcome === 'same' || record === undefined) {
