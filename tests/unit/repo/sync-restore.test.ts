@@ -324,4 +324,15 @@ describe('D-04.8 D-07 #270 after a server restore an older rev can be the right 
     }));
     expect(await row(h, ID)).toMatchObject({ rev: R(100), dirty: 1 });
   });
+
+  test('D-04.8 #270 a late refused offer of a row whose rev has risen meanwhile still marks it unsent', async () => {
+    const h = await offering();
+    const first = await prepare(h);
+    const second = await prepare(h); // the same offer; refused by the server after it was restored, this reply arrives last
+    await answered(h, first, 'stored', R(120));
+    await h.sync.apply(second, reply(second, {
+      results: [result(second.request.push[0]!, 0, { outcome: 'refused', rev: null, code: 'full', seq: 0 })],
+    }));
+    expect(await row(h, ID)).toMatchObject({ rev: R(120), dirty: 1 });
+  });
 });
