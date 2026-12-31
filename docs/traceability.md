@@ -5668,7 +5668,7 @@ Made-up entries only.
 
 ## #290 Phase 4 piece 4a: feed and diaper figures (S-02, S-03, F-05)
 
-Design stats-and-charts.md sections 3, 4.3 and 4.4, table S-02.1 to S-02.5, S-02.7 and S-03.1. Written before the code (`src/domain/stats/feeds.ts` and `diapers.ts`). Figures only: the tabs (S-02.6, S-03.2) are not in this part. A row with `%s` or `%h` stands for each of its cases.
+Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-02.1 to S-02.5, S-02.7 and S-03.1. Written before the code (`src/domain/stats/feeds.ts` and `diapers.ts`). Figures only: the tabs (S-02.6, S-03.2) are not in this part. A row with `%s` or `%h` stands for each of its cases.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
@@ -5690,19 +5690,24 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4, table S-02.1 to S-02.5, S-02
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 nursing time per day, left and right | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the averages use the counted days, the 10th, 11th and 13th | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the average time between feeds, with the number of pairs | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the time between feeds of each day, hollow days too | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the range average is over all pairs of counted days, not over the days averages | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 an empty log: zeros, null averages and no pair | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 other kinds of entries are no feeds | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair across a day without feeds does not count | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a day with one feed after a gap has no time between feeds, not 0 | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair across midnight between counted days counts | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair from a partly logged day does not count | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 the day before the range counts for the pair into its first day | failing (no code yet) |
 | S-02, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 D-11 the day before the range is a day of the home zone | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a partly logged day before the range gives no pair | failing (no code yet) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 no pair ends on the first day, on a partly logged day or today | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 the first day, a partly logged day and today have a value but no pair in the range average | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 today takes the pair across midnight from a counted day | failing (no code yet) |
 | S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 D-05 a deleted feed is in no figure and its neighbours make the pair | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 an entry that starts after now is left out until its time comes | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 nursing 2:00 to 2:20 and a bottle at 2:25 are 2 feeds, 25 min apart | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 two feeds at the same time are 2 feeds with 0 between them | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 two feeds at the same moment and no other give a real 0, not null | failing (no code yet) |
 | S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 F-05 solids take part in the pairs | failing (no code yet) |
 | S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 F-05 a day of solids alone is a logged feed day | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 the day has the known amounts and says how many bottles lack one | failing (no code yet) |
@@ -5720,6 +5725,11 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4, table S-02.1 to S-02.5, S-02
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer counts up to now | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running timer across midnight is split | failing (no code yet) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a timer running exactly 24 h still counts; a longer one is left out | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a nursing timer over 24 h is in no figure and no day state, and is reported | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a nursing timer over 24 h makes no pair with the feeds around it | failing (no code yet) |
+| S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-05 a deleted or a stopped long feed and a long sleep timer are not reported | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer of length 0 is not \"without a length\": %s | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a stopped feed of length 0 today is \"without a length\" | failing (no code yet) |
 | S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-05 a deleted nursing feed adds no time | failing (no code yet) |
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 spring forward: the time between feeds is the real time | failing (no code yet) |
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 fall back: the time between feeds is the real time | failing (no code yet) |

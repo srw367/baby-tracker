@@ -5,9 +5,11 @@
 //             bottleVolume: { value, unit },     known amounts, in the phone's unit, rounded once
 //             bottlesWithoutAmount,              above 0: the day reads "at least"
 //             breastMs: { left, right },         cut to the day
-//             breastWithoutLength }[],           above 0: the day reads "at least"
+//             breastWithoutLength,               above 0: the day reads "at least"; a running timer never counts
+//             betweenMs | null }[],              pairs whose later feed is on the day, hollow days too (decision 431)
 //     averages: { feeds, bottleVolume, nursing },  each as average() of days.ts; nursing is left + right in ms
-//     between: { meanMs | null, pairs },           from the start of one feed to the start of the next
+//     between: { meanMs | null, pairs },           from the start of one feed to the start of the next; counted days only
+//     longTimers,                                  running nursing timers over 24 h, left out
 //   }
 import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
@@ -16,7 +18,7 @@ import { feedFigures } from '../../../src/domain/stats/feeds';
 import { summarizeDay } from '../../../src/domain/summary';
 import type { DayKey, Entry, IanaZone } from '../../../src/domain/types';
 import { DAY, feedFromSegments, HOUR, MIN, NOW, NY, seg } from '../../fixtures/builders';
-import { bottle, diaper, edt, est, nursing, solids, statsData, uid } from '../../fixtures/stats';
+import { bottle, diaper, edt, est, night, nursing, solids, statsData, uid } from '../../fixtures/stats';
 
 interface FeedDay {
   day: DayKey;
@@ -29,11 +31,13 @@ interface FeedDay {
   bottlesWithoutAmount: number;
   breastMs: { left: number; right: number };
   breastWithoutLength: number;
+  betweenMs: number | null;
 }
 interface FeedFigures {
   days: FeedDay[];
   averages: { feeds: Average; bottleVolume: Average; nursing: Average };
   between: { meanMs: number | null; pairs: number };
+  longTimers: number;
 }
 type Unit = 'us' | 'metric';
 
@@ -44,6 +48,8 @@ const dayOf = (got: FeedFigures, day: string): FeedDay => got.days.find((d) => d
 /** [total, breast, bottle, solids]. */
 const counts = (d: FeedDay) => [d.feedCount, d.breastCount, d.bottleCount, d.solidsCount];
 const nursed = (d: FeedDay) => [d.breastMs.left / MIN, d.breastMs.right / MIN];
+/** The time between feeds of each day, in minutes. */
+const perDay = (got: FeedFigures) => got.days.map((d) => (d.betweenMs === null ? null : d.betweenMs / MIN));
 /** The time between feeds, from a hand-added sum of minutes. */
 const between = (totalMinutes: number, pairs: number) => ({ meanMs: (totalMinutes * MIN) / pairs, pairs });
 const expectBetween = (got: FeedFigures, totalMinutes: number, pairs: number) => {
@@ -141,12 +147,28 @@ describe('S-02.1 the fixture week', () => {
     expectBetween(figures(WEEK), 3750, 14);
   });
 
+  test('S-02.1 the time between feeds of each day, hollow days too', () => {
+    // 9th (first): 360, 420. 10th: 1500 / 6. 11th: 1320 / 5. 12th: no feed. 13th: 930 / 3, nothing over the gap.
+    // 14th (partial): 540 (from the 13th) and 360. 15th (today): 180; the pair from the partial 14th does not count.
+    expect(perDay(figures(WEEK))).toEqual([390, 250, 264, null, 310, 450, 180]);
+  });
+
+  test('S-02.1 the range average is over all pairs of counted days, not over the days averages', () => {
+    const got = figures(WEEK);
+    const counted = got.days.filter((d) => d.state === 'counted').map((d) => d.betweenMs!);
+    const ofDays = counted.reduce((a, b) => a + b, 0) / counted.length; // (250 + 264 + 310) / 3 = 274.67 min
+    expect(ofDays).toBeCloseTo((824 * MIN) / 3, 3);
+    expectBetween(got, 3750, 14); // 267.86 min
+  });
+
   test('S-02.1 an empty log: zeros, null averages and no pair', () => {
     const got = figures([]);
     expect(got.days.map((d) => d.state)).toEqual(['before', 'before', 'before', 'before', 'before', 'before', 'today']);
     expect(got.days.every((d) => d.feedCount === 0 && d.bottleVolume.value === 0 && d.breastMs.left + d.breastMs.right === 0)).toBe(true);
     for (const a of Object.values(got.averages)) expect(a).toMatchObject({ mean: null, days: 0 });
     expect(got.between).toEqual({ meanMs: null, pairs: 0 });
+    expect(got.days.every((d) => d.betweenMs === null)).toBe(true);
+    expect(got.longTimers).toBe(0);
   });
 
   test('S-02.1 other kinds of entries are no feeds', () => {
@@ -163,12 +185,20 @@ describe('S-02.2 which pairs count', () => {
     // 10th counted (its earlier day, the 9th, is before the log): 360 + 360. 12th: 360 + 360. No pair over the 11th.
     const got = figures([oz(1, est('2027-01-08 09:00'), 4), ...fullDay(10, '2027-01-10'), ...fullDay(20, '2027-01-12')], '2027-01-08', '2027-01-12');
     expectBetween(got, 1440, 4);
+    expect(perDay(got)).toEqual([null, null, 360, null, 360]); // the 8th is the first day, with one feed
+  });
+
+  test('S-02.2 a day with one feed after a gap has no time between feeds, not 0', () => {
+    const got = figures([oz(1, est('2027-01-09 09:00'), 4), oz(2, est('2027-01-12 09:00'), 4)], '2027-01-09', '2027-01-12');
+    expect(got.days.map((d) => d.state)).toEqual(['first', 'none', 'none', 'partial']);
+    expect(got.days.map((d) => d.betweenMs)).toEqual([null, null, null, null]);
   });
 
   test('S-02.2 a pair across midnight between counted days counts', () => {
     // As above but on neighbouring days: the 20:00 to 08:00 pair of 720 is added.
     const got = figures([oz(1, est('2027-01-08 09:00'), 4), ...fullDay(10, '2027-01-10'), ...fullDay(20, '2027-01-11')], '2027-01-08', '2027-01-11');
     expectBetween(got, 2160, 5);
+    expect(perDay(got)).toEqual([null, null, 360, 480]); // the 11th: 720 across midnight, 360, 360
   });
 
   test('S-02.2 a pair from a partly logged day does not count', () => {
@@ -185,6 +215,7 @@ describe('S-02.2 which pairs count', () => {
     const entries = [oz(1, est('2027-01-09 09:00'), 4), ...fullDay(10, '2027-01-10'), ...fullDay(20, '2027-01-11')];
     const got = figures(entries, '2027-01-11', '2027-01-11');
     expectBetween(got, 1440, 3); // 720 from the 10th, 360, 360
+    expect(perDay(got)).toEqual([480]);
     expect(got.days).toHaveLength(1);
     expect(got.days[0]!.feedCount).toBe(3);
   });
@@ -205,7 +236,7 @@ describe('S-02.2 which pairs count', () => {
     expectBetween(got, 720, 2);
   });
 
-  test('S-02.2 no pair ends on the first day, on a partly logged day or today', () => {
+  test('S-02.2 the first day, a partly logged day and today have a value but no pair in the range average', () => {
     const got = figures(
       [...fullDay(1, '2027-01-13'), oz(10, est('2027-01-14 08:00'), 4), oz(11, est('2027-01-15 08:00'), 4), oz(12, est('2027-01-15 14:00'), 4)],
       '2027-01-13',
@@ -213,6 +244,15 @@ describe('S-02.2 which pairs count', () => {
     );
     expect(got.days.map((d) => d.state)).toEqual(['first', 'partial', 'today']);
     expect(got.between).toEqual({ meanMs: null, pairs: 0 });
+    // 13th: 360, 360. 14th: 720 from the first day. 15th: 360 only, the pair from the partial 14th does not count.
+    expect(perDay(got)).toEqual([360, 720, 360]);
+  });
+
+  test('S-02.2 today takes the pair across midnight from a counted day', () => {
+    const got = figures([oz(1, est('2027-01-13 09:00'), 4), ...fullDay(10, '2027-01-14'), oz(20, est('2027-01-15 08:00'), 4)]);
+    expect(dayOf(got, '2027-01-15').state).toBe('today');
+    expect(dayOf(got, '2027-01-15').betweenMs).toBe(720 * MIN);
+    expectBetween(got, 1380 + 360 + 360, 3); // into the 14th: 23 h from the first day, 360, 360; today's 720 is not in it
   });
 
   test('S-02.2 D-05 a deleted feed is in no figure and its neighbours make the pair', () => {
@@ -251,6 +291,13 @@ describe('S-02.3 every feed counts separately, solids too', () => {
     const got = figures([older, ...fullDay(2, '2027-01-12'), solids(9, est('2027-01-12 14:00'))], '2027-01-12', '2027-01-12');
     expect(got.days[0]!.feedCount).toBe(4);
     expectBetween(got, 720, 3); // 360, 0, 360
+    expect(perDay(got)).toEqual([240]);
+  });
+
+  test('S-02.3 two feeds at the same moment and no other give a real 0, not null', () => {
+    const at = est('2027-01-12 14:00');
+    const got = figures([oz(1, at, 4), solids(2, at)], '2027-01-12', '2027-01-12');
+    expect([got.days[0]!.state, got.days[0]!.betweenMs]).toEqual(['first', 0]);
   });
 
   test('S-02.3 F-05 solids take part in the pairs', () => {
@@ -416,6 +463,54 @@ describe('S-02.7 nursing time per day', () => {
     expect(exact.days.map(nursed)).toEqual([[2 * 60, 0], [22 * 60, 0]]);
     const over = figures([nursing(1, NOW - DAY - 1, null)], '2027-01-14', '2027-01-15');
     expect(over.days.map((d) => [d.feedCount, ...nursed(d)])).toEqual([[0, 0, 0], [0, 0, 0]]);
+    expect([exact.longTimers, over.longTimers]).toEqual([0, 1]);
+  });
+
+  test('S-02.7 a nursing timer over 24 h is in no figure and no day state, and is reported', () => {
+    // An older feed, so that the log does not start with the timer. It started 14 Jan 21:59.
+    const older = oz(1, est('2027-01-09 09:00'), 4);
+    const got = figures([older, nursing(2, NOW - DAY - 1, null)], '2027-01-14', '2027-01-15');
+    expect(got.days.map((d) => [d.state, d.feedCount, d.breastCount, d.breastWithoutLength, d.betweenMs, ...nursed(d)])).toEqual([
+      ['none', 0, 0, 0, null, 0, 0],
+      ['today', 0, 0, 0, null, 0, 0],
+    ]);
+    expect(got.between).toEqual({ meanMs: null, pairs: 0 });
+    expect(got.longTimers).toBe(1);
+  });
+
+  test('S-02.7 a nursing timer over 24 h makes no pair with the feeds around it', () => {
+    // The timer started on the 13th at 10:00, between the feeds of a counted day.
+    const got = figures(
+      [oz(1, est('2027-01-12 09:00'), 4), ...fullDay(10, '2027-01-13'), nursing(2, est('2027-01-13 10:00'), null)],
+      '2027-01-13',
+      '2027-01-13',
+    );
+    expect([got.days[0]!.state, got.days[0]!.feedCount, ...nursed(got.days[0]!)]).toEqual(['counted', 3, 0, 0]);
+    expectBetween(got, 2100, 3); // 23 h from the 12th, 360, 360
+    expect(got.averages.nursing).toMatchObject({ mean: 0, days: 1 });
+    expect(got.longTimers).toBe(1);
+  });
+
+  test('S-02.7 D-05 a deleted or a stopped long feed and a long sleep timer are not reported', () => {
+    const got = figures([
+      feedFromSegments([seg('left', NOW - 2 * DAY, null)], { id: uid(1), deleted: 1 }),
+      nursing(2, NOW - 3 * DAY, NOW - 3 * DAY + HOUR),
+      night(3, NOW - 2 * DAY, null),
+    ]);
+    expect(got.longTimers).toBe(0);
+  });
+
+  test.each([
+    ['one side', [seg('left', NOW, null)]],
+    ['a side of length 0 and the running one', [seg('left', NOW, NOW), seg('right', NOW, null)]],
+  ])('S-02.7 a running nursing timer of length 0 is not "without a length": %s', (_label, segments) => {
+    const got = figures([feedFromSegments(segments)], '2027-01-15', '2027-01-15');
+    expect([got.days[0]!.feedCount, got.days[0]!.breastWithoutLength, ...nursed(got.days[0]!)]).toEqual([1, 0, 0, 0]);
+  });
+
+  test('S-02.7 a stopped feed of length 0 today is "without a length"', () => {
+    const got = figures([nursing(1, NOW, NOW)], '2027-01-15', '2027-01-15');
+    expect(got.days[0]!.breastWithoutLength).toBe(1);
   });
 
   test('S-02.7 D-05 a deleted nursing feed adds no time', () => {
@@ -444,6 +539,7 @@ describe('S-02 D-10 D-11 clock changes and the home zone', () => {
       SPRING,
     );
     expectBetween(got, 2820, 6); // 660, 360, 480, 540 (9 h over the change), 360, 420
+    expect(perDay(got)).toEqual([500, 440]);
   });
 
   test('S-02.2 TZ-04 fall back: the time between feeds is the real time', () => {
@@ -463,6 +559,7 @@ describe('S-02 D-10 D-11 clock changes and the home zone', () => {
     );
     expect(got.days.map((d) => d.feedCount)).toEqual([3, 3]); // 23:30 is still the 25-hour day
     expectBetween(got, 3150, 6); // 660, 360, 480, 660 (11 h over the change), 360, 630
+    expect(perDay(got)).toEqual([500, 550]);
   });
 
   test.each([
