@@ -140,6 +140,11 @@ describe('S-01.2 the longest stretch is at full length on the day it ended', () 
     expect(days.map((d: SleepDay) => d.totalMs)).toEqual([4 * HOUR, 0]);
   });
 
+  test('S-01.2 a sleep ending exactly at 00:00 counts on the day that is ending', () => {
+    const { days } = figures([night(1, est('2027-01-11 20:00'), est('2027-01-12 00:00'))], '2027-01-11', '2027-01-12');
+    expect(days.map((d: SleepDay) => d.longestMs)).toEqual([4 * HOUR, null]);
+  });
+
   test('S-01.2 a counted day on which no stretch ended has none and is not in that average', () => {
     // Merged 12 Jan 20:00 to 14 Jan 02:00: nothing ends on the 13th, which is full of sleep.
     const got = figures(

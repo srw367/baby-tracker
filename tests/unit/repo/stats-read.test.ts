@@ -4,7 +4,7 @@
 //                                      first: { sleep, feeds, diapers, outings, medicine, temperature } }
 // Made-up data only. NOW = 15 Jan 2027, 10 PM in New York.
 import { describe, expect, test } from 'vitest';
-import { statsDays } from '../../../src/domain/stats/days';
+import { dayStates, statsDays } from '../../../src/domain/stats/days';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
 import type { Entry, EntryRecord } from '../../../src/domain/types';
 import type { StatsData } from '../../../src/repo/stats-read';
@@ -143,5 +143,62 @@ describe('S-01 from the store to the sleep figures', () => {
     );
     const got = await figures(h, '2027-01-12', '2027-01-12');
     expect(got.days[0]!.naps).toEqual({ count: 1, ms: 90 * MIN });
+  });
+});
+
+describe('S-01.8 the edges of the read (design 7.1)', () => {
+  const figures = async (h: Harness, from: string, to: string) => sleepFigures(await read(h, from, to), statsDays(from, to, NY));
+
+  test('S-01.8 of the 24 hours after the range only the night sleeps are returned, and none is counted', async () => {
+    const h = await withEntries(
+      night(1, est('2027-01-13 00:00'), est('2027-01-13 01:00')),
+      night(2, est('2027-01-13 23:59'), est('2027-01-14 01:00')),
+      night(3, est('2027-01-14 00:00'), est('2027-01-14 01:00')), // 24 h after: not read
+      sleep(4, est('2027-01-13 09:00'), est('2027-01-13 10:00')), // a nap
+      diaper(5, est('2027-01-13 09:00')),
+      diaper(6, est('2027-01-13 10:00'), { startZone: 'Mars/Olympus' }),
+      night(7, est('2027-01-13 02:00'), est('2027-01-13 03:00'), { deleted: 1 }),
+      night(8, est('2027-01-13 04:00'), est('2027-01-13 05:00'), { startZone: 'Mars/Olympus' }),
+    );
+    const data = await read(h, '2027-01-12', '2027-01-12');
+    expect(ids(data)).toEqual([uid(1), uid(2)]);
+    expect(data.unreadable).toBe(0);
+  });
+
+  test.each([
+    ['later', '22:00', '23:00', '01:00', 1],
+    ['from 00:00 on', '20:00', '00:00', '00:00', 4],
+  ])('S-01.8 a night %s, after the range, is in no day and no figure', async (_label, from, to, nextFrom, hours) => {
+    const end = to === '00:00' ? est('2027-01-13 00:00') : est(`2027-01-12 ${to}`);
+    const h = await withEntries(night(1, est(`2027-01-12 ${from}`), end), night(2, est(`2027-01-13 ${nextFrom}`), est('2027-01-13 06:00')));
+    const got = await figures(h, '2027-01-12', '2027-01-12');
+    expect(got.days.map((d) => [d.day, d.totalMs, d.longestMs])).toEqual([['2027-01-12', hours * HOUR, hours * HOUR]]);
+  });
+
+  test('S-01.8 a timer over 24 h does not make a day first', async () => {
+    const h = await withEntries(sleep(1, NOW - 40 * DAY, null), nursing(2, NOW - 3 * DAY, null));
+    const data = await read(h);
+    expect(data.first).toEqual(NOTHING);
+    expect(dayStates(statsDays('2027-01-13', '2027-01-15', NY), data, 'feeds')).toEqual(['before', 'before', 'today']);
+    expect(dayStates(statsDays('2027-01-13', '2027-01-15', NY), data, 'sleep')).toEqual(['before', 'before', 'today']);
+  });
+
+  test('S-01.8 first skips entries that cannot be read', async () => {
+    const h = await withEntries(
+      diaper(1, est('2026-03-01 09:00'), { startZone: 'Mars/Olympus' }),
+      diaper(2, est('2026-06-01 09:00')),
+    );
+    expect((await read(h)).first.diapers).toBe(est('2026-06-01 09:00'));
+  });
+
+  test('S-01.8 / S-09 outings are read from 2 days before the Monday of the first week, other kinds not', async () => {
+    // The range starts on Saturday the 9th; its week starts on Monday the 4th.
+    const h = await withEntries(
+      outing(1, est('2027-01-01 23:00')),
+      outing(2, est('2027-01-02 00:00')),
+      outing(3, est('2027-01-04 09:00')),
+      diaper(4, est('2027-01-04 09:00')),
+    );
+    expect(ids(await read(h))).toEqual([uid(2), uid(3)]);
   });
 });

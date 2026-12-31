@@ -78,7 +78,8 @@ A day looks partly logged when, by home-zone clock:
 
 Every average is shown with its days: "Average 13 h 20 min · 5 full days". When days of the range
 are left out, a line says so: "Not in the average: today, 1 partly logged day." With no counted
-day it says "No full day yet" and draws no average.
+day it says "No full day yet" and draws no average. `average()` counts the first day apart from
+the partly logged ones; the wording on the screen is piece 3.
 
 **Outings, medicine and temperature** need not happen every day, so nothing logged can be a real
 zero. Their days are: `today`; `before` (before the first entry of that kind); `none` when no entry
@@ -94,7 +95,8 @@ as "none logged".
 - A running timer counts up to now. One that has run for more than 24 hours can't be saved as it
   is (`MAX_INTERVAL_MS`, `src/domain/limits.ts:8`) and was probably forgotten, so Stats leave it
   out and say so: "A sleep timer has run for more than 24 hours and is left out." Home still counts
-  it.
+  it. "Left out" means everywhere in Stats, also of the day states and `first`, so such a timer
+  doesn't make a day `first`.
 - An entry that starts after now (5 minutes ahead is allowed) is left out until its time comes.
 
 `validateEntry` builds a time zone formatter for each zone it checks (`src/time/zones.ts:22-30`),
@@ -132,8 +134,9 @@ on the Stats screen (section 3.3): an entry that can't be read, and a timer over
   total and the night are rounded, the nap is their difference.
 - **Longest stretch**: the longest merged sleep, nap or night, at its **full length on the day it
   ended** (ADR 0081). 8 PM to 6 AM is 10 h on the morning's day, not 4 h and 6 h. The running
-  stretch belongs to today, so far. A day on which no sleep ended has none. Average: counted days
-  that have one.
+  stretch belongs to today, so far. A sleep that ends exactly at 00:00 counts on the day that is
+  ending (days are half-open, as in the Timeline). A day on which no sleep ended has none. Average:
+  counted days that have one.
 
 ### 4.3 Feeds [S-02, F-05] (ADR 0085)
 
@@ -366,6 +369,12 @@ One read by the `start` index from 2 days before the range (for outings, before 
 its end, plus the `running` index, like `listByDay` (`entries.ts:1061`). The 2 days are for sleeps
 that began earlier and for the feed before the first one. `first` is one short look per kind in the
 `[kind+start]` index. Places and settings come from the settings repository.
+
+- The read also takes the entries that start up to 24 hours after the range, so that a nap at the
+  end of a past range loses its night minutes. Only the night sleeps among them are handed on, only
+  for that: they appear as no day and in no figure.
+- `unreadable` counts the read window without those 24 hours.
+- `first` skips deleted and unreadable entries.
 
 | | Entries |
 | --- | --- |
