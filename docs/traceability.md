@@ -5608,3 +5608,37 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | D-11, S-13 | 1 | `tests/unit/domain/summary.test.ts` | D-11 S-13.53 home zone Asia/Kolkata (UTC+5:30): the window and "tonight" use 16:00 there (10:30Z) | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285) | passing |
+
+## #288 piece 3b: Stats screen, Sleep tab, refresh and measurement (design stats-and-charts.md 3, 5, 6, 7)
+
+Tests written before the code. Made-up week: `tests/integration/stats-support.ts`. "failing" until the screen exists.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01 | 4 | `tests/unit/ui/router-stats.test.ts` | S-01.11 %s is a Stats route and formats back to itself; the tab and the range are told apart; %s has an unknown tab or range, so it is the overview | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.11 <hash> shows Sleep with 7 days | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats is the third item in the bar and opens Sleep with 7 days | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 no tab leads to a screen that is not built | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 7 days: average, bars, legend, what is left out, and the longest stretch | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the chosen day starts at yesterday; ‹ and › step through the days and stop at both ends | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a tap in the chart chooses the day, and Open day shows that day in the Timeline | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the table says what the bars show, day by day | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 30 days: the range, the average, the bars, the days left out and 30 table rows | failing |
+| S-01, D-11 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-11 the days are the home zone days, and the screen says so | failing |
+| S-01, D-10 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-10 on the spring forward night today counts 5 hours from midnight to 6 AM | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an empty log: both charts say that nothing is logged and draw no average | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a failed read shows words and Try again, not a blank or half drawn screen | failing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats works offline | failing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at <320\|375\|412> px (also with large text): no side scrolling and targets of at least 48 px | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 two incoming changes inside the pause redraw once, after it, and keep the chosen day, scroll, table and focus | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a change that leaves the sleep figures as they are redraws nothing | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a save from this screen (Undo) redraws once and keeps the chosen day | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 nothing is read or redrawn for Stats once it is left | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 while a sleep timer runs the figures move on | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 midnight moves the range of <7\|30> days | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 coming back to the app days later moves the range, over the new year | failing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 Back leaves Stats in one step, also after changing the range, and focus stays on the pressed button | failing |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (guards piece 2 and 3a code) |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all | passing |
+| S-08 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 with 2 years of data each chart is drawn in time after the tap, on Sleep at 7 and 30 days (median of 3 under 1.5 s) | failing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else | passing |
