@@ -22,7 +22,7 @@ const h = (hours: number, minutes = 0) => hours * HOUR + minutes * MIN;
 const jan = (wall: string) => est(`2027-01-${wall}`);
 
 // Sat 9 to Fri 15 (today, 10 PM). Each line says which bar of sleep per day gets it. The longest stretch of a day is
-// the sleep that ended on it: none, 10h, 10h, nothing logged, 1h, 6h, 6h.
+// the sleep that ended on it: none, 10h, 10h, no sleep ended (its bar has the night of the 11th), 1h, 6h, 6h.
 const WEEK: Entry[] = [
   night(1, jan('09 20:00'), jan('10 06:00')), //   bar 10, night 600
   sleep(2, jan('10 12:00'), jan('10 15:00')), //   bar 10, nap 180
@@ -166,7 +166,7 @@ describe('S-01.10 words', () => {
       expect(chart.columns[6]!.text).toContain('so far');
     }
     expect(perDay.columns[0]!.text).toContain('no sleep counted');
-    expect(longest.columns[3]!.text).toContain('nothing logged');
+    expect(longest.columns[3]!.text).toBe('no sleep ended');
     expect(longest.columns[1]!.text).toContain('10 h 0 min');
   });
 
@@ -182,7 +182,7 @@ describe('S-01.10 words', () => {
       expect(chart.table.rows[6]!.join(' | ')).toContain('so far');
     }
     expect(perDay.table.rows[0]!.join(' | ')).toContain('no sleep counted');
-    expect(longest.table.rows[3]!.join(' | ')).toContain('nothing logged');
+    expect(longest.table.rows[3]!.slice(1)).toEqual(['no sleep ended']);
     expect(perDay.table.rows[1]!.slice(1)).toEqual(['13 h 0 min', '10 h 0 min', '3 h 0 min']);
     expect(longest.table.rows[5]!.join(' | ')).toContain('6 h 0 min');
   });
@@ -353,7 +353,7 @@ describe('S-19.1 "What is a full day?" on the Sleep tab', () => {
   });
 });
 
-// #323, decision 464: the longest stretch says "no sleep ended" for a day on which something was logged.
+// #323, decision 464: "nothing logged" only if no entry starts on the day and sleep per day has no sleep for it.
 describe('S-01.47 longest stretch: "no sleep ended" or "nothing logged"', () => {
   const later = sleep(40, jan('14 12:00'), jan('14 13:00')); // the only sleep: the days before it are before the sleep log
   const onDay = (entries: Entry[], d: string, now = NOW) => {
@@ -416,9 +416,19 @@ describe('S-01.47 longest stretch: "no sleep ended" or "nothing logged"', () => 
 
   test('S-01.50 today with something logged and no sleep ended says "no sleep ended", not "nothing logged"', () => {
     const got = onDay([diaper(41, jan('15 09:00')), later], '01-15');
-    // The PO has not given today's words: "no sleep ended yet" or with the mark ", so far".
-    expect(got.text).toMatch(/^no sleep ended( yet|, so far)?$/);
-    expect(got.cell).toMatch(/^no sleep ended( yet)?$/);
+    expect(got).toEqual({ text: 'no sleep ended yet', cell: 'no sleep ended yet' });
+  });
+
+  test('S-01.52 a day with sleep in its bar and no entry of its own says "no sleep ended", not "nothing logged"', () => {
+    const bedtime = night(39, jan('11 21:00'), jan('11 23:30')); // in the bar of the 12th, ended on the 11th
+    const { perDay, longest } = vm([bedtime, later], '2027-01-12', '2027-01-12');
+    expect(perDay.columns[0]!.text).toBe('2 h 30 min: night before 2 h 30 min, naps 0 min, first day');
+    expect([longest.columns[0]!.text, longest.table.rows[0]![1]]).toEqual(['no sleep ended', 'no sleep ended']);
+  });
+
+  test('S-01.52 the same today: a bedtime of last evening is sleep the card shows', () => {
+    const bedtime = night(39, jan('14 21:00'), jan('14 23:30'));
+    expect(onDay([bedtime], '01-15')).toEqual({ text: 'no sleep ended yet', cell: 'no sleep ended yet' });
   });
 
   test('S-01.51 sleep per day keeps its own words on such a day, and the key is unchanged', () => {

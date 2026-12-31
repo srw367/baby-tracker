@@ -27,7 +27,7 @@ const none = 'nothing logged';
 const LINES: Record<Tab, string[][]> = {
   sleep: [
     WEEK.map((d) => d.line),
-    ['10 h 0 min', '10 h 0 min', none, '7 h 0 min', '10 h 0 min', '10 h 0 min', '10 h 0 min, so far'],
+    ['10 h 0 min', '10 h 0 min', 'no sleep ended', '7 h 0 min', '10 h 0 min', '10 h 0 min', '10 h 0 min, so far'],
   ],
   feeds: [
     [

@@ -506,9 +506,10 @@ line, the table and the bar can't disagree. Words, *new* where the PO has not se
 | Wet per day (first) | *5 wet* (was "5 wet, 2 dirty") | *0 wet* |
 | Dirty per day | *Tue, Dec 29: 2 dirty* | *0 dirty* |
 
-On every card but Sleep per day a day with nothing logged says "nothing logged", and today "nothing logged yet". On Longest stretch,
-a day on which something was logged but no sleep ended says "no sleep ended" instead, in the line, the table and
-the spoken words (PO, decision 464). A day
+On every card but Sleep per day a day with nothing logged says "nothing logged", and today "nothing logged yet". On Longest stretch
+that is only a day with nothing logged at all: no entry starts on it and Sleep per day has no sleep to show for it. Every
+other day on which no sleep ended says "no sleep ended", today "no sleep ended yet", also a day whose only sleep on Sleep
+per day is the night before. The line, the table and the spoken words are alike (PO, decision 464). A day
 that is not full ends with ", so far", ", first day" or ", partly logged", judged by each card's own rule. Diapers say one
 count per card, because each card now has its own line.
 

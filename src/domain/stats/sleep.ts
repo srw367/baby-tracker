@@ -22,6 +22,8 @@ export interface StretchDay {
   state: DayState;
   /** The longest merged sleep that ended on the day, at full length; a running one so far. null if none ended or none has a length. */
   longestMs: number | null;
+  /** An entry of any kind starts on the day, or its bar of sleep per day has sleep (decision 464). */
+  somethingLogged: boolean;
 }
 
 /**
@@ -90,7 +92,12 @@ export function sleepFigures(data: StatsData, days: readonly StatsDay[], homeZon
     if (i >= 0) longest[i] = Math.max(longest[i] ?? 0, s.end - s.start);
   }
   const states = dayStates(days, data, 'sleep');
-  const stretches = days.map((d, i): StretchDay => ({ day: d.day, state: states[i]!, longestMs: longest[i]! }));
+  const stretches = days.map((d, i): StretchDay => ({
+    day: d.day,
+    state: states[i]!,
+    longestMs: longest[i]!,
+    somethingLogged: bars[i]!.totalMs > 0 || live.some((e) => e.start >= d.start && e.start < d.end),
+  }));
 
   const today = dayKeyOf(data.now, homeZone);
   const noon = statsDays(today, today, homeZone)[0]!.at12;

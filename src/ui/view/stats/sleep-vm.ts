@@ -61,7 +61,7 @@ export function sleepVm({ perDay: bars, longest: stretches, tonight, napLike, na
     head: ['Longest stretch'],
     cell: (d) => {
       if (d.longestMs === null) {
-        const text = logged(d.state, d.longestMs) ? 'no sleep ended' : nothing(d.state);
+        const text = !d.somethingLogged ? nothing(d.state) : d.state === 'today' ? 'no sleep ended yet' : 'no sleep ended';
         return { parts: null, text, cells: [text] };
       }
       const text = duration(minutes(d.longestMs));
