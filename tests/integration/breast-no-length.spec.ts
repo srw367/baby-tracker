@@ -122,3 +122,42 @@ test('F-07 F-15 the Timeline row of a feed with no length logged says so', async
   await expect(main(page).locator('li', { hasText: 'Breast' })).toContainText('Breast, left and right, no length logged');
   await expect(main(page)).not.toContainText('L 0m');
 });
+
+test('F-07 an End entered before the Start is kept while the rest of the feed moves', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00')), empty('right', z('02:00'))]);
+  await setTime(page, 'End', '2027-01-14T21:40');
+  await setTime(page, 'Start', '2027-01-14T21:30');
+  await saveGives(page, [empty('left', z('02:30')), sd('right', z('02:30'), z('02:40'))]);
+});
+
+test('F-07 an End typed back to the old time after moving Start is a length', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00'))]);
+  await setTime(page, 'Start', '2027-01-14T20:30');
+  await setTime(page, 'End', '2027-01-14T21:00');
+  await saveGives(page, [sd('left', z('01:30'), z('02:00'))]);
+});
+
+test('F-07 Start set to Now moves the whole feed and it still has no length', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00')), empty('right', z('02:00'))]);
+  await group(page, 'Start').getByRole('button', { name: /^Now/ }).click();
+  await expect(group(page, 'End').getByRole('button', { name: /^Now/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(main(page).getByText('Left and right, no length logged')).toBeVisible();
+  await saveGives(page, [empty('left', NOW), empty('right', NOW)]);
+});
+
+test('S-13 Home shows 1 min of breast time for a feed under a minute (#320)', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW);
+  await open(page, baseURL);
+  await seedBreast(page, { id: ID, start: NOW - 5_000, end: NOW - 2_000 });
+  await goTo(page, '#/');
+  await expect(page.locator('[data-feed="breast"]')).toHaveText(/^Breast11 min$/);
+});
+
+test('F-07 "Edit sides" names no end while no length is logged, and names the one that is entered', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00')), empty('right', z('02:00'))]);
+  await main(page).getByRole('button', { name: 'Edit sides' }).click();
+  await expect(main(page).getByRole('button', { name: 'Add switch' })).toBeVisible();
+  await expect(main(page)).not.toContainText('ends ');
+  await setTime(page, 'End', '2027-01-14T21:15');
+  await expect(main(page)).toContainText('ends 9:15 PM');
+});

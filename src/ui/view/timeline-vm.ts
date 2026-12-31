@@ -3,6 +3,7 @@
 // user text (food, comment, place, parent name) always travels as { user } so it can be put in a <bdi> (P-09).
 import { currentSide, durationMs, sideMs } from '../../domain/time-rules';
 import { doseText, readingText } from '../../domain/care-measurements';
+import { noLength } from '../../domain/feed-sides';
 import { heightText, weightText } from '../../domain/growth';
 import { ENTRY_KINDS } from '../../domain/types';
 import type { DayKey, Entry, EntryKind, FeedEntry, IanaZone, SleepEntry, UtcMs, Uuid } from '../../domain/types';
@@ -70,6 +71,7 @@ export interface TimelineVm {
 export const NOTHING_LOGGED_TEXT = 'Nothing logged on this day.';
 export const MORE_DAMAGED_TEXT = "and more that can't be read";
 export const DAMAGED_TEXT = "Can't be read";
+export const NO_LENGTH_TEXT = 'no length logged';
 
 const KIND_WORD: Record<EntryKind, string> = { diaper: 'Diaper', feed: 'Feed', sleep: 'Sleep', solids: 'Solids', medicine: 'Meds', temperature: 'Temp', growth: 'Growth', outing: 'Outing' };
 const CHIPS: Array<{ filter: Exclude<Filter, 'other'>; label: string }> = [
@@ -219,10 +221,10 @@ export function rowVm(e: Entry, c: RowCtx): RowVm {
       title = `Breast feed${DOT}running${side ? `${DOT}${side === 'left' ? 'Left' : 'Right'}` : ''}`;
       lead.push(`${durationText(durationMs(f, c.now))} so far`);
     } else {
-      const sides = (['left', 'right'] as const)
-        .filter((s) => f.details.method === 'breast' && f.details.segments.some((x) => x.side === s))
-        .map((s) => `${s === 'left' ? 'L' : 'R'} ${sideMinutes(sideMs(f, s, c.now))}`);
-      title = ['Breast feed', ...sides].join(DOT);
+      const { segments } = f.details;
+      const used = (['left', 'right'] as const).filter((s) => segments.some((x) => x.side === s));
+      const sides = used.map((s) => `${s === 'left' ? 'L' : 'R'} ${noLength(segments.filter((x) => x.side === s)) ? NO_LENGTH_TEXT : sideMinutes(sideMs(f, s, c.now))}`);
+      title = noLength(segments) ? `Breast, ${used.join(' and ')}, ${NO_LENGTH_TEXT}` : ['Breast feed', ...sides].join(DOT);
     }
   } else if (e.kind === 'medicine') {
     group = 'medicine';

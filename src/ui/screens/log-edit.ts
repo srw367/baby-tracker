@@ -1,7 +1,7 @@
 // Edit a stopped entry (design 4.8): the same fields with the entry's values; Save sends only what changed.
 // Diaper, bottle, breast feed and sleep (#6, #7, #8); #11 adds Delete, Undo and segment editing.
 // Times are read and written in the entry's own zone (Q6). A stopped breast feed's sides are edited too (#57, ADR 0054).
-import { checkSides, sidesPatch } from '../../domain/feed-sides';
+import { checkSides, noLength, sidesPatch } from '../../domain/feed-sides';
 import type { DiaperEntry, Entry, FeedEntry, GrowthEntry, OutingEntry, OutingType, SleepEntry } from '../../domain/types';
 import type { IanaZone, UtcMs } from '../../domain/types';
 import { createTimeField } from '../components/time-field';
@@ -180,7 +180,9 @@ function breastPart(e: FeedEntry & { details: { method: 'breast' } }, ctx: AppCo
       let issues: Issue[] = [];
       if (sidesPatch(stored, working) !== null) {
         // "End before Start" first; the screen refuses any end after now (the repository allows 5 minutes).
-        if ((start !== e.start || last !== e.end) && last <= start) issues = [{ field: 'end', code: 'before-start' }];
+        // A feed with no length logged that only moved still ends where it starts (#318).
+        const stays = noLength(stored) && noLength(working);
+        if (!stays && (start !== e.start || last !== e.end) && last <= start) issues = [{ field: 'end', code: 'before-start' }];
         else if (last !== e.end && last > ctx.now()) issues = [{ field: 'end', code: 'future' }];
         else issues = checkSides(working, stored, ctx.now());
       }
@@ -232,9 +234,9 @@ function endControl(e: SleepEntry | FeedEntry | OutingEntry, ctx: AppContext, ho
     holdsText: () => endField?.holdsText() ?? false,
     showError: (message: string) => endField?.showError(message),
     /** Shows an end the sides gave, without reporting it as typed. */
-    show(at: UtcMs, zone: IanaZone) {
-      endChoice = { mode: 'at', at, via: 'picker' };
-      endField?.show(endChoice, zone);
+    show(c: TimeChoice, zone: IanaZone) {
+      endChoice = c;
+      endField?.show(c, zone);
     },
   };
 }
