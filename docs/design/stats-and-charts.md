@@ -514,8 +514,8 @@ card's line, once. The lines of the other cards are plain text, read when one ge
 at the ends. A chart is no tab stop; everything a tap does can be done with ‹ and ›. The lines that can change height
 are all below the buttons, so ‹ and › never move under the finger.
 
-**Speed [S-08].** A choice makes no read and works out no figures. Each card draws its small SVG again from the view model
-it holds. With 92 days and 4 cards, from tap to drawn: under 100 ms in CI.
+**Speed [S-08].** A choice makes no read and works out no figures. No chart is drawn again: the mark moves inside the SVG
+that is there, and the lines come from the view model each card holds. With 92 days and 4 cards, from tap to drawn: under 100 ms in CI.
 
 ### 6.2 "What is a full day?" [S-19]
 
