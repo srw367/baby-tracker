@@ -432,3 +432,6 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 424 | 2026-12-31 | Charts: a custom range is at most 3 months, and diapers get their own tab. ADRs 0079 to 0084 accepted. | PM, told to the PO | S-01 to S-18 |
 | 425 | 2026-12-31 | Paper logs: a small Python script outside the app turns a typed table into a file that the app's import already accepts. No change to the app. | PO | #246, D-09 |
 | 426 | 2026-12-31 | A sleep whose type is neither nap nor night (a damaged record) is left out of the day totals, as on the night card. | PM | S-13, #274 |
+| 427 | 2026-12-30 | A night can start from 4 PM: "Last night" on Home takes night sleeps from 4 PM to noon, instead of 6 PM. S-13 reworded. | PO | #285, S-13, ADR 0030 |
+| 428 | 2026-12-30 | Chart wireframes approved: Overview, Sleep, Feeds and Health, seen in light and dark. Diapers, Outings and the comparison by place are still to be drawn. | PO | S-01 to S-12 |
+| 429 | 2026-12-30 | Charts: a sleep of no length makes no day full and is no longest stretch; a sleep ending at midnight joins one that starts then; a day's figures don't depend on the chosen range. | PM | #283, S-01 |

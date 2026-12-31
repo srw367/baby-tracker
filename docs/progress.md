@@ -129,7 +129,7 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-**2026-12-31, Phase 4 (charts) started.** The design is merged (#278, ADRs 0079 to 0085, decisions 423 and 424). Piece 1, overlapping sleep and "Last feed" with solids (#274, #281), is reviewed and fixed. Next: piece 2, days and sleep figures. The paper logs script (#246, decision 425) is built alongside.
+**2026-12-31, Phase 4 (charts) started.** The design is merged (#278, ADRs 0079 to 0085, decisions 423 and 424). Piece 1, overlapping sleep and "Last feed" with solids (#274, #281), is merged and on the home server since 2026-12-30. Piece 2, days and sleep figures (#283), is built and verified; it has no screen. Next: piece 3, the first chart screen. The paper logs script (#246, decision 425) is built alongside.
 
 As of 2026-12-31, 01:00 UTC. Both phones are on the real app on the Pi and sync both ways. Next: charts and stats (decision 419). GitHub Issues are the task list; this is the summary.
 
@@ -144,7 +144,7 @@ As of 2026-12-31, 01:00 UTC. Both phones are on the real app on the Pi and sync 
 | #266 both phones ask after a conflict | Merged (PR #269, ADR 0077) |
 | #271 faster tests | Points 1 and 2 merged (PR #272): a full run takes about 8 minutes. #239 and #249, unreliable tests, fixed (PR #279). Point 3 open |
 | #270 rare sync cases | Item 1 merged (PR #277), not yet on the Pi. Items 2 and 3 open |
-| Phase 4 charts and stats | Being designed (PR #278); #274 first |
+| Phase 4 charts and stats | Pieces 1 and 2 of the charts built; piece 3 next |
 | After that: #246 paper logs, then #226 "Mixed with" once the Pi has a backup | Waiting |
 | Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) deployed |
 | Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |
