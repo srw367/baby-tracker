@@ -25,7 +25,7 @@
 
 .chart-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
 .chart-legend li { display: flex; align-items: center; gap: 6px; }
-.swatch { width: 12px; height: 12px; border-radius: 3px; }
+.swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
 .swatch.p0 { background: var(--chart-night); }
 .swatch.p1 { background: var(--chart-nap); }
 .swatch.hollow { border: 1.5px solid var(--text); }
@@ -44,9 +44,10 @@
 
 .chart-table summary { display: flex; align-items: center; min-height: 48px; color: var(--accent); list-style: none; cursor: pointer; }
 .chart-table summary::-webkit-details-marker { display: none; }
-.chart-table table { width: 100%; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.chart-table table { width: 100%; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: min(0.8rem, 5vw); font-variant-numeric: tabular-nums; }
 .chart-table th, .chart-table td { padding: 6px 2px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; font-weight: normal; }
-.chart-table th:first-child { text-align: left; white-space: pre; }
+/* The day and its mark are two lines; large text on a narrow phone may make more, and the table's size stops at 5vw. */
+.chart-table th:first-child { text-align: left; white-space: pre-line; }
 .chart-table thead th { color: var(--text-muted); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
