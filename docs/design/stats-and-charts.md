@@ -168,7 +168,11 @@ comes.
   rule for the earlier feed, also for a hollow day (today, first, partly logged). Such a day's bar is
   hollow and its pairs are not in the average. A day without a pair has no value (null), not 0. The
   "6 full days" beside this average are those of feeds per day: a counted day has 3 feeds or more, so it
-  always has a pair.
+  always has a pair. A logged day without a pair says "no time between feeds to show"; its box is dashed, and
+  the key of this chart calls the dashed box that.
+- **A carried-over nursing day**: nursing that runs over midnight into a day without a feed start of its own
+  gives that day a hollow bar in nursing time. It is in no average, its mark reads "not in the average", and
+  the note under the nursing chart names it: "nursing carried over into Tue, Jan 12".
 - **Home** follows the same rule: "Last feed" counts from the newest of breast, bottle and solids. A
   running nursing timer always shows as running, also when solids were logged after it started.
 
@@ -384,6 +388,10 @@ interface BarsVm {
   title: string;
   unit: 'time' | 'count' | 'volume';
   columns: { day: DayKey; state: DayState; parts: number[] | null; text: string }[];
+  series: string[];                              // the name of each part, for the key
+  marks?: boolean;                               // without series names: the key still explains hollow and dashed
+  about?: string;                                // a line under the average that says what is counted
+  gapText?: string;                              // what the key calls the dashed box, if not "nothing logged"
   average: { value: number; text: string } | null;
   notes: string[];                               // days and entries left out
   table: { head: string[]; rows: string[][] };
@@ -393,7 +401,9 @@ interface BarsVm {
 - **Three looks, none by colour alone**: solid is in the average; hollow with an outline is shown but
   not in it; a dashed band of full height is a gap. A real zero is a short solid mark on the
   baseline, with "0" where a column is 16 px or wider. `parts: null` is a gap, `[0]` is a zero, and
-  the type keeps them apart.
+  the type keeps them apart. A zero that is not in the average is a thin outlined box about 4 px high.
+- **Every mark on a tab is explained**: the first card's key says its own marks; a later card has a key for
+  each mark, with its words, that the first card's key does not have.
 - Nap and night differ in tone, have a 1 px space between them and are named in the legend. Drawn
   parts have a contrast of at least 3:1 with the card, text 4.5:1, in both modes.
 - Drawn at the real width, so text stays at 12 px or more at 320, 375 and 412 px. With 30 days only

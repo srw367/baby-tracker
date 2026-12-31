@@ -1,5 +1,5 @@
-// Stats (design stats-and-charts.md 5, 7.2; ADR 0082): the range, the one read and when to draw again. A tab draws from
-// what was read here. Only the Sleep tab exists so far, so there is no tab row.
+// Stats (design stats-and-charts.md 5, 7.2; ADR 0082): the tab, the range, the one read and when to draw again. A tab
+// draws from what was read here. The row has the tabs that are built.
 import type { StatsData } from '../../domain/stats/days';
 import type { DayKey, IanaZone, UtcMs } from '../../domain/types';
 import { addDays, dayKeyOf } from '../../time/days';
@@ -7,26 +7,29 @@ import { dayText } from '../charts/bars';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { homeZoneLabel } from '../view/timeline-vm';
+import { diapersTab } from './stats/diapers';
+import { feedsTab } from './stats/feeds';
 import { sleepTab } from './stats/sleep';
+import type { Read } from './stats/tab';
+
+const TABS = [
+  ['sleep', 'Sleep', sleepTab],
+  ['feeds', 'Feeds', feedsTab],
+  ['diapers', 'Diapers', diapersTab],
+] as const;
+type TabName = (typeof TABS)[number][0];
 
 const FAILED_TEXT = "Stats couldn't be loaded";
 /** A change of the store is drawn after this much quiet, and at the latest after the longer time (design 7.2). */
 const PAUSE_MS = 500;
 const LONGEST_WAIT_MS = 2000;
 
-interface Loaded {
-  homeZone: IanaZone;
-  from: DayKey;
-  to: DayKey;
-  data: StatsData;
-}
-
-/** A new range mounts the screen again; this puts the focus back on the button that was pressed. */
-let pressed: 7 | 30 | null = null;
+/** A new tab or range mounts the screen again; this puts the focus back on the button that was pressed. */
+let pressed: { row: 'tab' | 'range'; tab: TabName; days: 7 | 30 } | null = null;
 
 const monthDay = (day: DayKey): string => dayText(day).slice(5); // 'Dec 29'
 /** 'Dec 24 to 30 · Times in ET' */
-function periodText({ from, to, homeZone, data }: Loaded): string {
+function periodText({ from, to, homeZone, data }: Read): string {
   const end = from.slice(0, 7) === to.slice(0, 7) ? String(Number(to.slice(8))) : monthDay(to);
   return `${monthDay(from)} to ${end} · Times in ${homeZoneLabel(homeZone, data.now)}`;
 }
@@ -37,27 +40,39 @@ const moves = (data: StatsData): boolean => data.entries.some((e) => e.running =
 
 export const stats: Screen = (root, ctx, route) => {
   const days = route.name === 'stats' && route.days === 30 ? 30 : 7;
-  const tab = sleepTab((day) => ctx.nav.go({ name: 'timeline', day }));
+  const name: TabName = (route.name === 'stats' && route.tab) || 'sleep';
+  const tab = TABS.find(([t]) => t === name)![2]((day) => ctx.nav.go({ name: 'timeline', day }));
 
-  const rangeButtons = ([7, 30] as const).map((n) => {
-    const b = h('button', { type: 'button', class: 'btn', 'aria-pressed': String(n === days), 'data-nav': '' }, `${n} days`);
+  const choice = (row: 'tab' | 'range', to: TabName, n: 7 | 30, on: boolean, text: string) => {
+    const b = h('button', { type: 'button', class: 'btn', 'aria-pressed': String(on), 'data-nav': '' }, text);
     b.addEventListener('click', () => {
-      if (n === days) return;
-      pressed = n;
-      ctx.nav.finish(n === 30 ? { name: 'stats', tab: 'sleep', days: n } : { name: 'stats', tab: 'sleep' });
+      if (on) return;
+      pressed = { row, tab: to, days: n };
+      ctx.nav.finish(n === 30 ? { name: 'stats', tab: to, days: n } : { name: 'stats', tab: to });
     });
     return b;
-  });
+  };
+  const tabButtons = TABS.map(([t, label]) => choice('tab', t, days, t === name, label));
+  const rangeButtons = ([7, 30] as const).map((n) => choice('range', name, n, n === days, `${n} days`));
   const period = h('p', { class: 'muted stats-period' });
   const body = h('div');
   // Focusable from the code only: a read that works after Try again puts the focus here.
   const heading = h('h1', { class: 'stats-title', tabindex: '-1' }, 'Stats');
-  root.append(heading, h('div', { class: 'stats-range', role: 'group', 'aria-label': 'Range' }, ...rangeButtons), period, body);
-  if (pressed === days) rangeButtons[days === 7 ? 0 : 1]!.focus({ preventScroll: true });
+  root.append(
+    heading,
+    h('div', { class: 'stats-tabs', role: 'group', 'aria-label': 'Figures' }, ...tabButtons),
+    h('div', { class: 'stats-range', role: 'group', 'aria-label': 'Range' }, ...rangeButtons),
+    period,
+    body,
+  );
+  if (pressed?.tab === name && pressed.days === days) {
+    const on = pressed.row === 'tab' ? tabButtons[TABS.findIndex(([t]) => t === name)]! : rangeButtons[days === 7 ? 0 : 1]!;
+    on.focus({ preventScroll: true });
+  }
   pressed = null;
 
-  let shown: Loaded | null = null;
-  let waiting: Loaded | null = null; // read, and held back until the store is quiet
+  let shown: Read | null = null;
+  let waiting: Read | null = null; // read, and held back until the store is quiet
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let longest: ReturnType<typeof setTimeout> | undefined;
   let watchedDay = '';
@@ -91,14 +106,14 @@ export const stats: Screen = (root, ctx, route) => {
     longest = undefined;
     waiting = null;
   };
-  const draw = (l: Loaded) => {
+  const draw = (l: Read) => {
     const toHeading = answersPress();
     shown = l;
     const text = periodText(l);
     if (period.textContent !== text) period.textContent = text;
     // On the page before it is filled, so that the charts have their width.
     if (body.firstChild !== tab.cards[0]) body.replaceChildren(...tab.cards);
-    tab.show(l.data, l.from, l.to, l.homeZone);
+    tab.show(l);
     if (toHeading) heading.focus({ preventScroll: true });
     announceReady();
   };
@@ -120,11 +135,11 @@ export const stats: Screen = (root, ctx, route) => {
     announceReady();
   };
 
-  const load = async (): Promise<Loaded> => {
-    const homeZone = await ctx.settings.getHomeZone();
+  const load = async (): Promise<Read> => {
+    const [homeZone, units] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
     const to = dayKeyOf(ctx.now(), homeZone);
     const from = addDays(to, 1 - days);
-    return { homeZone, from, to, data: await ctx.entries.statsRange(from, to, homeZone) };
+    return { homeZone, units, from, to, data: await ctx.entries.statsRange(from, to, homeZone) };
   };
 
   /** The first answer is drawn at once; later ones wait for the pause. */
@@ -132,7 +147,7 @@ export const stats: Screen = (root, ctx, route) => {
     stopWatch();
     stopWaiting();
     let first = true;
-    stopWatch = ctx.live.watch<Loaded>(
+    stopWatch = ctx.live.watch<Read>(
       load,
       (l) => {
         watchedDay = l.to;

@@ -15,7 +15,7 @@ export type Route =
   | { name: 'home' }
   | { name: 'timeline'; day?: DayKey }
   /** No `tab`: the overview, which shows Sleep until there is one (stats-and-charts.md 5). No `days`: 7. */
-  | { name: 'stats'; tab?: 'sleep'; days?: 30 }
+  | { name: 'stats'; tab?: 'sleep' | 'feeds' | 'diapers'; days?: 30 }
   | { name: 'log'; kind: EntryKind; id?: Uuid; variant?: LogVariant }
   | { name: 'settings' }
   | { name: 'import' }
