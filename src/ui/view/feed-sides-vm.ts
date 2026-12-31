@@ -127,8 +127,8 @@ export function refusalText(r: Refusal, label: { after(t: UtcMs): string; before
 }
 
 /** 'Left 21:00 · Right 10:00': the sides used, or both while the side list is open. */
-export function totalsText(sides: Sides, both: boolean): string {
-  if (noLength(sides)) {
+export function totalsText(sides: Sides, both: boolean, none = noLength(sides)): string {
+  if (none) {
     const used = (['left', 'right'] as const).filter((side) => sides.some((s) => s.side === side)).join(' and ');
     return `${used.charAt(0).toUpperCase()}${used.slice(1)}, ${NO_LENGTH_TEXT}`;
   }

@@ -161,3 +161,134 @@ test('F-07 "Edit sides" names no end while no length is logged, and names the on
   await setTime(page, 'End', '2027-01-14T21:15');
   await expect(main(page)).toContainText('ends 9:15 PM');
 });
+
+// A feed WITH a length is moved and refused as before #318, whatever the fields pass through on the way.
+const withLength = () => [sd('left', z('02:00'), z('02:10'))];
+
+test('F-07 a feed with a length: End set to the Start and then an earlier Start is saved as typed', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, withLength());
+  await setTime(page, 'End', '2027-01-14T21:00');
+  await expect(main(page).getByText('Left 0:00')).toBeVisible();
+  await setTime(page, 'Start', '2027-01-14T20:50');
+  await expectTime(page, 'End', '2027-01-14T21:00');
+  await saveGives(page, [sd('left', z('01:50'), z('02:00'))]);
+});
+
+test('F-07 a feed with a length: Start put on the End and then before it is saved as typed', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, withLength());
+  await setTime(page, 'Start', '2027-01-14T21:10');
+  await setTime(page, 'Start', '2027-01-14T21:05');
+  await expectTime(page, 'End', '2027-01-14T21:10');
+  await saveGives(page, [sd('left', z('02:05'), z('02:10'))]);
+});
+
+test('F-07 a feed with a length: Start put on the End and back leaves nothing to save', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, withLength());
+  const before = await record(page);
+  await setTime(page, 'Start', '2027-01-14T21:10');
+  await setTime(page, 'Start', '2027-01-14T21:00');
+  await tapSave(page);
+  await expect(page).not.toHaveURL(new RegExp(`#/log/feed/${ID}$`));
+  expect(await record(page)).toEqual(before);
+});
+
+test('F-07 a feed with a length and a 0-second first side: the Start moves only that side', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00')), sd('right', z('02:00'), z('02:05'))]);
+  await setTime(page, 'End', '2027-01-14T21:00');
+  await setTime(page, 'Start', '2027-01-14T21:05');
+  await setTime(page, 'End', '2027-01-14T21:15');
+  await setTime(page, 'Start', '2027-01-14T21:00');
+  await saveGives(page, [empty('left', z('02:00')), sd('right', z('02:00'), z('02:15'))]);
+});
+
+test('F-07 a feed with a length: an End at the Start is refused under End', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, withLength());
+  const before = await record(page);
+  await setTime(page, 'End', '2027-01-14T21:00');
+  await tapSave(page);
+  await expect(group(page, 'End')).toContainText('The end is before the start.');
+  expect(await record(page)).toEqual(before);
+});
+
+test('F-07 a feed with a length: Start set to Now leaves the End', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, withLength());
+  await group(page, 'Start').getByRole('button', { name: /^Now/ }).click();
+  await expect(group(page, 'End').getByRole('button', { name: /^Now/ })).toHaveAttribute('aria-pressed', 'false');
+  await expectTime(page, 'End', '2027-01-14T21:10');
+});
+
+// What the fields show is what is stored.
+const nowChip = (page: Page, field: string) => group(page, field).getByRole('button', { name: /^Now/ });
+async function endNowThenStartNow(page: Page) {
+  await setTime(page, 'End', '2027-01-14T21:05');
+  await nowChip(page, 'End').click();
+  await nowChip(page, 'Start').click();
+}
+
+test('F-07 an End on Now stays on Now after the Start leaves Now, and is stored as now', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00'))]);
+  await endNowThenStartNow(page);
+  await setTime(page, 'Start', '2027-01-14T21:00');
+  await expect(nowChip(page, 'End')).toHaveAttribute('aria-pressed', 'true');
+  await saveGives(page, [sd('left', z('02:00'), NOW)]);
+});
+
+test('F-07 Start and End both on Now save the feed at now with no length', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00'))]);
+  await endNowThenStartNow(page);
+  await saveGives(page, [empty('left', NOW)]);
+});
+
+test('F-07 a time typed after Now, at this very moment, shows in End too', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00'))]);
+  await nowChip(page, 'Start').click();
+  await setTime(page, 'Start', '2027-01-15T10:00');
+  await expectTime(page, 'End', '2027-01-15T10:00');
+  await expect(nowChip(page, 'End')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('F-07 a comment leaves what is typed in the End box of a feed with no length logged', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00'))]);
+  const box = group(page, 'End').locator('input[inputmode="numeric"]');
+  await box.fill('99');
+  await box.blur();
+  await openComment(page);
+  await main(page).getByRole('textbox', { name: /comment/i }).fill('made-up note');
+  await expect(box).toHaveValue('99');
+});
+
+async function addSwitchAt(page: Page, digits: string) {
+  await main(page).getByRole('button', { name: 'Edit sides' }).click();
+  await main(page).getByRole('button', { name: 'Add switch' }).click();
+  const box = main(page).getByRole('textbox', { name: 'New switch time' });
+  await box.fill(digits);
+  await box.blur();
+  await expect(main(page).getByRole('button', { name: 'Remove side 3' })).toBeVisible();
+}
+const both = () => [empty('left', z('02:00')), empty('right', z('02:00'))];
+
+test('F-07 a switch added after an entered End stays where it was typed when the Start moves', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, both());
+  await setTime(page, 'End', '2027-01-14T21:40');
+  await addSwitchAt(page, '920');
+  await setTime(page, 'Start', '2027-01-14T21:10');
+  await saveGives(page, [empty('left', z('02:10')), sd('right', z('02:10'), z('02:20')), sd('left', z('02:20'), z('02:40'))]);
+});
+
+test('F-07 once a switch with a time is removed from the middle, the Start moves only the first side', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, both());
+  await setTime(page, 'End', '2027-01-14T21:40');
+  await addSwitchAt(page, '920');
+  await main(page).getByRole('button', { name: 'Remove side 2' }).click();
+  await setTime(page, 'Start', '2027-01-14T21:10');
+  await saveGives(page, [sd('left', z('02:10'), z('02:20')), sd('left', z('02:20'), z('02:40'))]);
+});
+
+test('F-07 a feed with no length logged still moves after a side is removed', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, both());
+  await main(page).getByRole('button', { name: 'Edit sides' }).click();
+  await main(page).getByRole('button', { name: 'Remove side 2' }).click();
+  await setTime(page, 'Start', '2027-01-14T21:30');
+  await expectTime(page, 'End', '2027-01-14T21:30');
+  await saveGives(page, [empty('left', z('02:30'))]);
+});

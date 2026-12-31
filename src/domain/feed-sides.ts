@@ -16,7 +16,10 @@ export type SidesPatch = null | { start?: UtcMs; end?: UtcMs } | { details: { me
 export const setSide = (sides: Sides, i: number, side: Side): Sides => sides.map((s, j) => (j === i ? { ...s, side } : s));
 /** "No length logged" (#318): every side is stopped and ends where it starts. A running feed never is. */
 export const noLength = (sides: Sides): boolean => sides.every((s) => s && s.end === s.start);
-/** A new start. A feed with no length logged moves as a whole (#318): every side by as much, so it gets no length. */
+/**
+ * A new start of a stored list. A feed with no length logged moves as a whole (#318): every side by as much, so it gets no
+ * length. The edit form moves its working list itself, by what was stored and entered (feed-sides-editor.ts).
+ */
 export const setStart = (sides: Sides, at: UtcMs): Sides => {
   if (!noLength(sides)) return sides.map((s, j) => (j === 0 ? { ...s, start: at } : s));
   const by = at - sides[0]!.start;

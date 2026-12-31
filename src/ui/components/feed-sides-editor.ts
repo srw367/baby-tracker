@@ -1,7 +1,7 @@
 // The side totals of a stopped breast feed and "Edit sides" (#57, design outings-and-growth.md 8.1 to 8.3, ADR 0054).
 // Holds the working list; nothing is stored until the screen saves it. The rules are in domain/feed-sides.ts and
 // view/feed-sides-vm.ts.
-import { addSwitch, moveSwitch, noLength, removeSwitch, setEnd, setSide, setStart, switchLimits, touches } from '../../domain/feed-sides';
+import { addSwitch, moveSwitch, noLength, removeSwitch, setEnd, setSide, switchLimits, touches } from '../../domain/feed-sides';
 import type { Sides, SidesResult } from '../../domain/feed-sides';
 import type { BreastSegment, IanaZone, Side, UtcMs } from '../../domain/types';
 import { formatClock } from '../../time/format';
@@ -82,21 +82,32 @@ export function createFeedSidesEditor(o: {
   let endNow = false;
   let lastStart = '';
   let lastEnd = '';
+  let endEntered = false;
+  // A feed stored with no length (#318): until the parent enters an End, the End follows the Start.
+  const unmeasured = noLength(o.stored);
+  let followed: UtcMs | null = o.stored[o.stored.length - 1]!.end; // the End the field shows while it follows; null = "Now"
+  /** How many leading sides have no time of their own. Only a switch edit changes it, and it is 0 for a feed with a length. */
+  const untimed = (s: Sides): number => {
+    const i = s.findIndex((x) => x.end !== x.start);
+    return !unmeasured ? 0 : i < 0 ? s.length : i;
+  };
+  let lead = untimed(o.stored);
   let open = false;
   let rows: Row[] = [];
   let add: Slot | null = null;
 
-  // A feed stored with no length moves as a whole also when an End was entered first, and that End stays (#318).
+  // The first side starts at `at`. The sides with no time of their own move with it (#318), up to the start of the first
+  // side that has one. An entered End stays. With a length stored, only that first start moves (lead = 0).
   const moveStart = (s: Sides, at: UtcMs): Sides => {
-    const last = s[s.length - 1]!;
-    const endEntered = noLength(o.stored) && last.end !== last.start && last.start === s[0]!.start && noLength(s.slice(0, -1));
-    return endEntered ? setEnd(setStart(setEnd(s, last.start), at), last.end!) : setStart(s, at);
+    const by = at - s[0]!.start;
+    return s.map((x, i) => (i > lead ? x : { ...x, start: x.start + by, end: i === lead || (endEntered && i === s.length - 1) ? x.end : x.end! + by }));
   };
 
   const current = (): Sides => {
+    const now = o.ctx.now();
     let s = list;
-    if (startNow) s = moveStart(s, o.ctx.now());
-    if (endNow) s = setEnd(s, o.ctx.now());
+    if (startNow) s = moveStart(s, now);
+    if (endNow) s = setEnd(s, now);
     return s;
   };
 
@@ -149,6 +160,7 @@ export function createFeedSidesEditor(o: {
     const result: SidesResult = adding ? addSwitch(sides, at) : moveSwitch(sides, indexOf(slot), at);
     if (!result.ok) return false;
     list = result.sides;
+    lead = untimed(list);
     slot.pending = null;
     slot.written = '';
     say(slot, '');
@@ -288,6 +300,7 @@ export function createFeedSidesEditor(o: {
       const before = current();
       const i = rows.indexOf(row);
       list = removeSwitch(before, i);
+      lead = untimed(list);
       rows.splice(i, 1);
       row.el.remove();
       const end = list[list.length - 1]!;
@@ -348,12 +361,14 @@ export function createFeedSidesEditor(o: {
 
   function paint(): void {
     const sides = current();
-    setText(totals, totalsText(sides, open));
+    // "No length logged" is for a feed stored that way; one with a length reads 0:00 on its way to another time.
+    const none = unmeasured && noLength(sides);
+    setText(totals, totalsText(sides, open, none));
     if (!open) return;
     rows.forEach((row, i) => paintRow(row, sides, i));
     const last = sides[sides.length - 1]!;
     // With no length logged no end is named: "ends 9:00 PM" under "from 9:00 PM" would read as a length of nothing (#318).
-    setText(ends, noLength(sides) ? '' : `ends ${sideTimeLabel(last.end!, last.startZone, o.homeZone)}`);
+    setText(ends, none ? '' : `ends ${sideTimeLabel(last.end!, last.startZone, o.homeZone)}`);
     // A new switch is read in the zone of the side it would split.
     const zoneAt = (t: UtcMs) => (sides.find((s) => t > s.start && t < s.end!) ?? sides[0]!).startZone;
     if (add) paintQuestion(add, add.pending?.kind === 'asking' ? add.pending.times : [], null, zoneAt);
@@ -408,16 +423,15 @@ export function createFeedSidesEditor(o: {
       const key = JSON.stringify(c);
       if (key === lastStart) return; // the form also reports place and comment changes
       lastStart = key;
-      const before = current()[0]!.start;
       startNow = c.mode === 'now';
       if (c.mode === 'at') list = moveStart(list, c.at);
-      // With no length logged the End field follows the Start (#318), on "Now" too.
-      const moved = current();
-      const last = moved[moved.length - 1]!;
-      if (noLength(o.stored) && noLength(moved) && moved[0]!.start !== before) {
-        endNow = false;
-        lastEnd = '';
-        o.endMoved(startNow ? { mode: 'now' } : { mode: 'at', at: last.end!, via: 'picker' }, last.endZone!);
+      if (unmeasured && !endEntered) {
+        const last = current()[list.length - 1]!;
+        const end = startNow ? null : last.end;
+        if (end !== followed) {
+          followed = end;
+          o.endMoved(end === null ? { mode: 'now' } : { mode: 'at', at: end, via: 'picker' }, last.endZone!);
+        }
       }
       changed();
     },
@@ -425,9 +439,8 @@ export function createFeedSidesEditor(o: {
       const key = JSON.stringify(c);
       if (key === lastEnd) return;
       lastEnd = key;
+      endEntered = true;
       endNow = c.mode === 'now';
-      // Under a Start on "Now", an End typed as the stored time must still read as typed, not as no length (#318).
-      if (startNow && noLength(o.stored)) list = moveStart(list, o.ctx.now());
       if (c.mode === 'at') list = setEnd(list, c.at);
       changed();
     },
