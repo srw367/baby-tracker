@@ -157,7 +157,8 @@ comes.
 - **Nursing time per day**: `breastMs` of the day, left and right together, with the split in the
   line of the chosen day. A breast feed of length 0 is "without a length": the day reads "at least"
   and is left out of this average, as with the bottle volume. A nursing timer that is still running is
-  never "without a length".
+  never "without a length". Length 0 means that every side has length 0, also with a break between them.
+  The view model names the full days that "at least" leaves out of the volume or nursing average.
 - **Average time between feeds**: from the start of one feed to the start of the next. Breast, bottle
   and solids all count, and every feed counts separately: a bottle right after nursing is its own
   feed. A pair counts when the later feed is on a counted day and the earlier one either is on the
@@ -165,7 +166,9 @@ comes.
   the log never counts. The average is over all these pairs, not over the days' averages.
   **Per day**, as in the wireframe: the average of the pairs whose later feed is on that day, by the same
   rule for the earlier feed, also for a hollow day (today, first, partly logged). Such a day's bar is
-  hollow and its pairs are not in the average. A day without a pair has no value (null), not 0.
+  hollow and its pairs are not in the average. A day without a pair has no value (null), not 0. The
+  "6 full days" beside this average are those of feeds per day: a counted day has 3 feeds or more, so it
+  always has a pair.
 - **Home** follows the same rule: "Last feed" counts from the newest of breast, bottle and solids. A
   running nursing timer always shows as running, also when solids were logged after it started.
 
