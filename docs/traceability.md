@@ -6403,6 +6403,7 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: Start put on the End and then before it is saved as typed | passing |
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: Start put on the End and back leaves nothing to save | passing |
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length and a 0-second first side: the Start moves only that side | passing |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length and a 0-second first side: one Start move saves only that start | passing |
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: an End at the Start is refused under End | passing |
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 a feed with a length: Start set to Now leaves the End | passing |
 | F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 an End on Now stays on Now after the Start leaves Now, and is stored as now | passing |

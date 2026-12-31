@@ -201,6 +201,12 @@ test('F-07 a feed with a length and a 0-second first side: the Start moves only 
   await saveGives(page, [empty('left', z('02:00')), sd('right', z('02:00'), z('02:15'))]);
 });
 
+test('F-07 a feed with a length and a 0-second first side: one Start move saves only that start', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, [empty('left', z('02:00')), sd('right', z('02:00'), z('02:05'))]);
+  await setTime(page, 'Start', '2027-01-14T20:50');
+  await saveGives(page, [sd('left', z('01:50'), z('02:00')), sd('right', z('02:00'), z('02:05'))]);
+});
+
 test('F-07 a feed with a length: an End at the Start is refused under End', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL, withLength());
   const before = await record(page);
