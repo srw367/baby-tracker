@@ -1477,7 +1477,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 the summary of a file made by this phone says so | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 %s: reason text, "Nothing was changed", no Import button, stores unchanged | passing |
 | D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running timer on the phone and another phone's running sleep in the file: accepted, both run | passing |
-| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running sleep on the phone and 5 more from the same phone in the file: the running-timer text, nothing changed | failing (#270) |
+| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running sleep on the phone and 5 more from the same phone in the file: the running-timer text, nothing changed | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a bad record is listed as app text with each variable part in a bdi, and Choose another file returns to the picker | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 touch targets on the import screen: the file chooser, Import, Cancel, Choose another file are at least 60 px | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 / N-02.3 the picker, the summary and a refusal use the dark tokens | passing |
@@ -1680,10 +1680,10 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a record with kind "<img src=x>" (or any unknown kind) has kind null | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 the list stops at 50 problems and problemCount is the full count | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a duplicate entry id is entries/id/duplicate; a duplicate place id and a duplicate setting key too | passing |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 2 and 5 running %s timers of one phone are accepted (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 a 6th running %s timer of one phone is running/duplicate-timer at that record (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 running timers are counted per kind and per creating phone: 5 of each are accepted (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 deleted running timers are not counted toward the 5 (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 2 and 5 running %s timers of one phone are accepted (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 a 6th running %s timer of one phone is running/duplicate-timer at that record (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 running timers are counted per kind and per creating phone: 5 of each are accepted (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 deleted running timers are not counted toward the 5 (ADR 0078) | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 one running sleep and one running feed together are fine; a deleted running sleep does not count | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a home place tombstone is places/deleted/home-permanent | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 an unknown setting key is sharedSettings/key/unknown-key | passing |
@@ -1757,11 +1757,11 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged local entry with own deleted 1 against a valid live file copy is updated (local-unreadable) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1 is skipped (local-deleted): the result would be an invalid home tombstone | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place that is not deleted is updated (local-unreadable) | passing |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has the same phone's running sleep B: B comes in beside it (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 5 running sleeps of one phone, counted here and in the file together, are accepted (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 running here %j and in the file %j is a 6th of one phone: refused (running-conflict) (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 a timer on both sides counts once: 4 shared and 1 new is 5 (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 the 5 are counted per kind and phone, and a deleted timer here is not counted (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has the same phone's running sleep B: B comes in beside it (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 5 running sleeps of one phone, counted here and in the file together, are accepted (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 running here %j and in the file %j is a 6th of one phone: refused (running-conflict) (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 a timer on both sides counts once: 4 shared and 1 new is 5 (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 the 5 are counted per kind and phone, and a deleted timer here is not counted (ADR 0078) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file tombstone for running sleep A: refused (running-conflict) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file copy of A with another comment: skipped (local-differs), no refusal | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 the same running sleep on both sides is unchanged | passing |
@@ -1826,9 +1826,9 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a stored entry with the file's id, details null and own deleted 1, against a valid live file copy: stored deleted, not in the day list | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 with `deleted` only on the prototype (not an own property) the result is stored live | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1: skipped (local-deleted), stored unchanged | passing |
-| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 F-04 a 6th running sleep of one phone, here and in the file together: refused (running-conflict), nothing written | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on an empty phone: both sleeps run | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on the same phone: nothing new, both sleeps still run | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 F-04 a 6th running sleep of one phone, here and in the file together: refused (running-conflict), nothing written | passing |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on an empty phone: both sleeps run | passing |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on the same phone: nothing new, both sleeps still run | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file tombstone for running sleep A is refused (running-conflict); the timer keeps running | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file copy of A with another comment is skipped: the timer is untouched and the import goes ahead | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a running feed in the file while a sleep runs here is imported | passing |
@@ -3587,8 +3587,8 @@ Tests marked "control" pass before the change.
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the deletion warning names both kinds | passing |
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 a problem with a {…} record is named by its kind and carries no value from the file | passing |
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the export panel counts them as entries and the file passes its own check | passing |
-| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a file with 5 running outings of one phone is accepted; a 6th is refused at its record | failing (#270) |
-| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a running outing in a file comes in beside one on the phone; a 6th is refused | failing (#270) |
+| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a file with 5 running outings of one phone is accepted; a 6th is refused at its record | passing |
+| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a running outing in a file comes in beside one on the phone; a 6th is refused | passing |
 | F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing comes in beside a running sleep and a running feed | passing |
 | N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 a version {…} backup: every record is stored at version 4 and otherwise as in the file | passing |
 | N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 the backup made before the update holds nothing new for the updated phone | passing |
@@ -4749,7 +4749,7 @@ Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's
 | --- | --- | --- | --- | --- |
 | D-04, D-05, D-07, D-02 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
 | D-04 | 2 | `tests/unit/sync/simulation.test.ts` | a seed repeats a run exactly | passing |
-| D-09, F-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-09 F-04 seed 267067: a phone can import the backup it made | failing (#270) |
+| D-09, F-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-09 F-04 seed 267067: a phone can import the backup it made | passing |
 | SYNC-08, D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-08 D-04 D-07 a lost answer, then an edit on the other phone | passing |
 | SYNC-09, D-09, D-12 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-09 D-09 D-12 first sync with a shared id that differs: the first one stays, the other is listed | passing |
 | SYNC-10, F-04, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-10 F-04 D-04 one timer, started and stopped on different phones: %s | passing |
@@ -5409,15 +5409,15 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| N-07 | 2 | `tests/unit/build/old-build.test.ts` | N-07 #275 the release build carries no trace of the mark | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the old copy has the release files under the same names, plus one stylesheet | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 app script, assets, manifest and icons are byte-identical, so storage and backup file names are the release ones | failing (red at the handoff) |
-| D-07, P-01 | 2 | `tests/unit/build/old-build.test.ts` | D-07 P-01 #275 index.html differs only by the line above the app and its stylesheet, and keeps the CSP | failing (red at the handoff) |
-| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 neither the line nor its stylesheet holds an address or a link | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the line keeps the top safe area of the phone | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | failing (red at the handoff) |
-| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | failing (red at the handoff) |
+| N-07 | 2 | `tests/unit/build/old-build.test.ts` | N-07 #275 the release build carries no trace of the mark | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the old copy has the release files under the same names, plus one stylesheet | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 app script, assets, manifest and icons are byte-identical, so storage and backup file names are the release ones | passing |
+| D-07, P-01 | 2 | `tests/unit/build/old-build.test.ts` | D-07 P-01 #275 index.html differs only by the line above the app and its stylesheet, and keeps the CSP | passing |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 neither the line nor its stylesheet holds an address or a link | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the line keeps the top safe area of the phone | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | passing |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | passing |
 | D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored | passing |
 | P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 the jobs are test, e2e, server and sync: none deploys | passing |
 | P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 no step uploads a Pages artifact or builds the old copy | passing |
@@ -5756,3 +5756,24 @@ Made-up entries only.
 D-04.8 guards the fix of D-04.6: after a server restore an offer can rightly be answered with a lower rev. Ignoring every lower rev leaves the phone with a mismatch that the daily check can't repair; the simulation's fixed seeds pass all the same, so only these tests show it.
 
 A first sync stopped by `update-app` keeps its question hidden (accepted, design 4.5, decision 435). The simulation (`tests/unit/sync/simulation.test.ts`, SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back) counts that one hidden question as told, and only if it is stored and shows once the first sync is no longer under way (seeds 266040, 267356).
+
+## #297 The newest replaced version settles a question (ADR 0086)
+
+Written before the fix: D-12.95 to D-12.100 and the seeds 5051266, 5051798 and 8800030 failed on the code before it (D-12.95, .97, .98, .99 and .100 in part of their cases); the other cases guard what the fix must not change. The simulation's check of the questions now judges "answered" by the newest name, and accepts that a phone does not ask while the server holds an Undo, but only if that parent's last word is an answer and the other phone asks. Checked with temporary mistakes on top of a trial fix, each reported by the simulation as `question-hidden`: an Undo counted as an answer, a question with two names always hidden, every conflict question hidden, and the answer not written as a `pair:gone:` record. D-12.101 covers the "other phone asks" condition. Seed 8800030 (the phones join another server after the answer) is one of the app-fault seeds: the fix makes it pass, the rule change does not.
+
+After the reviews: the check now forgets a parent's answers with a wipe (and takes the snapshot's at a whole-phone restore), looks at the newest name only, and counts as newest the newest name the phone has heard of or the server holds. D-12.102 failed with a `RangeError` before its fix; D-12.103 fails if the cut of a full list takes the name heard last; D-12.104 failed on the older check. With "any name answered" put back, seeds 5051266, 5051798 and 8800030 still fail.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.95 D-04 #297 the same JSON replaced again after an answer on %s: asked | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.96 D-04 #297 a new phone told of both versions at once, only the older answered: it asks, and one tap settles both | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.97 D-04 #297 %s, heard %s: %i questions shown | passing |
+| D-12, D-04, N-09 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.98 D-04 N-09 #297 %s: an answer, then Undo, and the question is back on this phone and on the other | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.99 D-12.84 D-04 #297 a full list is cut: the oldest question, with only %s version answered, %s | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.100 D-04 #297 one phone's clock was %s when it logged, the other phone %s: both ask about the new conflict | passing |
+| D-12, N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.101 #297 the simulation's check, after an Undo, with no question on %s | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.102 D-04 #297 a question that stands for 200,000 versions is read, and the answer about the newest settles it | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.103 D-04 #297 a full list is cut, the newest version heard first: with only %s version answered, the question %s | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.104 D-04 #297 a restore loses the newer version a phone knows of: it asks once more, and the simulation's check agrees | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
