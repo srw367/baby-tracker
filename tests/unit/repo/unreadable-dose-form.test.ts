@@ -208,9 +208,9 @@ describe('#294 the check before a filled-in dose is saved', () => {
   test('S-18 F-20 F-21 #294.30 an existing entry can still be edited, and the unreadable record stays as it was', async () => {
     const h = await withRecords([dose(711, NOW - 5 * HOUR), damaged(713, NOW - HOUR)]);
     const bad = await h.db.entries.get(eid(713));
-    const first = await h.entries.update(eid(711), { comment: 'Made-up note' }, { ifLocalSeq: 1, care: { confirmDose: true } });
+    await h.entries.update(eid(711), { comment: 'Made-up note' }, { ifLocalSeq: 1, care: { confirmDose: true } });
     const details = { ...NEXT, dose: { value: 7.125, unit: 'mg' as const } };
-    await h.entries.update(eid(711), { details }, { ifLocalSeq: first.entry.localSeq, care: { confirmDose: true } });
+    await h.entries.update(eid(711), { details }, { ifLocalSeq: (await h.db.entries.get(eid(711)))!.localSeq, care: { confirmDose: true } });
     expect(await h.db.entries.get(eid(711))).toMatchObject({ comment: 'Made-up note', details, doseHistoryConfirmed: 1 });
     expect(await h.db.entries.get(eid(713))).toStrictEqual(bad);
   });
