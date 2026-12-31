@@ -360,6 +360,6 @@ test('F-18.56 a form left while its write is still running hands nothing to a la
   await goTo(page, '#/log/solids'); // same page: what is held in memory is still there
   await expect(heading(page, 'Solids')).toBeVisible();
   await expect(anySavedLine(page)).toHaveCount(0);
-  await expect(group(page, 'Time')).toContainText('Today 10:00 PM');
+  await expect(group(page, 'Time')).toContainText('Now · 10:00 PM');
   expect(await foodsOf(page)).toEqual(['Avocado']);
 });
