@@ -1,6 +1,6 @@
 // Pull down to sync (D-13, sync-and-server.md section 3.1). Only src/ui/server/parts.ts mounts it, so the Pages build has
 // none of it. createPullGesture is pure; nothing here touches the DOM at import.
-import { h } from '../dom';
+import { h, isTextEntry } from '../dom';
 import { PULL_TEXT } from '../view/sync-vm';
 
 /** The finger travel downwards that counts: letting go from here on syncs. */
@@ -57,18 +57,16 @@ export interface PullOptions {
   sync(): Promise<string | null>;
 }
 
-const TEXT_FIELD =
-  'textarea, [contenteditable]:not([contenteditable="false"]), input:is(:not([type]), [type="text"], [type="number"], [type="search"], [type="tel"], [type="url"], [type="email"], [type="password"])';
-
 /** A page that is zoomed in and moved down is not at its top either. */
 const atTop = () => window.scrollY <= 0 && (window.visualViewport?.offsetTop ?? 0) < 1;
-const free = () => !document.querySelector('dialog[open]') && !document.activeElement?.matches(TEXT_FIELD);
+const free = () => !document.querySelector('dialog[open]') && !isTextEntry(document.activeElement);
 
 export function mountPullToSync(o: PullOptions): () => void {
   const gesture = createPullGesture();
   // Seen but not announced; only the result goes into the live region, which is there before it gets any text.
   const line = h('div', { class: 'pull-line', 'aria-hidden': 'true' });
-  const said = h('div', { class: 'sr-only', role: 'status' });
+  // Fixed (home.css): neither element may add to the page's height, or a page that just fits could be scrolled off its top.
+  const said = h('div', { class: 'sr-only pull-said', role: 'status' });
   line.hidden = true;
   document.body.append(line, said);
 
@@ -96,7 +94,17 @@ export function mountPullToSync(o: PullOptions): () => void {
       show(null);
     }
   };
-  const cancel = () => apply(gesture.cancel());
+  // While a finger is down, its moves and its end are also heard on the element it is on: a screen may redraw under the
+  // finger, and the events of a removed element never reach the document.
+  let under: EventTarget | null = null;
+  const release = () => {
+    for (const [type, fn] of onFinger) under?.removeEventListener(type, fn);
+    under = null;
+  };
+  const cancel = () => {
+    release();
+    apply(gesture.cancel());
+  };
 
   async function run(): Promise<void> {
     busy = true;
@@ -108,35 +116,51 @@ export function mountPullToSync(o: PullOptions): () => void {
     if (result !== null) timer = setTimeout(() => show(null), RESULT_MS);
   }
 
-  // A screen may redraw under the finger. The events then stay on the removed element and never reach the document.
-  const lost = (e: Event) => {
-    if (!(e.target as Node).isConnected) cancel();
-  };
   const start = (e: TouchEvent) => {
+    release();
     if (busy || !o.allowed() || !free()) return cancel();
     apply(gesture.start([...e.touches], atTop()));
-    for (const type of ['touchend', 'touchcancel']) e.target?.addEventListener(type, lost, { passive: true, once: true });
+    if (e.touches.length !== 1) return;
+    under = e.target;
+    for (const [type, fn] of onFinger) under?.addEventListener(type, fn, { passive: true });
   };
   const move = (e: TouchEvent) => apply(gesture.move([...e.touches]));
   const end = () => {
+    release();
     if (gesture.end() === 'go' && o.allowed() && free()) void run();
     else apply('idle');
   };
+  // One event reaches the element and then the document: it counts once.
+  let counted: Event | null = null;
+  const once = (fn: (e: TouchEvent) => void) => (e: Event) => {
+    if (e === counted) return;
+    counted = e;
+    fn(e as TouchEvent);
+  };
+  const onFinger: [string, EventListener][] = [
+    ['touchmove', once(move)],
+    ['touchend', once(end)],
+    ['touchcancel', once(cancel)],
+  ];
   const moved = () => {
     cancel();
     paint();
   };
+  const left = () => {
+    if (document.visibilityState === 'hidden') cancel();
+  };
 
-  const listeners = [
-    [document, 'touchstart', start],
-    [document, 'touchmove', move],
-    [document, 'touchend', end],
-    [document, 'touchcancel', cancel],
+  const listeners: [EventTarget, string, EventListener][] = [
+    [document, 'touchstart', start as EventListener],
+    ...onFinger.map(([type, fn]): [EventTarget, string, EventListener] => [document, type, fn]),
+    [document, 'visibilitychange', left],
     [window, 'hashchange', moved],
-  ] as [EventTarget, string, EventListener][];
+    [window, 'bt:screen-replaced', moved], // a form was left (app.ts): no hashchange
+  ];
   for (const [target, type, fn] of listeners) target.addEventListener(type, fn, { passive: true });
 
   return () => {
+    release();
     for (const [target, type, fn] of listeners) target.removeEventListener(type, fn);
     clearTimeout(timer);
     line.remove();

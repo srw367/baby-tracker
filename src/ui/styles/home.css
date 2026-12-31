@@ -18,3 +18,5 @@ html { overscroll-behavior-y: contain; }
   pointer-events: none;
 }
 .pull-line[hidden] { display: none; }
+/* The read-aloud result: out of the flow, so that the page is no higher for it. */
+.pull-said { position: fixed; top: 0; left: 0; }

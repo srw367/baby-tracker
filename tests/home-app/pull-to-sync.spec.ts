@@ -463,3 +463,300 @@ test('N-03.14 D-13.26 real touches in Chrome: the page scrolls as before, and a 
   await expect(line(page)).toHaveText(DONE);
   expect(sent).toHaveLength(1);
 });
+
+/** A finger's drag from `from` to `to_`, with the scroll the browser would do with it: it goes only as far as the page does. */
+async function drag(page: Page, from: number, to_: number) {
+  await touch(page, 'touchstart', [[1, X, from]]);
+  await touch(page, 'touchmove', [[1, X, to_]]);
+  await page.evaluate((dy) => window.scrollBy(0, dy), from - to_);
+  await touch(page, 'touchend', [], [[1, X, to_]]);
+}
+
+test('D-13.27 the pull adds nothing to the page height', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  await ready(server, page, '#/timeline');
+  for (const [name, hash] of SCREENS) {
+    await page.evaluate((h) => (location.hash = h), hash);
+    await page.waitForTimeout(500);
+    const heights = await page.evaluate(() => {
+      const added = [...document.querySelectorAll('body > .pull-line, body > .pull-line + [role="status"]')] as HTMLElement[];
+      const height = () => document.documentElement.scrollHeight;
+      const with_ = height();
+      const was = added.map((el) => el.style.display);
+      for (const el of added) el.style.display = 'none';
+      const without = height();
+      added.forEach((el, i) => (el.style.display = was[i]!));
+      return { found: added.length, with_, without };
+    });
+    expect(heights.found, name).toBe(2);
+    expect(heights.with_, name).toBe(heights.without);
+  }
+});
+
+test('D-13.28 an empty Timeline: after a swipe up, the first pull down syncs', async ({ server, newPhone, browserName }) => {
+  const { context, page } = await newPhone();
+  const sent = await ready(server, page, '#/timeline');
+  if (browserName === 'chromium') {
+    // Real touches: the browser does the scrolling.
+    const cdp = await context.newCDPSession(page);
+    for (const [from, to_] of [[450, 250], [250, 400]] as const) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: X, y: from }] });
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: X, y: from + ((to_ - from) * i) / 10 }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(1_000); // until the fling has ended
+    }
+  } else {
+    await drag(page, 450, 250);
+    await drag(page, 250, 400);
+  }
+  await expect(line(page)).toHaveText(DONE);
+  await quiet(page, sent);
+  expect(sent).toHaveLength(1);
+});
+
+/** A made-up row under the finger's start, to be taken away as a redraw takes a screen's own. */
+const addRow = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.createElement('div');
+    row.id = 'made-up';
+    row.textContent = 'A row';
+    row.style.cssText = 'position: fixed; left: 0; right: 0; top: 260px; height: 80px';
+    document.querySelector('main')!.append(row);
+  });
+const redraw = (page: Page) => page.evaluate(() => document.getElementById('made-up')!.remove());
+
+for (const [name, hash] of SCREENS.slice(0, 2)) {
+  test(`D-13.29 ${name}: what is under the finger is redrawn during the pull: it goes on and syncs once`, async ({ server, newPhone }) => {
+    const { page } = await newPhone();
+    const sent = await ready(server, page, hash);
+    await addRow(page);
+    await put(page);
+    await to(page, 40);
+    await expect(line(page)).toHaveText(PULL);
+    await redraw(page);
+    await to(page, 110);
+    await expect(line(page)).toHaveText(READY);
+    await lift(page, 110);
+    await expect(line(page)).toHaveText(DONE);
+    await quiet(page, sent);
+    expect(sent).toHaveLength(1);
+  });
+}
+
+test('D-13.30 after a redraw under the finger, moving back up or a cancelled touch still ends the pull', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  for (const how of ['back up', 'touchcancel'] as const) {
+    await addRow(page);
+    await put(page);
+    await to(page, 110);
+    await expect(line(page)).toHaveText(READY);
+    await redraw(page);
+    if (how === 'back up') {
+      await to(page, 0);
+      await expect(line(page), how).toBeHidden();
+      await lift(page, 0);
+    } else {
+      await touch(page, 'touchcancel', [], [[1, X, Y + 110]]);
+      await expect(line(page), how).toBeHidden();
+    }
+  }
+  await page.waitForTimeout(500);
+  expect(sent).toHaveLength(0);
+});
+
+test('D-13.31 no touch listener stays on an element after a pull, a tap or a cancelled one', async ({ server, newPhone }) => {
+  const { context, page } = await newPhone();
+  await context.addInitScript(() => {
+    const live = ((window as unknown as { __live: Set<string> }).__live = new Set<string>());
+    const ids = new Map<EventTarget, number>();
+    const key = (t: EventTarget, type: string) => `${ids.get(t) ?? ids.set(t, ids.size).get(t)} ${type}`;
+    const add = EventTarget.prototype.addEventListener;
+    const remove = EventTarget.prototype.removeEventListener;
+    EventTarget.prototype.addEventListener = function (type, fn, options) {
+      if (type.startsWith('touch') && this instanceof Element) live.add(key(this, type));
+      add.call(this, type, fn, options);
+    };
+    EventTarget.prototype.removeEventListener = function (type, fn, options) {
+      if (type.startsWith('touch') && this instanceof Element) live.delete(key(this, type));
+      remove.call(this, type, fn, options);
+    };
+  });
+  const sent = await ready(server, page);
+  const live = () => page.evaluate(() => (window as unknown as { __live: Set<string> }).__live.size);
+  const before = await live();
+  await pull(page);
+  await expect.poll(() => sent.length).toBe(1);
+  expect(await live(), 'pull').toBe(before);
+  await put(page);
+  await lift(page, 0);
+  expect(await live(), 'tap').toBe(before);
+  await put(page);
+  await to(page, 60);
+  await touch(page, 'touchcancel', [], [[1, X, Y + 60]]);
+  expect(await live(), 'cancel').toBe(before);
+  await put(page);
+  await touch(page, 'touchstart', [[1, X, Y], [2, X + 60, Y]], [[2, X + 60, Y]]);
+  await touch(page, 'touchend', [], [[1, X, Y]]);
+  expect(await live(), 'two fingers').toBe(before);
+});
+
+test("D-13.32 the phone's storage refuses the write: the pull does not say synced", async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    (window as unknown as { __mend: () => void }).__mend = () => (IDBObjectStore.prototype.put = put);
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'deviceMeta') throw new DOMException('made-up failure', 'QuotaExceededError');
+      return put.apply(this, args);
+    };
+  });
+  await pull(page);
+  await expect(line(page)).toHaveText('Not synced since 10:00 PM');
+  expect(sent).toHaveLength(0);
+  await page.evaluate(() => (window as unknown as { __mend: () => void }).__mend());
+  await expect(line(page)).toBeHidden({ timeout: 4_000 });
+  await pull(page);
+  await expect(line(page)).toHaveText(DONE);
+});
+
+const go = (page: Page, hash: string) => page.evaluate((h) => (location.hash = h), hash);
+
+test('D-13.33 a change of screen takes the line off a form and ends a pull under way', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  await pull(page);
+  await expect(line(page)).toHaveText(DONE);
+  await go(page, '#/log/diaper');
+  await expect(btn(page, 'Wet')).toBeVisible();
+  await expect(line(page)).toBeHidden({ timeout: 500 });
+  await go(page, '#/');
+  await quiet(page, sent);
+  await expect(line(page)).toBeHidden({ timeout: 3_000 });
+  sent.length = 0;
+
+  await put(page);
+  await to(page, 110);
+  await expect(line(page)).toHaveText(READY);
+  await go(page, '#/timeline'); // a screen with pull to sync too
+  await expect(line(page)).toBeHidden();
+  await lift(page, 110);
+  await page.waitForTimeout(500);
+  expect(sent).toHaveLength(0);
+});
+
+test('D-13.34 a dialog or a field that appears during the pull: letting go does nothing', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  for (const what of ['dialog', 'input'] as const) {
+    await put(page);
+    await to(page, 110);
+    await expect(line(page)).toHaveText(READY);
+    await page.evaluate((tag) => {
+      const el = document.createElement(tag);
+      el.id = 'made-up';
+      document.querySelector('main')!.prepend(el);
+      if (el instanceof HTMLDialogElement) el.showModal();
+      else el.focus();
+    }, what);
+    await lift(page, 110);
+    await expect(line(page), what).toBeHidden();
+    await redraw(page);
+  }
+  await page.waitForTimeout(500);
+  expect(sent).toHaveLength(0);
+  await works(page);
+});
+
+test('D-13.35 not on a page that is zoomed in and moved down', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  await page.evaluate(() => Object.defineProperty(window.visualViewport, 'offsetTop', { configurable: true, get: () => 40 }));
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await nothing(page, sent, 'zoomed');
+  await page.evaluate(() => delete (window.visualViewport as { offsetTop?: number }).offsetTop);
+  await works(page);
+});
+
+test('D-13.36 a tap goes through the line', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  await ready(server, page);
+  await page.evaluate(() => {
+    const b = document.createElement('button');
+    b.textContent = 'Made up';
+    b.style.cssText = 'position: fixed; left: 0; right: 0; top: 0; height: 80px';
+    b.addEventListener('click', () => (b.dataset.tapped = 'yes'));
+    document.querySelector('main')!.append(b);
+  });
+  await pull(page);
+  await expect(line(page)).toHaveText(DONE);
+  const box = (await line(page).boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(main(page).getByRole('button', { name: 'Made up' })).toHaveAttribute('data-tapped', 'yes');
+});
+
+test('D-13.37 logging during a slow pulled sync: back on Home it still says syncing', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  const held = await hold(page);
+  await pull(page);
+  await expect.poll(() => sent.length).toBe(1);
+  await page.locator('[data-log-kind="diaper"]').click();
+  await expect(line(page)).toBeHidden();
+  await btn(page, 'Wet').click();
+  await expect(page.locator('[data-log-kind="diaper"]')).toBeVisible(); // Home again
+  await expect(line(page)).toBeVisible();
+  await expect(line(page)).toHaveText(SYNCING);
+  held.release();
+  await expect(line(page)).toHaveText(DONE);
+});
+
+const visibility = (page: Page, state: 'hidden' | 'visible') =>
+  page.evaluate((s) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+
+test('D-13.38 the app hidden in the middle of a pull: the pull is cancelled', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  await put(page);
+  await to(page, 110);
+  await expect(line(page)).toHaveText(READY);
+  await visibility(page, 'hidden');
+  await expect(line(page)).toBeHidden();
+  await to(page, 150);
+  await lift(page, 150);
+  await page.waitForTimeout(500);
+  await expect(line(page)).toBeHidden();
+  expect(sent).toHaveLength(0);
+  await visibility(page, 'visible');
+  await quiet(page, sent);
+  const before = sent.length;
+  await pull(page);
+  await expect.poll(() => sent.length).toBe(before + 1);
+});
+
+test('D-13.39 not while a date or time field has the focus; a box that opens no keyboard or picker does not count', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  const focused = (type: string) =>
+    page.evaluate((t) => {
+      const field = document.createElement('input');
+      field.type = t;
+      field.id = 'made-up';
+      document.querySelector('main')!.prepend(field);
+      field.focus();
+      return document.activeElement === field;
+    }, type);
+  for (const type of ['date', 'time', 'datetime-local']) {
+    expect(await focused(type)).toBe(true);
+    await nothing(page, sent, type);
+    await redraw(page);
+  }
+  expect(await focused('checkbox')).toBe(true);
+  await works(page);
+});
