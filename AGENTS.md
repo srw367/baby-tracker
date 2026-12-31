@@ -162,7 +162,7 @@ Scope (requirement IDs in the build plan):
 
 - TypeScript (strict) with Vite.
 - Vitest for unit tests; Playwright with a mobile viewport for integration tests
-- GitHub Actions: run all tests once on every commit of a pull request and of `main`; deploy to Pages from `main`
+- GitHub Actions: run all tests once on every commit of a pull request and of `main`. `main` no longer deploys: GitHub Pages holds the last, marked old copy (#275), the app is served by the home server
 - Keep dependencies few and plain. README covers setup, running tests and deploying.
 
 ### Phase 1 exit criteria

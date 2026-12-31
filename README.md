@@ -50,10 +50,8 @@ chat, and out of shared folders. Never commit a backup or an export.
 
 ## Deploy
 
-Pushing to `main` runs CI and, if it passes, deploys `dist-old/` to GitHub Pages. One-time repo setting: Settings -> Pages -> Source: GitHub Actions.
+The app is served by the home server. Pushing to `main` runs CI and deploys nothing.
 
-Pages carries the old copy of the app: `npm run build:old` makes it in `dist-old/`, the release build of the same commit plus the line "Old copy · use the new app" at the top of every screen (`old/`, `vite.old.config.ts`). Storage, manifest, icons and backup file names are the release's, so an installed app updates in place and keeps its entries and export. `npm run test:e2e:old` runs its browser tests (not part of CI). The browser tests in CI run against `dist/`.
+GitHub Pages holds the last release, marked with the line "Old copy · use the new app" at the top of every screen, and gets no more updates (#275). The sources of that copy (`old/`, `vite.old*.config.ts`, `npm run build:old`, `npm run test:e2e:old`) stay until Pages is switched off.
 
-The browser tests run in four parallel jobs, so before merging, `test` and all four `e2e` checks must be green. If a run on `main` fails on a flaky test, use "Re-run failed jobs" within a day; after that the built files have expired and "Re-run all jobs" is needed.
-
-The deploy job publishes only if its commit is still the head of `main`; otherwise it ends green, says so in the job summary and leaves the site as it is (GitHub may still list it as a deployment). So if the newest commit on `main` fails CI or skips it, older commits are not published either: fix `main` to deploy. Do not re-run runs of commits from before this check existed: a re-run uses that commit's workflow and would publish its old build.
+The browser tests run in eight parallel jobs, so before merging, `test` and all eight `e2e` checks must be green. If a run on `main` fails on a flaky test, use "Re-run failed jobs" within a day; after that the built files have expired and "Re-run all jobs" is needed. Do not re-run runs of commits from before `main` stopped deploying: a re-run uses that commit's workflow and could publish its old build.
