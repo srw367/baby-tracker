@@ -170,6 +170,13 @@ never repeats what was sent; FastAPI's own validation reply, which does, is repl
 - 1 s after a saved change, and every 2 minutes while on screen;
 - after a failure: 5 s, 15 s, 60 s, then every 2 minutes.
 
+**Pull to sync [D-13, #306].** Pulling down at the top of Home, Timeline or Stats calls `syncNow` at once and shows the result; the
+triggers above stay as they are. Home build and a connected phone only; not on forms, catch-up, Settings, or while a dialog is open
+or a text field has the focus. One finger that starts with the page at its very top and moves more down than sideways; letting go
+after 72 px of finger travel starts one sync, and a pull while that one runs starts no second. A line over the top of the page says
+`Pull down to sync`, `Let go to sync`, `Syncing…`, then the header line's words for about 2 s; only the result is announced. The
+listeners are passive, and `overscroll-behavior-y` on the root keeps Android's pull to reload out. No new request and no server change.
+
 **The iPhone has no background sync.** So when the app is left with something unsent, it sends that at once with `fetch(…, { keepalive:
 true })` (up to 60 kB), which may finish after the screen locks. If the reply is lost, the next sync repeats it safely (§3.3).
 Otherwise the change waits until the app is next opened. The other parent sees it only then; the app can't do better.
