@@ -39,6 +39,10 @@ class Refused(ValueError):
     """ A value or a table that can't be read. The message says what to write instead."""
 
 
+class Foreign(Refused):
+    """ A file that is not this script's: another file, or a backup exported from the app."""
+
+
 @dataclass(frozen=True)
 class Note:
     """ One problem or warning about the table."""
@@ -699,14 +703,13 @@ class Backup:
     SCHEMA_VERSION: int = 4  # the app's src/domain/schema-version.ts
     PAPER_LOG: str = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"  # made up: stands for "paper log" as the creator
 
-    def __init__(self, zone_name: str, ids: EntryIds) -> None:
+    def __init__(self, zone_name: str) -> None:
         """ Set up for one table.
 
             :param zone_name: Zone stored with each time
-            :param ids: Id maker
         """
         self.zone_name = zone_name
-        self.ids = ids
+        self.ids = EntryIds()
         self.places = Places()
 
     def build(self, records: list[Record], exported_at: int,
@@ -716,7 +719,7 @@ class Backup:
 
             :param records: Rows of the table, without problems
             :param exported_at: UTC ms of this run
-            :param earlier: The backup made from the table as it was last imported
+            :param earlier: The backup made at the last run
             :return result: File content and what changed
         """
         old = [] if earlier is None else earlier.entries
@@ -812,12 +815,11 @@ class EarlierBackup:
                                         "comment", "details"))
     KINDS: tuple[str, ...] = ("diaper", "feed", "sleep")
 
-    def __init__(self, text: str, now: datetime, ids: EntryIds | None = None) -> None:
+    def __init__(self, text: str, now: datetime) -> None:
         """ Read and check the file.
 
             :param text: File content
             :param now: Time of this run
-            :param ids: Id maker that made the file
         """
         try:
             file = json.loads(text)
@@ -827,9 +829,9 @@ class EarlierBackup:
         except (ValueError, RecursionError):
             file = None
         if not isinstance(file, dict) or file.get("format") != Backup.FORMAT:
-            raise Refused("It is not a baby tracker backup.")
+            raise Foreign("It is not a baby tracker backup.")
         if file.get("exportedBy") != Backup.PAPER_LOG:
-            raise Refused("This script did not make it: it may be a backup exported from the app.")
+            raise Foreign("This script did not make it: it may be a backup exported from the app.")
         if file.get("schemaVersion") != Backup.SCHEMA_VERSION:
             raise Refused("It was made by another version of this script or of the app.")
         entries, exported_at = file.get("entries"), file.get("exportedAt")
@@ -839,18 +841,18 @@ class EarlierBackup:
         latest = int(now.timestamp() * 1000) + 24 * 3_600_000  # the app refuses a time further ahead
         for entry in entries:
             self._check(entry, latest)
-        self._check_ids(entries, ids or EntryIds())
+        self._check_ids(entries)
         self.entries: list[dict] = entries
         self.live = [entry for entry in entries if not entry["deleted"]]
         self.gone = frozenset(entry["id"] for entry in entries if entry["deleted"])
 
-    def _check_ids(self, entries: list[dict], ids: EntryIds) -> None:
+    def _check_ids(self, entries: list[dict]) -> None:
         """ Refuse an id this script did not give. Otherwise an edited file could delete an entry logged in the app.
         Equal entries are numbered from 0 without a gap, so their ids are known.
 
             :param entries: Entries that passed _check
-            :param ids: Id maker
         """
+        ids = EntryIds()
         found: dict[str, list[str]] = {}  # ids by content
         for entry in entries:
             found.setdefault(ids.content(entry), []).append(entry["id"])
@@ -892,18 +894,17 @@ class Result:
 class Converter:
     """ Checks a table and, if nothing is wrong, makes the backup."""
 
-    def __init__(self, zone_name: str = "America/New_York", h24: bool = False, ids: EntryIds | None = None,
+    def __init__(self, zone_name: str = "America/New_York", h24: bool = False,
                  now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         """ Set up a converter.
 
             :param zone_name: Zone the times were written in
             :param h24: True when the table uses the 24-hour clock
-            :param ids: Id maker; the default hashes all the cells of a row
             :param now: Clock, fixed in tests
         """
         self.zone = LocalZone(zone_name)
         self.rows = RowReader(self.zone, h24)
-        self.ids = ids or EntryIds()
+        self.ids = EntryIds()
         self.now = now
 
     def convert(self, text: str, earlier: EarlierBackup | None = None) -> Result:
@@ -946,7 +947,7 @@ class Converter:
         warnings.sort(key=lambda note: note.line)
         if problems:
             return Result(records, problems, warnings, None)
-        backup, changes = Backup(self.zone.name, self.ids).build(records, now, earlier)
+        backup, changes = Backup(self.zone.name).build(records, now, earlier)
         return Result(records, problems, warnings, backup, None if earlier is None else changes)
 
     def _fewer_of_identical(self, records: list[Record], earlier: EarlierBackup) -> list[Note]:
@@ -957,7 +958,7 @@ class Converter:
             :return warnings: One note per group, on its first row
         """
         before = Counter(self.ids.content(entry) for entry in earlier.live)
-        backup = Backup(self.zone.name, self.ids)
+        backup = Backup(self.zone.name)
         now: dict[str, list[Record]] = {}  # rows by content
         for record in records:
             now.setdefault(self.ids.content(backup.entry(record)), []).append(record)
@@ -1047,9 +1048,11 @@ class Command:
         except OSError as error:
             raise Refused(f"Can't open {out}: {error.strerror}. Nothing was written.") from None
         except (Refused, UnicodeDecodeError) as error:
-            reason = str(error) if isinstance(error, Refused) else "It is not a baby tracker backup."
-            raise Refused(f"{out} can't be used, and it is not replaced. {reason} Nothing was written. Delete it only "
-                          "if it was never imported.") from None
+            fault = error if isinstance(error, Refused) else Foreign("It is not a baby tracker backup.")
+            advice = ("Move it to another folder." if isinstance(fault, Foreign)
+                      else "Delete it only if it was never imported.")
+            raise Refused(f"{out} can't be used, and it is not replaced. {fault} Nothing was written. "
+                          f"{advice}") from None
 
     def _convert(self, options: argparse.Namespace, out: Path, earlier: EarlierBackup | None) -> int:
         """ Check the table, report, and write the backup.
@@ -1079,6 +1082,9 @@ class Command:
                       "then again without.")
                 return 1
             self._changes(changes)
+        else:
+            print("No backup file for this table yet, so this is its first run. If you ran it before, put that file "
+                  "back first.")
         return self._write(out, result.backup)
 
     def _undo(self, out: Path, earlier: EarlierBackup | None) -> int:
@@ -1092,10 +1098,11 @@ class Command:
             print(f"There is no file {out}, so there is nothing to undo. Give the path of the table it was made from.")
             return 1
         self._changes(Changes(new=0, unchanged=0, deleted=len(earlier.live)))
-        print("The file now marks every entry of this table as deleted, also ones you changed in the app. Entries "
-              "logged in the app are not in it.")
-        print("To bring the rows in again, run your table without --undo and import once more.")
-        return self._write(out, Backup.undo(earlier, int(datetime.now(UTC).timestamp() * 1000)))
+        now = int(datetime.now(UTC).timestamp() * 1000)
+        return self._write(out, Backup.undo(earlier, now), (
+            "The file now marks every entry of this table as deleted, also ones you changed in the app. Entries "
+            "logged in the app are not in it.",
+            "To bring the rows in again, run your table without --undo and import once more."))
 
     def _check(self, options: argparse.Namespace, earlier: EarlierBackup | None) -> Result | None:
         """ Read and check the table, printing what is wrong or odd.
@@ -1152,9 +1159,9 @@ class Command:
         for what in CellReader.WHAT:
             if counts[what]:
                 print(f"{what:>8}: {counts[what]}")
-        print(f"{len(records)} rows of the table read.")  # without problems, every row is one entry
         days = [record.day for record in records]
-        print(f"{len(records)} entries from {min(days):%m/%d/%Y} to {max(days):%m/%d/%Y}.")
+        # Without problems, every row is one entry.
+        print(f"{len(records)} rows of the table read. Dates from {min(days):%m/%d/%Y} to {max(days):%m/%d/%Y}.")
         print("Entries per place:")
         for name, count in Places().counts(records):
             print(f"    {name}: {count}")
@@ -1171,12 +1178,13 @@ class Command:
         elif changes.new and changes.deleted:
             print("A changed row counts as one new and one deleted.")
 
-    def _write(self, out: Path, backup: str) -> int:
+    def _write(self, out: Path, backup: str, says: tuple[str, ...] = ()) -> int:
         """ Replace the backup in one step, so that a failure leaves the old one whole. It is the only record of what
         earlier runs made.
 
             :param out: Where it goes
             :param backup: File content
+            :param says: Lines about the new file, printed only when it is there
             :return code: 0 when written
         """
         part = out.with_name(f"{out.name}.{uuid.uuid4().hex[:8]}{self.PART}")
@@ -1187,11 +1195,14 @@ class Command:
                 os.fsync(file.fileno())  # on the disk before it takes the old one's place
             self._replace(part, out)
         except OSError as error:
-            print(f"Can't write {out}: {error.strerror}. Nothing was written.")
+            print(f"Can't write {out}: {error.strerror}. Nothing was written. Close the program that has it open and "
+                  "run again.")
             return 1
         finally:
             with contextlib.suppress(OSError):
                 part.unlink(missing_ok=True)
+        for line in says:
+            print(line)
         print(f"Wrote {out}")
         print("Import this file in the app: the app shows what it will add and delete before it does so.")
         print("Keep it next to your table and don't delete it: the next run needs it.")
@@ -1204,14 +1215,15 @@ class Command:
             :param part: The finished temporary file
             :param out: The backup
         """
-        for _ in range(4):
+        for left in range(4, -1, -1):
             try:
                 part.replace(out)
             except PermissionError:
+                if not left:
+                    raise  # the last try says why it fails
                 pause(0.1)
             else:
                 return
-        part.replace(out)  # the last try says why it fails
 
 
 if __name__ == "__main__":
