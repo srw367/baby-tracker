@@ -129,6 +129,8 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
+**2026-12-31, Phase 4 (charts) started.** The design is merged (#278, ADRs 0079 to 0085, decisions 423 and 424). Piece 1, overlapping sleep and "Last feed" with solids (#274, #281), is reviewed and fixed. Next: piece 2, days and sleep figures. The paper logs script (#246, decision 425) is built alongside.
+
 As of 2026-12-31, 01:00 UTC. Both phones are on the real app on the Pi and sync both ways. Next: charts and stats (decision 419). GitHub Issues are the task list; this is the summary.
 
 | Item | State |
