@@ -1,0 +1,630 @@
+# Stats and charts (Phase 4)
+
+Status: proposed, 2026-12-30. Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, and the
+correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0084.
+
+All of it is worked out on the phone from the stored entries. There is no change to storage,
+schema, sync or server, no library and no network call [P-01, P-09]. Examples are made up.
+
+Points marked **(Q1)** to **(Q7)** follow the recommendation in section 11 until the PO answers.
+
+## 1. Order of work
+
+| | Requirements |
+| --- | --- |
+| First | #274 (overlapping sleep counts once) |
+| Musts | S-01, S-02, S-03, S-04, S-08, S-09, S-11, S-12, S-15, S-16 |
+| Shoulds | S-05, S-06, S-14, S-17 |
+| Last, with its own short design | S-07 |
+
+## 2. Modules
+
+```
+src/domain/intervals.ts      merge, subtract, clip, total                    pure
+src/domain/summary.ts        Home's figures, now on intervals.ts (#274)      pure
+src/domain/stats/            the figures of section 4                        pure
+  days.ts                    the days of a range, their state, day of an instant
+  sleep.ts  feeds.ts  diapers.ts  pattern.ts  outings.ts  care.ts
+  settling.ts  places.ts  compare.ts  foods.ts
+src/repo/stats-read.ts       statsRange(): the only read; a method of EntryRepository
+src/ui/view/stats/*.ts       figures to words, columns and table rows        pure
+src/ui/charts/               svg.ts, frame.ts, bars.ts, pattern.ts, dots.ts  draws a view model
+src/ui/screens/stats.ts      route, tabs, range, live query
+src/ui/screens/stats/*.ts    one file per tab
+src/ui/styles/stats.css
+```
+
+Rules:
+
+- `domain/stats` knows no DOM, no Dexie and no clock: `now` and the home zone are arguments.
+- `ui/charts` gets finished columns and text. It works out positions and nothing else.
+- A tab never reads the store. The screen reads once and hands the same data to the open tab.
+
+`stats-read.ts` stands apart from `entries.ts` for the same reason as `care-history.ts`:
+`entries.ts` is already over 1,100 lines.
+
+## 3. Days
+
+### 3.1 The days of a range [D-10, D-11]
+
+A day is a day in the home zone. `days.ts` works out, once per range, each day's bounds with
+`dayBounds` (`src/time/days.ts:36`) and its 6:00, 12:00 and 18:00 with `fromLocal`. Days of 23 and
+25 hours follow from that. The day of an entry is then found by binary search over the bounds, with
+no time zone call per entry. Durations are always UTC differences.
+
+An entry logged in another zone falls on its home-zone day, as in the Timeline. Stats show
+home-zone times only, with the zone label once per screen ("Times in ET"); the entry itself, one
+tap away in the Timeline, shows its local time.
+
+"7 days" is today and the 6 days before it. "30 days" is today and the 29 before it.
+
+### 3.2 Which days count in an average (ADR 0080)
+
+Every day has a state **per group**: sleep, feeds and diapers each have their own. Weeks imported
+from paper with feeds but no sleep then count for feeds and are gaps for sleep.
+
+| State | When | In averages | Drawn |
+| --- | --- | --- | --- |
+| `today` | The current day | No | Hollow bar, "so far" |
+| `before` | Before the first entry of the group | No | Gap |
+| `first` | The day of the group's first entry | No | Hollow bar |
+| `none` | No entry of the group touches the day | No | Gap |
+| `partial` | Finished, but looks partly logged **(Q1)** | No | Hollow bar |
+| `counted` | All other days | Yes | Solid bar |
+
+A day looks partly logged when, by home-zone clock:
+
+- **sleep**: no sleep is logged between midnight and 6 AM, or none between 6 PM and midnight;
+- **feeds** (breast, bottle or solids) and **diapers**: one of the three stretches 6 AM to noon,
+  noon to 6 PM and 6 PM to midnight has no start.
+
+Every average is shown with its days: "Average 13 h 20 min · 5 full days". When days of the range
+are left out, a line says so: "Not in the average: today, 1 partly logged day." With no counted
+day it says "No full day yet" and draws no average.
+
+**Outings, medicine and temperature** need not happen every day, so nothing logged can be a real
+zero. Their days are: `today`; `before` (before the first entry of that kind); `none` when no entry
+of *any* kind starts on the day (nobody was logging); else `counted`, with 0 as a real zero, shown
+as "none logged".
+
+### 3.3 Entries that take part
+
+- Deleted entries never do [D-05].
+- An entry must pass `validateEntry` in import mode, the Timeline's own rule
+  (`src/repo/entries.ts:1099`). What is left out is said: "2 entries can't be read and are left
+  out." The Timeline shows them.
+- A running timer counts up to now. One that has run for more than 24 hours can't be saved as it
+  is (`MAX_INTERVAL_MS`, `src/domain/limits.ts:8`) and was probably forgotten, so Stats leave it
+  out and say so: "A sleep timer has run for more than 24 hours and is left out." Home still counts
+  it.
+- An entry that starts after now (5 minutes ahead is allowed) is left out until its time comes.
+
+`validateEntry` builds a time zone formatter for each zone it checks (`src/time/zones.ts:22-30`),
+which is slow for many entries. `isNamedZone` gets a small cache by zone name (at most 200 names),
+with the same answers.
+
+## 4. The figures
+
+### 4.1 Overlapping sleep [S-13, S-01, #274] (ADR 0079)
+
+Today `summarizeDay` adds every sleep in full (`src/domain/summary.ts:82-90`), while the night card
+merges (`:162-172`). From now on, sleeps that overlap or touch are merged first, everywhere.
+**Minutes logged as both nap and night are night.**
+
+| Field | Definition |
+| --- | --- |
+| `nightSleepMs` | Merged night sleeps, cut to the day |
+| `sleepMs` | All sleeps merged, cut to the day |
+| `napSleepMs` | `sleepMs` − `nightSleepMs`, so nap plus night is always the total |
+| `naps.ms` | Naps that start in the day, merged, full length, without the minutes that are night |
+| `naps.count` | Those merged naps, without any that lies wholly inside night sleep |
+
+Example: night 8 PM to 6 AM and a nap 5 AM to 7 AM. The day has 6 h night and 1 h nap, 7 h in all
+(today 8 h). Stats use this same function. Home and Stats can still differ in two cases, both named
+on the Stats screen (section 3.3): an entry that can't be read, and a timer over 24 hours.
+
+### 4.2 Sleep per day and longest stretch [S-01]
+
+- **Sleep per day**: `nightSleepMs` and `napSleepMs` of the day, stacked. Cut at midnight, as
+  decided (Q4 of `data-model-and-storage.md`). Average: counted days for sleep. Shown minutes: the
+  total and the night are rounded, the nap is their difference.
+- **Longest stretch**: the longest merged sleep, nap or night, at its **full length on the day it
+  ended** (ADR 0081). 8 PM to 6 AM is 10 h on the morning's day, not 4 h and 6 h. The running
+  stretch belongs to today, so far. A day on which no sleep ended has none. Average: counted days
+  that have one.
+
+### 4.3 Feeds [S-02]
+
+- **Feeds per day**: feeds that start in the day: breast, bottle and solids, as Home counts them
+  (`summary.ts:96-107`), with the split below the total **(Q2)**. Average: counted days for feeds.
+- **Bottle volume per day**: the sum, converted unrounded and rounded once, in the phone's unit
+  [F-13]. A counted day without a bottle is a real 0. A bottle without an amount makes the day "at
+  least 12 oz, 1 bottle without an amount"; that day is left out of the volume average. (Such an
+  entry can't be stored today: `validate.ts:299-303`. See section 10.)
+- **Average time between feeds**: from start to start of breast and bottle feeds, the same feeds as
+  "last fed" on Home. Feeds that start less than 30 minutes after the previous one belong to the
+  same meal **(Q3)**; the feed count is not affected. A pair counts when the later feed is on a
+  counted day and the earlier one is on that day or on the day before, and that day is `counted` or
+  `first`. A pair across a gap in the log never counts. Shown with the number of pairs.
+- A breast feed without a length counts as a feed. Its length is used nowhere here.
+
+### 4.4 Diapers [S-03]
+
+Wet and dirty per day, by start; "both" counts in each (`summary.ts:93-95`). Two small charts, one
+below the other, because stacking would count "both" twice. Average: counted days for diapers. A
+counted day with wet diapers only has a real 0 for dirty.
+
+### 4.5 24-hour pattern [S-04] (ADR 0084)
+
+One row per day, newest first, midnight to midnight by the home clock. Merged sleep is a thick bar;
+a feed is a dot above the row at its start, filled for breast and bottle, open for solids.
+
+- A sleep across midnight continues on the next row.
+- When the clocks go forward, the skipped hour is empty. When they go back, both passes of the
+  repeated hour are drawn in the same place. A line below names the day.
+- A day without any sleep logged has a dashed middle line and "no sleep logged"; its feeds are still
+  drawn. A partly logged day is drawn as it is, with "partly logged" beside the date.
+- Today's row ends at now.
+
+### 4.6 Settling [S-15]
+
+- A night is named after its morning: every night sleep that starts from noon on day D−1 to noon on
+  day D belongs to night D (ADR 0081). It holds the 6 PM to noon window of ADR 0030 and also a night
+  sleep started in the afternoon, so no rating is lost.
+- **Per night**: the average of the rated night sleeps of that night. **Per day for naps**: the
+  same for naps that start in the day. A sleep without a rating is left out; a night with none is a
+  gap.
+- A night with sleep away from Home is marked in the chart with a sign above its bar, in the legend
+  and in the table, as in the wireframe [S-16].
+- **Average for the range**: all ratings weigh the same: "2.4 of 5 · 12 ratings in 9 nights". Day
+  states play no part; tonight's rating counts at once.
+- The scale is named "1 went down easily, 5 very hard", as on the form. Nothing else is said of a
+  value.
+
+### 4.7 Sleep by location [S-16]
+
+- **Place**: the saved place's present name when `placeId` still exists, else the name on the entry;
+  places with the same `placeKey` are one (`src/domain/places.ts:7`, ADR 0021). Away is everything
+  that isn't Home.
+- **Rating** and **time to put down**: the average over the entries that have one, with their number.
+- **Length of naps**: the average over merged naps that ended. Overlapping naps with different
+  places are left out.
+- **Length of nights (Q4)**: the whole night's merged sleep, not each piece between two wakings.
+  Only finished nights (after noon) with sleep logged both between 6 PM and midnight and between
+  midnight and 6 AM. A night with sleep at two places is left out, with a line that says so.
+- Each figure shows what is behind it: "9 nights (14 entries)". That meets S-16's "number of
+  entries" and the wireframe's night count.
+- A sentence compares only when both sides have 3 or more: "Away, the rating was 0.6 higher (3.1
+  from 8, Home 2.5 from 41)."
+
+### 4.8 Outings [S-09]
+
+- **Time outside per day**: `outsideMs`, as on Home: merged, cut at midnight and now.
+- **Per week**: weeks start on Monday (decision 82). The sum of the days, with the days that count:
+  "5 h 20 min · 6 of 7 days logged". The current week says "so far".
+- **Number of outings**: outings and walks that start in the day. A walk within an outing is one of
+  each.
+- **Most-visited places**: up to 5, by number of outings, then time, then name. Home means no place
+  was named (ADR 0052) and isn't listed: "3 outings without a place".
+
+### 4.9 Medicine [S-11]
+
+One card per medicine, never merged by a similar name (ADR 0032): the product id, or for the two
+built-in names the name itself.
+
+- **Time since last dose**: from its newest dose up to now, refreshed each minute.
+- **Doses per day**: the count that start in the day. Amounts are not added up.
+- No average, no limit, no time for a next dose, no word that a number is high or low (CLAUDE.md,
+  decision 219).
+- Listed: medicines with a dose since the start of the range. A line says so.
+
+### 4.10 Temperature [S-12]
+
+- One dot per reading by its time, not joined: nothing is known between readings. The unit is the
+  phone's [F-13]; the table gives time, value and method.
+- The **fever line** is a dashed line labelled with its value, "Fever line 100.4 °F" (38.0 °C). It
+  can be changed **(Q5)**.
+- A reading at or above the line is a larger ringed dot with its number next to it. Compared in °F,
+  rounded to 2 decimals, so 38.0 °C is on the 100.4 °F line.
+
+### 4.11 The Shoulds
+
+- **Range [S-05]**: "Today" and "Custom" join the two choices. Custom takes two dates of at most 92
+  days **(Q6)**. Today shows numbers, no bars.
+- **This week and last week [S-14]**: the average over this week's counted days since Monday against
+  last week's, for sleep, longest stretch, feeds, bottle volume, wet, dirty and time outside. Both
+  weeks need 3 counted days, else "Needs 3 full days in each week". "▲ 20 min more", "▼ 1 fewer",
+  "— same". The difference is taken from the shown, rounded numbers. No colour and no judgement.
+- **Foods [S-17]**: all time, grouped by `foodKey` (ADR 0024), newest first. Times tried; average
+  liking with its number; amount eaten, volumes and the 1 to 5 scale kept apart; and each reaction
+  with its date. A food with a reaction carries the word "Reaction" and a sign, not a colour alone.
+- **Summary for the pediatrician [S-06]**: one screen for 7, 14 (default) or 30 days: the averages
+  above with their days, temperature readings, doses per day, and the last weight and height. No
+  name and no birth date. Print uses the browser's own print page, always light.
+
+### 4.12 Growth curves [S-07]
+
+Last, with its own design. It needs the birth date and sex, which storage already has
+(`setBaby`, `src/repo/settings.ts:32`) but no form asks for yet, and the published tables.
+
+## 5. Screens
+
+Stats becomes the third item in the bar at the bottom: Home, Timeline, **Stats**, Settings
+(`src/ui/components/nav-bar.ts:5`), as the wireframes have it.
+
+Routes: `#/stats`, `#/stats/<tab>`, `#/stats/<tab>/30`; later `/today` and `/<day>_<day>`. An
+unknown tab or range opens the overview. Changing tab or range replaces the history entry
+(`nav.finish`), so Back leaves Stats in one step, and puts the focus back on the pressed button.
+
+Six tabs in two rows of three, each at least 48 px high **(Q7)**:
+
+```
+┌───────────────────────────────┐
+│ [Overview][ Sleep  ][ Feeds  ]│
+│ [Diapers ][ Health ][Outings ]│
+│ [ 7 days ] [ 30 days ]        │
+│ Dec 24 to 30 · Times in ET    │
+```
+
+**Overview** [S-04, with the averages of S-01 to S-03]
+
+```
+│ Sleep      13 h 20 min a day  │  5 full days
+│ Feeds      7.4 a day          │  6 full days
+│ Wet 5.8 · Dirty 2.1 a day     │  6 full days
+│ ── 24 hours ───────────────── │
+│       12   6 AM   12   6 PM 12│
+│ Wed   ▬▬▬▬▬  •▬ •  ▬▬•        │  today, to now
+│ Tue   ▬▬▬▬▬ • ▬▬  •  ▬ •  ▬▬▬ │
+│ Mon   ┄┄┄•┄┄┄┄•┄┄┄┄•┄┄┄┄•┄┄┄┄ │  no sleep logged
+```
+
+**Sleep** [S-01, S-15, S-16]
+
+```
+│ Sleep per day                 │
+│ 15h│ ▒        ▒   ┌┐          │  ▒ nap  █ night
+│    │ █ ▒ ┊ ┊  █ ▒ ││          │  hollow: not in the average
+│    │ █ █ ┊ ┊  █ █ ││          │  ┊ ┊: nothing logged
+│      Th F  Sa Su M  T W       │
+│ ‹  Tue, Dec 29  ›  [Open day] │
+│ 13 h 5 min: night 9 h 45 min, │
+│ nap 3 h 20 min                │
+│ ▸ Show as a table             │
+│ Longest stretch  (chart)      │
+│ How it went: [Nights][Naps]   │
+│ Rating per night (chart)      │
+│ Home │ Away  (three figures)  │
+│ By place     (table)          │
+```
+
+**Feeds** [S-02]: feeds per day, bottle volume per day, average time between feeds.
+**Diapers** [S-03]: wet per day, dirty per day.
+**Health** [S-12, S-11]: temperature, then one card per medicine.
+**Outings** [S-09]: time outside per day, weeks, places.
+
+The foods list and the summary (Shoulds) are links at the end of Feeds and of Overview, not tabs.
+
+## 6. Chart parts [N-02] (ADR 0083)
+
+| Part | Draws |
+| --- | --- |
+| `svg.ts` | `s(tag, attributes, …children)`, the SVG twin of `h()`. Classes and attributes only: the page's rules forbid inline `style` attributes (`index.html:5`) |
+| `frame.ts` | Title, average, chart, line of the chosen day, legend, "Show as a table" |
+| `bars.ts` | Up to 92 columns with one or two parts, 3 grid lines, average line |
+| `pattern.ts` | Section 4.5 |
+| `dots.ts` | Readings over time and one labelled line |
+
+```ts
+interface BarsVm {
+  title: string;
+  unit: 'time' | 'count' | 'volume';
+  columns: { day: DayKey; state: DayState; parts: number[] | null; text: string }[];
+  average: { value: number; text: string } | null;
+  notes: string[];                               // days and entries left out
+  table: { head: string[]; rows: string[][] };
+}
+```
+
+- **Three looks, none by colour alone**: solid is in the average; hollow with an outline is shown but
+  not in it; a dashed band of full height is a gap. A real zero is a short solid mark on the
+  baseline, with "0" where a column is 16 px or wider. `parts: null` is a gap, `[0]` is a zero, and
+  the type keeps them apart.
+- Nap and night differ in tone, have a 1 px space between them and are named in the legend. Drawn
+  parts have a contrast of at least 3:1 with the card, text 4.5:1, in both modes.
+- Drawn at the real width, so text stays at 12 px or more at 320, 375 and 412 px. With 30 days only
+  Mondays are labelled.
+- **Choosing a day**: a tap anywhere in the chart picks the nearest column; ‹ and › (60 px) do the
+  same step by step. Open day goes to the Timeline. A 10 px bar is never a target by itself.
+- **Screen reader**: the drawing is one image whose name is the title and the average. The table has
+  every value in words: "partly logged", "nothing logged", "none logged". The line of the chosen day
+  is announced when the parent changes it, not when data arrives.
+- No movement or animation.
+
+## 7. Reading and refreshing
+
+### 7.1 Read [S-08] (ADR 0082)
+
+```ts
+statsRange(from: DayKey, to: DayKey, homeZone: IanaZone): Promise<StatsData>
+interface StatsData {
+  now: UtcMs;
+  entries: Entry[];                              // live, valid, all kinds, by start
+  unreadable: number;
+  first: Record<'sleep' | 'feeds' | 'diapers' | 'outings' | 'medicine' | 'temperature', UtcMs | null>;
+}
+```
+
+One read by the `start` index from 2 days before the range (for outings, before its first Monday) to
+its end, plus the `running` index, like `listByDay` (`entries.ts:1061`). The 2 days are for sleeps
+that began earlier and for the feed before the first one. `first` is one short look per kind in the
+`[kind+start]` index. Places and settings come from the settings repository.
+
+| | Entries |
+| --- | --- |
+| A day | About 22 (`tests/support/synthetic-data.ts`), 23 with outings |
+| 2 years in the store | About 16,500 |
+| Read for 7 / 30 / 92 days | About 210 / 740 / 2,200 |
+
+The time depends on the range, not on the age of the log. The foods list alone reads a whole kind:
+about 1,100 solids in 2 years.
+
+### 7.2 Flow
+
+```
+open Stats ─ live query ─ statsRange, settings, places
+                 │ the store changes (own save, other tab, sync)
+                 ▼
+             read again ─ wait for 500 ms of quiet, 2 s at most ─ figures ─ view model
+                 ▼
+             same as shown? do nothing. Else redraw in place.
+```
+
+- The first draw doesn't wait. The old chart stays until the new one is ready.
+- `ctx.live.watch` already re-runs a query when its data changes (`src/ui/live.ts`), and sync writes
+  through the same database, so nothing new tells Stats about sync.
+- A redraw keeps the chosen day, the open table, the scroll position and the focus. Chart heights
+  are fixed. No message is shown.
+- Each minute, only while a timer runs or a "time since" is on the screen, the figures are worked
+  out again from the data already read. The first tick after midnight, and coming back to the app,
+  subscribe again, as Home does (`home.ts:347-354`).
+- If the read fails: "Stats couldn't be loaded" with Try again. Nothing half drawn.
+
+### 7.3 Measuring S-08
+
+- **Unit**: every figure for 92 days of made-up data in under 200 ms in Node. This guards against a
+  slow method, not against a slow phone.
+- **Browser (CI)**: 2 years of made-up data in the store, in the way of
+  `tests/integration/storage-budget.spec.ts`; in the page, the time from the tap on Stats to the
+  frame after the chart is drawn, for each tab at 30 days: under 1 s.
+- **Both phones (system test)**: the test copy with a made-up 2-year backup. Record the screen, open
+  each tab at 30 days, count the time from tap to chart. Under 1 s.
+
+The made-up data has no outings yet: about one a day is added, and the total stays under the 17,000
+that its own test allows.
+
+## 8. Risks
+
+| Risk | What we do |
+| --- | --- |
+| The "partly logged" rule is a guess. It leaves out a true day with an odd rhythm, or keeps a day where one nap was forgotten | The rule is in words in the app ("What is a full day?"), the days left out are visible, and it is one pure function that is easy to change |
+| Leaving out days can push an average up: a true day with few feeds or diapers, or with the last diaper before 6 PM, looks partly logged | The app says how many days were left out and shows their values. After two weeks of use the parents check whether true days are left out; if so, the rule changes |
+| Feeds and diapers logged on both phones count twice until "Logged twice?" is answered | Same as Home. Sleep and time outside are merged |
+| Location defaults to Home, so an unchanged entry away counts as Home | Numbers behind each figure; no conclusion from fewer than 3 |
+| Reading is slow on a real phone | Measured with the first chart piece, before the others build on it |
+| Size | Estimates in section 9; checked per piece by `check-bundle` |
+| The bar at the bottom changes from 3 to 4 items | Tests that count or list the links are updated in piece 3 |
+| Printing from an installed iPhone app is not checked | Tried on the phone before S-06 is built; else a screenshot |
+| Temperature and medicine charts could be read as advice | Wording rules of 4.9 and 4.10, tested, and a security and privacy review of that piece |
+
+## 9. Pieces, in build order
+
+Sizes are estimates in kB gzip. **Precondition**: the Pages build is at 135.8 of 140. Piece 1 fits.
+**Piece 3 would exceed 140, so PR 276 (Pages frozen as an old copy) must be merged before it.** All
+pieces together are about 33 kB before S-07 and 43 kB with it, against the home build's limit of
+200. That build is at 148.3 (CI, 2026-12-30), so about 181 before S-07 and 191 with it: it fits, but
+S-07 needs a fresh look at the size first (#267).
+
+Tests: V is a unit test, P a browser test, M by hand. "Fixture" is a made-up week with its hand
+calculation written in the test.
+
+### Piece 1. Overlapping sleep counts once (#274) [S-13] — 0.3 kB, depends on nothing
+
+Files: new `domain/intervals.ts`; `domain/summary.ts` (`summarizeDay` and `summarizeNight`).
+
+| ID | Test |
+| --- | --- |
+| S-13.40 V | Night 8 PM to 6 AM and nap 5 to 7 AM: night 6 h, nap 1 h, total 7 h on the day |
+| S-13.41 V | Two naps 1:00 to 2:00 and 1:30 to 2:30: 90 min, count 1, `naps.ms` 90 min |
+| S-13.42 V | A nap wholly inside a night: 0 min, count 0; the total is the night |
+| S-13.43 V | 300 random sets of sleeps: nap plus night equals the total, and the total is at most the day's length (23, 24, 25 h) |
+| S-13.44 V | Running nap and running night together count once up to now; a nap just started still counts as 1 |
+| S-13.45 V | The night card is unchanged for the cases of S-13.13; entries with unusable times are skipped |
+| S-13.46 P | Home shows one nap and its merged time for two overlapping naps |
+
+### Piece 2. Days, reading and the sleep figures [S-01, D-10, D-11] — 2 kB, after 1
+
+Files: `domain/stats/days.ts`, `domain/stats/sleep.ts`, `repo/stats-read.ts`, `repo/entries.ts` (one
+method), `time/zones.ts` (cache). No screen.
+
+| ID | Test |
+| --- | --- |
+| S-01.1 V | Fixture week: total, nap, night and longest stretch per day, with a sleep across midnight |
+| S-01.2 V | Longest stretch 8 PM to 6 AM is 10 h on the day it ended, also from two overlapping entries |
+| S-01.3 V | Days of 23 and 25 hours: bounds, totals and longest stretch (TZ-04) |
+| S-01.4 V | Each day state for each group; a week with feeds and no sleep is `none` for sleep and `counted` for feeds |
+| S-01.5 V | The average uses counted days only; none gives null, never 0 |
+| S-01.6 V | Running sleep up to now; a timer over 24 h is left out and reported; deleted entries are ignored |
+| S-01.7 V | An entry logged in another zone falls on its home-zone day |
+| S-01.8 V | `statsRange` finds a sleep that began before the range and a running one; counts unreadable entries; `first` skips deleted ones |
+| S-01.9 V | The zone cache gives the same answers as before, also for wrong names, and stays within its limit |
+
+### Piece 3. Stats screen, bar chart and sleep per day [S-01, S-08, N-02] — 6 kB, after 2 and PR 276
+
+Two tasks for two agents, one after the other, in one pull request: **3a** the chart parts, the view
+model and the styles (S-01.10, S-01.13); **3b** the route, the screen, the refresh and the
+measurement (the other tests).
+
+Files: `ui/charts/svg.ts`, `frame.ts`, `bars.ts`; `ui/screens/stats.ts`, `stats/sleep.ts`;
+`ui/view/stats/sleep-vm.ts`; `stats.css`, `tokens.css`; `router.ts`, `context.ts`, `app.ts`,
+`nav-bar.ts`; the made-up data gains outings. Only tabs that exist are shown.
+
+| ID | Test |
+| --- | --- |
+| S-01.10 V | View model: a gap is null, a zero is 0; notes name the days left out; every column has words |
+| S-01.11 V | Routes: each tab and range, and wrong ones to the overview |
+| S-01.12 P | 7 and 30 days: bars, average, chosen day, Open day, table equal to the bars |
+| S-01.13 P | Gap, zero, hollow and solid differ in shape, in light and dark; contrast 3:1 and 4.5:1 |
+| S-01.14 P | No side scrolling at 320, 375 and 412 px, also with large text; targets of at least 48 px |
+| S-01.15 P | A save and an incoming sync redraw once after the pause and keep the chosen day, scroll and open table |
+| S-01.16 P | Midnight and return to the app move the range; Back leaves Stats in one step |
+| S-08.1 V, S-08.2 P | Section 7.3 |
+
+Measure on one real phone before piece 4 (S-08.M1).
+
+### Piece 4. Feeds and diapers [S-02, S-03] — 3 kB, after 3
+
+Files: `domain/stats/feeds.ts`, `diapers.ts`, their view models and tabs.
+
+| ID | Test |
+| --- | --- |
+| S-02.1 V | Fixture week: feeds per day with the split, volume, average time between feeds |
+| S-02.2 V | A pair across a day without feeds doesn't count; across midnight between counted days it does |
+| S-02.3 V | Bottle 10 min after nursing: 2 feeds, one meal for the time between feeds |
+| S-02.4 V | A bottle without an amount: "at least", and the day is not in the volume average; a day without bottles is 0 |
+| S-02.5 V | oz and mL mixed, both units, rounded once |
+| S-03.1 V | Fixture week: wet and dirty; "both" in each; a day with wet only has a real 0 for dirty |
+| S-02.6 P, S-03.2 P | The tabs show the fixture; gaps are named in the table |
+
+### Piece 5. Overview and 24-hour pattern [S-04] — 4 kB, after 4
+
+Files: `domain/stats/pattern.ts`, `ui/charts/pattern.ts`, view model, `stats/overview.ts`. Stats now
+opens here.
+
+| ID | Test |
+| --- | --- |
+| S-04.1 V | Sleep across midnight is on two rows; overlapping sleeps are one bar |
+| S-04.2 V | 23-hour day: an empty hour; 25-hour day: 1:30 AM twice in the same place; the row never exceeds 24 h |
+| S-04.3 V | Feeds but no sleep: state `none` for sleep, feeds kept; the words of each row |
+| S-04.4 P | 7 fixture days are drawn right; 30 days fit; dashed line for no sleep; table equal to the drawing |
+
+### Piece 6. Settling and sleep by location [S-15, S-16] — 3.5 kB, after 3
+
+Files: `domain/stats/settling.ts`, `places.ts`, view model, `stats/sleep.ts` (second part).
+
+| ID | Test |
+| --- | --- |
+| S-15.1 V | Fixture: average per night and per nap day; unrated left out; a night with none is null |
+| S-15.2 V | Night borders: 11:59 AM, noon and 3 PM; range average over ratings with both counts |
+| S-15.3 P | An away night is marked by a sign, in the legend and in the table |
+| S-16.1 V | Fixture with Home and 2 places: the three figures and their counts, nights and naps |
+| S-16.2 V | A renamed, a removed and a typed place with the same name are one row; two places in one night are left out and reported |
+| S-16.3 V | The whole night's length merges duplicates; tonight and partly logged nights are left out |
+| S-16.4 V | The sentence appears from 3 on both sides and uses no judging word |
+| S-16.5 P | Nights and Naps switch; long place names wrap at 320 px and are shown as text |
+
+### Piece 7. Outings [S-09] — 2 kB, after 3
+
+Files: `domain/stats/outings.ts`, view model, tab.
+
+| ID | Test |
+| --- | --- |
+| S-09.1 V | Fixture week: time outside, number and places match the hand calculation |
+| S-09.2 V | Monday weeks, also over a clock change; "6 of 7 days logged" |
+| S-09.3 V | No outing on a logged day is 0; on a day without any entry it is a gap |
+| S-09.4 V | Outings at Home are counted but not listed as a place; ties are ordered |
+| S-09.5 P | The tab shows the fixture |
+
+### Piece 8. Health [S-11, S-12] — 3 kB, after 3; security review
+
+Files: `domain/stats/care.ts`, `ui/charts/dots.ts`, view model, tab.
+
+| ID | Test |
+| --- | --- |
+| S-11.1 V | Doses of 2 medicines: time since last and doses per day of each |
+| S-11.2 V | Equal labels with different ids stay apart; no dose on a logged day is "none logged" |
+| S-11.3 V | None of the words "next", "safe", "limit", "max", "too" and no added-up amount in any text |
+| S-12.1 V | 100.3, 100.4 and 38.0 °C against the line; both units |
+| S-12.2 P | The line and its value are shown; readings at or above it differ in shape and carry their number; contrast in both modes |
+
+### Piece 9. Fever line setting and the small chart on the temperature form [S-12] — 1.5 kB, after 8 and the answer to Q5
+
+Files: `repo/settings.ts`, `ui/screens/settings.ts`, `ui/screens/log-care.ts`. The form gets the
+last 48 hours with the line, as in the wireframes, below Save; it never delays the form.
+
+| ID | Test |
+| --- | --- |
+| S-12.3 V | Only 99 to 104 °F, one decimal; °C is converted; an unreadable value gives 100.4 |
+| S-12.4 P | A changed line applies to the chart and the form; Save works while the chart is loading or fails |
+
+**Gate for the Musts**: verifier and security review, S-04 and S-12 looked at on both phones, and
+S-08.M2, the measurement of section 7.3 on both phones.
+
+### Piece 10. Ranges and weeks [S-05, S-14] — 3 kB, after 7
+
+| ID | Test |
+| --- | --- |
+| S-05.1 P | Today, 7, 30 and custom show the right days; end before start and more than 92 days are refused with words |
+| S-05.2 V | A custom range in the past: "time since last dose" is still counted from the newest dose |
+| S-14.1 V | Two fixture weeks: changes and signs match the hand calculation |
+| S-14.2 V | Fewer than 3 counted days gives the sentence, not a number; an equal shown value is "same" |
+
+### Piece 11. Foods and summary [S-17, S-06] — 4.5 kB, after 10
+
+| ID | Test |
+| --- | --- |
+| S-17.1 V | 5 foods, one with a reaction: tries, liking, volume and scale apart, reaction with date |
+| S-17.2 V | Spellings of one food are one row; no liking gives "not rated", not 0 |
+| S-06.1 P | 14 days: every figure equals the one on its tab, with its days; no birth date |
+| S-06.M1 M | Print from both phones: one or two light pages |
+
+### Piece 12. Growth curves [S-07] — about 10 kB, own design first
+
+## 10. Found on the way
+
+- **#246 (paper logs)**: a bottle must have an amount (`validate.ts:299-303`) and a stopped breast
+  feed a side, a start and an end for each part (`:363-399`). Paper logs without them can't be stored
+  as they are. #246 has to decide that. Stats are ready for a bottle without an amount and for a
+  breast feed of length 0.
+- **S-12** asks for an adjustable line. No setting for it exists, and an unknown shared setting is
+  refused (`validate.ts:483-485`), so Q5 decides where it is stored.
+- **ADR 0012** names Chart.js for Phase 4. ADR 0083 replaces that line.
+
+## 11. Questions for the PO
+
+1. Leave partly logged days out of the averages? (Proposed: yes, and show them hollow.)
+2. Do solids count in feeds per day? (Proposed: yes with the split, as on Home; not for the time
+   between feeds.)
+3. Is a bottle right after nursing one meal for the time between feeds? (Proposed: yes, within 30
+   minutes.)
+4. For nights at Home and away: the whole night or each piece? (Proposed: the whole night.)
+5. Fever line: set on each phone, or shared? (Proposed: on each phone, like the units. It adds one
+   local setting and no storage version. Shared needs a storage update on both phones.)
+
+Two smaller points that the PM proposes and tells the PO, who can object:
+
+6. A custom range is at most 3 months long, anywhere in the log.
+7. Diapers get their own tab. The wireframe has five tabs and none for diapers.
+
+## 12. Traceability
+
+| Requirement | Where |
+| --- | --- |
+| S-01 | 4.1, 4.2; pieces 2, 3 |
+| S-02, S-03 | 4.3, 4.4; piece 4 |
+| S-04 | 4.5; piece 5 |
+| S-05, S-14 | 4.11; piece 10 |
+| S-06, S-17 | 4.11; piece 11 |
+| S-07 | 4.12; piece 12 |
+| S-08 | 7.1, 7.3; pieces 2, 3 and the gate |
+| S-09 | 4.8; piece 7 |
+| S-10 | Not built (decision 322) |
+| S-11, S-12 | 4.9, 4.10; pieces 8, 9 |
+| S-13 | 4.1; piece 1 |
+| S-15, S-16 | 4.6, 4.7; piece 6 |
+| D-05 | 3.3 |
+| D-10, D-11 | 3.1, 4.5; pieces 2, 5 |
+| F-13 | 4.3, 4.10 |
+| F-15 to F-17 | 4.6, 4.7 |
+| N-02 | 6; piece 3 |
+| P-01, P-09 | Introduction, 6 |
