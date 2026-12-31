@@ -175,7 +175,7 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 ### 4.6 Settling [S-15]
 
 - A night is named after its morning: every night sleep that starts from noon on day D−1 to noon on
-  day D belongs to night D (ADR 0081). It holds the 6 PM to noon window of ADR 0030 and also a night
+  day D belongs to night D (ADR 0081). It holds the 4 PM to noon window of ADR 0030 and also a night
   sleep started in the afternoon, so no rating is lost.
 - **Per night**: the average of the rated night sleeps of that night. **Per day for naps**: the
   same for naps that start in the day. A sleep without a rating is left out; a night with none is a
