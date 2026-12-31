@@ -3,7 +3,7 @@
 export const OZ_TO_ML = 29.5735295625;
 export const LB_TO_KG = 0.45359237;
 
-function round2(x: number): number {
+export function round2(x: number): number {
   if (!Number.isFinite(x)) throw new RangeError('not a finite number');
   const abs = Math.abs(x);
   if (abs < 0.005) return 0;

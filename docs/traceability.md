@@ -602,11 +602,11 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~150 kB over) | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~202 kB over) | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 140 kB gzip of JS | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 137 kB gzip, under 140 kB | passing (limit 140 kB, decision 391) |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 75 kB + 75 kB gzip-ish fails although each is under | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 200 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 197 kB gzip, under 200 kB | passing (limit 200 kB, decision 437) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 105 kB + 105 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts and src/sync/http.ts | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file of the worker that fetches (same-origin fallback) | passing |
@@ -1477,7 +1477,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 the summary of a file made by this phone says so | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 %s: reason text, "Nothing was changed", no Import button, stores unchanged | passing |
 | D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running timer on the phone and another phone's running sleep in the file: accepted, both run | passing |
-| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running sleep on the phone and 5 more from the same phone in the file: the running-timer text, nothing changed | failing (#270) |
+| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running sleep on the phone and 5 more from the same phone in the file: the running-timer text, nothing changed | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a bad record is listed as app text with each variable part in a bdi, and Choose another file returns to the picker | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 touch targets on the import screen: the file chooser, Import, Cancel, Choose another file are at least 60 px | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 / N-02.3 the picker, the summary and a refusal use the dark tokens | passing |
@@ -1680,10 +1680,10 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a record with kind "<img src=x>" (or any unknown kind) has kind null | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 the list stops at 50 problems and problemCount is the full count | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a duplicate entry id is entries/id/duplicate; a duplicate place id and a duplicate setting key too | passing |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 2 and 5 running %s timers of one phone are accepted (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 a 6th running %s timer of one phone is running/duplicate-timer at that record (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 running timers are counted per kind and per creating phone: 5 of each are accepted (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 deleted running timers are not counted toward the 5 (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 2 and 5 running %s timers of one phone are accepted (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 a 6th running %s timer of one phone is running/duplicate-timer at that record (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 running timers are counted per kind and per creating phone: 5 of each are accepted (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 deleted running timers are not counted toward the 5 (ADR 0078) | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 one running sleep and one running feed together are fine; a deleted running sleep does not count | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a home place tombstone is places/deleted/home-permanent | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 an unknown setting key is sharedSettings/key/unknown-key | passing |
@@ -1757,11 +1757,11 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged local entry with own deleted 1 against a valid live file copy is updated (local-unreadable) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1 is skipped (local-deleted): the result would be an invalid home tombstone | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place that is not deleted is updated (local-unreadable) | passing |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has the same phone's running sleep B: B comes in beside it (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 5 running sleeps of one phone, counted here and in the file together, are accepted (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 running here %j and in the file %j is a 6th of one phone: refused (running-conflict) (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 a timer on both sides counts once: 4 shared and 1 new is 5 (ADR 0078) | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 the 5 are counted per kind and phone, and a deleted timer here is not counted (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has the same phone's running sleep B: B comes in beside it (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 5 running sleeps of one phone, counted here and in the file together, are accepted (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 running here %j and in the file %j is a 6th of one phone: refused (running-conflict) (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 a timer on both sides counts once: 4 shared and 1 new is 5 (ADR 0078) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 the 5 are counted per kind and phone, and a deleted timer here is not counted (ADR 0078) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file tombstone for running sleep A: refused (running-conflict) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file copy of A with another comment: skipped (local-differs), no refusal | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 the same running sleep on both sides is unchanged | passing |
@@ -1826,9 +1826,9 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a stored entry with the file's id, details null and own deleted 1, against a valid live file copy: stored deleted, not in the day list | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 with `deleted` only on the prototype (not an own property) the result is stored live | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1: skipped (local-deleted), stored unchanged | passing |
-| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 F-04 a 6th running sleep of one phone, here and in the file together: refused (running-conflict), nothing written | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on an empty phone: both sleeps run | failing (#270) |
-| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on the same phone: nothing new, both sleeps still run | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 F-04 a 6th running sleep of one phone, here and in the file together: refused (running-conflict), nothing written | passing |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on an empty phone: both sleeps run | passing |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on the same phone: nothing new, both sleeps still run | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file tombstone for running sleep A is refused (running-conflict); the timer keeps running | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file copy of A with another comment is skipped: the timer is untouched and the import goes ahead | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a running feed in the file while a sleep runs here is imported | passing |
@@ -2116,13 +2116,13 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a 90 min nap and a 150 min nap that crosses midnight (22:00-00:30 EST) count in full: 2 naps, 240 min; a night, a nap from the day before and a deleted nap are left out | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a running nap counts to now: started 20:00Z, now 22:00Z = 1 nap, 120 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 no night sleep in the window: null (also with only naps, only deleted ones, or no entries) | passing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 window edges by START: 17:59 EST (22:59Z) out, 18:00 EST (23:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 window edges by START: 15:59 EST (20:59Z) out, 16:00 EST (21:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 three sleeps 01:00-04:00Z (180), 06:00-09:30Z (210), 10:30-12:20Z (110): asleep 500 min, woke 2, longest 210, first 01:00Z, last end 12:20Z | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a single sleep: woke 0, longest = asleep | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a running night sleep counts to now with lastEnd null: started 13:00Z, now 15:00Z = 120 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 tonight: at 19:00 EST (00:00Z on the 16th) a night sleep started 18:30 EST (23:30Z) is "tonight", 30 min, not last night | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 19:00 EST with no sleep yet tonight, Home still shows last night: label last, 180 min | passing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 17:59 EST (22:59Z) before 18:00 home time (17:59) Home shows the current window as last night | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 15:59 EST (20:59Z), before 16:00 home time, Home shows the current window as last night | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 PO case: two overlapping night sleeps plus one later = 536 min asleep (<= 566 min span), woke 1, longest 334, two merged segments | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 input order does not matter: the PO case reversed gives the same summary | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 an exact duplicate and a sleep fully inside another count once: 01:00-05:00Z twice plus 02:00-03:00Z = 240 min, woke 0, one segment | passing |
@@ -2130,7 +2130,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 a running sleep overlapping a stopped one merges up to now: 12:00-14:00Z and running from 13:00Z, now 15:00Z = 180 min, woke 0, lastEnd null | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 sleeps with real gaps are unchanged: 01:00-04:00Z (180) and 05:00-06:30Z (90) = 270 min, woke 1, longest 180, two segments | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.13 buildHomeVm night.segments are the merged intervals: overlapping 00:26-04:16Z and 03:00-06:00Z give one segment 00:26-06:00Z | passing |
-| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 %s %s: window edges use wall-clock 18:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 %s %s: window edges use wall-clock 16:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back night (Nov 1 2026, 02:00 EDT to 01:00 EST): 20:00 EDT-01:00 EST (00:00Z-06:00Z, 360) + 06:30Z-13:00Z (390) = 750 min of real sleep, not the 690 wall clock | passing |
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 spring forward night (Mar 8 2026, 02:00 EST to 03:00 EDT): 20:00 EST (01:00Z) to 06:00Z (300) + 06:30Z-12:00Z (330) = 630 min, not the 690 wall clock | passing |
 | TZ-02 | 1 | `tests/unit/domain/summary.test.ts` | TZ-02 / D-11.7 membership uses the UTC start in the HOME zone whatever zone logged it: London 01:00Z in; Tokyo 10:00Z (19:00 JST, 05:00 EST) in; Tokyo 18:00Z (13:00 EST) out | passing |
@@ -3587,8 +3587,8 @@ Tests marked "control" pass before the change.
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the deletion warning names both kinds | passing |
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 a problem with a {…} record is named by its kind and carries no value from the file | passing |
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the export panel counts them as entries and the file passes its own check | passing |
-| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a file with 5 running outings of one phone is accepted; a 6th is refused at its record | failing (#270) |
-| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a running outing in a file comes in beside one on the phone; a 6th is refused | failing (#270) |
+| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a file with 5 running outings of one phone is accepted; a 6th is refused at its record | passing |
+| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a running outing in a file comes in beside one on the phone; a 6th is refused | passing |
 | F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing comes in beside a running sleep and a running feed | passing |
 | N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 a version {…} backup: every record is stored at version 4 and otherwise as in the file | passing |
 | N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 the backup made before the update holds nothing new for the updated phone | passing |
@@ -4749,7 +4749,7 @@ Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's
 | --- | --- | --- | --- | --- |
 | D-04, D-05, D-07, D-02 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
 | D-04 | 2 | `tests/unit/sync/simulation.test.ts` | a seed repeats a run exactly | passing |
-| D-09, F-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-09 F-04 seed 267067: a phone can import the backup it made | failing (#270) |
+| D-09, F-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-09 F-04 seed 267067: a phone can import the backup it made | passing |
 | SYNC-08, D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-08 D-04 D-07 a lost answer, then an edit on the other phone | passing |
 | SYNC-09, D-09, D-12 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-09 D-09 D-12 first sync with a shared id that differs: the first one stays, the other is listed | passing |
 | SYNC-10, F-04, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-10 F-04 D-04 one timer, started and stopped on different phones: %s | passing |
@@ -5102,7 +5102,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | F-09, D-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 D-09 the phone is then that id, for new entries, after a restart and when it connects | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused on a connected phone | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused once the phone has an entry of its own | passing |
-| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 145 kB passes as the home build and fails as the Pages build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes and over 200 kB fails as the Pages build too | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 200 kB fails as the home build | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes as the home build | passing |
 | P-09, D-02 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 D-02 the page may fetch in the home build only | passing |
@@ -5409,15 +5409,15 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| N-07 | 2 | `tests/unit/build/old-build.test.ts` | N-07 #275 the release build carries no trace of the mark | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the old copy has the release files under the same names, plus one stylesheet | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 app script, assets, manifest and icons are byte-identical, so storage and backup file names are the release ones | failing (red at the handoff) |
-| D-07, P-01 | 2 | `tests/unit/build/old-build.test.ts` | D-07 P-01 #275 index.html differs only by the line above the app and its stylesheet, and keeps the CSP | failing (red at the handoff) |
-| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 neither the line nor its stylesheet holds an address or a link | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the line keeps the top safe area of the phone | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | failing (red at the handoff) |
-| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | failing (red at the handoff) |
+| N-07 | 2 | `tests/unit/build/old-build.test.ts` | N-07 #275 the release build carries no trace of the mark | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the old copy has the release files under the same names, plus one stylesheet | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 app script, assets, manifest and icons are byte-identical, so storage and backup file names are the release ones | passing |
+| D-07, P-01 | 2 | `tests/unit/build/old-build.test.ts` | D-07 P-01 #275 index.html differs only by the line above the app and its stylesheet, and keeps the CSP | passing |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 neither the line nor its stylesheet holds an address or a link | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the line keeps the top safe area of the phone | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | passing |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | passing |
 | D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored | passing |
 | P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 the jobs are test, e2e, server and sync: none deploys | passing |
 | P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 no step uploads a Pages artifact or builds the old copy | passing |
@@ -5472,3 +5472,667 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: a nursing timer running 1 h, then a bottle and solids: still running since its start | passing |
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: two running feeds: the later start, in either order | passing |
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: a running sleep does not count as a running feed | passing |
+
+## #283 Phase 4 piece 2: days, range reading and sleep figures (S-01, D-10, D-11)
+
+Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9. The tests were written before the code (`src/domain/stats/days.ts` and `sleep.ts`, `src/repo/stats-read.ts`, `EntryRepository.statsRange`, the zone cache). The rows for the points the PM decided afterwards (design 3.3, 4.2, 7.1) came with the code. No screen yet, so no browser test; the chart of S-01 and S-08 are piece 3. Made-up entries: `tests/fixtures/stats.ts`.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 the week is seven contiguous days, oldest first, from 05:00Z to 05:00Z (D-11) | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 / TZ-04 the spring-forward day is 23 h and keeps 6, 12 and 18 by the clock | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 / TZ-04 the fall-back day is 25 h and keeps 6, 12 and 18 by the clock | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 one day, a year boundary, a leap day and 30 days | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.7 midnight edges: the first instant belongs to the day, the end to the next one | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.7 an instant before or after the range has no day | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.7 another home zone moves the same instant to another day (D-11) | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep: before, first, counted, none, partial, partial, today | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 %s: before, first, counted, none, partial, partial, today | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 %s: a day with any entry is a real zero; no entry of any kind is none; no first or partial | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 a week with feeds and no sleep is none for sleep and counted for feeds | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 an empty log: %s is before on every finished day, and today is today | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 today stays today when the first entry is today | passing |
+| S-01, D-05 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 deleted entries make no state (D-05) | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep, evening half: a sleep that %s | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep, night half: a sleep that %s | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 feeds and diapers: %s | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 / TZ-04 on the spring-forward day the evening starts at 6 PM by the clock | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 / TZ-04 on the fall-back day noon and 6 PM are by the clock | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 only counted days are in the mean, and the days left out are counted | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 a counted 0 is a real value | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 a counted day without a value is not in the mean | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 no counted day gives null, never 0 | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 total, night, nap and longest stretch per day, with sleeps across midnight | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the state of each day of the week | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 naps that start in the day, without their night minutes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 a nap on the last day of a range sees the night that starts the next day | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the first day of a range gets the part and the stretch of a sleep that began before it | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 nap plus night is the total on every day of the week | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 the averages use the four counted days, the 10th to the 13th | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 8 PM to 6 AM is 10 h on the morning day and not on the evening day | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 the same 10 h from two %s entries | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a gap of one minute keeps two stretches | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending one minute before or after midnight | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at midnight is the stretch of one of the two days, once, at full length | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a counted day on which no stretch ended has none and is not in that average | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 spring forward: 10 PM to 6 AM is 7 h, 2 h on the 13th and 5 h on the 14th | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 fall back: 10 PM to 6 AM is 9 h, 2 h on the 6th and 7 h on the 7th | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 a %s h day full of sleep: nap plus night is exactly the day | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a running night counts up to now, in the total and as the stretch so far | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a running sleep across midnight is split, and the stretch so far belongs to today | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running exactly 24 h still counts | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running longer than 24 h is left out of every figure and reported | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a long nursing timer is not reported as a sleep timer | passing |
+| S-01, D-05 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 deleted entries are ignored, running and forgotten ones too (D-05) | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 an entry that starts after now is left out until its time comes | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a sleep that is neither nap nor night is in no figure | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 an empty log: every figure is empty and every average is null | passing |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.7 sleeps logged in Tokyo and Los Angeles are cut at New York midnight (D-10, D-11) | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 an empty store | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 live entries of all kinds, by start, with the clock reading | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 finds sleeps and feeds that began before the range, up to 2 days before | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 finds a running timer whatever its age | passing |
+| S-01, D-05 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / D-05 deleted entries are not returned, running ones neither | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 counts the entries that cannot be read and leaves them out | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first is the earliest start of each group, however old | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first skips deleted entries | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.6 a timer forgotten for 40 days is reported, not added | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a nap at the end of a past range: the night that starts after the range is seen | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 %s is a zone, asked twice | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 "%s" is no zone, asked twice | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 offsets are still no named zone but a valid one, and other values are neither | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 a name checked before builds no formatter, for a right and a wrong name | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 the cache holds at most 200 names and still answers right | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at 00:00 counts on the day that is ending | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 of the 24 hours after the range only the naps and nights are returned, and none is counted | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a night %s, after the range, adds to no day | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a timer over 24 h does not make a day first | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first skips entries that cannot be read | passing |
+| S-01, S-09 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / S-09 outings are read from 2 days before the Monday of the first week, other kinds not | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 at exactly midnight the day that ended is over and the new one is today | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 a first entry at exactly 00:00 makes its day first and the day before it before | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 makes no day full, is no stretch and puts no 0 in an average; the naps stay counted | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a first sleep of no length makes its day none, not first | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 a sleep just started is no stretch | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.2 a %s from 00:00 gives the same longest stretches for a range of one day or two | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first and the states of an entry at exactly now | passing |
+| S-01, D-11 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / D-11 the read window follows the home zone at both ends | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 reads the entries only through an index and a range, never the whole table | passing |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 writes nothing, and returns the entries without the local fields | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 two charts of time with one column per day, in order, with its state | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 sleep per day is night then nap; a day without data is null and a real zero is 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 longest stretch is one part; a day on which no sleep ended is a gap, not 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 an empty log: every column is a gap, today too, and there is no average | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 thirty days give thirty columns and thirty rows | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the average is over the full days, shown with their number | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the fixture week: 11 h 17 min and 8 h 40 min over 3 full days | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 one full day is "1 full day" | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the note names the days left out: today, the first day, the partly logged ones | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no note about days when none is left out | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no full day: no average, and the words say so | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 entries that cannot be read give a line with their number | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a sleep timer running for more than 24 hours gives its line | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a day with night and nap reads as total, night and nap | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the total and the night are rounded and the nap is their difference | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 every column of both charts has words; gaps, partly logged days and today say what they are | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the table rows are the columns, with the values in words | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 under an hour is said in minutes | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes back is 11 h, 7 h of them on the 25-hour day | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes forward is 9 h, 5 h of them on the 23-hour day | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 the two sleep charts of the wireframe: 0 5 10 15 h and 0 4 8 h | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s up to %d: from 0, even steps, 2 or 3 lines above 0, reaching the highest value | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s with nothing to show still has an axis above 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 10 h night and 3 h nap on a 15 h axis of 150 px | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a real zero is a short mark on the baseline | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a part of 0 under another takes no room: the nap stands on the baseline | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %d columns in %d px: equal, in order, apart and inside | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a tap picks the nearest column, also left of the first and right of the last | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-tokens.test.ts` | S-01.13 %s: on %s night is %s and nap %s, each at least 3:1 with the card; text 4.5:1 | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: solid, hollow, zero and gap differ in shape, not only in colour (N-02) | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: marks are at least 3:1 and text 4.5:1 with the card | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 at <320\|375\|412> px: 7 and 30 days fit, text is at least 12 px | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days are labelled by weekday and the axis in hours | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days label the Mondays only | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 the drawing is one image named by the title and the average | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 sleep per day names its series; longest stretch has none, and without a gap no legend | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 N-02 longest stretch with a gap names only the dashed box, for both of its reasons | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 a full day of night sleep only: night alone | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 night, nap, a day left out and a gap: all four, in this order | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 nothing logged at all: only that | passing |
+
+
+## #285 The night on Home starts at 4 PM (S-13, ADR 0030 amendment 2)
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 starts at 15:59 and at noon are out; 16:00, 17:30 and 18:00 are in | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a night of three sleeps, the first at 16:30: asleep, wake-ups and longest include it; a 17:00 nap does not | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a nap at 17:00 today stays in the day naps and never turns the card into "tonight" | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 "tonight" from 16:00: a night sleep started at 16:00 EST, now 16:00 and 16:10 | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 after 16:00 with no night sleep since 16:00 it stays last night: one started at 15:59 does not count | passing |
+| TZ-04, S-13 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 S-13.52 %s %s: "tonight" starts at wall-clock 16:00 on the change day (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
+| D-11, S-13 | 1 | `tests/unit/domain/summary.test.ts` | D-11 S-13.53 home zone Asia/Kolkata (UTC+5:30): the window and "tonight" use 16:00 there (10:30Z) | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285) | passing |
+
+## #288 piece 3b: Stats screen, Sleep tab, refresh and measurement (design stats-and-charts.md 3, 5, 6, 7)
+
+Tests written before the code. Made-up week: `tests/integration/stats-support.ts`. All pass on webkit-iphone-13 and chromium-android (2026-12-30). The Pages build was over its 140 kB limit with this piece; the limit is now 200 kB (N-04, decision 437), see #288.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01 | 4 | `tests/unit/ui/router-stats.test.ts` | S-01.11 %s is a Stats route and formats back to itself; the tab and the range are told apart; %s has an unknown tab or range, so it is the overview | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.11 <hash> shows Sleep with 7 days | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats is the third item in the bar and opens Sleep with 7 days | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 no tab leads to a screen that is not built | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 7 days: average, bars, legend, what is left out, and the longest stretch | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the chosen day starts at yesterday; ‹ and › step through the days and stop at both ends | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a tap in the chart chooses the day, and Open day shows that day in the Timeline | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the table says what the bars show, day by day | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 30 days: the range, the average, the bars, the days left out and 30 table rows | passing |
+| S-01, D-11 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-11 the days are the home zone days, and the screen says so | passing |
+| S-01, D-10 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-10 on the spring forward night today counts 5 hours from midnight to 6 AM | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an empty log: both charts say that nothing is logged and draw no average | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a failed read shows words and Try again, not a blank or half drawn screen | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats works offline | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at <320\|375\|412> px (also with large text): no side scrolling and targets of at least 48 px | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 two incoming changes inside the pause redraw once, after it, and keep the chosen day, scroll, table and focus | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a change that leaves the sleep figures as they are redraws nothing | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a save from this screen (Undo) redraws once and keeps the chosen day | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 nothing is read or redrawn for Stats once it is left | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 while a sleep timer runs the figures move on | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 midnight moves the range of <7\|30> days | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 coming back to the app days later moves the range, over the new year | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 Back leaves Stats in one step, also after changing the range, and focus stays on the pressed button | passing |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (sleep, feeds, diapers, the 24-hour pattern, settling and the Health figures together, #291, #292, #293) |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all | passing |
+| S-08 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 with 2 years of data each chart is drawn in time after the tap, on Sleep at 7 and 30 days (median of 3 under 1 s) | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else | passing |
+
+## #288 Phase 4 piece 3: fix round after the review (S-01, N-02)
+
+Made-up entries only.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 steady saves cannot hold the redraw back for more than 2 s | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 once Stats is left, coming back to the app reads nothing and subscribes to nothing | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 leaving Stats stops watching the width of both charts | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 an entry a few minutes ahead joins the figures when the clock reaches it | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an entry that cannot be read is left out, and the screen says so | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the chosen day is announced when the parent changes it, and not before | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the longest stretch names its dashed box when it shows one, and has no legend otherwise | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 30 days: each run of days without a bar is one dashed box, in both charts | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again keeps the focus when the read fails again, and moves it to the heading when it works | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again by a tap, which leaves no focus in WebKit, still ends on the heading | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a read the parent did not ask for never moves the focus | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again by a tap keeps the focus on it when the read fails again | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a parent who moves on before Try again answers keeps their place, whether the read fails or works | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a read the parent did not ask for leaves nothing focused, before and after a press of Try again | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 the durations of the chosen day line do not break; the spoken text and the table keep plain spaces | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at 320 px with <20px\|24px> text and the tables open: nothing sticks out | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days: one box from the first to the last day of each run, a single day as before | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days: one box from the first to the last day of each run, a single day as before | passing |
+
+## #290 Phase 4 piece 4a: feed and diaper figures (S-02, S-03, F-05)
+
+Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-02.1 to S-02.5, S-02.7 and S-03.1. The tests were written before the code (`src/domain/stats/feeds.ts` and `diapers.ts`). Figures only: the tabs (S-02.6, S-03.2) are not in this part. A row with `%s` or `%h` stands for each of its cases.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 wet and dirty per day, "both" in each | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 the state of each day | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 the averages use the counted days; a day with wet only has a real 0 for dirty | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 counted days with wet only give an average of 0 dirty, not none | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 an empty log: zeros and null averages | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 other kinds of entries are no diapers | passing |
+| S-03, D-05 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-05 deleted diapers are ignored | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 a diaper that is ahead of the clock waits until its time | passing |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 one minute before midnight and midnight itself are on two days | passing |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-10 the last millisecond of the range is on its last day, the next one is outside | passing |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 TZ-04 the %s h day holds its first and last minute | passing |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-11 the days are those of the home zone | passing |
+| S-03, S-13 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 S-13 every day of the week equals summarizeDay | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the days and their states | passing |
+| S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 feeds per day with the split into breast, bottle and solids (F-05) | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 bottle volume per day, in oz | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 nursing time per day, left and right | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the averages use the counted days, the 10th, 11th and 13th | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the average time between feeds, with the number of pairs | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the time between feeds of each day, hollow days too | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the range average is over all pairs of counted days, not over the days averages | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 an empty log: zeros, null averages and no pair | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 other kinds of entries are no feeds | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair across a day without feeds does not count | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a day with one feed after a gap has no time between feeds, not 0 | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair across midnight between counted days counts | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair from a partly logged day does not count | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 the day before the range counts for the pair into its first day | passing |
+| S-02, S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-02.2 S-01.8 solids as the last feed of the day before the range make the pair into its first day | passing |
+| S-02, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 D-11 the day before the range is a day of the home zone | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a partly logged day before the range gives no pair | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 the first day, a partly logged day and today have a value but no pair in the range average | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 today takes the pair across midnight from a counted day | passing |
+| S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 D-05 a deleted feed is in no figure and its neighbours make the pair | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 an entry that starts after now is left out until its time comes | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 nursing 2:00 to 2:20 and a bottle at 2:25 are 2 feeds, 25 min apart | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 two feeds at the same time are 2 feeds with 0 between them | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 two feeds at the same moment and no other give a real 0, not null | passing |
+| S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 F-05 solids take part in the pairs | passing |
+| S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 F-05 a day of solids alone is a logged feed day | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 the day has the known amounts and says how many bottles lack one | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 that day is not in the volume average, and is in the feeds average | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 a counted day without a bottle is a real 0 | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 a day whose only bottle has no amount is at least 0 and gives no volume average | passing |
+| S-02, F-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.5 the %s setting converts, then rounds the sum once | passing |
+| S-02, F-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.5 the same entries in the other unit | passing |
+| S-02, F-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.5 a day without bottles carries the unit of the setting | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 is cut at midnight; the feed counts on the day it started | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 the first day of a range gets its part of a feed that began before it | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a pause between two sides is not nursing time | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a feed of length 0 makes the day "at least" and leaves it out of the nursing average | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a stopped feed whose sides all have length 0, with a break between them, is "without a length" | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a feed with one side of length 0 and one with a length has a length | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer counts up to now | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running timer across midnight is split | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a timer running exactly 24 h still counts; a longer one is left out | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a nursing timer over 24 h is in no figure and no day state, and is reported | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a nursing timer over 24 h makes no pair with the feeds around it | passing |
+| S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-05 a deleted or a stopped long feed and a long sleep timer are not reported | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer of length 0 is not "without a length": %s | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a stopped feed of length 0 today is "without a length" | passing |
+| S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-05 a deleted nursing feed adds no time | passing |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 spring forward: the time between feeds is the real time | passing |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 fall back: the time between feeds is the real time | passing |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 TZ-04 nursing across the %s is 20 real minutes | passing |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 D-11 the days are those of the home zone, not of the computer or of the entry | passing |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-11 nursing time is cut at the midnight of another home zone | passing |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 a feed at midnight belongs to the day that starts | passing |
+| S-02, S-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 S-13 every day of the week equals summarizeDay (%s) | passing |
+
+## #291 Phase 4 piece 5a: the figures of the 24-hour pattern (S-04, D-10, D-11)
+
+Design stats-and-charts.md sections 3 and 4.5, table S-04.1 to S-04.3, ADR 0079, 0080 and 0084. The tests were written before the code (`src/domain/stats/pattern.ts`). Figures only: the words of each row (S-04.3), the drawing and the table (S-04.4) are not in this part. A row with `%s` stands for each of its cases.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a night across midnight is on two rows: up to 1440 and from 0 | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 one row is exactly the day, its states, bars, sleeps, feeds, now and clock change | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 overlapping sleeps, nap and night alike, are one piece | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 sleeps that touch are one piece; one minute apart they are two, in time order | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 sleeps that overlap across midnight are one piece on each row | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep that ends exactly at midnight reaches 1440 and leaves nothing on the next row | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep that starts exactly at midnight is from 0 and leaves nothing on the row before | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep from before the range gives the first row its part; one wholly before gives nothing | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a range that ends before today is cut at its last midnight and has no now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 the rows come in the order of the days given, and only today has a now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 with no entries every row is empty | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a running timer ends at now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a running timer across midnight is on two rows | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a timer running exactly 24 h is drawn | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a forgotten timer, over 24 h, is left out and hides nothing else | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a finished sleep that ends a few minutes ahead of the clock is cut at now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 an entry that starts after now is left out until its time comes | passing |
+| S-04, D-05 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 D-05 deleted sleeps are not drawn and join nothing | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep of no length, finished or just started, gives no piece | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep of another type, or one that ends before it starts, is not drawn | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 at exactly midnight today starts at 0 and the running sleep is all on the row before | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a timer with seconds is placed within its minute and keeps its true times | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep over the change is cut there, the skipped hour stays empty and the table has one sleep | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that ends exactly at the change ends at 2:00, with no second piece | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that starts exactly at the change starts at 3:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 feeds are placed by the clock, not by the time since midnight | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a night from the evening before lines up on both rows | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 now after the change is placed by the clock | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 the change is named on today also before it has happened | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep over the change is cut there and both parts are placed by the clock | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 1:30 AM twice is at the same place twice, with both true times | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a waking hidden by the other pass of the hour is still two sleeps for the table | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that ends exactly at the change ends at 2:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that starts exactly at the change starts at 1:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a feed late in the 25-hour day is at its clock time | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 now in the first and in the second pass of the hour is at the same place | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 %s: every piece and feed lies within the row | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 forward: the skipped half hour is empty | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back: the repeated half hour is drawn in the same place | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 forward at midnight: the evening runs to 1440 and the next row starts after the empty hour | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back to midnight: the first hour is drawn twice on the day that starts | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back at the end of a day: the last hour is drawn twice and that day is named | passing |
+| S-04, D-11 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-11 another home zone moves sleep, feeds, midnight and now | passing |
+| S-04, D-11 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-11 an entry logged in another zone is placed by the home clock | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 feeds but no sleep: sleep state none, feeds kept | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 feeds when no sleep was ever logged: sleep state before, feeds kept | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 sleep but no feeds: feed state none, sleep kept | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a week: each row has both states, and a partly logged day is drawn as it is | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 every feed is kept, in time order, also two at one time | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a feed is on the day it starts, at midnight on the day that begins | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a running nursing timer and a feed at now have their dots | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a nursing timer running exactly 24 h has its dot, a forgotten one has none | passing |
+| S-04, D-05 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 D-05 deleted feeds have no dot | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 diapers, outings, medicine and temperature are neither sleep nor feeds | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 an ordinary day is one part, from its own 00:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 forward: two parts, cut at the change, the second with its 00:00 an hour earlier | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 back: two parts, the second with its 00:00 an hour later | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change of 30 minutes | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a day that begins at the change is one part, and 00:00 of its clock is before its start | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change in the last hour of a day | passing |
+
+## #292 Phase 4 piece 6a: the settling figures (S-15, D-10, D-11)
+
+Design stats-and-charts.md sections 3.3, 4.6 and 4.7, table S-15.1 and S-15.2, ADR 0081, decision 433. The tests were written before the code (`src/domain/stats/settling.ts`, and `isHome` in `src/domain/places.ts`). Figures only: the drawing, the away sign, legend and table (S-15.3) and the sleep by location figures (S-16) are not in this part; of S-16 only what counts as Home is.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the rows are the days of the range, in order | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the rating per night and the number of ratings behind it | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the rating per nap day and the number of ratings behind it | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the nights with sleep away from Home | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the result is exactly the days and the two range averages | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a sleep without a rating is left out and is no 0 | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 with no entries every night and day is null with no rating, and so are the averages | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a range with sleeps but no rating has null, not 0 | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 nights and naps are never mixed, also at the same hours | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a nap that overlaps a night sleep keeps its rating with the naps | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 two rated night sleeps that overlap are two ratings | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a nap is on the day it starts, up to and from midnight | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 other kinds of entries and sleep of another type are in no figure | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 one sleep away among sleeps at Home marks the night | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 an away night without a rating is marked and has no rating | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 an away nap marks no night | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 Home is the place with the id of Home, whatever name the entry kept | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 a typed place with another name is away | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 a night at a typed place named like Home is not marked as away | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 tonight after midnight: a running night sleep counts at once | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a night sleep rated as it starts, of no length yet, counts at once | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a stopped sleep of no length keeps its rating | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a running nap counts in today’s rating | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the state of the day plays no part: the first day, partly logged days and today count | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a forgotten timer, over 24 h, gives no rating and marks no night | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a forgotten nap timer gives no rating | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a timer running exactly 24 h still counts | passing (#292) |
+| S-15, D-05 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 D-05 a deleted sleep gives no rating and marks no night | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a sleep that starts after now is left out until its time comes | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 11:59 AM belongs to that morning’s night, noon to the next | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 3 PM, 4 PM, 11:59 PM, midnight and the next morning are one night | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the first night of the range takes the night sleeps from noon of the day before | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the last night of a past range ends at noon of its last day | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 up to midnight this evening’s rating is in no row and not in the range average | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 from midnight this evening’s rating is in the new day’s row and in the range average | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 naps of the day before and the day after the range are in no figure | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the night average is over all 8 ratings, in 5 nights | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the nap average is over all 6 ratings, on 4 days | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 a 30-day range takes its ratings from the first night to the last | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 spring forward: each night still ends at noon by the clock | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 spring forward on the day before the range: its noon starts the first night | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back: each night still ends at noon by the clock, both 1:30s in it | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back on the day before the range: its noon starts the first night | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 naps on the days the clocks change stay on their day | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 1 ms before noon belongs to that morning’s night, noon to the next | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 a range starting on the spring forward day: its first night starts at noon the day before | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 a range starting on the fall back day: its first night starts at noon the day before | passing (#292) |
+| S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 noon and midnight are those of the home zone, not of New York or the computer | passing (#292) |
+| S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 a sleep logged in another zone goes by the home zone | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 placeId home is Home, whatever name the entry carries | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a typed place with Home’s name in other case and spacing is Home | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a typed place with another name is away | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a saved place with another name is away | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a saved place whose present name is Home’s is Home | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a removed place goes by the name on the entry, not by the removed record’s | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a placeId that is not in the list goes by the name on the entry | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 an entry with an old name of a renamed place goes by the present name | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 after Home is renamed a typed "Home" is away and the new name is Home | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 with no Home record in the list only placeId home is Home | passing (#292) |
+
+## #293 Phase 4 piece 8a: the Health figures (S-11, S-12, D-10, D-11)
+
+Design stats-and-charts.md sections 3, 4.9 and 4.10, table S-11.1, S-11.2 and S-12.1, ADR 0032, decision 219. The tests were written before the code (`src/domain/stats/care.ts`). Figures only. Not in this part: the drawing and words (so S-11.3 and S-12.2 have no test yet), the fever line setting (S-12.3, S-12.4, piece 9). The order of the medicine cards was decided after the first tests (decision 434): newest dose first, at the same moment by name, then key.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the fixture week has one row per medicine, Tylenol and Motrin, each with its name | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the time since the last dose is counted from the newest dose of each medicine | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 doses per day of each medicine, for the days of the range in order | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the figures hold the names, the newest start and the counts and nothing else: no amount, total or average | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the dose given changes no figure: amounts are never added up | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 two doses at the same moment are two doses | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose entered later for an earlier time is counted on its day and does not become the newest | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 entries handed over in no order of time: the newest dose, its name and the counts are still right | passing (#293) |
+| S-11, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-05 a deleted dose is not the newest and is not counted | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose ahead of the clock is not the newest and is not counted until its time comes | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose that starts exactly now is the newest | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose ahead of the clock is counted as left out; one that starts exactly now is not | passing (#293) |
+| S-11, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-05 a deleted dose ahead of the clock and a temperature ahead of it are not counted as left out | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 just after midnight the newest dose is still the one of the evening before | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose just before the range does not list its medicine; one at its first midnight does | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose before the range is in no day of a listed medicine | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 in a past range the time since is still from the newest dose, also one after the range | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 equal labels with different product ids stay apart | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 similar names are never merged | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 the two built-in names are one medicine each, apart from a product with the same name | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a dose with another name and no product id is not lost, nor merged with a product of that name | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a dose without a product id whose name is another product’s id stays apart from that product | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a product whose name differs between doses is one medicine, named as on its newest dose | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 two doses of one product at one moment: the name is that of the one Home shows | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a logged day without a dose is counted with 0; a day with nothing logged is not | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 days before the first dose of any medicine are "before"; after it, a medicine not yet given has 0 | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 with no medicine logged the list is empty | passing (#293) |
+| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 a dose at midnight belongs to the day that begins | passing (#293) |
+| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 TZ-04 spring forward: each dose is counted on its day of 23 hours or 24 | passing (#293) |
+| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 TZ-04 fall back: both 1:30s and 11:30 PM are on the day of 25 hours | passing (#293) |
+| S-11, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-11 days and midnight are those of the home zone, not of New York or the computer | passing (#293) |
+| S-11, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-11 a dose logged in another zone goes by the home zone | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 three medicines, entered in another order, come newest dose first | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 an older dose entered last does not move its medicine up | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 newest doses at the same moment go by name, then key, whenever they were entered | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a medicine with no product id and no built-in name goes by its name, apart from a product of that name | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 100.3, 100.4 and 38.0 °C: at or above the line in °F, shown in the phone’s unit, US | passing (#293) |
+| S-12, F-13 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 F-13 on a metric phone the values are in °C and the same readings are at or above the line | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the comparison is in °F rounded to 2 decimals, whatever the unit stored or shown | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a line set as 38.0 °C is the line at 100.4 °F, on both phones | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a line set in °C is converted: 37.5 °C is 99.5 °F | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the given line is used, not 100.4 | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a value stored in the phone’s unit is not rounded, as on Home | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 each reading has its time, value and method, on its day | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 two readings at the same moment are both there | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 readings before the range or ahead of the clock are not in it | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a past range holds no reading after its last day | passing (#293) |
+| S-12, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-05 a deleted reading is left out, also from the state of its day | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the states of the days go by the first reading, not by the first dose | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 with no reading every day of the range is there, empty | passing (#293) |
+| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 a reading at midnight belongs to the day that begins | passing (#293) |
+| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 TZ-04 spring forward: readings stay on their day of 23 hours | passing (#293) |
+| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 TZ-04 fall back: the two 1:30s are in true order on one day | passing (#293) |
+| S-12, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-11 the day of a reading is that of the home zone, wherever it was logged | passing (#293) |
+## #294 An unreadable medicine record that may be a later dose (S-18, F-20)
+
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.1 an unreadable dose 1 h ago, newer than the readable one 5 h ago, is reported by its start | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.2 it is reported when there is no readable dose to show | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.3 a dose whose amount is not a number is as unreadable as one with no details | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.4 nothing is reported with no records, with readable doses only, or when the unreadable one is older | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.5 of several, the newest unreadable one is reported, also with an older one behind the dose shown | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.6 the 24 h border: exactly 24 h old is out, one millisecond younger is in | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.7 a record ahead of the clock does not count, one at this moment does | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.8 a deleted unreadable record does not count | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.9 a later dose that is deleted or ahead of the clock is not shown, so it does not hide the unreadable one | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.10 an unreadable temperature is not reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.11 asking changes no record, and a record that can be read again is no longer reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/latest-care.test.ts` | S-18 F-20 #294 latestCare for one product skips a record with no details and returns the readable dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 an unreadable dose 1 h ago: Home keeps the 5 h dose on the tile and says a later one may be missing | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 with no dose to show, the line stands alone where the care tiles are | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line with {readable doses only, an unreadable dose older than the one shown, a deleted unreadable dose, an unreadable dose ahead of the clock, an unreadable dose 24 h old, an unreadable temperature} | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line on a Home with no entries | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the unreadable record is deleted | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the record can be read, and the tile then shows that dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes on its own at 24 elapsed hours, on the night the clocks spring forward | passing |
+| S-18, F-20, N-07 | 1b | `tests/integration/upgrade-tab.spec.ts` | S-18 F-20 N-07 #294 Home with the unreadable-dose line, then a refused reopen: the line is gone with the tiles | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.12 a record with no details and `deleted` {undefined, null, false, 2, the text '0'} counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.13 a record damaged only in `deleted` ({undefined, null, false, 2, the text '0'}) counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.14 a record with `deleted` 1 does not count | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.15 {any medicine, the chosen medicine}: an unreadable record with the same start as the dose shown counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.16 {any medicine, the chosen medicine}: one 1 ms older than the dose shown does not count | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.17 for a chosen medicine it counts although another medicine has a newer readable dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.18 a chosen medicine with no dose: any unreadable record of the last 24 h counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.19 a chosen medicine last given over 24 h ago: the record counts only within 24 h | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.20 refused when a later record with {no details, a damaged amount} has appeared (history of {all medicines, one medicine}) | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.21 refused when the record has the same start as the source (history of {all medicines, one medicine}) | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.22 refused for one medicine although another has a newer readable dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.23 a backdated dose is refused for an unreadable record after its time and before now | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.31 a backdated dose is refused although a dose after its time is newer than the record | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.24 refused when the record is damaged only in `deleted` | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.25 `confirmDose` does not let a filled-in dose past the check | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.26 a source over 24 h old: refused for a record 1 ms under 24 h old, saved for one 24 h old | passing |
+| S-18, F-20, F-21, TZ-04 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 TZ-04 #294.27 {spring forward, fall back}: the 24 h are elapsed hours, not the clock's | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.28 saved when the unreadable record is {older than the source, deleted, ahead of the clock, a temperature} | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.29 a dose typed by hand is saved, with or without `confirmDose` | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.30 an existing entry can still be edited, and the unreadable record stays as it was | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a later record with {no details, a damaged amount}: the line, no dose filled in, and a typed dose saves | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form with no readable dose: the line, and nothing filled in | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a record with the same start as the dose shown: the line, and no dose filled in | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, the chosen medicine: the record counts although another medicine has a newer dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a time set back before the unreadable record still holds the dose back | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a backdated time: the record counts against the dose shown, not against a later one | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, older and deleted unreadable records: the dose fills in, with no line, and saves | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form {as opened, after choosing the medicine}: a record that appears is not saved over, and the parent is told | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 Home, a record with the same start as the dose on the tile: the line | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose and time: a held press on {mg, Motrin, Sample infant 160 mg/5 mL} is not lost | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a held press on mg while the typed time brings the line | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a held press on mg while the typed time takes the line away | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a dose typed after a change of {medicine, time}, then a failed read: it is said, and Save waits | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, late answers: first-second-first landing 3, 1, 2 keeps the line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, late answers: second-first-second landing 3, 2, 1 keeps the dose, with no line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: a change of time brings the line, and the value stays | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: the first choice of medicine brings the line, and the value stays | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, Add medicine brings the line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: the line moves Save, and Save waits | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, {Tylenol, Motrin} with a readable dose newer than the unreadable record: the line | passing (guards behaviour that must not change) |
+
+## #270 Sync leftovers: update-app in a first sync, and a late reply after a server restore (D-04, D-12)
+
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 stopped by update-app: the question is stored and hidden, and shows once the app is updated and the first sync is finished | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 a first sync merely under way stays hidden after a restart, until it is finished | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 $table: the late `same` is ignored | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late `%s` with a record does not bring back the old values | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late reply still lists a `lost` version that the row does not have | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late record of a newer app neither holds the row nor lists the values the row has | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late reply still counts the edit number on | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.7 #270 a later reply with a higher rev is still taken | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.7 #270 the same reply applied twice changes nothing | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 an offer answered `same` with a lower rev takes it | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 then the fetch and the check: the phone agrees with the server, no mismatch is left | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a late offer reply does not lower a rev that has risen since the offer was sent | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a refused offer of a row with a rev still marks it unsent | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a late refused offer of a row whose rev has risen meanwhile still marks it unsent | passing |
+
+D-04.8 guards the fix of D-04.6: after a server restore an offer can rightly be answered with a lower rev. Ignoring every lower rev leaves the phone with a mismatch that the daily check can't repair; the simulation's fixed seeds pass all the same, so only these tests show it.
+
+A first sync stopped by `update-app` keeps its question hidden (accepted, design 4.5, decision 435). The simulation (`tests/unit/sync/simulation.test.ts`, SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back) counts that one hidden question as told, and only if it is stored and shows once the first sync is no longer under way (seeds 266040, 267356).
+
+## #297 The newest replaced version settles a question (ADR 0086)
+
+Written before the fix: D-12.95 to D-12.100 and the seeds 5051266, 5051798 and 8800030 failed on the code before it (D-12.95, .97, .98, .99 and .100 in part of their cases); the other cases guard what the fix must not change. The simulation's check of the questions now judges "answered" by the newest name, and accepts that a phone does not ask while the server holds an Undo, but only if that parent's last word is an answer and the other phone asks. Checked with temporary mistakes on top of a trial fix, each reported by the simulation as `question-hidden`: an Undo counted as an answer, a question with two names always hidden, every conflict question hidden, and the answer not written as a `pair:gone:` record. D-12.101 covers the "other phone asks" condition. Seed 8800030 (the phones join another server after the answer) is one of the app-fault seeds: the fix makes it pass, the rule change does not.
+
+After the reviews: the check now forgets a parent's answers with a wipe (and takes the snapshot's at a whole-phone restore), looks at the newest name only, and counts as newest the newest name the phone has heard of or the server holds. D-12.102 failed with a `RangeError` before its fix; D-12.103 fails if the cut of a full list takes the name heard last; D-12.104 failed on the older check. With "any name answered" put back, seeds 5051266, 5051798 and 8800030 still fail.
+
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.95 D-04 #297 the same JSON replaced again after an answer on %s: asked | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.96 D-04 #297 a new phone told of both versions at once, only the older answered: it asks, and one tap settles both | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.97 D-04 #297 %s, heard %s: %i questions shown | passing |
+| D-12, D-04, N-09 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.98 D-04 N-09 #297 %s: an answer, then Undo, and the question is back on this phone and on the other | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.99 D-12.84 D-04 #297 a full list is cut: the oldest question, with only %s version answered, %s | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.100 D-04 #297 one phone's clock was %s when it logged, the other phone %s: both ask about the new conflict | passing |
+| D-12, N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.101 #297 the simulation's check, after an Undo, with no question on %s | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.102 D-04 #297 a question that stands for 200,000 versions is read, and the answer about the newest settles it | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.103 D-04 #297 a full list is cut, the newest version heard first: with only %s version answered, the question %s | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.104 D-04 #297 a restore loses the newer version a phone knows of: it asks once more, and the simulation's check agrees | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
+
+## #290 Phase 4 piece 4b: the Feeds and Diapers tabs (S-02, S-03, F-13)
+
+Design stats-and-charts.md sections 3, 4.3, 4.4, 5 and 6, wireframes charts/3-feeds and 5-diapers. View models `feedsVm(figures, units, unreadable)` and `diapersVm(figures, unreadable)`, routes `#/stats/feeds` and `#/stats/diapers` (each also `/30`), and the tabs. Written before the code, except the last rows of the table (decisions of the PM on open points, written with the code). The browser specs ran on webkit-iphone-13 and, with a Pixel 7 copy of the specs, on Chromium. A row with `%s` or `<, ...>` stands for each of its cases. `tests/integration/stats-screen.spec.ts` "S-01.12 no tab leads to a screen that is not built" no longer counts Feeds and Diapers among the unbuilt tabs.
+
+S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within about a second.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 four charts with their titles and units, one column per day in order with its state | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 feeds, bottle and nursing per day; a day without a feed is a gap, a day without a bottle or nursing a 0 | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 time between feeds per day: a day without a pair of feeds is a gap, not 0 | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 the chosen day says the split of the feeds, and marks days that are not in the average | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 F-13 bottle and nursing in words, with left and right | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 the table rows are the columns, with the split of feeds and of nursing | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 averages over the full days; between feeds over all their pairs | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a bottle without an amount: "at least" in words and table, not in the volume average, the day named | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a feed without a length: "at least" in words and table, not in the nursing average, the day named | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 entries that cannot be read are said once on the tab, under the first chart | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a nursing timer over 24 hours is left out and said once, in the singular and the plural | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 an empty log: every column a gap, no average, "No full day yet" | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 thirty days give thirty columns and rows, and the days before the first feed are gaps | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 metric: ml in columns, words, table and average, with no decimals | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 a day is rounded once, not bottle by bottle | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 nursing across midnight is split between the two days | passing |
+| S-02, D-10 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 TZ-04 fall back: 00:30 and 01:30 standard time are 2 h apart, on seven distinct days | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 text from entries is in no title, column, note or table | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 two charts of counts with one column per day, in order, with its state | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 a full day with wet only is a real 0 for dirty, a day with nothing logged is a gap | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 the chosen day reads wet and dirty, and marks days that are not in the average | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 each table has the values of its bars, with gaps named | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 averages over the full days, and the days left out under each chart | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 an empty log: gaps, no average, "No full day yet" | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 thirty days give thirty columns and thirty rows | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | passing |
+| S-03, D-10 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 TZ-04 spring forward: a diaper before and one after the skipped hour are on the 23-hour day | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 text from entries is in no title, column, note or table | passing |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 #/stats/feeds is the tab with 7 days and formats back to itself | passing |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 #/stats/feeds/30 is the tab with 30 days and formats back to itself | passing |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 %s is the overview | passing |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers is the tab with 7 days and formats back to itself | passing |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers/30 is the tab with 30 days and formats back to itself | passing |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 %s is the overview | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
+| S-02, F-13 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 F-13 the Feeds tab with metric units shows the bottle in ml | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 changing tab keeps the range and the focus, and Back leaves Stats in one step | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an empty log on the feeds tab: every chart says so and draws no average | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the feeds tab works offline | passing |
+| S-02, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 S-21 the feeds tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an empty log on the diapers tab: every chart says so and draws no average | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the diapers tab works offline | passing |
+| S-03, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 S-21 the diapers tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an incoming change redraws the open Feeds tab and keeps the chosen day and the open table | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 minutes carried into a day with no feed of its own are a hollow bar, not in the average | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 a logged day without a pair says "no time between feeds to show", with no bar and no zero | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the first card of the feeds tab explains its marks, in Sleep's words | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the first card of the diapers tab explains its marks, in Sleep's words | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a dashed day of the time between feeds has its own key, which says what the box means | passing |
+| S-02, S-21 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a hollow bar that the first card does not have gets a key on its own card | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a day with only nursing carried over midnight is named among those not in the average | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 two carried-over days are both named | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 every full day left out by "at least": no average, and not "No full day yet" | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 only full days are named: not the first day, a partly logged day or today | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 one bottle of %i ml reads %s oz | passing |
+| S-02, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.9 a hollow bar on a later card that the first card does not have is explained there | passing |
+| S-02, F-13 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 F-13 changing the units while the Feeds tab is open redraws the bottle in ml | passing |
+| S-02, S-21, N-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 S-21 the feeds tab in dark mode: marks at least 3:1 and text 4.5:1 with its card | passing |
+| S-03, S-21, N-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 S-21 the diapers tab in dark mode: marks at least 3:1 and text 4.5:1 with its card | passing |
+| S-02, S-03, S-21 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 S-21 <light, dark>: a real zero on a hollow day is a thin outlined box, not a solid mark (S-02, S-03) | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 averages over the full days; between feeds over all their pairs | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 minutes carried into a day with no feed of its own are a hollow bar, not in the average | passing |
+| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 a full day with wet only is a real 0 for dirty, a day with nothing logged is a gap | passing |
+| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 averages over the full days, and the days left out under each chart | passing |
+| S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
+| S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
+| S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
+| S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | <S-02.6, S-03.2> the first card of the <feeds, diapers> tab explains its marks, in Sleep's words | passing |
+| S-22 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 entries that cannot be read are said once on the tab, under the first chart | passing |
+| S-22 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a nursing timer over 24 hours is left out and said once, in the singular and the plural | passing |
+| S-22 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | passing |

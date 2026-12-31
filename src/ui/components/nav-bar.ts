@@ -5,6 +5,7 @@ import { h } from '../dom';
 const ITEMS: Array<{ label: string; route: Route }> = [
   { label: 'Home', route: { name: 'home' } },
   { label: 'Timeline', route: { name: 'timeline' } },
+  { label: 'Stats', route: { name: 'stats' } },
   { label: 'Settings', route: { name: 'settings' } },
 ];
 

@@ -1,6 +1,8 @@
 // #5 locations: placeKey and usablePlaces (design entry-logging-ui 3.2, 3.3). Pure functions.
+// #292 isHome (S-16, decision 433; design stats-and-charts.md 4.7).
 import { describe, expect, test } from 'vitest';
-import { placeKey, usablePlaces } from '../../../src/domain/places';
+import { isHome, placeKey, usablePlaces } from '../../../src/domain/places';
+import type { LocationRef, PlaceRecord } from '../../../src/domain/types';
 import { SCHEMA_VERSION } from '../../../src/db/schema';
 import { DEVICE_ID, NOW, PLACE_ID } from '../../fixtures/builders';
 
@@ -66,5 +68,71 @@ describe('F-16.16 usablePlaces skips bad records and keeps the good ones', () =>
     const copy = structuredClone(input);
     expect(() => usablePlaces(input)).not.toThrow();
     expect(input).toEqual(copy);
+  });
+});
+
+describe('S-16 isHome: what counts as Home', () => {
+  const OTHER_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const saved = (id: string, name: string, deleted: 0 | 1 = 0) => place({ id, name, deleted }) as PlaceRecord;
+  const HOME = saved('home', 'Home');
+  /** Only the location fields, which is all isHome needs. */
+  const at = (placeId: LocationRef['placeId'], name: string) => ({ location: { placeId, name } });
+
+  test('S-16 placeId home is Home, whatever name the entry carries', () => {
+    expect(isHome(at('home', 'Home'), [HOME])).toBe(true);
+    expect(isHome(at('home', 'Cabin'), [HOME])).toBe(true);
+    expect(isHome(at('home', 'Home'), [saved('home', 'Our flat')])).toBe(true);
+  });
+
+  test('S-16 a typed place with Home’s name in other case and spacing is Home', () => {
+    expect(isHome(at(null, 'home'), [HOME])).toBe(true);
+    expect(isHome(at(null, '  HOME '), [HOME])).toBe(true);
+    expect(isHome(at(null, 'Ｈｏｍｅ'), [HOME])).toBe(true);
+    expect(isHome(at(null, 'our   flat'), [saved('home', 'Our Flat')])).toBe(true);
+  });
+
+  test('S-16 a typed place with another name is away', () => {
+    expect(isHome(at(null, 'Cabin'), [HOME])).toBe(false);
+    expect(isHome(at(null, 'Homes'), [HOME])).toBe(false);
+    expect(isHome(at(null, 'Ho me'), [HOME])).toBe(false);
+  });
+
+  test('S-16 a saved place with another name is away', () => {
+    expect(isHome(at(PLACE_ID, 'Cabin'), [HOME, saved(PLACE_ID, 'Cabin')])).toBe(false);
+  });
+
+  test('S-16 a saved place whose present name is Home’s is Home', () => {
+    expect(isHome(at(PLACE_ID, 'home'), [HOME, saved(PLACE_ID, 'HOME')])).toBe(true);
+  });
+
+  test('S-16 a removed place goes by the name on the entry, not by the removed record’s', () => {
+    expect(isHome(at(PLACE_ID, 'Cabin'), [HOME, saved(PLACE_ID, 'Home', 1)])).toBe(false);
+    expect(isHome(at(PLACE_ID, 'Home'), [HOME, saved(PLACE_ID, 'Cabin', 1)])).toBe(true);
+  });
+
+  test('S-16 a placeId that is not in the list goes by the name on the entry', () => {
+    const places = [HOME, saved(OTHER_ID, 'Cabin')];
+    expect(isHome(at(PLACE_ID, 'Cabin'), places)).toBe(false);
+    expect(isHome(at(PLACE_ID, 'home'), places)).toBe(true);
+  });
+
+  test('S-16 an entry with an old name of a renamed place goes by the present name', () => {
+    expect(isHome(at(PLACE_ID, 'Home'), [HOME, saved(PLACE_ID, 'Cabin')])).toBe(false);
+    expect(isHome(at(PLACE_ID, 'Cabin'), [HOME, saved(PLACE_ID, 'Home')])).toBe(true);
+  });
+
+  test('S-16 after Home is renamed a typed "Home" is away and the new name is Home', () => {
+    const places = [saved('home', 'Our flat')];
+    expect(isHome(at(null, 'Home'), places)).toBe(false);
+    expect(isHome(at(PLACE_ID, 'Home'), places)).toBe(false);
+    expect(isHome(at(null, 'Our flat'), places)).toBe(true);
+  });
+
+  test('S-16 with no Home record in the list only placeId home is Home', () => {
+    for (const places of [[], [saved(PLACE_ID, 'Home')]]) {
+      expect(isHome(at('home', 'Home'), places)).toBe(true);
+      expect(isHome(at(null, 'Home'), places)).toBe(false);
+      expect(isHome(at(PLACE_ID, 'Home'), places)).toBe(false);
+    }
   });
 });

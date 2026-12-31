@@ -1,6 +1,6 @@
 // Synthetic two-year data set for N-10 (storage budget). Deterministic (seeded PRNG), synthetic text only.
-// Shapes follow src/domain/types.ts. Per day: 8 feeds (bottle oz/ml or breast with 2-4 segments), 1-2 solids, 8 diapers,
-// 3 naps and 1 night, about 21.5 entries a day, so 730 days is about 15,700 entries. About 20% carry a comment of up to
+// Shapes follow src/domain/types.ts. Per day: 8 feeds (bottle oz/ml or breast with 2-4 segments), 1-2 solids, 7 diapers,
+// 3 naps, 1 night and 1 outing, about 22.8 entries a day, so 730 days is about 16,700 entries. About 20% carry a comment of up to
 // 200 characters. Zones are mostly America/New_York, some America/Chicago. Not a spec or test file.
 import { SCHEMA_VERSION } from '../../src/domain/schema-version';
 import type { EntryRecord, PlaceRecord, SharedSettingRecord } from '../../src/domain/types';
@@ -106,7 +106,7 @@ export function generateSynthetic(endMs: number, days = 730, seed = 20270116): S
     for (let i = 0, k = int(1, 2); i < k; i++) {
       entries.push({ ...common(dayStart + (11 + i * 4) * HOUR, zone), kind: 'solids', details: { food: pick(FOODS), liking: int(1, 5), reaction: 'none', amount: { value: int(1, 5), unit: 'scale' }, mixedWith: 'nothing' }, end: null, endZone: null, running: 0 });
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 7; i++) {
       entries.push({ ...common(dayStart + i * 3 * HOUR + 45 * MIN, zone), kind: 'diaper', details: { type: pick(['wet', 'dirty', 'both'] as const) }, end: null, endZone: null, running: 0 });
     }
     for (let i = 0; i < 3; i++) {
@@ -118,6 +118,8 @@ export function generateSynthetic(endMs: number, days = 730, seed = 20270116): S
     if (d % 3 === 0) {
       entries.push({ ...common(dayStart + 13 * HOUR, zone), kind: 'temperature', details: { reading: { value: int(970, 1000) / 10, unit: 'f' }, method: 'ear' }, end: null, endZone: null, running: 0 });
     }
+    const out = dayStart + 16 * HOUR + int(0, 30) * MIN;
+    entries.push({ ...common(out, zone), kind: 'outing', details: { type: pick(['outing', 'walk'] as const) }, end: out + int(15, 90) * MIN, endZone: zone, running: 0 });
     const ns = dayStart + 19 * HOUR + int(0, 60) * MIN;
     entries.push({ ...common(ns, zone), kind: 'sleep', details: { type: 'night', rating: int(1, 5), settleMinutes: int(1, 30) }, end: ns + int(8, 11) * HOUR, endZone: zone, running: 0 });
   }

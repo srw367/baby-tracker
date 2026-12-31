@@ -143,8 +143,31 @@ describe('P-09 no network access in src/', () => {
     expect(bad).toEqual([]);
   });
 
+  // Decision 430: createElementNS needs the SVG namespace. It is a name, never fetched. Only this whole string, as a
+  // literal of its own, and only in the one file that draws SVG.
+  const SVG_FILE = 'ui/charts/svg.ts';
+  const SVG_NAMESPACE = /(['"`])http:\/\/www\.w3\.org\/2000\/svg\1/g;
+  const hasUrl = (file: string, text: string) => /https?:\/\//.test(file === SVG_FILE ? text.replace(SVG_NAMESPACE, '') : text);
+
   test('P-09 no file under src/ contains an http:// or https:// URL', () => {
-    expect(offenders(/https?:\/\//)).toEqual([]);
+    expect(contents.filter((c) => hasUrl(c.file, c.text)).map((c) => c.file)).toEqual([]);
+  });
+
+  test('P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else', () => {
+    const ns = "createElementNS('http://www.w3.org/2000/svg', tag)";
+    expect(hasUrl(SVG_FILE, ns)).toBe(false);
+    for (const file of ['ui/charts/bars.ts', 'ui/dom.ts', 'sw/worker.ts', 'charts/svg.ts']) expect(hasUrl(file, ns), file).toBe(true);
+    for (const text of [
+      "'http://example.com/a.js'",
+      `${ns}; load('https://example.com')`,
+      "'http://www.w3.org/1999/xlink'",
+      "'http://www.w3.org/2000/svg/more'",
+      "'http://www.w3.org/2000/svg.example.com'",
+      "'http://www.w3.org/2000/svg?q=1'",
+      "'https://www.w3.org/2000/svg'",
+    ]) {
+      expect(hasUrl(SVG_FILE, text), text).toBe(true);
+    }
   });
 });
 

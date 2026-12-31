@@ -71,9 +71,15 @@ function isValidOuting(e: Entry, now: UtcMs): boolean {
  * Totals for one home-zone day. Deleted entries are ignored by every field; solids count as feeds but add no volume or breast time.
  * Sleep and breast segments count their overlap with the day (running ones up to `now`); sleeps are merged first.
  * feeds, bottle volume and diapers count by start in the day. The bottle sum is converted
- * unrounded and rounded once. Outings are cut to the day and to `now`, and merged; invalid ones are left out.
+ * unrounded and rounded once, to 2 decimals unless `roundVolume` says otherwise (the charts round at the screen). Outings are cut to the day and to `now`, and merged; invalid ones are left out.
  */
-export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'us' | 'metric'): DaySummary {
+export function summarizeDay(
+  entries: Entry[],
+  day: Bounds,
+  now: UtcMs,
+  unit: 'us' | 'metric',
+  roundVolume: (sum: number) => number = round2,
+): DaySummary {
   const out: DaySummary = {
     sleepMs: 0,
     napSleepMs: 0,
@@ -131,7 +137,7 @@ export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'u
       }
     }
   }
-  out.bottleVolume.value = round2(volume);
+  out.bottleVolume.value = roundVolume(volume);
   // Cut before merging: an outing that starts after `now` ends before it starts.
   out.outsideMs = total(merge(clip(outings, day)));
   const night = merge(nights);
@@ -155,13 +161,16 @@ export interface NightSummary {
   lastEnd: UtcMs | null;
 }
 
-/** W(D) = [18:00 on D-1, 12:00 on D) in the home zone (wall-clock ends, DST-safe). ADR 0030. */
+/** The hour a home night starts, and from which Home can say "tonight". */
+const NIGHT_START_HOUR = 16;
+
+/** W(D) = [16:00 on D-1, 12:00 on D) in the home zone (wall-clock ends, DST-safe). ADR 0030 amendment 2. */
 function nightWindow(dayKey: string, zone: IanaZone): Bounds {
   const at = (key: string, hour: number): UtcMs => {
     const [year, month, day] = key.split('-').map(Number) as [number, number, number];
     return fromLocal({ year, month, day, hour, minute: 0 }, zone);
   };
-  return { start: at(addDays(dayKey, -1), 18), end: at(dayKey, 12) };
+  return { start: at(addDays(dayKey, -1), NIGHT_START_HOUR), end: at(dayKey, 12) };
 }
 
 /** Night sleeps that START in the window, by UTC; "tonight" once one has started in tomorrow's window. */
@@ -171,7 +180,7 @@ export function summarizeNight(entries: Entry[], now: UtcMs, homeZone: IanaZone)
   const pick = (w: Bounds) => nights.filter((e) => e.start >= w.start && e.start < w.end).sort((a, b) => a.start - b.start);
   let label: NightSummary['label'] = 'last';
   let chosen = pick(nightWindow(today, homeZone));
-  if (now >= fromLocal({ ...partsOf(today), hour: 18, minute: 0 }, homeZone)) {
+  if (now >= fromLocal({ ...partsOf(today), hour: NIGHT_START_HOUR, minute: 0 }, homeZone)) {
     const tonight = pick(nightWindow(addDays(today, 1), homeZone));
     if (tonight.length > 0) {
       label = 'tonight';

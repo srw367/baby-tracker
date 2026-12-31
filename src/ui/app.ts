@@ -16,11 +16,12 @@ import { home } from './screens/home';
 import { importScreen } from './screens/import';
 import { log } from './screens/log';
 import { settings } from './screens/settings';
+import { stats } from './screens/stats';
 import { timeline } from './screens/timeline';
 import { twice } from './screens/twice';
 import { clearTempDefault } from './temp-default';
 
-const SCREENS: Record<Route['name'], Screen> = { home, timeline, log, settings, import: importScreen, 'catch-up': catchUp, twice };
+const SCREENS: Record<Route['name'], Screen> = { home, timeline, stats, log, settings, import: importScreen, 'catch-up': catchUp, twice };
 
 /** `reload` is for the parent's own tap; `showStopped` says that nothing can be saved until then (design 7.4.3). */
 export function createApp(

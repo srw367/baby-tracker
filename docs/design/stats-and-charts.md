@@ -1,6 +1,6 @@
 # Stats and charts (Phase 4)
 
-Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, and the
+Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, S-19 to S-23, and the
 correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085.
 
 All of it is worked out on the phone from the stored entries. There is no change to storage,
@@ -78,7 +78,8 @@ A day looks partly logged when, by home-zone clock:
 
 Every average is shown with its days: "Average 13 h 20 min · 5 full days". When days of the range
 are left out, a line says so: "Not in the average: today, 1 partly logged day." With no counted
-day it says "No full day yet" and draws no average.
+day it says "No full day yet" and draws no average. `average()` counts the first day apart from
+the partly logged ones; the wording on the screen is piece 3.
 
 **Outings, medicine and temperature** need not happen every day, so nothing logged can be a real
 zero. Their days are: `today`; `before` (before the first entry of that kind); `none` when no entry
@@ -94,8 +95,13 @@ as "none logged".
 - A running timer counts up to now. One that has run for more than 24 hours can't be saved as it
   is (`MAX_INTERVAL_MS`, `src/domain/limits.ts:8`) and was probably forgotten, so Stats leave it
   out and say so: "A sleep timer has run for more than 24 hours and is left out." Home still counts
-  it.
+  it. "Left out" means everywhere in Stats, also of the day states and `first`, so such a timer
+  doesn't make a day `first`. A nursing timer over 24 hours is handled and said in the same way: "A
+  nursing timer has run for more than 24 hours and is left out."
 - An entry that starts after now (5 minutes ahead is allowed) is left out until its time comes.
+- A sleep of no length (start = end, finished or just started) makes no day full, is no longest
+  stretch and puts no 0 in an average: a day with only such sleeps is `none`. The total and the
+  number of naps stay those of `summarizeDay`.
 
 `validateEntry` builds a time zone formatter for each zone it checks (`src/time/zones.ts:22-30`),
 which is slow for many entries. `isNamedZone` gets a small cache by zone name (at most 200 names),
@@ -123,7 +129,9 @@ A sleep whose type is neither nap nor night is left out of all sleep totals, as 
 
 Example: night 8 PM to 6 AM and a nap 5 AM to 7 AM. The day has 6 h night and 1 h nap, 7 h in all
 (today 8 h). Stats use this same function. Home and Stats can still differ in two cases, both named
-on the Stats screen (section 3.3): an entry that can't be read, and a timer over 24 hours.
+on the Stats screen (section 3.3): an entry that can't be read, and a timer over 24 hours. They also
+differ for a sleep that starts up to 5 minutes ahead of the clock: Stats leave it out until its time
+comes.
 
 ### 4.2 Sleep per day and longest stretch [S-01]
 
@@ -132,8 +140,11 @@ on the Stats screen (section 3.3): an entry that can't be read, and a timer over
   total and the night are rounded, the nap is their difference.
 - **Longest stretch**: the longest merged sleep, nap or night, at its **full length on the day it
   ended** (ADR 0081). 8 PM to 6 AM is 10 h on the morning's day, not 4 h and 6 h. The running
-  stretch belongs to today, so far. A day on which no sleep ended has none. Average: counted days
-  that have one.
+  stretch belongs to today, so far. A sleep that ends exactly at 00:00 counts on the day that is
+  ending (days are half-open, as in the Timeline); if another sleep starts at that 00:00, the two are
+  one stretch, which belongs to the day it really ended. A day's stretch does not depend on the
+  chosen range (but see 7.1). A day on which no sleep ended has none. Average: counted days that have
+  one.
 
 ### 4.3 Feeds [S-02, F-05] (ADR 0085)
 
@@ -145,12 +156,23 @@ on the Stats screen (section 3.3): an entry that can't be read, and a timer over
   entry can't be stored today: `validate.ts:299-303`. See section 10.)
 - **Nursing time per day**: `breastMs` of the day, left and right together, with the split in the
   line of the chosen day. A breast feed of length 0 is "without a length": the day reads "at least"
-  and is left out of this average, as with the bottle volume.
+  and is left out of this average, as with the bottle volume. A nursing timer that is still running is
+  never "without a length". Length 0 means that every side has length 0, also with a break between them.
+  The view model names the full days that "at least" leaves out of the volume or nursing average.
 - **Average time between feeds**: from the start of one feed to the start of the next. Breast, bottle
   and solids all count, and every feed counts separately: a bottle right after nursing is its own
-  feed. A pair counts when the later feed is on a counted day and the earlier one is on that day or
-  on the day before, and that day is `counted` or `first`. A pair across a gap in the log never
-  counts. Shown with the number of pairs.
+  feed. A pair counts when the later feed is on a counted day and the earlier one either is on the
+  same day, or is on the day before and that day before is `counted` or `first`. A pair across a gap in
+  the log never counts. The average is over all these pairs, not over the days' averages.
+  **Per day**, as in the wireframe: the average of the pairs whose later feed is on that day, by the same
+  rule for the earlier feed, also for a hollow day (today, first, partly logged). Such a day's bar is
+  hollow and its pairs are not in the average. A day without a pair has no value (null), not 0. The
+  "6 full days" beside this average are those of feeds per day: a counted day has 3 feeds or more, so it
+  always has a pair. A logged day without a pair says "no time between feeds to show"; its box is dashed, and
+  the key of this chart calls the dashed box that.
+- **A carried-over nursing day**: nursing that runs over midnight into a day without a feed start of its own
+  gives that day a hollow bar in nursing time. It is in no average, its mark reads "not in the average", and
+  the note under the nursing chart names it: "nursing carried over into Tue, Jan 12".
 - **Home** follows the same rule: "Last feed" counts from the newest of breast, bottle and solids. A
   running nursing timer always shows as running, also when solids were logged after it started.
 
@@ -168,14 +190,24 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 - A sleep across midnight continues on the next row.
 - When the clocks go forward, the skipped hour is empty. When they go back, both passes of the
   repeated hour are drawn in the same place. A line below names the day.
-- A day without any sleep logged has a dashed middle line and "no sleep logged"; its feeds are still
-  drawn. A partly logged day is drawn as it is, with "partly logged" beside the date.
-- Today's row ends at now.
+- A row without a bar has a dashed middle line and "no sleep logged", whatever the state of the day;
+  today's line stops at now. Its feeds are still drawn. A sleep of no length is not drawn or listed.
+- A partly logged day is drawn as it is. It says "partly logged" in the table, also when only sleep or
+  only feeds are partly logged ("sleep partly logged").
+- Today's row ends at now. In the second pass of a repeated hour, what was logged in the first pass can
+  be to the right of now (ADR 0084).
+- The table gives true start and end times. Only on a day when the clocks go back, times in the
+  repeated hour have the zone's short name: "1:30 AM EDT", "1:30 AM EST".
+  `isAmbiguous`, now private in the Timeline's view model, moves to `src/time/` for this.
+- A sleep that is running, or whose logged end is still to come, is cut at now and the table gives its
+  end as "now". The Sleep tab counts a finished sleep to its logged end, so until that time has passed
+  the two can differ by those minutes.
+- With 30 days the label of a row is the weekday and the day of the month: "Tue 29".
 
 ### 4.6 Settling [S-15]
 
 - A night is named after its morning: every night sleep that starts from noon on day D−1 to noon on
-  day D belongs to night D (ADR 0081). It holds the 6 PM to noon window of ADR 0030 and also a night
+  day D belongs to night D (ADR 0081). It holds the 4 PM to noon window of ADR 0030 and also a night
   sleep started in the afternoon, so no rating is lost.
 - **Per night**: the average of the rated night sleeps of that night. **Per day for naps**: the
   same for naps that start in the day. A sleep without a rating is left out; a night with none is a
@@ -183,7 +215,12 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 - A night with sleep away from Home is marked in the chart with a sign above its bar, in the legend
   and in the table, as in the wireframe [S-16].
 - **Average for the range**: all ratings weigh the same: "2.4 of 5 · 12 ratings in 9 nights". Day
-  states play no part; tonight's rating counts at once.
+  states play no part. The average holds exactly the ratings behind the bars: one given this evening
+  belongs to tomorrow's night, so it counts from midnight on.
+- Every rated sleep counts, also one of no length, one that is running, and two that overlap. A
+  forgotten timer does not (3.3).
+- A gap here means "no rating", and the legend says so; the sleep itself may be logged. The sign for
+  away also stands above a gap.
 - The scale is named "1 went down easily, 5 very hard", as on the form. Nothing else is said of a
   value.
 
@@ -191,8 +228,10 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 
 - **Place**: the saved place's present name when `placeId` still exists, else the name on the entry;
   places with the same `placeKey` are one (`src/domain/places.ts:7`, ADR 0021). Away is everything
-  that isn't Home.
-- **Rating** and **time to put down**: the average over the entries that have one, with their number.
+  that isn't Home. Home is `placeId` 'home', and any place whose name, found this way, has the key of
+  Home's present name. `isHome(entry, places)` in `src/domain/places.ts` is the one test for it, for
+  4.6 too.
+- **Put-down** (the 1 to 5 rating, named so on screen, decision 443) and **time to put down**: the average over the entries that have one, with their number.
 - **Length of naps**: the average over merged naps that ended. Overlapping naps with different
   places are left out.
 - **Length of nights**: the whole night's merged sleep, not each piece between two wakings.
@@ -216,9 +255,25 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 ### 4.9 Medicine [S-11]
 
 One card per medicine, never merged by a similar name (ADR 0032): the product id, or for the two
-built-in names the name itself.
+built-in names the name itself. A medicine with neither goes by its name, apart from a product of the
+same name. The card has the name on its newest dose, as on Home. The card with the newest dose comes
+first (at the same moment by name, then key), so of two cards with one name the later dose is on top.
 
-- **Time since last dose**: from its newest dose up to now, refreshed each minute.
+- **Time since last dose**: from its newest dose up to now, refreshed each minute. An age that stands
+  still or misses a dose looks safer than it is, so:
+  - the screen's clock runs while a medicine card is shown, not only for a running timer
+  - once nothing can be saved or read any more (`ctx.stopped()`), the age is hidden, as on Home
+  - it is shown only when the range ends today; a past range (S-05) has the doses per day alone
+  - when entries can't be read, the tab says above the cards, also when there are none: "Some entries
+    can't be read. A dose may be missing here."
+  - a dose whose time is still ahead of this phone's clock is left out, and a line says so
+  - each minute the figures are worked out again, not only the text of the age
+- Two cards whose names look the same (`medicineLabelKey`) both say that another medicine has this
+  name.
+- Names are shown as text only, isolated (`bdi`) and wrapped. No name or key goes into markup, a
+  selector or an element id.
+- At most 20 cards, the newest doses first, then "and N more medicines". An import can hold any number.
+- With no card the tab says "No medicine logged in these days", so that it can't be read as "never".
 - **Doses per day**: the count that start in the day. Amounts are not added up.
 - No average, no limit, no time for a next dose, no word that a number is high or low (CLAUDE.md,
   decision 219).
@@ -233,6 +288,9 @@ built-in names the name itself.
 - A reading at or above the line is a larger ringed dot with its number next to it. Compared in °F,
   rounded to 2 decimals, so 38.0 °C is on the 100.4 °F line.
 
+- The scale runs from 95 to 106 °F, or 35 to 41 °C. A reading outside it is drawn at the edge with its
+  number, so that one wrong value can't flatten the chart or break the drawing.
+
 ### 4.11 The Shoulds
 
 - **Range [S-05]**: "Today" and "Custom" join the two choices. Custom takes two dates of at most 92
@@ -244,6 +302,9 @@ built-in names the name itself.
 - **Foods [S-17]**: all time, grouped by `foodKey` (ADR 0024), newest first. Times tried; average
   liking with its number; amount eaten, volumes and the 1 to 5 scale kept apart; and each reaction
   with its date. A food with a reaction carries the word "Reaction" and a sign, not a colour alone.
+  The screen is called Solids and has three cards (drawing 8, decision 442): solids per day, a chart
+  like the others, where a chosen day names its foods; foods with reactions, each with its reactions
+  (date and size, newest first) and "1 reaction in 2 times"; and all foods.
 - **Summary for the pediatrician [S-06]**: one screen for 7, 14 (default) or 30 days: the averages
   above with their days, temperature readings, doses per day, and the last weight and height. No
   name and no birth date. Print uses the browser's own print page, always light.
@@ -299,7 +360,7 @@ Six tabs in two rows of three, each at least 48 px high:
 │ ▸ Show as a table             │
 │ Longest stretch  (chart)      │
 │ How it went: [Nights][Naps]   │
-│ Rating per night (chart)      │
+│ Put-down per night (chart)    │
 │ Home │ Away  (three figures)  │
 │ By place     (table)          │
 ```
@@ -327,6 +388,10 @@ interface BarsVm {
   title: string;
   unit: 'time' | 'count' | 'volume';
   columns: { day: DayKey; state: DayState; parts: number[] | null; text: string }[];
+  series: string[];                              // the name of each part, for the key
+  marks?: boolean;                               // without series names: the key still explains hollow and dashed
+  about?: string;                                // a line under the average that says what is counted
+  gapText?: string;                              // what the key calls the dashed box, if not "nothing logged"
   average: { value: number; text: string } | null;
   notes: string[];                               // days and entries left out
   table: { head: string[]; rows: string[][] };
@@ -336,12 +401,16 @@ interface BarsVm {
 - **Three looks, none by colour alone**: solid is in the average; hollow with an outline is shown but
   not in it; a dashed band of full height is a gap. A real zero is a short solid mark on the
   baseline, with "0" where a column is 16 px or wider. `parts: null` is a gap, `[0]` is a zero, and
-  the type keeps them apart.
+  the type keeps them apart. A zero that is not in the average is a thin outlined box about 4 px high.
+- **Every mark on a tab is explained**: the first card's key says its own marks; a later card has a key for
+  each mark, with its words, that the first card's key does not have.
 - Nap and night differ in tone, have a 1 px space between them and are named in the legend. Drawn
   parts have a contrast of at least 3:1 with the card, text 4.5:1, in both modes.
 - Drawn at the real width, so text stays at 12 px or more at 320, 375 and 412 px. With 30 days only
   Mondays are labelled.
-- **Choosing a day**: a tap anywhere in the chart picks the nearest column; ‹ and › (60 px) do the
+- **Gaps**: neighboring days without a bar share one dashed box; choosing, the spoken text and the table stay
+  per day. The longest stretch names its box "nothing logged, or no sleep ended".
+- **Choosing a day**: a tap anywhere in the chart picks the nearest column; ‹ and › (48 px) do the
   same step by step. Open day goes to the Timeline. A 10 px bar is never a target by itself.
 - **Screen reader**: the drawing is one image whose name is the title and the average. The table has
   every value in words: "partly logged", "nothing logged", "none logged". The line of the chosen day
@@ -366,6 +435,15 @@ One read by the `start` index from 2 days before the range (for outings, before 
 its end, plus the `running` index, like `listByDay` (`entries.ts:1061`). The 2 days are for sleeps
 that began earlier and for the feed before the first one. `first` is one short look per kind in the
 `[kind+start]` index. Places and settings come from the settings repository.
+
+- The read also takes the entries that start up to 24 hours after the range. Only the naps and nights
+  among them are handed on, for two things: a nap at the end of a past range loses its night minutes,
+  and a stretch that goes on past the range is not cut off there. They appear as no day, add to no
+  total or count and make no state.
+- The read is still a window: for sleeps joined without a gap for over 48 hours, a day's longest
+  stretch can still differ with the range.
+- `unreadable` counts the read window without those 24 hours.
+- `first` skips deleted and unreadable entries.
 
 | | Entries |
 | --- | --- |
@@ -555,6 +633,8 @@ Files: `domain/stats/care.ts`, `ui/charts/dots.ts`, view model, tab.
 | --- | --- |
 | S-11.1 V | Doses of 2 medicines: time since last and doses per day of each |
 | S-11.2 V | Equal labels with different ids stay apart; no dose on a logged day is "none logged" |
+| S-11.4 V | The cards are in order of the newest dose; the age is missing for a past range and after a stop; the line about entries that can't be read |
+| S-11.5 P | The age goes on by itself with no timer running |
 | S-11.3 V | None of the words "next", "safe", "limit", "max", "too" and no added-up amount in any text |
 | S-12.1 V | 100.3, 100.4 and 38.0 °C against the line; both units |
 | S-12.2 P | The line and its value are shown; readings at or above it differ in shape and carry their number; contrast in both modes |
@@ -572,11 +652,15 @@ last 48 hours with the line, as in the wireframes, below Save; it never delays t
 **Gate for the Musts**: verifier and security review, S-04 and S-12 looked at on both phones, and
 S-08.M2, the measurement of section 7.3 on both phones.
 
+To settle in this piece: a line set in °F on a phone that now shows °C. 99.2 °F reads as 37.33 °C, and a
+reading of 37.33 °C is just below it, so the shown numbers would contradict the ring. Proposal: when the
+unit changes, the line becomes the nearest 0.1 of the new unit. 100.4 °F and 38.0 °C are not affected.
+
 ### Piece 10. Ranges and weeks [S-05, S-14] — 3 kB, after 7
 
 | ID | Test |
 | --- | --- |
-| S-05.1 P | Today, 7, 30 and custom show the right days; end before start and more than 92 days are refused with words |
+| S-05.1 P | Today, 7, 30 and custom show the right days; a custom range ends today at the latest; end before start and more than 92 days are refused with words |
 | S-05.2 V | A custom range in the past: "time since last dose" is still counted from the newest dose |
 | S-14.1 V | Two fixture weeks: changes and signs match the hand calculation |
 | S-14.2 V | Fewer than 3 counted days gives the sentence, not a number; an equal shown value is "same" |
@@ -587,6 +671,8 @@ S-08.M2, the measurement of section 7.3 on both phones.
 | --- | --- |
 | S-17.1 V | 5 foods, one with a reaction: tries, liking, volume and scale apart, reaction with date |
 | S-17.2 V | Spellings of one food are one row; no liking gives "not rated", not 0 |
+| S-17.3 V | Foods with reactions: only foods with a reaction other than None, newest reaction first, count of tries; the card is absent when there are none |
+| S-17.4 V | Solids per day: day states and average as for feeds; a chosen day names its foods |
 | S-06.1 P | 14 days: every figure equals the one on its tab, with its days; no birth date |
 | S-06.M1 M | Print from both phones: one or two light pages |
 

@@ -77,6 +77,19 @@ describe.skipIf(!python)('SYNC D-02 D-04 D-05 D-07 simulation of two phones and 
     expect(run.fault?.message ?? '').toBe('');
   }, 60_000);
 
+  // #297: versions with the same JSON share one question; an answer about an older one also hid the later conflict.
+  // In 8800030 the later one is made on another server, which the phones joined after the answer.
+  test.skipIf(minutes > 0 || chosen !== null).each([5051266, 5051798, 8800030])('SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked', async (seed) => {
+    const run = await play(server, seed, script(seed).ops);
+    expect(run.fault?.message ?? '').toBe('');
+  }, 60_000);
+
+  // #297: a whole phone restored to an older day asks, and the one that had answered does not: the check allows that.
+  test.skipIf(minutes > 0 || chosen !== null).each([5052651, 5052679])('SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks', async (seed) => {
+    const run = await play(server, seed, script(seed).ops);
+    expect(run.fault?.message ?? '').toBe('');
+  }, 60_000);
+
   test.skipIf(minutes > 0 || chosen !== null)('a seed repeats a run exactly', async () => {
     const steps = script(2).ops;
     const first = await play(server, 2, steps);
