@@ -975,7 +975,10 @@ in its own `<bdi>`). The toast, "Undone." and "Discard this entry?" are the exis
   `otherFoods(names, done, max): string[]`.
 - `src/repo/entries.ts`: `recentFoods` puts equal starts in `createdAt` order, newest first. Meals now
   make equal starts common, and their order is otherwise by random id.
-- `docs/wireframes.md` (Solids entry), `docs/traceability.md`. No CSS, router, schema or dependency.
+- `src/ui/styles/components.css`: five 60 px rating buttons need 332 px, so at 320 px the solids form scrolled
+  sideways before this feature (F-18.47 found it). Under 364 px the two solids rows use 12 px of the page margin on
+  each side, with 3 px gaps; the buttons stay 60 px.
+- `docs/wireframes.md` (Solids entry), `docs/traceability.md`. No router, schema or dependency.
 
 Existing tests that find "Save" by name need `exact: true`.
 
@@ -1006,4 +1009,5 @@ Existing tests that find "Save" by name need `exact: true`.
 5. S-02: in the average time between feeds, a pair of two solids with the very same start is skipped
    (decision 463, ADR 0085 amendment 1). Counts are unchanged. Feeds at 8, 11 and 2 average 3 h apart,
    also with two foods at 11.
-6. Longest stretch says "no sleep ended" for a day with something logged but no sleep ended (decision 464).
+6. Longest stretch says "nothing logged" only when no entry starts on the day and Sleep per day has no sleep for it;
+   every other day without an ended sleep says "no sleep ended", today "no sleep ended yet" (decision 464).

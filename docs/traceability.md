@@ -6463,49 +6463,51 @@ S-20 was partly met until #315: only the first card of a tab showed a chosen day
 | S-19 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 <sleep, feeds, diapers>: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | passing |
 | S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 <sleep, feeds, diapers> at 320 px with large text: the lines and the open fold fit | passing |
 | S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 a later card's day line does not break inside a duration, on opening and after a choice | passing |
-| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-06 F-16 F-19 the form has the saved entry's time as a fixed time, its place with "until I clear it" off, and no comment | failing (#323) |
-| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-19 a saved place is carried, not the default | failing (#323) |
-| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 the recent foods leave out the meal's foods by name, ignoring case and spaces; the order stays | failing (#323) |
-| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 at most 8 others, counted after the meal's foods are left out | failing (#323) |
-| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 with nothing done, the names are only cut to the maximum; no names give none | failing (#323) |
-| F-18, F-06 | 1 | `tests/unit/repo/solids.test.ts` | F-18.46 F-06 foods of one time come newest saved first | failing (#323) |
-| F-18, F-06 | 1 | `tests/unit/repo/solids.test.ts` | F-18.46 one food saved twice with one time keeps the spelling saved last | failing (#323) |
+| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-06 F-16 F-19 the form has the saved entry's time as a fixed time, its place with "until I clear it" off, and no comment | passing (#323) |
+| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-19 a saved place is carried, not the default | passing (#323) |
+| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 the recent foods leave out the meal's foods by name, ignoring case and spaces; the order stays | passing (#323) |
+| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 at most 8 others, counted after the meal's foods are left out | passing (#323) |
+| F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 with nothing done, the names are only cut to the maximum; no names give none | passing (#323) |
+| F-18, F-06 | 1 | `tests/unit/repo/solids.test.ts` | F-18.46 F-06 foods of one time come newest saved first | passing (#323) |
+| F-18, F-06 | 1 | `tests/unit/repo/solids.test.ts` | F-18.46 one food saved twice with one time keeps the spelling saved last | passing (#323) |
 | F-18, F-06 | 1 | `tests/unit/repo/solids.test.ts` | F-18.46 a later start still comes before a later save | passing (guard) |
-| F-18, N-01, N-02 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.47 N-01 N-02 a new entry has the button under Save: not filled, as wide, 60 px tall, 8 to 12 px apart | failing (#323) |
+| F-18, N-01, N-02 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.47 N-01 N-02 a new entry has the button under Save: not filled, as wide, 60 px tall, 8 to 12 px apart | passing (#323) |
 | F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.47 the edit screen has Save and no "Save and add another food" | passing (guard) |
-| F-18, N-02 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.47 N-02 at 320 px with large text, in dark mode: the words wrap, nothing scrolls sideways | failing (#323) |
-| F-18, F-06 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.48 F-06 after "Now", both foods store one start, though the second is saved 5 minutes later | failing (#323) |
-| F-18, F-06, F-16, F-19 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.48 F-06 F-16 F-19 time and a just-typed place are carried, "until I clear it" is off, the rest is empty | failing (#323) |
-| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.48 the amount type is kept and its value is not; a third food follows the last one saved | failing (#323) |
-| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.49 the next form is titled "Another food", its line stands above Time and has the focus, and the meal is not offered as a recent food | failing (#323) |
-| F-18, N-03 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.50 N-03 Back on an untouched next form asks nothing and goes Home | failing (#323) |
-| F-18, N-03 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.50 N-03 typed text on the next form asks; Discard drops only that food | failing (#323) |
-| F-18, N-09 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.51 N-09 the toast has Undo and no Edit; Undo deletes the food, the line and title go, typed values and time stay | failing (#323) |
-| F-18, N-09 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.51 N-09 Undo of the second food leaves the first in the line | failing (#323) |
-| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.52 a refused save writes nothing and opens no next form; both buttons stay usable | failing (#323) |
-| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.52 a failed write keeps the form as typed; the same button then saves once | failing (#323) |
-| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.53 two quick taps during the write save one food, and a third tap picks nothing on the next form | failing (#323) |
-| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.54 midnight: a food of 11:40 PM saved at 12:10 AM stays yesterday for the second food | failing (#323) |
-| F-18, D-10 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.54 D-10 a zone change before the second Save: the same instant, with the zone of the phone at that save | failing (#323) |
-| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.54 a reload opens a plain form: the food is stored, no line, the time is now | failing (#323) |
+| F-18, N-02 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.47 N-02 at 320 px with large text, in dark mode: the words wrap, nothing scrolls sideways | passing (#323) |
+| F-18, F-06 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.48 F-06 after "Now", both foods store one start, though the second is saved 5 minutes later | passing (#323) |
+| F-18, F-06, F-16, F-19 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.48 F-06 F-16 F-19 time and a just-typed place are carried, "until I clear it" is off, the rest is empty | passing (#323) |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.48 the amount type is kept and its value is not; a third food follows the last one saved | passing (#323) |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.49 the next form is titled "Another food", its line stands above Time and has the focus, and the meal is not offered as a recent food | passing (#323) |
+| F-18, N-03 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.50 N-03 Back on an untouched next form asks nothing and goes Home | passing (#323) |
+| F-18, N-03 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.50 N-03 typed text on the next form asks; Discard drops only that food | passing (#323) |
+| F-18, N-09 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.51 N-09 the toast has Undo and no Edit; Undo deletes the food, the line and title go, typed values and time stay | passing (#323) |
+| F-18, N-09 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.51 N-09 Undo of the second food leaves the first in the line | passing (#323) |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.52 a refused save writes nothing and opens no next form; both buttons stay usable | passing (#323) |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.52 a failed write keeps the form as typed; the same button then saves once | passing (#323) |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.53 two quick taps during the write save one food, and a third tap picks nothing on the next form | passing (#323) |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.54 midnight: a food of 11:40 PM saved at 12:10 AM stays yesterday for the second food | passing (#323) |
+| F-18, D-10 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.54 D-10 a zone change before the second Save: the same instant, with the zone of the phone at that save | passing (#323) |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.54 a reload opens a plain form: the food is stored, no line, the time is now | passing (#323) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.14 two solids 1 minute apart are a pair, as before | passing (guard) |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.15 a breast feed and a solid at the same start count as 0, as before; so do two bottles | passing (guard) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.13 feeds at 8, 11, 11 (two foods) and 2 PM are 4 feeds, 3 h apart | failing (#323) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.13 the range average and the pairs count follow the same rule on a full day | failing (#323) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.16 three foods at one time are one moment: 8, 11 (three foods) and 2 PM average 3 h | failing (#323) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.17 a bottle and two foods at one time give one 0, whichever was stored first | failing (#323) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.18 a meal alone on the first day has no time between feeds: null, not 0 | failing (#323) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.18 a meal at midnight pairs once with the last feed of the logged day before (D-11) | failing (#323) |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.18 D-10 a meal is one time also when the two foods were logged in different zones | failing (#323) |
-| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.19 8, 11 (two foods), 2 PM and 8 PM: the bar, the line, the table and the average all say 4 h | failing (#323) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.47 the same before the first sleep of the log | failing (#323) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.13 feeds at 8, 11, 11 (two foods) and 2 PM are 4 feeds, 3 h apart | passing (#323) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.13 the range average and the pairs count follow the same rule on a full day | passing (#323) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.16 three foods at one time are one moment: 8, 11 (three foods) and 2 PM average 3 h | passing (#323) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.17 a bottle and two foods at one time give one 0, whichever was stored first | passing (#323) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.18 a meal alone on the first day has no time between feeds: null, not 0 | passing (#323) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.18 a meal at midnight pairs once with the last feed of the logged day before (D-11) | passing (#323) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.18 D-10 a meal is one time also when the two foods were logged in different zones | passing (#323) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.19 8, 11 (two foods), 2 PM and 8 PM: the bar, the line, the table and the average all say 4 h | passing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.47 the same before the first sleep of the log | passing (#323) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.47 an empty log says "nothing logged" | passing (guard) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.48 D-11 midnight: 00:00 is the new day, the millisecond before is the old one | failing (#323) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.48 D-10 D-11 a diaper logged at 10 PM in Los Angeles counts on the next day of the home zone | failing (#323) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.48 the 23 hour day of 14 March 2027: 12:30 AM on the 15th is not on the 14th | failing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.48 D-11 midnight: 00:00 is the new day, the millisecond before is the old one | passing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.48 D-10 D-11 a diaper logged at 10 PM in Los Angeles counts on the next day of the home zone | passing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.48 the 23 hour day of 14 March 2027: 12:30 AM on the 15th is not on the 14th | passing (#323) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.49 D-05 a deleted entry is not something logged | passing (guard) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.49 an entry ahead of the clock is not something logged yet | passing (guard) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.50 today with something logged and no sleep ended says "no sleep ended", not "nothing logged" | failing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.50 today with something logged and no sleep ended says "no sleep ended", not "nothing logged" | passing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.52 a day with sleep in its bar and no entry of its own says "no sleep ended", not "nothing logged" | passing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.52 the same today: a bedtime of last evening is sleep the card shows | passing (#323) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.51 sleep per day keeps its own words on such a day, and the key is unchanged | passing (guard) |
-| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.47 a day with only %s and no sleep ended, after the first sleep | failing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.47 a day with only %s and no sleep ended, after the first sleep | passing (#323) |
 | F-18 | 1 | manual (iPhone) | F-18.55 two foods one-handed, with VoiceOver once | open |
