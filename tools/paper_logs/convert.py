@@ -10,6 +10,7 @@
 #   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
 #   SRW 12/31/26 - Place column, --corrects, --undo, row reader split (#246: D-05, D-09, F-16)
 #   SRW 12/31/26 - Older files refused, nothing replaced, ids checked against the entry (#246: D-05, D-09)
+#   SRW 12/31/26 - No -o: a correction goes next to the file it corrects (#246: D-09)
 
 from __future__ import annotations
 
@@ -1058,16 +1059,25 @@ class Command:
                 print(f"{options.corrects} was made with the time zone {others[0]}, and this run uses {options.zone}. "
                       f"Run again with --zone {others[0]}. Nothing was written.")
                 return 1
-        out: Path = options.output or self._default_name(table, earlier is not None)
+        out = self._default_name(table, options.corrects)
         result = self._check(options, earlier)
         if result is None:
-            if out.exists() and not (table.exists() and out.samefile(table)):
+            if out.exists():
                 print(f"{out} is an older file that is still there. It does not hold this table.")
             return 1
         self._summary(result.records, options.zone)
         if result.changes is not None:
             self._changes(options.corrects, result.changes)
-        code = self._write(out, result.backup, options, table)
+        if options.corrects is None:  # by name only: a later file counts, also when the first backup is gone
+            name = rf"baby-tracker-(undo-)*paper-{re.escape(table.stem)}(-correction-\d+)?\.json"
+            made = [path for path in table.parent.glob("*.json", case_sensitive=False)
+                    if re.fullmatch(name, path.name, re.IGNORECASE)]
+            if made:
+                print(f"{min(made, key=lambda path: len(path.name))} is already there. Nothing was written. To correct "
+                      "rows you already imported, run again with --corrects and the newest file the script made. "
+                      "Delete that file yourself only if it was never imported.")
+                return 1
+        code = self._write(out, result.backup)
         if code == 0:
             print("Keep this file, outside the repository folder. It is now the one to give to --corrects or --undo, "
                   "also if you never import it.")
@@ -1086,11 +1096,11 @@ class Command:
         earlier = self._earlier(old)
         if earlier is None:
             return 1
-        out: Path = options.output or old.with_name(f"baby-tracker-undo-{old.stem.removeprefix('baby-tracker-')}.json")
+        out = old.with_name(f"baby-tracker-undo-{old.stem.removeprefix('baby-tracker-')}.json")
         print(f"{len(earlier.live)} entries will be deleted when you import this file, with any changes made to them "
               "in the app.")
         print("Entries logged in the app are not touched.")
-        code = self._write(out, Backup.undo(earlier, int(datetime.now(UTC).timestamp() * 1000)), options)
+        code = self._write(out, Backup.undo(earlier, int(datetime.now(UTC).timestamp() * 1000)))
         if code == 0:
             print("Nothing is deleted until you import it. To bring the rows in again later, run your table with "
                   f"--corrects {self._quoted(out)}")
@@ -1142,18 +1152,18 @@ class Command:
                 later.append((len(other.all_ids), len(other.gone), other.exported_at, path))
         return max(later)[-1] if later else None
 
-    def _default_name(self, table: Path, correction: bool) -> Path:
+    def _default_name(self, table: Path, old: Path | None) -> Path:
         """ Name the backup after the table. A correction gets the next free number, so no earlier file is replaced.
 
             :param table: The table file
-            :param correction: True with --corrects
-            :return out: Path next to the table
+            :param old: The file given to --corrects, if any
+            :return out: Path next to the table, or for a correction next to the old file
         """
         name = f"baby-tracker-paper-{table.stem}"
-        if not correction:
+        if old is None:
             return table.with_name(f"{name}.json")
         number = 1
-        while (out := table.with_name(f"{name}-correction-{number}.json")).exists():
+        while (out := old.with_name(f"{name}-correction-{number}.json")).exists():
             number += 1
         return out
 
@@ -1199,7 +1209,6 @@ class Command:
                             help="the newest backup the script made: changed and removed rows are replaced")
         parser.add_argument("--undo", type=Path, metavar="OLD.json",
                             help="no table: write a file that deletes every entry of this backup")
-        parser.add_argument("-o", "--output", type=Path, help="backup file to write (default: next to the table)")
         parser.add_argument("--zone", type=str.strip, default="America/New_York",
                             help="time zone of the paper log, as Area/City (default: Eastern)")
         parser.add_argument("--24h", dest="h24", action="store_true", help="times without AM or PM are 24-hour times")
@@ -1236,34 +1245,20 @@ class Command:
             print(f"Warning. Nothing in {old.name} is unchanged in this table. If this is not the table it was made "
                   "from, don't import the new file: it deletes every entry of that one.")
 
-    def _write(self, out: Path, backup: str, options: argparse.Namespace, table: Path | None = None) -> int:
+    def _write(self, out: Path, backup: str) -> int:
         """ Write the file whole or not at all, and never in place of another.
 
             :param out: Where it goes
             :param backup: File content
-            :param options: Parsed command line
-            :param table: The table file
             :return code: 0 when written
         """
-        if table is not None and out.exists() and out.samefile(table):
-            print("The backup can't be written over the table. Choose another name with -o.")
-            return 1
-        if out.is_dir():
-            print(f"{out} is a folder. Give -o the name of a file. Nothing was written.")
-            return 1
         part = out.with_name(f"{out.name}.{uuid.uuid4().hex[:8]}{self.PART}")
         try:
             with part.open("x", encoding="utf-8", newline="") as file:
                 file.write(backup)
             self._move(part, out)
         except FileExistsError:
-            if options.corrects is None and options.undo is None:
-                print(f"{out} is already there. Nothing was written. To correct rows you already imported, run again "
-                      "with --corrects and the newest file the script made. Delete that file yourself only if it was "
-                      "never imported.")
-            else:
-                print(f"{out} is already there. Nothing was written. Choose another name with -o. Delete that file "
-                      "yourself only if it was never imported.")
+            print(f"{out} is already there. Nothing was written. Delete it yourself only if it was never imported.")
             return 1
         except OSError as error:
             print(f"Can't write {out}: {error.strerror}. Nothing was written.")

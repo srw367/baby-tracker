@@ -257,5 +257,5 @@ host.env
 !/tools/paper_logs/tests/
 /tools/paper_logs/tests/*
 !/tools/paper_logs/tests/test_convert.py
-# Its temporary file, left only if it is stopped while writing. -o can put it anywhere.
+# Its temporary file, left only if it is stopped while writing. It can be in any folder.
 *.paper-log-part

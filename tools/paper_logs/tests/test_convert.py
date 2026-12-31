@@ -501,19 +501,19 @@ def test_d09_command_writes_next_to_the_table_and_never_overwrites(tmp_path: Pat
     out.write_text("keep", encoding="utf-8")
     assert convert.Command().run([str(table)]) == 1
     assert out.read_text(encoding="utf-8") == "keep"
-    assert convert.Command().run([str(table), "-o", str(table)]) == 1
-    assert "over the table" in capsys.readouterr().out
     assert table.read_text(encoding="utf-8").startswith("Date")
     assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
 
 
-def test_d09_there_is_no_force_option(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-09: a file is the only record of an import, so no option replaces one."""
+@pytest.mark.parametrize("option", [["--force"], ["-o", "other.json"], ["--output", "other.json"]])
+def test_d09_there_is_no_option_to_replace_or_place_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                           option: list[str]) -> None:
+    """ D-09: a file is the only record of an import; its name and folder are the script's own."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + WET, encoding="utf-8")
     with pytest.raises(SystemExit):
-        convert.Command().run([str(table), "--force"])
-    assert "unrecognized arguments: --force" in capsys.readouterr().err
+        convert.Command().run([str(table), *option])
+    assert f"unrecognized arguments: {' '.join(option)}" in capsys.readouterr().err
     assert [p.name for p in tmp_path.iterdir()] == ["logs.csv"]
 
 
@@ -523,9 +523,8 @@ def test_d09_command_writes_nothing_on_a_problem(tmp_path: Path, content: bytes 
     table = tmp_path / "logs.csv"
     if content is not None:
         table.write_bytes(content)
-    out = tmp_path / "out.json"
-    assert convert.Command().run([str(table), "-o", str(out)]) == 1
-    assert not out.exists()
+    assert convert.Command().run([str(table)]) == 1
+    assert not (tmp_path / "baby-tracker-paper-logs.json").exists()
 
 
 def test_d09_missing_time_zone_data_is_explained(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -587,11 +586,10 @@ def test_d09_older_backup_is_named_and_kept(tmp_path: Path, capsys: pytest.Captu
 
 
 def test_d09_no_older_file_is_claimed_when_there_is_none(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-09: nor when -o names the table itself."""
+    """ D-09: a first run that fails leaves nothing to warn about."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + "12/1/26,1:00 PM,,nap\n", encoding="utf-8")
     assert convert.Command().run([str(table)]) == 1
-    assert convert.Command().run([str(table), "-o", str(table)]) == 1
     assert "older file" not in capsys.readouterr().out
 
 
@@ -964,23 +962,64 @@ def test_d09_corrections_go_into_numbered_files(tmp_path: Path, capsys: pytest.C
     assert first.read_bytes() == before and len(split(second.read_text(encoding="utf-8"))[1]) == 1
 
 
-@pytest.mark.parametrize("mode", ["--corrects", "--undo"])
-def test_d09_no_output_replaces_an_existing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                                 mode: str) -> None:
-    """ D-09: not with -o either, and not the old file itself."""
+@pytest.mark.parametrize("folder", [False, True], ids=["a file", "a folder"])
+@pytest.mark.parametrize("mode", ["plain", "--undo"])
+def test_d09_a_taken_name_is_left_alone(tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str,
+                                        folder: bool) -> None:
+    """ D-09: whatever has the name stays, and there is a message, not a traceback."""
+    table, first = made(tmp_path, WET)
+    if mode == "plain":
+        first.unlink()
+        out, args = first, [str(table)]
+    else:
+        out, args = tmp_path / "baby-tracker-undo-paper-logs.json", [mode, str(first)]
+    if folder:
+        out.mkdir()
+    else:
+        out.write_text("keep", encoding="utf-8")
+    before = sorted(tmp_path.iterdir())
+    capsys.readouterr()
+    assert convert.Command().run(args) == 1
+    said = capsys.readouterr().out
+    assert f"{out} is already there. Nothing was written." in said and "only if it was never imported" in said
+    assert sorted(tmp_path.iterdir()) == before
+    assert out.is_dir() if folder else out.read_text(encoding="utf-8") == "keep"
+
+
+def test_d09_a_correction_is_written_next_to_the_file_it_corrects(tmp_path: Path) -> None:
+    """ D-09: so that all files of a table stay in one folder."""
     table, first = made(tmp_path, WET + DIRTY)
-    before = first.read_bytes()
-    other = tmp_path / "other.json"
-    other.write_text("keep", encoding="utf-8")
-    args = [mode, str(first)] if mode == "--undo" else [str(table), mode, str(first)]
-    for out in (first, other):
-        capsys.readouterr()
-        assert convert.Command().run([*args, "-o", str(out)]) == 1
-        said = capsys.readouterr().out
-        assert "already there. Nothing was written. Choose another name with -o." in said
-        assert "only if it was never imported" in said
-    assert first.read_bytes() == before and other.read_text(encoding="utf-8") == "keep"
-    assert sorted(p.name for p in tmp_path.iterdir()) == [first.name, "logs.csv", "other.json"]
+    (tmp_path / "files").mkdir()
+    moved = first.rename(tmp_path / "files" / first.name)
+    (moved.parent / "baby-tracker-paper-logs-correction-1.json").mkdir()  # the number is taken
+    table.write_text(HEAD + WET, encoding="utf-8")
+    assert convert.Command().run([str(table), "--corrects", str(moved)]) == 0
+    assert (moved.parent / "baby-tracker-paper-logs-correction-2.json").is_file()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["files", "logs.csv"]
+
+
+@pytest.mark.parametrize("name", [
+    "baby-tracker-paper-logs-correction-1.json", "baby-tracker-paper-logs-correction-12.json",
+    "baby-tracker-undo-paper-logs.json", "baby-tracker-undo-paper-logs-correction-2.json",
+    "baby-tracker-undo-undo-paper-logs.json", "Baby-Tracker-Paper-Logs-Correction-1.JSON"])
+def test_d09_a_first_run_beside_a_later_file_names_corrects(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                            name: str) -> None:
+    """ D-09: the first backup was renamed or deleted, but a plain run would still bring the rows in twice."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + WET, encoding="utf-8")
+    (tmp_path / name).write_text("by name only", encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 1
+    said = capsys.readouterr().out
+    assert f"{tmp_path / name} is already there. Nothing was written." in said and "--corrects and the newest" in said
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([name, "logs.csv"])
+
+
+def test_d09_files_of_other_tables_do_not_stop_a_first_run(tmp_path: Path) -> None:
+    """ D-09: only the names this script gives for this table count."""
+    for name in ("baby-tracker-paper-log.json", "baby-tracker-paper-logs2.json", "baby-tracker-paper-logs-old.json",
+                 "baby-tracker-undo-paper-logs2.json", "baby-tracker-export.json"):
+        (tmp_path / name).write_text("other", encoding="utf-8")
+    made(tmp_path, WET)
 
 
 def test_d09_existing_backup_names_corrects(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1008,7 +1047,6 @@ def test_d05_undo_writes_a_file_of_its_own_next_to_the_old_one(tmp_path: Path,
     assert first.read_bytes() == before
     assert len(split(undo.read_text(encoding="utf-8"))[1]) == 2
     assert convert.Command().run(["--undo", str(first)]) == 1
-    assert convert.Command().run(["--undo", str(first), "-o", str(first)]) == 1
     assert first.read_bytes() == before
     (tmp_path / "elsewhere").mkdir()
     other = tmp_path / "elsewhere" / "mine.json"
@@ -1189,8 +1227,10 @@ def test_d09_a_failed_write_leaves_nothing(tmp_path: Path, monkeypatch: pytest.M
     """ D-09: no half file, no changed file and no temporary one."""
     table, first = made(tmp_path, WET + DIRTY)
     before = first.read_bytes()
-    args = {"plain": [str(table), "-o", str(tmp_path / "new.json")], "--corrects": [str(table), mode, str(first)],
-            "--undo": [mode, str(first)]}[mode]
+    (tmp_path / "new").mkdir()
+    fresh = tmp_path / "new" / "logs.csv"
+    fresh.write_bytes(table.read_bytes())
+    args = {"plain": [str(fresh)], "--corrects": [str(table), mode, str(first)], "--undo": [mode, str(first)]}[mode]
     real = Path.open
 
     def full(path: Path, mode: str = "r", *rest: object, **named: object) -> object:
@@ -1207,7 +1247,8 @@ def test_d09_a_failed_write_leaves_nothing(tmp_path: Path, monkeypatch: pytest.M
     said = capsys.readouterr().out
     assert "Can't write" in said and "No space left on device. Nothing was written." in said
     assert first.read_bytes() == before
-    assert sorted(p.name for p in tmp_path.iterdir()) == [first.name, "logs.csv"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [first.name, "logs.csv", "new"]
+    assert list(fresh.parent.iterdir()) == [fresh]
 
 
 @pytest.mark.parametrize("hard_links", [True, False], ids=["hard links", "no hard links"])
@@ -1217,7 +1258,7 @@ def test_d09_the_finished_file_never_replaces_another(tmp_path: Path, monkeypatc
     """ D-09: also on a disk without hard links, such as a USB stick."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + WET, encoding="utf-8")
-    out = tmp_path / "out.json"
+    out = tmp_path / "baby-tracker-paper-logs.json"
     real = Path.hardlink_to
 
     def link(path: Path, target: Path) -> None:
@@ -1235,9 +1276,9 @@ def test_d09_the_finished_file_never_replaces_another(tmp_path: Path, monkeypatc
     monkeypatch.setattr(Path, "hardlink_to", link)
     # A rename on macOS would replace the file that appeared, unless the script looks first.
     monkeypatch.setattr(Path, "rename", Path.replace)
-    assert convert.Command().run([str(table), "-o", str(out)]) == (1 if appears else 0)
+    assert convert.Command().run([str(table)]) == (1 if appears else 0)
     assert (out.read_text(encoding="utf-8") == "theirs") == appears
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["logs.csv", "out.json"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
 
 
 def test_d09_git_ignores_the_temporary_file() -> None:

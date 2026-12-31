@@ -4,8 +4,8 @@
 It needs Python 3.13 and nothing goes over the network.
 
 **Keep your real table and every file the script makes, outside the repository folder.** The repository is
-public. To correct or undo an import you need **the newest file the script made**, so keep them all, in one
-folder with the table.
+public. To correct or undo an import you need **the newest file the script made**. Keep them all where the
+script puts them, next to your table, and don't rename them.
 
 ## Steps
 
@@ -17,8 +17,8 @@ folder with the table.
        py -3 convert.py "C:\paper logs\logs.csv"
 
    The backup is written next to the table as `baby-tracker-paper-logs.json` (the name follows your
-   table's). Use `-o` for another name or place. **The script never replaces a file.** If the name is taken,
-   correct the import (below). Delete the old file yourself only if you never imported it.
+   table's). **The script never replaces a file.** If there is already a file it made for this table, correct
+   the import (below). Delete the old file yourself only if you never imported it.
 3. Move that file to the phone (AirDrop or the Files app).
 4. In the app: **Settings > Import a backup**, pick the file, check the counts, then import.
 
@@ -90,12 +90,12 @@ Use this to change, add or take out rows.
 
        py -3 convert.py "C:\paper logs\logs.csv" --corrects "C:\paper logs\baby-tracker-paper-logs.json"
 
-   It writes `baby-tracker-paper-logs-correction-1.json`. The next time, give that one:
+   It writes `baby-tracker-paper-logs-correction-1.json` next to the file you gave. The next time, give that one:
 
        py -3 convert.py "C:\paper logs\logs.csv" --corrects "C:\paper logs\baby-tracker-paper-logs-correction-1.json"
 
    Then `-2`, and so on. An older file is refused when a newer one is in the same folder, because with an
-   older file rows can be lost or come in twice.
+   older file rows can be lost or come in twice. The script looks only in that folder.
 3. Read the counts: how many entries are new, unchanged and to be deleted. A row you changed counts as
    one new and one to be deleted. A warning that nothing is unchanged usually means the wrong table.
 4. Move the new file to the phone and import it, on the same phone as before. The app shows how many
