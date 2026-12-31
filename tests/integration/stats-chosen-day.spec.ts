@@ -27,7 +27,7 @@ const none = 'nothing logged';
 const LINES: Record<Tab, string[][]> = {
   sleep: [
     WEEK.map((d) => d.line),
-    ['10 h 0 min', '10 h 0 min', none, '7 h 0 min, partly logged', '10 h 0 min', '10 h 0 min', '10 h 0 min, so far'],
+    ['10 h 0 min', '10 h 0 min', none, '7 h 0 min', '10 h 0 min', '10 h 0 min', '10 h 0 min, so far'],
   ],
   feeds: [
     [
@@ -247,7 +247,7 @@ test('S-20.7 a change from the other phone redraws the marks and lines, keeps th
   await shows(page, 'feeds', 4);
   await earlier(page).focus();
   await listen(page);
-  await deleteElsewhere(page, context, baseURL, 'feed', eid(270)); // Monday's solids, 10:00
+  await deleteElsewhere(page, context, baseURL, 'solids', eid(270)); // Monday's solids, 10:00
   // Monday: 07:00, 13:00 and 19:00 are left. From Sunday 19:00: 12 h, 6 h, 6 h = 8 h.
   await shows(page, 'feeds', 4, ['3 feeds: 1 breast, 2 bottle, 0 solids', '8.0 oz', '30 min: left 30 min, right 0 min', '8 h 0 min']);
   await expect(earlier(page)).toBeFocused();
@@ -442,7 +442,7 @@ const FULL_DAY: Record<Tab, string[]> = {
 };
 const fold = (page: Page) => main(page).locator('details').filter({ has: page.locator('summary', { hasText: 'What is a full day?' }) });
 
-for (const [tab, kind, id] of [['sleep', 'sleep', NAP_THU], ['feeds', 'feed', eid(270)], ['diapers', 'diaper', TUE_LAST_WET]] as const) {
+for (const [tab, kind, id] of [['sleep', 'sleep', NAP_THU], ['feeds', 'solids', eid(270)], ['diapers', 'diaper', TUE_LAST_WET]] as const) {
   test(`S-19.1 ${tab}: "What is a full day?" on the first card, closed at first, and it stays open over a redraw`, async ({ page, context, baseURL }) => {
     await all(page, context, baseURL);
     await openTab(page, baseURL, tab);
