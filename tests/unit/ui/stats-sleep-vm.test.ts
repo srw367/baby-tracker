@@ -334,3 +334,21 @@ describe('S-01.43 S-20 the words of sleep per day', () => {
     expect(perDay.notes).not.toContain(TONIGHT);
   });
 });
+
+// #315: design stats-and-charts.md 6.2, the words as the PO approved them.
+describe('S-19.1 "What is a full day?" on the Sleep tab', () => {
+  const FULL_DAY = [
+    "Averages use full days only, so that missing entries don't change them. Today, the first day and days with nothing logged are never full.",
+    'Sleep per day: a day is full when its night is logged, with sleep between 4 PM and midnight the evening before and between midnight and 6 AM, and something is logged after 4 PM on the day itself. A nap that runs past midnight makes the day partly logged, because it may be a night.',
+    'Longest stretch: a day is full with sleep between midnight and 6 AM and between 4 PM and midnight.',
+    'Other days are partly logged. Their bars are hollow.',
+  ];
+
+  test('S-19.1 the first card has the four paragraphs, with an empty log too; Longest stretch has none', () => {
+    const data = { ...statsData([], { now: Date.parse('2027-01-15T22:00:00-05:00') }), unreadable: 0 };
+    const zone = 'America/New_York';
+    const made = sleepVm(sleepFigures(data, statsDays('2027-01-09', '2027-01-15', zone), zone), 0);
+    expect(made.perDay.fullDay).toEqual(FULL_DAY);
+    expect(made.longest.fullDay).toBeUndefined();
+  });
+});

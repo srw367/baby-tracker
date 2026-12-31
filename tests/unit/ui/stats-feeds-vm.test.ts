@@ -371,3 +371,65 @@ describe('S-02.10 one rounding', () => {
     expect(cells(b)[1]).toEqual([`${shown} oz`]);
   });
 });
+
+// #315: design stats-and-charts.md 6.1 (the line of each card) and 6.2 (the fold).
+describe('S-20.2 the text of each card for the chosen day', () => {
+  test('S-20.2 a full, a partly logged, an empty day and today on each card', () => {
+    const v = vm(WEEK);
+    const of = (c: BarsVm) => [1, 3, 4, 6].map((i) => c.columns[i]!.text);
+    expect(of(v.perDay)).toEqual(['3 feeds: 1 breast, 2 bottle, 0 solids', 'nothing logged', '1 feed: 0 breast, 1 bottle, 0 solids, partly logged', '1 feed: 0 breast, 1 bottle, 0 solids, so far']);
+    expect(of(v.bottle)).toEqual(['7.0 oz', 'nothing logged', '2.0 oz, partly logged', '3.0 oz, so far']);
+    expect(of(v.nursing)).toEqual(['30 min: left 20 min, right 10 min', 'nothing logged', '0 min: left 0 min, right 0 min, partly logged', '0 min: left 0 min, right 0 min, so far']);
+    expect(of(v.between)).toEqual(['8 h 0 min', 'nothing logged', 'no time between feeds to show, partly logged', '12 h 0 min, so far']);
+  });
+
+  test('S-20.2 today with nothing logged says so on every card', () => {
+    const v = vm(WEEK.slice(0, -1));
+    for (const c of charts(v)) expect(c.columns[6]!.text).toBe('nothing logged yet');
+  });
+
+  test('S-20.2 no bottle that day, and a bottle without an amount', () => {
+    const none = bottle(20, jan('10 13:00'), { details: { method: 'bottle', milk: 'formula' } as never });
+    const v = vm([...WEEK, none]);
+    expect(v.bottle.columns[1]!.text).toBe('at least 7.0 oz, 1 bottle without an amount');
+    const without = vm([nursing(1, jan('09 12:00'), jan('09 12:10')), nursing(2, jan('10 07:00'), jan('10 07:10'))]);
+    expect(without.bottle.columns[1]!.text).toContain('0.0 oz');
+  });
+
+  test('S-20.2 a feed without a length, and nursing carried over midnight', () => {
+    const zero = nursing(21, jan('10 08:00'), jan('10 08:00'));
+    expect(vm([...WEEK, zero]).nursing.columns[1]!.text).toBe('at least 30 min: left 20 min, right 10 min, 1 feed without a length');
+    // Begun at 11:50 PM on the 11th; nothing starts on the 12th.
+    const late = nursing(22, jan('11 23:50'), jan('12 00:05'));
+    expect(vm([...WEEK, late]).nursing.columns[3]!.text).toBe('5 min: left 5 min, right 0 min, not in the average');
+  });
+});
+
+describe('S-02.12 F-13 one rounding of the bottle volume', () => {
+  // 1 + 1.15 + 3.3 = 5.45 oz, which doubles add up to 5.449999999999999: without the 1e-9 in volume() it reads 5.4.
+  const DAY = [oz(1, jan('09 19:00'), 4), oz(2, jan('10 07:00'), 1), oz(3, jan('10 13:00'), 1.15), oz(4, jan('10 19:00'), 3.3)];
+
+  test('S-02.12 F-13 a sum that lands just below a half tenth is rounded up', () => {
+    expect((1 + 1.15 + 3.3) * 10).toBeLessThan(54.5); // the fixture does what it says
+    const { bottle: chart } = vm(DAY);
+    expect(chart.columns[1]!.text).toBe('5.5 oz');
+    expect(chart.table.rows[1]![1]).toBe('5.5 oz');
+    expect(chart.average!.text).toBe('Average 5.5 oz · 1 full day');
+  });
+});
+
+const FIRST = "Averages use full days only, so that missing entries don't change them. Today, the first day and days with nothing logged are never full.";
+
+describe('S-19.1 "What is a full day?" on the Feeds tab', () => {
+  test('S-19.1 the first card has the three paragraphs, with or without entries; the later cards none', () => {
+    for (const entries of [WEEK, []]) {
+      const v = vm(entries);
+      expect(v.perDay.fullDay).toEqual([
+        FIRST,
+        'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count.',
+        'Other days are partly logged. Their bars are hollow.',
+      ]);
+      for (const c of [v.bottle, v.nursing, v.between]) expect(c.fullDay).toBeUndefined();
+    }
+  });
+});
