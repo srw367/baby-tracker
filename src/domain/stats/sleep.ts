@@ -4,6 +4,7 @@
 import type { Bounds } from '../../time/days';
 import { addDays, dayKeyOf } from '../../time/days';
 import { merge, subtract, total } from '../intervals';
+import { isNapLike } from '../nap-like';
 import type { DayKey, IanaZone, SleepEntry } from '../types';
 import { averageOf, dayIndex, dayStates, isNapOrNight, longTimers, nightBounds, statsDays, takesPart } from './days';
 import type { DayState, StatsData, StatsDay } from './days';
@@ -94,11 +95,29 @@ export function sleepFigures(data: StatsData, days: readonly StatsDay[], homeZon
   const today = dayKeyOf(data.now, homeZone);
   const noon = statsDays(today, today, homeZone)[0]!.at12;
 
+  // Nights that look like naps (design whole-nights-and-nap-warning.md 5): the home day each starts on, when that day or
+  // the day of its bar is shown.
+  const inRange = new Set(days.map((d) => d.day));
+  const napLike = new Set<DayKey>();
+  let napLikeNextMorning = true;
+  for (const e of sleeps) {
+    if (!isNapLike(e.details.type, e.start, e.startZone)) continue;
+    const day = dayKeyOf(e.start, homeZone);
+    const next = e.start >= statsDays(day, day, homeZone)[0]!.at12;
+    if (!inRange.has(day) && !(next && inRange.has(addDays(day, 1)))) continue;
+    napLike.add(day);
+    if (!next) napLikeNextMorning = false;
+  }
+
   return {
     perDay: { days: bars, average: averageOf(bars, (d) => d.totalMs) },
     longest: { days: stretches, average: averageOf(stretches, (d) => d.longestMs) },
     /** A night sleep has started from noon today on: it is in tomorrow's bar. */
     tonight: nights.some((s) => s.start >= noon),
+    /** Days, oldest first, with a night that looks like a nap. */
+    napLike: [...napLike].sort(),
+    /** Every one of those is in the bar of the day after. */
+    napLikeNextMorning,
     /** Running sleep timers over 24 h, left out. */
     longTimers: longTimers(all, data.now),
   };

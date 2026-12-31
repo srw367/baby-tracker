@@ -6197,7 +6197,7 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 
 ## #312 Sleep per day shows whole nights, like Home (ADR 0087)
 
-Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, pieces A1 (S-01.30 to S-01.42) and A2 (S-01.43 to S-01.45). The nap warning (pieces B1 to B4) is not in these rows. The tests were written before the code; older Sleep stats tests were changed for the new bar.
+Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, pieces A1 (S-01.30 to S-01.42) and A2 (S-01.43 to S-01.45). The F-23 rows are the nap warning (pieces B1 to B4, sections 4, 5 and 7; #313). The tests were written before the code; older Sleep stats tests were changed for the new bar.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
@@ -6280,3 +6280,78 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | S-01, S-20 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.44 S-01 after bedtime the bar of today stays and the note appears; after midnight the new bar is there | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.45 N-02 at 320 px with <20px\|24px> text the new words fit | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.45 N-02 a bar over 24 h fits its axis | passing |
+| F-23 | 4 | `tests/unit/domain/nap-like.test.ts` | F-23.1 a night that starts at %s | passing |
+| F-23 | 4 | `tests/unit/domain/nap-like.test.ts` | F-23.1 a nap never looks like a nap to change: %s | passing |
+| F-23, D-11 | 4 | `tests/unit/domain/nap-like.test.ts` | F-23.1 D-11 8 PM in Paris is 2 PM Eastern and does not warn; read on the Eastern clock it would | passing |
+| F-23, D-10 | 4 | `tests/unit/domain/nap-like.test.ts` | F-23.1 D-10 1 PM in Paris warns, although it is 7 AM Eastern | passing |
+| F-23, D-10 | 4 | `tests/unit/domain/nap-like.test.ts` | F-23.1 D-10 a zone half an hour off: noon in Kolkata (+05:30) is 06:30 UTC | passing |
+| F-23 | 4 | `tests/unit/domain/nap-like.test.ts` | F-23.1 TZ-04 clocks go forward, %s | passing |
+| F-23 | 4 | `tests/unit/domain/nap-like.test.ts` | F-23.1 TZ-04 clocks go back, %s | passing |
+| F-23, S-22 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 S-22 the start day, for an entry that counts for the next morning | passing |
+| F-23 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 noon and 3:59 PM are named, 11:59 AM and 4 PM are not | passing |
+| F-23 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 two entries on one day name it once, and the days come oldest first | passing |
+| F-23 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 at the start of the range: the day before is named, its bar is the first day; two days before is not | passing |
+| F-23 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 at the end of the range: the last day is named although its bar is the day after | passing |
+| F-23 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 a range of one day names the day before, whose bar it is, and the day itself | passing |
+| F-23, S-22 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 S-22 a running night that began this afternoon is named | passing |
+| F-23, S-22 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 S-22 nothing is named for %s | passing |
+| F-23, S-19 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 S-19 a full day with such a night stays in the average | passing |
+| F-23, D-11 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 D-11 8 PM in Paris, 2 PM at home, is not named | passing |
+| F-23, D-11 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 D-11 1 PM in Paris is 7 AM at home: named, and it does not count for the next morning | passing |
+| F-23, D-11 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 D-11 one such entry is enough to leave the sentence about the next morning out | passing |
+| F-23, D-11 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 D-11 1 PM in Tokyo is 11 PM the day before at home: the home day is named, and it counts for the next | passing |
+| F-23, D-11 | 4 | `tests/unit/domain/stats-nap-like.test.ts` | F-23.8 D-11 at the edges the bar goes by the home clock: 7 AM on the day before the range is in no bar of it | passing |
+| F-23, S-22 | 4 | `tests/unit/ui/stats-sleep-nap-like.test.ts` | F-23.8 S-22 one day: the words | passing |
+| F-23 | 4 | `tests/unit/ui/stats-sleep-nap-like.test.ts` | F-23.8 two entries on one day are still the singular | passing |
+| F-23 | 4 | `tests/unit/ui/stats-sleep-nap-like.test.ts` | F-23.8 two days: oldest first, in one line, with the plural sentences | passing |
+| F-23, D-11 | 4 | `tests/unit/ui/stats-sleep-nap-like.test.ts` | F-23.8 D-11 an entry that is not in the next bar leaves the sentence about the next morning out: one day | passing |
+| F-23, D-11 | 4 | `tests/unit/ui/stats-sleep-nap-like.test.ts` | F-23.8 D-11 and for several days, when any one of them is so | passing |
+| F-23, S-22 | 4 | `tests/unit/ui/stats-sleep-nap-like.test.ts` | F-23.8 S-22 the line is under sleep per day only | passing |
+| F-23 | 4 | `tests/unit/ui/stats-sleep-nap-like.test.ts` | F-23.8 nothing to name means no line: %s | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 past sleep: the box needs Night and a set start, and follows both | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 past sleep: noon and 3:59 PM warn, 11:59 AM and 4 PM do not | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 past sleep: the box stands below the chips and above the rating, and nothing above it moves | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 past sleep: one tap makes it a nap, and it is saved as a nap | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 past sleep: a night that is kept is saved as a night, with no extra tap | passing |
+| F-23, D-10 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 D-10 past sleep: the box follows the zone the sleep will get, when the phone changes zone | passing |
+| F-23, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 D-11 the box goes by the phone's clock: 8 PM in Paris (2 PM Eastern) has none, 1 PM in Paris has it | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 N-03 past sleep: one held tap on a rating works while the typed start brings the box | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.3 N-03 a night at 1 PM still takes 2 taps; then one tap stores a nap and Stop asks for no rating | passing |
+| F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.3 F-15 a night kept at 1 PM stops with one tap and is asked for its rating as every night | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: the box stands below the chips, and showing it writes nothing | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: a changed start shows and hides the box, and nothing above it moves | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: if the write fails, the stored type and the box come back | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: the box follows a type changed on another screen | passing |
+| F-23, D-10, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 D-10 D-11 running: the box goes by the entry's own zone, not by the phone's or the home zone | passing (holds before the feature; pins where no box is) |
+| F-23, D-10 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 D-10 running: a start at 1 PM in Paris (7 AM here) has the box | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 N-03 running: one held tap on Stop works after a typed start brings the box | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: the box goes in the same moment as the Nap chip, not at the next tick | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: an old entry shows the box, and Back on it asks nothing and writes nothing | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: the button changes the form; Save stores a nap | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: a second tap on the same spot, as Save moves up under it, saves nothing | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: the changed form is a changed form, so Back asks | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: the box follows the type and the start | passing |
+| F-23, D-10, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 D-10 D-11 edit: the box goes by the entry's own zone | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 N-03 edit: one held tap on Delete works while the typed start brings the box | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: with the start on "Now", the box comes when the clock reaches noon | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: the box is on its row only, below the chips, and stays when another row is opened | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: Save needs no extra tap and keeps the night | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: the button makes that row a nap | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: of two nights, the button of one row leaves the other alone | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: the box follows the start and the type of its row | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 N-03 catch-up: one held tap on "+ Diaper" works while the typed start brings the box | passing |
+| F-23, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 D-11 the box goes by the zone of the draft: 8 PM has none (2 PM Eastern), 1 PM has it | passing |
+| F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.7 F-15 past sleep: a rating given before the change is kept | passing |
+| F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.7 F-15 past sleep: with no rating the question folds to its one optional row | passing |
+| F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.7 F-15 running: a rating given before the change is kept | passing |
+| F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.7 F-15 edit: a rating given before the change is kept | passing |
+| F-23, N-02 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.9 N-02 the box is a status with a border, the button is at least 48 px, and there is no other button | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.9 the box takes no focus, on opening and while a start is typed | passing |
+| F-23, N-02 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.9 N-02 the words and the button can be read in <light\|dark> mode | passing |
+| F-23, N-02 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.9 N-02 at 320 px with <20px\|24px> text the box fits | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.3 the box is not on Home, the Timeline or the Sleep chooser | passing (holds before the feature; pins where no box is) |
+| F-23, S-22 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 S-22 the Sleep tab names the start day, and the line goes after the change | passing |
+| F-23, S-22 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 S-22 an entry that came from the other phone is named while the tab is open | passing |
+| F-23 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 two entries on one day name it once | passing |
+| F-23 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 at the edges of the range: the day before it and, this evening, the last day are named | passing |
+| F-23 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 the line follows the range: 7 days and 30 days | passing |

@@ -1,4 +1,5 @@
 // Log a past sleep (#8, design 6.4): the past form (past-interval.ts) with put-down rating and time to put down.
+import { createNapWarning } from '../components/nap-warning';
 import { createRatingField } from '../components/rating';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
@@ -16,7 +17,11 @@ export const logSleepPast: Screen = (root, ctx, route) =>
     typeLabel: 'Sleep type',
     types: (['nap', 'night'] as const).map((t) => [t, sleepTypeText(t)] as const),
     noun: () => 'Sleep',
-    part(_ctx, touched) {
+    part(ctx, touched, choose) {
+      let type: SleepType | null = null;
+      let start: number | undefined;
+      const napWarning = createNapWarning(() => choose('nap'));
+      const warn = () => napWarning.update(type, start ?? null, ctx.zone());
       let rating: Rating | null = null;
       let settleMinutes: number | null = null;
       let settleText = '';
@@ -47,7 +52,16 @@ export const logSleepPast: Screen = (root, ctx, route) =>
         els: [ratingField.el],
         // Time to put down is optional (F-17), so it sits in the Optional group, above Location (#34).
         optional: [h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settleBox.el)],
-        typeChosen: (t) => ratingField.setType(t),
+        belowType: napWarning.el,
+        typeChosen(t) {
+          type = t;
+          ratingField.setType(t);
+          warn();
+        },
+        startChanged(s) {
+          start = s;
+          warn();
+        },
         check() {
           const r = parseSettle(settleText);
           return 'issue' in r ? [r.issue] : [];

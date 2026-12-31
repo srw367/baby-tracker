@@ -2,6 +2,7 @@
 // stats-and-charts.md 3.2, 3.3, 4.2, 6 and whole-nights-and-nap-warning.md 3; ADR 0080, 0087). Pure.
 import type { DayState } from '../../../domain/stats/days';
 import type { sleepFigures } from '../../../domain/stats/sleep';
+import { dayText } from '../../charts/bars';
 import type { BarsVm } from '../../charts/bars';
 import { chart, duration, leftOutNotes, minutes, nothing } from './shared';
 
@@ -16,8 +17,15 @@ const format = (mean: number): string => duration(minutes(mean));
 /** As Home counts them. */
 const wholeMinutes = (ms: number): number => Math.floor(ms / 60_000);
 
+/** Names the days with a night that looks like a nap (F-23, S-22); the days hold commas, so "; " parts them. */
+function napLikeLine(days: Figures['napLike'], nextMorning: boolean): string {
+  const many = days.length > 1;
+  const counts = nextMorning ? ` ${many ? 'They count' : 'It counts'} for the next morning.` : '';
+  return `Logged as night, but looks like a nap: ${days.map(dayText).join('; ')}.${counts} Open ${many ? 'a day to change them' : 'the day to change it'}.`;
+}
+
 /** `unreadable` is the read's count of entries left out. */
-export function sleepVm({ perDay: bars, longest: stretches, tonight, longTimers }: Figures, unreadable: number): { perDay: BarsVm; longest: BarsVm } {
+export function sleepVm({ perDay: bars, longest: stretches, tonight, napLike, napLikeNextMorning, longTimers }: Figures, unreadable: number): { perDay: BarsVm; longest: BarsVm } {
   const shared = { unit: 'time' as const, format };
   const perDay = chart({
     ...shared,
@@ -64,6 +72,7 @@ export function sleepVm({ perDay: bars, longest: stretches, tonight, longTimers 
   perDay.gapText = NO_SLEEP;
   perDay.about = "Each bar is the night that ended that morning plus that day's naps.";
   if (tonight) perDay.notes.push("Night sleep that started after noon today counts for tomorrow.");
+  if (napLike.length > 0) perDay.notes.push(napLikeLine(napLike, napLikeNextMorning));
   perDay.notes.push(...leftOutNotes(unreadable, longTimers, 'sleep'));
   return { perDay, longest };
 }
