@@ -4,7 +4,8 @@
 // The made-up week and its hand calculation are in stats-support.ts.
 import { devices, expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
-import { AVERAGE_7, NAP_MON, NAP_THU, NOW, chart, est, navLink, openStats, perDay, rangeButton, rows, seeded, seen } from './stats-support';
+import { AVERAGE_7, NAP_FRI, NAP_MON, NAP_THU, NOW, chart, est, navLink, openStats, perDay, rangeButton, rows, seeded, seen } from './stats-support';
+import { eid } from '../fixtures/export-builders';
 import { ID_DIAPER, btn, entryOf, goTo, main, open, seedDiaper, seedSleep, setNow, undoBtn } from './support';
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
@@ -172,6 +173,101 @@ test('S-01.15 while a sleep timer runs the figures move on', async ({ page, cont
   await expect(perDay(page).getByText('8 h 30 min: night 6 h 0 min, nap 2 h 30 min, so far', { exact: true })).toBeVisible();
   await page.clock.fastForward('10:00');
   await expect(perDay(page).getByText('8 h 40 min: night 6 h 0 min, nap 2 h 40 min, so far', { exact: true })).toBeVisible();
+});
+
+test('S-01.15 steady saves cannot hold the redraw back for more than 2 s', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL, { running: true });
+  await openStats(page, baseURL);
+  // One editor per nap, each ready to delete: six changes, 400 ms apart, so there is never 500 ms of quiet.
+  const naps = [NAP_THU, NAP_FRI, eid(103), NAP_MON, eid(105), eid(106)];
+  const editors: Page[] = [];
+  for (const id of naps) editors.push(await editor(context, baseURL, `#/log/sleep/${id}`));
+  await page.bringToFront();
+  await stopClock(page);
+  await countDraws(page);
+  const start = await page.evaluate(() => Date.now());
+  const since = async () => (await page.evaluate(() => Date.now())) - start;
+
+  for (const [i, id] of naps.entries()) {
+    await deleteThere(page, editors[i]!, id);
+    if (i === naps.length - 1) break;
+    // Up to the next change, 400 ms after this one.
+    await page.clock.runFor(Math.max(0, (i + 1) * 400 - (await since())));
+    if ((i + 1) * 400 < 1900) expect(await draws(page), 'held back while changes keep coming').toBe(0);
+  }
+  await page.clock.runFor(Math.max(0, 2150 - (await since())));
+  expect(await since(), 'the last change is less than 500 ms old').toBeLessThan(2400);
+  expect(await draws(page), 'drawn 2 s after the first change').toBe(1);
+});
+
+/** Counts the reads of entries by their start, which is how a range is read (design 7.1). */
+async function countReads(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { reads: number };
+    w.reads = 0;
+    const proto = IDBIndex.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    for (const name of ['getAll', 'getAllKeys', 'openCursor', 'openKeyCursor']) {
+      const real = proto[name]!;
+      proto[name] = function (this: IDBIndex, ...args: unknown[]) {
+        if (this.name === 'start') w.reads++;
+        return real.apply(this, args);
+      };
+    }
+  });
+  return () => page.evaluate(() => (window as unknown as { reads: number }).reads);
+}
+
+test('S-01.15 once Stats is left, coming back to the app reads nothing and subscribes to nothing', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL, { running: true });
+  await openStats(page, baseURL);
+  const thu = await editor(context, baseURL, `#/log/sleep/${NAP_THU}`);
+  await page.bringToFront();
+  await goTo(page, '#/log/diaper');
+  await expect(main(page).getByRole('heading', { name: 'Stats', exact: true })).toHaveCount(0);
+  const reads = await countReads(page);
+  await stopClock(page);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  for (let i = 0; i < 10; i++) await page.clock.runFor(100);
+  expect(await reads(), 'no read on coming back').toBe(0);
+  await deleteThere(page, thu, NAP_THU);
+  for (let i = 0; i < 30; i++) await page.clock.runFor(100);
+  expect(await reads(), 'no subscription was made').toBe(0);
+});
+
+test('S-01.15 leaving Stats stops watching the width of both charts', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await open(page, baseURL);
+  await page.evaluate(() => {
+    const watching = new Set<ResizeObserver>();
+    (window as unknown as { watching: () => number }).watching = () => watching.size;
+    const { observe, disconnect } = ResizeObserver.prototype;
+    ResizeObserver.prototype.observe = function (this: ResizeObserver, target, options) {
+      if (target.classList.contains('chart-box')) watching.add(this);
+      observe.call(this, target, options);
+    };
+    ResizeObserver.prototype.disconnect = function (this: ResizeObserver) {
+      watching.delete(this);
+      disconnect.call(this);
+    };
+  });
+  const watching = () => page.evaluate(() => (window as unknown as { watching: () => number }).watching());
+  await navLink(page, 'Stats').click();
+  await expect(chart(page)).toBeVisible();
+  expect(await watching()).toBe(2);
+  await navLink(page, 'Home').click();
+  await expect(btn(page, 'Diaper')).toBeVisible();
+  expect(await watching()).toBe(0);
+});
+
+test('S-01.15 an entry a few minutes ahead joins the figures when the clock reaches it', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL, { running: true });
+  // Finished, no timer: only its start is ahead of the clock.
+  await seedSleep(page, { type: 'nap', start: NOW + 2 * 60_000, end: NOW + 5 * 60_000 });
+  await openStats(page, baseURL);
+  await perDay(page).getByRole('button', { name: 'Later day' }).click(); // today
+  await expect(perDay(page).getByText('7 h 30 min: night 6 h 0 min, nap 1 h 30 min, so far', { exact: true })).toBeVisible();
+  await page.clock.fastForward('10:00');
+  await expect(perDay(page).getByText('7 h 33 min: night 6 h 0 min, nap 1 h 33 min, so far', { exact: true })).toBeVisible();
 });
 
 for (const [days, before, after] of [

@@ -1,14 +1,16 @@
 // #288 piece 3b: the Stats screen with the Sleep tab (S-01.12, S-01.14; design stats-and-charts.md 3, 5 and 6;
 // wireframes charts/2-sleep-*.png). The made-up week and its hand calculation are in stats-support.ts.
 import { devices, expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { AVERAGE_7, NOW, WEEK, card, chart, est, navLink, openStats, perDay, rangeButton, rows, seeded, seen, solidNights } from './stats-support';
 import { btn, controlled, fixClock, goTo, main, open, seedSleep } from './support';
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
 /** The line of the chosen day is a paragraph; 'nothing logged' is also in the legend and the table. */
-const line = (page: Page, i: number) => expect(perDay(page).getByRole('paragraph').filter({ hasText: new RegExp(`^${WEEK[i]!.line}$`) })).toBeVisible();
+const line = (page: Page, i: number) =>
+  // \s: a duration on this line has non-breaking spaces, and a pattern does not take them for spaces by itself.
+  expect(perDay(page).getByRole('paragraph').filter({ hasText: new RegExp(`^${WEEK[i]!.line.replaceAll(' ', '\\s')}$`) })).toBeVisible();
 
 test('S-01.12 Stats is the third item in the bar and opens Sleep with 7 days', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
@@ -239,3 +241,168 @@ for (const width of [320, 375, 412]) {
     });
   }
 }
+
+test('S-01.12 an entry that cannot be read is left out, and the screen says so', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await seedSleep(page, { type: 'nap', start: est('2026-12-29 17:00'), end: est('2026-12-29 17:30'), rating: 9 }); // 1 to 5
+  await openStats(page, baseURL);
+  await expect(perDay(page).getByText("1 entry can't be read and is left out.", { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText(AVERAGE_7, { exact: true })).toBeVisible();
+});
+
+const spoken = (page: Page) => perDay(page).locator('[aria-live="polite"]');
+
+test('S-01.13 N-02 the chosen day is announced when the parent changes it, and not before', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await openStats(page, baseURL);
+  await expect(spoken(page)).toHaveCount(1);
+  expect(await spoken(page).textContent()).toBe('');
+  await perDay(page).getByRole('button', { name: 'Earlier day' }).click();
+  expect(await spoken(page).textContent()).toBe(`Mon, Dec 28: ${WEEK[4]!.line}`);
+});
+
+test('S-01.14 the durations of the chosen day line do not break; the spoken text and the table keep plain spaces', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await openStats(page, baseURL);
+  const dayLine = perDay(page).locator('.day-line');
+  const NB = '\u00a0';
+  expect(await dayLine.textContent()).toBe(
+    `14${NB}h${NB}20${NB}min: night 11${NB}h${NB}0${NB}min, nap 3${NB}h${NB}20${NB}min`,
+  );
+  await perDay(page).getByRole('button', { name: 'Later day' }).click();
+  expect(await spoken(page).textContent()).toBe(`Wed, Dec 30: ${WEEK[6]!.line}`);
+  expect(await rows(page).nth(5).locator('td').first().textContent()).toBe('14 h 20 min');
+  expect(await card(page, 'Longest stretch').locator('tbody td').first().textContent()).toBe('10 h 0 min');
+});
+
+test('S-01.13 N-02 the longest stretch names its dashed box when it shows one, and has no legend otherwise', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await openStats(page, baseURL);
+  const legend = card(page, 'Longest stretch').getByRole('list');
+  await expect(legend.getByRole('listitem')).toHaveText(['nothing logged, or no sleep ended']);
+  await expect(legend.locator('.swatch.gap')).toHaveCount(1);
+  await seedSleep(page, { type: 'nap', start: est('2026-12-26 13:00'), end: est('2026-12-26 14:00') }); // the one empty day
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // read again: a raw write is not seen
+  await expect(legend).toBeHidden();
+});
+
+test('S-01.13 30 days: each run of days without a bar is one dashed box, in both charts', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await openStats(page, baseURL, '#/stats/sleep/30');
+  // Sleep is logged on Dec 1, 10, 23 to 25 and 27 to 30: the gaps are 2 to 9, 11 to 22 and 26.
+  await expect(chart(page).locator('rect.gap')).toHaveCount(3);
+  // No sleep ended on the 23rd: here the gaps are 2 to 9, 11 to 23 and 26.
+  await expect(chart(page, 'Longest stretch').locator('rect.gap')).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(30);
+});
+
+/** What sticks out: the page, the table beyond the card's padding, or words beyond their cell. */
+const overflows = (page: Page, title: 'Sleep per day' | 'Longest stretch') =>
+  card(page, title).evaluate((section) => {
+    const out: string[] = [];
+    const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    if (over > 0) out.push(`page ${over} px too wide`);
+    const style = getComputedStyle(section);
+    const box = section.getBoundingClientRect();
+    const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+    const table = section.querySelector('table')!.getBoundingClientRect();
+    if (table.right > right + 0.5) out.push(`table ${(table.right - right).toFixed(1)} px past the padding`);
+    for (const cell of section.querySelectorAll('th, td:not(:empty)')) {
+      if (cell.closest('caption')) continue;
+      const edge = cell.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(cell);
+      for (const r of words.getClientRects()) {
+        if (r.right > edge.right + 0.5 || r.left < edge.left - 0.5) out.push(`cut: ${cell.textContent}`);
+      }
+    }
+    return out;
+  });
+
+for (const font of ['20px', '24px']) {
+  test(`S-01.14 N-02 at 320 px with ${font} text and the tables open: nothing sticks out`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await seeded(page, context, baseURL);
+    await openStats(page, baseURL);
+    await page.evaluate((f) => (document.documentElement.style.fontSize = document.body.style.fontSize = f), font);
+    for (const days of [7, 30] as const) {
+      await rangeButton(page, days).click();
+      await expect(rows(page)).toHaveCount(days);
+      for (const title of ['Sleep per day', 'Longest stretch'] as const) {
+        const summary = card(page, title).getByText('Show as a table');
+        await summary.click();
+        await expect(rows(page, title).first()).toBeVisible();
+        expect(await overflows(page, title), `${days} days, ${title}`).toEqual([]);
+        await summary.click();
+      }
+    }
+  });
+}
+
+/** Stats opened from Home while reading the range fails; `window.mend()` lets it work again. */
+async function failedStats(page: Page, context: BrowserContext, baseURL: string | undefined) {
+  await seeded(page, context, baseURL);
+  await open(page, baseURL);
+  await page.evaluate(() => {
+    const proto = IDBIndex.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    const restore: (() => void)[] = [];
+    for (const name of ['get', 'getKey', 'getAll', 'getAllKeys', 'openCursor', 'openKeyCursor', 'count']) {
+      const real = proto[name]!;
+      proto[name] = function (this: IDBIndex, ...args: unknown[]) {
+        if (this.name === 'start') throw new DOMException('test', 'DataError');
+        return real.apply(this, args);
+      };
+      restore.push(() => (proto[name] = real));
+    }
+    (window as unknown as { mend: () => void }).mend = () => restore.forEach((r) => r());
+  });
+  await goTo(page, '#/stats');
+  await expect(main(page).getByRole('alert')).toBeVisible();
+}
+const mend = (page: Page) => page.evaluate(() => (window as unknown as { mend: () => void }).mend());
+/** Marks the message on the screen; a later failed read puts a new one there. */
+const markAlert = (page: Page) => main(page).getByRole('alert').evaluate((p) => p.setAttribute('data-old', ''));
+const newAlert = (page: Page) => expect(main(page).locator('[role="alert"]:not([data-old])')).toBeVisible();
+const heading = (page: Page) => main(page).getByRole('heading', { level: 1, name: 'Stats' });
+const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+test('S-01.12 N-02 Try again keeps the focus when the read fails again, and moves it to the heading when it works', async ({ page, context, baseURL }) => {
+  await failedStats(page, context, baseURL);
+  await btn(page, 'Try again').focus();
+  await markAlert(page);
+  await page.keyboard.press('Enter');
+  await newAlert(page);
+  await expect(btn(page, 'Try again')).toBeFocused();
+  await mend(page);
+  await page.keyboard.press('Enter');
+  await expect(chart(page)).toBeVisible();
+  await expect(heading(page)).toBeFocused();
+  await expect(heading(page)).toHaveAttribute('tabindex', '-1');
+});
+
+test('S-01.12 N-02 Try again by a tap, which leaves no focus in WebKit, still ends on the heading', async ({ page, context, baseURL }) => {
+  await failedStats(page, context, baseURL);
+  await mend(page);
+  await btn(page, 'Try again').click();
+  await expect(chart(page)).toBeVisible();
+  await expect(heading(page)).toBeFocused();
+});
+
+test('S-01.12 N-02 a read the parent did not ask for never moves the focus', async ({ page, context, baseURL }) => {
+  await failedStats(page, context, baseURL);
+  await navLink(page, 'Home').focus();
+  await markAlert(page);
+  await comeBack(page);
+  await newAlert(page);
+  await expect(navLink(page, 'Home')).toBeFocused();
+  await btn(page, 'Try again').focus(); // focused, but not pressed
+  await markAlert(page);
+  await comeBack(page);
+  await newAlert(page);
+  await expect(btn(page, 'Try again')).toBeFocused();
+  await navLink(page, 'Home').focus();
+  await mend(page);
+  await comeBack(page);
+  await expect(chart(page)).toBeVisible();
+  await expect(navLink(page, 'Home')).toBeFocused();
+});

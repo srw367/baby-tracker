@@ -18,10 +18,18 @@ const jan = (wall: string) => est(`2027-01-${wall}`);
 const NIGHTS = [night(1, jan('09 20:00'), jan('10 06:00')), night(2, jan('10 20:00'), jan('11 06:00'))];
 
 describe('S-01.10 legend', () => {
-  test('S-01.10 sleep per day names its series; longest stretch has none and so no legend', () => {
-    const { perDay, longest } = vm(NIGHTS, '2027-01-09', '2027-01-15');
+  test('S-01.10 sleep per day names its series; longest stretch has none, and without a gap no legend', () => {
+    const { perDay, longest } = vm(NIGHTS, '2027-01-10', '2027-01-11');
     expect([perDay.series, longest.series]).toEqual([['night', 'nap'], []]);
     expect(legendItems(longest)).toEqual([]);
+  });
+
+  test('S-01.10 N-02 longest stretch with a gap names only the dashed box, for both of its reasons', () => {
+    // The 9th has sleep of which none ended; the 12th to the 15th have nothing logged.
+    const { longest } = vm(NIGHTS, '2027-01-09', '2027-01-15');
+    expect(legendItems(longest)).toEqual([{ look: 'gap', text: 'nothing logged, or no sleep ended' }]);
+    expect(longest.columns[0]!.text).toBe('no sleep ended, first day');
+    expect(longest.table.rows[4]![1]).toBe('nothing logged');
   });
 
   test('S-01.10 a full day of night sleep only: night alone', () => {

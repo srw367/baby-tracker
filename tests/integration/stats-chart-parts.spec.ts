@@ -209,3 +209,37 @@ test.describe('S-01.13 the chart at the real width', () => {
     expect(d.name).toContain('Average 13 h 0 min');
   });
 });
+
+test.describe('S-01.13 runs of days without a bar', () => {
+  /** The dashed boxes and the bars of a chart, left to right, as [left, right] in chart px. */
+  async function boxes(page: Page, pattern: string) {
+    const columns = days(pattern.length).map((day, i) =>
+      pattern[i] === 'g' ? col(day, 'none', null) : col(day, 'counted', [10 * HOUR]),
+    );
+    await draw(page, chart(columns));
+    return page.evaluate(() => {
+      const edges = (selector: string) =>
+        [...document.querySelectorAll(`#card svg ${selector}`)].map((el) => {
+          const b = (el as SVGGraphicsElement).getBBox();
+          return [b.x, b.x + b.width] as const;
+        });
+      return { gaps: edges('rect.gap'), bars: edges('path.bar') };
+    });
+  }
+
+  for (const [name, pattern, runs] of [
+    ['7 days', 'ggxgxgg', [[0, 1], [3, 3], [5, 6]]],
+    ['30 days', `x${'g'.repeat(8)}xx${'g'.repeat(11)}xxxgxxxx`, [[1, 8], [11, 21], [25, 25]]],
+  ] as const) {
+    test(`S-01.13 ${name}: one box from the first to the last day of each run, a single day as before`, async ({ page }) => {
+      await open(page);
+      const full = await boxes(page, 'x'.repeat(pattern.length)); // where each column is
+      const { gaps } = await boxes(page, pattern);
+      expect(gaps).toHaveLength(runs.length);
+      runs.forEach(([from, to], i) => {
+        expect(gaps[i]![0]).toBeCloseTo(full.bars[from]![0], 1);
+        expect(gaps[i]![1]).toBeCloseTo(full.bars[to]![1], 1);
+      });
+    });
+  }
+});
