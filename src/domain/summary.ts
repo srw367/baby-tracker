@@ -71,9 +71,15 @@ function isValidOuting(e: Entry, now: UtcMs): boolean {
  * Totals for one home-zone day. Deleted entries are ignored by every field; solids count as feeds but add no volume or breast time.
  * Sleep and breast segments count their overlap with the day (running ones up to `now`); sleeps are merged first.
  * feeds, bottle volume and diapers count by start in the day. The bottle sum is converted
- * unrounded and rounded once. Outings are cut to the day and to `now`, and merged; invalid ones are left out.
+ * unrounded and rounded once, to 2 decimals unless `roundVolume` says otherwise (the charts round at the screen). Outings are cut to the day and to `now`, and merged; invalid ones are left out.
  */
-export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'us' | 'metric'): DaySummary {
+export function summarizeDay(
+  entries: Entry[],
+  day: Bounds,
+  now: UtcMs,
+  unit: 'us' | 'metric',
+  roundVolume: (sum: number) => number = round2,
+): DaySummary {
   const out: DaySummary = {
     sleepMs: 0,
     napSleepMs: 0,
@@ -131,7 +137,7 @@ export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'u
       }
     }
   }
-  out.bottleVolume.value = round2(volume);
+  out.bottleVolume.value = roundVolume(volume);
   // Cut before merging: an outing that starts after `now` ends before it starts.
   out.outsideMs = total(merge(clip(outings, day)));
   const night = merge(nights);

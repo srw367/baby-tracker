@@ -10,6 +10,7 @@ import { feedFigures } from '../../../src/domain/stats/feeds';
 import type { Entry } from '../../../src/domain/types';
 import { isHollow } from '../../../src/ui/charts/bars';
 import type { BarsVm } from '../../../src/ui/charts/bars';
+import { legendItems } from '../../../src/ui/charts/frame';
 import { feedsVm } from '../../../src/ui/view/stats/feeds-vm';
 import { HOUR, MIN, NOW, NY, seg, feedFromSegments } from '../../fixtures/builders';
 import { bottle, edt, est, nursing, solids, statsData, uid } from '../../fixtures/stats';
@@ -290,5 +291,83 @@ describe('S-02.9 days without a feed start or without a pair', () => {
     expect(texts(between)[4]).toBe('no time between feeds to show, partly logged');
     expect(cells(between)[4]).toEqual(['no time between feeds to show']);
     expect(between.columns[4]!.parts).toBeNull();
+  });
+});
+
+describe('S-02.9 every mark drawn on the tab is explained', () => {
+  test('S-02.9 a dashed day of the time between feeds has its own key, which says what the box means', () => {
+    const v = vm(WEEK);
+    expect(legendItems(v.between, v.perDay)).toEqual([{ look: 'gap', text: 'no time between feeds to show' }]);
+    // No dashed day, no key: feeds on the eve and on every day of the range.
+    const threes = [10, 11].flatMap((d, i) => ['07:00', '13:00', '19:00'].map((t, j) => oz(10 + i * 3 + j, jan(`${d} ${t}`), 4)));
+    const full = vm([oz(1, jan('09 19:00'), 4), ...threes], { from: '2027-01-10', to: '2027-01-11' });
+    expect(legendItems(full.between, full.perDay)).toEqual([]);
+  });
+
+  test('S-02.9 a hollow bar that the first card does not have gets a key on its own card', () => {
+    // The 10th to the 14th are full days, a nursing feed runs over midnight into today, and nothing has started today.
+    const days = [10, 11, 12, 13, 14].flatMap((d, i) =>
+      ['07:00', '13:00', '19:00'].map((t, j) => oz(100 + i * 3 + j, jan(`${d} ${t}`), 4)),
+    );
+    const v = vm([oz(1, jan('09 19:00'), 4), ...days, nursing(2, jan('14 23:40'), jan('15 00:20'))], { from: '2027-01-10' });
+    expect(legendItems(v.perDay).map((i) => i.look)).toEqual(['gap']);
+    expect(legendItems(v.nursing, v.perDay)).toEqual([{ look: 'hollow', text: 'not in the average' }]);
+    expect(legendItems(v.bottle, v.perDay)).toEqual([]); // nothing the first card does not say
+  });
+
+  test('S-02.9 a day with only nursing carried over midnight is named among those not in the average', () => {
+    const { nursing: n, perDay, between } = vm([...WEEK, nursing(50, jan('11 23:50'), jan('12 00:10'))]);
+    expect(n.notes).toContain('Not in the average: today, the first day, 1 partly logged day, nursing carried over into Tue, Jan 12.');
+    for (const c of [perDay, between]) expect(all(c.notes)).not.toMatch(/carried/);
+    expect(all(vm(WEEK).nursing.notes)).not.toMatch(/carried/);
+  });
+
+  test('S-02.9 two carried-over days are both named', () => {
+    const { nursing: n } = vm(
+      [oz(1, jan('09 07:00'), 4), nursing(2, jan('09 23:50'), jan('10 00:10')), nursing(3, jan('11 23:50'), jan('12 00:10'))],
+      { from: '2027-01-10', to: '2027-01-12' },
+    );
+    expect(all(n.notes)).toContain('nursing carried over into Sun, Jan 10 and Tue, Jan 12.');
+  });
+});
+
+describe('S-02.9 the days that "at least" leaves out', () => {
+  const noAmount = (n: number, at: number) => bottle(n, at, { details: { method: 'bottle', milk: 'formula' } });
+
+  test('S-02.9 every full day left out by "at least": no average, and not "No full day yet"', () => {
+    const { bottle: b, nursing: n } = vm(
+      [...WEEK, noAmount(60, jan('10 09:00')), noAmount(61, jan('11 09:00')), noAmount(62, jan('14 09:00')),
+        nursing(63, jan('10 09:30'), jan('10 09:30')), nursing(64, jan('11 09:30'), jan('11 09:30')), nursing(65, jan('14 09:30'), jan('14 09:30'))],
+    );
+    for (const c of [b, n]) {
+      expect(c.average).toBeNull();
+      expect(c.notes).not.toContain('No full day yet');
+      expect(all(c.notes)).toMatch(/Not in this average, .*Jan 10; .*Jan 11; .*Jan 14\./);
+    }
+  });
+
+  test('S-02.9 only full days are named: not the first day, a partly logged day or today', () => {
+    const { bottle: b, nursing: n } = vm(
+      [...WEEK, noAmount(70, jan('09 20:00')), noAmount(71, jan('13 10:00')), noAmount(72, jan('15 08:00')),
+        nursing(73, jan('09 21:00'), jan('09 21:00')), nursing(74, jan('13 11:00'), jan('13 11:00')), nursing(75, jan('15 09:00'), jan('15 09:00'))],
+    );
+    for (const c of [b, n]) {
+      expect(all(c.notes)).not.toMatch(/Not in this average/);
+      expect(c.average!.text).toContain('3 full days');
+    }
+  });
+});
+
+describe('S-02.10 one rounding', () => {
+  test.each([
+    [31, '1.0'],
+    [34, '1.1'],
+    [96, '3.2'],
+    [99, '3.3'],
+    [102, '3.4'],
+  ])('S-02.10 F-13 one bottle of %i ml reads %s oz', (amount, shown) => {
+    const { bottle: b } = vm([ml(1, jan('10 07:00'), amount)]);
+    expect(b.columns[1]!.text).toBe(`${shown} oz, first day`);
+    expect(cells(b)[1]).toEqual([`${shown} oz`]);
   });
 });

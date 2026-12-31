@@ -28,14 +28,22 @@ function nameAtLeast(vm: BarsVm, days: readonly FeedDay[], atLeast: (d: FeedDay)
   vm.notes.push(`Not in this average, ${why}: ${named.join('; ')}.`);
 }
 
+/** The days with a bar only for nursing that ran over midnight into them: no feed started, so in no average. */
+function carriedOver(days: readonly FeedDay[]): string[] {
+  const named = days.filter((d) => d.state === 'none' && nursed(d) > 0).map((d) => dayText(d.day));
+  if (named.length === 0) return [];
+  const last = named.pop()!;
+  return [`nursing carried over into ${named.length ? `${named.join(', ')} and ` : ''}${last}`];
+}
+
 /** `unreadable` is the read's count of entries left out. */
 export function feedsVm(
   { days, averages, between, longTimers }: Figures,
   units: 'us' | 'metric',
   unreadable: number,
 ): { perDay: BarsVm; bottle: BarsVm; nursing: BarsVm; between: BarsVm } {
-  // A day's amount is converted and summed unrounded by summarizeDay; this is the one rounding for the screen.
-  const volume = (v: number): string => (units === 'us' ? `${(Math.round(v * 10) / 10).toFixed(1)} oz` : `${Math.round(v)} ml`);
+  // The figures give a day's amount converted and summed, unrounded. This is its one rounding.
+  const volume = (v: number): string => (units === 'us' ? `${(Math.round(v * 10 + 1e-9) / 10).toFixed(1)} oz` : `${Math.round(v)} ml`);
 
   const perDay = chart<FeedDay>({
     title: 'Feeds per day',
@@ -70,9 +78,9 @@ export function feedsVm(
     cell: (d) => {
       if (!logged(d)) return gap(d, 1);
       const without = d.bottlesWithoutAmount;
-      const amount = `${without ? 'at least ' : ''}${volume(d.bottleVolume.value)}`;
+      const amount = `${without ? 'at least ' : ''}${volume(d.bottleSum)}`;
       const why = without ? `, ${count(without, 'bottle', 'bottles')} without an amount` : '';
-      return { parts: [d.bottleVolume.value], text: `${amount}${why}`, cells: [amount] };
+      return { parts: [d.bottleSum], text: `${amount}${why}`, cells: [amount] };
     },
   });
   nameAtLeast(bottle, days, (d) => d.bottlesWithoutAmount > 0, 'with a bottle without an amount');
@@ -85,6 +93,7 @@ export function feedsVm(
     average: averages.nursing,
     format: time,
     head: ['Total', 'Left', 'Right'],
+    alsoOut: carriedOver(days),
     cell: (d) => {
       if (!loggedNursing(d)) return gap(d, 3);
       // The total and the left are rounded and the right is their difference, so the three add up.
@@ -118,6 +127,8 @@ export function feedsVm(
       return { parts: [d.betweenMs], text, cells: [text] };
     },
   });
+
+  apart.gapText = 'no time between feeds to show';
 
   return { perDay, bottle, nursing, between: apart };
 }

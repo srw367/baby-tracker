@@ -37,7 +37,7 @@ export function chartTab(
       const next = JSON.stringify(vms);
       if (next === shown) return;
       shown = next;
-      frames.forEach((f, i) => f.show(vms[i]!));
+      frames.forEach((f, i) => f.show(vms[i]!, i === 0 ? undefined : vms[0]));
     },
     dispose() {
       for (const f of frames) f.dispose();

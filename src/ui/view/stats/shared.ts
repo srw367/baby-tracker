@@ -30,12 +30,13 @@ export interface Average {
   leftOut: { today: number; first: number; partial: number };
 }
 
-function averaged(a: Average, format: (mean: number) => string): Pick<BarsVm, 'average' | 'notes'> {
+function averaged(a: Average, format: (mean: number) => string, alsoOut: string[]): Pick<BarsVm, 'average' | 'notes'> {
   const { today, first, partial } = a.leftOut;
   const out = [
     today ? 'today' : '',
     first ? 'the first day' : '',
     partial ? count(partial, 'partly logged day', 'partly logged days') : '',
+    ...alsoOut,
   ].filter(Boolean);
   const notes = out.length ? [`Not in the average: ${out.join(', ')}.`] : [];
   if (a.mean === null) return { average: null, notes: [...notes, 'No full day yet'] };
@@ -53,6 +54,8 @@ export function chart<D extends Day>(of: {
   head: string[];
   cell: (d: D) => { parts: number[] | null; text: string; cells: string[] };
   series?: string[];
+  /** What else has a bar and is not in the average, as the note says it. */
+  alsoOut?: string[];
 }): BarsVm {
   const made = of.days.map((d) => {
     const { parts, text, cells } = of.cell(d);
@@ -68,7 +71,7 @@ export function chart<D extends Day>(of: {
     unit: of.unit,
     columns: made.map((m) => m.column),
     series: of.series ?? [],
-    ...averaged(of.average, of.format),
+    ...averaged(of.average, of.format, of.alsoOut ?? []),
     table: { head: ['Day', ...of.head], rows: made.map((m) => m.row) },
   };
 }

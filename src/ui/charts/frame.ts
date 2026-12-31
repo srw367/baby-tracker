@@ -13,23 +13,34 @@ export interface LegendItem {
 /** A line may not break inside a duration such as '3 h 20 min'. */
 const unbroken = (text: string): string => text.replace(/\d+ h \d+ min|\d+ min/g, (d) => d.replaceAll(' ', '\u00a0'));
 
-/** Only what the chart shows. Without series names and `marks`, a legend only for a gap it has words for. */
-export function legendItems(vm: BarsVm): LegendItem[] {
-  const gap = vm.columns.some((c) => c.parts === null);
-  if (vm.series.length === 0 && !vm.marks) return gap && vm.gapText ? [{ look: 'gap', text: vm.gapText }] : [];
+/** Every mark the chart has, with its words. */
+function marksOf(vm: BarsVm): LegendItem[] {
   const items: LegendItem[] = [];
   vm.series.forEach((text, i) => {
     if (vm.columns.some((c) => (c.parts?.[i] ?? 0) > 0)) items.push({ look: `p${i as 0 | 1}`, text });
   });
   if (vm.columns.some((c) => c.parts !== null && isHollow(c.state))) items.push({ look: 'hollow', text: 'not in the average' });
-  if (gap) items.push({ look: 'gap', text: vm.gapText ?? 'nothing logged' });
+  if (vm.columns.some((c) => c.parts === null)) items.push({ look: 'gap', text: vm.gapText ?? 'nothing logged' });
   return items;
+}
+
+/**
+ * The key of a card. On a later card of a tab (`first` is the first card's chart): the marks that the first card's key
+ * does not have. Else only what the chart shows: without series names and `marks`, a gap it has words for.
+ */
+export function legendItems(vm: BarsVm, first?: BarsVm): LegendItem[] {
+  if (first) {
+    const said = legendItems(first);
+    return marksOf(vm).filter((i) => !said.some((s) => s.look === i.look && s.text === i.text));
+  }
+  if (vm.series.length > 0 || vm.marks) return marksOf(vm);
+  return vm.gapText ? marksOf(vm).filter((i) => i.look === 'gap') : [];
 }
 
 export interface ChartFrame {
   el: HTMLElement;
-  /** Draws in place: the chosen day, the open table and the focus stay. */
-  show(vm: BarsVm): void;
+  /** Draws in place: the chosen day, the open table and the focus stay. `first`: see `legendItems`. */
+  show(vm: BarsVm, first?: BarsVm): void;
   /** Stops watching the width. */
   dispose(): void;
 }
@@ -111,14 +122,14 @@ export function chartFrame({ openDay }: { openDay?: (day: DayKey) => void } = {}
 
   return {
     el,
-    show(model) {
+    show(model, first) {
       vm = model;
       title.textContent = vm.title;
       average.textContent = vm.average?.text ?? '';
       average.hidden = !vm.average;
       about.textContent = vm.about ?? '';
       about.hidden = !vm.about;
-      const items = legendItems(vm);
+      const items = legendItems(vm, first);
       legend.replaceChildren(...items.map((i) => h('li', {}, h('span', { class: `swatch ${i.look}` }), i.text)));
       legend.hidden = items.length === 0;
       notes.replaceChildren(...vm.notes.map((n) => h('p', {}, n)));
