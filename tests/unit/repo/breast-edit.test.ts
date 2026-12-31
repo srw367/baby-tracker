@@ -162,3 +162,14 @@ describe('F-07 start and end saved together on a feed with no length logged (#31
     expect(await h.entries.get(entry.id)).toEqual(entry);
   });
 });
+
+describe('F-07 an end at the start of a stopped breast feed with a length (#318)', () => {
+  test('F-07 is refused as an end before the start, and nothing is written', async () => {
+    const h = await openHarness();
+    const { entry } = await h.entries.create({ kind: 'feed', details: { method: 'breast', segments: [seg('left', S0, S0 + 10 * MIN)] } });
+    const err = await h.entries.update(entry.id, { end: S0 }).catch((x: unknown) => x);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect((err as ValidationError).issues).toEqual([{ field: 'end', code: 'before-start' }]);
+    expect(await h.entries.get(entry.id)).toEqual(entry);
+  });
+});
