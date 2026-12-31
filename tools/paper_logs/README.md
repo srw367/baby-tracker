@@ -46,6 +46,11 @@ are new, unchanged and deleted since the last run.
 A row changed and then changed back counts as changed, also if you did not import in between.
 Entries you logged in the app are never touched. A small mistake is easiest to correct in the app.
 
+**If no row is unchanged, the script writes nothing:** it looks like another table under the same name.
+Check that you gave the right table. If it is right and every row did change (easy with a table of one or
+two rows), run it once with `--undo` and then again without, and import after the second run. Your edits
+in the app to the old entries are lost.
+
 ## Undo
 
     py -3 convert.py "C:\paper logs\logs.csv" --undo
@@ -107,9 +112,8 @@ The script checks every row first and lists each problem with its line number an
 - "Python can't find the time zone": run `py -3 -m pip install tzdata` once.
 
 Warnings don't stop the file; read them before you import. Also read the counts per place (a slip in a
-name shows there) and the first and last date. A warning that nothing from the last run is unchanged
-usually means the wrong table. If you take out one of two rows that are exactly the same, the script can't
-know which of the two you may have deleted in the app: look there after the import.
+name shows there) and the first and last date. If you take out one of two rows that are exactly the same,
+the script can't know which of the two you may have deleted in the app: look there after the import.
 
 ## After the import
 

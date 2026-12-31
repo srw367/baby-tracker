@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from time import sleep as pause
 from typing import ClassVar
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
@@ -1072,10 +1073,12 @@ class Command:
         self._summary(result.records, options.zone)
         changes = result.changes
         if changes is not None:
+            if changes.deleted and not changes.unchanged:  # writing would delete every entry of the last run
+                print("No row of this table is in its backup. This looks like another table under the same name. "
+                      "Nothing was written. If the table is right and every row changed, run it once with --undo and "
+                      "then again without.")
+                return 1
             self._changes(changes)
-            if changes.deleted and not changes.unchanged:
-                print("Warning. Nothing from the last run is unchanged. Check that this is the right table; nothing "
-                      "in the app changes until you import.")
         return self._write(out, result.backup)
 
     def _undo(self, out: Path, earlier: EarlierBackup | None) -> int:
@@ -1182,7 +1185,7 @@ class Command:
                 file.write(backup)
                 file.flush()
                 os.fsync(file.fileno())  # on the disk before it takes the old one's place
-            part.replace(out)
+            self._replace(part, out)
         except OSError as error:
             print(f"Can't write {out}: {error.strerror}. Nothing was written.")
             return 1
@@ -1193,6 +1196,22 @@ class Command:
         print("Import this file in the app: the app shows what it will add and delete before it does so.")
         print("Keep it next to your table and don't delete it: the next run needs it.")
         return 0
+
+    def _replace(self, part: Path, out: Path) -> None:
+        """ Put the new file in the old one's place. Windows refuses while a virus scanner has one of them open, so
+        try a few times.
+
+            :param part: The finished temporary file
+            :param out: The backup
+        """
+        for _ in range(4):
+            try:
+                part.replace(out)
+            except PermissionError:
+                pause(0.1)
+            else:
+                return
+        part.replace(out)  # the last try says why it fails
 
 
 if __name__ == "__main__":
