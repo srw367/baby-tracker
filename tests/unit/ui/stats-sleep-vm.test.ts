@@ -1,39 +1,43 @@
 // #288 piece 3a: the sleep view model (S-01.10; design stats-and-charts.md 3.2, 3.3, 4.2, 6; ADR 0080, 0083;
-// wireframe charts/2-sleep-light.png).
+// wireframe charts/2-sleep-light.png). #312 (ADR 0087, design whole-nights-and-nap-warning.md 3): sleep per day shows the
+// night before and the naps, with its own words (S-01.43).
 //
-//   sleepVm(sleepFigures(data, days), data.unreadable) = { perDay: BarsVm, longest: BarsVm }
-//   parts are milliseconds, bottom up: perDay [night, nap], longest [stretch]; null is a gap.
+//   sleepVm(sleepFigures(data, days, homeZone), data.unreadable) = { perDay: BarsVm, longest: BarsVm }
+//   parts are milliseconds, bottom up: perDay [night before, naps], longest [stretch]; null is a gap.
 //   notes hold the days left out, "No full day yet" and the entries left out.
 import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
 import type { Entry } from '../../../src/domain/types';
+import { legendItems } from '../../../src/ui/charts/frame';
 import { sleepVm } from '../../../src/ui/view/stats/sleep-vm';
 import { HOUR, MIN, NOW, NY } from '../../fixtures/builders';
-import { edt, est, night, sleep, statsData } from '../../fixtures/stats';
+import { diaper, edt, est, night, sleep, statsData } from '../../fixtures/stats';
 
 const vm = (entries: Entry[], from = '2027-01-09', to = '2027-01-15', now = NOW, unreadable = 0) => {
   const data = { ...statsData(entries, { now }), unreadable };
-  return sleepVm(sleepFigures(data, statsDays(from, to, NY)), data.unreadable);
+  return sleepVm(sleepFigures(data, statsDays(from, to, NY), NY), data.unreadable);
 };
 const h = (hours: number, minutes = 0) => hours * HOUR + minutes * MIN;
 const jan = (wall: string) => est(`2027-01-${wall}`);
 
-// Sat 9 (first day) to Fri 15 (today, 10 PM).        total   night  nap    longest
+// Sat 9 to Fri 15 (today, 10 PM). Each line says which bar of sleep per day gets it. The longest stretch of a day is
+// the sleep that ended on it: none, 10h, 10h, nothing logged, 1h, 6h, 6h.
 const WEEK: Entry[] = [
-  night(1, jan('09 20:00'), jan('10 06:00')), //   9:   4h     4h     0      none ended
-  sleep(2, jan('10 12:00'), jan('10 15:00')), //  10:   13h    10h    3h     10h
-  night(3, jan('10 20:00'), jan('11 06:00')), //  11:   9h50   8h30   1h20   10h
-  sleep(4, jan('11 13:00'), jan('11 14:20')), //  12:   nothing logged
-  night(5, jan('11 21:00'), jan('11 23:30')), //  13:   1h     0      1h     1h, partly logged
-  sleep(6, jan('13 10:00'), jan('13 11:00')), //  14:   11h    9h     2h     6h
-  night(7, jan('14 00:00'), jan('14 06:00')), //  15:   6h     6h     0      6h, today
-  sleep(8, jan('14 12:00'), jan('14 14:00')),
-  night(9, jan('14 19:00'), jan('14 22:00')),
-  night(10, jan('15 00:30'), jan('15 06:30')),
+  night(1, jan('09 20:00'), jan('10 06:00')), //   bar 10, night 600
+  sleep(2, jan('10 12:00'), jan('10 15:00')), //   bar 10, nap 180
+  night(3, jan('10 20:00'), jan('11 06:00')), //   bar 11, night 600
+  sleep(4, jan('11 13:00'), jan('11 14:20')), //   bar 11, nap 80
+  night(5, jan('11 21:00'), jan('11 23:30')), //   bar 12, night 150
+  sleep(6, jan('13 10:00'), jan('13 11:00')), //   bar 13, nap 60
+  night(7, jan('14 00:00'), jan('14 06:00')), //   bar 14, night 360
+  sleep(8, jan('14 12:00'), jan('14 14:00')), //   bar 14, nap 120
+  night(9, jan('14 19:00'), jan('14 22:00')), //   bar 15, night 180 ...
+  night(10, jan('15 00:30'), jan('15 06:30')), //  bar 15, ... and 360
 ];
-// Full days: 10, 11, 14. Totals 780 + 590 + 660 = 2030 min / 3 = 676.7 -> 11 h 17 min.
-// Stretches 10h + 10h + 6h = 26h / 3 -> 8 h 40 min.
+// Sleep per day: 9 is before the first bar, 10 the first, 11 counted (680 min), 12 to 14 partly logged (no sleep after
+// midnight, no night, nothing in the evening of the 13th), 15 today.
+// Longest stretch, as before: full days 10, 11, 14: 10h + 10h + 6h = 26h / 3 -> 8 h 40 min.
 
 /** Nights of 6 h and 3 h on every day from the 9th to the 15th: 9 h a day; 10 to 14 are full. */
 const EVEN: Entry[] = [9, 10, 11, 12, 13, 14, 15].flatMap((d, i) => {
@@ -50,19 +54,20 @@ describe('S-01.10 columns', () => {
     const days = [9, 10, 11, 12, 13, 14, 15].map((d) => `2027-01-${String(d).padStart(2, '0')}`);
     for (const chart of [perDay, longest]) {
       expect(chart.columns.map((c) => c.day)).toEqual(days);
-      expect(chart.columns.map((c) => c.state)).toEqual(['first', 'counted', 'counted', 'none', 'partial', 'counted', 'today']);
     }
+    expect(perDay.columns.map((c) => c.state)).toEqual(['before', 'first', 'counted', 'partial', 'partial', 'partial', 'today']);
+    expect(longest.columns.map((c) => c.state)).toEqual(['first', 'counted', 'counted', 'none', 'partial', 'counted', 'today']);
   });
 
-  test('S-01.10 sleep per day is night then nap; a day without data is null and a real zero is 0', () => {
+  test('S-01.10 sleep per day is the night before, then the naps; a day without data is null and a real zero is 0', () => {
     expect(vm(WEEK).perDay.columns.map((c) => c.parts)).toEqual([
-      [h(4), 0],
-      [h(10), h(3)],
-      [h(8, 30), h(1, 20)],
       null,
+      [h(10), h(3)],
+      [h(10), h(1, 20)],
+      [h(2, 30), 0],
       [0, h(1)],
-      [h(9), h(2)],
-      [h(6), 0],
+      [h(6), h(2)],
+      [h(9), 0],
     ]);
   });
 
@@ -97,10 +102,10 @@ describe('S-01.10 averages and notes', () => {
     expect(longest.average).toEqual({ value: h(6), text: 'Average 6 h 0 min · 5 full days' });
   });
 
-  test('S-01.10 the fixture week: 11 h 17 min and 8 h 40 min over 3 full days', () => {
+  test('S-01.10 the fixture week: 11 h 20 min over 1 full day, and a longest stretch of 8 h 40 min over 3', () => {
     const { perDay, longest } = vm(WEEK);
-    expect(perDay.average!.value).toBeCloseTo((2030 * MIN) / 3, 3);
-    expect(perDay.average!.text).toBe('Average 11 h 17 min · 3 full days');
+    expect(perDay.average!.value).toBe(680 * MIN);
+    expect(perDay.average!.text).toBe('Average 11 h 20 min · 1 full day');
     expect(longest.average!.text).toBe('Average 8 h 40 min · 3 full days');
   });
 
@@ -109,17 +114,20 @@ describe('S-01.10 averages and notes', () => {
   });
 
   test('S-01.10 the note names the days left out: today, the first day, the partly logged ones', () => {
+    expect(all(vm(WEEK).perDay.notes)).toContain('Not in the average: today, the first day, 3 partly logged days.');
+    expect(all(vm(WEEK).longest.notes)).toContain('Not in the average: today, the first day, 1 partly logged day.');
     for (const chart of Object.values(vm(WEEK))) {
       const note = chart.notes.find((n) => n.startsWith('Not in the average:'));
       expect(note).toContain('today');
       expect(note).toMatch(/first/i);
-      expect(note).toContain('1 partly logged day');
+      expect(note).toMatch(/\d partly logged days?/);
       expect(all(chart.notes)).not.toContain('No full day yet');
     }
   });
 
   test('S-01.10 no note about days when none is left out', () => {
-    const { perDay } = vm(EVEN, '2027-01-10', '2027-01-14');
+    // At noon, so that no night has started for tomorrow: that note is S-01.43.
+    const { perDay } = vm(EVEN, '2027-01-10', '2027-01-14', jan('15 12:00'));
     expect(perDay.notes).toEqual([]);
   });
 
@@ -144,26 +152,21 @@ describe('S-01.10 averages and notes', () => {
 });
 
 describe('S-01.10 words', () => {
-  test('S-01.10 a day with night and nap reads as total, night and nap', () => {
+  test('S-01.10 a day with night and nap reads as total, night before and naps', () => {
     const { perDay } = vm(WEEK);
-    expect(perDay.columns[1]!.text).toContain('13 h 0 min: night 10 h 0 min, nap 3 h 0 min');
-    expect(perDay.columns[2]!.text).toContain('9 h 50 min: night 8 h 30 min, nap 1 h 20 min');
-  });
-
-  test('S-01.10 the total and the night are rounded and the nap is their difference', () => {
-    // night 360 min 20 s, nap 60 min 20 s: total 420.67 -> 421, night 360, nap 61
-    const entries = [night(1, jan('10 00:00'), jan('10 06:00') + 20_000), sleep(2, jan('10 12:00'), jan('10 13:00') + 20_000)];
-    expect(vm(entries, '2027-01-10', '2027-01-10').perDay.columns[0]!.text).toContain('7 h 1 min: night 6 h 0 min, nap 1 h 1 min');
+    expect(perDay.columns[1]!.text).toContain('13 h 0 min: night before 10 h 0 min, naps 3 h 0 min');
+    expect(perDay.columns[2]!.text).toContain('11 h 20 min: night before 10 h 0 min, naps 1 h 20 min');
   });
 
   test('S-01.10 every column of both charts has words; gaps, partly logged days and today say what they are', () => {
     const { perDay, longest } = vm(WEEK);
     for (const c of [...perDay.columns, ...longest.columns]) expect(c.text.trim(), c.day).not.toBe('');
     for (const chart of [perDay, longest]) {
-      expect(chart.columns[3]!.text).toContain('nothing logged');
       expect(chart.columns[4]!.text).toContain('partly logged');
       expect(chart.columns[6]!.text).toContain('so far');
     }
+    expect(perDay.columns[0]!.text).toContain('nothing logged');
+    expect(longest.columns[3]!.text).toContain('nothing logged');
     expect(longest.columns[1]!.text).toContain('10 h 0 min');
   });
 
@@ -175,13 +178,12 @@ describe('S-01.10 words', () => {
         expect(row).toHaveLength(chart.table.head.length);
         expect(row[0]).toMatch(new RegExp(`\\b${9 + i}\\b`));
       });
-      expect(chart.table.rows[3]!.join(' | ')).toContain('nothing logged');
       expect(chart.table.rows[4]!.join(' | ')).toContain('partly logged');
       expect(chart.table.rows[6]!.join(' | ')).toContain('so far');
     }
-    expect(perDay.table.head.join(' | ')).toMatch(/night/i);
-    expect(perDay.table.head.join(' | ')).toMatch(/nap/i);
-    for (const words of ['13 h 0 min', '10 h 0 min', '3 h 0 min']) expect(perDay.table.rows[1]!.join(' | ')).toContain(words);
+    expect(perDay.table.rows[0]!.join(' | ')).toContain('nothing logged');
+    expect(longest.table.rows[3]!.join(' | ')).toContain('nothing logged');
+    expect(perDay.table.rows[1]!.slice(1)).toEqual(['13 h 0 min', '10 h 0 min', '3 h 0 min']);
     expect(longest.table.rows[5]!.join(' | ')).toContain('6 h 0 min');
   });
 
@@ -194,19 +196,111 @@ describe('S-01.10 words', () => {
 });
 
 describe('S-01.10 daylight saving nights (TZ-04)', () => {
-  test('S-01.10 the night the clock goes back is 11 h, 7 h of them on the 25-hour day', () => {
+  test('S-01.10 the night the clock goes back is 11 h, all in the bar of the 25-hour day', () => {
     const entries = [night(1, edt('2026-10-31 20:00'), est('2026-11-01 06:00'))];
     const { perDay, longest } = vm(entries, '2026-10-31', '2026-11-01', est('2026-11-02 12:00'));
-    expect(perDay.columns.map((c) => c.parts)).toEqual([[h(4), 0], [h(7), 0]]);
+    expect(perDay.columns.map((c) => c.parts)).toEqual([null, [h(11), 0]]);
     expect(longest.columns[1]!.parts).toEqual([h(11)]);
     expect(longest.columns[1]!.text).toContain('11 h 0 min');
   });
 
-  test('S-01.10 the night the clock goes forward is 9 h, 5 h of them on the 23-hour day', () => {
+  test('S-01.10 the night the clock goes forward is 9 h, all in the bar of the 23-hour day', () => {
     const entries = [night(1, est('2027-03-13 20:00'), edt('2027-03-14 06:00'))];
     const { perDay, longest } = vm(entries, '2027-03-13', '2027-03-14', edt('2027-03-15 12:00'));
-    expect(perDay.columns.map((c) => c.parts)).toEqual([[h(4), 0], [h(5), 0]]);
+    expect(perDay.columns.map((c) => c.parts)).toEqual([null, [h(9), 0]]);
     expect(longest.columns[1]!.parts).toEqual([h(9)]);
     expect(longest.columns[1]!.text).toContain('9 h 0 min');
+  });
+});
+
+describe('S-01.43 S-20 the words of sleep per day', () => {
+  const TONIGHT = "Sleep since this evening's bedtime counts for tomorrow.";
+  const older = night(90, jan('05 20:00'), jan('06 06:00'));
+  const evening = diaper(91, jan('12 19:00'));
+  /** Night 10 h before the 12th and a nap of 2 h 45 min on it. */
+  const FULL = [older, night(1, jan('11 20:00'), jan('12 06:00')), sleep(2, jan('12 10:00'), jan('12 12:45')), evening];
+  /** Today, the 15th at noon: a night of 10 h and a nap of 1 h 30 min. */
+  const TODAY = [older, night(1, jan('14 20:00'), jan('15 06:00')), sleep(2, jan('15 09:00'), jan('15 10:30'))];
+  const NAP_ONLY = [older, sleep(2, jan('12 10:00'), jan('12 12:00'))];
+  const one = (entries: Entry[], day = '12', now = NOW) => vm(entries, `2027-01-${day}`, `2027-01-${day}`, now).perDay;
+
+  test('S-01.43 the title, the line under the average, the key and the head of the table', () => {
+    const perDay = one(FULL);
+    expect(perDay.title).toBe('Sleep per day');
+    expect(perDay.about).toBe("Each bar is the night that ended that morning plus that day's naps.");
+    expect(perDay.series).toEqual(['night before', 'naps']);
+    expect(legendItems(perDay).map((i) => i.text)).toEqual(['night before', 'naps']);
+    expect(perDay.table.head).toEqual(['Day', 'Total', 'Night before', 'Naps']);
+  });
+
+  test('S-01.43 a chosen day and its row', () => {
+    const perDay = one(FULL);
+    expect(perDay.columns[0]!.text).toBe('12 h 45 min: night before 10 h 0 min, naps 2 h 45 min');
+    expect(perDay.table.rows[0]!.slice(1)).toEqual(['12 h 45 min', '10 h 0 min', '2 h 45 min']);
+    expect(perDay.average).toEqual({ value: h(12, 45), text: 'Average 12 h 45 min · 1 full day' });
+  });
+
+  test('S-01.43 today ends with "so far"', () => {
+    const perDay = one(TODAY, '15', jan('15 12:00'));
+    expect(perDay.columns[0]!.text).toBe('11 h 30 min: night before 10 h 0 min, naps 1 h 30 min, so far');
+    expect(perDay.table.rows[0]!.slice(1)).toEqual(['11 h 30 min', '10 h 0 min', '1 h 30 min']);
+  });
+
+  test('S-01.43 a day without a night says so, in words and in the table', () => {
+    const perDay = one(NAP_ONLY);
+    expect(perDay.columns[0]!.text).toBe('2 h 0 min: no night logged, naps 2 h 0 min, partly logged');
+    expect(perDay.table.rows[0]!.slice(1)).toEqual(['2 h 0 min', 'none logged', '2 h 0 min']);
+    expect(perDay.columns[0]!.parts).toEqual([0, h(2)]);
+    const today = one([older, sleep(2, jan('15 09:00'), jan('15 10:30'))], '15', jan('15 12:00'));
+    expect(today.columns[0]!.text).toBe('1 h 30 min: no night logged, naps 1 h 30 min, so far');
+  });
+
+  test('S-01.43 a night without naps says 0 min of naps, and today with nothing is not a 0', () => {
+    const night12 = one([older, night(1, jan('11 20:00'), jan('12 06:00')), evening]);
+    expect(night12.columns[0]!.text).toBe('10 h 0 min: night before 10 h 0 min, naps 0 min');
+    expect(night12.table.rows[0]!.slice(1)).toEqual(['10 h 0 min', '10 h 0 min', '0 min']);
+    const empty = one([older], '15', jan('15 12:00'));
+    expect(empty.columns[0]!.parts).toBeNull();
+    expect(empty.columns[0]!.text).toContain('nothing logged yet');
+  });
+
+  test('S-01.43 night and naps are rounded down, as on Home, and add up to the total; the average keeps the exact times', () => {
+    const s = 1000;
+    const got = vm(
+      [
+        older,
+        night(1, jan('11 20:00'), jan('12 06:00') + 40 * s),
+        sleep(2, jan('12 10:00'), jan('12 11:00') + 40 * s),
+        night(3, jan('12 20:00'), jan('13 06:00') + 40 * s),
+        sleep(4, jan('13 10:00'), jan('13 11:00') + 40 * s),
+        diaper(5, jan('13 19:00')),
+      ],
+      '2027-01-12',
+      '2027-01-13',
+    ).perDay;
+    // Each day: 600 min 40 s of night and 60 min 40 s of naps, 661 min 20 s in all.
+    for (const column of got.columns) expect(column.text).toBe('11 h 0 min: night before 10 h 0 min, naps 1 h 0 min');
+    for (const row of got.table.rows) expect(row.slice(1)).toEqual(['11 h 0 min', '10 h 0 min', '1 h 0 min']);
+    expect(got.average!.text).toBe('Average 11 h 1 min · 2 full days');
+    expect(got.columns[0]!.parts).toEqual([h(10) + 40 * s, h(1) + 40 * s]);
+  });
+
+  test.each([
+    ['running since 7 PM', night(1, jan('15 19:00'), null)],
+    ['from noon sharp', night(1, jan('15 12:00'), jan('15 13:00'))],
+  ])('S-01.43 while a night sleep from noon today on exists, a note says it counts for tomorrow: %s', (_label, entry) => {
+    const got = vm([...TODAY, entry]);
+    expect(got.perDay.notes).toContain(TONIGHT);
+    expect(got.longest.notes).not.toContain(TONIGHT);
+  });
+
+  test.each([
+    ['only last night', night(1, jan('14 20:00'), jan('15 06:00'))],
+    ['a night from 11:59 AM', night(1, jan('15 11:59'), jan('15 13:00'))],
+    ['a nap this evening', sleep(1, jan('15 19:00'), jan('15 20:00'))],
+  ])('S-01.43 no such note with %s', (_label, entry) => {
+    const { perDay } = vm([older, entry]);
+    expect(perDay.about).toBeDefined();
+    expect(perDay.notes).not.toContain(TONIGHT);
   });
 });
