@@ -221,4 +221,40 @@ describe('S-13.45 unusable times are skipped; the night card keeps the S-13.13 r
     )!;
     expect(r).toMatchObject({ asleepMs: 536 * MIN, wakeCount: 1, longestMs: 334 * MIN });
   });
+  const backwards = (): Entry[] => [night(7, '2027-01-15T11:00:00Z', '2027-01-15T10:00:00Z'), sleep(8, '2027-01-15T16:00:00Z', '2027-01-15T15:00:00Z')];
+  test('S-13.45 day totals skip a finished sleep that ends before it starts: no extra nap of 0 min', () => {
+    expect(figures([...backwards(), ...good()], NOW15)).toEqual(expected(180, 120, 1, 60));
+    expect(figures(backwards(), NOW15)).toEqual(expected(0, 0, 0, 0));
+  });
+  test('S-13.45 the night card skips a finished night that ends before it starts: no extra segment', () => {
+    const r = summarizeNight([...backwards(), ...good()], NOW15, NY)!;
+    expect(r).toMatchObject({ asleepMs: 120 * MIN, wakeCount: 0 });
+    expect(r.segments).toHaveLength(1);
+    expect(summarizeNight(backwards(), NOW15, NY)).toBeNull();
+  });
+  const runningNoStart = (): Entry[] => [
+    { ...night(9, '2027-01-15T09:00:00Z', null), start: Number.NaN },
+    { ...sleep(10, '2027-01-15T15:00:00Z', null), start: Number.NaN },
+  ];
+  test('S-13.45 day totals skip a running sleep whose start is not a number', () => {
+    expect(figures([...runningNoStart(), ...good()], NOW15)).toEqual(expected(180, 120, 1, 60));
+  });
+  test('S-13.45 the night card skips a running night whose start is not a number', () => {
+    const r = summarizeNight([...runningNoStart(), ...good()], NOW15, NY)!;
+    expect(r).toMatchObject({ asleepMs: 120 * MIN, wakeCount: 0, lastEnd: at('2027-01-15T08:00:00Z') });
+    expect(r.segments).toHaveLength(1);
+  });
+});
+
+describe('S-13.47 a sleep that is neither nap nor night is in no sleep total, as on the night card', () => {
+  const odd = (n: number, a: string, b: string | null): Entry => ({ ...sleep(n, a, b), details: { type: 'doze', rating: null, settleMinutes: null } as never });
+  test('S-13.47 alone it adds nothing to the day or the night card', () => {
+    const entries = [odd(1, '2027-01-15T06:00:00Z', '2027-01-15T08:00:00Z')];
+    expect(figures(entries)).toEqual(expected(0, 0, 0, 0));
+    expect(summarizeNight(entries, at('2027-01-15T20:00:00Z'), NY)).toBeNull();
+  });
+  test('S-13.47 it does not hide a real nap it overlaps', () => {
+    const entries = [odd(1, '2027-01-15T14:00:00Z', '2027-01-15T20:00:00Z'), sleep(2, '2027-01-15T18:00:00Z', '2027-01-15T19:00:00Z')];
+    expect(figures(entries)).toEqual(expected(60, 0, 1, 60));
+  });
 });

@@ -50,6 +50,27 @@ describe('F-05.20 Last feed on the home view model counts solids (ADR 0085)', ()
   });
 });
 
+describe('F-05.22 a running feed wins over any newer finished feed or solids (ADR 0085)', () => {
+  const running = buildRunningBreast(); // since S0, 1 h before NOW
+  const bottle = buildBottle({ id: '22222222-2222-4222-8222-222222222222', start: NOW - 30 * MIN });
+  const solids = buildSolids({ id: '33333333-3333-4333-8333-333333333333', start: NOW - 5 * MIN });
+  test('F-05.22 view model: a nursing timer running 1 h, then a bottle and solids: still running since its start', () => {
+    const vm = buildHomeVm(input({ running: [running], latest: { feed: bottle, solids } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'running', since: S0 });
+  });
+  test('F-05.22 view model: two running feeds: the later start, in either order', () => {
+    const later = { ...buildRunningBreast(), id: '44444444-4444-4444-8444-444444444444', start: S0 + 10 * MIN };
+    for (const both of [[running, later], [later, running]]) {
+      expect(buildHomeVm(input({ running: both, latest: { feed: bottle, solids } }) as never).since.feed).toEqual({ state: 'running', since: S0 + 10 * MIN });
+    }
+  });
+  test('F-05.22 view model: a running sleep does not count as a running feed', () => {
+    const nap = { ...buildSleep(), end: null, endZone: null, running: 1 as const };
+    const vm = buildHomeVm(input({ running: [nap], latest: { feed: bottle, solids } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'ago', since: NOW - 5 * MIN, ms: 5 * MIN });
+  });
+});
+
 describe('S-13.6 today totals on the home view model', () => {
   test('S-13.6 totals are summarizeDay of the home day: one 4 oz bottle, one wet diaper, a 2 h nap', () => {
     const entries = [buildBottle({ start: at('2027-01-15T14:00:00Z') }), buildDiaper({ id: '22222222-2222-4222-8222-222222222222', start: at('2027-01-15T15:00:00Z') }), buildSleep({ id: '33333333-3333-4333-8333-333333333333', start: at('2027-01-15T16:00:00Z'), end: at('2027-01-15T18:00:00Z') })];
