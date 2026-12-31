@@ -14,6 +14,9 @@ import {
   CODE_A, NOT_CONNECTED, T, T0, btn, connect, diaper, eid, expect, main, open, seed, setNow, synced, test, type Server,
 } from './support';
 
+// The service worker is kept out: once it controls a page, WebKit does not always let `page.route` hold a request.
+test.use({ serviceWorkers: 'block' });
+
 const PULL = 'Pull down to sync';
 const READY = 'Let go to sync';
 const SYNCING = 'Syncing\u2026';
@@ -222,9 +225,10 @@ test('D-13.17 not while a dialog is open or a text field has the focus', async (
     await page.evaluate((t) => {
       const field = document.createElement(t);
       field.id = 'made-up';
-      document.querySelector('main')!.append(field);
+      document.querySelector('main')!.prepend(field); // at the top, so that focusing it scrolls nothing
       field.focus();
     }, tag);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await nothing(page, sent, tag);
     await page.evaluate(() => document.getElementById('made-up')!.remove());
   }
@@ -451,8 +455,10 @@ test('N-03.14 D-13.26 real touches in Chrome: the page scrolls as before, and a 
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect(line(page)).toBeHidden();
   expect(sent).toHaveLength(0);
+  await page.waitForTimeout(1_000); // until the fling has ended
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await drag(250, 550);
   await expect(line(page)).toHaveText(DONE);
   expect(sent).toHaveLength(1);
