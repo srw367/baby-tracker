@@ -12,7 +12,7 @@ import type { Issue } from '../domain/validate';
 import { isUntouchedDefault, nextSeq } from '../domain/write-rules';
 import { KNOWN_KINDS, refuse } from './envelope';
 import type { CheckedFile, EntryCounts, FileMeta, PlaceExport, RecordProblem, Refusal, SettingExport, Table } from './envelope';
-import { resolveLimits } from './limits';
+import { resolveLimits, RUNNING_PER_DEVICE_MAX } from './limits';
 import type { ImportLimits } from './limits';
 import { firstTimeAfter } from './time-bounds';
 
@@ -298,8 +298,9 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   }
   if (futureCount > 0) return { ok: false, refusal: refuse('future-time', future, futureCount) };
 
-  // Check 2: a running timer on this phone is never changed, and an import starts no second one of a kind from one
-  // device (F-04). Another device's may run beside this phone's, as after a sync (ADR 0076).
+  // Check 2: a running timer on this phone is never changed, and an import leaves at most
+  // RUNNING_PER_DEVICE_MAX of a kind from one device (ADR 0078). Another device's may run beside this phone's, as after a
+  // sync (ADR 0076).
   const running = new Map<string, Set<string>>(); // kind and creating device -> ids
   const timersLike = (rec: Rec): Set<string> => {
     const key = `${String(rec.kind)} ${String(rec.createdBy)}`;
@@ -321,7 +322,7 @@ function plan(checked: CheckedFile, locals: LocalSnapshot, ctx: { now: UtcMs; de
   }
   for (const rec of incoming) {
     const ids = timersLike(rec).add(String(rec.id));
-    if (ids.size > 1) return { ok: false, refusal: refuse('running-conflict') };
+    if (ids.size > RUNNING_PER_DEVICE_MAX) return { ok: false, refusal: refuse('running-conflict') };
   }
   // What runs here beside a timer the file brings. A change between the preview and the confirmation is asked again.
   const kinds = new Set(incoming.map((r) => String(r.kind)));

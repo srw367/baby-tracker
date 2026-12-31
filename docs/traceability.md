@@ -1477,7 +1477,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.33 the summary of a file made by this phone says so | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 %s: reason text, "Nothing was changed", no Import button, stores unchanged | passing |
 | D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running timer on the phone and another phone's running sleep in the file: accepted, both run | passing |
-| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running timer on the phone and a second running sleep from the same phone in the file: the running-timer text, nothing changed | passing |
+| D-09, F-04 | 1 | `tests/integration/import.spec.ts` | D-09.34 F-04 a running sleep on the phone and 5 more from the same phone in the file: the running-timer text, nothing changed | failing (#270) |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 a bad record is listed as app text with each variable part in a bdi, and Choose another file returns to the picker | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 touch targets on the import screen: the file chooser, Import, Cancel, Choose another file are at least 60 px | passing |
 | D-09 | 1 | `tests/integration/import.spec.ts` | D-09.34 / N-02.3 the picker, the summary and a refusal use the dark tokens | passing |
@@ -1680,7 +1680,10 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a record with kind "<img src=x>" (or any unknown kind) has kind null | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 the list stops at 50 problems and problemCount is the full count | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a duplicate entry id is entries/id/duplicate; a duplicate place id and a duplicate setting key too | passing |
-| D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 two running sleeps in the file is running/duplicate-timer; so are two running feeds | passing |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 2 and 5 running %s timers of one phone are accepted (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 a 6th running %s timer of one phone is running/duplicate-timer at that record (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 running timers are counted per kind and per creating phone: 5 of each are accepted (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 F-04 deleted running timers are not counted toward the 5 (ADR 0078) | failing (#270) |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 one running sleep and one running feed together are fine; a deleted running sleep does not count | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 a home place tombstone is places/deleted/home-permanent | passing |
 | D-09 | 1 | `tests/unit/io/import-check.test.ts` | D-09.20 an unknown setting key is sharedSettings/key/unknown-key | passing |
@@ -1754,7 +1757,11 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged local entry with own deleted 1 against a valid live file copy is updated (local-unreadable) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1 is skipped (local-deleted): the result would be an invalid home tombstone | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.38 a damaged `home` place that is not deleted is updated (local-unreadable) | passing |
-| D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 this phone runs sleep A, the file has a different running sleep B: refused (running-conflict) | passing |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 this phone runs sleep A, the file has the same phone's running sleep B: B comes in beside it (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 5 running sleeps of one phone, counted here and in the file together, are accepted (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 running here %j and in the file %j is a 6th of one phone: refused (running-conflict) (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 a timer on both sides counts once: 4 shared and 1 new is 5 (ADR 0078) | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 F-04 the 5 are counted per kind and phone, and a deleted timer here is not counted (ADR 0078) | failing (#270) |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file tombstone for running sleep A: refused (running-conflict) | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 a file copy of A with another comment: skipped (local-differs), no refusal | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.25 the same running sleep on both sides is unchanged | passing |
@@ -1786,7 +1793,7 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 a file where every difference is kept local (skipped) is nothingToDo true | passing |
 | D-09 | 1 | `tests/unit/io/merge.test.ts` | D-09.10 an empty file (envelope only) plans to nothing | passing |
 | D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 an entry added with one of the file's ids between the check and Import: refused (changed), nothing written | passing |
-| D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 a timer started that conflicts with a running sleep in the file: refused (changed or running-conflict), nothing written | passing |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 F-04 a timer started here between the check and Import, beside a running sleep in the file: refused (changed), nothing written | passing |
 | D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 a setting changed meanwhile (the parent chose a home zone): refused (changed), nothing written | passing |
 | D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 when nothing changed meanwhile the same plan applies | passing |
 | D-09 | 1 | `tests/unit/repo/backup-apply.test.ts` | D-09.26 applying the same checked file twice: the second time every record exists, so the plan has changed (changed) and nothing more is written | passing |
@@ -1819,7 +1826,9 @@ Tests for `docs/design/export-import.md` section 13. They fail until #12 is buil
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a stored entry with the file's id, details null and own deleted 1, against a valid live file copy: stored deleted, not in the day list | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 with `deleted` only on the prototype (not an own property) the result is stored live | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.38 a damaged `home` place with own deleted 1: skipped (local-deleted), stored unchanged | passing |
-| D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 this phone runs sleep A, the file has a different running sleep B: refused (running-conflict), nothing written | passing |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 F-04 a 6th running sleep of one phone, here and in the file together: refused (running-conflict), nothing written | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on an empty phone: both sleeps run | failing (#270) |
+| D-09, F-04 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09 F-04 the backup is imported on the same phone: nothing new, both sleeps still run | failing (#270) |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file tombstone for running sleep A is refused (running-conflict); the timer keeps running | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a file copy of A with another comment is skipped: the timer is untouched and the import goes ahead | passing |
 | D-09 | 1 | `tests/unit/repo/backup-merge.test.ts` | D-09.25 a running feed in the file while a sleep runs here is imported | passing |
@@ -3588,8 +3597,8 @@ Tests marked "control" pass before the change.
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the deletion warning names both kinds | passing |
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 a problem with a {…} record is named by its kind and carries no value from the file | passing |
 | D-09 | 3 | `tests/unit/io/v4-files.test.ts` | D-09.62 the export panel counts them as entries and the file passes its own check | passing |
-| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a file with two running outings is refused | passing |
-| F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing in a file is refused while one runs on the phone | passing |
+| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a file with 5 running outings of one phone is accepted; a 6th is refused at its record | failing (#270) |
+| F-14, D-09 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 D-09 a running outing in a file comes in beside one on the phone; a 6th is refused | failing (#270) |
 | F-14 | 3 | `tests/unit/io/v4-files.test.ts` | F-14.5 a running outing comes in beside a running sleep and a running feed | passing |
 | N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 a version {…} backup: every record is stored at version 4 and otherwise as in the file | passing |
 | N-07 | 3 | `tests/unit/io/v4-files.test.ts` | N-07.52 the backup made before the update holds nothing new for the updated phone | passing |
@@ -4750,6 +4759,7 @@ Vitest, `npm run sim` (CI job `sync`; skipped by `npm test` without the server's
 | --- | --- | --- | --- | --- |
 | D-04, D-05, D-07, D-02 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back | passing |
 | D-04 | 2 | `tests/unit/sync/simulation.test.ts` | a seed repeats a run exactly | passing |
+| D-09, F-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-09 F-04 seed 267067: a phone can import the backup it made | failing (#270) |
 | SYNC-08, D-04, D-07 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-08 D-04 D-07 a lost answer, then an edit on the other phone | passing |
 | SYNC-09, D-09, D-12 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-09 D-09 D-12 first sync with a shared id that differs: the first one stays, the other is listed | passing |
 | SYNC-10, F-04, D-04 | 2 | `tests/unit/sync/sync-cases.test.ts` | SYNC-10 F-04 D-04 one timer, started and stopped on different phones: %s | passing |

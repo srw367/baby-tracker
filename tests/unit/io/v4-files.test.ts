@@ -154,20 +154,24 @@ describe('D-09.62 JSON round trip of both kinds', () => {
   });
 });
 
-describe('F-14.5 never two running outings', () => {
-  test('F-14.5 a file with two running outings is refused', () => {
-    const result = checkImportText(text(makeFile({ entries: [fRunningOuting(1), fRunningOuting(2, 'outing')] })));
+describe('F-14.5 running outings in a backup (D-09, ADR 0078)', () => {
+  const outings = (...ns: number[]) => ns.map((n) => fRunningOuting(n, n % 2 ? 'walk' : 'outing'));
+
+  test('F-14.5 D-09 a file with 5 running outings of one phone is accepted; a 6th is refused at its record', () => {
+    expect(checkImportText(text(makeFile({ entries: outings(1, 2, 3, 4, 5) }))).ok).toBe(true);
+    const result = checkImportText(text(makeFile({ entries: outings(1, 2, 3, 4, 5, 6) })));
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.refusal.problems).toEqual([{ table: 'entries', index: 1, kind: 'outing', field: 'running', code: 'duplicate-timer' }]);
+    expect(result.refusal.problems).toEqual([{ table: 'entries', index: 5, kind: 'outing', field: 'running', code: 'duplicate-timer' }]);
   });
 
-  test('F-14.5 a running outing in a file is refused while one runs on the phone', async () => {
+  test('F-14.5 D-09 a running outing in a file comes in beside one on the phone; a 6th is refused', async () => {
     const h = await openBackupHarness({ now: NOW });
-    await restore(h, makeFile({ entries: [fRunningOuting(1)] }));
-    const preview = await h.backup.planImport(checkOf(makeFile({ entries: [fRunningOuting(2)] })));
+    await restore(h, makeFile({ entries: outings(1) }));
+    await restore(h, makeFile({ entries: outings(2, 3, 4, 5) }));
+    const preview = await h.backup.planImport(checkOf(makeFile({ entries: outings(6) })));
     expect(preview).toMatchObject({ ok: false, refusal: { reason: 'running-conflict' } });
-    expect((await stored(h)).map((e) => e.id)).toEqual([eid(1)]);
+    expect((await stored(h)).map((e) => e.id).sort()).toEqual([1, 2, 3, 4, 5].map(eid));
   });
 
   test('F-14.5 a running outing comes in beside a running sleep and a running feed', async () => {

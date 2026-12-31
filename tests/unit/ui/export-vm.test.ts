@@ -65,8 +65,8 @@ describe('D-09.40 export self-check counts solids (#51)', () => {
   });
 
   test('D-09.40 the self-check still refuses a file whose counts differ: a record the importer rejects is not offered', () => {
-    // A live duplicate timer passes the export split but fails the importer's check, so no file is offered and the reason is a code.
-    const snap = { entries: [stored(fRunningSleep(1)), stored(fRunningSleep(2))], places: [stored(fHome())], sharedSettings: [stored(fHomeZone())] };
+    // Six live running sleeps, one over the limit (ADR 0078), pass the export split but fail the importer's check, so no file is offered and the reason is a code.
+    const snap = { entries: [1, 2, 3, 4, 5, 6].map((n) => stored(fRunningSleep(n))), places: [stored(fHome())], sharedSettings: [stored(fHomeZone())] };
     const r = prepareExport('json', snap, env);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe('self-check:refused:bad-records');

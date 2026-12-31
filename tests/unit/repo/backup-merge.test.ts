@@ -3,6 +3,7 @@
 // Local data is written with the raw IndexedDB API so each starting state is exact. The pure plan rules are in
 // tests/unit/io/merge.test.ts; this file checks the repository reads the right locals and writes the right bytes.
 import { describe, expect, test } from 'vitest';
+import { buildExport } from '../../../src/io/export-json';
 import { checkImportText } from '../../../src/io/import-check';
 import {
   CHI,
@@ -230,16 +231,44 @@ describe('D-09.38 a damaged local tombstone stays deleted [D-05]', () => {
   });
 });
 
-describe('D-09.25 running timers are never changed by an import [F-04]', () => {
-  test('D-09.25 this phone runs sleep A, the file has a different running sleep B: refused (running-conflict), nothing written', async () => {
+describe('D-09 F-04 a phone with two running sleeps can read its own backup (ADR 0078)', () => {
+  /** A phone holding two running sleeps it created itself (as after an Undo across two phones), and its JSON backup. */
+  async function phoneAndBackup() {
     const h = await openBackupHarness({ now: NOW });
-    await putEntry(h, stored(fRunningSleep(1)));
+    for (const n of [1, 2]) await putEntry(h, stored(fRunningSleep(n, { createdBy: h.deviceId })));
+    const { file } = buildExport(await h.backup.readSnapshot(), { now: NOW, deviceId: h.deviceId, appVersion: '0.0.0-test' });
+    return { h, file: file as unknown as Rec };
+  }
+  const running = async (h: BackupHarness) => (await h.entries.listRunning()).map((e) => e.id).sort();
+
+  test('D-09 F-04 the backup is imported on an empty phone: both sleeps run', async () => {
+    const { file } = await phoneAndBackup();
+    const other = await openBackupHarness({ now: NOW });
+    await importOk(other, file);
+    expect(await running(other)).toEqual([eid(1), eid(2)]);
+  });
+
+  test('D-09 F-04 the backup is imported on the same phone: nothing new, both sleeps still run', async () => {
+    const { h, file } = await phoneAndBackup();
     const before = await rawDump(h.factory, h.name);
-    const { res } = await planOf(h, makeFile({ entries: [fRunningSleep(2), fDiaper(3)] }));
+    const { res } = await planOf(h, file);
+    if (!res.ok) throw new Error(`plan refused: ${res.refusal.reason}`);
+    expect(res.plan.summary.nothingToDo).toBe(true);
+    expect(await rawDump(h.factory, h.name)).toEqual(before);
+    expect(await running(h)).toEqual([eid(1), eid(2)]);
+  });
+});
+
+describe('D-09.25 running timers are never changed by an import [F-04]', () => {
+  test('D-09.25 F-04 a 6th running sleep of one phone, here and in the file together: refused (running-conflict), nothing written', async () => {
+    const h = await openBackupHarness({ now: NOW });
+    for (const n of [1, 2, 3]) await putEntry(h, stored(fRunningSleep(n)));
+    const before = await rawDump(h.factory, h.name);
+    const { res } = await planOf(h, makeFile({ entries: [fRunningSleep(4), fRunningSleep(5), fRunningSleep(6), fDiaper(7)] }));
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.refusal.reason).toBe('running-conflict');
     expect(await rawDump(h.factory, h.name)).toEqual(before);
-    expect((await h.entries.listRunning()).map((e) => e.id)).toEqual([eid(1)]);
+    expect((await h.entries.listRunning()).map((e) => e.id).sort()).toEqual([eid(1), eid(2), eid(3)]);
   });
 
   test('D-09.25 a file tombstone for running sleep A is refused (running-conflict); the timer keeps running', async () => {
