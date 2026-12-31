@@ -4,19 +4,21 @@
 It needs Python 3.13 and nothing goes over the network.
 
 **Keep your real table and every file the script makes, outside the repository folder.** The repository is
-public. You need the last file you imported to correct or undo an import.
+public. To correct or undo an import you need **the newest file the script made**, so keep them all, in one
+folder with the table.
 
 ## Steps
 
 1. Copy `sample.csv` to a folder outside the repository and type your table into the copy, in Excel
    or any editor. Never type into `sample.csv` itself: it is published with the code. Replace its
    made-up rows with yours and save as **CSV UTF-8**.
-2. Run it, with the path to your table:
+2. Run it, with the path to your table. Put quote marks around a path that has spaces:
 
-       py -3 convert.py C:\somewhere\else\logs.csv
+       py -3 convert.py "C:\paper logs\logs.csv"
 
    The backup is written next to the table as `baby-tracker-paper-logs.json` (the name follows your
-   table's). Use `-o` for another place. An existing file is only replaced with `--force`.
+   table's). Use `-o` for another name or place. **The script never replaces a file.** If the name is taken,
+   correct the import (below). Delete the old file yourself only if you never imported it.
 3. Move that file to the phone (AirDrop or the Files app).
 4. In the app: **Settings > Import a backup**, pick the file, check the counts, then import.
 
@@ -60,6 +62,7 @@ instead. **Nothing is written until there are no problems.** Correct the table, 
 - On the night the clocks go forward, 2:00 to 2:59 AM did not exist.
 - Times are Eastern. Use `--zone America/Chicago` (for example) if the log was written elsewhere.
   The zone is written as Area/City; `EST` or `UTC` are refused. The summary shows the zone used.
+  A correction needs the same zone (below).
 - "Python can't find the time zone": run `py -3 -m pip install tzdata` once (Windows).
 
 Warnings (a row earlier than the row above, overlapping sleeps, a night sleep of 12 hours or more,
@@ -82,40 +85,47 @@ and last date for a wrong year.
 Use this to change, add or take out rows.
 
 1. Correct your copy of the table and save it as **CSV UTF-8**.
-2. Run the script with `--corrects` and **the file you imported last**:
+2. Run the script with `--corrects` and **the newest file the script made, also if you never imported it**.
+   The first time that is the file from the first run:
 
-       py -3 convert.py C:\somewhere\else\logs.csv --corrects C:\somewhere\else\baby-tracker-paper-logs.json
+       py -3 convert.py "C:\paper logs\logs.csv" --corrects "C:\paper logs\baby-tracker-paper-logs.json"
 
-   Give the same `--zone` as the first time, if you used one. With an older file than the last one
-   imported, rows can be missing or come in twice.
+   It writes `baby-tracker-paper-logs-correction-1.json`. The next time, give that one:
+
+       py -3 convert.py "C:\paper logs\logs.csv" --corrects "C:\paper logs\baby-tracker-paper-logs-correction-1.json"
+
+   Then `-2`, and so on. An older file is refused when a newer one is in the same folder, because with an
+   older file rows can be lost or come in twice.
 3. Read the counts: how many entries are new, unchanged and to be deleted. A row you changed counts as
-   one new and one to be deleted.
-4. The new file is `baby-tracker-paper-logs-correction-1.json`, then `-2` and so on. Nothing is replaced.
-   Move it to the phone and import it, on the same phone as before. The app shows how many entries it
-   will delete before you confirm.
+   one new and one to be deleted. A warning that nothing is unchanged usually means the wrong table.
+4. Move the new file to the phone and import it, on the same phone as before. The app shows how many
+   entries it will delete before you confirm.
 
 What happens in the app:
 
 | In the table | In the app |
 | --- | --- |
 | row unchanged | the entry stays, with anything you changed on it in the app. One you deleted stays deleted |
-| row changed | the old entry is deleted, also what you changed on it in the app, and a new one is added |
+| row changed | the old entry is deleted, also what you changed on it in the app, and a new one is added. **This also brings back a row you had deleted in the app** |
 | row taken out | the entry is deleted |
 | row added | a new entry |
 
 Entries you logged in the app are never touched.
 
-Without `--corrects` the script does not replace an earlier file. `--force` replaces it, but then rows you
-changed come in a second time, next to the old ones.
+- Two rows that are exactly the same: if you take out one of them, the script can't know which of the two
+  you may have deleted in the app. It warns; look in the app after the import.
+- Give the same `--zone` as the first time, if you used one; the script says which. To change the zone:
+  undo the import (below), import the undo file, then correct with the undo file and the new `--zone`.
+- A file you changed by hand, or one made by an earlier version of the script, is refused.
 
 ## Undo an import
 
-1. Run the script with `--undo` and the file you imported last. No table is needed:
+1. Run the script with `--undo` and the newest file the script made. No table is needed:
 
-       py -3 convert.py --undo C:\somewhere\else\baby-tracker-paper-logs.json
+       py -3 convert.py --undo "C:\paper logs\baby-tracker-paper-logs.json"
 
-2. It writes `baby-tracker-undo-paper-logs.json` next to that file. Move it to the phone and import it.
-   The app shows how many entries it will delete.
+2. It writes `baby-tracker-undo-paper-logs.json` next to that file (the name follows the file you gave).
+   Move it to the phone and import it. The app shows how many entries it will delete.
 
 Undo deletes every entry that came from your table, **also the changes you made to those entries in the
 app**. Entries you logged in the app are not touched.
