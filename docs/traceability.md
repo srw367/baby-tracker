@@ -5458,3 +5458,12 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.20 view model: solids older than the bottle change nothing | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.46 two overlapping naps show as one nap with its merged time on Home | passing |
 | F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.21 solids logged after a bottle reset Last feed on Home; deleting them brings the bottle time back | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.45 day totals skip a finished sleep that ends before it starts: no extra nap of 0 min | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.45 the night card skips a finished night that ends before it starts: no extra segment | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.45 day totals skip a running sleep whose start is not a number | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.45 the night card skips a running night whose start is not a number | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.47 alone it adds nothing to the day or the night card | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.47 it does not hide a real nap it overlaps | passing |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: a nursing timer running 1 h, then a bottle and solids: still running since its start | passing |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: two running feeds: the later start, in either order | passing |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: a running sleep does not count as a running feed | passing |

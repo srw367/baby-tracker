@@ -46,6 +46,8 @@ export interface HomeInput {
 export function buildHomeVm(i: HomeInput): HomeVm {
   const dayKey = dayKeyOf(i.now, i.homeZone);
   const latest = i.latest ?? {};
+  // A running feed wins over any newer finished one; latest.feed is only the newest by start (ADR 0085).
+  const runningFeed = i.running.filter((e) => e.kind === 'feed').sort((a, b) => b.start - a.start)[0];
   return {
     dayKey,
     quick: QUICK.map((q) => ({ ...q })),
@@ -56,7 +58,7 @@ export function buildHomeVm(i: HomeInput): HomeVm {
       start: e.start,
       elapsedMs: Math.max(0, i.now - e.start),
     })),
-    since: { feed: timeSinceLast(lastFeed(latest.feed, latest.solids), i.now), sleep: timeSinceLast(latest.sleep, i.now), diaper: timeSinceLast(latest.diaper, i.now) },
+    since: { feed: timeSinceLast(runningFeed ?? lastFeed(latest.feed, latest.solids), i.now), sleep: timeSinceLast(latest.sleep, i.now), diaper: timeSinceLast(latest.diaper, i.now) },
     totals: summarizeDay(i.dayEntries ?? [], dayBounds(dayKey, i.homeZone), i.now, i.unit ?? 'us'),
     night: summarizeNight(i.nightEntries ?? i.dayEntries ?? [], i.now, i.homeZone),
   };

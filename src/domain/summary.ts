@@ -98,10 +98,11 @@ export function summarizeDay(entries: Entry[], day: Bounds, now: UtcMs, unit: 'u
     if (e.deleted === 1) continue;
     if (typeof e.details !== 'object' || e.details === null) continue; // a damaged record must not stop Home
     if (e.kind === 'sleep') {
+      if (e.details.type !== 'nap' && e.details.type !== 'night') continue; // damaged: the night card leaves it out too
       const iv = sleepInterval(e, now);
       if (!iv) continue;
       sleeps.push(iv);
-      if (e.details.type !== 'nap') nights.push(iv);
+      if (e.details.type === 'night') nights.push(iv);
       else if (startsInDay(iv.start)) naps.push(iv);
     } else if (e.kind === 'diaper') {
       if (!startsInDay(e.start)) continue;

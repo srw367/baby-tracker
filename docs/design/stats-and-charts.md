@@ -119,6 +119,7 @@ merges (`:162-172`). From now on, sleeps that overlap or touch are merged first,
 
 Naps are first filtered to those that start in the day, then merged. A nap of zero length inside or at the edge of a night counts 0: "inside night" wins over "just started counts 1".
 A sleep whose start or end is not a finite number, or that ends before it starts, is skipped.
+A sleep whose type is neither nap nor night is left out of all sleep totals, as on the night card.
 
 Example: night 8 PM to 6 AM and a nap 5 AM to 7 AM. The day has 6 h night and 1 h nap, 7 h in all
 (today 8 h). Stats use this same function. Home and Stats can still differ in two cases, both named
