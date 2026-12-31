@@ -96,7 +96,8 @@ as "none logged".
   is (`MAX_INTERVAL_MS`, `src/domain/limits.ts:8`) and was probably forgotten, so Stats leave it
   out and say so: "A sleep timer has run for more than 24 hours and is left out." Home still counts
   it. "Left out" means everywhere in Stats, also of the day states and `first`, so such a timer
-  doesn't make a day `first`.
+  doesn't make a day `first`. A nursing timer over 24 hours is handled and said in the same way: "A
+  nursing timer has run for more than 24 hours and is left out."
 - An entry that starts after now (5 minutes ahead is allowed) is left out until its time comes.
 - A sleep of no length (start = end, finished or just started) makes no day full, is no longest
   stretch and puts no 0 in an average: a day with only such sleeps is `none`. The total and the
@@ -155,12 +156,16 @@ comes.
   entry can't be stored today: `validate.ts:299-303`. See section 10.)
 - **Nursing time per day**: `breastMs` of the day, left and right together, with the split in the
   line of the chosen day. A breast feed of length 0 is "without a length": the day reads "at least"
-  and is left out of this average, as with the bottle volume.
+  and is left out of this average, as with the bottle volume. A nursing timer that is still running is
+  never "without a length".
 - **Average time between feeds**: from the start of one feed to the start of the next. Breast, bottle
   and solids all count, and every feed counts separately: a bottle right after nursing is its own
   feed. A pair counts when the later feed is on a counted day and the earlier one is on that day or
   on the day before, and that day is `counted` or `first`. A pair across a gap in the log never
-  counts. Shown with the number of pairs.
+  counts. The average is over all these pairs, not over the days' averages.
+  **Per day**, as in the wireframe: the average of the pairs whose later feed is on that day, by the same
+  rule for the earlier feed, also for a hollow day (today, first, partly logged). Such a day's bar is
+  hollow and its pairs are not in the average. A day without a pair has no value (null), not 0.
 - **Home** follows the same rule: "Last feed" counts from the newest of breast, bottle and solids. A
   running nursing timer always shows as running, also when solids were logged after it started.
 
