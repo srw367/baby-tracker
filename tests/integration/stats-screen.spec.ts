@@ -406,3 +406,49 @@ test('S-01.12 N-02 a read the parent did not ask for never moves the focus', asy
   await expect(chart(page)).toBeVisible();
   await expect(navLink(page, 'Home')).toBeFocused();
 });
+
+test('S-01.12 N-02 Try again by a tap keeps the focus on it when the read fails again', async ({ page, context, baseURL }) => {
+  await failedStats(page, context, baseURL);
+  await markAlert(page);
+  await btn(page, 'Try again').click();
+  await newAlert(page);
+  await expect(btn(page, 'Try again')).toBeFocused();
+});
+
+test('S-01.12 N-02 a parent who moves on before Try again answers keeps their place, whether the read fails or works', async ({ page, context, baseURL }) => {
+  await failedStats(page, context, baseURL);
+  const home = (await navLink(page, 'Home').elementHandle())!;
+  // In one step, so that the focus has moved before the read can answer.
+  const pressAndMoveOn = () =>
+    btn(page, 'Try again').evaluate((again, link) => {
+      const button = again as HTMLElement;
+      button.focus();
+      button.click();
+      (link as HTMLElement).focus();
+    }, home);
+  await markAlert(page);
+  await pressAndMoveOn();
+  await newAlert(page);
+  await expect(navLink(page, 'Home')).toBeFocused();
+  await mend(page);
+  await pressAndMoveOn();
+  await expect(chart(page)).toBeVisible();
+  await expect(navLink(page, 'Home')).toBeFocused();
+});
+
+test('S-01.12 N-02 a read the parent did not ask for leaves nothing focused, before and after a press of Try again', async ({ page, context, baseURL }) => {
+  await failedStats(page, context, baseURL);
+  await expect(page.locator('body')).toBeFocused(); // the first read
+  await markAlert(page);
+  await btn(page, 'Try again').click();
+  await newAlert(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await markAlert(page);
+  await comeBack(page);
+  await newAlert(page);
+  await expect(page.locator('body')).toBeFocused();
+  await mend(page);
+  await comeBack(page);
+  await expect(chart(page)).toBeVisible();
+  await expect(page.locator('body')).toBeFocused();
+});
