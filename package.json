@@ -15,12 +15,14 @@
     "build:home:trial": "vite build -c vite.home.trial.config.ts && vite build -c vite.home.trial.sw.config.ts",
     "build:trial": "vite build -c vite.trial.config.ts && vite build -c vite.trial.sw.config.ts",
     "preview:trial": "vite preview -c vite.trial.config.ts",
+    "build:old": "vite build -c vite.old.config.ts && vite build -c vite.old.sw.config.ts",
     "preview": "vite preview",
     "check:bundle": "node scripts/check-bundle.mjs dist",
     "check:bundle:home": "node scripts/check-bundle.mjs dist-home --home",
     "test:e2e": "playwright test",
     "test:home": "playwright test -c playwright.home.config.ts",
-    "test:e2e:trial": "playwright test -c playwright.trial.config.ts"
+    "test:e2e:trial": "playwright test -c playwright.trial.config.ts",
+    "test:e2e:old": "playwright test -c playwright.old.config.ts"
   },
   "dependencies": {
     "dexie": "^4.4.7"

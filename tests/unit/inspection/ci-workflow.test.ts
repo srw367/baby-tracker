@@ -129,7 +129,7 @@ describe('#175 browser tests in parallel jobs', () => {
     expect(runs(e2e)).toEqual(['npm ci', distCheck, `${shardRun}8`]);
   });
 
-  test('#175 the shards download the dist that check:bundle scanned and Pages publishes', () => {
+  test('#175 the shards download the dist that check:bundle scanned', () => {
     const upload = step(unit, 'actions/upload-artifact');
     expect(upload.slice(1)).toEqual(['with:', 'name: dist', 'path: dist', 'if-no-files-found: error', 'retention-days: 1']);
     expect(step(e2e, 'actions/download-artifact').slice(1)).toEqual([
@@ -141,9 +141,7 @@ describe('#175 browser tests in parallel jobs', () => {
     const at = (part: string) => unit.findIndex((l) => l.includes(part));
     expect(at('run: npm run check:bundle')).toBeGreaterThan(at('run: npm run build'));
     expect(at('actions/upload-artifact@')).toBeGreaterThan(at('run: npm run check:bundle'));
-    expect(at('actions/upload-pages-artifact@')).toBeGreaterThan(at('run: npm run check:bundle'));
-    expect(step(unit, 'actions/upload-pages-artifact')).toContain('path: dist');
-    expect(lines.filter((l) => l.includes('npm run build'))).toHaveLength(1);
+    expect(lines.filter((l) => /npm run build(\s|$)/.test(l))).toHaveLength(1);
   });
 
   test('#175 deploy needs the unit job and every shard, and no condition lets it run without them', () => {
@@ -165,12 +163,14 @@ describe('#175 browser tests in parallel jobs', () => {
       'npm run test:tz -- Pacific/Kiritimati',
       'npm run build',
       'npm run check:bundle',
+      'npm run build:old',
+      'node scripts/check-bundle.mjs dist-old',
     ]);
     // Only the Pages upload is conditional.
     expect(unit.filter((l) => /^(- )?if:/.test(l))).toHaveLength(1);
   });
 
-  test('#175 both uploads directly follow check:bundle, so nothing can change dist in between', () => {
+  test('#175 #275 each upload directly follows the check of the folder it takes, so nothing can change it in between', () => {
     const tail = unit.slice(unit.indexOf('- run: npm run check:bundle')).map((l) => l.replace(/@[0-9a-f]{40}.*/, '@SHA'));
     expect(tail).toEqual([
       '- run: npm run check:bundle',
@@ -180,10 +180,12 @@ describe('#175 browser tests in parallel jobs', () => {
       'path: dist',
       'if-no-files-found: error',
       'retention-days: 1',
+      '- run: npm run build:old',
+      '- run: node scripts/check-bundle.mjs dist-old',
       "- if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
       'uses: actions/upload-pages-artifact@SHA',
       'with:',
-      'path: dist',
+      'path: dist-old',
     ]);
   });
 
@@ -255,5 +257,26 @@ describe('#271 the browser shards run in the Playwright image', () => {
 
   test('#271 e2e installs no browsers or system packages: the image has them', () => {
     expect(job('e2e').filter((l) => /playwright install|apt-get|apt /.test(l))).toEqual([]);
+  });
+});
+
+describe('D-07 #275 Pages gets the old copy', () => {
+  const root = resolve(__dirname, '../../..');
+  const read = (file: string) => readFileSync(resolve(root, file), 'utf8').replace(/\r\n/g, '\n');
+
+  test('D-07 P-01 #275 the only Pages artifact is dist-old, and the browser jobs never see it', () => {
+    expect(lines.filter((l) => l.includes('actions/upload-pages-artifact@'))).toHaveLength(1);
+    const i = lines.findIndex((l) => l.includes('actions/upload-pages-artifact@'));
+    expect(lines.slice(i + 1, i + 3).map((l) => l.trim())).toEqual(['with:', 'path: dist-old']);
+    expect(block(/^  e2e:\s*$/, 2).join('\n')).not.toMatch(/dist-old|build:old/);
+    expect(block(/^  deploy:\s*$/, 2)).toContain('needs: [test, e2e]');
+    expect(block(/^  deploy:\s*$/, 2).join('\n')).not.toMatch(/build:old|npm /);
+  });
+
+  test('D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored', () => {
+    const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    expect(scripts['build:old']).toBe('vite build -c vite.old.config.ts && vite build -c vite.old.sw.config.ts');
+    expect(scripts['test:e2e:old']).toBe('playwright test -c playwright.old.config.ts');
+    expect(read('.gitignore')).toMatch(/^dist-old\/$/m);
   });
 });

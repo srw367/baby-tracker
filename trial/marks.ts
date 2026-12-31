@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 // @ts-expect-error untyped .mjs script
 import { drawIcon, encodePng, ICONS } from '../scripts/make-icons.mjs';
+import { once as replaceOnce } from './once.ts';
 
 const NAME = 'Baby TEST';
 const LINE = 'TEST · made-up data only';
@@ -12,12 +13,7 @@ const BG = [0x8e, 0x24, 0xaa];
 const MOON = [0xff, 0xe0, 0x4d];
 const hex = (rgb: number[]) => '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('');
 
-/** Replaces the one occurrence of `find`; a source that has moved on fails the build rather than losing a mark. */
-function once(text: string, find: string, put: string): string {
-  const parts = text.split(find);
-  if (parts.length !== 2) throw new Error(`test build: expected one "${find}", found ${parts.length - 1}`);
-  return parts.join(put);
-}
+const once = (text: string, find: string, put: string) => replaceOnce('test build', text, find, put);
 
 export function trialMarks(): Plugin {
   const css = readFileSync(resolve('trial/trial.css'), 'utf8').replace(/\r\n/g, '\n');

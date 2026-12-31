@@ -1,0 +1,39 @@
+/* The old copy's line (#275). A linked file, so the CSP stays as in the release. It is outside #app and takes its own
+   room at the top; the rules below move what the app places against the top of the screen. */
+:root {
+  --old-h: calc(env(safe-area-inset-top) + 28px);
+}
+.old-line {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--old-h);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
+  font: bold 15px/26px var(--font);
+  border-bottom: 2px solid currentColor;
+  background: #ffe2a8;
+  color: #4d3200;
+}
+@media (prefers-color-scheme: dark) {
+  .old-line {
+    background: #2b2110;
+    color: #e8c47c;
+  }
+}
+/* The line has the safe area; the page is not taller than before. */
+#app {
+  min-height: calc(100vh - var(--old-h));
+  min-height: calc(100dvh - var(--old-h));
+  padding-top: 0;
+}
+/* Anything scrolled into view stops below the line. */
+#app,
+#app * {
+  scroll-margin-top: calc(var(--old-h) + 8px);
+}
+html.stopped { scroll-padding-top: var(--stopped-h, 0px); }
+html.stopped #app { padding-top: var(--stopped-h, 0px); }
+html .stopped-notice { top: calc(var(--old-h) + var(--view-top, 0px)); }
