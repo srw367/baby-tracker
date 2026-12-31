@@ -6076,3 +6076,26 @@ Tests written before the code. The browser specs run on webkit-iphone-13 and chr
 | N-03 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.12 passive listeners; no touch is prevented; taps log as before | passing |
 | N-03 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.13 the browser's own pull to reload is off, and a pull reloads nothing | passing |
 | N-03, D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | N-03.14 D-13.26 real touches in Chrome: the page scrolls as before, and a drag from the top syncs once | passing |
+| D-13 | 2 | `tests/unit/build/home-build.test.ts` | D-13.13 the home trial build has pull to sync: %s | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.27 the pull adds nothing to the page height | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.28 an empty Timeline: after a swipe up, the first pull down syncs | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.29 {Home, Timeline}: what is under the finger is redrawn during the pull: it goes on and syncs once | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.30 after a redraw under the finger, moving back up or a cancelled touch still ends the pull | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.31 no touch listener stays on an element after a pull, a tap or a cancelled one | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.32 the phone's storage refuses the write: the pull does not say synced | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.33 a change of screen takes the line off a form and ends a pull under way | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.34 a dialog or a field that appears during the pull: letting go does nothing | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.35 not on a page that is zoomed in and moved down | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.36 a tap goes through the line | passing (guard) |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.37 logging during a slow pulled sync: back on Home it still says syncing | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.38 the app hidden in the middle of a pull: the pull is cancelled | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.39 not while a date or time field has the focus; a box that opens no keyboard or picker does not count | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.40 failed pulls do not delay the automatic retries | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.41 a failed pull just before the 2 minute sync leaves it where it was | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.42 a successful pull starts the delays again, as any success does | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.43 a pull during an automatic sync: never two at once, and the retries stay those of the automatic one | passing |
+| D-13, D-02 | 2 | `tests/unit/sync/engine.test.ts` | D-13.44 an automatic trigger during a pull counts as ever | passing |
+| D-13 | 2 | `tests/unit/sync/engine.test.ts` | D-13.45 a pull says whether the sync happened | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.46 a sync that happened has the header line's words | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.47 a sync that did not happen never reads as the one before it | passing |
+| D-13 | 2 | `tests/unit/ui/pull-to-sync.test.ts` | D-13.48 a problem keeps its own words, and a phone that is not connected says nothing new | passing |
