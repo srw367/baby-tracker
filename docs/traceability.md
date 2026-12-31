@@ -5741,3 +5741,64 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-11 nursing time is cut at the midnight of another home zone | passing |
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 a feed at midnight belongs to the day that starts | passing |
 | S-02, S-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 S-13 every day of the week equals summarizeDay (%s) | passing |
+
+## #291 Phase 4 piece 5a: the figures of the 24-hour pattern (S-04, D-10, D-11)
+
+Design stats-and-charts.md sections 3 and 4.5, table S-04.1 to S-04.3, ADR 0079, 0080 and 0084. The tests were written before the code (`src/domain/stats/pattern.ts`). Figures only: the words of each row (S-04.3), the drawing and the table (S-04.4) are not in this part. A row with `%s` stands for each of its cases.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a night across midnight is on two rows: up to 1440 and from 0 | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 one row is exactly the day, its states, bars, sleeps, feeds, now and clock change | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 overlapping sleeps, nap and night alike, are one piece | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 sleeps that touch are one piece; one minute apart they are two, in time order | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 sleeps that overlap across midnight are one piece on each row | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep that ends exactly at midnight reaches 1440 and leaves nothing on the next row | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep that starts exactly at midnight is from 0 and leaves nothing on the row before | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep from before the range gives the first row its part; one wholly before gives nothing | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a range that ends before today is cut at its last midnight and has no now | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 the rows come in the order of the days given, and only today has a now | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 with no entries every row is empty | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a running timer ends at now | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a running timer across midnight is on two rows | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a timer running exactly 24 h is drawn | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a forgotten timer, over 24 h, is left out and hides nothing else | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a finished sleep that ends a few minutes ahead of the clock is cut at now | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 an entry that starts after now is left out until its time comes | failing (#291) |
+| S-04, D-05 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 D-05 deleted sleeps are not drawn and join nothing | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep of no length, finished or just started, gives no piece | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep of another type, or one that ends before it starts, is not drawn | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 at exactly midnight today starts at 0 and the running sleep is all on the row before | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a timer with seconds is placed within its minute and keeps its true times | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep over the change is cut there, the skipped hour stays empty and the table has one sleep | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that ends exactly at the change ends at 2:00, with no second piece | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that starts exactly at the change starts at 3:00 | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 feeds are placed by the clock, not by the time since midnight | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a night from the evening before lines up on both rows | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 now after the change is placed by the clock | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 the change is named on today also before it has happened | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep over the change is cut there and both parts are placed by the clock | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 1:30 AM twice is at the same place twice, with both true times | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a waking hidden by the other pass of the hour is still two sleeps for the table | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that ends exactly at the change ends at 2:00 | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that starts exactly at the change starts at 1:00 | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a feed late in the 25-hour day is at its clock time | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 now in the first and in the second pass of the hour is at the same place | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 %s: every piece and feed lies within the row | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 forward: the skipped half hour is empty | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back: the repeated half hour is drawn in the same place | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 forward at midnight: the evening runs to 1440 and the next row starts after the empty hour | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back to midnight: the first hour is drawn twice on the day that starts | failing (#291) |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back at the end of a day: the last hour is drawn twice and that day is named | failing (#291) |
+| S-04, D-11 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-11 another home zone moves sleep, feeds, midnight and now | failing (#291) |
+| S-04, D-11 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-11 an entry logged in another zone is placed by the home clock | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 feeds but no sleep: sleep state none, feeds kept | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 feeds when no sleep was ever logged: sleep state before, feeds kept | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 sleep but no feeds: feed state none, sleep kept | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a week: each row has both states, and a partly logged day is drawn as it is | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 every feed is kept, in time order, also two at one time | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a feed is on the day it starts, at midnight on the day that begins | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a running nursing timer and a feed at now have their dots | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a nursing timer running exactly 24 h has its dot, a forgotten one has none | failing (#291) |
+| S-04, D-05 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 D-05 deleted feeds have no dot | failing (#291) |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 diapers, outings, medicine and temperature are neither sleep nor feeds | failing (#291) |
