@@ -4,6 +4,8 @@
 import { BATCH_MAX } from '../../domain/limits';
 import { needsLocalTime, zoneAbbrev } from '../../time/format';
 import { createFormFrame } from '../components/form-frame';
+import { holdPress } from '../components/hold-press';
+import { createNapWarning } from '../components/nap-warning';
 import { createRatingField } from '../components/rating';
 import { createRowTimeBox } from '../components/row-time-box';
 import type { RowTimeBox } from '../components/row-time-box';
@@ -32,7 +34,7 @@ import {
   typedWall,
   warningText,
 } from '../view/catch-up-vm';
-import type { CatchUpCtx, CatchUpRow, Half, RowIssue, RowKind, RowWarning, Toggle } from '../view/catch-up-vm';
+import type { CatchUpCtx, CatchUpRow, Half, ResolvedRow, RowIssue, RowKind, RowWarning, Toggle } from '../view/catch-up-vm';
 import { MILK_LABEL } from './log-bottle';
 import { LOAD_FAILED } from './log-diaper';
 import { localDay, previousDay } from '../view/time-vm';
@@ -64,7 +66,8 @@ interface RowView {
   remove: HTMLButtonElement;
   details: HTMLElement;
   msg: HTMLElement;
-  refresh(): void;
+  /** Paints the choices; `open` is the one row whose choices are shown. */
+  refresh(open: boolean, resolved: ResolvedRow): void;
   firstControl(field: RowIssue['field']): HTMLElement | null;
   disable(d: boolean): void;
 }
@@ -126,6 +129,8 @@ export const catchUp: Screen = (root, ctx) => {
     unknownBox.hidden = true;
     frame.body.append(dayGroup, zoneNote, empty, list, addBar, unknownBox, h('div', { class: 'actions' }, saveBtn));
     root.append(frame.el);
+    // A nap warning that comes when a time box is left would move what was tapped to leave it (#126).
+    holdPress(frame.body);
 
     // ---- Row changes ----
     const refreshAll = () => {
@@ -135,9 +140,8 @@ export const catchUp: Screen = (root, ctx) => {
         const r = resolveRow(v.row, c);
         put(v.summary, rowSummary(v.row, r, { unit: units, sameFeed: same.has(v.row.key) }));
         v.el.dataset.sameFeed = String(same.has(v.row.key));
-        v.details.hidden = expanded !== v.row.key;
         v.summary.setAttribute('aria-expanded', String(expanded === v.row.key));
-        v.refresh();
+        v.refresh(expanded === v.row.key, r);
         paintMessages(v, r.endNextDay);
       }
       empty.hidden = draft.rows.length > 0;
@@ -252,7 +256,7 @@ export const catchUp: Screen = (root, ctx) => {
         edited(true);
       });
 
-      const refreshers: Array<() => void> = [];
+      const refreshers: Array<(open: boolean, resolved: ResolvedRow) => void> = [];
       const choices = <T extends string>(label: string, items: ReadonlyArray<{ v: T; text: string }>, get: () => T | null, set: (v: T) => void) => {
         const buttons = items.map((i) => {
           const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false' }, i.text);
@@ -268,7 +272,7 @@ export const catchUp: Screen = (root, ctx) => {
         return h('div', { class: 'chips', role: 'group', 'aria-label': label }, ...buttons.map((x) => x.b));
       };
       const details = h('div', { class: 'catch-details' });
-      let ratingBox: HTMLElement | null = null;
+      let napWarning: ReturnType<typeof createNapWarning> | null = null;
       if (row.kind === 'diaper') {
         details.append(
           choices('Diaper type', [{ v: 'wet', text: 'Wet' }, { v: 'dirty', text: 'Dirty' }, { v: 'both', text: 'Both' }] as const, () => row.diaperType, (v) => (row.diaperType = v)),
@@ -289,9 +293,14 @@ export const catchUp: Screen = (root, ctx) => {
       } else if (row.kind === 'breast') {
         details.append(choices('Side', [{ v: 'left', text: 'Left' }, { v: 'right', text: 'Right' }] as const, () => row.side, (v) => (row.side = v)));
       } else {
-        details.append(
-          choices('Sleep type', [{ v: 'nap', text: 'Nap' }, { v: 'night', text: 'Night' }] as const, () => row.sleepType, (v) => (row.sleepType = v)),
-        );
+        const types = choices('Sleep type', [{ v: 'nap', text: 'Nap' }, { v: 'night', text: 'Night' }] as const, () => row.sleepType, (v) => (row.sleepType = v));
+        // The nap warning (F-23) stays when the row is closed. Focus goes to the Nap chip, or the row's own button.
+        const warning = createNapWarning(() => {
+          const nap = types.querySelector('button')!;
+          nap.click();
+          (types.hidden ? summary : nap).focus();
+        });
+        napWarning = warning;
         const rf = createRatingField({
           type: 'night',
           rating: (row.rating as 1 | 2 | 3 | 4 | 5 | null) ?? null,
@@ -301,10 +310,13 @@ export const catchUp: Screen = (root, ctx) => {
             edited(false, row);
           },
         });
-        ratingBox = h('div', { class: 'catch-rating' }, rf.el);
-        details.append(ratingBox);
-        refreshers.push(() => {
-          if (ratingBox) ratingBox.hidden = row.sleepType !== 'night';
+        const ratingBox = h('div', { class: 'catch-rating' }, rf.el);
+        details.append(types, warning.el, ratingBox);
+        refreshers.push((open, resolved) => {
+          types.hidden = !open;
+          ratingBox.hidden = !open || row.sleepType !== 'night';
+          warning.update(row.sleepType, resolved.start, draft.zone);
+          details.classList.toggle('is-closed', !open);
         });
       }
 
@@ -320,7 +332,11 @@ export const catchUp: Screen = (root, ctx) => {
         remove,
         details,
         msg,
-        refresh: () => refreshers.forEach((f) => f()),
+        refresh(open, resolved) {
+          // A sleep row's details stay, for the warning; its other parts are hidden one by one.
+          details.hidden = !open && row.kind !== 'sleep';
+          refreshers.forEach((f) => f(open, resolved));
+        },
         firstControl(field) {
           if (field === 'start') return start.input;
           if (field === 'end') return end?.input ?? start.input;
@@ -332,6 +348,7 @@ export const catchUp: Screen = (root, ctx) => {
           remove.disabled = d;
           summary.disabled = d;
           for (const b of Array.from(details.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input'))) b.disabled = d;
+          napWarning?.setDisabled(d);
         },
       };
     };
