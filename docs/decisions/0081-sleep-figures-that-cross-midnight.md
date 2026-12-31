@@ -1,7 +1,7 @@
 # 0081. The day of a longest stretch and of a night
 
 - Date: 2026-12-30
-- Status: accepted
+- Status: accepted; amended by ADR 0087 (2026-12-31): daily totals are no longer cut at midnight
 - Requirements: S-01, S-15, S-16, D-11
 
 ## Context
@@ -32,6 +32,8 @@ same day everywhere.
 ## Consequences
 
 - A day's longest stretch may be longer than its sleep total. The chart says "full length, on the
-  day it ended".
+  day it ended". (Since ADR 0087 this is rare: the total holds whole nights too.)
+- Where a figure asks whether the evening of a night was logged, the evening starts at 4 PM, as Home's window does
+  (decision 427; ADR 0080, 0087).
 - Home keeps its 4 PM to noon window (6 PM until #285). The two differ only for a night sleep started in the
   afternoon.

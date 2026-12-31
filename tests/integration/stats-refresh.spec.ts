@@ -10,7 +10,7 @@ import { ID_DIAPER, btn, entryOf, goTo, main, open, seedDiaper, seedSleep, setNo
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
-const MON_WITHOUT_NAP = '8 h 0 min: night 8 h 0 min, nap 0 min';
+const MON_WITHOUT_NAP = '10 h 0 min: night before 10 h 0 min, naps 0 min';
 
 /** Counts every new drawing of the sleep chart from now on. */
 const countDraws = (page: Page) =>
@@ -91,8 +91,8 @@ test('S-01.15 two incoming changes inside the pause redraw once, after it, and k
   await page.clock.runFor(5000);
   expect(await draws(page), 'one redraw for both changes').toBe(1);
 
-  // Thu loses 3 h, Mon 4 h: 3440 min over 5 days = 688 = 11 h 28 min.
-  await expect(perDay(page).getByText('Average 11 h 28 min · 5 full days', { exact: true })).toBeVisible();
+  // Thu loses 3 h, Mon 4 h: 2720 min over 4 days = 680 = 11 h 20 min.
+  await expect(perDay(page).getByText('Average 11 h 20 min · 4 full days', { exact: true })).toBeVisible();
   await expect(perDay(page).getByText(MON_WITHOUT_NAP, { exact: true })).toBeVisible();
   await expect(rows(page).nth(0).locator('td')).toHaveText(['10 h 0 min', '10 h 0 min', '0 min']);
   await expect(rows(page).nth(0)).toBeVisible();
@@ -123,7 +123,7 @@ test('S-01.15 a save from this screen (Undo) redraws once and keeps the chosen d
   await expect(perDay(page).getByText(MON_WITHOUT_NAP, { exact: true })).toBeVisible();
   await countDraws(page);
   await undoBtn(page).click();
-  await expect(perDay(page).getByText('12 h 0 min: night 8 h 0 min, nap 4 h 0 min', { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText('14 h 0 min: night before 10 h 0 min, naps 4 h 0 min', { exact: true })).toBeVisible();
   await expect(seen(page, 'Mon, Dec 28')).toBeVisible();
   expect(await draws(page)).toBe(1);
 });
@@ -170,9 +170,9 @@ test('S-01.15 while a sleep timer runs the figures move on', async ({ page, cont
   await seedSleep(page, { type: 'nap', start: NOW - 3_600_000 }); // running since 11:00
   await openStats(page, baseURL);
   await perDay(page).getByRole('button', { name: 'Later day' }).click(); // today
-  await expect(perDay(page).getByText('8 h 30 min: night 6 h 0 min, nap 2 h 30 min, so far', { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText('12 h 30 min: night before 10 h 0 min, naps 2 h 30 min, so far', { exact: true })).toBeVisible();
   await page.clock.fastForward('10:00');
-  await expect(perDay(page).getByText('8 h 40 min: night 6 h 0 min, nap 2 h 40 min, so far', { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText('12 h 40 min: night before 10 h 0 min, naps 2 h 40 min, so far', { exact: true })).toBeVisible();
 });
 
 test('S-01.15 steady saves cannot hold the redraw back for more than 2 s', async ({ page, context, baseURL }) => {
@@ -265,9 +265,9 @@ test('S-01.15 an entry a few minutes ahead joins the figures when the clock reac
   await seedSleep(page, { type: 'nap', start: NOW + 2 * 60_000, end: NOW + 5 * 60_000 });
   await openStats(page, baseURL);
   await perDay(page).getByRole('button', { name: 'Later day' }).click(); // today
-  await expect(perDay(page).getByText('7 h 30 min: night 6 h 0 min, nap 1 h 30 min, so far', { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText('11 h 30 min: night before 10 h 0 min, naps 1 h 30 min, so far', { exact: true })).toBeVisible();
   await page.clock.fastForward('10:00');
-  await expect(perDay(page).getByText('7 h 33 min: night 6 h 0 min, nap 1 h 33 min, so far', { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText('11 h 33 min: night before 10 h 0 min, naps 1 h 33 min, so far', { exact: true })).toBeVisible();
 });
 
 for (const [days, before, after] of [

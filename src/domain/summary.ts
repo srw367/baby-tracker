@@ -162,7 +162,7 @@ export interface NightSummary {
 }
 
 /** The hour a home night starts, and from which Home can say "tonight". */
-const NIGHT_START_HOUR = 16;
+export const NIGHT_START_HOUR = 16;
 
 /** W(D) = [16:00 on D-1, 12:00 on D) in the home zone (wall-clock ends, DST-safe). ADR 0030 amendment 2. */
 function nightWindow(dayKey: string, zone: IanaZone): Bounds {
