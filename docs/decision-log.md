@@ -446,3 +446,4 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 438 | 2026-12-31 | Chart wireframes approved: Diapers, Outings and the comparison by place, in `docs/wireframes/charts/`. | PO | S-03, S-09, S-16 |
 | 439 | 2026-12-31 | The two messages about a medicine entry that can't be read are approved as built. | PO | #294, S-18, F-20 |
 | 440 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats syncs at once. | PO | #306, D-13 |
+| 441 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats to sync is a requirement of its own: D-13, Phase 2. 72 requirements. Priority Must. | PO | #306, D-13, D-02 |
