@@ -1,7 +1,7 @@
 # 0081. The day of a longest stretch and of a night
 
 - Date: 2026-12-30
-- Status: proposed
+- Status: accepted
 - Requirements: S-01, S-15, S-16, D-11
 
 ## Context

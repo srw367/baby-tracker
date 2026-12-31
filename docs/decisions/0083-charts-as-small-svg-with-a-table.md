@@ -1,7 +1,7 @@
 # 0083. Charts are small SVG drawings, each with a table
 
 - Date: 2026-12-30
-- Status: proposed
+- Status: accepted
 - Requirements: S-01 to S-04, S-08, S-12, N-02, P-01
 
 ## Context

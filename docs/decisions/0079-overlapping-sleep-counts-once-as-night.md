@@ -1,7 +1,7 @@
 # 0079. Overlapping sleep counts once, and as night
 
 - Date: 2026-12-30
-- Status: proposed
+- Status: accepted
 - Requirements: S-13, S-01, D-10
 
 ## Context

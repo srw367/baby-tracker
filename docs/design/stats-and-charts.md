@@ -1,12 +1,10 @@
 # Stats and charts (Phase 4)
 
-Status: proposed, 2026-12-30. Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, and the
-correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0084.
+Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, and the
+correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085.
 
 All of it is worked out on the phone from the stored entries. There is no change to storage,
 schema, sync or server, no library and no network call [P-01, P-09]. Examples are made up.
-
-Points marked **(Q1)** to **(Q7)** follow the recommendation in section 11 until the PO answers.
 
 ## 1. Order of work
 
@@ -69,7 +67,7 @@ from paper with feeds but no sleep then count for feeds and are gaps for sleep.
 | `before` | Before the first entry of the group | No | Gap |
 | `first` | The day of the group's first entry | No | Hollow bar |
 | `none` | No entry of the group touches the day | No | Gap |
-| `partial` | Finished, but looks partly logged **(Q1)** | No | Hollow bar |
+| `partial` | Finished, but looks partly logged | No | Hollow bar |
 | `counted` | All other days | Yes | Solid bar |
 
 A day looks partly logged when, by home-zone clock:
@@ -133,20 +131,29 @@ on the Stats screen (section 3.3): an entry that can't be read, and a timer over
   stretch belongs to today, so far. A day on which no sleep ended has none. Average: counted days
   that have one.
 
-### 4.3 Feeds [S-02]
+### 4.3 Feeds [S-02, F-05] (ADR 0085)
 
 - **Feeds per day**: feeds that start in the day: breast, bottle and solids, as Home counts them
-  (`summary.ts:96-107`), with the split below the total **(Q2)**. Average: counted days for feeds.
+  (`summary.ts:96-107`), with the split below the total. Average: counted days for feeds.
 - **Bottle volume per day**: the sum, converted unrounded and rounded once, in the phone's unit
   [F-13]. A counted day without a bottle is a real 0. A bottle without an amount makes the day "at
   least 12 oz, 1 bottle without an amount"; that day is left out of the volume average. (Such an
   entry can't be stored today: `validate.ts:299-303`. See section 10.)
-- **Average time between feeds**: from start to start of breast and bottle feeds, the same feeds as
-  "last fed" on Home. Feeds that start less than 30 minutes after the previous one belong to the
-  same meal **(Q3)**; the feed count is not affected. A pair counts when the later feed is on a
-  counted day and the earlier one is on that day or on the day before, and that day is `counted` or
-  `first`. A pair across a gap in the log never counts. Shown with the number of pairs.
-- A breast feed without a length counts as a feed. Its length is used nowhere here.
+- **Nursing time per day**: `breastMs` of the day, left and right together, with the split in the
+  line of the chosen day. A breast feed of length 0 is "without a length": the day reads "at least"
+  and is left out of this average, as with the bottle volume.
+- **Meals**: a feed of any kind that starts less than 30 minutes after the start of the previous one
+  belongs to the same meal. The number of feeds is not affected. (Open: count from the *end* of the
+  nursing instead, section 11.)
+- **Average time between feeds**: from the start of one meal to the start of the next. Breast, bottle
+  and solids all count. A pair counts when the later meal is on a counted day and the earlier one is
+  on that day or on the day before, and that day is `counted` or `first`. A pair across a gap in the
+  log never counts. Shown with the number of pairs.
+- **The meals of the chosen day** are listed below the chart with what was in them: "2:10 PM ·
+  nursed 18 min · bottle 2 oz". So a bottle after nursing is one meal, and both its ounces and the
+  nursing time stay visible. Solids are named by the word "solids".
+- **Home** follows the same rule: "Last feed" counts from the newest of breast, bottle and solids. A
+  running nursing timer always shows as running, also when solids were logged after it started.
 
 ### 4.4 Diapers [S-03]
 
@@ -189,7 +196,7 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 - **Rating** and **time to put down**: the average over the entries that have one, with their number.
 - **Length of naps**: the average over merged naps that ended. Overlapping naps with different
   places are left out.
-- **Length of nights (Q4)**: the whole night's merged sleep, not each piece between two wakings.
+- **Length of nights**: the whole night's merged sleep, not each piece between two wakings.
   Only finished nights (after noon) with sleep logged both between 6 PM and midnight and between
   midnight and 6 AM. A night with sleep at two places is left out, with a line that says so.
 - Each figure shows what is behind it: "9 nights (14 entries)". That meets S-16's "number of
@@ -223,14 +230,14 @@ built-in names the name itself.
 - One dot per reading by its time, not joined: nothing is known between readings. The unit is the
   phone's [F-13]; the table gives time, value and method.
 - The **fever line** is a dashed line labelled with its value, "Fever line 100.4 °F" (38.0 °C). It
-  can be changed **(Q5)**.
+  can be changed.
 - A reading at or above the line is a larger ringed dot with its number next to it. Compared in °F,
   rounded to 2 decimals, so 38.0 °C is on the 100.4 °F line.
 
 ### 4.11 The Shoulds
 
 - **Range [S-05]**: "Today" and "Custom" join the two choices. Custom takes two dates of at most 92
-  days **(Q6)**. Today shows numbers, no bars.
+  days. Today shows numbers, no bars.
 - **This week and last week [S-14]**: the average over this week's counted days since Monday against
   last week's, for sleep, longest stretch, feeds, bottle volume, wet, dirty and time outside. Both
   weeks need 3 counted days, else "Needs 3 full days in each week". "▲ 20 min more", "▼ 1 fewer",
@@ -256,7 +263,7 @@ Routes: `#/stats`, `#/stats/<tab>`, `#/stats/<tab>/30`; later `/today` and `/<da
 unknown tab or range opens the overview. Changing tab or range replaces the history entry
 (`nav.finish`), so Back leaves Stats in one step, and puts the focus back on the pressed button.
 
-Six tabs in two rows of three, each at least 48 px high **(Q7)**:
+Six tabs in two rows of three, each at least 48 px high:
 
 ```
 ┌───────────────────────────────┐
@@ -298,7 +305,8 @@ Six tabs in two rows of three, each at least 48 px high **(Q7)**:
 │ By place     (table)          │
 ```
 
-**Feeds** [S-02]: feeds per day, bottle volume per day, average time between feeds.
+**Feeds** [S-02]: feeds per day, bottle volume per day, nursing time per day, average time between
+feeds, the meals of the chosen day.
 **Diapers** [S-03]: wet per day, dirty per day.
 **Health** [S-12, S-11]: temperature, then one card per medicine.
 **Outings** [S-09]: time outside per day, weeks, places.
@@ -420,7 +428,8 @@ that its own test allows.
 ## 9. Pieces, in build order
 
 Sizes are estimates in kB gzip. **Precondition**: the Pages build is at 135.8 of 140. Piece 1 fits.
-**Piece 3 would exceed 140, so PR 276 (Pages frozen as an old copy) must be merged before it.** All
+**Piece 3 would exceed 140. PR 276 (Pages marked as the old copy) is merged; `main` must also have
+stopped building for Pages (#275) before piece 3.** All
 pieces together are about 33 kB before S-07 and 43 kB with it, against the home build's limit of
 200. That build is at 148.3 (CI, 2026-12-30), so about 181 before S-07 and 191 with it: it fits, but
 S-07 needs a fresh look at the size first (#267).
@@ -428,9 +437,10 @@ S-07 needs a fresh look at the size first (#267).
 Tests: V is a unit test, P a browser test, M by hand. "Fixture" is a made-up week with its hand
 calculation written in the test.
 
-### Piece 1. Overlapping sleep counts once (#274) [S-13] — 0.3 kB, depends on nothing
+### Piece 1. Overlapping sleep counts once (#274), solids count in "Last feed" [S-13, F-05] — 0.4 kB, depends on nothing
 
-Files: new `domain/intervals.ts`; `domain/summary.ts` (`summarizeDay` and `summarizeNight`).
+Files: new `domain/intervals.ts`; `domain/summary.ts` (`summarizeDay`, `summarizeNight`, new
+`lastFeed`); `ui/view/home-vm.ts` and `ui/screens/home.ts` (`latest.solids`).
 
 | ID | Test |
 | --- | --- |
@@ -441,6 +451,8 @@ Files: new `domain/intervals.ts`; `domain/summary.ts` (`summarizeDay` and `summa
 | S-13.44 V | Running nap and running night together count once up to now; a nap just started still counts as 1 |
 | S-13.45 V | The night card is unchanged for the cases of S-13.13; entries with unusable times are skipped |
 | S-13.46 P | Home shows one nap and its merged time for two overlapping naps |
+| F-05.20 V | `lastFeed`: the newest of feed and solids by start; a running nursing timer wins over later solids; only one of them, or none |
+| F-05.21 P | Solids logged after a bottle reset "Last feed" on Home; deleting them brings the bottle's time back |
 
 ### Piece 2. Days, reading and the sleep figures [S-01, D-10, D-11] — 2 kB, after 1
 
@@ -490,8 +502,9 @@ Files: `domain/stats/feeds.ts`, `diapers.ts`, their view models and tabs.
 | --- | --- |
 | S-02.1 V | Fixture week: feeds per day with the split, volume, average time between feeds |
 | S-02.2 V | A pair across a day without feeds doesn't count; across midnight between counted days it does |
-| S-02.3 V | Bottle 10 min after nursing: 2 feeds, one meal for the time between feeds |
+| S-02.3 V | Bottle 10 min after nursing: 2 feeds, one meal, with its ounces and nursing time; solids are part of meals too |
 | S-02.4 V | A bottle without an amount: "at least", and the day is not in the volume average; a day without bottles is 0 |
+| S-02.7 V | Nursing time per day with left and right; cut at midnight; a feed of length 0 gives "at least" |
 | S-02.5 V | oz and mL mixed, both units, rounded once |
 | S-03.1 V | Fixture week: wet and dirty; "both" in each; a day with wet only has a real 0 for dirty |
 | S-02.6 P, S-03.2 P | The tabs show the fixture; gaps are named in the table |
@@ -547,7 +560,7 @@ Files: `domain/stats/care.ts`, `ui/charts/dots.ts`, view model, tab.
 | S-12.1 V | 100.3, 100.4 and 38.0 °C against the line; both units |
 | S-12.2 P | The line and its value are shown; readings at or above it differ in shape and carry their number; contrast in both modes |
 
-### Piece 9. Fever line setting and the small chart on the temperature form [S-12] — 1.5 kB, after 8 and the answer to Q5
+### Piece 9. Fever line setting and the small chart on the temperature form [S-12] — 1.5 kB, after 8
 
 Files: `repo/settings.ts`, `ui/screens/settings.ts`, `ui/screens/log-care.ts`. The form gets the
 last 48 hours with the line, as in the wireframes, below Save; it never delays the form.
@@ -587,24 +600,25 @@ S-08.M2, the measurement of section 7.3 on both phones.
   as they are. #246 has to decide that. Stats are ready for a bottle without an amount and for a
   breast feed of length 0.
 - **S-12** asks for an adjustable line. No setting for it exists, and an unknown shared setting is
-  refused (`validate.ts:483-485`), so Q5 decides where it is stored.
+  refused (`validate.ts:483-485`), so it becomes a local setting of each phone, like the units.
 - **ADR 0012** names Chart.js for Phase 4. ADR 0083 replaces that line.
 
-## 11. Questions for the PO
+## 11. Decisions of the PO, 2026-12-30
 
-1. Leave partly logged days out of the averages? (Proposed: yes, and show them hollow.)
-2. Do solids count in feeds per day? (Proposed: yes with the split, as on Home; not for the time
-   between feeds.)
-3. Is a bottle right after nursing one meal for the time between feeds? (Proposed: yes, within 30
-   minutes.)
-4. For nights at Home and away: the whole night or each piece? (Proposed: the whole night.)
-5. Fever line: set on each phone, or shared? (Proposed: on each phone, like the units. It adds one
-   local setting and no storage version. Shared needs a storage update on both phones.)
+1. Partly logged days are left out of the averages, shown hollow and counted.
+2. Solids count in feeds per day and in the time between feeds. "Last feed" on Home counts them too.
+3. Feeds within 30 minutes are one meal for the time between feeds. The ounces of the bottle and the
+   nursing time are shown.
+4. Nights at Home and away are compared by the whole night's sleep.
+5. The fever line is set on each phone, like the units. It adds one local setting and no storage
+   version.
 
-Two smaller points that the PM proposes and tells the PO, who can object:
+Told to the PO, who can object: a custom range is at most 3 months long, anywhere in the log; diapers
+get their own tab.
 
-6. A custom range is at most 3 months long, anywhere in the log.
-7. Diapers get their own tab. The wireframe has five tabs and none for diapers.
+**Open, needed before piece 4**: are the 30 minutes counted from the start of the feed before (as
+asked and answered), or from the end of the nursing? From the start, a bottle after 35 minutes of
+nursing would be a second meal. The PM proposes the end.
 
 ## 12. Traceability
 

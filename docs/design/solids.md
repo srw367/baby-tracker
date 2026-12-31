@@ -500,8 +500,8 @@ message includes the food name or any user text (entry-logging-ui §4.6).
 
 ### 7.1 Home
 
-- **Time since last feed** (F-05) is unchanged: it reads
-  `latestByKind('feed')`, so solids never reset it (ADR 0024, Q1).
+- **Time since last feed** (F-05) counts from the newer of the last feed and the
+  last solids entry (ADR 0085, which replaces this part of ADR 0024 and Q1).
 - **Today's totals** (S-13) are unchanged: `summarizeDay` counts only
   `kind: 'feed'` in `feedCount` and only bottles in `bottleVolume`; solids
   entries are ignored by every field.

@@ -1,7 +1,7 @@
 # 0082. Stats read the range they show and store no totals
 
 - Date: 2026-12-30
-- Status: proposed
+- Status: accepted
 - Requirements: S-08, D-04, D-05, N-07, N-10
 
 ## Context

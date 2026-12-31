@@ -1,7 +1,7 @@
 # 0084. The 24-hour pattern follows the clock, also when it changes
 
 - Date: 2026-12-30
-- Status: proposed
+- Status: accepted
 - Requirements: S-04, D-10, D-11
 
 ## Context
