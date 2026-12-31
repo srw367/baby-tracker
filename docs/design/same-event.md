@@ -59,6 +59,9 @@ don't matter. `deleted` isn't part of it, because a deleted entry keeps all its 
 
 - **10, 30, 60 min, 12 h:** the starts differ by at most this, limit included.
 - **Overlap:** the shared time is at least half of the shorter entry.
+- **Breast feed without a length** (every side ends where it starts, #318): if at least one of the two is
+  such a feed, overlap can't say it; they look alike when their starts differ by at most 10 min, limit
+  included, and they have a side in common.
 - Medicine compares names, because each phone gives an added product its own id.
 - Place and comment never count. They are shown.
 

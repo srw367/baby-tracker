@@ -6355,3 +6355,34 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | F-23 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 two entries on one day name it once | passing |
 | F-23 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 at the edges of the range: the day before it and, this evening, the last day are named | passing |
 | F-23 | 4 | `tests/integration/nap-warning-stats.spec.ts` | F-23.8 the line follows the range: 7 days and 30 days | passing |
+| F-15 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-15 a night sleep rated %i says Put-down, never "Rated" | failing until #308, #318, #320 are built |
+| F-15 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-15 a running nap with a rating says "Put-down 2/5" too | failing until #308, #318, #320 are built |
+| F-03, F-07 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-03 F-07 %s: the title says which side and that no length is logged | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-07 only the right side has no length: it says so for that side | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-07 only the left side has no length: it says so for that side | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-07 a side with one empty piece and one of 4 minutes has a length | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-07 a real feed of 3 seconds still says 1m | passing (holds before the feature) |
+| F-04 | 1 | `tests/unit/ui/timeline-vm.test.ts` | F-04 a running feed that has only just started does not say "no length logged" | passing (holds before the feature) |
+| D-12, F-07 | 2 | `tests/unit/ui/twice-texts.test.ts` | D-12 F-07 each card is titled as in the Timeline | failing until #308, #318, #320 are built |
+| F-03, F-07 | 1 | `tests/unit/ui/feed-sides-vm.test.ts` | F-07 %s: no "0:00", with the side list shut or open | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/unit/domain/feed-sides.test.ts` | F-07 %s: every side starts and ends at the new time | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/unit/domain/feed-sides.test.ts` | F-07 a feed with a length keeps its end and its other sides | passing (holds before the feature) |
+| F-07 | 1 | `tests/unit/repo/breast-edit.test.ts` | F-07 %s: the whole feed moves and still has no length; one Undo restores it | failing until #308, #318, #320 are built |
+| D-12, F-03 | 2 | `tests/unit/domain/same-event.test.ts` | D-12 F-03 two without a length: starts 10 minutes apart are alike, 1 ms more is not | failing until #308, #318, #320 are built |
+| D-12, F-03 | 2 | `tests/unit/domain/same-event.test.ts` | D-12 F-03 one without a length: the starts decide, not the overlap | failing until #308, #318, #320 are built |
+| D-12, F-03 | 2 | `tests/unit/domain/same-event.test.ts` | D-12 F-03 one side in common is needed | failing until #308, #318, #320 are built |
+| D-12 | 2 | `tests/unit/domain/same-event.test.ts` | D-12 two feeds with a length are still compared by overlap, not by their starts | passing (holds before the feature) |
+| D-12, D-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12 D-10 across home midnight and two zones only the instants count | failing until #308, #318, #320 are built |
+| D-12, F-03 | 2 | `tests/unit/domain/same-event.test.ts` | D-12 F-03 the same feed from two phones is asked about as "Logged twice?"; left then right is no question | failing until #308, #318, #320 are built |
+| D-12, N-10 | 2 | `tests/unit/domain/same-event.test.ts` | D-12 N-10 5,000 feeds without a length at one time: still at most 20 comparisons for each | failing until #308, #318, #320 are built |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13 breast time %s: %i ms shows "%s" | failing until #308, #318, #320 are built |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13 sleep and "ago" texts keep rounding down | passing (holds before the feature) |
+| F-07, F-03 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 F-03 the edit form says that no length is logged, never 0:00 | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 <a later\|an earlier> start moves the whole feed: End follows, every side moves, still no length | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 changing only the day moves the whole feed, one side | failing until #308, #318, #320 are built |
+| F-07, D-10 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 D-10 the day changed across the autumn clock change, in the entry's own zone: 9 PM stays 9 PM, both ends | failing until #308, #318, #320 are built |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 Save with nothing changed writes nothing | passing (holds before the feature) |
+| F-07, F-08 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 F-08 a comment alone gives the feed no length | passing (holds before the feature) |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 an entered end stores a length, and a later change of Start keeps that end | passing (holds before the feature) |
+| F-07 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 the feed moved and then given an end: the length runs from the new start | failing until #308, #318, #320 are built |
+| F-07, F-15 | 1 | `tests/integration/breast-no-length.spec.ts` | F-07 F-15 the Timeline row of a feed with no length logged says so | failing until #308, #318, #320 are built |
