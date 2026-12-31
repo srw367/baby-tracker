@@ -204,6 +204,19 @@ describe('S-11.1 doses of two medicines: the newest dose and the doses per day o
     expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 1, 2]);
   });
 
+  // statsData sorts by start, so the entries are put in another order after it.
+  test('S-11.1 entries handed over in no order of time: the newest dose, its name and the counts are still right', () => {
+    const entries = [
+      give(1, est('2027-01-14 09:00'), { id: PRODUCT, label: 'Sample' }),
+      give(2, est('2027-01-15 18:00'), { id: PRODUCT, label: 'Sample drops' }),
+      give(3, est('2027-01-13 08:00'), { id: PRODUCT, label: 'Sample other' }),
+    ];
+    const got = careFigures({ ...statsData(entries), entries }, statsDays('2027-01-09', '2027-01-15', NY), 'us', LINE);
+    expect(got.medicines.map((m) => [m.label, m.lastStart, doses(m)])).toEqual([
+      ['Sample drops', est('2027-01-15 18:00'), [0, 0, 0, 0, 1, 1, 1]],
+    ]);
+  });
+
   test('S-11.1 D-05 a deleted dose is not the newest and is not counted', () => {
     const got = figures([
       give(1, est('2027-01-14 08:00')),
