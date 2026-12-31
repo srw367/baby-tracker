@@ -8,6 +8,8 @@
 // repaints from the stored entry; Stop is queued last and only stops when its own flush succeeded.
 import type { Entry, SleepEntry } from '../../domain/types';
 import { createFormFrame } from '../components/form-frame';
+import { holdPress } from '../components/hold-press';
+import { createNapWarning } from '../components/nap-warning';
 import { createRatingField } from '../components/rating';
 import { createRunningFields } from '../components/running-fields';
 import type { FlushMode } from '../components/running-fields';
@@ -231,6 +233,13 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     const elapsedEl = h('p', { class: 'timer-big' });
 
     // ---- type: Nap | Night
+    // Its button taps the Nap chip, so it saves through the same queue (F-23).
+    const napWarning = createNapWarning(() => {
+      const nap = typeChips.el.querySelector('button')!;
+      nap.click();
+      nap.focus();
+    });
+    const warnNap = () => napWarning.update(type, entry.start, entry.startZone);
     const typeChips = createRunningType<SleepType>({
       label: 'Sleep type',
       options: (['nap', 'night'] as const).map((t) => [t, sleepTypeText(t)] as const),
@@ -241,6 +250,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
         type = t;
         frame.setTitle(runningTitle(t));
         ratingField.setType(t);
+        warnNap();
       },
     });
     const ratingField = createRatingField({
@@ -303,6 +313,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       },
     });
 
+    typeChips.el.append(napWarning.el); // right below the chips
     frame.body.append(
       typeChips.el,
       elapsedEl,
@@ -314,6 +325,8 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
     );
     root.append(frame.el);
     frame.errorByTap();
+    // A box that comes when the Started time is left would move Stop from under the tap that left it (#126).
+    holdPress(frame.body);
 
     // ---- display, from the stored UTC time only
     const paint = (now: number) => {
@@ -321,6 +334,7 @@ function runSleep(root: HTMLElement, ctx: Parameters<Screen>[1], first: SleepEnt
       elapsedEl.textContent = formatElapsed(vm.elapsedMs);
       started.paint(entry.start, entry.startZone);
       stop.paint(vm.overLimit);
+      warnNap();
     };
     paint(ctx.now());
     if (buildTimerCard(entry, ctx.now()).overLimit) stop.focusEnd();

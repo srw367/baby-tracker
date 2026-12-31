@@ -19,6 +19,7 @@ import { holdPress } from '../components/hold-press';
 import { createFormFrame } from '../components/form-frame';
 import { createGrowthBoxes } from '../components/growth-boxes';
 import { createRatingField } from '../components/rating';
+import { createNapWarning } from '../components/nap-warning';
 import { createStepper } from '../components/stepper';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -251,12 +252,22 @@ function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
   const toggles = (['nap', 'night'] as const).map((t) => ({ t, b: h('button', { type: 'button', class: 'chip', 'aria-pressed': String(t === type) }, sleepTypeText(t)) }));
   // A stopped sleep is not prompted: the rating is one row until opened (the second ask at Stop is decision 100).
   const ratingField = createRatingField({ type, rating, skipped: true, onRate: (r) => (rating = r) });
+  // The nap warning (F-23) goes by the form: its type and start, in the entry's own zone. It changes nothing by itself.
+  let startChoice: TimeChoice = { mode: 'at', at: e.start, via: 'picker' };
+  const napWarning = createNapWarning(() => {
+    toggles[0]!.b.click();
+    toggles[0]!.b.focus();
+  });
+  const warnNap = () => napWarning.update(type, resolveTime(startChoice) ?? ctx.now(), e.startZone);
+  warnNap();
+  const offTick = ctx.ticker.onTick(warnNap); // a start left on Now moves with the clock
   for (const { t, b } of toggles) {
     b.addEventListener('click', () => {
       type = t;
       typeError.hidden = true;
       for (const x of toggles) x.b.setAttribute('aria-pressed', String(x.t === type));
       ratingField.setType(type);
+      warnNap();
     });
   }
   const settle = createStepper({
@@ -287,11 +298,20 @@ function sleepPart(e: SleepEntry, ctx: AppContext, homeZone: IanaZone): Part {
     showTime: true,
     timeLabel: 'Start',
     els: [
-      h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...toggles.map((x) => x.b)), typeError),
+      h('div', { class: 'field', role: 'group', 'aria-label': 'Sleep type' }, h('div', { class: 'chips' }, ...toggles.map((x) => x.b)), typeError, napWarning.el),
       ratingField.el,
     ],
     optional: [h('div', { class: 'field', role: 'group', 'aria-label': 'Time to put down (optional)' }, h('div', { class: 'field-label' }, 'Time to put down (optional)'), settle.el)],
     isDirty: () => changed() || endHoldsText(),
+    holdPresses: true, // the warning comes and goes above Save when a typed time is left (#126)
+    timeChanged(start) {
+      startChoice = start;
+      warnNap();
+    },
+    dispose() {
+      offTick();
+      endParts.dispose?.();
+    },
     check() {
       const r = parseSettle(settleText);
       const issues: Issue[] = 'issue' in r ? [r.issue] : [];
