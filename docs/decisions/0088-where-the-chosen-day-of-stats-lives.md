@@ -1,7 +1,7 @@
 # 0088. Where the chosen day of Stats lives
 
 - Date: 2026-12-31
-- Status: proposed
+- Status: accepted
 - Requirements: S-20, S-08
 
 ## Context

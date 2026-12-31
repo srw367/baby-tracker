@@ -2,7 +2,7 @@
 
 Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, S-19 to S-23, and the
 correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085, 0087 and 0088. Sections 6.1 to
-6.3 (#315) are proposed; their words wait for the PO.
+6.3 (#315) are approved by the PO, 2026-12-31 (decision 460).
 
 All of it is worked out on the phone from the stored entries. There is no change to storage,
 schema, sync or server, no library and no network call [P-01, P-09]. Examples are made up.
