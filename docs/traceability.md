@@ -5573,19 +5573,19 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 %s: the question shows and can be answered | failing (#270) |
-| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 listed on an earlier page: hidden while the first sync is under way, shown once it stops | failing (#270) |
-| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 still shown after the app is closed and opened again | failing (#270) |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 stopped by update-app: the question is stored and hidden, and shows once the app is updated and the first sync is finished | passing |
 | D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 a first sync merely under way stays hidden after a restart, until it is finished | passing |
-| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 the app updated and the first sync goes on: hidden again until it is finished | failing (#270) |
-| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.94 #270 another server joined after the stop: its first sync hides while under way | failing (#270) |
-| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 $table: the late `same` is ignored | failing (#270) |
-| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late `%s` with a record does not bring back the old values | failing (#270) |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 $table: the late `same` is ignored | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late `%s` with a record does not bring back the old values | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late reply still lists a `lost` version that the row does not have | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late record of a newer app neither holds the row nor lists the values the row has | passing |
 | D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.7 #270 a later reply with a higher rev is still taken | passing |
 | D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.7 #270 the same reply applied twice changes nothing | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 an offer answered `same` with a lower rev takes it | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 then the fetch and the check: the phone agrees with the server, no mismatch is left | passing |
-| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a late offer reply does not lower a rev that has risen since the offer was sent | failing (#270) |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a late offer reply does not lower a rev that has risen since the offer was sent | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a refused offer of a row with a rev still marks it unsent | passing |
 
 D-04.8 guards the fix of D-04.6: after a server restore an offer can rightly be answered with a lower rev. Ignoring every lower rev leaves the phone with a mismatch that the daily check can't repair; the simulation's fixed seeds pass all the same, so only these tests show it.
+
+A first sync stopped by `update-app` keeps its question hidden (accepted, design 4.5, decision 435). The simulation (`tests/unit/sync/simulation.test.ts`, SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back) counts that one hidden question as told, and only if it is stored and shows once the first sync is no longer under way (seeds 266040, 267356).
