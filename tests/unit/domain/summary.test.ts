@@ -13,8 +13,8 @@ import { buildBottle, buildBreast, buildDiaper, buildRunningBreast, buildRunning
 //   NightSummary = { label: 'last' | 'tonight'; asleepMs: number; wakeCount: number; longestMs: number;
 //                    segments: { start: UtcMs; end: UtcMs; running: boolean }[];   // sorted by start; end = (entry end ?? now)
 //                    firstStart: UtcMs; lastEnd: UtcMs | null }                    // lastEnd null while the last sleep runs
-//   null when the chosen window holds no live night sleep. Window W(D) = [18:00 D-1, 12:00 D) in homeZone, by START.
-//   From 18:00 home time, if any night sleep started in W(tomorrow) it is 'tonight'; otherwise W(today) is 'last'.
+//   null when the chosen window holds no live night sleep. Window W(D) = [16:00 D-1, 12:00 D) in homeZone, by START.
+//   From 16:00 home time, if any night sleep started in W(tomorrow) it is 'tonight'; otherwise W(today) is 'last'.
 //   Deleted entries and naps are ignored.
 // summarizeDay (DaySummary) also gains: feedCount now INCLUDES solids; breastCount; bottleCount;
 //   solids: { count; lastStart: UtcMs | null }; naps: { count; ms } (naps that START in the day, full length, running to now).
@@ -262,8 +262,8 @@ describe('S-13.10 naps today: those that START in the day, full length', () => {
   });
 });
 
-describe('S-13.11 last night window (ADR 0030): night sleeps that START in [18:00 D-1, 12:00 D) home time', () => {
-  // Day D = 15 Jan 2027 (EST, UTC-5): window [2027-01-14T23:00Z, 2027-01-15T17:00Z). Now = 15:00 EST.
+describe('S-13.11 last night window (ADR 0030): night sleeps that START in [16:00 D-1, 12:00 D) home time', () => {
+  // Day D = 15 Jan 2027 (EST, UTC-5): window [2027-01-14T21:00Z, 2027-01-15T17:00Z). Now = 15:00 EST.
   const NOW15 = at('2027-01-15T20:00:00Z');
   const night = (n: number, startIso: string, endIso: string | null) => sleep(n, startIso, endIso, 'night');
   const half = (n: number, startIso: string) => night(n, startIso, new Date(at(startIso) + 30 * MIN).toISOString());
@@ -272,10 +272,10 @@ describe('S-13.11 last night window (ADR 0030): night sleeps that START in [18:0
     expect(summarizeNight([], NOW15, NY)).toBeNull();
     expect(summarizeNight([sleep(1, '2027-01-15T05:00:00Z', '2027-01-15T06:00:00Z', 'nap'), { ...night(2, '2027-01-15T01:00:00Z', '2027-01-15T02:00:00Z'), deleted: 1 as const }], NOW15, NY)).toBeNull();
   });
-  test('S-13.11 window edges by START: 17:59 EST (22:59Z) out, 18:00 EST (23:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out', () => {
-    const r = summarizeNight([half(1, '2027-01-14T22:59:00Z'), half(2, '2027-01-14T23:00:00Z'), half(3, '2027-01-15T16:59:00Z'), half(4, '2027-01-15T17:00:00Z')], NOW15, NY)!;
+  test('S-13.11 window edges by START: 15:59 EST (20:59Z) out, 16:00 EST (21:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out', () => {
+    const r = summarizeNight([half(1, '2027-01-14T20:59:00Z'), half(2, '2027-01-14T21:00:00Z'), half(3, '2027-01-15T16:59:00Z'), half(4, '2027-01-15T17:00:00Z')], NOW15, NY)!;
     expect(r.label).toBe('last');
-    expect(r.segments.map((x) => x.start)).toEqual([at('2027-01-14T23:00:00Z'), at('2027-01-15T16:59:00Z')]);
+    expect(r.segments.map((x) => x.start)).toEqual([at('2027-01-14T21:00:00Z'), at('2027-01-15T16:59:00Z')]);
     expect(r.asleepMs).toBe(60 * MIN);
     expect(r.wakeCount).toBe(1);
   });
@@ -313,14 +313,14 @@ describe('S-13.11 last night window (ADR 0030): night sleeps that START in [18:0
     const r = summarizeNight([night(1, '2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z')], at('2027-01-16T00:00:00Z'), NY)!;
     expect(r).toMatchObject({ label: 'last', asleepMs: 180 * MIN });
   });
-  test('S-13.11 at 17:59 EST (22:59Z) before 18:00 home time (17:59) Home shows the current window as last night', () => {
-    const r = summarizeNight([night(1, '2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z')], at('2027-01-15T22:59:00Z'), NY)!;
+  test('S-13.11 at 15:59 EST (20:59Z), before 16:00 home time, Home shows the current window as last night', () => {
+    const r = summarizeNight([night(1, '2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z')], at('2027-01-15T20:59:00Z'), NY)!;
     expect(r.label).toBe('last');
   });
   test.each([
-    ['fall back', '2026-11-01', '2026-10-31T22:00:00Z', '2026-11-01T17:00:00Z'],
-    ['spring forward', '2026-03-08', '2026-03-07T23:00:00Z', '2026-03-08T16:00:00Z'],
-  ])('TZ-04 %s %s: window edges use wall-clock 18:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in', (_n, _d, startZ, endZ) => {
+    ['fall back', '2026-11-01', '2026-10-31T20:00:00Z', '2026-11-01T17:00:00Z'],
+    ['spring forward', '2026-03-08', '2026-03-07T21:00:00Z', '2026-03-08T16:00:00Z'],
+  ])('TZ-04 %s %s: window edges use wall-clock 16:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in', (_n, _d, startZ, endZ) => {
     const before = (iso: string) => new Date(at(iso) - MIN).toISOString();
     const now = at(endZ) + 3 * HOUR;
     const r = summarizeNight([half(1, before(startZ)), half(2, startZ), half(3, before(endZ)), half(4, endZ)], now, NY)!;
@@ -342,8 +342,96 @@ describe('S-13.11 last night window (ADR 0030): night sleeps that START in [18:0
   });
 });
 
+describe('S-13.50 the night starts at 4 PM (PO 2026-12-30, #285, ADR 0030 amendment 2)', () => {
+  // Day D = 15 Jan 2027 (EST, UTC-5): W(D) = [14 Jan 21:00Z, 15 Jan 17:00Z). W(D+1) starts 15 Jan 21:00Z.
+  const night = (n: number, startIso: string, endIso: string | null) => sleep(n, startIso, endIso, 'night');
+  const ten = (n: number, startIso: string) => night(n, startIso, new Date(at(startIso) + 10 * MIN).toISOString());
+  const seg = (a: string, b: string, running = false) => ({ start: at(a), end: at(b), running });
+  const NOW15 = at('2027-01-15T20:00:00Z'); // 15:00 EST
+
+  test('S-13.50 starts at 15:59 and at noon are out; 16:00, 17:30 and 18:00 are in', () => {
+    // EST: 15:59, 16:00, 17:30, 18:00 on the 14th; 12:00 on the 15th.
+    const r = summarizeNight(
+      [ten(1, '2027-01-14T20:59:00Z'), ten(2, '2027-01-14T21:00:00Z'), ten(3, '2027-01-14T22:30:00Z'), ten(4, '2027-01-14T23:00:00Z'), ten(5, '2027-01-15T17:00:00Z')],
+      NOW15,
+      NY,
+    )!;
+    expect(r.segments.map((x) => x.start)).toEqual([at('2027-01-14T21:00:00Z'), at('2027-01-14T22:30:00Z'), at('2027-01-14T23:00:00Z')]);
+    expect(r).toMatchObject({ label: 'last', asleepMs: 30 * MIN, wakeCount: 2 });
+  });
+
+  test('S-13.50 a night of three sleeps, the first at 16:30: asleep, wake-ups and longest include it; a 17:00 nap does not', () => {
+    // 16:30-20:00 EST (210), 21:00-23:00 EST (120), 00:00-03:00 EST (180). Nap 17:00-18:00 EST on the 14th.
+    const r = summarizeNight(
+      [
+        night(1, '2027-01-14T21:30:00Z', '2027-01-15T01:00:00Z'),
+        night(2, '2027-01-15T02:00:00Z', '2027-01-15T04:00:00Z'),
+        night(3, '2027-01-15T05:00:00Z', '2027-01-15T08:00:00Z'),
+        sleep(4, '2027-01-14T22:00:00Z', '2027-01-14T23:00:00Z', 'nap'),
+      ],
+      NOW15,
+      NY,
+    )!;
+    expect(r).toEqual({
+      label: 'last',
+      asleepMs: 510 * MIN,
+      wakeCount: 2,
+      longestMs: 210 * MIN,
+      segments: [seg('2027-01-14T21:30:00Z', '2027-01-15T01:00:00Z'), seg('2027-01-15T02:00:00Z', '2027-01-15T04:00:00Z'), seg('2027-01-15T05:00:00Z', '2027-01-15T08:00:00Z')],
+      firstStart: at('2027-01-14T21:30:00Z'),
+      lastEnd: at('2027-01-15T08:00:00Z'),
+    });
+  });
+
+  test('S-13.50 a nap at 17:00 today stays in the day naps and never turns the card into "tonight"', () => {
+    const entries = [night(1, '2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z'), sleep(2, '2027-01-15T22:00:00Z', '2027-01-15T22:45:00Z', 'nap')];
+    const now = at('2027-01-15T23:00:00Z'); // 18:00 EST
+    expect(summarizeNight(entries, now, NY)).toMatchObject({ label: 'last', asleepMs: 180 * MIN, wakeCount: 0 });
+    expect(summarizeDay(entries, JAN15, now, 'us').naps).toEqual({ count: 1, ms: 45 * MIN });
+    // With a night sleep from 16:15 EST the card is tonight's, and the 17:00 nap is still not part of it.
+    const tonight = [...entries, night(3, '2027-01-15T21:15:00Z', '2027-01-15T21:45:00Z')];
+    expect(summarizeNight(tonight, now, NY)).toMatchObject({ label: 'tonight', asleepMs: 30 * MIN, wakeCount: 0, lastEnd: at('2027-01-15T21:45:00Z') });
+    expect(summarizeDay(tonight, JAN15, now, 'us').naps).toEqual({ count: 1, ms: 45 * MIN });
+  });
+
+  const lastNight = () => night(1, '2027-01-15T01:00:00Z', '2027-01-15T04:00:00Z');
+
+  test('S-13.51 "tonight" from 16:00: a night sleep started at 16:00 EST, now 16:00 and 16:10', () => {
+    const entries = [lastNight(), night(2, '2027-01-15T21:00:00Z', null)];
+    expect(summarizeNight(entries, at('2027-01-15T21:00:00Z'), NY)).toMatchObject({ label: 'tonight', asleepMs: 0, lastEnd: null });
+    expect(summarizeNight(entries, at('2027-01-15T21:10:00Z'), NY)).toMatchObject({ label: 'tonight', asleepMs: 10 * MIN, wakeCount: 0, firstStart: at('2027-01-15T21:00:00Z') });
+  });
+
+  test('S-13.51 after 16:00 with no night sleep since 16:00 it stays last night: one started at 15:59 does not count', () => {
+    const entries = [lastNight(), night(2, '2027-01-15T20:59:00Z', '2027-01-15T21:30:00Z')];
+    expect(summarizeNight(entries, at('2027-01-15T22:00:00Z'), NY)).toMatchObject({ label: 'last', asleepMs: 180 * MIN, wakeCount: 0 });
+  });
+
+  test.each([
+    // Home zone NY. 16:00 on the change day itself: EST (21:00Z) in November, EDT (20:00Z) in March.
+    ['fall back', '2026-11-01', '2026-11-01T06:00:00Z', '2026-11-01T21:00:00Z'],
+    ['spring forward', '2026-03-08', '2026-03-08T06:00:00Z', '2026-03-08T20:00:00Z'],
+  ])('TZ-04 S-13.52 %s %s: "tonight" starts at wall-clock 16:00 on the change day', (_n, _d, lastStart, fourPm) => {
+    const iso = (t: number) => new Date(t).toISOString();
+    const last = night(1, lastStart, iso(at(lastStart) + HOUR));
+    const early = night(2, iso(at(fourPm) - MIN), iso(at(fourPm)));
+    const now = at(fourPm) + 30 * MIN;
+    expect(summarizeNight([last, early], now, NY)).toMatchObject({ label: 'last', asleepMs: HOUR });
+    expect(summarizeNight([last, early, night(3, iso(at(fourPm)), null)], now, NY)).toMatchObject({ label: 'tonight', asleepMs: 30 * MIN, firstStart: at(fourPm) });
+  });
+
+  test('D-11 S-13.53 home zone Asia/Kolkata (UTC+5:30): the window and "tonight" use 16:00 there (10:30Z)', () => {
+    const IST = 'Asia/Kolkata';
+    const past = [ten(1, '2027-01-14T10:29:00Z'), ten(2, '2027-01-14T10:30:00Z')];
+    const now = at('2027-01-15T09:30:00Z'); // 15:00 IST on the 15th
+    expect(summarizeNight(past, now, IST)!.segments.map((x) => x.start)).toEqual([at('2027-01-14T10:30:00Z')]);
+    const running = night(3, '2027-01-15T10:30:00Z', null);
+    expect(summarizeNight([...past, running], at('2027-01-15T11:00:00Z'), IST)).toMatchObject({ label: 'tonight', asleepMs: 30 * MIN, firstStart: at('2027-01-15T10:30:00Z') });
+  });
+});
+
 describe('S-13.13 last night merges overlapping night sleeps (ADR 0030 amendment 1, #84)', () => {
-  // 15 Jan 2027 EST (UTC-5), now 15:00 EST. Window [2027-01-14T23:00Z, 2027-01-15T17:00Z).
+  // 15 Jan 2027 EST (UTC-5), now 15:00 EST. Window [2027-01-14T21:00Z, 2027-01-15T17:00Z).
   const NOW15 = at('2027-01-15T20:00:00Z');
   const night = (n: number, startIso: string, endIso: string | null) => sleep(n, startIso, endIso, 'night');
   const seg = (a: string, b: string, running = false) => ({ start: at(a), end: at(b), running });
