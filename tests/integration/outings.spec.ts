@@ -18,7 +18,7 @@ import { abortNextWrites, hold } from './second-tab-support';
 import {
   CHIP_15, CHIP_30, HOUR, ID_FEED, ID_SLEEP, MIN, T, UUID, addPlaces, btn, commentBox, entryOf, expectBefore, fixClock,
   getAll, goTo, group, main, ofKind, open, openComment, patchRaw, putRaw, seedBreast, seedSleep, setNow, setTime,
-  startedChip, stopBtn, timers, toast, undoBtn, type Stored,
+  startedChip, stopBtn, timers, toast, undoBtn, writeUnseen, type Stored,
 } from './support';
 
 test.use({ timezoneId: 'America/New_York' });
@@ -151,7 +151,8 @@ test.describe('F-14.2 two taps start an outing', () => {
     await start(page, context, baseURL);
     await goTo(page, '#/log/outing');
     await expect(btn(page, 'Outing')).toBeVisible();
-    await putRaw(page, 'entries', running()); // written past the app's own store: the screen has not seen it
+    // Written past the app's own store, and after the screen's live query has read: the screen has not seen it (#239).
+    await writeUnseen(page, () => putRaw(page, 'entries', running()));
     await pastBurst(page);
     await btn(page, 'Outing').click();
     await expect(main(page).getByText('An outing is already running since 9:30 PM.', { exact: true })).toBeVisible();
