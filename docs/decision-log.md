@@ -447,3 +447,8 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 439 | 2026-12-31 | The two messages about a medicine entry that can't be read are approved as built. | PO | #294, S-18, F-20 |
 | 440 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats syncs at once. | PO | #306, D-13 |
 | 441 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats to sync is a requirement of its own: D-13, Phase 2. 72 requirements. Priority Must. | PO | #306, D-13, D-02 |
+| 442 | 2026-12-31 | Solids screen approved, opened from the end of the Feeds tab: solids per day, foods with reactions in a section of their own, and all foods. Drawing 8 in `docs/wireframes/charts/`. | PO | S-17, S-02 |
+| 443 | 2026-12-31 | On screen, the 1 to 5 rating of a sleep is called "Put-down" ("Put-down 3/5"), in the Timeline and on the Sleep charts. Stored data, export and scale stay as they are. | PO | #308, F-15, S-15, S-16 |
+| 444 | 2026-12-31 | The way the charts behave becomes requirements of its own, S-19 to S-23: full days only in averages, a chosen day and a table, the Stats screen and its tabs, what is left out is said, and the Solids screen. 77 requirements. Priority Must. Wording approved for the first builds. | PO | S-19 to S-23 |
+| 445 | 2026-12-31 | Sleep per day shows whole nights, like Home: the night that ended that morning plus that day's naps, instead of a cut at midnight. S-01 reworded. A night sleep that starts between noon and 4 PM counts for the next morning (PM). | PO | #312, S-01, amends ADR 0080, 0081 |
+| 446 | 2026-12-31 | A night sleep that starts between noon and 4 PM gives a warning, because it is really a nap: F-23, Phase 4. 78 requirements. Priority Must. Wording approved for the first builds. | PO | #313, F-23, F-02 |
