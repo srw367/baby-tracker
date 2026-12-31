@@ -5472,12 +5472,12 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 starts at 15:59 and at noon are out; 16:00, 17:30 and 18:00 are in | failing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a night of three sleeps, the first at 16:30: asleep, wake-ups and longest include it; a 17:00 nap does not | failing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a nap at 17:00 today stays in the day naps and never turns the card into "tonight" | failing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 "tonight" from 16:00: a night sleep started at 16:00 EST, now 16:00 and 16:10 | failing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 after 16:00 with no night sleep since 16:00 it stays last night: one started at 15:59 does not count | failing |
-| TZ-04, S-13 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 S-13.52 %s %s: "tonight" starts at wall-clock 16:00 on the change day (test.each: fall back 2026-11-01, spring forward 2026-03-08) | failing |
-| D-11, S-13 | 1 | `tests/unit/domain/summary.test.ts` | D-11 S-13.53 home zone Asia/Kolkata (UTC+5:30): the window and "tonight" use 16:00 there (10:30Z) | failing |
-| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts | failing |
-| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285) | failing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 starts at 15:59 and at noon are out; 16:00, 17:30 and 18:00 are in | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a night of three sleeps, the first at 16:30: asleep, wake-ups and longest include it; a 17:00 nap does not | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a nap at 17:00 today stays in the day naps and never turns the card into "tonight" | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 "tonight" from 16:00: a night sleep started at 16:00 EST, now 16:00 and 16:10 | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 after 16:00 with no night sleep since 16:00 it stays last night: one started at 15:59 does not count | passing |
+| TZ-04, S-13 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 S-13.52 %s %s: "tonight" starts at wall-clock 16:00 on the change day (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
+| D-11, S-13 | 1 | `tests/unit/domain/summary.test.ts` | D-11 S-13.53 home zone Asia/Kolkata (UTC+5:30): the window and "tonight" use 16:00 there (10:30Z) | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285) | passing |

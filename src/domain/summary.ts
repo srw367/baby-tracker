@@ -155,13 +155,16 @@ export interface NightSummary {
   lastEnd: UtcMs | null;
 }
 
-/** W(D) = [18:00 on D-1, 12:00 on D) in the home zone (wall-clock ends, DST-safe). ADR 0030. */
+/** The hour a home night starts, and from which Home can say "tonight". */
+const NIGHT_START_HOUR = 16;
+
+/** W(D) = [16:00 on D-1, 12:00 on D) in the home zone (wall-clock ends, DST-safe). ADR 0030 amendment 2. */
 function nightWindow(dayKey: string, zone: IanaZone): Bounds {
   const at = (key: string, hour: number): UtcMs => {
     const [year, month, day] = key.split('-').map(Number) as [number, number, number];
     return fromLocal({ year, month, day, hour, minute: 0 }, zone);
   };
-  return { start: at(addDays(dayKey, -1), 18), end: at(dayKey, 12) };
+  return { start: at(addDays(dayKey, -1), NIGHT_START_HOUR), end: at(dayKey, 12) };
 }
 
 /** Night sleeps that START in the window, by UTC; "tonight" once one has started in tomorrow's window. */
@@ -171,7 +174,7 @@ export function summarizeNight(entries: Entry[], now: UtcMs, homeZone: IanaZone)
   const pick = (w: Bounds) => nights.filter((e) => e.start >= w.start && e.start < w.end).sort((a, b) => a.start - b.start);
   let label: NightSummary['label'] = 'last';
   let chosen = pick(nightWindow(today, homeZone));
-  if (now >= fromLocal({ ...partsOf(today), hour: 18, minute: 0 }, homeZone)) {
+  if (now >= fromLocal({ ...partsOf(today), hour: NIGHT_START_HOUR, minute: 0 }, homeZone)) {
     const tonight = pick(nightWindow(addDays(today, 1), homeZone));
     if (tonight.length > 0) {
       label = 'tonight';
