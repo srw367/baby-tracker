@@ -40,6 +40,9 @@ function whenText(t: UtcMs, c: Clock): string {
   return dayKeyOf(t, c.homeZone) === dayKeyOf(c.now, c.homeZone) ? clock : `${dayText(t, c.homeZone)}, ${clock}`;
 }
 
+/** Pull down to sync (D-13). The result's words are headerLine's. */
+export const PULL_TEXT = { pull: 'Pull down to sync', ready: 'Let go to sync', syncing: 'Syncing\u2026' };
+
 /** The line at the top of Home; null on a phone that was never connected, or that a parent disconnected. */
 export function headerLine(s: SyncStatus, c: Clock): string | null {
   const waiting = s.waiting > 0 ? ` \u00b7 ${s.waiting} waiting` : '';
