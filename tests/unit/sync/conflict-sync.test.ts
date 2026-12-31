@@ -1,6 +1,6 @@
 // sync-and-server.md section 4.5 (ADR 0077) with two phones and the real server (tests/sim/): both phones ask about a
 // conflict, and the first answer settles it. Skipped without the server's Python unless BT_SIM_REQUIRE=1. Made-up data only.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { python, startServer, type SimServer } from '../../sim/server';
 import { World, type Phone, type Row } from '../../sim/world';
 import { buildExport } from '../../../src/io/export-json';
@@ -40,6 +40,7 @@ describe.skipIf(!python)('a conflict question on both phones, with the real serv
     await world.drain();
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     await world.close();
   });
 
@@ -508,5 +509,69 @@ describe.skipIf(!python)('a conflict question on both phones, with the real serv
     expect(await questions(b)).toEqual([]);
     expect((await questions(a)).length).toBeLessThanOrEqual(1);
     world.verify();
+  });
+
+  // ---- The same version replaced twice (ADR 0086, #297) ----------------------------------
+
+  /** The private parts of the simulation that the cases below use: its questions, and its check of them (4.5). */
+  const simulation = () => world as unknown as { questions(): { names: string[] }[]; checkQuestions(): Promise<void> };
+
+  test.each([
+    ['3 hours ahead', 'as it is'],
+    ['3 hours ahead', 'wiped and connected again'],
+    ['right', 'as it is'],
+    ['right', 'wiped and connected again'],
+  ] as const)('D-12.100 D-04 #297 one phone\'s clock was %s when it logged, the other phone %s: both ask about the new conflict', async (clock, then) => {
+    // While the real time is behind the entry's createdAt, every edit gets it as updatedAt: a version made again is the same.
+    a.skew = clock === 'right' ? 0 : 3 * 60 * MIN;
+    const id = await logs(a);
+    await syncAll();
+    a.skew = 0;
+    await conflict(id);
+    await asked([ROBIN], [ROBIN]);
+    await answers(b, 'use-other'); // Robin's version again
+    const { createdAt, updatedAt } = await row(b, id);
+    expect(updatedAt === createdAt, 'the edit is held at createdAt').toBe(clock !== 'right');
+    await notes(a, id, 'unseen'); // Alex has not heard of the answer
+    await sync(b, a, b);
+    expect(await same(id)).toMatchObject({ comment: 'unseen' });
+    if (then === 'wiped and connected again') {
+      await world.step(['wipe', 1, 0, 0]);
+      await world.connect(b);
+      await world.drain();
+      await syncAll();
+    }
+    await asked([ROBIN], [ROBIN]);
+    await simulation().checkQuestions(); // it judges by the newest name too
+    world.verify();
+    await answers(b, 'keep');
+    await sync(b, a);
+    await nothingAsked();
+    await simulation().checkQuestions();
+    world.verify();
+  });
+
+  // The simulation's own rule (tests/sim/world.ts): it accepts a phone that does not ask after an Undo only when this
+  // parent's last word is an answer and the other phone asks. A phone that does not ask is made up here.
+  test.each([
+    ['one phone, whose parent last answered', 'one', 'answered', false],
+    ['one phone, whose parent last took an answer back', 'one', 'took back', true],
+    ['both phones, though each parent last answered', 'both', 'answered', true],
+  ] as const)('D-12.101 #297 the simulation\'s check, after an Undo, with no question on %s', async (_name, hidden, word, reported) => {
+    await conflicted();
+    const undo = await answers(a, 'keep');
+    await sync(a, b);
+    await undoes(a, undo);
+    await sync(a, b);
+    await asked([ROBIN], [ROBIN]);
+    const sim = simulation();
+    for (const name of sim.questions()[0]!.names) {
+      a.did.set(name, word);
+      b.did.set(name, 'answered');
+    }
+    for (const p of hidden === 'both' ? [a, b] : [a]) vi.spyOn(p.sync, 'notices').mockResolvedValue([]);
+    await sim.checkQuestions();
+    if (reported) expect(() => world.verify()).toThrow(/does not ask .* no answer is on the server/);
+    else world.verify();
   });
 });
