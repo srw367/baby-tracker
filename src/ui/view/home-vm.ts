@@ -80,6 +80,9 @@ export function sinceText(t: TimeSince): string {
 /** "30 min", "2 h 5 min". */
 export const sleepText = (ms: number): string => minutesText(ms);
 
+/** Breast minutes round to the nearest, and any time at all is at least 1, as in the Timeline (#320). */
+export const breastText = (ms: number): string => minutesText(ms > 0 ? Math.max(1, Math.round(ms / 60_000)) * 60_000 : 0);
+
 /** "4 oz", "118.29 ml" (the total is already rounded to 2 decimals). */
 export const volumeText = (v: DaySummary['bottleVolume']): string => `${v.value} ${v.unit}`;
 
