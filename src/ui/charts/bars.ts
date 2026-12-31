@@ -11,7 +11,8 @@ export interface BarsVm {
   title: string;
   unit: BarUnit; // time: parts and average are milliseconds
   columns: { day: DayKey; state: DayState; parts: number[] | null; text: string }[]; // parts bottom up; null is a gap
-  series: string[]; // the name of each part, for the legend; none: the chart has no legend
+  series: string[]; // the name of each part, for the legend; none: no legend but for a gap with `gapText`
+  gapText?: string; // what the legend calls the dashed box, if not 'nothing logged'
   average: { value: number; text: string } | null;
   notes: string[];
   table: { head: string[]; rows: string[][] };
@@ -117,7 +118,13 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
     const { x, width: w } = slots[i]!;
     const centre = x + w / 2;
     if (c.parts === null) {
-      svg.append(s('rect', { class: 'gap', x, y: TOP - 7, width: w, height: plot + 7 }));
+      // One box from the first to the last day of a run of gaps, drawn at its first day.
+      if (i === 0 || vm.columns[i - 1]!.parts !== null) {
+        let last = i;
+        while (vm.columns[last + 1]?.parts === null) last += 1;
+        const to = slots[last]!;
+        svg.append(s('rect', { class: 'gap', x, y: TOP - 7, width: to.x + to.width - x, height: plot + 7 }));
+      }
     } else {
       const hollow = isHollow(c.state);
       const marks = stack(c.parts, top, plot);

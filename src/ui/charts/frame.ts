@@ -10,15 +10,19 @@ export interface LegendItem {
   text: string;
 }
 
-/** Only what the chart shows. A chart without series names has no legend. */
+/** A line may not break inside a duration such as '3 h 20 min'. */
+const unbroken = (text: string): string => text.replace(/\d+ h \d+ min|\d+ min/g, (d) => d.replaceAll(' ', '\u00a0'));
+
+/** Only what the chart shows. A chart without series names has a legend only for a gap it has words for. */
 export function legendItems(vm: BarsVm): LegendItem[] {
-  if (vm.series.length === 0) return [];
+  const gap = vm.columns.some((c) => c.parts === null);
+  if (vm.series.length === 0) return gap && vm.gapText ? [{ look: 'gap', text: vm.gapText }] : [];
   const items: LegendItem[] = [];
   vm.series.forEach((text, i) => {
     if (vm.columns.some((c) => (c.parts?.[i] ?? 0) > 0)) items.push({ look: `p${i as 0 | 1}`, text });
   });
   if (vm.columns.some((c) => c.parts !== null && isHollow(c.state))) items.push({ look: 'hollow', text: 'not in the average' });
-  if (vm.columns.some((c) => c.parts === null)) items.push({ look: 'gap', text: 'nothing logged' });
+  if (gap) items.push({ look: 'gap', text: vm.gapText ?? 'nothing logged' });
   return items;
 }
 
@@ -77,7 +81,7 @@ export function chartFrame({ openDay }: { openDay?: (day: DayKey) => void } = {}
   function showDay(): void {
     const i = index();
     dayName.textContent = dayText(vm!.columns[i]!.day);
-    line.textContent = vm!.columns[i]!.text;
+    line.textContent = unbroken(vm!.columns[i]!.text);
     // aria-disabled keeps the focus on a button that reached the end.
     prev.setAttribute('aria-disabled', String(i === 0));
     next.setAttribute('aria-disabled', String(i === vm!.columns.length - 1));

@@ -45,7 +45,8 @@ function chart(
     const mark = logged(d) ? MARK[d.state] : undefined;
     return {
       column: { day: d.day, state: d.state, parts, text: mark ? `${text}, ${mark}` : text },
-      row: [mark ? `${dayText(d.day)}\n${mark}` : dayText(d.day), ...cells],
+      // In a narrow table the day may break after the weekday, never between month and number.
+      row: [`${dayText(d.day).replace(/ (?=\d+$)/, '\u00a0')}${mark ? `\n${mark}` : ''}`, ...cells],
     };
   });
   return {
@@ -79,6 +80,7 @@ export function sleepVm({ days, averages, longTimers }: Figures, unreadable: num
     const text = duration(minutes(d.longestMs));
     return { parts: [d.longestMs], text, cells: [text] };
   });
+  longest.gapText = 'nothing logged, or no sleep ended';
 
   // What is left out of everything is said once, under the first chart.
   if (unreadable) {
