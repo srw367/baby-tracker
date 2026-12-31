@@ -65,13 +65,13 @@ describe('D-09.26 the plan is made again when you confirm', () => {
     expect(await rawDump(h.factory, h.name)).toEqual(before);
   });
 
-  test('D-09.26 a timer started that conflicts with a running sleep in the file: refused (changed or running-conflict), nothing written', async () => {
+  test('D-09.26 F-04 a timer started here between the check and Import, beside a running sleep in the file: refused (changed), nothing written', async () => {
     const h = await openBackupHarness({ now: NOW });
     const p = await planned(h, makeFile({ entries: [fRunningSleep(2)], places: [], sharedSettings: [] }));
     await h.entries.startSleep({ type: 'night', rating: null, settleMinutes: null });
     const before = await rawDump(h.factory, h.name);
     const r = failed(await h.backup.applyImport(p.checked, p.plan, 1000));
-    expect(['changed', 'running-conflict']).toContain(r.reason);
+    expect(r.reason).toBe('changed');
     expect(await rawDump(h.factory, h.name)).toEqual(before);
   });
 
