@@ -2,6 +2,7 @@
 // under 200 ms in Node: a guard against a slow method, not against a slow phone. The best of 5 runs is held to it, so
 // that a busy CI machine does not fail the run.
 import { describe, expect, test } from 'vitest';
+import { careFigures } from '../../../src/domain/stats/care';
 import { statsDays } from '../../../src/domain/stats/days';
 import { diaperFigures } from '../../../src/domain/stats/diapers';
 import { feedFigures } from '../../../src/domain/stats/feeds';
@@ -47,6 +48,7 @@ describe('S-08.1 the figures for 92 days', () => {
     let counted = [0, 0];
     let drawn = [0, 0, 0];
     let settled = [0, 0];
+    let cared = [0, 0];
     for (let i = 0; i < 5; i++) {
       const t0 = performance.now();
       const days = statsDays(from, to, NY);
@@ -55,17 +57,20 @@ describe('S-08.1 the figures for 92 days', () => {
       const diapers = diaperFigures(data, days);
       const pattern = patternFigures(data, days, NY);
       const settling = settlingFigures(data, days, NY, synthetic.places);
+      const care = careFigures(data, days, 'us', { value: 100.4, unit: 'f' });
       best = Math.min(best, performance.now() - t0);
       columns = vm.perDay.columns.length + vm.longest.columns.length;
       counted = [feeds.averages.feeds.days, diapers.averages.wet.days];
       drawn = [pattern.days.length, pattern.days.flatMap((d) => d.bars).length, pattern.days.flatMap((d) => d.feeds).length];
       settled = [settling.averages.night.days, settling.averages.nap.days];
+      cared = [care.medicines.length, care.temperature.flatMap((d) => d.readings).length];
     }
     expect(columns).toBe(184);
     expect(Math.min(...counted)).toBeGreaterThan(0); // the made-up days have feeds and diapers to work on
     expect(drawn[0]).toBe(92);
     expect(Math.min(...drawn)).toBeGreaterThan(0); // and sleep and feeds to draw
     expect(Math.min(...settled)).toBeGreaterThan(0); // and ratings to average
+    expect(Math.min(...cared)).toBeGreaterThan(0); // and doses and temperatures
     expect(best).toBeLessThan(LIMIT_MS);
   });
 });
