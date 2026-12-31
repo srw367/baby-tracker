@@ -24,6 +24,7 @@ test('F-23.8 S-22 the Sleep tab names the start day, and the line goes after the
   await goTo(page, `#/log/sleep/${ID}`);
   await btn(page, 'Change to nap').click();
   await expect(sleepType(page, 'Nap')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(500); // Save moved up to where the button was: not the same burst of taps (ADR 0050)
   await saveBtn(page).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sleep updated' })).toBeVisible();
   await openStats(page, baseURL);
@@ -60,7 +61,7 @@ test('F-23.8 at the edges of the range: the day before it and, this evening, the
   await setNow(context, est('2026-12-30 18:00'));
   await afternoon(page, ID2, '2026-12-30'); // its bar is Thu 31, after the range
   await openStats(page, baseURL);
-  await expect(line(page)).toHaveText(/: Wed, Dec 23(, |; | and )Wed, Dec 30\. They count for the next morning\. Open a day to change them\.$/);
+  await expect(line(page)).toHaveText(/: Wed, Dec 23; Wed, Dec 30\. They count for the next morning\. Open a day to change them\.$/);
   await expect(main(page).getByText(/looks like a nap/)).toHaveCount(1);
 });
 

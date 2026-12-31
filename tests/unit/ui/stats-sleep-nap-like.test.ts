@@ -2,8 +2,8 @@
 // whole-nights-and-nap-warning.md 5). The words are the product owner's; keep them exact.
 //
 // INTERFACE: the line is one of `sleepVm(...).perDay.notes`, built from napLike and napLikeNextMorning of sleepFigures
-// (tests/unit/domain/stats-nap-like.test.ts). Days are written as in the table ("Mon, Jan 11"). The design gives no
-// separator between several days: ", ", "; " or " and " pass.
+// (tests/unit/domain/stats-nap-like.test.ts). Days are written as in the table ("Mon, Jan 11"). Several days are parted by "; ",
+// because the days hold commas.
 import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
@@ -21,7 +21,7 @@ const hour = (n: number, wall: string): Entry => night(n, est(wall), est(wall) +
 const paris = (n: number, iso: string): Entry =>
   night(n, Date.parse(iso), Date.parse(iso) + 60 * MIN, { startZone: 'Europe/Paris', endZone: 'Europe/Paris' });
 const lines = (entries: Entry[]) => vm(entries).perDay.notes.filter((n) => n.includes('looks like a nap'));
-const AND = '(, |; | and )';
+const AND = '; ';
 
 describe('F-23.8 the line', () => {
   test('F-23.8 S-22 one day: the words', () => {

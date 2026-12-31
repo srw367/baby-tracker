@@ -6,6 +6,7 @@
 // Toasts are role "status" too, so both are always found by their words.
 import { devices, expect, test } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
 import {
   ID_SLEEP, SLEEP_URL, T, addCommentBtn, backBtn, btn, changeBtn, darkScan, entryOf, expectBefore, failNextEntryWrites, fixClock, goTo, group,
   injectedLeft, main, ofKind, open, ratingBtn, ratingGroup, saveBtn, saveFailedAlert, seedSleep, setNow, setTime, skipBtn, sleepDetails,
@@ -33,6 +34,8 @@ const discardAsk = (page: Page) => page.getByText('Discard this entry?');
 const askCard = (page: Page) => page.getByRole('region', { name: 'Put-down question' });
 const rateRow = (page: Page) => main(page).getByRole('button', { name: /^Rate put-down/ });
 const sleeps = (page: Page) => ofKind(page, 'sleep');
+/** Longer than a burst of taps (ADR 0050): Save moves up to where the button was, and a quicker press on it is not taken. */
+const betweenTaps = (page: Page) => page.waitForTimeout(BURST_WAIT_MS + 100);
 const storedType = async (page: Page, id = ID_SLEEP) => sleepDetails(await entryOf(page, id)).type;
 
 async function app(page: Page, context: BrowserContext, baseURL: string | undefined, now = T, hash = '') {
@@ -121,8 +124,9 @@ test('F-23.2 past sleep: one tap makes it a nap, and it is saved as a nap', asyn
   await expect(sleepType(page, 'Nap')).toHaveAttribute('aria-pressed', 'true');
   await expect(sleepType(page, 'Night')).toHaveAttribute('aria-pressed', 'false');
   expect(await sleeps(page)).toHaveLength(0); // the form only: Save stores it
+  await betweenTaps(page);
   await saveBtn(page).click();
-  await expect(logged(page, 'Nap logged')).toBeVisible();
+  await expect(logged(page, 'Sleep logged')).toBeVisible();
   const [e] = await sleeps(page);
   expect([sleepDetails(e!).type, e!.start, e!.end]).toEqual(['nap', at('13:00'), at('15:00')]);
 });
@@ -149,6 +153,25 @@ test.describe('F-23.2 D-10 D-11 a phone in Paris, home zone Eastern', () => {
     await setTime(page, 'Start', local('13:00'));
     await shown(page);
   });
+});
+
+test('F-23.2 D-10 past sleep: the box follows the zone the sleep will get, when the phone changes zone', async ({ page, context, baseURL }) => {
+  await pastForm(page, context, baseURL);
+  await setTime(page, 'Start', local('13:00'));
+  await setTime(page, 'End', local('15:00'));
+  await sleepType(page, 'Night').click();
+  await shown(page);
+  await page.evaluate(() => {
+    const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+    Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+      return { ...real.call(this), timeZone: 'Europe/Paris' };
+    };
+  });
+  await gone(page); // 1 PM in New York is 7 PM in Paris
+  await saveBtn(page).click();
+  await expect(logged(page, 'Sleep logged')).toBeVisible();
+  const [e] = await sleeps(page);
+  expect([e!.startZone, e!.start]).toEqual(['Europe/Paris', at('13:00')]);
 });
 
 // ---------------------------------------------------------------- F-23.3 two taps, then the box
@@ -274,9 +297,26 @@ test('F-23.5 edit: the button changes the form; Save stores a nap', async ({ pag
   await expect(sleepType(page, 'Nap')).toHaveAttribute('aria-pressed', 'true');
   await expect(sleepType(page, 'Nap')).toBeFocused();
   expect(await storedType(page)).toBe('night');
+  await betweenTaps(page);
   await saveBtn(page).click();
   await expect(logged(page, 'Sleep updated')).toBeVisible();
   expect(await storedType(page)).toBe('nap');
+});
+
+test('F-23.5 edit: a second tap on the same spot, as Save moves up under it, saves nothing', async ({ page, context, baseURL }) => {
+  await edit(page, context, baseURL, at('13:00'));
+  await toNap(main(page)).scrollIntoViewIfNeeded();
+  const r = (await toNap(main(page)).boundingBox())!;
+  const spot = [r.x + r.width / 2, r.y + r.height / 2] as const;
+  await page.mouse.click(...spot);
+  await gone(page);
+  const save = (await saveBtn(page).boundingBox())!;
+  expect(spot[1]).toBeGreaterThanOrEqual(save.y); // Save is under the finger now
+  expect(spot[1]).toBeLessThanOrEqual(save.y + save.height);
+  await page.mouse.click(...spot);
+  await betweenTaps(page);
+  await expect(page).toHaveURL(SLEEP_URL);
+  expect(await storedType(page)).toBe('night');
 });
 
 test('F-23.5 edit: the changed form is a changed form, so Back asks', async ({ page, context, baseURL }) => {
@@ -375,6 +415,7 @@ test('F-23.6 catch-up: of two nights, the button of one row leaves the other alo
   await expect(box(page)).toHaveCount(2);
   await toNap(first).click(); // the first row is closed by now
   await expect(box(first)).toHaveCount(0);
+  await expect(first.locator('.catch-summary-btn')).toBeFocused(); // its Nap chip is not on screen
   await expect(box(rows(page).nth(1))).toBeVisible();
   await saveAll(page).click();
   await expect(logged(page, '2 entries logged')).toBeVisible();
@@ -416,7 +457,7 @@ test('F-23.7 F-15 past sleep: a rating given before the change is kept', async (
   await ratingBtn(page, 4).click();
   await toNap(main(page)).click();
   await saveBtn(page).click();
-  await expect(logged(page, 'Nap logged')).toBeVisible();
+  await expect(logged(page, 'Sleep logged')).toBeVisible();
   expect(sleepDetails((await sleeps(page))[0]!)).toMatchObject({ type: 'nap', rating: 4 });
 });
 
@@ -521,6 +562,7 @@ for (const font of ['20px', '24px']) {
     await running(page, context, baseURL, at('13:00'));
     await page.evaluate((f) => (document.documentElement.style.fontSize = document.body.style.fontSize = f), font);
     await shown(page);
+    await skipBtn(page).click(); // the five rating buttons are wider than 320 px by themselves, with or without the box
     await expect(addCommentBtn(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     for (const part of [box(page), sentence(page), toNap(main(page))]) {
