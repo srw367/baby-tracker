@@ -6,6 +6,7 @@ import { statsDays } from '../../../src/domain/stats/days';
 import { diaperFigures } from '../../../src/domain/stats/diapers';
 import { feedFigures } from '../../../src/domain/stats/feeds';
 import { patternFigures } from '../../../src/domain/stats/pattern';
+import { settlingFigures } from '../../../src/domain/stats/settling';
 import type { StatsData } from '../../../src/domain/stats/days';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
 import type { Entry } from '../../../src/domain/types';
@@ -18,7 +19,8 @@ const END = Date.UTC(2027, 0, 16, 3, 0); // Fri 15 Jan 2027, 10:00 PM EST
 const DAY = 86_400_000;
 const LIMIT_MS = 200;
 
-const all = generateSynthetic(END).entries as Entry[];
+const synthetic = generateSynthetic(END);
+const all = synthetic.entries as Entry[];
 
 describe('S-08.1 the figures for 92 days', () => {
   test('S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all', () => {
@@ -44,6 +46,7 @@ describe('S-08.1 the figures for 92 days', () => {
     let columns = 0;
     let counted = [0, 0];
     let drawn = [0, 0, 0];
+    let settled = [0, 0];
     for (let i = 0; i < 5; i++) {
       const t0 = performance.now();
       const days = statsDays(from, to, NY);
@@ -51,15 +54,18 @@ describe('S-08.1 the figures for 92 days', () => {
       const feeds = feedFigures(data, days, NY, 'us');
       const diapers = diaperFigures(data, days);
       const pattern = patternFigures(data, days, NY);
+      const settling = settlingFigures(data, days, NY, synthetic.places);
       best = Math.min(best, performance.now() - t0);
       columns = vm.perDay.columns.length + vm.longest.columns.length;
       counted = [feeds.averages.feeds.days, diapers.averages.wet.days];
       drawn = [pattern.days.length, pattern.days.flatMap((d) => d.bars).length, pattern.days.flatMap((d) => d.feeds).length];
+      settled = [settling.averages.night.days, settling.averages.nap.days];
     }
     expect(columns).toBe(184);
     expect(Math.min(...counted)).toBeGreaterThan(0); // the made-up days have feeds and diapers to work on
     expect(drawn[0]).toBe(92);
     expect(Math.min(...drawn)).toBeGreaterThan(0); // and sleep and feeds to draw
+    expect(Math.min(...settled)).toBeGreaterThan(0); // and ratings to average
     expect(best).toBeLessThan(LIMIT_MS);
   });
 });
