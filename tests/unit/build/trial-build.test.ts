@@ -175,7 +175,7 @@ describe('N-07 D-07 the test build (#193)', () => {
       expect(want.urls).toEqual([...files.keys()].filter((p) => p !== 'sw.js').sort());
       expect(sw).toContain(want.version);
       for (const u of want.urls) expect(sw, u).toContain(u);
-      return sw.replaceAll(want.version, 'VERSION').replace(/\[[^\]]*index\.html[^\]]*\]/g, 'LIST');
+      return sw.replaceAll(want.version, 'VERSION').replace(/\[[^\]]*index\.html[^\]]*\]/g, 'LIST').replace(/\[(?:[`'"][0-9a-f]{64}[`'"],?)+\]/g, 'HASHES') /* #325: the list's hashes */;
     };
     expect(list(trial)).toBe(list(release));
   });

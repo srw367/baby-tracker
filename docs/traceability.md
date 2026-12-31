@@ -6463,3 +6463,29 @@ S-20 was partly met until #315: only the first card of a tab showed a chosen day
 | S-19 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 <sleep, feeds, diapers>: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | passing |
 | S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 <sleep, feeds, diapers> at 320 px with large text: the lines and the open fold fit | passing |
 | S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 a later card's day line does not break inside a duration, on opening and after a choice | passing |
+| N-04 | 1 | `tests/unit/sw/keep-if-same.test.ts` | N-04.23 stores a good reply with the right bytes, once, under the given URL | failing until #325 |
+| N-04 | 1 | `tests/unit/sw/keep-if-same.test.ts` | N-04.23 the stored reply drops content-encoding and content-length and keeps the other headers, CSP included | failing until #325 |
+| N-04 | 1 | `tests/unit/sw/keep-if-same.test.ts` | N-04.24 stores nothing for <other bytes, 206, 404, 503, redirected, opaque, cors, default type> | failing until #325 |
+| N-04 | 1 | `tests/unit/sw/keep-if-same.test.ts` | N-04.24 a put that fails gives false and does not throw | failing until #325 |
+| N-04 | 1 | `tests/unit/sw/keep-if-same.test.ts` | N-04.24 a hash that fails gives false, stores nothing and does not throw | failing until #325 |
+| N-04 | 1 | `tests/unit/sw/keep-if-same.test.ts` | N-04.24 a body that breaks off gives false, stores nothing and does not throw | failing until #325 |
+| N-04 | 1 | `tests/unit/sw/worker.test.ts` | N-04.23 a missing file is answered from the network and then stored under its own URL, without the query | failing until #325 |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.25 hashes matches urls one to one | failing until #325 |
+| N-04 | 1 | `tests/unit/build/precache-manifest.test.ts` | N-04.25 version for a fixed input is the same as before the hashes were listed | passing now (guard, #325) |
+| N-04 | 1 | `tests/integration/cache-repair.spec.ts` | N-04.26 the script deleted from the cache: the app opens, the file is back, and then it opens offline | failing until #325 |
+| N-04 | 1 | `tests/integration/cache-repair.spec.ts` | N-04.27 index.html deleted: another version’s page opens and is not stored; this version’s is put back; an api/ reply never is | failing until #325 |
+| N-04 | 1 | `tests/integration/cache-repair.spec.ts` | N-04.28 a repair still running while a new version is applied: only the new version’s cache is left, with exactly its files | passing now (guard, #325) |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.29 a quick start touches no storage before ready, then leaves one row with four rising marks | failing until #325 |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.29 one opening of the built app leaves one row with four rising marks and the worker’s times | failing until #325 |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.30 <stuck in each part, error screen, update, left, recovery, blocked> (14 tests) | failing until #325 |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.30 a start that ends on the error screen is on record with why "error" | failing until #325 |
+| N-04, D-01 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.31 <20 rows, broken JSON, rows of another shape, storage that throws, no error out of a callback> (38 tests) | failing until #325 |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.31 localStorage that throws on <access, reading and writing>: the app still reaches ready, with no error screen | passing now (guard, #325) |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.32 <wait, read, server, silent, none> (8 tests) | failing until #325 |
+| N-04 | 1 | `tests/unit/sw/worker.test.ts` | N-04.32 <before any page, shellAt and handedAt, server count> (3 tests) | failing until #325 |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.34 another page holds the data for 3 s: that opening is on record as slow, with "Saved data" as the long part | failing until #325 (stored row only; the Settings part comes with the section) |
+| N-04 | 1 | `tests/unit/sw/worker.test.ts` | N-04.37 waitUntil settles for <a cache hit, the 503, a body that breaks off> | failing until #325 |
+| P-09 | 1 | `tests/unit/ui/opening-log.test.ts` | P-09.S50 a stored row has only the listed keys, with numbers and the fixed words, whatever the worker sends | failing until #325 |
+| P-09 | 1 | `tests/unit/ui/opening-log.test.ts` | P-09.S50 other keys in a stored row are not read back or written again | failing until #325 |
+| P-09, D-09 | 1 | `tests/integration/opening-times.spec.ts` | P-09.S51 neither export holds the record of openings, and an import leaves it as it was | failing until #325 |
+| P-09 | 1 | `tests/home-app/opening-times.spec.ts` | P-09.S51 after some openings, no request to the home server holds the record of them | failing until #325 |

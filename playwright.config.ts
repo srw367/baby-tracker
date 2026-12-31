@@ -8,8 +8,8 @@ export default defineConfig({
   projects: [
     { name: 'webkit-iphone-13', use: { ...devices['iPhone 13'] } },
     // #153 and #112 (design data-model-and-storage.md 7.4.8 and 7.4.6): upgrades and two tabs of one browser on Android's Chrome.
-    // #222 (ADR 0063): saving a backup as a download there. #249 (ADR 0050): quick repeated taps there. Only those files.
-    { name: 'chromium-android', testMatch: ['**/upgrade-tab.spec.ts', '**/updating.spec.ts', '**/android-save.spec.ts', '**/tap-burst.spec.ts'], use: { ...devices['Pixel 7'] } },
+    // #222 (ADR 0063): saving a backup as a download there. #249 (ADR 0050): quick repeated taps there. #325: the cache repair and the opening record there. Only those files.
+    { name: 'chromium-android', testMatch: ['**/upgrade-tab.spec.ts', '**/updating.spec.ts', '**/android-save.spec.ts', '**/tap-burst.spec.ts', '**/cache-repair.spec.ts', '**/opening-times.spec.ts'], use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
     // CI serves the dist that check:bundle already scanned (decision 46); never rebuild there.
