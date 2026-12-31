@@ -11,8 +11,8 @@
 //   }
 //
 // The state is that of the group (dayStates), so `counted` with no dose is "none logged" and `none` is a day on which
-// nothing was logged. No amount, total, average, limit or next time is offered (decision 219). The order of the
-// medicines is not fixed here: the design does not say it.
+// nothing was logged. No amount, total, average, limit or next time is offered (decision 219). Medicines come newest
+// dose first, at the same moment by label, then key (decision 434).
 import { describe, expect, test } from 'vitest';
 import { careFigures } from '../../../src/domain/stats/care';
 import { statsDays } from '../../../src/domain/stats/days';
@@ -608,5 +608,64 @@ describe('S-12.1 the readings of the range, by day, in order of time', () => {
       { now: tyo('2027-01-15 22:00'), zone: 'Asia/Tokyo' },
     );
     expect(readingDays(got)).toEqual([['12', 1], ['13', 1]]);
+  });
+});
+
+describe('S-11.1 the medicine with the newest dose comes first (decision 434)', () => {
+  const labelsAndKeys = (got: CareFigures): [string, string][] => got.medicines.map((m) => [m.label, m.key]);
+
+  // Neither the order in which the medicines were first given nor the order of their names is the expected one.
+  test('S-11.1 three medicines, entered in another order, come newest dose first', () => {
+    const entries = [
+      give(1, est('2027-01-13 08:00'), MOTRIN),
+      give(2, est('2027-01-13 09:00')),
+      give(3, est('2027-01-14 10:00'), SAMPLE),
+      give(4, est('2027-01-14 12:00'), MOTRIN),
+      give(5, est('2027-01-14 20:00')),
+    ];
+    const want = ['Tylenol', 'Motrin', PRODUCT];
+    expect(figures(entries).medicines.map((m) => m.key)).toEqual(want);
+    expect(figures([...entries].reverse()).medicines.map((m) => m.key)).toEqual(want);
+  });
+
+  test('S-11.1 an older dose entered last does not move its medicine up', () => {
+    const late = { createdAt: est('2027-01-15 21:00'), updatedAt: est('2027-01-15 21:00') };
+    const got = figures([
+      give(1, est('2027-01-14 12:00'), MOTRIN),
+      give(2, est('2027-01-14 18:00')),
+      give(3, est('2027-01-13 09:00'), MOTRIN, late),
+      give(4, est('2027-01-12 09:00'), SAMPLE, late),
+      // Nor does a deleted dose, or one still ahead of the clock.
+      give(5, est('2027-01-15 20:00'), MOTRIN, { deleted: 1 }),
+      give(6, NOW + MIN, SAMPLE),
+    ]);
+    expect(got.medicines.map((m) => m.key)).toEqual(['Tylenol', 'Motrin', PRODUCT]);
+  });
+
+  test('S-11.1 newest doses at the same moment go by name, then key, whenever they were entered', () => {
+    const at = est('2027-01-14 08:00');
+    const later = (min: number) => ({ createdAt: at + min * MIN, updatedAt: at + min * MIN });
+    const entries = [
+      give(1, at, TYLENOL, later(5)),
+      give(2, at, { id: null, label: 'Sample' }, later(4)),
+      give(3, at, { id: PRODUCT, label: 'Sample' }, later(3)),
+      give(4, at, { id: OTHER_ID, label: 'Sample' }, later(2)),
+      give(5, at, MOTRIN, later(1)),
+    ];
+    const sample = [PRODUCT, OTHER_ID, 'Sample'].sort().map((key): [string, string] => ['Sample', key]);
+    const want: [string, string][] = [['Motrin', 'Motrin'], ...sample, ['Tylenol', 'Tylenol']];
+    expect(labelsAndKeys(figures(entries))).toEqual(want);
+    expect(labelsAndKeys(figures([...entries].reverse()))).toEqual(want);
+  });
+
+  test('S-11.1 a medicine with no product id and no built-in name goes by its name, apart from a product of that name', () => {
+    const named = { id: null, label: 'Sample' };
+    const got = figures([
+      give(1, est('2027-01-13 08:00'), named),
+      give(2, est('2027-01-14 08:00'), { id: PRODUCT, label: 'Sample' }),
+      give(3, est('2027-01-14 09:00'), named),
+    ]);
+    expect(labelsAndKeys(got)).toEqual([['Sample', 'Sample'], ['Sample', PRODUCT]]);
+    expect(got.medicines.map(doses)).toEqual([[0, 0, 0, 0, 1, 1, 0], [0, 0, 0, 0, 0, 1, 0]]);
   });
 });
