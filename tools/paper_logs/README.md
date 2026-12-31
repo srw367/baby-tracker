@@ -121,5 +121,6 @@ the script can't know which of the two you may have deleted in the app: look the
 
 - Breast feeds have no length on paper, so the app says "no length logged". They still count as feeds.
   Moving the Start of one in the app is fine: it still has no length. Enter an End only to give it one.
-- A day logged both on paper and in the app raises "Logged twice?" questions, so leave rows out that are
-  already in the app. It can ask about breast feeds, diapers, bottles and sleeps.
+- Leave rows out that are already in the app. "Logged twice?" asks about many of them, but not all: a
+  breast feed with no length is asked about only when the two starts are at most 10 minutes apart and a
+  side is the same. The others would count twice.
