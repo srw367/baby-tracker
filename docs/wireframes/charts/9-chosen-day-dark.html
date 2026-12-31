@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>9. One chosen day for a whole tab (dark, 390 px, made-up data)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #2b2b2b; color: #a6a6a6; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .phone { width: 390px; padding: 14px; background: #000; }
+  h1 { margin: 0 0 12px; font-size: 1.3rem; }
+  h2 { margin: 0; font-size: 1.05rem; }
+  p { margin: 0; }
+  .muted { color: #858585; font-size: .9rem; }
+  .grid { display: grid; gap: 8px; margin-bottom: 8px; }
+  .three { grid-template-columns: repeat(3, 1fr); }
+  .two { grid-template-columns: 1fr 1fr; }
+  .btn { display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; padding: 0 8px; border: 1px solid #262626; border-radius: 12px; background: #111; font-weight: 600; }
+  .on { background: #241709; color: #b77a3c; border-color: #b77a3c; }
+  .card { margin-top: 12px; padding: 16px 16px 8px; border: 1px solid #262626; border-radius: 12px; background: #111; }
+  .card svg { display: block; margin-top: 8px; }
+  svg text { font-size: 12px; fill: #858585; }
+  svg .bold { font-weight: 700; fill: #a6a6a6; }
+  .band { fill: #1a1a1a; }
+  .line { fill: #a6a6a6; }
+  .rule { stroke: #262626; }
+  .avg { stroke: #858585; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .gap { fill: none; stroke: #858585; stroke-dasharray: 4 3; }
+  .p0 { fill: #4a7fc4; }
+  .p1 { fill: #b77a3c; }
+  .p0.hollow { fill: none; stroke: #4a7fc4; stroke-width: 1.5; }
+  .p1.hollow { fill: none; stroke: #b77a3c; stroke-width: 1.5; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .85rem; }
+  .key span { display: flex; align-items: center; gap: 6px; }
+  .key i { width: 12px; height: 12px; border-radius: 3px; }
+  .key .night { background: #4a7fc4; }
+  .key .nap { background: #b77a3c; }
+  .key .out { border: 1.5px solid #a6a6a6; }
+  .key .none { border: 1px dashed #858585; }
+  .pick { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  .pick .name { flex: 1; text-align: center; }
+  .day { margin-top: 8px; font-size: .95rem; }
+  .fold { display: flex; align-items: center; min-height: 48px; color: #b77a3c; }
+</style>
+</head>
+<body>
+<div class="phone" id="sleep"></div>
+<div class="phone" id="feeds"></div>
+<script>
+  // Made-up data. Thu, Dec 24 to Wed, Dec 30; Tue, Dec 29 is chosen.
+  const DAYS = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
+  const CHOSEN = 5;
+  // bars: one list of parts per day, null for a gap. hollow: the days not in the average.
+  function chart({ bars, hollow, steps, labels, avg, plot }) {
+    const W = 328, G = 30, T = 16, base = T + plot, step = (W - G) / 7, w = 22, top = steps.at(-1);
+    const y = (v) => base - (v / top) * plot;
+    const x = (i) => G + step * i + (step - w) / 2;
+    const band = step - 5, bx = G + step * CHOSEN + 2.5;
+    let out = `<rect class="band" x="${bx}" y="0" width="${band}" height="${base + 23}" rx="6"/>`;
+    steps.forEach((v, i) => { out += `<line class="rule" x1="${G}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${G - 6}" y="${y(v) + 4}" text-anchor="end">${labels[i]}</text>`; });
+    bars.forEach((parts, i) => {
+      const h = hollow.includes(i), inset = h ? 0.75 : 0;
+      if (!parts) out += `<rect class="gap" x="${x(i)}" y="${T - 7}" width="${w}" height="${plot + 7}"/>`;
+      else if (parts.every((p) => p === 0)) out += `<rect class="p0 hollow" x="${x(i) + 0.5}" y="${base - 4}" width="${w - 1}" height="3.5"/><text x="${x(i) + w / 2}" y="${base - 7}" text-anchor="middle">0</text>`;
+      else {
+        let below = 0;
+        parts.forEach((p, k) => {
+          const bottom = y(below) - (k ? 1.5 : 0);
+          below += p;
+          out += `<rect class="p${k}${h ? ' hollow' : ''}" x="${x(i) + inset}" y="${y(below) + inset}" width="${w - 2 * inset}" height="${bottom - y(below) - 2 * inset}" rx="2"/>`;
+        });
+      }
+      out += `<text class="${i === CHOSEN ? 'bold' : ''}" x="${x(i) + w / 2}" y="${base + 18}" text-anchor="middle">${DAYS[i]}</text>`;
+    });
+    out += `<line class="avg" x1="${G}" x2="${W}" y1="${y(avg)}" y2="${y(avg)}"/>`;
+    out += `<rect class="line" x="${bx}" y="${base + 2}" width="${band}" height="3"/>`;
+    return `<svg width="${W}" height="${base + 24}" role="img" aria-label="Chart">${out}</svg>`;
+  }
+  const key = (...items) => `<div class="key">${items.map(([look, text]) => `<span><i class="${look}"></i>${text}</span>`).join('')}</div>`;
+  const pick = '<div class="pick"><span class="btn">‹</span><span class="name">Tue, Dec 29</span><span class="btn">›</span><span class="btn">Open day</span></div>';
+  const card = ({ title, average, about = '', data, legend = '', first, line, notes = '' }) => `<section class="card"><h2>${title}</h2>
+    <p class="muted">${average}</p>${about && `<p class="muted">${about}</p>`}${chart({ plot: first ? 110 : 84, ...data })}${legend}
+    ${first ? pick : ''}<p class="day">${first ? '' : 'Tue, Dec 29: '}${line}</p>${notes && `<p class="muted day">${notes}</p>`}
+    ${first ? '<div class="fold">What is a full day?</div>' : ''}<div class="fold">Show as a table</div></section>`;
+  const head = (on) => `<h1>Stats</h1><div class="grid three">${['Sleep', 'Feeds', 'Diapers'].map((t) => `<span class="btn${t === on ? ' on' : ''}">${t}</span>`).join('')}</div>
+    <div class="grid two"><span class="btn on">7 days</span><span class="btn">30 days</span></div><p class="muted">Dec 24 to 30 · Times in ET</p>`;
+
+  document.getElementById('sleep').innerHTML = head('Sleep') + card({
+    first: true, title: 'Sleep per day', average: 'Average 13 h 4 min · 5 full days',
+    about: "Each bar is the night that ended that morning plus that day's naps.",
+    data: { bars: [[600, 200], [570, 195], null, [615, 175], [540, 240], [585, 200], [600, 90]], hollow: [6], steps: [0, 300, 600, 900], labels: ['0h', '5h', '10h', '15h'], avg: 784 },
+    legend: key(['night', 'night before'], ['nap', 'naps'], ['out', 'not in the average'], ['none', 'no sleep counted']),
+    line: '13 h 5 min: night before 9 h 45 min, naps 3 h 20 min', notes: 'Not in the average: today.',
+  }) + card({
+    title: 'Longest stretch', average: 'Average 6 h 0 min · 5 full days',
+    data: { bars: [[390], [345], null, [420], [270], [375], [300]], hollow: [6], steps: [0, 240, 480], labels: ['0h', '4h', '8h'], avg: 360 },
+    legend: key(['none', 'nothing logged, or no sleep ended']), line: '6 h 15 min', notes: 'Not in the average: today.',
+  });
+
+  const out = 'Not in the average: today, 1 partly logged day.';
+  document.getElementById('feeds').innerHTML = head('Feeds') + card({
+    first: true, title: 'Feeds per day', average: 'Average 7.6 · 5 full days', about: 'Breast, bottle and solids, each on its own',
+    data: { bars: [[8], [7], [1], [8], [7], [8], [4]], hollow: [2, 6], steps: [0, 4, 8], labels: ['0', '4', '8'], avg: 7.6 },
+    legend: key(['out', 'not in the average']), line: '8 feeds: 5 breast, 2 bottle, 1 solids', notes: out,
+  }) + card({
+    title: 'Bottle per day', average: 'Average 6.8 oz · 5 full days',
+    data: { bars: [[6], [8], [4], [7.5], [5], [7.5], [3]], hollow: [2, 6], steps: [0, 4, 8], labels: ['0', '4', '8'], avg: 6.8 },
+    line: '7.5 oz', notes: out,
+  }) + card({
+    title: 'Nursing time per day', average: 'Average 1 h 30 min · 5 full days',
+    data: { bars: [[95], [80], [0], [100], [90], [85], [45]], hollow: [2, 6], steps: [0, 60, 120], labels: ['0h', '1h', '2h'], avg: 90 },
+    line: '1 h 25 min: left 45 min, right 40 min', notes: out,
+  }) + card({
+    title: 'Average time between feeds', average: 'Average 2 h 57 min · 5 full days',
+    data: { bars: [[170], [185], null, [165], [190], [175], [160]], hollow: [6], steps: [0, 120, 240], labels: ['0h', '2h', '4h'], avg: 177 },
+    legend: key(['none', 'no time between feeds to show']), line: '2 h 55 min', notes: out,
+  });
+</script>
+</body>
+</html>
