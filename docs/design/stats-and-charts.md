@@ -1,6 +1,6 @@
 # Stats and charts (Phase 4)
 
-Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, and the
+Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, S-19 to S-23, and the
 correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085.
 
 All of it is worked out on the phone from the stored entries. There is no change to storage,
@@ -231,7 +231,7 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
   that isn't Home. Home is `placeId` 'home', and any place whose name, found this way, has the key of
   Home's present name. `isHome(entry, places)` in `src/domain/places.ts` is the one test for it, for
   4.6 too.
-- **Rating** and **time to put down**: the average over the entries that have one, with their number.
+- **Put-down** (the 1 to 5 rating, named so on screen, decision 443) and **time to put down**: the average over the entries that have one, with their number.
 - **Length of naps**: the average over merged naps that ended. Overlapping naps with different
   places are left out.
 - **Length of nights**: the whole night's merged sleep, not each piece between two wakings.
@@ -302,6 +302,9 @@ first (at the same moment by name, then key), so of two cards with one name the 
 - **Foods [S-17]**: all time, grouped by `foodKey` (ADR 0024), newest first. Times tried; average
   liking with its number; amount eaten, volumes and the 1 to 5 scale kept apart; and each reaction
   with its date. A food with a reaction carries the word "Reaction" and a sign, not a colour alone.
+  The screen is called Solids and has three cards (drawing 8, decision 442): solids per day, a chart
+  like the others, where a chosen day names its foods; foods with reactions, each with its reactions
+  (date and size, newest first) and "1 reaction in 2 times"; and all foods.
 - **Summary for the pediatrician [S-06]**: one screen for 7, 14 (default) or 30 days: the averages
   above with their days, temperature readings, doses per day, and the last weight and height. No
   name and no birth date. Print uses the browser's own print page, always light.
@@ -357,7 +360,7 @@ Six tabs in two rows of three, each at least 48 px high:
 │ ▸ Show as a table             │
 │ Longest stretch  (chart)      │
 │ How it went: [Nights][Naps]   │
-│ Rating per night (chart)      │
+│ Put-down per night (chart)    │
 │ Home │ Away  (three figures)  │
 │ By place     (table)          │
 ```
@@ -668,6 +671,8 @@ unit changes, the line becomes the nearest 0.1 of the new unit. 100.4 °F and 38
 | --- | --- |
 | S-17.1 V | 5 foods, one with a reaction: tries, liking, volume and scale apart, reaction with date |
 | S-17.2 V | Spellings of one food are one row; no liking gives "not rated", not 0 |
+| S-17.3 V | Foods with reactions: only foods with a reaction other than None, newest reaction first, count of tries; the card is absent when there are none |
+| S-17.4 V | Solids per day: day states and average as for feeds; a chosen day names its foods |
 | S-06.1 P | 14 days: every figure equals the one on its tab, with its days; no birth date |
 | S-06.M1 M | Print from both phones: one or two light pages |
 

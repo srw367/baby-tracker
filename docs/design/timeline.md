@@ -252,7 +252,7 @@ line.
 | Bottle | "Bottle · 4 oz formula" (`volumeText`, stored unit until #9) | location, parent, local time |
 | Breast feed | "Breast feed · L 12m · R 8m" | location, parent, local time |
 | Breast running | "Breast feed · running · Right" | "23m so far", … |
-| Sleep | "Nap · 1h 35m" / "Night sleep · 9h 10m" | "Rated 4/5", "Settled in 10 min", location, parent, local time |
+| Sleep | "Nap · 1h 35m" / "Night sleep · 9h 10m" | "Put-down 4/5", "Settled in 10 min", location, parent, local time |
 | Sleep running | "Night sleep · running" | "1h 12m so far", rating, … |
 | Solids | solids.md §7.2 (`solidsSummary`) | §7.2 parts, then location, parent, local time |
 | Growth | "Growth · 12 lb 8 oz · 23.5 in", only what was measured, in the Settings unit | location, parent, local time |
