@@ -75,6 +75,8 @@ class CellReader:
     OZ_MIN: Decimal = Decimal("0.5")  # the app's smallest and largest bottle
     OZ_MAX: Decimal = Decimal(32)
     COMMENT_MAX: int = 1000
+    # Invisible characters that set the text direction (bidirectional: left to right or right to left).
+    # They are removed from comments, as in the app. Arabic or Hebrew letters stay.
     BIDI: frozenset[int] = frozenset((0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)))
 
     @staticmethod
