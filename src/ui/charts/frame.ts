@@ -13,10 +13,10 @@ export interface LegendItem {
 /** A line may not break inside a duration such as '3 h 20 min'. */
 const unbroken = (text: string): string => text.replace(/\d+ h \d+ min|\d+ min/g, (d) => d.replaceAll(' ', '\u00a0'));
 
-/** Only what the chart shows. A chart without series names has a legend only for a gap it has words for. */
+/** Only what the chart shows. Without series names and `marks`, a legend only for a gap it has words for. */
 export function legendItems(vm: BarsVm): LegendItem[] {
   const gap = vm.columns.some((c) => c.parts === null);
-  if (vm.series.length === 0) return gap && vm.gapText ? [{ look: 'gap', text: vm.gapText }] : [];
+  if (vm.series.length === 0 && !vm.marks) return gap && vm.gapText ? [{ look: 'gap', text: vm.gapText }] : [];
   const items: LegendItem[] = [];
   vm.series.forEach((text, i) => {
     if (vm.columns.some((c) => (c.parts?.[i] ?? 0) > 0)) items.push({ look: `p${i as 0 | 1}`, text });
@@ -42,6 +42,7 @@ export function chartFrame({ openDay }: { openDay?: (day: DayKey) => void } = {}
 
   const title = h('h2', { class: 'chart-title' });
   const average = h('p', { class: 'chart-average muted' });
+  const about = h('p', { class: 'chart-average muted' });
   const chart = h('div', { class: openDay ? 'chart-box' : 'chart-box low' });
   const legend = h('ul', { class: 'chart-legend' });
   const notes = h('div', { class: 'chart-notes muted' });
@@ -61,7 +62,7 @@ export function chartFrame({ openDay }: { openDay?: (day: DayKey) => void } = {}
   const spoken = h('p', { class: 'sr-only', 'aria-live': 'polite' }); // filled only when the parent chooses
   const chooser = openDay ? [h('div', { class: 'day-pick' }, prev, dayName, next, open), line, spoken] : [];
 
-  const el = h('section', { class: 'chart-card' }, title, average, chart, legend, ...chooser, notes, details);
+  const el = h('section', { class: 'chart-card' }, title, average, about, chart, legend, ...chooser, notes, details);
 
   function index(): number {
     const columns = vm!.columns;
@@ -115,10 +116,13 @@ export function chartFrame({ openDay }: { openDay?: (day: DayKey) => void } = {}
       title.textContent = vm.title;
       average.textContent = vm.average?.text ?? '';
       average.hidden = !vm.average;
+      about.textContent = vm.about ?? '';
+      about.hidden = !vm.about;
       const items = legendItems(vm);
       legend.replaceChildren(...items.map((i) => h('li', {}, h('span', { class: `swatch ${i.look}` }), i.text)));
       legend.hidden = items.length === 0;
       notes.replaceChildren(...vm.notes.map((n) => h('p', {}, n)));
+      table.classList.toggle('wide', vm.table.head.length > 4);
       table.replaceChildren(
         h('caption', { class: 'sr-only' }, vm.title),
         h('thead', {}, h('tr', {}, ...vm.table.head.map((c) => h('th', { scope: 'col' }, c)))),

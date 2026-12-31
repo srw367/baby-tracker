@@ -8,6 +8,7 @@ import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
 import { feedFigures } from '../../../src/domain/stats/feeds';
 import type { Entry } from '../../../src/domain/types';
+import { isHollow } from '../../../src/ui/charts/bars';
 import type { BarsVm } from '../../../src/ui/charts/bars';
 import { feedsVm } from '../../../src/ui/view/stats/feeds-vm';
 import { HOUR, MIN, NOW, NY, seg, feedFromSegments } from '../../fixtures/builders';
@@ -269,5 +270,25 @@ describe('S-02.10 units, days and text', () => {
       bottle(41, jan('14 11:00'), typed),
     ]);
     expect(JSON.stringify(v)).not.toMatch(/Zz|<img/);
+  });
+});
+
+describe('S-02.9 days without a feed start or without a pair', () => {
+  test('S-02.9 minutes carried into a day with no feed of its own are a hollow bar, not in the average', () => {
+    const v = vm([...WEEK, nursing(50, jan('11 23:50'), jan('12 00:10'))]);
+    const n = v.nursing.columns[3]!;
+    expect([n.state, n.parts, isHollow(n.state)]).toEqual(['none', [h(0, 10)], true]);
+    expect(n.text).toBe('10 min: left 10 min, right 0 min, not in the average');
+    expect(cells(v.nursing)[3]).toEqual(['10 min', '10 min', '0 min']);
+    expect(v.nursing.table.rows[3]![0]).toMatch(/\nnot in the average$/);
+    expect(v.nursing.average!.text).toContain('3 full days');
+    expect(texts(v.perDay)[3]).toBe('nothing logged'); // no feed started on it
+  });
+
+  test('S-02.8 a logged day without a pair says "no time between feeds to show", with no bar and no zero', () => {
+    const { between } = vm(WEEK);
+    expect(texts(between)[4]).toBe('no time between feeds to show, partly logged');
+    expect(cells(between)[4]).toEqual(['no time between feeds to show']);
+    expect(between.columns[4]!.parts).toBeNull();
   });
 });

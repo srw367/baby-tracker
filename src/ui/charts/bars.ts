@@ -11,14 +11,18 @@ export interface BarsVm {
   title: string;
   unit: BarUnit; // time: parts and average are milliseconds
   columns: { day: DayKey; state: DayState; parts: number[] | null; text: string }[]; // parts bottom up; null is a gap
-  series: string[]; // the name of each part, for the legend; none: no legend but for a gap with `gapText`
+  series: string[]; // the name of each part, for the legend; none: no legend but for `marks` or a gap with `gapText`
+  marks?: boolean; // without series names: the legend still explains the hollow bar and the dashed box
+  about?: string; // a line under the average that says what is counted
   gapText?: string; // what the legend calls the dashed box, if not 'nothing logged'
   average: { value: number; text: string } | null;
   notes: string[];
   table: { head: string[]; rows: string[][] };
 }
 
-export const isHollow = (state: DayState): boolean => state === 'today' || state === 'first' || state === 'partial';
+/** A `none` day has a bar only for what runs into it from the day before, which is in no average. */
+export const isHollow = (state: DayState): boolean =>
+  state === 'today' || state === 'first' || state === 'partial' || state === 'none';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
