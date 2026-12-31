@@ -5808,3 +5808,53 @@ Design stats-and-charts.md sections 3 and 4.5, table S-04.1 to S-04.3, ADR 0079,
 | S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change of 30 minutes | passing |
 | S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a day that begins at the change is one part, and 00:00 of its clock is before its start | passing |
 | S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change in the last hour of a day | passing |
+
+## #292 Phase 4 piece 6a: the settling figures (S-15, D-10, D-11)
+
+Design stats-and-charts.md sections 3.3 and 4.6, table S-15.1 and S-15.2, ADR 0081. The tests were written before the code (`src/domain/stats/settling.ts`). Figures only: the drawing, the away sign, legend and table (S-15.3) and sleep by location (S-16) are not in this part. The away flag of a night is tested for the cases where the design is clear.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the rows are the days of the range, in order | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the rating per night and the number of ratings behind it | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the rating per nap day and the number of ratings behind it | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the nights with sleep away from Home | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the result is exactly the days and the two range averages | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a sleep without a rating is left out and is no 0 | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 with no entries every night and day is null with no rating, and so are the averages | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a range with sleeps but no rating has null, not 0 | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 nights and naps are never mixed, also at the same hours | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a nap that overlaps a night sleep keeps its rating with the naps | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 two rated night sleeps that overlap are two ratings | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a nap is on the day it starts, up to and from midnight | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 other kinds of entries and sleep of another type are in no figure | failing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 one sleep away among sleeps at Home marks the night | failing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 an away night without a rating is marked and has no rating | failing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 an away nap marks no night | failing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 Home is the place with the id of Home, whatever name the entry kept | failing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 a typed place with another name is away | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 tonight after midnight: a running night sleep counts at once | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a night sleep rated as it starts, of no length yet, counts at once | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a stopped sleep of no length keeps its rating | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a running nap counts in today’s rating | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the state of the day plays no part: the first day, partly logged days and today count | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a forgotten timer, over 24 h, gives no rating and marks no night | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a forgotten nap timer gives no rating | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a timer running exactly 24 h still counts | failing (#292) |
+| S-15, D-05 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 D-05 a deleted sleep gives no rating and marks no night | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a sleep that starts after now is left out until its time comes | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 11:59 AM belongs to that morning’s night, noon to the next | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 3 PM, 4 PM, 11:59 PM, midnight and the next morning are one night | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the first night of the range takes the night sleeps from noon of the day before | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the last night of a past range ends at noon of its last day | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 naps of the day before and the day after the range are in no figure | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the night average is over all 8 ratings, in 5 nights | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the nap average is over all 6 ratings, on 4 days | failing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 a 30-day range takes its ratings from the first night to the last | failing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 spring forward: each night still ends at noon by the clock | failing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 spring forward on the day before the range: its noon starts the first night | failing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back: each night still ends at noon by the clock, both 1:30s in it | failing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back on the day before the range: its noon starts the first night | failing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 naps on the days the clocks change stay on their day | failing (#292) |
+| S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 noon and midnight are those of the home zone, not of New York or the computer | failing (#292) |
+| S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 a sleep logged in another zone goes by the home zone | failing (#292) |
