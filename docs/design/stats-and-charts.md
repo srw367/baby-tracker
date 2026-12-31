@@ -1,7 +1,7 @@
 # Stats and charts (Phase 4)
 
 Status: accepted by the PO, 2026-12-30 (section 11). Requirements: S-01 to S-09, S-11, S-12, S-14 to S-17, S-19 to S-23, and the
-correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085.
+correction of S-13 in #274. S-10 waits with pumping (decision 322). ADRs 0079 to 0085 and 0087.
 
 All of it is worked out on the phone from the stored entries. There is no change to storage,
 schema, sync or server, no library and no network call [P-01, P-09]. Examples are made up.
@@ -76,6 +76,9 @@ A day looks partly logged when, by home-zone clock:
 - **feeds** (breast, bottle or solids) and **diapers**: one of the three stretches 6 AM to noon,
   noon to 6 PM and 6 PM to midnight has no start.
 
+The rule for **sleep** above is for the longest stretch and the 24-hour pattern. "Sleep per day" has its
+own, because its night began the evening before: `whole-nights-and-nap-warning.md` 2 (ADR 0087).
+
 Every average is shown with its days: "Average 13 h 20 min · 5 full days". When days of the range
 are left out, a line says so: "Not in the average: today, 1 partly logged day." With no counted
 day it says "No full day yet" and draws no average. `average()` counts the first day apart from
@@ -100,8 +103,7 @@ as "none logged".
   nursing timer has run for more than 24 hours and is left out."
 - An entry that starts after now (5 minutes ahead is allowed) is left out until its time comes.
 - A sleep of no length (start = end, finished or just started) makes no day full, is no longest
-  stretch and puts no 0 in an average: a day with only such sleeps is `none`. The total and the
-  number of naps stay those of `summarizeDay`.
+  stretch and puts no 0 in an average: a day with only such sleeps is `none`. It adds no minutes to a bar.
 
 `validateEntry` builds a time zone formatter for each zone it checks (`src/time/zones.ts:22-30`),
 which is slow for many entries. `isNamedZone` gets a small cache by zone name (at most 200 names),
@@ -128,16 +130,18 @@ A sleep whose start or end is not a finite number, or that ends before it starts
 A sleep whose type is neither nap nor night is left out of all sleep totals, as on the night card.
 
 Example: night 8 PM to 6 AM and a nap 5 AM to 7 AM. The day has 6 h night and 1 h nap, 7 h in all
-(today 8 h). Stats use this same function. Home and Stats can still differ in two cases, both named
-on the Stats screen (section 3.3): an entry that can't be read, and a timer over 24 hours. They also
+(today 8 h). Feeds and diapers in Stats use this same function; sleep per day has its own rule (4.2). Home and
+Stats can still differ in two cases, both named on the Stats screen (section 3.3): an entry that can't be read, and a
+timer over 24 hours. For sleep there are a few more: `whole-nights-and-nap-warning.md` 1.4. They also
 differ for a sleep that starts up to 5 minutes ahead of the clock: Stats leave it out until its time
 comes.
 
 ### 4.2 Sleep per day and longest stretch [S-01]
 
-- **Sleep per day**: `nightSleepMs` and `napSleepMs` of the day, stacked. Cut at midnight, as
-  decided (Q4 of `data-model-and-storage.md`). Average: counted days for sleep. Shown minutes: the
-  total and the night are rounded, the nap is their difference.
+- **Sleep per day**: the bar of day D is the night that ended that morning (night sleeps that start from
+  noon on D−1 to noon on D) plus the naps that start on D, merged and at full length, as on Home. Each
+  minute of sleep is in one bar only. Which days are full, the words and the cases:
+  `whole-nights-and-nap-warning.md` 1 to 3 (ADR 0087, decision 445).
 - **Longest stretch**: the longest merged sleep, nap or night, at its **full length on the day it
   ended** (ADR 0081). 8 PM to 6 AM is 10 h on the morning's day, not 4 h and 6 h. The running
   stretch belongs to today, so far. A sleep that ends exactly at 00:00 counts on the day that is
@@ -350,13 +354,13 @@ Six tabs in two rows of three, each at least 48 px high:
 
 ```
 │ Sleep per day                 │
-│ 15h│ ▒        ▒   ┌┐          │  ▒ nap  █ night
+│ 15h│ ▒        ▒   ┌┐          │  ▒ naps  █ night before
 │    │ █ ▒ ┊ ┊  █ ▒ ││          │  hollow: not in the average
 │    │ █ █ ┊ ┊  █ █ ││          │  ┊ ┊: nothing logged
 │      Th F  Sa Su M  T W       │
 │ ‹  Tue, Dec 29  ›  [Open day] │
-│ 13 h 5 min: night 9 h 45 min, │
-│ nap 3 h 20 min                │
+│ 12 h 45 min: night before     │
+│ 10 h 0 min, naps 2 h 45 min   │
 │ ▸ Show as a table             │
 │ Longest stretch  (chart)      │
 │ How it went: [Nights][Naps]   │
@@ -705,7 +709,8 @@ get their own tab.
 
 | Requirement | Where |
 | --- | --- |
-| S-01 | 4.1, 4.2; pieces 2, 3 |
+| S-01 | 4.1, 4.2; pieces 2, 3; `whole-nights-and-nap-warning.md` |
+| F-23 | `whole-nights-and-nap-warning.md` 4, 5 |
 | S-02, S-03 | 4.3, 4.4; piece 4 |
 | S-04 | 4.5; piece 5 |
 | S-05, S-14 | 4.11; piece 10 |

@@ -1,7 +1,7 @@
 # 0080. Which days count in an average
 
 - Date: 2026-12-30
-- Status: accepted
+- Status: accepted; for "Sleep per day" amended by ADR 0087 (2026-12-31)
 - Requirements: S-01, S-02, S-03, S-09, S-14, S-16, D-11
 
 ## Context
