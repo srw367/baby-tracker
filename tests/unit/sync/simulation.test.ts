@@ -78,7 +78,8 @@ describe.skipIf(!python)('SYNC D-02 D-04 D-05 D-07 simulation of two phones and 
   }, 60_000);
 
   // #297: versions with the same JSON share one question; an answer about an older one also hid the later conflict.
-  test.skipIf(minutes > 0 || chosen !== null).each([5051266, 5051798])('SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked', async (seed) => {
+  // In 8800030 the later one is made on another server, which the phones joined after the answer.
+  test.skipIf(minutes > 0 || chosen !== null).each([5051266, 5051798, 8800030])('SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked', async (seed) => {
     const run = await play(server, seed, script(seed).ops);
     expect(run.fault?.message ?? '').toBe('');
   }, 60_000);

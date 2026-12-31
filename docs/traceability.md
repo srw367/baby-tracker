@@ -5592,7 +5592,7 @@ A first sync stopped by `update-app` keeps its question hidden (accepted, design
 
 ## #297 The newest replaced version settles a question (ADR 0086)
 
-Written before the fix. "failing" is the result on the code before it; the other rows guard what the fix must not change. The simulation's check of the questions now judges "answered" by the newest name, and accepts that a phone does not ask while the server holds an Undo, but only if that parent's last word is an answer and the other phone asks. Checked with temporary mistakes on top of a trial fix, each reported by the simulation as `question-hidden`: an Undo counted as an answer, a question with two names always hidden, every conflict question hidden, and the answer not written as a `pair:gone:` record. D-12.101 covers the "other phone asks" condition.
+Written before the fix. "failing" is the result on the code before it; the other rows guard what the fix must not change. The simulation's check of the questions now judges "answered" by the newest name, and accepts that a phone does not ask while the server holds an Undo, but only if that parent's last word is an answer and the other phone asks. Checked with temporary mistakes on top of a trial fix, each reported by the simulation as `question-hidden`: an Undo counted as an answer, a question with two names always hidden, every conflict question hidden, and the answer not written as a `pair:gone:` record. D-12.101 covers the "other phone asks" condition. Seed 8800030 (the phones join another server after the answer) is one of the app-fault seeds: the fix makes it pass, the rule change does not.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
