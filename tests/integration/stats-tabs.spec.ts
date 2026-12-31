@@ -343,7 +343,7 @@ test('S-02.6 an incoming change redraws the open Feeds tab and keeps the chosen 
   await expect(says(page, 'Feeds per day', 'Average 3.2 · 5 full days')).toBeVisible();
   await expect(says(page, 'Nursing time per day', 'Average 30 min · 5 full days')).toBeVisible();
   await expect(dayLine(page, 'Feeds per day')).toHaveText(/^3\sfeeds\b/);
-  await expect(says(page, 'Feeds per day', 'Tue, Dec 29')).toBeVisible();
+  await expect(card(page, 'Feeds per day').locator('.day-name')).toHaveText('Tue, Dec 29'); // the open table names it too
   await expect(rows(page, 'Feeds per day').nth(5)).toBeVisible();
   await expect(tabButton(page, 'Feeds')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -359,3 +359,15 @@ test('S-03.2 an incoming change redraws the open Diapers tab and keeps the chose
   await expect(says(page, 'Wet per day', 'Mon, Dec 28')).toBeVisible();
   await expect(tabButton(page, 'Diapers')).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const [id, tab, first] of [
+  ['S-02.6', 'feeds', 'Feeds per day'],
+  ['S-03.2', 'diapers', 'Wet per day'],
+] as const) {
+  test(`${id} the first card of the ${tab} tab explains its marks, in Sleep's words`, async ({ page, context, baseURL }) => {
+    await seeded(page, context, baseURL);
+    await openTab(page, baseURL, tab);
+    await expect(card(page, first).getByRole('listitem')).toHaveText(['not in the average', 'nothing logged']);
+    await expect(main(page).getByRole('listitem')).toHaveCount(2);
+  });
+}
