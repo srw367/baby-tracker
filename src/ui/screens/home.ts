@@ -23,7 +23,7 @@ interface HomeData {
   running: Entry[];
   dayEntries: Entry[];
   nightEntries: Entry[];
-  latest: { feed?: Entry; sleep?: Entry; diaper?: Entry };
+  latest: { feed?: Entry; solids?: Entry; sleep?: Entry; diaper?: Entry };
   medicine: MedicineEntry | undefined;
   temperature: TemperatureEntry | undefined;
   twice: { recent: Question[]; older: OlderCounts };
@@ -306,11 +306,12 @@ export const home: Screen = (root, ctx) => {
         const [homeZone, unit] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
         const now = ctx.now();
         const key = dayKeyOf(now, homeZone);
-        const [running, dayEntries, prevEntries, feed, sleep, diaper, medicine, temperature, twice, notices] = await Promise.all([
+        const [running, dayEntries, prevEntries, feed, solids, sleep, diaper, medicine, temperature, twice, notices] = await Promise.all([
           ctx.entries.listRunning(),
           ctx.entries.listByDay(key, homeZone),
           ctx.entries.listByDay(addDays(key, -1), homeZone),
           ctx.entries.latestByKind('feed'),
+          ctx.entries.latestByKind('solids'),
           ctx.entries.latestByKind('sleep'),
           ctx.entries.latestByKind('diaper'),
           ctx.entries.latestCare('medicine', now, { after: now - CARE_WINDOW }),
@@ -320,7 +321,7 @@ export const home: Screen = (root, ctx) => {
         ]);
         const seen = new Set(dayEntries.map((e) => e.id));
         const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];
-        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, sleep, diaper }, medicine, temperature, twice, notices };
+        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, solids, sleep, diaper }, medicine, temperature, twice, notices };
       }),
       (v) => {
         data = v;
