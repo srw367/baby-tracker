@@ -1,15 +1,16 @@
 // #10 / #23 Home view model: time since last, today's totals and the home-zone day (F-05, S-13, D-11).
 //
 // DESIGN CALL (the design gives summarizeDay and timeSinceLast, not buildHomeVm's input): buildHomeVm takes
-//   { now, homeZone, unit, running, dayEntries, latest: { feed?, sleep?, diaper? } }
+//   { now, homeZone, unit, running, dayEntries, latest: { feed?, solids?, sleep?, diaper? } }
 // and returns { dayKey, quick, timers, since: { feed, sleep, diaper }, totals }.
 //   homeZone replaces the old `zone` key (the Home screen reads it from settings.getHomeZone, not the phone: #23).
 //   dayEntries = listByDay(dayKey) for that home day; latest = latestByKind per kind.
-//   since.<kind> = timeSinceLast(latest.<kind>, now); totals = summarizeDay(dayEntries, dayBounds(dayKey, homeZone), now, unit).
+//   since.<kind> = timeSinceLast(latest.<kind>, now), except since.feed, which uses the newer of latest.feed and latest.solids
+//   (a running feed wins: ADR 0085); totals = summarizeDay(dayEntries, dayBounds(dayKey, homeZone), now, unit).
 // Run under another host zone with: npm run test:tz -- Asia/Kolkata tests/unit/ui/home-vm-totals.test.ts
 import { describe, expect, test } from 'vitest';
 import { buildHomeVm } from '../../../src/ui/view/home-vm';
-import { buildBottle, buildDiaper, buildSleep, HOUR, MIN, NOW, NY, S0 } from '../../fixtures/builders';
+import { buildBottle, buildDiaper, buildRunningBreast, buildSleep, buildSolids, HOUR, MIN, NOW, NY, S0 } from '../../fixtures/builders';
 
 const at = (iso: string): number => Date.parse(iso);
 const input = (over: Record<string, unknown> = {}) => ({ now: NOW, homeZone: NY, unit: 'us' as const, running: [], dayEntries: [], latest: {}, ...over });
@@ -27,6 +28,46 @@ describe('F-05.6 time since last on the home view model', () => {
   test('F-05.6 a running sleep is state running', () => {
     const running = { ...buildSleep(), end: null, endZone: null, running: 1 as const };
     expect(buildHomeVm(input({ running: [running], latest: { sleep: running } }) as never).since.sleep).toMatchObject({ state: 'running', since: running.start });
+  });
+});
+
+describe('F-05.20 Last feed on the home view model counts solids (ADR 0085)', () => {
+  const solids = buildSolids({ id: '22222222-2222-4222-8222-222222222222', start: NOW - 20 * MIN });
+  test('F-05.20 view model: solids 20 min ago after a bottle 1 h ago give 20 min', () => {
+    const vm = buildHomeVm(input({ latest: { feed: buildBottle({ start: S0 }), solids } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'ago', since: NOW - 20 * MIN, ms: 20 * MIN });
+  });
+  test('F-05.20 view model: only solids logged: their time, not None yet', () => {
+    expect(buildHomeVm(input({ latest: { solids } }) as never).since.feed).toEqual({ state: 'ago', since: NOW - 20 * MIN, ms: 20 * MIN });
+  });
+  test('F-05.20 view model: a running nursing timer still shows as running after later solids', () => {
+    const vm = buildHomeVm(input({ latest: { feed: buildRunningBreast(), solids } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'running', since: S0 });
+  });
+  test('F-05.20 view model: solids older than the bottle change nothing', () => {
+    const vm = buildHomeVm(input({ latest: { feed: buildBottle({ start: NOW - 5 * MIN }), solids } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'ago', since: NOW - 5 * MIN, ms: 5 * MIN });
+  });
+});
+
+describe('F-05.22 a running feed wins over any newer finished feed or solids (ADR 0085)', () => {
+  const running = buildRunningBreast(); // since S0, 1 h before NOW
+  const bottle = buildBottle({ id: '22222222-2222-4222-8222-222222222222', start: NOW - 30 * MIN });
+  const solids = buildSolids({ id: '33333333-3333-4333-8333-333333333333', start: NOW - 5 * MIN });
+  test('F-05.22 view model: a nursing timer running 1 h, then a bottle and solids: still running since its start', () => {
+    const vm = buildHomeVm(input({ running: [running], latest: { feed: bottle, solids } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'running', since: S0 });
+  });
+  test('F-05.22 view model: two running feeds: the later start, in either order', () => {
+    const later = { ...buildRunningBreast(), id: '44444444-4444-4444-8444-444444444444', start: S0 + 10 * MIN };
+    for (const both of [[running, later], [later, running]]) {
+      expect(buildHomeVm(input({ running: both, latest: { feed: bottle, solids } }) as never).since.feed).toEqual({ state: 'running', since: S0 + 10 * MIN });
+    }
+  });
+  test('F-05.22 view model: a running sleep does not count as a running feed', () => {
+    const nap = { ...buildSleep(), end: null, endZone: null, running: 1 as const };
+    const vm = buildHomeVm(input({ running: [nap], latest: { feed: bottle, solids } }) as never);
+    expect(vm.since.feed).toEqual({ state: 'ago', since: NOW - 5 * MIN, ms: 5 * MIN });
   });
 });
 
