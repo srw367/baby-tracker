@@ -5467,3 +5467,74 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: a nursing timer running 1 h, then a bottle and solids: still running since its start | passing |
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: two running feeds: the later start, in either order | passing |
 | F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.22 view model: a running sleep does not count as a running feed | passing |
+
+## #283 Phase 4 piece 2: days, range reading and sleep figures (S-01, D-10, D-11)
+
+Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9. Written before the code: failing until `src/domain/stats/days.ts`, `src/domain/stats/sleep.ts`, `src/repo/stats-read.ts`, `EntryRepository.statsRange` and the zone cache exist. The name, wrong-name and offset answers of S-01.9 already hold and guard the cache. No screen yet, so no browser test; the chart of S-01 and S-08 are piece 3. Made-up entries: `tests/fixtures/stats.ts`.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 the week is seven contiguous days, oldest first, from 05:00Z to 05:00Z (D-11) | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 / TZ-04 the spring-forward day is 23 h and keeps 6, 12 and 18 by the clock | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 / TZ-04 the fall-back day is 25 h and keeps 6, 12 and 18 by the clock | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.3 one day, a year boundary, a leap day and 30 days | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.7 midnight edges: the first instant belongs to the day, the end to the next one | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.7 an instant before or after the range has no day | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.7 another home zone moves the same instant to another day (D-11) | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep: before, first, counted, none, partial, partial, today | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 %s: before, first, counted, none, partial, partial, today | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 %s: a day with any entry is a real zero; no entry of any kind is none; no first or partial | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 a week with feeds and no sleep is none for sleep and counted for feeds | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 an empty log: %s is before on every finished day, and today is today | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 today stays today when the first entry is today | failing (red at the handoff) |
+| S-01, D-05 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 deleted entries make no state (D-05) | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep, evening half: a sleep that %s | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep, night half: a sleep that %s | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 feeds and diapers: %s | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 / TZ-04 on the spring-forward day the evening starts at 6 PM by the clock | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 / TZ-04 on the fall-back day noon and 6 PM are by the clock | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 only counted days are in the mean, and the days left out are counted | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 a counted 0 is a real value | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 a counted day without a value is not in the mean | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 no counted day gives null, never 0 | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 total, night, nap and longest stretch per day, with sleeps across midnight | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the state of each day of the week | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 naps that start in the day, without their night minutes | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 a nap on the last day of a range sees the night that starts the next day | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the first day of a range gets the part and the stretch of a sleep that began before it | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 nap plus night is the total on every day of the week | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 the averages use the four counted days, the 10th to the 13th | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 8 PM to 6 AM is 10 h on the morning day and not on the evening day | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 the same 10 h from two %s entries | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a gap of one minute keeps two stretches | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending one minute before or after midnight | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a sleep ending exactly at midnight is the stretch of one of the two days, once, at full length | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a counted day on which no stretch ended has none and is not in that average | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 spring forward: 10 PM to 6 AM is 7 h, 2 h on the 13th and 5 h on the 14th | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 fall back: 10 PM to 6 AM is 9 h, 2 h on the 6th and 7 h on the 7th | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.3 / TZ-04 a %s h day full of sleep: nap plus night is exactly the day | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a running night counts up to now, in the total and as the stretch so far | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a running sleep across midnight is split, and the stretch so far belongs to today | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running exactly 24 h still counts | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a timer running longer than 24 h is left out of every figure and reported | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a long nursing timer is not reported as a sleep timer | failing (red at the handoff) |
+| S-01, D-05 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 deleted entries are ignored, running and forgotten ones too (D-05) | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 an entry that starts after now is left out until its time comes | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.6 a sleep that is neither nap nor night is in no figure | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 an empty log: every figure is empty and every average is null | failing (red at the handoff) |
+| S-01, D-10, D-11 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.7 sleeps logged in Tokyo and Los Angeles are cut at New York midnight (D-10, D-11) | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 an empty store | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 live entries of all kinds, by start, with the clock reading | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 finds sleeps and feeds that began before the range, up to 2 days before | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 finds a running timer whatever its age | failing (red at the handoff) |
+| S-01, D-05 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / D-05 deleted entries are not returned, running ones neither | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 counts the entries that cannot be read and leaves them out | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first is the earliest start of each group, however old | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 first skips deleted entries | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.6 a timer forgotten for 40 days is reported, not added | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 a nap at the end of a past range: the night that starts after the range is seen | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 %s is a zone, asked twice | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 "%s" is no zone, asked twice | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 offsets are still no named zone but a valid one, and other values are neither | passing |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 a name checked before builds no formatter, for a right and a wrong name | failing (red at the handoff) |
+| S-01 | 4 | `tests/unit/time/zone-cache.test.ts` | S-01.9 the cache holds at most 200 names and still answers right | failing (red at the handoff) |
