@@ -5425,3 +5425,8 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 an entry can be logged and is still there after a reload (320, 390) | failing (red at the handoff) |
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 the old copy works offline, line included | failing (red at the handoff) |
 | D-07, N-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 N-07 #275 the update shows the line, keeps the entry and still exports it | failing (red at the handoff) |
+| D-09 | 2 | `tools/paper_logs/tests/test_convert.py` | test_d09_* (#246): the table is read, anything with two meanings is refused, ids are pinned, messages and the command | passing |
+| F-01 | 2 | `tools/paper_logs/tests/test_convert.py` | test_f01_diaper (#246) | passing |
+| F-02 | 2 | `tools/paper_logs/tests/test_convert.py` | test_f02_* (#246): sleeps, next-day End, daylight saving, long nap and overlap warnings | passing |
+| F-03 | 2 | `tools/paper_logs/tests/test_convert.py` | test_f03_* (#246): bottle, breast and the older minute columns | passing |
+| D-09, F-01, F-02, F-03 | 2 | `tests/unit/io/paper-logs-import.test.ts` | D-09 F-01 F-02 F-03 a backup made from paper logs (#246) | passing |
