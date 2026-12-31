@@ -392,13 +392,36 @@ describe('D-09.20 problems carry app values only', () => {
     expect(problemsOf(goodFile({ sharedSettings: [fHomeZone(), fHomeZone(NY)] }))).toContainEqual(expect.objectContaining({ table: 'sharedSettings', field: 'key', code: 'duplicate' }));
   });
 
-  test('D-09.20 two running sleeps in the file is running/duplicate-timer; so are two running feeds', () => {
-    expect(problemsOf(goodFile({ entries: [fRunningSleep(1), fRunningSleep(2)] }))).toContainEqual(
-      expect.objectContaining({ table: 'entries', kind: 'sleep', field: 'running', code: 'duplicate-timer' }),
-    );
-    expect(problemsOf(goodFile({ entries: [fRunningBreast(1), fRunningBreast(2)] }))).toContainEqual(
-      expect.objectContaining({ table: 'entries', kind: 'feed', field: 'running', code: 'duplicate-timer' }),
-    );
+  const OTHER_PHONE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const timers = (make: (n: number, over?: Rec) => Rec, count: number, from = 1, over: Rec = {}) =>
+    Array.from({ length: count }, (_, i) => make(from + i, over));
+  const KINDS: [string, (n: number, over?: Rec) => Rec][] = [
+    ['sleep', fRunningSleep],
+    ['feed', fRunningBreast],
+  ];
+
+  test.each(KINDS)('D-09.20 F-04 2 and 5 running %s timers of one phone are accepted (ADR 0078)', (_kind, make) => {
+    for (const count of [2, 5]) {
+      const res = check(goodFile({ entries: timers(make, count) }));
+      expect(res.ok && res.checked.entries.filter((e) => e.running === 1)).toHaveLength(count);
+    }
+  });
+
+  test.each(KINDS)('D-09.20 F-04 a 6th running %s timer of one phone is running/duplicate-timer at that record (ADR 0078)', (kind, make) => {
+    // A diaper first, so the 6th timer is the record at index 6.
+    expect(problemsOf(goodFile({ entries: [fDiaper(50), ...timers(make, 6)] }))).toEqual([
+      { table: 'entries', index: 6, kind, field: 'running', code: 'duplicate-timer' },
+    ]);
+  });
+
+  test('D-09.20 F-04 running timers are counted per kind and per creating phone: 5 of each are accepted (ADR 0078)', () => {
+    const entries = [...timers(fRunningSleep, 5), ...timers(fRunningBreast, 5, 11), ...timers(fRunningSleep, 5, 21, { createdBy: OTHER_PHONE })];
+    expect(check(goodFile({ entries })).ok).toBe(true);
+  });
+
+  test('D-09.20 F-04 deleted running timers are not counted toward the 5 (ADR 0078)', () => {
+    const entries = [tomb(fRunningSleep(11)), tomb(fRunningSleep(12)), ...timers(fRunningSleep, 5), tomb(fRunningSleep(13))];
+    expect(check(goodFile({ entries })).ok).toBe(true);
   });
 
   test('D-09.20 D-09 F-04 two running sleeps that two phones started are accepted (ADR 0076)', () => {

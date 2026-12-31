@@ -12,6 +12,7 @@ __pycache__/
 develop-eggs/
 dist/
 dist-trial/
+dist-old/
 dist-home/
 dist-home-trial/
 downloads/

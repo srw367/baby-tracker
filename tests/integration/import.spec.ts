@@ -287,7 +287,7 @@ test.describe('D-09.34 refusals show their reason, change nothing and offer anot
     });
   }
 
-  // ADR 0076: another phone's running timer comes in beside this phone's; a second one from the same phone does not.
+  // ADR 0076 and 0078: a running timer comes in beside this phone's, up to 5 of one kind from one phone.
   test("D-09.34 F-04 a running timer on the phone and another phone's running sleep in the file: accepted, both run", async ({ page, context, baseURL }) => {
     await fixClock(context);
     await open(page, baseURL, '#/settings');
@@ -300,14 +300,15 @@ test.describe('D-09.34 refusals show their reason, change nothing and offer anot
     expect(running.map((e) => e.id).sort()).toEqual([ID_SLEEP, E3].sort());
   });
 
-  test('D-09.34 F-04 a running timer on the phone and a second running sleep from the same phone in the file: the running-timer text, nothing changed', async ({ page, context, baseURL }) => {
+  test('D-09.34 F-04 a running sleep on the phone and 5 more from the same phone in the file: the running-timer text, nothing changed', async ({ page, context, baseURL }) => {
     await fixClock(context);
     await open(page, baseURL, '#/settings');
     await seedSleep(page, { id: ID_SLEEP, start: T - 20 * MIN, type: 'night' });
     const before = await dumpAll(page);
     const createdBy = (await getAll<{ createdBy: string }>(page, 'entries'))[0]!.createdBy;
     await openImport(page, baseURL);
-    await pickFile(page, asFile(envelope({ entries: [fileRunningSleep(E3, T - 10 * MIN, { createdBy })] })));
+    const five = Array.from({ length: 5 }, (_, i) => fileRunningSleep(E3.slice(0, -1) + String(i + 3), T - (10 - i) * MIN, { createdBy }));
+    await pickFile(page, asFile(envelope({ entries: five })));
     await refusedShown(page);
     await expect(main(page).getByText(TXT.running)).toBeVisible();
     expect(await dumpAll(page)).toEqual(before);

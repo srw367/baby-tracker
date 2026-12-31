@@ -71,6 +71,12 @@ describe.skipIf(!python)('SYNC D-02 D-04 D-05 D-07 simulation of two phones and 
     (minutes + 20) * 60_000,
   );
 
+  // #270: an Undo left one phone with two running timers of a kind, and the app refused the backup it had just made.
+  test.skipIf(minutes > 0 || chosen !== null)('SYNC D-09 F-04 seed 267067: a phone can import the backup it made', async () => {
+    const run = await play(server, 267067, script(267067).ops);
+    expect(run.fault?.message ?? '').toBe('');
+  }, 60_000);
+
   test.skipIf(minutes > 0 || chosen !== null)('a seed repeats a run exactly', async () => {
     const steps = script(2).ops;
     const first = await play(server, 2, steps);

@@ -332,9 +332,37 @@ describe('D-09.38 a damaged local tombstone stays deleted [D-05] (plan side)', (
 describe('D-09.25 running timers are never changed by an import [F-04]', () => {
   const A = () => fRunningSleep(1);
 
-  test('D-09.25 this phone runs sleep A, the file has a different running sleep B: refused (running-conflict)', () => {
-    const r = refusalOf(fileOf([fRunningSleep(2)]), { entries: [stored(A())] });
-    expect(r.reason).toBe('running-conflict');
+  const sleeps = (...ns: number[]) => ns.map((n) => fRunningSleep(n));
+  const here = (...ns: number[]) => ({ entries: sleeps(...ns).map((r) => stored(r)) });
+
+  test("D-09.25 F-04 this phone runs sleep A, the file has the same phone's running sleep B: B comes in beside it (ADR 0078)", () => {
+    expect(oc(planOf(fileOf(sleeps(2)), here(1)), 'entries', eid(2))).toMatchObject({ outcome: 'new' });
+  });
+
+  test('D-09.25 F-04 5 running sleeps of one phone, counted here and in the file together, are accepted (ADR 0078)', () => {
+    const p = planOf(fileOf(sleeps(3, 4, 5)), here(1, 2));
+    for (const n of [3, 4, 5]) expect(oc(p, 'entries', eid(n))).toMatchObject({ outcome: 'new' });
+  });
+
+  test.each([
+    [[1], [2, 3, 4, 5, 6]],
+    [[1, 2, 3], [4, 5, 6]],
+    [[1, 2, 3, 4, 5], [6]],
+  ])('D-09.25 F-04 running here %j and in the file %j is a 6th of one phone: refused (running-conflict) (ADR 0078)', (local, file) => {
+    expect(refusalOf(fileOf(sleeps(...file)), here(...local)).reason).toBe('running-conflict');
+  });
+
+  test('D-09.25 F-04 a timer on both sides counts once: 4 shared and 1 new is 5 (ADR 0078)', () => {
+    const p = planOf(fileOf(sleeps(1, 2, 3, 4, 5)), here(1, 2, 3, 4));
+    expect(oc(p, 'entries', eid(5))).toMatchObject({ outcome: 'new' });
+    expect(oc(p, 'entries', eid(1))).toMatchObject({ outcome: 'unchanged' });
+  });
+
+  test('D-09.25 F-04 the 5 are counted per kind and phone, and a deleted timer here is not counted (ADR 0078)', () => {
+    const other = fRunningSleep(20, { createdBy: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
+    const local = { entries: [...here(1, 2, 3, 4).entries, stored(tomb(fRunningSleep(9))), stored(fRunningBreast(10))] };
+    const p = planOf(fileOf([fRunningSleep(5), other, fRunningBreast(11)]), local);
+    for (const n of [5, 20, 11]) expect(oc(p, 'entries', eid(n))).toMatchObject({ outcome: 'new' });
   });
 
   test('D-09.25 F-04 this phone runs sleep A, the file has another phone\'s running sleep B: B comes in beside it (ADR 0076)', () => {
