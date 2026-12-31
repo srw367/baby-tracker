@@ -5639,7 +5639,7 @@ Tests written before the code. Made-up week: `tests/integration/stats-support.ts
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 midnight moves the range of <7\|30> days | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 coming back to the app days later moves the range, over the new year | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 Back leaves Stats in one step, also after changing the range, and focus stays on the pressed button | passing |
-| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (sleep, feeds and diapers together, #290) |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (sleep, feeds, diapers and the 24-hour pattern together, #291) |
 | S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all | passing |
 | S-08 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 with 2 years of data each chart is drawn in time after the tap, on Sleep at 7 and 30 days (median of 3 under 1 s) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else | passing |
@@ -5744,6 +5744,73 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-11 nursing time is cut at the midnight of another home zone | passing |
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 a feed at midnight belongs to the day that starts | passing |
 | S-02, S-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 S-13 every day of the week equals summarizeDay (%s) | passing |
+
+## #291 Phase 4 piece 5a: the figures of the 24-hour pattern (S-04, D-10, D-11)
+
+Design stats-and-charts.md sections 3 and 4.5, table S-04.1 to S-04.3, ADR 0079, 0080 and 0084. The tests were written before the code (`src/domain/stats/pattern.ts`). Figures only: the words of each row (S-04.3), the drawing and the table (S-04.4) are not in this part. A row with `%s` stands for each of its cases.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a night across midnight is on two rows: up to 1440 and from 0 | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 one row is exactly the day, its states, bars, sleeps, feeds, now and clock change | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 overlapping sleeps, nap and night alike, are one piece | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 sleeps that touch are one piece; one minute apart they are two, in time order | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 sleeps that overlap across midnight are one piece on each row | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep that ends exactly at midnight reaches 1440 and leaves nothing on the next row | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep that starts exactly at midnight is from 0 and leaves nothing on the row before | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep from before the range gives the first row its part; one wholly before gives nothing | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a range that ends before today is cut at its last midnight and has no now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 the rows come in the order of the days given, and only today has a now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 with no entries every row is empty | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a running timer ends at now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a running timer across midnight is on two rows | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a timer running exactly 24 h is drawn | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a forgotten timer, over 24 h, is left out and hides nothing else | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a finished sleep that ends a few minutes ahead of the clock is cut at now | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 an entry that starts after now is left out until its time comes | passing |
+| S-04, D-05 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 D-05 deleted sleeps are not drawn and join nothing | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep of no length, finished or just started, gives no piece | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a sleep of another type, or one that ends before it starts, is not drawn | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 at exactly midnight today starts at 0 and the running sleep is all on the row before | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.1 a timer with seconds is placed within its minute and keeps its true times | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep over the change is cut there, the skipped hour stays empty and the table has one sleep | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that ends exactly at the change ends at 2:00, with no second piece | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that starts exactly at the change starts at 3:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 feeds are placed by the clock, not by the time since midnight | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a night from the evening before lines up on both rows | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 now after the change is placed by the clock | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 the change is named on today also before it has happened | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep over the change is cut there and both parts are placed by the clock | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 1:30 AM twice is at the same place twice, with both true times | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a waking hidden by the other pass of the hour is still two sleeps for the table | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that ends exactly at the change ends at 2:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a sleep that starts exactly at the change starts at 1:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 a feed late in the 25-hour day is at its clock time | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 now in the first and in the second pass of the hour is at the same place | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 %s: every piece and feed lies within the row | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 forward: the skipped half hour is empty | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back: the repeated half hour is drawn in the same place | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 forward at midnight: the evening runs to 1440 and the next row starts after the empty hour | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back to midnight: the first hour is drawn twice on the day that starts | passing |
+| S-04, D-10 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-10 back at the end of a day: the last hour is drawn twice and that day is named | passing |
+| S-04, D-11 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-11 another home zone moves sleep, feeds, midnight and now | passing |
+| S-04, D-11 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.2 D-11 an entry logged in another zone is placed by the home clock | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 feeds but no sleep: sleep state none, feeds kept | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 feeds when no sleep was ever logged: sleep state before, feeds kept | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 sleep but no feeds: feed state none, sleep kept | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a week: each row has both states, and a partly logged day is drawn as it is | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 every feed is kept, in time order, also two at one time | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a feed is on the day it starts, at midnight on the day that begins | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a running nursing timer and a feed at now have their dots | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 a nursing timer running exactly 24 h has its dot, a forgotten one has none | passing |
+| S-04, D-05 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 D-05 deleted feeds have no dot | passing |
+| S-04 | 4 | `tests/unit/domain/stats-pattern.test.ts` | S-04.3 diapers, outings, medicine and temperature are neither sleep nor feeds | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 an ordinary day is one part, from its own 00:00 | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 forward: two parts, cut at the change, the second with its 00:00 an hour earlier | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 back: two parts, the second with its 00:00 an hour later | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change of 30 minutes | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a day that begins at the change is one part, and 00:00 of its clock is before its start | passing |
+| S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change in the last hour of a day | passing |
 ## #294 An unreadable medicine record that may be a later dose (S-18, F-20)
 
 | S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.1 an unreadable dose 1 h ago, newer than the readable one 5 h ago, is reported by its start | passing |
@@ -5834,8 +5901,6 @@ Written before the fix: D-12.95 to D-12.100 and the seeds 5051266, 5051798 and 8
 
 After the reviews: the check now forgets a parent's answers with a wipe (and takes the snapshot's at a whole-phone restore), looks at the newest name only, and counts as newest the newest name the phone has heard of or the server holds. D-12.102 failed with a `RangeError` before its fix; D-12.103 fails if the cut of a full list takes the name heard last; D-12.104 failed on the older check. With "any name answered" put back, seeds 5051266, 5051798 and 8800030 still fail.
 
-| Requirement | Phase | Test file | Test name | Status |
-| --- | --- | --- | --- | --- |
 | D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.95 D-04 #297 the same JSON replaced again after an answer on %s: asked | passing |
 | D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.96 D-04 #297 a new phone told of both versions at once, only the older answered: it asks, and one tap settles both | passing |
 | D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.97 D-04 #297 %s, heard %s: %i questions shown | passing |

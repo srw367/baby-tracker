@@ -1,13 +1,16 @@
 // Home-zone calendar days (design 3.1 rules 5-6, 3.2; ADR 0007; decision 12).
 // Pure: the home zone is always an argument.
 import type { DayKey, IanaZone, UtcMs } from '../domain/types';
-import { fromLocal, toLocalParts } from './zones';
+import { fromLocal, offsetMinutes, toLocalParts } from './zones';
 
 /** Half-open range [start, end). */
 export interface Bounds {
   start: UtcMs;
   end: UtcMs;
 }
+
+const MIN_MS = 60_000;
+const DAY_MS = 86_400_000;
 
 const pad = (n: number, width: number): string => String(n).padStart(width, '0');
 
@@ -39,6 +42,35 @@ export function dayBounds(day: DayKey, homeZone: IanaZone): Bounds {
     return fromLocal({ ...d, hour: 0, minute: 0 }, homeZone);
   };
   return { start: startOf(day), end: startOf(addDays(day, 1)) };
+}
+
+export interface ClockSpan extends Bounds {
+  /** The instant at which this span's clock reads 00:00 of the day: the time after it is the clock time. */
+  zero: UtcMs;
+}
+
+/**
+ * The parts of a day with one offset each, in order: two when the clocks change inside the day, else one. `bounds`
+ * are dayBounds(day, homeZone). A day of 24 hours is not looked into.
+ */
+export function clockSpans(day: DayKey, bounds: Bounds, homeZone: IanaZone): ClockSpan[] {
+  const { start, end } = bounds;
+  if (end - start === DAY_MS) return [{ start, end, zero: start }];
+  const span = (from: UtcMs, to: UtcMs): ClockSpan => ({
+    start: from,
+    end: to,
+    zero: Date.parse(day) - offsetMinutes(from, homeZone) * MIN_MS, // Date.parse of a day key is 00:00 UTC
+  });
+  const before = offsetMinutes(start, homeZone);
+  // The first instant with another offset; `end` if there is none, as when the day begins at the change.
+  let low = start;
+  let high = end;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (offsetMinutes(mid, homeZone) === before) low = mid + 1;
+    else high = mid;
+  }
+  return low === end ? [span(start, end)] : [span(start, low), span(low, end)];
 }
 
 export function overlapMs(a: Bounds, b: Bounds): number {
