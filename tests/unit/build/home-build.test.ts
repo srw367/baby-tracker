@@ -6,11 +6,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { build, mergeConfig } from 'vite';
+import { build, mergeConfig, type UserConfigExport } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 // @ts-expect-error untyped .mjs script
 import { listDist } from '../../../scripts/precache-manifest.mjs';
 import { homeConfig } from '../../../vite.home.config';
+import homeTrialConfig from '../../../vite.home.trial.config';
 import { swConfig } from '../../../vite.sw.config';
 import { buildApp } from '../../support/build-app';
 
@@ -107,6 +108,27 @@ describe('D-02 the home build has the sync code', () => {
     const home = directives(readFileSync(join(root, 'home', 'index.html'), 'utf8'));
     expect(home).toEqual({ ...directives(readFileSync(resolve('index.html'), 'utf8')), 'connect-src': "'self'" });
   }, 120_000);
+
+  // The TEST copy (#260) is built from its own config files, so it gets its own look.
+  let trial: Promise<string> | undefined;
+  test.each(PULL_WORDS)('D-13.13 the home trial build has pull to sync: %s', async (word) => {
+    expect(await (trial ??= buildHomeTrial())).toContain(word);
+  }, 120_000);
+  async function buildHomeTrial(): Promise<string> {
+    const dir = join(root, 'home-trial');
+    const env = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const config = homeTrialConfig as UserConfigExport;
+      const own = await (typeof config === 'function' ? config({ command: 'build', mode: 'production' }) : config);
+      await build({ ...mergeConfig(own, { build: { outDir: dir, emptyOutDir: true } }), configFile: false, logLevel: 'error' });
+      await build({ ...swConfig(dir), configFile: false, logLevel: 'error' });
+    } finally {
+      process.env.NODE_ENV = env;
+    }
+    expect(readFileSync(join(dir, 'index.html'), 'utf8')).toContain('<title>Baby TEST</title>'); // the trial, not the home build
+    return read(dir).filter((f) => isPageCode(f.path)).map((f) => f.text).join('\n');
+  }
 
   test('P-09 N-04 the built home app passes its bundle check, within 200 kB', async () => {
     await page();
