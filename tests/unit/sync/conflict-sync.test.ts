@@ -551,6 +551,24 @@ describe.skipIf(!python)('a conflict question on both phones, with the real serv
     world.verify();
   });
 
+  test('D-12.104 D-04 #297 a restore loses the newer version a phone knows of: it asks once more, and the simulation\'s check agrees', async () => {
+    a.skew = 3 * 60 * MIN;
+    const id = await logs(a);
+    await syncAll();
+    a.skew = 0;
+    await conflict(id);
+    await asked([ROBIN], [ROBIN]);
+    await world.step(['snap', 0, 0, 0]);
+    await answers(b, 'use-other'); // Robin's version again, the same JSON
+    await notes(a, id, 'unseen');
+    await sync(b, a);
+    await world.step(['restore', 0, 0, 0]);
+    await sync(a, b);
+    expect(await others(a)).toContain(ROBIN); // Alex has heard of the lost version, and asks once more
+    await simulation().checkQuestions();
+    world.verify();
+  });
+
   // The simulation's own rule (tests/sim/world.ts): it accepts a phone that does not ask after an Undo only when this
   // parent's last word is an answer and the other phone asks. A phone that does not ask is made up here.
   test.each([
