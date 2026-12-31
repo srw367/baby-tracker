@@ -8,6 +8,7 @@ import { ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
 import { createEntryFields } from '../components/entry-fields';
 import { createFormFrame } from '../components/form-frame';
+import { holdPress } from '../components/hold-press';
 import { createTimeField } from '../components/time-field';
 import type { AppContext, Screen } from '../context';
 import { offerUndo } from '../undo';
@@ -23,6 +24,10 @@ import { applyMakeDefault, LOAD_FAILED, SAVE_FAILED } from './log-diaper';
 export interface PastPart<T extends string> {
   /** Between the type and Save. */
   els?: HTMLElement[];
+  /** Right below the type chips (the nap warning, F-23). */
+  belowType?: HTMLElement;
+  /** The start that is set, or undefined: called when it may have changed, or the phone's zone with it. */
+  startChanged?(start: UtcMs | undefined): void;
   /** First in the Optional group, above Location (#34). */
   optional?: HTMLElement[];
   typeChosen?(type: T): void;
@@ -42,7 +47,8 @@ export function pastIntervalScreen<T extends string>(o: {
   mainLocation?: boolean;
   /** "Sleep", "Walk": the toast says it was logged. */
   noun(type: T): string;
-  part(ctx: AppContext, touched: () => void): PastPart<T>;
+  /** `choose` does what a tap on that type's chip does, and puts the focus on the chip. */
+  part(ctx: AppContext, touched: () => void, choose: (type: T) => void): PastPart<T>;
 }): Screen {
   return (root, ctx) => {
     let disposed = false;
@@ -55,7 +61,12 @@ export function pastIntervalScreen<T extends string>(o: {
       let startChoice: TimeChoice = { mode: 'now' };
       let endChoice: TimeChoice = { mode: 'now' };
       let touched = false;
-      const part = o.part(ctx, () => (touched = true));
+      const choose = (t: T) => {
+        const chip = typeButtons.find((x) => x.t === t)?.b;
+        chip?.click();
+        chip?.focus();
+      };
+      const part = o.part(ctx, () => (touched = true), choose);
 
       const fields = createEntryFields(ctx, {
         defaultLocation,
@@ -88,6 +99,7 @@ export function pastIntervalScreen<T extends string>(o: {
         onChange: (c) => {
           startChoice = c;
           touched = true;
+          part.startChanged?.(resolveTime(startChoice));
         },
       });
       const end = createTimeField(ctx, {
@@ -106,7 +118,7 @@ export function pastIntervalScreen<T extends string>(o: {
       frame.body.append(
         start.el,
         end.el,
-        h('div', { class: 'field', role: 'group', 'aria-label': o.typeLabel }, h('div', { class: 'chips' }, ...typeButtons.map((x) => x.b)), typeError),
+        h('div', { class: 'field', role: 'group', 'aria-label': o.typeLabel }, h('div', { class: 'chips' }, ...typeButtons.map((x) => x.b)), typeError, ...(part.belowType ? [part.belowType] : [])),
         ...(part.els ?? []),
         ...(fields.locationEl ? [fields.locationEl] : []),
         actions,
@@ -114,6 +126,10 @@ export function pastIntervalScreen<T extends string>(o: {
       );
       root.append(frame.el);
       frame.errorAbove(actions);
+      // The entry gets the phone's zone at Save, which can change while the form is open.
+      const offTick = ctx.ticker.onTick(() => part.startChanged?.(resolveTime(startChoice)));
+      // A box that comes when a typed time is left would move Save from under the tap that left it (#126).
+      if (part.belowType) holdPress(frame.body);
 
       const show = (issues: Issue[]) => {
         const by = (f: string) => issues.find((i) => i.field === f);
@@ -183,6 +199,7 @@ export function pastIntervalScreen<T extends string>(o: {
       });
 
       cleanup = () => {
+        offTick();
         start.dispose();
         end.dispose();
         fields.dispose();
