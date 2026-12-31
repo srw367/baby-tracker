@@ -739,15 +739,13 @@ describe('D-12.95 D-04 #297 a question for several replaced versions is settled 
     },
   );
 
-  test.each([
-    ['the older', 'stays', OLDER, true],
-    ['the newest', 'goes first', NEWER, false],
-  ] as const)('D-12.99 D-12.84 D-04 #297 a full list is cut: the oldest question, with only %s version answered, %s', async (_which, _what, rev, kept) => {
+  /** A full list, the oldest question for two versions, `R(first)` heard before `R(last)`, one of the two answered. */
+  async function cutsFullList(first: number, last: number, rev: number, kept: boolean): Promise<void> {
     const h = await connectedPhone();
     for (let i = 1; i <= 61; i++) await putSynced(h, fDiaper(i), R(100 + i));
     const others = Array.from({ length: 60 }, (_, i) => beat(theirs(2 + i), R(2 + i)));
     // Entry 1's question is the oldest of the list. Its two versions are the same JSON.
-    await round(h, { beaten: [beat(theirs(), R(1)), ...others, beat(theirs(), R(200))], more: true });
+    await round(h, { beaten: [beat(theirs(), R(first)), ...others, beat(theirs(), R(last))], more: true });
     expect(await listed(h)).toHaveLength(61);
     // 60 answered, and one version of entry 1's two: 11 must go.
     await round(h, {}, [
@@ -758,5 +756,38 @@ describe('D-12.95 D-04 #297 a question for several replaced versions is settled 
     expect(ids).toHaveLength(50);
     expect(ids.includes(ID)).toBe(kept);
     expect((await h.sync.notices()).map((n) => n.id)).toEqual(kept ? [ID] : []);
+  }
+
+  test.each([
+    ['the older', 'stays', OLDER, true],
+    ['the newest', 'goes first', NEWER, false],
+  ] as const)('D-12.99 D-12.84 D-04 #297 a full list is cut: the oldest question, with only %s version answered, %s', (_which, _what, rev, kept) =>
+    cutsFullList(1, 200, rev, kept));
+
+  test.each([
+    ['the older', 'stays', OLDER, true],
+    ['the newest', 'goes first', NEWER, false],
+  ] as const)('D-12.103 D-04 #297 a full list is cut, the newest version heard first: with only %s version answered, the question %s', (_which, _what, rev, kept) =>
+    cutsFullList(200, 1, rev, kept));
+
+  test('D-12.102 D-04 #297 a question that stands for 200,000 versions is read, and the answer about the newest settles it', async () => {
+    const h = await asking();
+    const saved = (await h.db.deviceMeta.get('syncNotices'))!;
+    const data = saved.value as { list: { keys: string[] }[] };
+    // More names than one call takes as arguments. The newest is in the middle.
+    for (let i = 0; i < 200_000; i++) data.list[0]!.keys.push(`beaten:${ID}:${R(100 + i)}`);
+    data.list[0]!.keys.push(`beaten:${ID}:${R(50)}`);
+    await h.db.deviceMeta.put(saved);
+    // The database looks up only the newest name, or 200,000 lookups would take most of a minute.
+    const newest = conflictKey(ID, R(100 + 199_999));
+    const table = Object.getPrototypeOf(h.db.sharedSettings) as typeof h.db.sharedSettings;
+    const bulkGet = table.bulkGet;
+    vi.spyOn(table, 'bulkGet').mockImplementation(function (this: typeof table, keys: readonly unknown[]) {
+      if (this.name !== 'sharedSettings') return bulkGet.call(this, keys as never);
+      return bulkGet.call(this, [newest] as never).then(([found]) => keys.map((k) => (k === newest ? found : undefined)));
+    } as never);
+    expect(await h.sync.notices()).toHaveLength(1);
+    await putSynced(h, answerRecord(ID, R(100 + 199_999)), R(300_000), {}, 'sharedSettings');
+    expect(await h.sync.notices()).toEqual([]);
   });
 });

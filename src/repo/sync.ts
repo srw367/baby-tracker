@@ -385,7 +385,7 @@ const conflictKeys = (n: StoredNotice): string[] => beatenRevs(n).map((rev) => c
  */
 const isSettled = (yes: Set<string>, n: StoredNotice): boolean => {
   const revs = beatenRevs(n);
-  return revs.length > 0 && yes.has(conflictKey(n.id, Math.max(...revs)));
+  return revs.length > 0 && yes.has(conflictKey(n.id, revs.reduce((a, b) => Math.max(a, b))));
 };
 
 const lookAgain = () => new ConflictError('These entries changed. Look again.', 'entry-changed');
