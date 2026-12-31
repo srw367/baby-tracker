@@ -6403,3 +6403,4 @@ S-20 was partly met until #315: only the first card of a tab showed a chosen day
 | S-20, S-08 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.11 S-08 92 columns and 4 cards: marking a day is drawn in under 100 ms, with a line 8 px wide | passing |
 | S-19 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 <sleep, feeds, diapers>: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | passing |
 | S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 <sleep, feeds, diapers> at 320 px with large text: the lines and the open fold fit | passing |
+| S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 a later card's day line does not break inside a duration, on opening and after a choice | passing |
