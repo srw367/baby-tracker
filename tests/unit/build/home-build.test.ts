@@ -6,11 +6,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { build, mergeConfig } from 'vite';
+import { build, mergeConfig, type UserConfigExport } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 // @ts-expect-error untyped .mjs script
 import { listDist } from '../../../scripts/precache-manifest.mjs';
 import { homeConfig } from '../../../vite.home.config';
+import homeTrialConfig from '../../../vite.home.trial.config';
 import { swConfig } from '../../../vite.sw.config';
 import { buildApp } from '../../support/build-app';
 
@@ -27,6 +28,8 @@ const isPageCode = (path: string) => path.endsWith('.js') && path !== 'sw.js';
 const FETCH = /\bfetch\s*\(/;
 /** Words of the Connect screens (piece 6): in the home build only. */
 const CONNECT_WORDS = ['Setup code', 'Home server', 'Was this backup made on this phone?', 'Not synced since'];
+/** D-13 (issue #306), pull to sync: its words and the line's class, in the home build only. */
+const PULL_WORDS = ['Pull down to sync', 'Let go to sync', 'pull-line'];
 const directives = (html: string) =>
   Object.fromEntries(
     /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i
@@ -56,6 +59,10 @@ describe.each(['release', 'trial'] as const)('P-01 the %s build for GitHub Pages
 
   test('P-01 nothing of Connect is in any file', () => {
     for (const f of files) for (const word of CONNECT_WORDS) expect(f.text.includes(word), `${f.path}: ${word}`).toBe(false);
+  });
+
+  test('D-13.12 nothing of pull to sync is in any file', () => {
+    for (const f of files) for (const word of PULL_WORDS) expect(f.text.includes(word), `${f.path}: ${word}`).toBe(false);
   });
 
   test('P-09 only the service worker has a fetch', () => {
@@ -92,11 +99,36 @@ describe('D-02 the home build has the sync code', () => {
     expect(await page()).toContain(word);
   }, 120_000);
 
+  test.each(PULL_WORDS)('D-13.13 the home build has pull to sync: %s', async (word) => {
+    expect(await page()).toContain(word);
+  }, 120_000);
+
   test("P-09 P-01 the home policy allows connections to its own origin only, and is otherwise the Pages policy", async () => {
     await page();
     const home = directives(readFileSync(join(root, 'home', 'index.html'), 'utf8'));
     expect(home).toEqual({ ...directives(readFileSync(resolve('index.html'), 'utf8')), 'connect-src': "'self'" });
   }, 120_000);
+
+  // The TEST copy (#260) is built from its own config files, so it gets its own look.
+  let trial: Promise<string> | undefined;
+  test.each(PULL_WORDS)('D-13.13 the home trial build has pull to sync: %s', async (word) => {
+    expect(await (trial ??= buildHomeTrial())).toContain(word);
+  }, 120_000);
+  async function buildHomeTrial(): Promise<string> {
+    const dir = join(root, 'home-trial');
+    const env = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const config = homeTrialConfig as UserConfigExport;
+      const own = await (typeof config === 'function' ? config({ command: 'build', mode: 'production' }) : config);
+      await build({ ...mergeConfig(own, { build: { outDir: dir, emptyOutDir: true } }), configFile: false, logLevel: 'error' });
+      await build({ ...swConfig(dir), configFile: false, logLevel: 'error' });
+    } finally {
+      process.env.NODE_ENV = env;
+    }
+    expect(readFileSync(join(dir, 'index.html'), 'utf8')).toContain('<title>Baby TEST</title>'); // the trial, not the home build
+    return read(dir).filter((f) => isPageCode(f.path)).map((f) => f.text).join('\n');
+  }
 
   test('P-09 N-04 the built home app passes its bundle check, within 200 kB', async () => {
     await page();

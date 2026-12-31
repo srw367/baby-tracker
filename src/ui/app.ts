@@ -9,7 +9,7 @@ import { createStoppedNotice } from './components/stopped-notice';
 import { createTempLocationBanner } from './components/temp-location-banner';
 import { createToast } from './components/toast';
 import { createUpdateBanner } from './components/update-banner';
-import { clear, h } from './dom';
+import { clear, h, isTextEntry } from './dom';
 import { catchUp } from './screens/catch-up';
 import { formatRoute, parseRoute } from './router';
 import { home } from './screens/home';
@@ -148,22 +148,18 @@ export function createApp(
     mount();
   };
   // A finished form leaves by replacing its history entry (#99, ADR 0046): synchronous, no guard, no history.go.
-  // replaceState fires no hashchange, so run the screen change by hand.
+  // replaceState fires no hashchange, so run the screen change by hand, and say so: pull to sync listens (D-13).
   function replaceWith(hash: string): void {
     history.replaceState(history.state, '', hash);
     shownHash = location.hash;
     mount();
+    window.dispatchEvent(new Event('bt:screen-replaced'));
   }
   window.addEventListener('hashchange', onHashChange);
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   // iOS keyboard: hide the fixed nav while a text field has focus; it returns 150 ms after focus leaves (design 2.2),
   // but not during a press: a nav that appears under the finger takes the release and the click is lost (#113).
-  const isTextEntry = (t: EventTarget | null): boolean => {
-    if (!(t instanceof HTMLElement)) return false;
-    if (t instanceof HTMLTextAreaElement) return true; // a select opens no keyboard and keeps the focus (#133)
-    return t instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(t.type);
-  };
   let navTimer: ReturnType<typeof setTimeout> | undefined;
   const onFocusIn = (e: FocusEvent) => {
     if (!isTextEntry(e.target)) return;

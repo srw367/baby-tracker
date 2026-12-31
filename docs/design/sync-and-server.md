@@ -170,6 +170,23 @@ never repeats what was sent; FastAPI's own validation reply, which does, is repl
 - 1 s after a saved change, and every 2 minutes while on screen;
 - after a failure: 5 s, 15 s, 60 s, then every 2 minutes.
 
+**Pull to sync [D-13, #306].** Pulling down at the top of Home, Timeline or Stats calls `pull` at once and shows the result; the
+triggers above stay as they are. Home build and a connected phone only; not on forms, catch-up, Settings, or while a dialog is open
+or a field with a keyboard or picker has the focus (`isTextEntry`, shared with the nav). One finger that starts with the page at
+its very top and moves more down than sideways; letting go after 72 px of finger travel starts one sync, and a pull while that one
+runs starts no second. A screen change or the app being hidden cancels a pull under way; a screen that redraws under the finger
+does not (the moves and the end are also heard on the touched element, until the finger lifts). A line over the top of the page
+says `Pull down to sync`, `Let go to sync`, `Syncing…`, then the header line's words for about 2 s; only the result is announced.
+The line follows the running sync back from a form. Neither the line nor the announced result adds to the page's height. The
+listeners are passive, and `overscroll-behavior-y` on the root keeps Android's pull to reload out. No new request and no server
+change.
+
+- **Retries.** `pull` is `syncNow` whose failed try leaves the failure count and the timer as they were, so the automatic sync is
+  never later for a pull. A success resets them as any success does. There is still one run at a time: a pull during a run makes it
+  go round once more, and a trigger that joins a pulled run counts as ever.
+- **Never a false success.** `pull` answers whether the sync happened. If it did not and nothing names a problem (the phone's
+  storage refused the write, so nothing was sent), the line shows the offline words: `Not synced since …`.
+
 **The iPhone has no background sync.** So when the app is left with something unsent, it sends that at once with `fetch(…, { keepalive:
 true })` (up to 60 kB), which may finish after the screen locks. If the reply is lost, the next sync repeats it safely (§3.3).
 Otherwise the change waits until the app is next opened. The other parent sees it only then; the app can't do better.

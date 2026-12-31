@@ -4,6 +4,7 @@ import type { Bounds } from '../../time/days';
 import { addDays, dayBounds } from '../../time/days';
 import { fromLocal } from '../../time/zones';
 import { MAX_INTERVAL_MS } from '../limits';
+import { NIGHT_START_HOUR } from '../summary';
 import type { DayKey, Entry, EntryKind, IanaZone, UtcMs } from '../types';
 
 export type Group = 'sleep' | 'feeds' | 'diapers' | 'outings' | 'medicine' | 'temperature';
@@ -32,6 +33,8 @@ export interface StatsDay extends Bounds {
   at6: UtcMs;
   at12: UtcMs;
   at18: UtcMs;
+  /** The start of the evening for sleep: from here a night can start, as on Home (NIGHT_START_HOUR, #285). */
+  atNight: UtcMs;
 }
 
 /** The home-zone days from `from` to `to`, both included, oldest first. */
@@ -40,9 +43,19 @@ export function statsDays(from: DayKey, to: DayKey, homeZone: IanaZone): StatsDa
   for (let day = from; day <= to; day = addDays(day, 1)) {
     const [year, month, date] = day.split('-').map(Number) as [number, number, number];
     const at = (hour: number) => fromLocal({ year, month, day: date, hour, minute: 0 }, homeZone);
-    out.push({ day, ...dayBounds(day, homeZone), at6: at(6), at12: at(12), at18: at(18) });
+    out.push({ day, ...dayBounds(day, homeZone), at6: at(6), at12: at(12), at18: at(18), atNight: at(NIGHT_START_HOUR) });
   }
   return out;
+}
+
+/**
+ * The night of each day, from noon the day before to noon of the day (ADR 0081, 0087). `days` follow each other without
+ * a gap, and `homeZone` is theirs: it gives noon of the day before the first.
+ */
+export function nightBounds(days: readonly StatsDay[], homeZone: IanaZone): Bounds[] {
+  const eve = addDays(days[0]!.day, -1);
+  const noons = [...statsDays(eve, eve, homeZone), ...days].map((d) => d.at12);
+  return days.map((_, i) => ({ start: noons[i]!, end: noons[i + 1]! }));
 }
 
 /** The index of the day holding the instant, else -1. No time zone call. */
@@ -121,7 +134,7 @@ export function dayStates(days: readonly StatsDay[], data: StatsData, group: Gro
     if (!has(d.start, d.end)) return 'none';
     if (first >= d.start) return 'first';
     const full =
-      group === 'sleep' ? has(d.start, d.at6) && has(d.at18, d.end) : has(d.at6, d.at12) && has(d.at12, d.at18) && has(d.at18, d.end);
+      group === 'sleep' ? has(d.start, d.at6) && has(d.atNight, d.end) : has(d.at6, d.at12) && has(d.at12, d.at18) && has(d.at18, d.end);
     return full ? 'counted' : 'partial';
   });
 }

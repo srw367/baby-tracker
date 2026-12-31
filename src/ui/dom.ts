@@ -15,6 +15,13 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
+/** A field with a keyboard or a picker: the nav hides for it (app.ts) and a pull does not count (D-13). */
+export function isTextEntry(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  if (t instanceof HTMLTextAreaElement) return true; // a select opens no keyboard and keeps the focus (#133)
+  return t instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(t.type);
+}
+
 export function clear(el: HTMLElement): void {
   el.replaceChildren();
 }

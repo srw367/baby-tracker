@@ -119,6 +119,6 @@ jobs:
       - run: BT_SIM_REQUIRE=1 BT_SERVER_PYTHON="$(command -v python)" npm run sim
 
       # The home build against the real server (#253). Its own config; it builds dist-home itself.
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps webkit chromium
       - run: BT_SERVER_PYTHON="$(command -v python)" npm run test:home
       - run: npm run check:bundle:home

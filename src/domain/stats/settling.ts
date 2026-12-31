@@ -1,9 +1,8 @@
 // Settling: the put-down rating per night and per day of naps (S-15; design stats-and-charts.md 3.3, 4.6; ADR 0081,
 // decision 433). Pure. Every rated sleep counts, whatever the state of its day.
-import { addDays } from '../../time/days';
 import { isHome } from '../places';
 import type { DayKey, IanaZone, PlaceRecord, SleepEntry } from '../types';
-import { byDay, statsDays, takesPart } from './days';
+import { byDay, nightBounds, takesPart } from './days';
 import type { StatsData, StatsDay } from './days';
 
 interface Ratings {
@@ -48,12 +47,7 @@ export interface SettlingDay {
 export function settlingFigures(data: StatsData, days: readonly StatsDay[], homeZone: IanaZone, places: readonly PlaceRecord[]) {
   const sleeps = data.entries.filter((e): e is SleepEntry => e.kind === 'sleep' && takesPart(e, data.now));
 
-  // A night runs from noon the day before to noon of its day.
-  const eve = addDays(days[0]!.day, -1);
-  const noons = [...statsDays(eve, eve, homeZone), ...days].map((d) => d.at12);
-  const nightBounds = days.map((_, i) => ({ start: noons[i]!, end: noons[i + 1]! }));
-
-  const nights = byDay(nightBounds, sleeps.filter((e) => e.details.type === 'night')) as SleepEntry[][];
+  const nights = byDay(nightBounds(days, homeZone), sleeps.filter((e) => e.details.type === 'night')) as SleepEntry[][];
   const naps = byDay(days, sleeps.filter((e) => e.details.type === 'nap')) as SleepEntry[][];
   const nightRatings = nights.map(ratingsOf);
   const napRatings = naps.map(ratingsOf);
