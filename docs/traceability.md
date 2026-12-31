@@ -6132,7 +6132,7 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 text from entries is in no title, column, note or table | passing |
 | S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 two charts of counts with one column per day, in order, with its state | passing |
 | S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 a full day with wet only is a real 0 for dirty, a day with nothing logged is a gap | passing |
-| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-20.2 each chart says its own count for the chosen day, and marks days that are not in the average | failing until #315 |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-20.2 each chart says its own count for the chosen day, and marks days that are not in the average | passing |
 | S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 each table has the values of its bars, with gaps named | passing |
 | S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 averages over the full days, and the days left out under each chart | passing |
 | S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 an empty log: gaps, no average, "No full day yet" | passing |
@@ -6150,10 +6150,10 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
 | S-02, F-13 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 F-13 the Feeds tab with metric units shows the bottle in ml | passing |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | failing until #315 |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | failing until #315 |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 changing tab keeps the range and the focus, and Back leaves Stats in one step | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an empty log on the feeds tab: every chart says so and draws no average | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the feeds tab works offline | passing |
@@ -6162,7 +6162,7 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the diapers tab works offline | passing |
 | S-03, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 S-21 the diapers tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an incoming change redraws the open Feeds tab and keeps the chosen day and the open table | passing |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | failing until #315 |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | passing |
 | S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 minutes carried into a day with no feed of its own are a hollow bar, not in the average | passing |
 | S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 a logged day without a pair says "no time between feeds to show", with no bar and no zero | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the first card of the feeds tab explains its marks, in Sleep's words | passing |
@@ -6184,9 +6184,9 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 a full day with wet only is a real 0 for dirty, a day with nothing logged is a gap | passing |
 | S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 averages over the full days, and the days left out under each chart | passing |
 | S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
-| S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | failing until #315 |
+| S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
-| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | failing until #315 |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
 | S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
@@ -6362,44 +6362,44 @@ S-20 was partly met until #315: only the first card of a tab showed a chosen day
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 the chosen day <day>, in the range, also its ends and today | failing until #315 |
-| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 a chosen day outside the range (<day>) gives the newest day before today | failing until #315 |
-| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 nothing chosen: the newest day before today | failing until #315 |
-| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 a range that ends before today: its last day, and a chosen day in it | failing until #315 |
-| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 a range of one day, today or earlier | failing until #315 |
-| S-20, D-10 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 D-10 over a month, a year and a daylight saving day the day before today is the calendar day before | failing until #315 |
-| S-20 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-20.2 each chart says its own count for the chosen day, and marks days that are not in the average | failing until #315 |
+| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 the chosen day <day>, in the range, also its ends and today | passing |
+| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 a chosen day outside the range (<day>) gives the newest day before today | passing |
+| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 nothing chosen: the newest day before today | passing |
+| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 a range that ends before today: its last day, and a chosen day in it | passing |
+| S-20 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 a range of one day, today or earlier | passing |
+| S-20, D-10 | 4 | `tests/unit/ui/stats-shown-day.test.ts` | S-20.1 D-10 over a month, a year and a daylight saving day the day before today is the calendar day before | passing |
+| S-20 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-20.2 each chart says its own count for the chosen day, and marks days that are not in the average | passing |
 | S-20 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-20.2 a full, a partly logged, an empty day and today on each card | passing |
 | S-20 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-20.2 today with nothing logged says so on every card | passing |
 | S-20 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-20.2 no bottle that day, and a bottle without an amount | passing |
 | S-20 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-20.2 a feed without a length, and nursing carried over midnight | passing |
 | S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.12 F-13 a sum that lands just below a half tenth is rounded up | passing (holds before #315; fails without the 1e-9 guard) |
-| S-19 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-19.1 the first card has the four paragraphs, with an empty log too; Longest stretch has none | failing until #315 |
-| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | failing until #315 |
-| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the second card none | failing until #315 |
-| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 an outlined part of <1, 2> min is 6 px high | failing until #315 |
-| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 also on a day that is <today, first, none> | failing until #315 |
-| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 a part on top of it moves up with it | failing until #315 |
-| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 a small outlined part on top of a large one is 6 px high too | failing until #315 |
+| S-19 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-19.1 the first card has the four paragraphs, with an empty log too; Longest stretch has none | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | passing |
+| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the second card none | passing |
+| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 an outlined part of <1, 2> min is 6 px high | passing |
+| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 also on a day that is <today, first, none> | passing |
+| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 a part on top of it moves up with it | passing |
+| S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 a small outlined part on top of a large one is 6 px high too | passing |
 | S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 a zero that is in no average stays a box of 4 px | passing |
 | S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 a solid part of 1 min keeps 1 px | passing |
 | S-19, N-02 | 4 | `tests/unit/ui/stats-outline.test.ts` | S-19.2 an outlined part that is high enough already keeps its height | passing |
 | S-01, S-19, TZ-04 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.46 TZ-04 the control: a nap that ends at midnight leaves the day it started full | passing |
 | S-01, S-19, TZ-04 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.46 TZ-04 <exactly 24 hours, a made-up 30 hours>: the day it started is partly logged, the 23-hour day goes by its other rules | passing (pins what is built) |
-| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.3 <sleep, feeds, diapers>: a tap, ‹ and › on the first card mark the same day in every chart, with its figures | failing until #315 |
-| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 the chosen day stays over a change of tab, 7 to 30 days, and Open day with Back | failing until #315 |
-| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 after Open day the next opening of Stats has the day, by the bar too; after that it is forgotten | failing until #315 |
-| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 a chosen day is forgotten when Stats is left by the bar, and when the app starts again | failing until #315 |
-| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.5 30 to 7 days with an older day chosen shows the newest day before today; at 30 days it is there again | failing until #315 |
-| S-20, D-10 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 nothing chosen: the shown day moves on by one | failing until #315 |
-| S-20, D-10 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 a chosen day stays | failing until #315 |
-| S-20, D-10 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 a chosen day that leaves the range gives way, and is there again at 30 days | failing until #315 |
-| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.7 a change from the other phone redraws the marks and lines, keeps the day and the focus, and says nothing | failing until #315 |
-| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.8 a tap on a later chart changes nothing, and there is one Open day on the tab | failing until #315 |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.3 <sleep, feeds, diapers>: a tap, ‹ and › on the first card mark the same day in every chart, with its figures | passing |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 the chosen day stays over a change of tab, 7 to 30 days, and Open day with Back | passing |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 after Open day the next opening of Stats has the day, by the bar too; after that it is forgotten | passing |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 a chosen day is forgotten when Stats is left by the bar, and when the app starts again | passing |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.5 30 to 7 days with an older day chosen shows the newest day before today; at 30 days it is there again | passing |
+| S-20, D-10 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 nothing chosen: the shown day moves on by one | passing |
+| S-20, D-10 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 a chosen day stays | passing |
+| S-20, D-10 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 a chosen day that leaves the range gives way, and is there again at 30 days | passing |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.7 a change from the other phone redraws the marks and lines, keeps the day and the focus, and says nothing | passing |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.8 a tap on a later chart changes nothing, and there is one Open day on the tab | passing |
 | S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.9 N-02 feeds: one live region, filled once per choice with the first card's words | passing (holds before #315) |
-| S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.9 N-02 diapers: one live region, filled once per choice with the first card's words | failing until #315 |
-| S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.10 N-02 <light, dark>: the line is clear, 8 px wide or more and inside the plot on every kind of day; no style attribute | failing until #315 |
-| S-20, S-08 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.11 S-08 30 days and 4 cards: a choice reads nothing from the database and is drawn in under 100 ms | failing until #315 |
-| S-20, S-08 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.11 S-08 92 columns and 4 cards: marking a day is drawn in under 100 ms, with a line 8 px wide | failing until #315 |
-| S-19 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 <sleep, feeds, diapers>: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | failing until #315 |
-| S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 <sleep, feeds, diapers> at 320 px with large text: the lines and the open fold fit | failing until #315 |
+| S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.9 N-02 diapers: one live region, filled once per choice with the first card's words | passing |
+| S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.10 N-02 <light, dark>: the line is clear, 8 px wide or more and inside the plot on every kind of day; no style attribute | passing |
+| S-20, S-08 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.11 S-08 30 days and 4 cards: a choice reads nothing from the database and is drawn in under 100 ms | passing |
+| S-20, S-08 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.11 S-08 92 columns and 4 cards: marking a day is drawn in under 100 ms, with a line 8 px wide | passing |
+| S-19 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 <sleep, feeds, diapers>: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | passing |
+| S-20, N-02 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 <sleep, feeds, diapers> at 320 px with large text: the lines and the open fold fit | passing |
