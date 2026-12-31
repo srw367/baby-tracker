@@ -1064,6 +1064,8 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
         .reverse()
         .limit(RECENT_FOODS_SCAN)
         .toArray();
+      // The foods of one meal share their start (#323): of those, the one saved last comes first.
+      recs.sort((a, b) => b.start - a.start || b.createdAt - a.createdAt);
       return pickRecentFoods(recs, limit);
     },
 
