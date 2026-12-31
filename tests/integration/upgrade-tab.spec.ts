@@ -1500,6 +1500,25 @@ test("N-07.81 F-10 F-21 (b) Home with both care tiles, then a refused reopen: th
   expect(await loadCount(page), 'no reload').toBe(1);
 });
 
+test("S-18 F-20 N-07 #294 Home with the unreadable-dose line, then a refused reopen: the line is gone with the tiles", async ({ page, context, baseURL }) => {
+  await setup(page, context, baseURL, '', async () => {
+    await seedDose(page);
+    await putRaw(page, 'entries', stored(medicine(713, {}, { start: T - HOUR, details: null })));
+    // A temporary default place: its "Clear" on Home writes, so it is what meets the closed connection.
+    await putRaw(page, 'sharedSettings', { key: 'tempLocation', value: { placeId: null, name: 'Test room' }, schemaVersion: SCHEMA_VERSION, updatedAt: T, rev: null, dirty: 1, localSeq: 1 });
+  });
+  const line = "A medicine entry can't be read. A later dose may be missing.";
+  await expect(shown(page, 'Last medicine')).toHaveCount(1);
+  await expect(shown(page, line)).toHaveCount(1);
+  await closedByBrowser(page, { newer: true });
+
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+
+  await expectNotice(page);
+  await expect(shown(page, 'Last medicine')).toHaveCount(0);
+  await expect(shown(page, line)).toHaveCount(0);
+});
+
 /** The whole line: no time and no age with it. */
 const FILLED_LINE = /^Dose filled in from an earlier entry\.?$/;
 

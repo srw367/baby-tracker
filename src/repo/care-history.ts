@@ -77,13 +77,48 @@ export async function latestCare<K extends CareKind>(
   db: AppDb, kind: K, at: UtcMs, opts: { after?: UtcMs; productId?: Uuid } = {},
 ): Promise<CareRecord<K> | undefined> {
   const match = (r: EntryRecord): r is CareRecord<K> =>
-    (opts.productId === undefined || r.kind === 'medicine' && r.details.medicineProductId === opts.productId) && validCare(r, kind);
+    validCare(r, kind) && (opts.productId === undefined || r.kind === 'medicine' && (r as MedicineEntry).details.medicineProductId === opts.productId);
   const index = () => db.entries.where('[kind+start]');
   const newest = await index().between([kind, opts.after ?? -Infinity], [kind, at], false, true).reverse().filter(match).first();
   if (!newest) return undefined;
   // The compound index orders by start. Explicitly break a start tie by createdAt then ID.
   const ties = await index().equals([kind, newest.start]).toArray();
   return ties.filter(match).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))[0];
+}
+
+/** The elapsed hours of Home's care tiles, and how long an unreadable record can bring up the line (#294). */
+export const CARE_WINDOW_MS = 86_400_000;
+
+/**
+ * The start of the newest medicine record in (after, now] that can't be read and is not older than `shown`, the dose on
+ * screen, if there is one (#294): a later dose may be missing. `deleted` counts unless it is 1.
+ */
+async function unreadableSince(db: AppDb, now: UtcMs, after: UtcMs, shown: CareRecord<'medicine'> | undefined): Promise<UtcMs | undefined> {
+  const from = shown && shown.start > after;
+  if (from && shown.start > now) return undefined; // a key range can't run backwards
+  const row = await db.entries.where('[kind+start]')
+    .between(['medicine', from ? shown.start : after], ['medicine', now], !!from, true).reverse()
+    .filter((r) => r.deleted !== 1 && !validCare(r, 'medicine')).first();
+  return row?.start;
+}
+
+/** Home's question, and the save check's: `now` bounds the unreadable record, `shownAt` the dose it is compared with. */
+export async function latestUnreadableDose(
+  db: AppDb, now: UtcMs, opts: { after: UtcMs; shownAt?: UtcMs; productId?: Uuid },
+): Promise<UtcMs | undefined> {
+  const of = opts.productId === undefined ? {} : { productId: opts.productId };
+  return unreadableSince(db, now, opts.after, await latestCare(db, 'medicine', opts.shownAt ?? now, of));
+}
+
+export type DoseLookup = { latest: CareRecord<'medicine'> | undefined; unreadable: UtcMs | undefined };
+
+/**
+ * The medicine form's question, to be asked in one transaction: the last dose at `at` (`of` {}: of any medicine, null: no
+ * medicine is chosen that has a history) and the unreadable record that may be later than it.
+ */
+export async function lookUpDose(db: AppDb, at: UtcMs, now: UtcMs, of: { productId?: Uuid } | null): Promise<DoseLookup> {
+  const latest = of ? await latestCare(db, 'medicine', at, of) : undefined;
+  return { latest, unreadable: await unreadableSince(db, now, now - CARE_WINDOW_MS, latest) };
 }
 
 export interface CareSaveGuard {
@@ -95,7 +130,7 @@ export interface CareSaveGuard {
 const doseSource = (r: MedicineEntry) => [r.id, r.start, r.details.medicineProductId, r.details.dose.value, r.details.dose.unit];
 const readingSource = (r: TemperatureEntry) => [r.id, r.start, r.startZone, r.details.reading.value, r.details.reading.unit, r.details.method];
 
-export async function checkCareSave(db: AppDb, next: MedicineEntry | TemperatureEntry, before: CareRecord | null, guard: CareSaveGuard | undefined): Promise<boolean> {
+export async function checkCareSave(db: AppDb, next: MedicineEntry | TemperatureEntry, before: CareRecord | null, guard: CareSaveGuard | undefined, now: UtcMs): Promise<boolean> {
   const changed = (message: string): never => { throw new ConflictError(message); };
   if (next.kind === 'medicine') {
     const products = await listProducts(db);
@@ -107,7 +142,9 @@ export async function checkCareSave(db: AppDb, next: MedicineEntry | Temperature
       const current = await latestCare(db, 'medicine', next.start, history.productId ? { productId: history.productId } : {});
       if (!current || !eligibleDose(current, products) || next.details.medicineProductId !== current.details.medicineProductId ||
         next.details.dose.value !== current.details.dose.value || next.details.dose.unit !== current.details.dose.unit ||
-        JSON.stringify(doseSource(current)) !== JSON.stringify(doseSource(history.source))) {
+        JSON.stringify(doseSource(current)) !== JSON.stringify(doseSource(history.source)) ||
+        // #294: a filled-in dose may no longer be the last one. `confirmDose` does not pass this.
+        await latestUnreadableDose(db, now, { after: now - CARE_WINDOW_MS, shownAt: next.start, ...(history.productId && { productId: history.productId }) }) !== undefined) {
         changed('Medicine history changed. Review the dose again.');
       }
     }

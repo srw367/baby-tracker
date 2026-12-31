@@ -742,13 +742,18 @@ export function createSyncRepository(db: AppDb, deps: Deps, hooks: { onOlderPull
     const row = await table(name).get(id);
     if (!row) return null;
     const same = row.localSeq === item.seq; // unchanged since it was sent
-    const newer = record !== undefined && isNewer(record) ? record : null;
+    // A late reply from before a server restore: the clean row has had a higher rev since the request left, so nothing of
+    // this result goes into it. With the sent rev still there, the lower one is right, as after two restores (3.2).
+    const late = row.dirty !== 1 && isRev(row.rev) && isRev(result.rev) && row.rev > result.rev && row.rev !== item.base;
+    const newer = !late && record !== undefined && isNewer(record) ? record : null;
     let next: Row | null = null;
     if (outcome === 'refused') {
       const code = REFUSED_CODES.includes(result.code!) ? result.code! : 'bad-record';
       if (same) out.refused.push({ table: name, id, code });
       // The server lacks the offered row: unsent, or the next fetch would replace it.
       if (item.offer) next = { ...row, dirty: 1 };
+    } else if (late) {
+      // The row stays. A `lost` version below is still listed, judged against the row as it is.
     } else if (newer && same) {
       out.held.push({ table: name, id });
     } else if (outcome === 'stored' || outcome === 'same' || record === undefined) {
