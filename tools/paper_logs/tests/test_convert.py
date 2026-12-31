@@ -6,6 +6,7 @@
 # Modified:
 #   SRW 12/30/26 - First version
 #   SRW 12/30/26 - Fixes after review (#246)
+#   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
 
 from __future__ import annotations
 
@@ -399,7 +400,7 @@ def test_f02_sleep_over_24_hours_is_a_problem() -> None:
 
 @pytest.mark.parametrize(("rows", "says"), [
     ("12/1/26,1:00 PM,3:00 PM,nap\n12/1/26,2:00 PM,4:00 PM,nap\n", "overlaps the sleep on line 2"),
-    ("12/1/26,6:00 PM,9:00 AM,night\n", "over 14 hours"),
+    ("12/1/26,6:00 PM,9:00 AM,night\n", "15 hours 0 minutes"),
     ("12/1/26,1:00 PM,,wet\n12/1/26,1:00 PM,,wet\n", "as line 2"),
     ("12/31/26,1:00 AM,,wet\n", "future"),
 ])
@@ -420,9 +421,9 @@ def test_f02_long_nap_is_warned(end: str, length: str) -> None:
     assert f"This nap is {length} long" in warning.text and "AM and PM" in warning.text
 
 
-@pytest.mark.parametrize("row", ["12/1/26,1:00 PM,6:00 PM,nap", "12/1/26,7:00 PM,9:00 AM,night"])
+@pytest.mark.parametrize("row", ["12/1/26,1:00 PM,6:00 PM,nap", "12/1/26,7:00 PM,6:59 AM,night"])
 def test_f02_usual_lengths_are_not_warned(row: str) -> None:
-    """ F-02: a nap of 5 hours and a night of 14 pass quietly."""
+    """ F-02: a nap of 5 hours and a night just under 12 pass quietly."""
     assert run(row + "\n").warnings == []
 
 
@@ -431,6 +432,53 @@ def test_f02_overlap_with_a_sleep_that_is_not_the_previous_one() -> None:
     result = run("12/1/26,1:00 PM,6:00 PM,night\n12/1/26,2:00 PM,3:00 PM,nap\n12/1/26,4:00 PM,5:00 PM,nap\n")
     assert [(w.line, w.text) for w in result.warnings] == [
         (3, "This sleep overlaps the sleep on line 2."), (4, "This sleep overlaps the sleep on line 2.")]
+
+
+@pytest.mark.parametrize(("end", "length"), [("7:00 AM", "12 hours 0 minutes"), ("9:01 AM", "14 hours 1 minute")])
+def test_f02_long_night_is_warned(end: str, length: str) -> None:
+    """ F-02: a night of 12 hours or more is often AM and PM mixed up."""
+    result = run(f"12/1/26,7:00 PM,{end},night\n")
+    assert result.backup is not None
+    [warning] = result.warnings
+    assert warning.text == f"This night sleep is {length} long. Check AM and PM in Time and End."
+
+
+def test_d09_row_earlier_than_the_row_above_is_warned() -> None:
+    """ D-09: after midnight the date is often left as the evening's."""
+    result = run("10/5/2026,11:30 PM,,wet\n10/5/2026,12:40 AM,,wet\n10/5/2026,12:50 AM,,wet\n")
+    assert result.backup is not None
+    assert [str(w) for w in result.warnings] == [
+        "Line 3: This is earlier than line 2. After midnight, write the next day's date."]
+
+
+def test_d09_equal_starts_are_not_called_earlier() -> None:
+    """ D-09: two things at the same moment."""
+    assert run("10/5/2026,11:30 PM,,wet\n10/5/2026,11:30 PM,,dirty\n").warnings == []
+
+
+@pytest.mark.parametrize(("side", "left", "right"), [
+    ("left", "0", ""), ("right", "", "0.0"), ("both", "0", ""), ("both", "", "00"), ("left", "0", "0"),
+    ("both", "0", "0")])
+def test_f03_side_with_typed_zero_minutes_is_refused(side: str, left: str, right: str) -> None:
+    """ F-03: Side and a typed 0 say opposite things."""
+    result = run(f"12/1/26,1:00 PM,breast,{side},{left},{right}\n", head=MINUTES)
+    assert result.backup is None and "does not agree" in str(result.problems[0])
+
+
+@pytest.mark.parametrize(("side", "left", "right"), [("left", "", "0"), ("right", "0", ""), ("both", "", "")])
+def test_f03_zero_on_the_other_side_is_fine(side: str, left: str, right: str) -> None:
+    """ F-03: a 0 for the side not named agrees with Side."""
+    assert entries(run(f"12/1/26,1:00 PM,breast,{side},{left},{right}\n", head=MINUTES))
+
+
+@pytest.mark.parametrize("clock", ["1:00 PM", "1:00am", "13:00 PM"])
+@pytest.mark.parametrize("row", ["12/1/26,{},,wet", "12/1/26,13:05,{},nap"])
+def test_d09_24h_option_refuses_am_and_pm(row: str, clock: str) -> None:
+    """ D-09: a table with AM or PM does not use the 24-hour clock throughout."""
+    result = run(row.format(clock) + "\n", h24=True)
+    assert result.backup is None
+    if not clock.startswith("13"):
+        assert "24-hour clock throughout" in str(result.problems[0])
 
 
 # ---- the command ----
@@ -529,3 +577,34 @@ def test_d09_no_older_file_is_claimed_when_there_is_none(tmp_path: Path, capsys:
     assert convert.Command().run([str(table)]) == 1
     assert convert.Command().run([str(table), "-o", str(table)]) == 1
     assert "older file" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["EST", "Factory", "UTC", "Etc/UTC", "Etc/GMT+5", "america/chicago", "GMT"])
+def test_d09_zone_must_be_area_and_city(tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str) -> None:
+    """ D-09: a name without daylight saving or a place would shift times unnoticed."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + "12/1/26,1:00 PM,,wet\n", encoding="utf-8")
+    assert convert.Command().run([str(table), "--zone", name]) == 1
+    said = capsys.readouterr().out
+    assert "time zone" in said and "Area/City, like America/Chicago" in said
+
+
+def test_d09_zone_is_stripped_and_printed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: the summary says which zone the times were read in."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + "12/1/26,1:00 PM,,wet\n", encoding="utf-8")
+    assert convert.Command().run([str(table), "--zone", " America/Chicago "]) == 0
+    assert "Times read in the time zone America/Chicago." in capsys.readouterr().out
+    out = tmp_path / "baby-tracker-paper-logs.json"
+    assert json.loads(out.read_text(encoding="utf-8"))["entries"][0]["startZone"] == "America/Chicago"
+
+
+@pytest.mark.parametrize("table", ["folder", ".", "..", "", os.sep])
+def test_d09_folder_as_table_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                          monkeypatch: pytest.MonkeyPatch, table: str) -> None:
+    """ D-09: a message, not a traceback."""
+    (tmp_path / "folder").mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert convert.Command().run([table]) == 1
+    assert "is not a CSV file" in capsys.readouterr().out
+    assert [p.name for p in tmp_path.iterdir()] == ["folder"]

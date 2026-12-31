@@ -7,6 +7,7 @@
 # Modified:
 #   SRW 12/30/26 - First version (issue #246: D-09, F-01, F-02, F-03)
 #   SRW 12/30/26 - Fixes after review: times, long naps, minute columns, quotes, messages (#246)
+#   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
 
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 
 class Refused(ValueError):
@@ -132,6 +133,9 @@ class CellReader:
         if not match:
             raise wrong
         hour, minute, half = int(match[1]), int(match[2]), (match[3] or "").lower()
+        if h24 and half:
+            raise Refused(f"{column} '{text}' has AM or PM. --24h is for a table that uses the 24-hour clock "
+                          "throughout. Write 24-hour times, or run without --24h.")
         if minute > 59 or hour > 23 or (half and not 1 <= hour <= 12):
             raise wrong
         if half:
@@ -169,15 +173,15 @@ class CellReader:
                           "with no more than two decimals.")
         return value
 
-    def minutes(self, text: str, column: str) -> Decimal:
-        """ Read the Left min or Right min column of an older table. Empty is 0.
+    def minutes(self, text: str, column: str) -> Decimal | None:
+        """ Read the Left min or Right min column of an older table.
 
             :param text: Cell text
             :param column: Column name, for the message
-            :return minutes: 0 or more
+            :return minutes: 0 or more, or None for an empty cell
         """
         if not text:
-            return Decimal(0)
+            return None
         if not re.fullmatch(r"\d+(?:\.\d*)?|\.\d+", text):
             raise Refused(f"{column} '{text}' is not a number of minutes. Write 0 or more, or leave it empty.")
         return Decimal(text)
@@ -222,13 +226,17 @@ class LocalZone:
     def __init__(self, name: str = "America/New_York") -> None:
         """ Load the zone.
 
-            :param name: IANA zone name
+            :param name: IANA zone name, as Area/City
         """
+        wrong = Refused(f"Python can't find the time zone '{name}'. Write it as Area/City, like America/Chicago. On "
+                        "Windows the zone list comes from a package: py -3 -m pip install tzdata")
+        # EST, UTC, Etc/GMT+5 and Factory load too, but name no place, so daylight saving would be lost.
+        if "/" not in name or name.startswith("Etc/") or name not in available_timezones():
+            raise wrong
         try:
             self.zone = ZoneInfo(name)
-        except (ZoneInfoNotFoundError, ValueError, OSError):  # OSError: a folder such as 'America', a long name
-            raise Refused(f"Python can't find the time zone '{name}'. Check the spelling. On Windows the zone list "
-                          "comes from a package: py -3 -m pip install tzdata") from None
+        except (ZoneInfoNotFoundError, ValueError, OSError):  # a listed zone whose data can't be read
+            raise wrong from None
         self.name = name
 
     def instants(self, day: date, clock: time) -> list[int]:
@@ -436,13 +444,16 @@ class RowReader:
             :param warnings: Gets a warning when minutes are written, which are not imported
             :return side: left, right or both
         """
-        left, right = (self.cells.minutes(row.get(key, ""), column) > 0
-                       for key, column in (("leftmin", "Left min"), ("rightmin", "Right min")))
-        if not (left or right):
-            return self.cells.side(row.get("side", ""))
-        from_minutes = "both" if left and right else "left" if left else "right"
-        if row.get("side") and self.cells.side(row["side"]) != from_minutes:
+        minutes = {side: self.cells.minutes(row.get(f"{side}min", ""), f"{side.title()} min")
+                   for side in ("left", "right")}
+        left, right = (bool(value) for value in minutes.values())
+        from_minutes = "both" if left and right else "left" if left else "right" if right else None
+        written = self.cells.side(row.get("side", "")) if row.get("side") or from_minutes is None else None
+        zero = any(value == 0 and written in (side, "both") for side, value in minutes.items())
+        if zero or (written and from_minutes and written != from_minutes):
             raise Refused("Side does not agree with Left min and Right min. Correct one of them.")
+        if from_minutes is None:
+            return written
         warnings.append(Note(line, f"Left min and Right min only say which side. Side taken: {from_minutes}. "
                                    "The minutes are not imported."))
         return from_minutes
@@ -596,12 +607,16 @@ class Converter:
         return Result(records, problems, warnings, backup)
 
     def _warnings(self, records: list[Record]) -> list[Note]:
-        """ Point out what is allowed but looks odd: long or overlapping sleeps and repeated rows.
+        """ Point out what is allowed but looks odd: rows out of order, long or overlapping sleeps, repeated rows.
 
             :param records: Rows without problems
             :return warnings: One note per finding
         """
         warnings: list[Note] = []
+        for above, record in zip(records, records[1:], strict=False):
+            if record.start < above.start:
+                warnings.append(Note(record.line, f"This is earlier than line {above.line}. After midnight, write the "
+                                                  "next day's date."))
         first: dict[tuple[date, time, str], int] = {}
         for record in records:
             key = (record.day, record.clock, record.what)
@@ -613,12 +628,12 @@ class Converter:
         latest: Record | None = None  # the sleep that ends last so far
         for sleep in sorted((r for r in records if r.end is not None), key=lambda r: (r.start, r.line)):
             length = sleep.end - sleep.start
-            if sleep.what == "nap" and length > 5 * 3_600_000:
+            nap = sleep.what == "nap"
+            if (nap and length > 5 * 3_600_000) or (not nap and length >= 12 * 3_600_000):
                 hours, minutes = divmod(length // 60_000, 60)
-                warnings.append(Note(sleep.line, f"This nap is {hours} hours {minutes} minute{'s' * (minutes != 1)} "
-                                                 "long. Check AM and PM in Time and End."))
-            elif length > 14 * 3_600_000:
-                warnings.append(Note(sleep.line, "This sleep is over 14 hours long. Check Time and End."))
+                warnings.append(Note(sleep.line, f"This {'nap' if nap else 'night sleep'} is {hours} hours {minutes} "
+                                                 f"minute{'s' * (minutes != 1)} long. Check AM and PM in Time and "
+                                                 "End."))
             if latest is not None and sleep.start < latest.end:
                 warnings.append(Note(sleep.line, f"This sleep overlaps the sleep on line {latest.line}."))
             if latest is None or sleep.end > latest.end:
@@ -639,13 +654,16 @@ class Command:
             sys.stdout.reconfigure(errors="backslashreplace")  # a redirected Windows output lacks most characters
         options = self._options(args)
         table: Path = options.table
+        if table.is_dir() or not table.name:  # '.', '..' and a drive give no name for the backup
+            print(f"'{table}' is not a CSV file. Give the path of the table itself.")
+            return 1
         out: Path = options.output or table.with_name(f"baby-tracker-paper-{table.stem}.json")
         result = self._check(options)
         if result is None:
             if out.exists() and not (table.exists() and out.samefile(table)):
                 print(f"{out} is an older file that is still there. It does not hold this table.")
             return 1
-        self._summary(result.records)
+        self._summary(result.records, options.zone)
         return self._write(table, out, result.backup, options.force)
 
     def _check(self, options: argparse.Namespace) -> Result | None:
@@ -687,14 +705,16 @@ class Command:
         parser.add_argument("table", type=Path, help="CSV file")
         parser.add_argument("-o", "--output", type=Path, help="backup file to write (default: next to the table)")
         parser.add_argument("--force", action="store_true", help="replace the backup file if it exists")
-        parser.add_argument("--zone", default="America/New_York", help="time zone of the paper log (default: Eastern)")
+        parser.add_argument("--zone", type=str.strip, default="America/New_York",
+                            help="time zone of the paper log, as Area/City (default: Eastern)")
         parser.add_argument("--24h", dest="h24", action="store_true", help="times without AM or PM are 24-hour times")
         return parser.parse_args(args)
 
-    def _summary(self, records: list[Record]) -> None:
-        """ Print the counts per kind and the dates covered.
+    def _summary(self, records: list[Record], zone_name: str) -> None:
+        """ Print the counts per kind, the dates covered and the zone.
 
             :param records: Rows of the table
+            :param zone_name: Zone the times were read in
         """
         counts = Counter(record.what for record in records)
         for what in CellReader.WHAT:
@@ -703,6 +723,7 @@ class Command:
         print(f"{len(records)} rows of the table read.")  # without problems, every row is one entry
         days = [record.day for record in records]
         print(f"{len(records)} entries from {min(days):%m/%d/%Y} to {max(days):%m/%d/%Y}.")
+        print(f"Times read in the time zone {zone_name}.")
 
     def _write(self, table: Path, out: Path, backup: str, force: bool) -> int:
         """ Write the backup without replacing anything by accident.

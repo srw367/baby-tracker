@@ -3,12 +3,13 @@
 `convert.py` turns a table you type from the paper logs into a backup file that the app imports.
 It needs Python 3.13 and nothing goes over the network.
 
-**Keep your real table and the file made from it outside this repository.** The repository is public.
+**Keep your real table and the file made from it outside the repository folder.** The repository is public.
 
 ## Steps
 
-1. Make the table in Excel or any editor. `sample.csv` shows the shape (made-up data). Save it as
-   **CSV UTF-8**.
+1. Copy `sample.csv` to a folder outside the repository and type your table into the copy, in Excel
+   or any editor. Never type into `sample.csv` itself: it is published with the code. Replace its
+   made-up rows with yours and save as **CSV UTF-8**.
 2. Run it, with the path to your table:
 
        py -3 convert.py C:\somewhere\else\logs.csv
@@ -33,8 +34,11 @@ The first line names the columns, in any order.
 | Milk | bottle only: `breast milk` or `formula` |
 | Comment | anything |
 
-Leave a cell empty when it does not apply. For a night sleep that starts after midnight, Date is the
-day it really started.
+Leave a cell empty when it does not apply.
+
+Date is the day it really happened. **After midnight, write the next day's date**, for every row, not
+only night sleeps. Type the rows in the order they happened: a row that starts earlier than the row
+above it gets a warning.
 
 ## Problems and warnings
 
@@ -44,16 +48,17 @@ instead. **Nothing is written until there are no problems.** Correct the table, 
 - A sleep with no End is never guessed: fill it in, or take the row out.
 - A bottle needs both Amount and Milk.
 - Times need AM or PM, also with a leading zero (`07:30` is refused). If your whole table uses the
-  24-hour clock, add `--24h`.
+  24-hour clock, add `--24h`. Then AM and PM are refused.
 - Line numbers count the lines of the file. After a comment with a line break they differ from
   Excel's row numbers.
 - On the night the clocks go forward, 2:00 to 2:59 AM did not exist.
 - Times are Eastern. Use `--zone America/Chicago` (for example) if the log was written elsewhere.
+  The zone is written as Area/City; `EST` or `UTC` are refused. The summary shows the zone used.
 - "Python can't find the time zone": run `py -3 -m pip install tzdata` once (Windows).
 
-Warnings (overlapping or very long sleeps, a nap over 5 hours, repeated rows, a row over several
-lines, future dates, the hour that happens twice in fall) don't stop the file. Read them before you
-import. Check the printed first and last date for a wrong year.
+Warnings (a row earlier than the row above, overlapping sleeps, a night sleep of 12 hours or more,
+a nap over 5 hours, repeated rows, a row over several lines, future dates, the hour that happens
+twice in fall) don't stop the file. Read them before you import. Check the printed first and last date for a wrong year.
 
 ## After the import
 
