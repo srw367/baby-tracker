@@ -95,6 +95,20 @@ describe('what the worker reports for the opening record', () => {
     expect(opening()).toEqual({ type: 'OPENING', shellAt: T, handedAt: T + 4000, server: 0 });
   });
 
+  it('N-04.32 handedAt moves on with each file of this start, so a slow read of the script shows; the next page sets it back', async () => {
+    cached('index.html');
+    cached('assets/a.js');
+    await request('', 'navigate').answer;
+    onMatch = () => vi.setSystemTime(T + 4000); // the phone takes 4 s to read the script
+    await request('assets/a.js').answer;
+    expect(opening()).toEqual({ type: 'OPENING', shellAt: T, handedAt: T + 4000, server: 0 });
+
+    onMatch = () => {};
+    vi.setSystemTime(T + 60_000);
+    await request('', 'navigate').answer;
+    expect(opening()).toEqual({ type: 'OPENING', shellAt: T + 60_000, handedAt: T + 60_000, server: 0 });
+  });
+
   it('N-04.32 server counts the files of this start that were not in the cache, and starts again with each page', async () => {
     await request('', 'navigate').answer;
     await request('assets/a.js').answer;

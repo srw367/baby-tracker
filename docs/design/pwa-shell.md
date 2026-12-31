@@ -1018,7 +1018,8 @@ interface OpeningRow {
   worker?: 'none' | 'silent' | { wait: number; read: number; server: number };
                       // none: no worker controlled the page. silent: one did, but had not answered 2 s after ready.
                       // wait: ms from t until the worker was asked for the page. read: ms from asked until it handed
-                      // the page over. server: files of this start that were not in the cache, the page included
+                      // over the last file of this start so far (page, script, style). server: files of this start
+                      // that were not in the cache, the page included
 }
 ```
 
@@ -1115,7 +1116,7 @@ moves under a finger (#186). The list is closed at first. Drawing: `docs/wirefra
 | Second line, unfinished | the finished parts, then: Saved data not finished |
 | Third line, `server` ≥ 1 | 1 file came from the server. / 2 files came from the server. |
 | Third line, `wait` ≥ 0.5 s | The phone took 4.0 s to start the app. |
-| Third line, `read` ≥ 0.5 s | The phone took 4.0 s to read the app. |
+| Third line, `read` ≥ 0.5 s and `server` = 0 | The phone took 4.0 s to read the app. |
 | Third line, `worker: 'silent'` | No details from the phone for this opening. |
 | Third line, `worker: 'none'` | The app was loaded from the server. |
 | Third line, `blocked` | Another open copy of the app held the data. |
@@ -1127,6 +1128,8 @@ moves under a finger (#186). The list is closed at first. Drawing: `docs/wirefra
 | No rows | No openings recorded yet. |
 
 - Rows with a third line show it only where the second line is shown. Several third lines may apply; each is a sentence.
+- With `server` ≥ 1 the "to read the app" line is left out: that time then contains the network, and the server line
+  says enough. The record keeps `read` as it is.
 - A row with four marks always shows its total, "slow" and parts like any other; `why: 'left'` only adds its third
   line. "left while opening, after …" is only for a start without four marks.
 - Newest first, so a slow opening just now is on the first screen also at 320 px and with large text. Lines wrap;
@@ -1190,7 +1193,8 @@ names is needed, and the shell can be repaired like any other file while the ser
 opening into an error page.
 
 **For the record** the worker keeps three values in memory: `shellAt`, the time the last page was asked of it,
-`handedAt`, the time it handed that page over, and `server`, the files fetched since then (all reset with each page).
+`handedAt`, the time it handed over the last file of this start so far (not only the page, so a slow read of the
+script shows too), and `server`, the files fetched since the page was asked (all reset with each page).
 To `{ type: 'OPENING' }` it answers `{ type: 'OPENING', shellAt: number | null, handedAt: number | null, server }` on
 the port it was given. The values are lost when the worker stops; the row is then `'silent'`.
 
