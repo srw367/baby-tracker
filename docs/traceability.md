@@ -6040,3 +6040,63 @@ After the reviews: the check now forgets a parent's answers with a wipe (and tak
 | D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.104 D-04 #297 a restore loses the newer version a phone knows of: it asks once more, and the simulation's check agrees | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
+
+## #290 Phase 4 piece 4b: the Feeds and Diapers tabs (S-02, S-03, F-13)
+
+Design stats-and-charts.md sections 3, 4.3, 4.4, 5 and 6, wireframes charts/3-feeds and 5-diapers. View models `feedsVm(figures, units, unreadable)` and `diapersVm(figures, unreadable)`, routes `#/stats/feeds` and `#/stats/diapers` (each also `/30`), and the tabs. Written before the code. A row with `%s` or `<, ...>` stands for each of its cases. `tests/integration/stats-screen.spec.ts` "S-01.12 no tab leads to a screen that is not built" no longer counts Feeds and Diapers among the unbuilt tabs.
+
+S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within about a second.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 four charts with their titles and units, one column per day in order with its state | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 feeds, bottle and nursing per day; a day without a feed is a gap, a day without a bottle or nursing a 0 | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 time between feeds per day: a day without a pair of feeds is a gap, not 0 | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 the chosen day says the split of the feeds, and marks days that are not in the average | failing (red at the handoff) |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 F-13 bottle and nursing in words, with left and right | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 the table rows are the columns, with the split of feeds and of nursing | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 averages over the full days; between feeds over all their pairs | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a bottle without an amount: "at least" in words and table, not in the volume average, the day named | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a feed without a length: "at least" in words and table, not in the nursing average, the day named | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 entries that cannot be read are said once on the tab, under the first chart | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a nursing timer over 24 hours is left out and said once, in the singular and the plural | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 an empty log: every column a gap, no average, "No full day yet" | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 thirty days give thirty columns and rows, and the days before the first feed are gaps | failing (red at the handoff) |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 metric: ml in columns, words, table and average, with no decimals | failing (red at the handoff) |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 a day is rounded once, not bottle by bottle | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 nursing across midnight is split between the two days | failing (red at the handoff) |
+| S-02, D-10 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 TZ-04 fall back: 00:30 and 01:30 standard time are 2 h apart, on seven distinct days | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 text from entries is in no title, column, note or table | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 two charts of counts with one column per day, in order, with its state | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 a full day with wet only is a real 0 for dirty, a day with nothing logged is a gap | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 the chosen day reads wet and dirty, and marks days that are not in the average | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 each table has the values of its bars, with gaps named | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 averages over the full days, and the days left out under each chart | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 an empty log: gaps, no average, "No full day yet" | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 thirty days give thirty columns and thirty rows | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | failing (red at the handoff) |
+| S-03, D-10 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 TZ-04 spring forward: a diaper before and one after the skipped hour are on the 23-hour day | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 text from entries is in no title, column, note or table | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 #/stats/feeds is the tab with 7 days and formats back to itself | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 #/stats/feeds/30 is the tab with 30 days and formats back to itself | failing (red at the handoff) |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 %s is the overview | passing |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers is the tab with 7 days and formats back to itself | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers/30 is the tab with 30 days and formats back to itself | failing (red at the handoff) |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 %s is the overview | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | failing (red at the handoff) |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | failing (red at the handoff) |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | failing (red at the handoff) |
+| S-02, F-13 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 F-13 the Feeds tab with metric units shows the bottle in ml | failing (red at the handoff) |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | failing (red at the handoff) |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | failing (red at the handoff) |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | failing (red at the handoff) |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | failing (red at the handoff) |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 changing tab keeps the range and the focus, and Back leaves Stats in one step | failing (red at the handoff) |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an empty log on the feeds tab: every chart says so and draws no average | failing (red at the handoff) |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the feeds tab works offline | failing (red at the handoff) |
+| S-02, N-02, N-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 N-02 the feeds tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | failing (red at the handoff) |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an empty log on the diapers tab: every chart says so and draws no average | failing (red at the handoff) |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the diapers tab works offline | failing (red at the handoff) |
+| S-03, N-02, N-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 N-02 the diapers tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | failing (red at the handoff) |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an incoming change redraws the open Feeds tab and keeps the chosen day and the open table | failing (red at the handoff) |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | failing (red at the handoff) |
