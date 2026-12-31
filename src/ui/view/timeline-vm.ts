@@ -257,7 +257,7 @@ export function rowVm(e: Entry, c: RowCtx): RowVm {
     } else {
       title = `${word}${DOT}${durationText(durationMs(s, c.now))}`;
     }
-    if (s.details.rating !== null) lead.push(`Rated ${s.details.rating}/5`);
+    if (s.details.rating !== null) lead.push(`Put-down ${s.details.rating}/5`);
     if (s.details.settleMinutes !== null) lead.push(`Settled in ${s.details.settleMinutes} min`);
   }
 
