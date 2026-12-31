@@ -43,13 +43,17 @@ instead. **Nothing is written until there are no problems.** Correct the table, 
 
 - A sleep with no End is never guessed: fill it in, or take the row out.
 - A bottle needs both Amount and Milk.
-- `1:05` without AM or PM is refused. If your whole table uses the 24-hour clock, add `--24h`.
+- Times need AM or PM, also with a leading zero (`07:30` is refused). If your whole table uses the
+  24-hour clock, add `--24h`.
+- Line numbers count the lines of the file. After a comment with a line break they differ from
+  Excel's row numbers.
 - On the night the clocks go forward, 2:00 to 2:59 AM did not exist.
 - Times are Eastern. Use `--zone America/Chicago` (for example) if the log was written elsewhere.
 - "Python can't find the time zone": run `py -3 -m pip install tzdata` once (Windows).
 
-Warnings (overlapping or very long sleeps, repeated rows, future dates, the hour that happens twice
-in fall) don't stop the file. Read them before you import.
+Warnings (overlapping or very long sleeps, a nap over 5 hours, repeated rows, a row over several
+lines, future dates, the hour that happens twice in fall) don't stop the file. Read them before you
+import. Check the printed first and last date for a wrong year.
 
 ## After the import
 
@@ -58,4 +62,7 @@ in fall) don't stop the file. Read them before you import.
 - Correct mistakes **in the app**. Importing the same table again adds nothing. A row whose other
   cells you changed is skipped, and a row whose date, time or What you changed is added as a second
   entry. Adding new rows to the table and importing again is fine.
-- The app may ask "Logged twice?" when an imported entry is close to one you logged on a phone.
+- The exception is the time of an imported breast feed: delete it in the app, correct the time in the
+  table, and import again. To correct only the side, edit it in the app.
+- "Logged twice?" never asks about breast feeds without a length, so leave rows out that are already
+  in the app. It can ask about diapers, bottles and sleeps.

@@ -6,6 +6,7 @@
 #
 # Modified:
 #   SRW 12/30/26 - First version (issue #246: D-09, F-01, F-02, F-03)
+#   SRW 12/30/26 - Fixes after review: times, long naps, minute columns, quotes, messages (#246)
 
 from __future__ import annotations
 
@@ -135,8 +136,8 @@ class CellReader:
             raise wrong
         if half:
             return time(hour % 12 + (12 if half == "p" else 0), minute)
-        # 13:05, 0:30 and 07:30 can only be the 24-hour clock; 1:05 could be either.
-        if not h24 and 1 <= hour <= 12 and not match[1].startswith("0"):
+        # 13:05 and 0:30 can only be the 24-hour clock. 1:05 could be either, and so could a typed 07:30.
+        if not h24 and 1 <= hour <= 12:
             raise Refused(f"{column} '{text}' could be morning or evening. Write {text} AM or {text} PM.")
         return time(hour, minute)
 
@@ -167,6 +168,19 @@ class CellReader:
             raise Refused(f"Amount '{text}' is not one the app takes. Write {self.OZ_MIN} to {self.OZ_MAX} oz, "
                           "with no more than two decimals.")
         return value
+
+    def minutes(self, text: str, column: str) -> Decimal:
+        """ Read the Left min or Right min column of an older table. Empty is 0.
+
+            :param text: Cell text
+            :param column: Column name, for the message
+            :return minutes: 0 or more
+        """
+        if not text:
+            return Decimal(0)
+        if not re.fullmatch(r"\d+(?:\.\d*)?|\.\d+", text):
+            raise Refused(f"{column} '{text}' is not a number of minutes. Write 0 or more, or leave it empty.")
+        return Decimal(text)
 
     def milk(self, text: str) -> str:
         """ Read the Milk column of a bottle.
@@ -212,7 +226,7 @@ class LocalZone:
         """
         try:
             self.zone = ZoneInfo(name)
-        except (ZoneInfoNotFoundError, ValueError):
+        except (ZoneInfoNotFoundError, ValueError, OSError):  # OSError: a folder such as 'America', a long name
             raise Refused(f"Python can't find the time zone '{name}'. Check the spelling. On Windows the zone list "
                           "comes from a package: py -3 -m pip install tzdata") from None
         self.name = name
@@ -264,10 +278,10 @@ class Table:
                           "Milk, Comment.")
         return key
 
-    def rows(self) -> list[tuple[int, dict[str, str], bool]]:
+    def rows(self) -> list[tuple[int, int, dict[str, str], bool]]:
         """ Read all rows that are not blank.
 
-            :return rows: Line number, cells by column key, and True if cells stand outside the named columns
+            :return rows: First and last line, cells by column key, and True if cells stand outside the named columns
         """
         found = []
         end_of_last = 0
@@ -284,7 +298,7 @@ class Table:
                 named = {key: cell for key, cell in zip(self.columns, cells, strict=False) if key}
                 extra = any(cells[len(self.columns):]) or any(
                     cell for key, cell in zip(self.columns, cells, strict=False) if not key)
-                found.append((line, named, extra))
+                found.append((line, end_of_last, named, extra))
         except csv.Error:
             raise Refused(f"Line {end_of_last + 1}: the file can't be read here. Look for a quote mark (\") with no "
                           "partner.") from None
@@ -422,13 +436,15 @@ class RowReader:
             :param warnings: Gets a warning when minutes are written, which are not imported
             :return side: left, right or both
         """
-        left, right = (row.get(key, "") not in ("", "0") for key in ("leftmin", "rightmin"))
+        left, right = (self.cells.minutes(row.get(key, ""), column) > 0
+                       for key, column in (("leftmin", "Left min"), ("rightmin", "Right min")))
         if not (left or right):
             return self.cells.side(row.get("side", ""))
         from_minutes = "both" if left and right else "left" if left else "right"
         if row.get("side") and self.cells.side(row["side"]) != from_minutes:
             raise Refused("Side does not agree with Left min and Right min. Correct one of them.")
-        warnings.append(Note(line, "Left min and Right min only say which side. The minutes are not imported."))
+        warnings.append(Note(line, f"Left min and Right min only say which side. Side taken: {from_minutes}. "
+                                   "The minutes are not imported."))
         return from_minutes
 
 
@@ -555,7 +571,10 @@ class Converter:
         except Refused as error:
             return Result([], [Note(0, str(error))], [], None)
         now = int(self.now().timestamp() * 1000)
-        for line, row, extra in rows:
+        for line, last, row, extra in rows:
+            if last > line:
+                warnings.append(Note(line, f"This row runs from line {line} to line {last}. Check that a quote mark "
+                                           "(\") has not swallowed other rows."))
             record, wrong, odd = self.rows.read(line, row, extra)
             problems += wrong
             warnings += odd
@@ -593,7 +612,12 @@ class Converter:
                 first[key] = record.line
         latest: Record | None = None  # the sleep that ends last so far
         for sleep in sorted((r for r in records if r.end is not None), key=lambda r: (r.start, r.line)):
-            if sleep.end - sleep.start > 14 * 3_600_000:
+            length = sleep.end - sleep.start
+            if sleep.what == "nap" and length > 5 * 3_600_000:
+                hours, minutes = divmod(length // 60_000, 60)
+                warnings.append(Note(sleep.line, f"This nap is {hours} hours {minutes} minute{'s' * (minutes != 1)} "
+                                                 "long. Check AM and PM in Time and End."))
+            elif length > 14 * 3_600_000:
                 warnings.append(Note(sleep.line, "This sleep is over 14 hours long. Check Time and End."))
             if latest is not None and sleep.start < latest.end:
                 warnings.append(Note(sleep.line, f"This sleep overlaps the sleep on line {latest.line}."))
@@ -611,21 +635,38 @@ class Command:
             :param args: Command line arguments; None reads them from the system
             :return code: 0 when the backup was written, 1 otherwise
         """
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(errors="backslashreplace")  # a redirected Windows output lacks most characters
         options = self._options(args)
         table: Path = options.table
         out: Path = options.output or table.with_name(f"baby-tracker-paper-{table.stem}.json")
+        result = self._check(options)
+        if result is None:
+            if out.exists() and not (table.exists() and out.samefile(table)):
+                print(f"{out} is an older file that is still there. It does not hold this table.")
+            return 1
+        self._summary(result.records)
+        return self._write(table, out, result.backup, options.force)
+
+    def _check(self, options: argparse.Namespace) -> Result | None:
+        """ Read and check the table, printing what is wrong or odd.
+
+            :param options: Parsed command line
+            :return result: A result with a backup, or None
+        """
+        table: Path = options.table
         try:
             converter = Converter(options.zone, options.h24)
             text = table.read_bytes().decode("utf-8-sig")
         except Refused as error:
             print(error)
-            return 1
+            return None
         except UnicodeDecodeError:
             print("The table is not saved as UTF-8. In Excel: Save As, then 'CSV UTF-8 (Comma delimited)'.")
-            return 1
+            return None
         except OSError as error:
             print(f"Can't open {table}: {error.strerror}")
-            return 1
+            return None
         result = converter.convert(text)
         for note in result.warnings:
             print(f"Warning. {note}")
@@ -633,9 +674,8 @@ class Command:
             for note in result.problems:
                 print(f"Problem. {note}")
             print(f"{len(result.problems)} problem(s). Nothing was written.")
-            return 1
-        self._summary(result.records)
-        return self._write(table, out, result.backup, options.force)
+            return None
+        return result
 
     def _options(self, args: list[str] | None) -> argparse.Namespace:
         """ Read the command line.
@@ -660,6 +700,7 @@ class Command:
         for what in CellReader.WHAT:
             if counts[what]:
                 print(f"{what:>8}: {counts[what]}")
+        print(f"{len(records)} rows of the table read.")  # without problems, every row is one entry
         days = [record.day for record in records]
         print(f"{len(records)} entries from {min(days):%m/%d/%Y} to {max(days):%m/%d/%Y}.")
 

@@ -5,12 +5,15 @@
 #
 # Modified:
 #   SRW 12/30/26 - First version
+#   SRW 12/30/26 - Fixes after review (#246)
 
 from __future__ import annotations
 
 import importlib
 import json
+import os
 import re
+import subprocess
 import sys
 from datetime import UTC, date, datetime, time
 from pathlib import Path
@@ -178,10 +181,10 @@ def test_d09_excel_csv_forms(text: str) -> None:
     assert entry["start"] == ms(2026, 12, 1, 18)
 
 
-@pytest.mark.parametrize(("clock", "hour"), [("07:30", 12), ("7:30 AM", 12), ("12:30 AM", 5), ("12:30 PM", 17),
-                                             ("0:30", 5)])
+@pytest.mark.parametrize(("clock", "hour"), [("07:30 AM", 12), ("7:30 AM", 12), ("12:30 AM", 5), ("12:30 PM", 17),
+                                             ("0:30", 5), ("00:30", 5), ("13:30", 18)])
 def test_d09_clock_forms(clock: str, hour: int) -> None:
-    """ D-09: midnight, noon and the leading zero of the 24-hour clock."""
+    """ D-09: midnight, noon and the hours only the 24-hour clock has."""
     [entry] = entries(run(f"12/1/26,{clock},,wet\n"))
     assert entry["start"] == ms(2026, 12, 1, hour, 30)
 
@@ -190,6 +193,21 @@ def test_d09_24h_option() -> None:
     """ D-09: with --24h a time without AM or PM is a 24-hour time."""
     [entry] = entries(run("12/1/26,11:00,,wet\n", h24=True))
     assert entry["start"] == ms(2026, 12, 1, 16)
+
+
+@pytest.mark.parametrize("clock", ["07:30", "01:00", "09:59", "10:00", "12:00", "12:59", "7:30"])
+@pytest.mark.parametrize("row", ["12/1/26,{},,wet", "12/1/26,1:05 PM,{},nap"])
+def test_d09_leading_zero_is_not_read_as_morning(row: str, clock: str) -> None:
+    """ D-09: without --24h every hour from 1 to 12 needs AM or PM, in Time and End."""
+    result = run(row.format(clock) + "\n")
+    assert result.backup is None
+    assert "morning or evening" in str(result.problems[0])
+
+
+def test_d09_24h_option_takes_a_leading_zero() -> None:
+    """ D-09: with --24h a leading zero is fine."""
+    [entry] = entries(run("12/1/26,07:30,,wet\n", h24=True))
+    assert entry["start"] == ms(2026, 12, 1, 12, 30)
 
 
 def test_d09_other_zone() -> None:
@@ -267,6 +285,82 @@ def test_f03_older_minute_columns_give_the_side_only() -> None:
     assert "not imported" in str(result.warnings[0])
 
 
+def test_d09_comment_is_composed_again_after_marks_are_dropped() -> None:
+    """ D-09: an invisible mark between a letter and its accent must not leave them apart."""
+    [entry] = entries(run("12/1/26,1:00 PM,,wet,,,,e\u200e\u0301\n"))
+    assert entry["comment"] == "\u00e9"
+
+
+def test_d09_id_of_a_known_row_never_changes() -> None:
+    """ D-09: a changed id formula would double the whole log on a second import of the same table."""
+    [entry] = entries(run("12/1/26,1:00 PM,,wet\n"))
+    assert entry["id"] == "5d6a470e-16a2-4914-b170-4ede2ea54b93"
+
+
+def test_d09_times_on_one_day_have_their_own_ids() -> None:
+    """ D-09: the time is part of the id."""
+    ids = [e["id"] for e in entries(run("12/1/26,1:00 PM,,wet\n12/1/26,1:01 PM,,wet\n12/1/26,2:00 PM,,wet\n"))]
+    assert len(set(ids)) == 3
+
+
+def test_d09_stray_text_after_a_quote_is_refused() -> None:
+    """ D-09: the CSV reader is strict."""
+    result = run('12/1/26,9:00 AM,,wet\n12/1/26,1:00 PM,,wet,,,,"a"b\n')
+    assert result.backup is None
+    assert "Line 3" in str(result.problems[0]) and "quote mark" in str(result.problems[0])
+
+
+def test_d09_line_number_of_a_row_with_a_two_line_comment() -> None:
+    """ D-09: the row's first line is named."""
+    result = run('12/1/26,9:00 AM,,wet\n12/1/26,1:00 PM,,poop,,,,"a\nb"\n')
+    assert [p.line for p in result.problems] == [3]
+
+
+def test_d09_row_over_several_lines_is_warned() -> None:
+    """ D-09: a stray quote mark can swallow rows."""
+    result = run('12/1/26,9:00 AM,,wet,,,,"a\n12/1/26,10:00 AM,,wet\nb"\n12/1/26,1:00 PM,,wet\n')
+    assert len(result.records) == 2
+    [warning] = result.warnings
+    assert warning.line == 2 and "from line 2 to line 4" in warning.text
+
+
+# ---- older minute columns ----
+
+MINUTES = "Date,Time,What,Side,Left min,Right min\n"
+
+
+@pytest.mark.parametrize(("left", "right", "side"), [
+    ("10", "0", "left"), ("0.0", "5", "right"), ("00", "2.5", "right"), ("12", "", "left"), ("3", "4", "both")])
+def test_f03_minutes_name_the_chosen_side(left: str, right: str, side: str) -> None:
+    """ F-03: zero means no feeding on that side, and the warning names the side taken."""
+    result = run(f"12/1/26,1:00 PM,breast,,{left},{right}\n", head=MINUTES)
+    [entry] = entries(result)
+    assert [s["side"] for s in entry["details"]["segments"]] == (["left", "right"] if side == "both" else [side])
+    assert f"Side taken: {side}." in result.warnings[0].text
+
+
+@pytest.mark.parametrize("cell", ["-5", "x", "no", "10 min", "1:30", "nan", "-0"])
+@pytest.mark.parametrize("cells", ["{},", ",{}", "10,{}"])
+def test_f03_minutes_must_be_numbers(cells: str, cell: str) -> None:
+    """ F-03: anything but an empty cell or a number of 0 or more is refused."""
+    result = run(f"12/1/26,1:00 PM,breast,,{cells.format(cell)}\n", head=MINUTES)
+    assert result.backup is None
+    assert "number of minutes" in str(result.problems[0])
+
+
+@pytest.mark.parametrize("zero", ["0", "0.0", "00"])
+def test_f03_both_minutes_zero_need_a_side(zero: str) -> None:
+    """ F-03: no side can be taken from two zeros."""
+    result = run(f"12/1/26,1:00 PM,breast,,{zero},{zero}\n", head=MINUTES)
+    assert result.backup is None and "needs a Side" in str(result.problems[0])
+
+
+def test_f03_side_that_disagrees_with_minutes_is_refused() -> None:
+    """ F-03: neither is guessed."""
+    result = run("12/1/26,1:00 PM,breast,right,10,\n", head=MINUTES)
+    assert result.backup is None and "does not agree" in str(result.problems[0])
+
+
 # ---- daylight saving ----
 
 def test_d09_spring_night_time_that_does_not_exist() -> None:
@@ -316,6 +410,29 @@ def test_d09_warnings_do_not_stop_the_file(rows: str, says: str) -> None:
     assert any(says in str(w) for w in result.warnings)
 
 
+@pytest.mark.parametrize(("end", "length"), [("6:01 PM", "5 hours 1 minute"), ("2:10 AM", "13 hours 10 minutes"),
+                                             ("7:00 PM", "6 hours 0 minutes")])
+def test_f02_long_nap_is_warned(end: str, length: str) -> None:
+    """ F-02: a nap over 5 hours is often AM and PM mixed up."""
+    result = run(f"12/1/26,1:00 PM,{end},nap\n")
+    assert result.backup is not None
+    [warning] = result.warnings
+    assert f"This nap is {length} long" in warning.text and "AM and PM" in warning.text
+
+
+@pytest.mark.parametrize("row", ["12/1/26,1:00 PM,6:00 PM,nap", "12/1/26,7:00 PM,9:00 AM,night"])
+def test_f02_usual_lengths_are_not_warned(row: str) -> None:
+    """ F-02: a nap of 5 hours and a night of 14 pass quietly."""
+    assert run(row + "\n").warnings == []
+
+
+def test_f02_overlap_with_a_sleep_that_is_not_the_previous_one() -> None:
+    """ F-02: a long sleep is remembered past a short one inside it."""
+    result = run("12/1/26,1:00 PM,6:00 PM,night\n12/1/26,2:00 PM,3:00 PM,nap\n12/1/26,4:00 PM,5:00 PM,nap\n")
+    assert [(w.line, w.text) for w in result.warnings] == [
+        (3, "This sleep overlaps the sleep on line 2."), (4, "This sleep overlaps the sleep on line 2.")]
+
+
 # ---- the command ----
 
 def test_d09_command_writes_next_to_the_table_and_never_overwrites(tmp_path: Path,
@@ -360,3 +477,55 @@ def test_d09_missing_time_zone_data_is_explained(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(convert, "ZoneInfo", none)
     with pytest.raises(convert.Refused, match="pip install tzdata"):
         convert.LocalZone()
+
+
+def test_d09_command_counts_the_rows_read(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: the count shows rows lost to a quote mark."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + "12/1/26,1:00 PM,,wet\n\n12/1/26,2:00 PM,,wet\n", encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 0
+    assert "2 rows of the table read." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["America", "", "x" * 300, "../x", "zone.tab", "Mars/Base"])
+def test_d09_zone_that_cannot_be_loaded(tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str) -> None:
+    """ D-09: the message is about the time zone, not about the table."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + "12/1/26,1:00 PM,,wet\n", encoding="utf-8")
+    assert convert.Command().run([str(table), "--zone", name]) == 1
+    said = capsys.readouterr().out
+    assert "time zone" in said and "Can't open" not in said
+
+
+def test_d09_unusual_character_prints_when_redirected(tmp_path: Path) -> None:
+    """ D-09: a redirected Windows output can't hold every character."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + "12/1/26,1:00 PM,,\U0001f600\n", encoding="utf-8")
+    done = subprocess.run([sys.executable, str(FOLDER / "convert.py"), str(table)], capture_output=True,
+                          env={**os.environ, "PYTHONIOENCODING": "cp1252"}, check=False, timeout=60)
+    assert done.returncode == 1 and b"Traceback" not in done.stderr
+    assert b"Problem. Line 2:" in done.stdout
+
+
+@pytest.mark.parametrize("content", [(HEAD + "12/1/26,1:00 PM,,nap\n").encode(), b"Date,Time,What\n\x93,,\n", None])
+def test_d09_older_backup_is_named_and_kept(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                            content: bytes | None) -> None:
+    """ D-09: after a failed run the old file must not be taken for this table."""
+    table = tmp_path / "logs.csv"
+    if content is not None:
+        table.write_bytes(content)
+    out = tmp_path / "baby-tracker-paper-logs.json"
+    out.write_text("old", encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 1
+    said = capsys.readouterr().out
+    assert f"{out} is an older file" in said and "does not hold this table" in said
+    assert out.read_text(encoding="utf-8") == "old"
+
+
+def test_d09_no_older_file_is_claimed_when_there_is_none(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: nor when -o names the table itself."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + "12/1/26,1:00 PM,,nap\n", encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 1
+    assert convert.Command().run([str(table), "-o", str(table)]) == 1
+    assert "older file" not in capsys.readouterr().out
