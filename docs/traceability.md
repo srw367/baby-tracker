@@ -5859,6 +5859,9 @@ Design stats-and-charts.md sections 3.3, 4.6 and 4.7, table S-15.1 and S-15.2, A
 | S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back: each night still ends at noon by the clock, both 1:30s in it | passing (#292) |
 | S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back on the day before the range: its noon starts the first night | passing (#292) |
 | S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 naps on the days the clocks change stay on their day | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 1 ms before noon belongs to that morning’s night, noon to the next | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 a range starting on the spring forward day: its first night starts at noon the day before | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 a range starting on the fall back day: its first night starts at noon the day before | passing (#292) |
 | S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 noon and midnight are those of the home zone, not of New York or the computer | passing (#292) |
 | S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 a sleep logged in another zone goes by the home zone | passing (#292) |
 | S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 placeId home is Home, whatever name the entry carries | passing (#292) |

@@ -407,6 +407,15 @@ describe('S-15.2 the night borders and the range averages', () => {
     expect(away(got)).toEqual([false, true]);
   });
 
+  test('S-15.2 1 ms before noon belongs to that morning’s night, noon to the next', () => {
+    const noon = est('2027-01-11 12:00');
+    const got = figures([night(1, noon - 1, 1), night(2, noon, 5)], '2027-01-11', '2027-01-12');
+    expect(nights(got)).toEqual([
+      [1, 1],
+      [5, 1],
+    ]);
+  });
+
   test('S-15.2 3 PM, 4 PM, 11:59 PM, midnight and the next morning are one night', () => {
     const got = figures(
       [
@@ -576,6 +585,20 @@ describe('S-15.2 the night borders and the range averages', () => {
 
   test('S-15.2 D-10 TZ-04 fall back on the day before the range: its noon starts the first night', () => {
     const got = figures([night(1, est('2027-11-07 11:59'), 1), night(2, est('2027-11-07 12:00'), 5)], '2027-11-08', '2027-11-08', {
+      now: LATER,
+    });
+    expect(nights(got)).toEqual([[5, 1]]);
+  });
+
+  test('S-15.2 D-10 TZ-04 a range starting on the spring forward day: its first night starts at noon the day before', () => {
+    const got = figures([night(1, est('2027-03-13 11:59'), 1), night(2, est('2027-03-13 12:00'), 5)], '2027-03-14', '2027-03-14', {
+      now: LATER,
+    });
+    expect(nights(got)).toEqual([[5, 1]]);
+  });
+
+  test('S-15.2 D-10 TZ-04 a range starting on the fall back day: its first night starts at noon the day before', () => {
+    const got = figures([night(1, edt('2027-11-06 11:59'), 1), night(2, edt('2027-11-06 12:00'), 5)], '2027-11-07', '2027-11-07', {
       now: LATER,
     });
     expect(nights(got)).toEqual([[5, 1]]);
