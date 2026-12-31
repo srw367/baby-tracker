@@ -1,9 +1,9 @@
 // #246: the backup that tools/paper_logs/convert.py makes from sample.csv is accepted by the app's own check and import.
 // The pytest next to the script asserts that it still writes this fixture (ids aside: the fixture's are counted, not
 // hashed, so that the fixture guard accepts them).
-// paper-logs-corrections.json holds one backup per step of a table that is imported, corrected with --corrects, undone
-// with --undo and imported again; the pytest asserts that the script still writes those too.
-// Each step corrects the newest file: the script refuses an older one (its pytest), by what the files hold.
+// paper-logs-corrections.json holds every version of the one backup file of a table that is changed at random and
+// undone now and then; the pytest asserts that the script still writes them, and that each one's live entries are the
+// table. Here phones import those versions, skip and repeat some, and change entries in the app in between.
 import { describe, expect, test } from 'vitest';
 import { checkImportText } from '../../../src/io/import-check';
 import { byId, openBackupHarness, rawDump, stripLocal } from '../../fixtures/backup-harness';
@@ -51,107 +51,117 @@ describe('D-09 F-01 F-02 F-03 a backup made from paper logs', () => {
   });
 });
 
-type Step = keyof typeof chain;
-const file = (step: Step): Rec[] => chain[step].entries as unknown as Rec[];
-const liveOf = (rows: Rec[]): Rec[] => rows.filter((e) => e.deleted === 0);
-const PAPER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const PAPER = chain.file.exportedBy;
+const all = chain.entries as unknown as Rec[];
 
-/** Import one step through the app's check, plan and write. Returns what the screen would show. */
-async function importStep(h: BackupHarness, step: Step) {
-  const text = JSON.stringify(chain[step]);
+/** The one backup file as it was after step n: every entry made so far, the gone ones marked as deleted. */
+function version(n: number): Rec[] {
+  const { made, live } = chain.steps[n]!;
+  return all.slice(0, made).map((e, i) => (live.includes(i + 1) ? e : { ...e, deleted: 1 }));
+}
+const textOf = (n: number): string => JSON.stringify({ ...chain.file, exportedAt: chain.file.exportedAt + n, entries: version(n) });
+const liveIds = (rows: Rec[]): string[] => rows.filter((e) => e.deleted === 0).map((e) => e.id as string).sort();
+const stored = async (h: BackupHarness): Promise<Rec[]> => (await rawDump(h.factory, h.name)).entries;
+
+/** Import one version through the app's check, plan and write. True if the app had nothing to do. */
+async function importVersion(h: BackupHarness, n: number): Promise<boolean> {
+  const text = textOf(n);
   const res = checkImportText(text);
-  if (!res.ok) throw new Error(JSON.stringify(res.refusal));
+  if (!res.ok) throw new Error(`step ${n}: ${JSON.stringify(res.refusal)}`);
   const planned = await h.backup.planImport(res.checked);
   if (!planned.ok) throw new Error(planned.refusal.reason);
   expect(await h.backup.applyImport(res.checked, planned.plan, text.length)).toMatchObject({ ok: true });
-  const { summary } = planned.plan;
-  return {
-    added: Object.values(summary.entries).reduce((n, c) => n + c.new, 0) - summary.newDeleted,
-    deleted: summary.willDelete.total,
-    nothingToDo: summary.nothingToDo,
+  return planned.plan.summary.nothingToDo;
+}
+
+/** A small seeded generator, so that every run does the same. */
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), state | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-const stored = async (h: BackupHarness): Promise<Rec[]> => (await rawDump(h.factory, h.name)).entries;
-
-/** The paper entry of a step's file that was made from the row with this start. */
-const rowAt = (step: Step, type: string): Rec => {
-  const found = liveOf(file(step)).filter((e) => (e.details as { type?: string }).type === type);
-  expect(found).toHaveLength(1);
-  return found[0]!;
-};
-
-describe('D-05 D-09 F-16 correcting and undoing an import of paper logs (#246)', () => {
-  test('D-09 F-16 the check accepts every file as it is', () => {
-    for (const step of Object.keys(chain) as Step[]) {
-      const res = checkImportText(JSON.stringify(chain[step]));
-      if (!res.ok) throw new Error(`${step}: ${JSON.stringify(res.refusal)}`);
-      expect(res.checked.entries, step).toEqual(chain[step].entries);
+describe('D-05 D-09 one backup file of paper logs, changed and undone, against the real import (#246)', () => {
+  test('D-09 the check accepts every version as it is', () => {
+    for (let n = 0; n < chain.steps.length; n++) {
+      const res = checkImportText(textOf(n));
+      if (!res.ok) throw new Error(`step ${n}: ${JSON.stringify(res.refusal)}`);
+      expect(res.checked.entries, `step ${n}`).toEqual(version(n));
     }
   });
 
-  test('D-05 each file holds all of the one before, so the script can tell an older one and refuse it', () => {
-    const steps = Object.keys(chain) as Step[];
-    steps.slice(1).forEach((step, i) => {
-      const now = byId(file(step));
-      for (const before of file(steps[i]!)) {
-        const after = now.get(before.id as string);
-        expect(after, `${step} ${String(before.id)}`).toBeDefined();
-        if (before.deleted === 1) expect(after!.deleted, `${step} ${String(before.id)}`).toBe(1);
+  test('D-05 D-09 after each import the app holds the table, and entries of the app are never touched', async () => {
+    const seen = { skipped: 0, repeated: 0, older: 0, edited: 0, deleted: 0, own: 0 };
+    for (const seed of [246, 247, 248]) {
+      const rng = seeded(seed);
+      const h = await openBackupHarness({ now: chain.file.exportedAt });
+      const own = new Map<string, Rec>(); // entries logged in the app, as stored
+      const edited = new Map<string, string>(); // paper entry: the comment typed in the app
+      const deleted = new Set<string>(); // paper entries deleted in the app
+      let last = -1; // the latest version that was imported
+      for (let n = 0; n < chain.steps.length; n++) {
+        const at = `seed ${seed} step ${n} (${chain.steps[n]!.operation})`;
+        const here = liveIds((await stored(h)).filter((e) => e.createdBy === PAPER));
+        const one = () => here[Math.floor(rng() * here.length)]!;
+        if (here.length > 0 && rng() < 0.4) {
+          const id = one();
+          await h.entries.update(id, { comment: `Example edit ${n}` });
+          edited.set(id, `Example edit ${n}`);
+          seen.edited++;
+        }
+        if (here.length > 0 && rng() < 0.3) {
+          const id = one();
+          await h.entries.softDelete(id);
+          deleted.add(id);
+          seen.deleted++;
+        }
+        if (rng() < 0.2) {
+          // At the time of a paper entry, so that nothing but the id can tell them apart.
+          const start = all[Math.floor(rng() * all.length)]!.start as number;
+          const id = (await h.entries.create({ kind: 'diaper', details: { type: 'wet' }, start })).entry.id;
+          own.set(id, byId(await stored(h)).get(id)!);
+          seen.own++;
+        }
+
+        // The last version is always imported.
+        if (n < chain.steps.length - 1 && rng() < 0.35) seen.skipped++;
+        else {
+          await importVersion(h, n);
+          last = n;
+          if (rng() < 0.25) {
+            expect(await importVersion(h, n), `${at}: again`).toBe(true);
+            seen.repeated++;
+          }
+        }
+        // An older copy imported after a newer one changes nothing.
+        if (last > 0 && rng() < 0.25) {
+          const older = Math.floor(rng() * last);
+          const before = await stored(h);
+          expect(await importVersion(h, older), `${at}: older ${older}`).toBe(true);
+          expect(await stored(h), `${at}: older ${older}`).toEqual(before);
+          seen.older++;
+        }
+
+        const rows = await stored(h);
+        for (const [id, rec] of own) expect(byId(rows).get(id), `${at}: an entry of the app`).toEqual(rec);
+        const paper = byId(rows.filter((e) => e.createdBy === PAPER && e.deleted === 0));
+        const file = last < 0 ? [] : version(last);
+        const wanted = liveIds(file).filter((id) => !deleted.has(id));
+        expect([...paper.keys()].sort(), at).toEqual(wanted);
+        for (const id of wanted) {
+          const want = byId(file).get(id)!;
+          const comment = edited.get(id);
+          const have = stripLocal([paper.get(id)!])[0]!;
+          if (comment === undefined) expect(have, `${at} ${id}`).toEqual(want);
+          else expect(have.comment, `${at} ${id}`).toBe(comment);
+        }
       }
-    });
-  });
-
-  test('D-05 D-09 each step imported twice leaves the phone as the table is, and nothing else is touched', async () => {
-    const h = await openBackupHarness({ now: chain.first.exportedAt });
-    expect(await importStep(h, 'first')).toEqual({ added: 9, deleted: 0, nothingToDo: false });
-    expect(await importStep(h, 'first')).toEqual({ added: 0, deleted: 0, nothingToDo: true });
-
-    // In the app: two entries of its own (one at the same moment as a paper row), one paper entry edited, one deleted.
-    const night = rowAt('first', 'night');
-    const dirty = rowAt('first', 'dirty');
-    const own = [
-      await h.entries.create({ kind: 'diaper', details: { type: 'wet' }, start: liveOf(file('first'))[0]!.start as number }),
-      await h.entries.create({ kind: 'feed', details: { method: 'bottle', milk: 'formula', amount: { value: 2, unit: 'oz' } } }),
-    ].map((r) => r.entry.id);
-    await h.entries.update(night.id as string, { comment: 'Example edit in the app' });
-    await h.entries.softDelete(dirty.id as string);
-    const mine = byId((await stored(h)).filter((e) => own.includes(e.id as string)));
-    expect(mine.size).toBe(2);
-
-    const check = async (step: Step, edited: boolean, deletedInApp: boolean) => {
-      const rows = await stored(h);
-      for (const [id, rec] of mine) expect(byId(rows).get(id), `${step}: an entry of the app`).toEqual(rec);
-      const paper = liveOf(rows.filter((e) => e.createdBy === PAPER));
-      const wanted = liveOf(file(step)).filter((e) => !(deletedInApp && e.id === dirty.id));
-      expect(paper.map((e) => e.id).sort(), step).toEqual(wanted.map((e) => e.id).sort());
-      for (const want of wanted) {
-        const have = stripLocal([byId(paper).get(want.id as string)!])[0]!;
-        if (edited && want.id === night.id) expect(have.comment, step).toBe('Example edit in the app');
-        else expect(have, `${step} ${String(want.id)}`).toEqual(want);
-      }
-    };
-
-    const twice = async (step: Step, added: number, deleted: number, edited = true, deletedInApp = true) => {
-      expect(await importStep(h, step), step).toEqual({ added, deleted, nothingToDo: false });
-      await check(step, edited, deletedInApp);
-      expect(await importStep(h, step), `${step} again`).toEqual({ added: 0, deleted: 0, nothingToDo: true });
-      await check(step, edited, deletedInApp);
-    };
-
-    await twice('amount', 1, 1);
-    await twice('time', 1, 1);
-    await twice('comment', 1, 1);
-    await twice('removed', 0, 2);
-    // Back to the first form: the rows that changed or were gone come with new ids.
-    await twice('back', 5, 3);
-    // The one deleted in the app is already deleted, so the app counts one fewer than the file.
-    await twice('undo', 0, 8);
-    expect(liveOf(await stored(h)).map((e) => e.id).sort()).toEqual([...own].sort());
-    // After an undo every row is new again, also the edited and the deleted one, with the table's values.
-    await twice('again', 9, 0, false, false);
-    expect(byId(await stored(h)).get(dirty.id as string)).toMatchObject({ deleted: 1 });
-    expect(byId(await stored(h)).get(night.id as string)).toMatchObject({ deleted: 1, comment: 'Example edit in the app' });
-    h.db.close();
+      h.db.close();
+    }
+    for (const [what, count] of Object.entries(seen)) expect(count, what).toBeGreaterThan(0);
   });
 });

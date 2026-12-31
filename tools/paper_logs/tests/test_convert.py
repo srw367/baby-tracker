@@ -7,8 +7,8 @@
 #   SRW 12/30/26 - First version
 #   SRW 12/30/26 - Fixes after review (#246)
 #   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
-#   SRW 12/31/26 - Place column, --corrects and --undo (#246: D-05, D-09, F-16)
-#   SRW 12/31/26 - Older files refused, nothing replaced, ids checked against the entry (#246: D-05, D-09)
+#   SRW 12/31/26 - Place column, ids from the stored content (#246: D-05, D-09, F-16)
+#   SRW 12/31/26 - One table, one backup file that is replaced on each run; --undo (#246: D-05, D-09)
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
@@ -489,32 +490,42 @@ def test_d09_24h_option_refuses_am_and_pm(row: str, clock: str) -> None:
 
 # ---- the command ----
 
-def test_d09_command_writes_next_to_the_table_and_never_overwrites(tmp_path: Path,
-                                                                   capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-09: an existing file stays, and so does the table."""
+def test_d09_command_writes_the_tables_one_backup_next_to_it(tmp_path: Path,
+                                                             capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: the name follows the table, and the table stays as it was."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + "12/1/26,1:00 PM,,wet\n", encoding="utf-8")
-    out = tmp_path / "baby-tracker-paper-logs.json"
     assert convert.Command().run([str(table)]) == 0
+    out = tmp_path / "baby-tracker-paper-logs.json"
     said = capsys.readouterr().out
     assert "wet: 1" in said and "1 entries from 12/01/2026 to 12/01/2026" in said
-    out.write_text("keep", encoding="utf-8")
-    assert convert.Command().run([str(table)]) == 1
-    assert out.read_text(encoding="utf-8") == "keep"
-    assert table.read_text(encoding="utf-8").startswith("Date")
+    assert "Since the last run" not in said
+    assert said.endswith(
+        f"Wrote {out}\n"
+        "Import this file in the app: the app shows what it will add and delete before it does so.\n"
+        "Keep it next to your table and don't delete it: the next run needs it.\n")
+    assert table.read_text(encoding="utf-8") == HEAD + "12/1/26,1:00 PM,,wet\n"
     assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
 
 
-@pytest.mark.parametrize("option", [["--force"], ["-o", "other.json"], ["--output", "other.json"]])
-def test_d09_there_is_no_option_to_replace_or_place_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                                           option: list[str]) -> None:
-    """ D-09: a file is the only record of an import; its name and folder are the script's own."""
+@pytest.mark.parametrize("option", [["--corrects", "old.json"], ["--force"], ["-o", "other.json"]])
+def test_d09_there_is_no_option_to_choose_or_place_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                          option: list[str]) -> None:
+    """ D-09: the table says which file it is, so no wrong one can be given."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + WET, encoding="utf-8")
     with pytest.raises(SystemExit):
         convert.Command().run([str(table), *option])
     assert f"unrecognized arguments: {' '.join(option)}" in capsys.readouterr().err
     assert [p.name for p in tmp_path.iterdir()] == ["logs.csv"]
+
+
+@pytest.mark.parametrize("args", [[], ["--undo"]])
+def test_d09_the_table_is_always_named(capsys: pytest.CaptureFixture[str], args: list[str]) -> None:
+    """ D-09: nothing is guessed."""
+    with pytest.raises(SystemExit):
+        convert.Command().run(args)
+    assert "required: table" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("content", [(HEAD + "12/1/26,1:00 PM,,nap\n").encode(), b"Date,Time,What\n\x93,,\n", None])
@@ -571,26 +582,27 @@ def test_d09_unusual_character_prints_when_redirected(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("content", [(HEAD + "12/1/26,1:00 PM,,nap\n").encode(), b"Date,Time,What\n\x93,,\n", None])
-def test_d09_older_backup_is_named_and_kept(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                            content: bytes | None) -> None:
+def test_d09_a_failed_run_leaves_the_backup_and_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                        content: bytes | None) -> None:
     """ D-09: after a failed run the old file must not be taken for this table."""
-    table = tmp_path / "logs.csv"
-    if content is not None:
+    table, out = made(tmp_path, WET)
+    before = out.read_bytes()
+    if content is None:
+        table.unlink()
+    else:
         table.write_bytes(content)
-    out = tmp_path / "baby-tracker-paper-logs.json"
-    out.write_text("old", encoding="utf-8")
+    capsys.readouterr()
     assert convert.Command().run([str(table)]) == 1
-    said = capsys.readouterr().out
-    assert f"{out} is an older file" in said and "does not hold this table" in said
-    assert out.read_text(encoding="utf-8") == "old"
+    assert f"{out} was not changed: it does not hold the table as it is now." in capsys.readouterr().out
+    assert out.read_bytes() == before
 
 
-def test_d09_no_older_file_is_claimed_when_there_is_none(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_d09_no_backup_is_claimed_when_there_is_none(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """ D-09: a first run that fails leaves nothing to warn about."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + "12/1/26,1:00 PM,,nap\n", encoding="utf-8")
     assert convert.Command().run([str(table)]) == 1
-    assert "older file" not in capsys.readouterr().out
+    assert "was not changed" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("name", ["EST", "Factory", "UTC", "Etc/UTC", "Etc/GMT+5", "america/chicago", "GMT"])
@@ -759,13 +771,13 @@ def test_d09_end_side_and_zone_are_part_of_the_id() -> None:
     assert len(set(ids)) == 5
 
 
-# ---- corrections and undo (D-05, D-09) ----
+# ---- what a new version of the file holds (D-05, D-09) ----
 
 WET, DIRTY = "12/1/26,1:00 PM,,wet\n", "12/1/26,2:00 PM,,dirty\n"
 
 
 def corrected(rows: str, old: str | None, head: str = HEAD) -> convert.Result:
-    """ Convert a table as a correction of an earlier backup.
+    """ Convert a table as the next version of an earlier backup.
 
         :param rows: Lines below the header
         :param old: Text of the earlier backup, or None
@@ -798,8 +810,8 @@ def test_d05_a_row_taken_out_is_carried_as_deleted_and_otherwise_as_it_was() -> 
     assert second.changes == convert.Changes(new=0, unchanged=1, deleted=1)
 
 
-def test_d05_deleted_entries_stay_in_each_next_file() -> None:
-    """ D-05: a later file alone still says what is deleted."""
+def test_d05_deleted_entries_stay_in_each_next_version() -> None:
+    """ D-05: a later version alone still says what is deleted."""
     first = corrected(WET + DIRTY, None)
     third = corrected(WET, corrected(WET, first.backup).backup)
     assert [e["details"]["type"] for e in split(third.backup)[1]] == ["dirty"]
@@ -811,8 +823,6 @@ def test_d05_a_row_back_in_an_earlier_form_gets_the_next_number() -> None:
     first = corrected(WET, None)
     second = corrected(DIRTY, first.backup)
     third = corrected(WET, second.backup)
-    again = corrected(WET, second.backup)
-    assert third.backup == again.backup
     [before], [now] = split(first.backup)[0], split(third.backup)[0]
     assert now["id"] != before["id"] and {**now, "id": before["id"]} == before
     assert {e["id"] for e in split(third.backup)[1]} == {before["id"], split(second.backup)[0][0]["id"]}
@@ -831,7 +841,7 @@ def test_d09_identical_rows_keep_their_numbers() -> None:
     assert corrected(WET + WET, back.backup).changes == convert.Changes(new=0, unchanged=2, deleted=0)
 
 
-def test_d05_undo_marks_every_entry_and_a_correction_after_it_brings_new_ids() -> None:
+def test_d05_undo_marks_every_entry_and_a_run_after_it_brings_new_ids() -> None:
     """ D-05: the rows come in again as new entries."""
     first = corrected(WET + DIRTY, None)
     changed = corrected(WET, first.backup)
@@ -856,13 +866,159 @@ def test_d09_an_older_entry_keeps_its_times_and_the_file_gets_the_time_of_this_r
     assert gone["createdAt"] == gone["updatedAt"] == ms(2026, 12, 1, 19)
 
 
+# ---- one table, one backup file (D-05, D-09) ----
+
+def made(tmp_path: Path, rows: str, name: str = "logs") -> tuple[Path, Path]:
+    """ A table and the backup of its first run.
+
+        :param tmp_path: Folder
+        :param rows: Lines below the header
+        :param name: Name of the table
+        :return paths: Table and backup
+    """
+    table = tmp_path / f"{name}.csv"
+    table.write_text(HEAD + rows, encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 0
+    return table, tmp_path / f"baby-tracker-paper-{name}.json"
+
+
+def rerun(table: Path, rows: str) -> None:
+    """ Change the table and run the same command again.
+
+        :param table: The table
+        :param rows: Its new lines below the header
+    """
+    table.write_text(HEAD + rows, encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 0
+
+
+def test_d05_each_run_replaces_the_backup_with_every_entry_ever_made(tmp_path: Path,
+                                                                     capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-05 D-09: one file, which is also the memory of what was there before."""
+    table, out = made(tmp_path, WET + DIRTY)
+    first = {e["id"] for e in split(out.read_text(encoding="utf-8"))[0]}
+    rerun(table, WET)
+    capsys.readouterr()
+    rerun(table, WET + DIRTY)
+    said = capsys.readouterr().out
+    assert said.endswith(
+        "Since the last run: 1 new, 1 unchanged, 0 deleted.\n"
+        "A changed row counts as one new and one deleted.\n"
+        f"Wrote {out}\n"
+        "Import this file in the app: the app shows what it will add and delete before it does so.\n"
+        "Keep it next to your table and don't delete it: the next run needs it.\n")
+    live, deleted = split(out.read_text(encoding="utf-8"))
+    assert len(live) == 2 and len(deleted) == 1 and first <= {e["id"] for e in live + deleted}
+    assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
+
+
+def test_d05_versions_that_were_never_imported_are_all_in_the_latest(tmp_path: Path) -> None:
+    """ D-05: so nothing is lost when only the latest one reaches the app."""
+    table, out = made(tmp_path, WET + DIRTY)
+    seen: set[str] = set()
+    for rows in (WET, WET.replace("1:00", "1:30"), DIRTY):
+        seen |= {e["id"] for e in json.loads(out.read_text(encoding="utf-8"))["entries"]}
+        rerun(table, rows)
+    live, deleted = split(out.read_text(encoding="utf-8"))
+    assert [e["details"]["type"] for e in live] == ["dirty"]
+    assert seen <= {e["id"] for e in live + deleted}
+
+
+def test_d09_a_run_with_nothing_changed_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: the parent knows that the table was not saved, or that there is nothing to do."""
+    table, _ = made(tmp_path, WET + DIRTY)
+    capsys.readouterr()
+    assert convert.Command().run([str(table)]) == 0
+    said = capsys.readouterr().out
+    assert "Since the last run: 0 new, 2 unchanged, 0 deleted.\nNothing changed since the last run.\n" in said
+    assert "A changed row" not in said
+
+
+def test_d05_two_tables_in_one_folder_never_touch_each_others_file(tmp_path: Path) -> None:
+    """ D-05: the same rows, a similar name, corrections and undo."""
+    one, first = made(tmp_path, WET + DIRTY, "logs")
+    two, second = made(tmp_path, WET + DIRTY, "logs2")
+    before = second.read_bytes()
+    rerun(one, WET)
+    assert convert.Command().run([str(one), "--undo"]) == 0
+    rerun(one, DIRTY)
+    assert second.read_bytes() == before
+    before = first.read_bytes()
+    rerun(two, DIRTY)
+    assert convert.Command().run([str(two), "--undo"]) == 0
+    assert first.read_bytes() == before
+
+
+# ---- undo (D-05) ----
+
+@pytest.mark.parametrize("table_now", [None, b"Date,Time,What\n\x93,,\n", b"not a table"],
+                         ids=["gone", "not UTF-8", "not a table"])
+def test_d05_undo_rewrites_the_same_file_without_reading_the_table(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], table_now: bytes | None) -> None:
+    """ D-05: also the entries an earlier correction deleted stay in it."""
+    table, out = made(tmp_path, WET + DIRTY)
+    rerun(table, WET)
+    ids = {e["id"] for e in json.loads(out.read_text(encoding="utf-8"))["entries"]}
+    if table_now is None:
+        table.unlink()
+    else:
+        table.write_bytes(table_now)
+    capsys.readouterr()
+    assert convert.Command().run([str(table), "--undo"]) == 0
+    assert capsys.readouterr().out == (
+        "Since the last run: 0 new, 0 unchanged, 1 deleted.\n"
+        "The file now marks every entry of this table as deleted, also ones you changed in the app. Entries logged "
+        "in the app are not in it.\n"
+        "To bring the rows in again, run your table without --undo and import once more.\n"
+        f"Wrote {out}\n"
+        "Import this file in the app: the app shows what it will add and delete before it does so.\n"
+        "Keep it next to your table and don't delete it: the next run needs it.\n")
+    live, deleted = split(out.read_text(encoding="utf-8"))
+    assert live == [] and {e["id"] for e in deleted} == ids
+    assert [p.name for p in tmp_path.iterdir() if p.suffix == ".json"] == [out.name]
+
+
+def test_d05_a_run_after_undo_brings_the_rows_back_with_new_ids(tmp_path: Path) -> None:
+    """ D-05: the app never brings back a deleted id."""
+    table, out = made(tmp_path, WET + DIRTY)
+    assert convert.Command().run([str(table), "--undo"]) == 0
+    gone = {e["id"] for e in split(out.read_text(encoding="utf-8"))[1]}
+    rerun(table, WET + DIRTY)
+    live, deleted = split(out.read_text(encoding="utf-8"))
+    assert len(live) == 2 and {e["id"] for e in deleted} == gone
+    assert not {e["id"] for e in live} & gone
+
+
+def test_d05_undo_twice_says_that_nothing_changed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-05: the second file says the same."""
+    table, out = made(tmp_path, WET)
+    assert convert.Command().run([str(table), "--undo"]) == 0
+    capsys.readouterr()
+    assert convert.Command().run([str(table), "--undo"]) == 0
+    assert "0 deleted.\nNothing changed since the last run.\n" in capsys.readouterr().out
+    assert split(out.read_text(encoding="utf-8"))[0] == []
+
+
+def test_d09_undo_without_a_backup_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: a message, not a traceback, and nothing is made."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + WET, encoding="utf-8")
+    assert convert.Command().run([str(table), "--undo"]) == 1
+    assert capsys.readouterr().out == (
+        f"There is no file {tmp_path / 'baby-tracker-paper-logs.json'}, so there is nothing to undo. Give the path of "
+        "the table it was made from.\n")
+    assert [p.name for p in tmp_path.iterdir()] == ["logs.csv"]
+
+
+# ---- a file that must not be replaced (D-05, D-09) ----
+
 def spoiled(change: str) -> str:
     """ A backup of this script with one thing wrong.
 
         :param change: Which thing
         :return text: File content
     """
-    file = json.loads(corrected(WET + DIRTY, None).backup)
+    file = json.loads(corrected(WET + WET + DIRTY, None).backup)
     first = file["entries"][0]
     device = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     if change == "exported by a phone":
@@ -897,299 +1053,81 @@ def spoiled(change: str) -> str:
         file["entries"] = {}
     elif change == "entry that is no object":
         file["entries"] = ["x"]
+    elif change == "id of an app entry":
+        first["id"] = "99999999-9999-4999-8999-999999999999"
+    elif change == "comment":
+        first["comment"] = "something else"
+    elif change == "start":
+        first["start"] += 60_000
+    elif change == "place":
+        first["location"] = {"placeId": None, "name": "Example place"}
+    elif change == "zone":
+        first["startZone"] = "America/Chicago"
+    elif change == "id of the earlier version":
+        first["id"] = "c43d6c6a-4f25-40cf-849b-de575ba4c799"
+    elif change == "broken character in a comment":
+        first["comment"] = "\ud800"
+    elif change == "broken character elsewhere":
+        first["rev"] = "\ud800"
     return json.dumps(file)
 
 
 SPOILED = ("exported by a phone", "one entry of a phone", "other format", "other schema version",
            "other schema version of an entry", "places", "settings", "bad id", "same id twice", "bad deleted",
            "other kind", "a field missing", "time in the future", "time that is no number", "no list",
-           "entry that is no object")
+           "entry that is no object", "id of an app entry", "comment", "start", "place", "zone",
+           "id of the earlier version", "broken character in a comment", "broken character elsewhere")
 
 
-@pytest.mark.parametrize("text", [
-    "", "not json", "[]", "{}", "[" * 100_000, *(spoiled(change) for change in SPOILED),
-], ids=["empty", "not json", "a list", "no format", "very deep", *SPOILED])
-def test_d05_only_a_backup_of_this_script_is_taken(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                                   text: str) -> None:
-    """ D-05: nothing of anyone else is ever marked as deleted."""
-    old = tmp_path / "old.json"
-    old.write_text(text, encoding="utf-8")
+@pytest.mark.parametrize("content", [
+    b"", b"not json", b"[]", b"{}", b"[" * 100_000, b"\x93{",
+    *(spoiled(change).encode() for change in SPOILED),
+], ids=["empty", "not json", "a list", "no format", "very deep", "not UTF-8", *SPOILED])
+def test_d05_a_file_that_is_not_this_scripts_backup_is_never_replaced(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes) -> None:
+    """ D-05: foreign, damaged and older-version files. Nothing of anyone else is ever marked as deleted."""
+    out = tmp_path / "baby-tracker-paper-logs.json"
+    out.write_bytes(content)
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + WET, encoding="utf-8")
-    for args in (["--undo", str(old)], [str(table), "--corrects", str(old)]):
+    for args in ([str(table)], [str(table), "--undo"]):
         assert convert.Command().run(args) == 1
         said = capsys.readouterr().out
-        assert str(old) in said and "Nothing was written." in said
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["logs.csv", "old.json"]
+        assert said.startswith(f"{out} can't be used, and it is not replaced. ")
+        assert said.endswith(" Nothing was written. Delete it only if it was never imported.\n")
+        assert out.read_bytes() == content
+    assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
 
 
-@pytest.mark.parametrize("option", ["--corrects", "--undo"])
-def test_d09_missing_old_file_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str], option: str) -> None:
-    """ D-09: a message, not a traceback."""
+@pytest.mark.parametrize(("change", "says"), [
+    ("exported by a phone", "This script did not make it"),
+    ("comment", "changed by hand, or an earlier version of this script made it"),
+    ("other schema version", "another version of this script or of the app"),
+    ("broken character elsewhere", "It holds a broken character."),
+])
+def test_d09_the_message_says_why_a_file_is_not_replaced(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                         change: str, says: str) -> None:
+    """ D-09: so that the parent can tell what happened."""
+    (tmp_path / "baby-tracker-paper-logs.json").write_text(spoiled(change), encoding="utf-8")
+    assert convert.Command().run([str(tmp_path / "logs.csv"), "--undo"]) == 1
+    assert says in capsys.readouterr().out
+
+
+def test_d09_a_backup_that_cannot_be_opened_is_left_alone(tmp_path: Path,
+                                                          capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: it is not taken for a first run."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + WET, encoding="utf-8")
-    args = [option, str(tmp_path / "none.json")]
-    assert convert.Command().run(args if option == "--undo" else [str(table), *args]) == 1
-    assert "Can't open" in capsys.readouterr().out
-
-
-def made(tmp_path: Path, rows: str) -> tuple[Path, Path]:
-    """ A table and the backup of its first run.
-
-        :param tmp_path: Folder
-        :param rows: Lines below the header
-        :return paths: Table and backup
-    """
-    table = tmp_path / "logs.csv"
-    table.write_text(HEAD + rows, encoding="utf-8")
-    assert convert.Command().run([str(table)]) == 0
-    return table, tmp_path / "baby-tracker-paper-logs.json"
-
-
-def test_d09_corrections_go_into_numbered_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-09: every file is kept."""
-    table, first = made(tmp_path, WET + DIRTY)
-    before = first.read_bytes()
-    table.write_text(HEAD + WET, encoding="utf-8")
-    capsys.readouterr()
-    assert convert.Command().run([str(table), "--corrects", str(first)]) == 0
-    second = tmp_path / "baby-tracker-paper-logs-correction-1.json"
-    said = capsys.readouterr().out
-    assert "0 new, 1 unchanged, 1 to be deleted" in said and f"Wrote {second}" in said
-    assert "--corrects" in said
-    assert convert.Command().run([str(table), "--corrects", str(second)]) == 0
-    assert (tmp_path / "baby-tracker-paper-logs-correction-2.json").exists()
-    assert first.read_bytes() == before and len(split(second.read_text(encoding="utf-8"))[1]) == 1
-
-
-@pytest.mark.parametrize("folder", [False, True], ids=["a file", "a folder"])
-@pytest.mark.parametrize("mode", ["plain", "--undo"])
-def test_d09_a_taken_name_is_left_alone(tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str,
-                                        folder: bool) -> None:
-    """ D-09: whatever has the name stays, and there is a message, not a traceback."""
-    table, first = made(tmp_path, WET)
-    if mode == "plain":
-        first.unlink()
-        out, args = first, [str(table)]
-    else:
-        out, args = tmp_path / "baby-tracker-undo-paper-logs.json", [mode, str(first)]
-    if folder:
-        out.mkdir()
-    else:
-        out.write_text("keep", encoding="utf-8")
-    before = sorted(tmp_path.iterdir())
-    capsys.readouterr()
-    assert convert.Command().run(args) == 1
-    said = capsys.readouterr().out
-    assert f"{out} is already there. Nothing was written." in said and "only if it was never imported" in said
-    assert sorted(tmp_path.iterdir()) == before
-    assert out.is_dir() if folder else out.read_text(encoding="utf-8") == "keep"
-
-
-def test_d09_a_correction_is_written_next_to_the_file_it_corrects(tmp_path: Path) -> None:
-    """ D-09: so that all files of a table stay in one folder."""
-    table, first = made(tmp_path, WET + DIRTY)
-    (tmp_path / "files").mkdir()
-    moved = first.rename(tmp_path / "files" / first.name)
-    (moved.parent / "baby-tracker-paper-logs-correction-1.json").mkdir()  # the number is taken
-    table.write_text(HEAD + WET, encoding="utf-8")
-    assert convert.Command().run([str(table), "--corrects", str(moved)]) == 0
-    assert (moved.parent / "baby-tracker-paper-logs-correction-2.json").is_file()
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["files", "logs.csv"]
-
-
-@pytest.mark.parametrize("name", [
-    "baby-tracker-paper-logs-correction-1.json", "baby-tracker-paper-logs-correction-12.json",
-    "baby-tracker-undo-paper-logs.json", "baby-tracker-undo-paper-logs-correction-2.json",
-    "baby-tracker-undo-undo-paper-logs.json", "Baby-Tracker-Paper-Logs-Correction-1.JSON"])
-def test_d09_a_first_run_beside_a_later_file_names_corrects(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                                            name: str) -> None:
-    """ D-09: the first backup was renamed or deleted, but a plain run would still bring the rows in twice."""
-    table = tmp_path / "logs.csv"
-    table.write_text(HEAD + WET, encoding="utf-8")
-    (tmp_path / name).write_text("by name only", encoding="utf-8")
-    assert convert.Command().run([str(table)]) == 1
-    said = capsys.readouterr().out
-    assert f"{tmp_path / name} is already there. Nothing was written." in said and "--corrects and the newest" in said
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([name, "logs.csv"])
-
-
-def test_d09_files_of_other_tables_do_not_stop_a_first_run(tmp_path: Path) -> None:
-    """ D-09: only the names this script gives for this table count."""
-    for name in ("baby-tracker-paper-log.json", "baby-tracker-paper-logs2.json", "baby-tracker-paper-logs-old.json",
-                 "baby-tracker-undo-paper-logs2.json", "baby-tracker-export.json"):
-        (tmp_path / name).write_text("other", encoding="utf-8")
-    made(tmp_path, WET)
-
-
-def test_d09_existing_backup_names_corrects(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-09: the parent is told the way to correct."""
-    table, first = made(tmp_path, WET)
-    before = first.read_bytes()
-    capsys.readouterr()
-    assert convert.Command().run([str(table)]) == 1
-    said = capsys.readouterr().out
-    assert "--corrects and the newest file" in said and "only if it was never imported" in said
-    assert first.read_bytes() == before
-
-
-def test_d05_undo_writes_a_file_of_its_own_next_to_the_old_one(tmp_path: Path,
-                                                               capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-05: no table is needed, and the old file stays."""
-    table, first = made(tmp_path, WET + DIRTY)
-    before = first.read_bytes()
-    table.unlink()
-    capsys.readouterr()
-    assert convert.Command().run(["--undo", str(first)]) == 0
-    undo = tmp_path / "baby-tracker-undo-paper-logs.json"
-    said = capsys.readouterr().out
-    assert "2 entries will be deleted" in said and f"Wrote {undo}" in said
-    assert first.read_bytes() == before
-    assert len(split(undo.read_text(encoding="utf-8"))[1]) == 2
-    assert convert.Command().run(["--undo", str(first)]) == 1
-    assert first.read_bytes() == before
-    (tmp_path / "elsewhere").mkdir()
-    other = tmp_path / "elsewhere" / "mine.json"
-    other.write_bytes(before)
-    assert convert.Command().run(["--undo", str(other)]) == 0
-    assert (other.parent / "baby-tracker-undo-mine.json").exists()
-
-
-@pytest.mark.parametrize("args", [[], ["logs.csv", "--undo", "old.json"], ["--undo", "old.json", "--corrects", "x"],
-                                  ["--corrects", "old.json"]])
-def test_d09_table_and_options_that_do_not_go_together(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                                       capsys: pytest.CaptureFixture[str], args: list[str]) -> None:
-    """ D-09: nothing is guessed."""
-    monkeypatch.chdir(tmp_path)
-    assert convert.Command().run(args) == 1
-    assert "--undo" in capsys.readouterr().out
-    assert list(tmp_path.iterdir()) == []
-
-
-# ---- the corrections fixture ----
-
-CHAIN_HEAD = "Date,Time,End,What,Side,Amount (oz),Milk,Place,Comment\n"
-# One row per thing that is tried. The last three are never changed by the corrections.
-CHAIN_ROWS: dict[str, str] = {
-    "time": "10/5/2026,8:00 AM,,wet,,,,,\n",
-    "amount": "10/5/2026,9:00 AM,,bottle,,2.5,formula,Example place,\n",
-    "comment": "10/5/2026,10:00 AM,11:00 AM,nap,,,,home,settled fast\n",
-    "removed": "10/5/2026,12:00 PM,,breast,both,,,,\n",
-    "twin": "10/5/2026,3:00 PM,,wet,,,,,\n",
-    "other twin": "10/5/2026,3:00 PM,,wet,,,,,\n",
-    "edited in the app": "10/5/2026,8:00 PM,5:00 AM,night,,,,,\n",
-    "deleted in the app": "10/6/2026,7:00 AM,,dirty,,,,,\n",
-    "odd place": '10/6/2026,8:00 AM,,both,,,,"  Example \u00a0 other\u200b place \U0001f469\u200d\U0001f37c ",\n',
-}
-
-
-def chain(ids: convert.EntryIds) -> dict[str, dict]:
-    """ One table imported, corrected step by step, undone and imported again.
-
-        :param ids: Id maker
-        :return files: Backup per step
-    """
-    converter = convert.Converter(now=fixed_now, ids=ids)
-    table = dict(CHAIN_ROWS)
-    files: dict[str, str] = {}
-
-    def step(name: str, rows: dict[str, str], old: str | None) -> None:
-        """ Make one file.
-
-            :param name: Name of the step
-            :param rows: The table
-            :param old: Step it corrects
-        """
-        earlier = None if old is None else convert.EarlierBackup(files[old], fixed_now(), ids)
-        result = converter.convert(CHAIN_HEAD + "".join(rows.values()), earlier)
-        assert result.problems == []
-        files[name] = result.backup
-
-    step("first", table, None)
-    table["amount"] = table["amount"].replace(",2.5,", ",3,")
-    step("amount", table, "first")
-    table["time"] = table["time"].replace("8:00 AM", "8:15 AM")
-    step("time", table, "amount")
-    table["comment"] = table["comment"].replace("settled fast", "settled slowly")
-    step("comment", table, "time")
-    step("removed", {k: v for k, v in table.items() if k not in ("removed", "other twin")}, "comment")
-    step("back", CHAIN_ROWS, "removed")
-    files["undo"] = convert.Backup.undo(convert.EarlierBackup(files["back"], fixed_now(), ids),
-                                        int(fixed_now().timestamp() * 1000))
-    step("again", CHAIN_ROWS, "undo")
-    return {name: json.loads(text) for name, text in files.items()}
-
-
-def test_d05_corrections_still_make_the_committed_fixture() -> None:
-    """ D-05: the Vitest test imports these files one after another."""
-    assert chain(CountingIds()) == json.loads(CHAIN.read_text(encoding="utf-8"))
-
-
-# ---- only the newest file is taken (D-05) ----
-
-def write_chain(folder: Path) -> dict[str, Path]:
-    """ The corrections chain as files, with the ids the script really makes.
-
-        :param folder: Where they go
-        :return paths: File per step
-    """
-    paths = {}
-    for name, content in chain(convert.EntryIds()).items():
-        paths[name] = folder / f"{name}.json"
-        paths[name].write_text(json.dumps(content), encoding="utf-8")
-    return paths
-
-
-@pytest.mark.parametrize("step", ["first", "amount", "removed", "back", "undo"])
-def test_d05_an_older_file_is_refused_and_the_newest_is_named(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                                              step: str) -> None:
-    """ D-05: with an older file rows would be lost or come in twice."""
-    paths = write_chain(tmp_path)
-    table = tmp_path / "logs.csv"
-    table.write_text(CHAIN_HEAD + "".join(CHAIN_ROWS.values()), encoding="utf-8")
-    before = sorted(tmp_path.iterdir())
-    for args in ([str(table), "--corrects", str(paths[step])], ["--undo", str(paths[step])]):
+    out = tmp_path / "baby-tracker-paper-logs.json"
+    out.mkdir()
+    for args in ([str(table)], [str(table), "--undo"]):
         assert convert.Command().run(args) == 1
-        assert capsys.readouterr().out == (
-            f'{paths[step]} is not the newest file: "{paths["again"]}" was made from it. Use that one, because with an '
-            "older file rows can be lost or come in twice. Nothing was written.\n")
-    assert sorted(tmp_path.iterdir()) == before
+        said = capsys.readouterr().out
+        assert said.startswith(f"Can't open {out}: ") and "Nothing was written." in said
+    assert out.is_dir() and list(out.iterdir()) == []
 
 
-def test_d05_a_second_correction_from_the_first_file_is_refused(tmp_path: Path,
-                                                               capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-05: also when the first correction was never imported; an undo file is a later one too."""
-    table, first = made(tmp_path, WET + DIRTY)
-    table.write_text(HEAD + WET, encoding="utf-8")
-    assert convert.Command().run([str(table), "--corrects", str(first)]) == 0
-    second = tmp_path / "baby-tracker-paper-logs-correction-1.json"
-    capsys.readouterr()
-    assert convert.Command().run([str(table), "--corrects", str(first)]) == 1
-    assert f'"{second}" was made from it' in capsys.readouterr().out
-    assert convert.Command().run(["--undo", str(second)]) == 0
-    undo = tmp_path / "baby-tracker-undo-paper-logs-correction-1.json"
-    capsys.readouterr()
-    assert convert.Command().run([str(table), "--corrects", str(second)]) == 1
-    assert f'"{undo}" was made from it' in capsys.readouterr().out
-    assert convert.Command().run([str(table), "--corrects", str(undo)]) == 0
-
-
-def test_d05_other_files_in_the_folder_are_passed_over(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-05: another table, the same table again and what can't be read are not later files."""
-    table, first = made(tmp_path, WET + DIRTY)
-    (tmp_path / "copy.json").write_bytes(first.read_bytes())
-    (tmp_path / "other table.json").write_text(corrected(WET.replace("1:00", "1:30"), None).backup, encoding="utf-8")
-    (tmp_path / "broken.json").write_bytes(b"\x93{")
-    (tmp_path / "app export.json").write_text(spoiled("exported by a phone"), encoding="utf-8")
-    (tmp_path / "folder.json").mkdir()
-    table.write_text(HEAD + WET, encoding="utf-8")
-    capsys.readouterr()
-    assert convert.Command().run([str(table), "--corrects", str(first)]) == 0
-    said = capsys.readouterr().out
-    assert "newest" not in said and "other table" not in said and "broken" not in said
-
-
-# ---- nothing half written (D-09) ----
+# ---- the old file is replaced in one step or not at all (D-09) ----
 
 class FullDisk:
     """ A file on a disk that fills up after a few characters."""
@@ -1221,16 +1159,11 @@ class FullDisk:
         raise OSError(28, "No space left on device")
 
 
-@pytest.mark.parametrize("mode", ["plain", "--corrects", "--undo"])
-def test_d09_a_failed_write_leaves_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                           capsys: pytest.CaptureFixture[str], mode: str) -> None:
-    """ D-09: no half file, no changed file and no temporary one."""
-    table, first = made(tmp_path, WET + DIRTY)
-    before = first.read_bytes()
-    (tmp_path / "new").mkdir()
-    fresh = tmp_path / "new" / "logs.csv"
-    fresh.write_bytes(table.read_bytes())
-    args = {"plain": [str(fresh)], "--corrects": [str(table), mode, str(first)], "--undo": [mode, str(first)]}[mode]
+def fill_the_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ Every file opened for writing from now on fails after a few characters.
+
+        :param monkeypatch: Pytest's patcher
+    """
     real = Path.open
 
     def full(path: Path, mode: str = "r", *rest: object, **named: object) -> object:
@@ -1242,43 +1175,45 @@ def test_d09_a_failed_write_leaves_nothing(tmp_path: Path, monkeypatch: pytest.M
         return FullDisk(file) if mode in ("w", "x") else file
 
     monkeypatch.setattr(Path, "open", full)
-    capsys.readouterr()
-    assert convert.Command().run(args) == 1
-    said = capsys.readouterr().out
-    assert "Can't write" in said and "No space left on device. Nothing was written." in said
-    assert first.read_bytes() == before
-    assert sorted(p.name for p in tmp_path.iterdir()) == [first.name, "logs.csv", "new"]
-    assert list(fresh.parent.iterdir()) == [fresh]
 
 
-@pytest.mark.parametrize("hard_links", [True, False], ids=["hard links", "no hard links"])
-@pytest.mark.parametrize("appears", [True, False], ids=["a file appears meanwhile", "nothing in the way"])
-def test_d09_the_finished_file_never_replaces_another(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                                      hard_links: bool, appears: bool) -> None:
-    """ D-09: also on a disk without hard links, such as a USB stick."""
-    table = tmp_path / "logs.csv"
-    table.write_text(HEAD + WET, encoding="utf-8")
-    out = tmp_path / "baby-tracker-paper-logs.json"
-    real = Path.hardlink_to
+def refuse_to_replace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ The new file is written, but it can't take the old one's place: another program holds it, for example.
 
-    def link(path: Path, target: Path) -> None:
-        """ Stand in for the system: another program may write the file first, and the disk may refuse links.
+        :param monkeypatch: Pytest's patcher
+    """
 
-            :param path: The new name
-            :param target: The finished file
+    def locked(path: Path, target: Path) -> None:
+        """ Stand in for the system.
+
+            :param path: The finished temporary file, whole and next to the backup
+            :param target: The backup
         """
-        if appears:
-            path.write_text("theirs", encoding="utf-8")
-        if not hard_links:
-            raise OSError(1, "Operation not permitted")
-        real(path, target)
+        assert path.parent == target.parent and path.name.endswith(convert.Command.PART)
+        assert json.loads(path.read_text(encoding="utf-8"))["entries"]
+        raise PermissionError(13, "Access is denied")
 
-    monkeypatch.setattr(Path, "hardlink_to", link)
-    # A rename on macOS would replace the file that appeared, unless the script looks first.
-    monkeypatch.setattr(Path, "rename", Path.replace)
-    assert convert.Command().run([str(table)]) == (1 if appears else 0)
-    assert (out.read_text(encoding="utf-8") == "theirs") == appears
-    assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
+    monkeypatch.setattr(Path, "replace", locked)
+
+
+@pytest.mark.parametrize("breaks", [fill_the_disk, refuse_to_replace])
+@pytest.mark.parametrize("run_as", ["first", "later", "--undo"])
+def test_d09_a_failure_leaves_the_old_file_whole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                 capsys: pytest.CaptureFixture[str], run_as: str,
+                                                 breaks: Callable[[pytest.MonkeyPatch], None]) -> None:
+    """ D-09: no half file, no changed file and no temporary one."""
+    table, out = made(tmp_path, WET + DIRTY)
+    if run_as == "first":
+        out.unlink()
+    before = None if run_as == "first" else out.read_bytes()
+    table.write_text(HEAD + WET, encoding="utf-8")
+    breaks(monkeypatch)
+    capsys.readouterr()
+    assert convert.Command().run([str(table), *(["--undo"] if run_as == "--undo" else [])]) == 1
+    said = capsys.readouterr().out
+    assert f"Can't write {out}: " in said and "Nothing was written." in said and "Wrote" not in said
+    assert (out.read_bytes() if out.exists() else None) == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["logs.csv", *([out.name] if before else [])])
 
 
 def test_d09_git_ignores_the_temporary_file() -> None:
@@ -1289,46 +1224,51 @@ def test_d09_git_ignores_the_temporary_file() -> None:
 
 # ---- time zone, wrong table, identical rows (D-05) ----
 
-def test_d05_corrects_with_another_zone_is_refused_until_the_file_is_an_undo(
-        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_d05_another_zone_is_refused_until_an_undo(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """ D-05: every row would count as changed."""
     table = tmp_path / "logs.csv"
     table.write_text(HEAD + WET, encoding="utf-8")
     assert convert.Command().run([str(table), "--zone", "America/Chicago"]) == 0
-    first = tmp_path / "baby-tracker-paper-logs.json"
+    out = tmp_path / "baby-tracker-paper-logs.json"
+    before = out.read_bytes()
     capsys.readouterr()
-    assert convert.Command().run([str(table), "--corrects", str(first)]) == 1
+    assert convert.Command().run([str(table)]) == 1
     assert capsys.readouterr().out == (
-        f"{first} was made with the time zone America/Chicago, and this run uses America/New_York. Run again with "
+        f"{out} was made with the time zone America/Chicago, and this run uses America/New_York. Run again with "
         "--zone America/Chicago. Nothing was written.\n")
-    assert sorted(p.name for p in tmp_path.iterdir()) == [first.name, "logs.csv"]
-    assert convert.Command().run(["--undo", str(first)]) == 0
-    assert convert.Command().run([str(table), "--corrects", str(tmp_path / "baby-tracker-undo-paper-logs.json")]) == 0
+    assert out.read_bytes() == before
+    assert convert.Command().run([str(table), "--undo"]) == 0
+    assert convert.Command().run([str(table)]) == 0
+    [live] = split(out.read_text(encoding="utf-8"))[0]
+    assert live["startZone"] == "America/New_York"
 
 
 @pytest.mark.parametrize(("rows", "warned"), [
     (WET.replace("1:00", "1:30"), True), (WET + WET.replace("1:00", "1:30"), False), (WET, False)])
 def test_d05_nothing_unchanged_may_be_the_wrong_table(tmp_path: Path, capsys: pytest.CaptureFixture[str], rows: str,
                                                       warned: bool) -> None:
-    """ D-05: importing the file would delete every entry of the old one."""
-    table, first = made(tmp_path, WET + DIRTY)
-    table.write_text(HEAD + rows, encoding="utf-8")
+    """ D-05: importing the file would delete every entry of the last run."""
+    table, _ = made(tmp_path, WET + DIRTY)
     capsys.readouterr()
-    assert convert.Command().run([str(table), "--corrects", str(first)]) == 0
-    warning = (f"Warning. Nothing in {first.name} is unchanged in this table. If this is not the table it was made "
-               "from, don't import the new file: it deletes every entry of that one.")
+    rerun(table, rows)
+    warning = ("Warning. Nothing from the last run is unchanged. Check that this is the right table; nothing in the "
+               "app changes until you import.")
     assert (warning in capsys.readouterr().out.splitlines()) == warned
 
 
-def test_d05_nothing_unchanged_after_an_undo_is_no_warning() -> None:
-    """ D-05: an undo file has no live entries."""
-    undo = convert.Backup.undo(convert.EarlierBackup(corrected(WET, None).backup, fixed_now()), 1)
-    assert corrected(WET, undo).changes.deleted == 0
+def test_d05_nothing_unchanged_after_an_undo_is_no_warning(tmp_path: Path,
+                                                           capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-05: after an undo there is nothing live to compare with."""
+    table, _ = made(tmp_path, WET)
+    assert convert.Command().run([str(table), "--undo"]) == 0
+    capsys.readouterr()
+    rerun(table, DIRTY)
+    assert "Warning" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(("before", "after", "says"), [
-    (2, 1, "has 2 rows like this one (wet, 12/1/2026 1:00 PM) and the table now has 1"),
-    (3, 2, "has 3 rows like this one (wet, 12/1/2026 1:00 PM) and the table now has 2"),
+    (2, 1, "there were 2 rows like this one (wet, 12/1/2026 1:00 PM) and the table now has 1"),
+    (3, 2, "there were 3 rows like this one (wet, 12/1/2026 1:00 PM) and the table now has 2"),
     (2, 2, None), (2, 3, None), (2, 0, None), (1, 1, None),
 ])
 def test_d05_some_of_identical_rows_taken_out_is_warned(before: int, after: int, says: str | None) -> None:
@@ -1339,130 +1279,97 @@ def test_d05_some_of_identical_rows_taken_out_is_warned(before: int, after: int,
     if says is None:
         assert found == []
     else:
-        assert found == [f"Line 3: The old file {says}. The script can't know which of them may have been deleted in "
-                         "the app, so look there after the import."]
+        assert found == [f"Line 3: At the last run {says}. The script can't know which of them may have been deleted "
+                         "in the app, so look there after the import."]
 
 
-# ---- ids checked against the entry (D-05) ----
+# ---- a long random chain of one table (D-05, D-09) ----
 
-def edited(change: str) -> str:
-    """ A backup of this script, edited by hand.
+# Made-up rows, one per kind, at different times. Columns as in PLACES.
+POOL = [f"12/{day}/26,{rest}\n" for day in (1, 2, 3) for rest in (
+    "7:00 AM,,wet,,,,,", "8:00 AM,,dirty,,,,Example place,", "9:00 AM,,bottle,,3.5,formula,,",
+    "10:00 AM,11:00 AM,nap,,,,,", "12:00 PM,,breast,both,,,,", "9:00 PM,5:00 AM,night,,,,,")]
+OPERATIONS = ("add", "change", "remove", "duplicate", "earlier", "undo")
 
-        :param change: What was edited
-        :return text: File content
+
+def altered(table: list[str], history: list[list[str]], operation: str, rng: random.Random) -> list[str]:
+    """ The table after one thing a parent does to it.
+
+        :param table: Rows now
+        :param history: Rows of every version so far
+        :param operation: One of OPERATIONS, but undo
+        :param rng: Seeded source of choices
+        :return table: New rows
     """
-    file = json.loads(corrected(WET + WET + DIRTY, None).backup)
-    first = file["entries"][0]
-    if change == "id of an app entry":
-        first["id"] = "99999999-9999-4999-8999-999999999999"
-    elif change == "comment":
-        first["comment"] = "something else"
-    elif change == "start":
-        first["start"] += 60_000
-    elif change == "place":
-        first["location"] = {"placeId": None, "name": "Example place"}
-    elif change == "zone":
-        first["startZone"] = "America/Chicago"
-    elif change == "id of the earlier version":
-        first["id"] = "c43d6c6a-4f25-40cf-849b-de575ba4c799"
-    return json.dumps(file)
+    rows = list(table)
+    at = rng.randrange(len(rows))
+    if operation == "add":
+        rows.insert(at, rng.choice([row for row in POOL if row not in rows]))
+    elif operation == "change":
+        rows[at] = rows[at].rstrip("\n") + rng.choice("abc") + "\n"  # the comment is the last cell
+    elif operation == "remove" and len(rows) > 1:
+        del rows[at]
+    elif operation == "duplicate":
+        rows.insert(at, rows[at])
+    elif operation == "earlier":
+        rows = list(rng.choice(history))
+    return rows
 
 
-@pytest.mark.parametrize("change", ["id of an app entry", "comment", "start", "place", "zone",
-                                    "id of the earlier version"])
-def test_d05_an_id_that_does_not_fit_its_entry_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                                          change: str) -> None:
-    """ D-05: an edited file can't delete an entry the script did not make."""
-    old = tmp_path / "old.json"
-    old.write_text(edited(change), encoding="utf-8")
-    assert convert.Command().run(["--undo", str(old)]) == 1
-    assert capsys.readouterr().out == (
-        f"{old} can't be used. An id in it does not fit its entry: the file was changed by hand, or an earlier version "
-        "of this script made it. Nothing was written.\n")
-    assert [p.name for p in tmp_path.iterdir()] == ["old.json"]
+def chain(folder: Path) -> dict:
+    """ Run the command on one table, changed again and again, and keep what each version of the file holds. The
+    ids are renumbered in the order they appear, because the fixture guard accepts only obviously made-up ones.
 
-
-@pytest.mark.parametrize("field", ["comment", "rev"])
-def test_d09_broken_character_in_the_old_file_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str],
-                                                           field: str) -> None:
-    """ D-09: half of an emoji can't be written, so it gets a message, not a traceback."""
-    file = json.loads(corrected(WET, None).backup)
-    file["entries"][0][field] = "\ud800"
-    old = tmp_path / "old.json"
-    old.write_text(json.dumps(file), encoding="utf-8")
-    assert convert.Command().run(["--undo", str(old)]) == 1
-    assert "broken character" in capsys.readouterr().out
-
-
-def test_d05_undo_counts_only_the_live_entries(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-05: an entry deleted by an earlier correction is not deleted again."""
-    table, first = made(tmp_path, WET + DIRTY)
-    table.write_text(HEAD + WET, encoding="utf-8")
-    assert convert.Command().run([str(table), "--corrects", str(first)]) == 0
-    capsys.readouterr()
-    assert convert.Command().run(["--undo", str(tmp_path / "baby-tracker-paper-logs-correction-1.json")]) == 0
-    assert capsys.readouterr().out.startswith("1 entries will be deleted")
-
-
-# ---- printed commands can be pasted ----
-
-@pytest.mark.parametrize(("folder", "quote"), [
-    ("plain", '"'), ("my paper logs", '"'), ("parent's logs", '"'), ("logs $HOME", "'"), ("logs `x`", "'"),
-    ("logs!", "'")])
-def test_d09_paths_in_printed_commands_are_quoted(tmp_path: Path, capsys: pytest.CaptureFixture[str], folder: str,
-                                                  quote: str) -> None:
-    """ D-09: for PowerShell and a Mac terminal, where double quotes still change $, ` and !."""
-    (tmp_path / folder).mkdir()
-    table, first = made(tmp_path / folder, WET)
-    capsys.readouterr()
-    assert convert.Command().run(["--undo", str(first)]) == 0
-    undo = first.with_name("baby-tracker-undo-paper-logs.json")
-    assert f"--corrects {quote}{undo}{quote}" in capsys.readouterr().out
-
-
-# ---- random chains (D-05) ----
-
-POOL = [f"12/{day}/26,{hour}:00 PM,,{rest}\n" for day in (1, 2) for hour in (1, 2)
-        for rest in ("wet", "dirty", "bottle,,3.5,formula", "breast,both", "bottle,,3,formula,again")]
-
-
-def stored(entry: dict) -> str:
-    """ What an entry says, without its id.
-
-        :param entry: An entry
-        :return content: One text
+        :param folder: An empty folder
+        :return chain: The fixture: the file's frame, every entry once, and per version which of them it holds
     """
-    return convert.EntryIds().content(entry)
-
-
-def test_d05_random_chains_leave_the_phone_as_the_table_is() -> None:
-    """ D-05: tables changed at random, corrected by the newest file, some files never imported."""
     rng = random.Random(246)
-    for _ in range(40):
-        table = rng.choices(POOL, k=rng.randint(1, 8))
-        newest = corrected("".join(table), None).backup
-        files = [convert.EarlierBackup(newest, fixed_now())]
-        phone: dict[str, dict] = {}
-        for _ in range(8):
-            if rng.random() < 0.15:
-                newest = convert.Backup.undo(files[-1], 1)
-                wanted = []
+    table = folder / "logs.csv"
+    out = folder / "baby-tracker-paper-logs.json"
+    rows = POOL[:5]
+    history = [rows]
+    operations = list(OPERATIONS) * 5
+    rng.shuffle(operations)
+    numbers: dict[str, int] = {}  # number of each real id
+    found: list[dict] = []  # every entry once, in the order of the numbers
+    steps: list[dict] = []
+    before: dict[str, dict] = {}  # entries of the previous version by real id
+    for operation in ("first", *operations):
+        if operation not in ("first", "undo"):
+            rows = altered(rows, history, operation, rng)
+            history.append(rows)
+        table.write_text(PLACES + "".join(rows), encoding="utf-8")
+        assert convert.Command().run([str(table), *(["--undo"] if operation == "undo" else [])]) == 0
+        file = json.loads(out.read_text(encoding="utf-8"))
+        now = {entry["id"]: entry for entry in file["entries"]}
+        # Nothing is ever lost or brought back, and a deleted entry is carried as it was.
+        assert before.keys() <= now.keys()
+        for entry_id, entry in before.items():
+            if entry["deleted"]:
+                assert now[entry_id] == entry
             else:
-                for _ in range(rng.randint(0, 3)):
-                    if len(table) > 1 and rng.random() < 0.5:
-                        table.remove(rng.choice(table))
-                    else:
-                        table.insert(rng.randint(0, len(table)), rng.choice(POOL + table))
-                newest = corrected("".join(table), newest).backup
-                wanted = table
-            files.append(convert.EarlierBackup(newest, fixed_now()))
-            # Every earlier file is seen as older, unless it says the same.
-            for old in files[:-1]:
-                assert files[-1].made_from(old) or (files[-1].all_ids, files[-1].gone) == (old.all_ids, old.gone)
-                assert not old.made_from(files[-1])
-            if rng.random() < 0.7:  # the app never brings back an entry it has deleted
-                for entry in json.loads(newest)["entries"]:
-                    have = phone.setdefault(entry["id"], dict(entry))
-                    have["deleted"] = max(have["deleted"], entry["deleted"])
-                live = Counter(stored(e) for e in phone.values() if not e["deleted"])
-                assert live == Counter(stored(e) for e in (entries(run("".join(wanted))) if wanted else []))
+                assert {**now[entry_id], "deleted": 0} == entry
+        before = now
+        # The live entries are the table, or nothing after an undo.
+        wanted = [] if operation == "undo" else entries(run("".join(rows), head=PLACES))
+        content = convert.EntryIds().content
+        assert Counter(content(e) for e in now.values() if not e["deleted"]) == Counter(content(e) for e in wanted)
+        for entry in file["entries"]:
+            if entry["id"] not in numbers:
+                count = numbers[entry["id"]] = len(numbers) + 1
+                found.append({**entry, "id": f"{count:08d}-0000-4000-8000-{count:012d}", "deleted": 0})
+        live = sorted(numbers[entry_id] for entry_id, entry in now.items() if not entry["deleted"])
+        assert len(now) == len(numbers)
+        steps.append({"operation": operation, "made": len(numbers), "live": live})
+    frame = {key: value for key, value in file.items() if key not in ("entries", "exportedAt")}
+    return {"file": {**frame, "exportedAt": int(fixed_now().timestamp() * 1000)}, "entries": found, "steps": steps}
+
+
+def test_d05_a_random_chain_still_makes_the_committed_fixture(tmp_path: Path) -> None:
+    """ D-05 D-09: the Vitest test imports these versions with the app's own import. CHAIN_FIXTURE=write renews it."""
+    made_now = chain(tmp_path)
+    assert {step["operation"] for step in made_now["steps"]} == {"first", *OPERATIONS}
+    if os.environ.get("CHAIN_FIXTURE") == "write":
+        CHAIN.write_text(json.dumps(made_now, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8",
+                         newline="")
+    assert made_now == json.loads(CHAIN.read_text(encoding="utf-8"))
