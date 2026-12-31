@@ -160,9 +160,9 @@ comes.
   never "without a length".
 - **Average time between feeds**: from the start of one feed to the start of the next. Breast, bottle
   and solids all count, and every feed counts separately: a bottle right after nursing is its own
-  feed. A pair counts when the later feed is on a counted day and the earlier one is on that day or
-  on the day before, and that day is `counted` or `first`. A pair across a gap in the log never
-  counts. The average is over all these pairs, not over the days' averages.
+  feed. A pair counts when the later feed is on a counted day and the earlier one either is on the
+  same day, or is on the day before and that day before is `counted` or `first`. A pair across a gap in
+  the log never counts. The average is over all these pairs, not over the days' averages.
   **Per day**, as in the wireframe: the average of the pairs whose later feed is on that day, by the same
   rule for the earlier feed, also for a hollow day (today, first, partly logged). Such a day's bar is
   hollow and its pairs are not in the average. A day without a pair has no value (null), not 0.
