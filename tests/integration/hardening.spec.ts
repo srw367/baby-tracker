@@ -75,7 +75,7 @@ const entries = async (page: Page, kind: string) => (await getAll<Stored>(page, 
 
 const main = (page: Page) => page.locator('main');
 const btn = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
-const toast = (page: Page) => page.getByRole('status');
+const toast = (page: Page) => page.getByRole('status').and(page.locator('.toast'));
 const goTo = (page: Page, hash: string) => page.evaluate((h) => (location.hash = h), hash);
 const saveBtn = (page: Page) => main(page).getByRole('button', { name: 'Save', exact: true });
 

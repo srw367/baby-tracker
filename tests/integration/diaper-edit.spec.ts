@@ -70,7 +70,7 @@ async function patchStored(page: Page, id: string, patch: Record<string, unknown
 
 const chip = (page: Page, name: string | RegExp) => page.locator('main').getByRole('button', { name });
 const type = (page: Page, t: 'Wet' | 'Dirty' | 'Both') => page.locator('main').getByRole('button', { name: t, exact: true });
-const toast = (page: Page) => page.getByRole('status');
+const toast = (page: Page) => page.getByRole('status').and(page.locator('.toast'));
 const save = (page: Page) => page.locator('main').getByRole('button', { name: 'Save', exact: true });
 const settingsRow = (page: Page, name: string) => page.locator('main li').filter({ has: page.locator('bdi', { hasText: name }) });
 
