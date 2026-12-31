@@ -86,7 +86,7 @@ async function goTo(page: Page, hash: string) {
 const chip = (page: Page, name: string | RegExp) => page.locator('main').getByRole('button', { name });
 const timeChip = (page: Page, label: RegExp) => page.locator('main').getByRole('button', { name: label });
 const type = (page: Page, t: 'Wet' | 'Dirty' | 'Both') => page.locator('main').getByRole('button', { name: t, exact: true });
-const toast = (page: Page) => page.getByRole('status');
+const toast = (page: Page) => page.getByRole('status').and(page.locator('.toast'));
 
 test('F-03.4 / N-03 Home > Diaper > Wet / Dirty / Both: two taps each; type, Home, empty comment, start within 1 s', async ({ page, baseURL }) => {
   await page.clock.install(); // time runs as usual; the clock can also be moved on

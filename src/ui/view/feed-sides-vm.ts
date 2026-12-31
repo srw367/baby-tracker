@@ -1,5 +1,5 @@
 // What a typed switch time can mean, and the texts of the side list (#57, design outings-and-growth.md 8.3, 8.4). Pure.
-import { addSwitch, switchLimits } from '../../domain/feed-sides';
+import { addSwitch, noLength, switchLimits } from '../../domain/feed-sides';
 import type { Sides } from '../../domain/feed-sides';
 import { MAX_INTERVAL_MS, SEGMENTS_MAX } from '../../domain/limits';
 import { segmentMs } from '../../domain/time-rules';
@@ -12,7 +12,7 @@ import type { Half } from './catch-up-vm';
 import { issueText } from './issue-text';
 import { localDay } from './time-vm';
 import type { LocalDay, TypedTime } from './time-vm';
-import { clockLabel } from './timeline-vm';
+import { NO_LENGTH_TEXT, clockLabel } from './timeline-vm';
 import { sideText } from './timer-vm';
 
 const HOUR_MS = 3_600_000;
@@ -127,7 +127,11 @@ export function refusalText(r: Refusal, label: { after(t: UtcMs): string; before
 }
 
 /** 'Left 21:00 · Right 10:00': the sides used, or both while the side list is open. */
-export function totalsText(sides: Sides, both: boolean): string {
+export function totalsText(sides: Sides, both: boolean, none = noLength(sides)): string {
+  if (none) {
+    const used = (['left', 'right'] as const).filter((side) => sides.some((s) => s.side === side)).join(' and ');
+    return `${used.charAt(0).toUpperCase()}${used.slice(1)}, ${NO_LENGTH_TEXT}`;
+  }
   return (['left', 'right'] as const)
     .filter((side: Side) => both || sides.some((s) => s.side === side))
     .map((side) => {

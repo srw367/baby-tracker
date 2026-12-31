@@ -128,7 +128,7 @@ describe('F-11.8 an overnight sleep appears on both days with its full duration'
     const r = rowVm(night, ctx() as never);
     expect(r.time).toBe('Jan 14 9:00 PM – 6:10 AM');
     expect(r.title).toBe(`Night sleep${DOT}9h 10m`);
-    expect(r.details).toEqual(['Rated 4/5', 'Settled in 10 min', 'This phone']);
+    expect(r.details).toEqual(['Put-down 4/5', 'Settled in 10 min', 'This phone']);
     expect(r.running).toBe(false);
     expect(r.route).toEqual({ name: 'log', kind: 'sleep', id: eid(1) });
   });
@@ -542,5 +542,49 @@ describe('D-11.13 the view model does not depend on the host zone', () => {
     expect(vm.rows.map((r) => r.title)).toEqual([`Nap${DOT}1h 35m`, 'Wet diaper']);
     expect(vm.title).toBe('Today');
     expect(vm.zoneLabel).toBe('ET');
+  });
+});
+
+describe('F-15 the rating in a Timeline row is called "Put-down" (#308)', () => {
+  test.each([1, 2, 3, 4, 5] as const)('F-15 a night sleep rated %i says Put-down, never "Rated"', (rating) => {
+    const r = rowVm(buildSleep({ details: { type: 'night', rating, settleMinutes: null }, start: at('2027-01-15T15:00:00Z'), end: at('2027-01-15T16:00:00Z') }), ctx() as never);
+    expect(r.details).toEqual([`Put-down ${rating}/5`, 'This phone']);
+  });
+  test('F-15 a running nap with a rating says "Put-down 2/5" too', () => {
+    const run = buildRunningSleep({ start: NOW - 10 * MIN, details: { type: 'nap', rating: 2, settleMinutes: null } });
+    expect(rowVm(run, ctx() as never).details).toEqual(['10m so far', 'Put-down 2/5', 'This phone']);
+  });
+});
+
+describe('F-03 / F-07 the row of a breast feed with no length logged (#318)', () => {
+  const T = at('2027-01-15T15:00:00Z');
+  const none = (side: 'left' | 'right') => seg(side, T, T);
+  const title = (...segments: ReturnType<typeof seg>[]) => rowVm(feedFromSegments(segments), ctx() as never).title;
+
+  test.each<[string, Array<'left' | 'right'>, string]>([
+    ['left', ['left'], 'Breast, left, no length logged'],
+    ['right', ['right'], 'Breast, right, no length logged'],
+    ['both', ['left', 'right'], 'Breast, left and right, no length logged'],
+    ['both, stored right first', ['right', 'left'], 'Breast, left and right, no length logged'],
+  ])('F-03 F-07 %s: the title says which side and that no length is logged', (_n, sides, expected) => {
+    expect(title(...sides.map(none))).toBe(expected);
+  });
+
+  test('F-07 only the right side has no length: it says so for that side', () => {
+    expect(title(seg('left', T, T + 5 * MIN), seg('right', T + 5 * MIN, T + 5 * MIN))).toBe(`Breast feed${DOT}L 5m${DOT}R no length logged`);
+  });
+  test('F-07 only the left side has no length: it says so for that side', () => {
+    expect(title(seg('left', T, T), seg('right', T, T + 3 * MIN))).toBe(`Breast feed${DOT}L no length logged${DOT}R 3m`);
+  });
+  test('F-07 a side with one empty piece and one of 4 minutes has a length', () => {
+    expect(title(seg('left', T, T), seg('left', T, T + 4 * MIN))).toBe(`Breast feed${DOT}L 4m`);
+  });
+  // Holds before the feature.
+  test('F-07 a real feed of 3 seconds still says 1m', () => {
+    expect(title(seg('left', T, T + 3000))).toBe(`Breast feed${DOT}L 1m`);
+  });
+  // Holds before the feature.
+  test('F-04 a running feed that has only just started does not say "no length logged"', () => {
+    expect(title(seg('left', NOW, null))).toBe(`Breast feed${DOT}running${DOT}Left`);
   });
 });

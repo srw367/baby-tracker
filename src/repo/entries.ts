@@ -7,7 +7,7 @@
 // caller and write nothing. undoLast(token) (#11, ADR 0028) undoes only the write the token names: the slot
 // lives in memory, is set inside the write transaction, and is checked against the stored localSeq.
 import type { Collection } from 'dexie';
-import { checkSides } from '../domain/feed-sides';
+import { checkSides, noLength, setEnd, setStart } from '../domain/feed-sides';
 import { findQuestions, looksAlike, readAnswers } from '../domain/same-event';
 import type { Question, Shown } from '../domain/same-event';
 import { pickRecentFoods } from '../domain/foods';
@@ -833,18 +833,17 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
               fail(has('start') ? 'start' : 'end', 'derived-from-segments');
             }
             if (rec.running !== 1 || has('start')) {
-              const last = segs.length - 1;
-              const moved = segs.map((x: BreastSegment, i: number) => {
-                const y = { ...x };
-                if (i === 0 && has('start')) y.start = patch.start as UtcMs;
-                if (i === last && has('end') && rec.running !== 1) y.end = patch.end as UtcMs;
-                return y;
-              }) as BreastSegment[];
+              let moved = segs as BreastSegment[];
+              // With no length logged every side moves with the start (#318); only a different end gives a length.
+              const empty = rec.running !== 1 && noLength(moved);
+              if (has('start')) moved = setStart(moved, patch.start as UtcMs);
+              if (has('end') && rec.running !== 1) moved = setEnd(moved, patch.end as UtcMs);
               if (rec.running !== 1) {
                 const first = moved[0]!;
-                const tail = moved[last]!;
-                if (has('start') && first.end !== null && (patch.start as number) >= first.end) fail('start', 'after-first-switch');
-                if (has('end') && (patch.end === null || (patch.end as number) <= tail.start)) fail('end', 'before-start');
+                const tail = moved[moved.length - 1]!;
+                if (!empty && has('start') && first.end !== null && (patch.start as number) >= first.end) fail('start', 'after-first-switch');
+                const stays = empty && noLength(moved);
+                if (!stays && has('end') && (patch.end === null || (patch.end as number) <= tail.start)) fail('end', 'before-start');
                 if (has('end') && patch.end !== rec.end && (patch.end as number) > t) fail('end', 'future');
               }
               next.details = { method: 'breast', segments: moved };

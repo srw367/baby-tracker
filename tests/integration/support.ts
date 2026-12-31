@@ -248,7 +248,8 @@ export async function goToReady(page: Page, hash: string) {
 export const main = (page: Page) => page.locator('main');
 export const btn = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
 export const group = (page: Page, name: string | RegExp) => main(page).getByRole('group', { name, exact: typeof name === 'string' });
-export const toast = (page: Page) => page.getByRole('status');
+/** The toast only: the nap warning of the sleep form has a role=status line of its own, empty until it is shown. */
+export const toast = (page: Page) => page.getByRole('status').and(page.locator('.toast'));
 /**
  * Runs `act` (a save) and checks the toast IT raises. A toast stays up for 6 to 8 s, so in a test that saves twice a plain
  * toast(page) check passes at once on the first save's message, before the second write has committed (#101).

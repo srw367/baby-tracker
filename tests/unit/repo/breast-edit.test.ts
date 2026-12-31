@@ -114,3 +114,62 @@ describe('F-07 edit a stopped breast feed start and end (#83)', () => {
     expect(await h.db.entries.get(entry.id)).toEqual(before);
   });
 });
+
+describe('F-07 the start of a stopped breast feed with no length logged (#318)', () => {
+  const empty = (side: 'left' | 'right', at: number) => seg(side, at, at, CHI, CHI);
+  async function noLength(sides: Array<'left' | 'right'>) {
+    const h = await openHarness();
+    const { entry } = await h.entries.create({ kind: 'feed', details: { method: 'breast', segments: sides.map((s) => empty(s, S0)) } });
+    return { h, entry };
+  }
+  test.each<[string, Array<'left' | 'right'>, number]>([
+    ['left, later', ['left'], S0 + 20 * MIN],
+    ['left, earlier', ['left'], S0 - 20 * MIN],
+    ['both, later', ['left', 'right'], S0 + 20 * MIN],
+    ['both, earlier', ['left', 'right'], S0 - 20 * MIN],
+    ['right, one day earlier', ['right'], S0 - 24 * 60 * MIN],
+  ])('F-07 %s: the whole feed moves and still has no length; one Undo restores it', async (_n, sides, to) => {
+    const { h, entry } = await noLength(sides);
+    const { entry: e, undo } = await h.entries.update(entry.id, { start: to });
+    expect(e).toMatchObject({ start: to, startZone: CHI, end: to, endZone: CHI });
+    expect(segsOf(e)).toEqual(sides.map((s) => empty(s, to)));
+    expect(await h.entries.get(entry.id)).toEqual(e);
+    await h.entries.undoLast(undo);
+    expect(segsOf(await h.entries.get(entry.id))).toEqual(sides.map((s) => empty(s, S0)));
+  });
+});
+
+describe('F-07 start and end saved together on a feed with no length logged (#318)', () => {
+  const empty = (side: 'left' | 'right', at: number) => seg(side, at, at, CHI, CHI);
+  async function noLength(sides: Array<'left' | 'right'>) {
+    const h = await openHarness();
+    const { entry } = await h.entries.create({ kind: 'feed', details: { method: 'breast', segments: sides.map((s) => empty(s, S0)) } });
+    return { h, entry };
+  }
+  test('F-07 the same new time for both gives no length', async () => {
+    const { h, entry } = await noLength(['left', 'right']);
+    const { entry: e } = await h.entries.update(entry.id, { start: S0 - 20 * MIN, end: S0 - 20 * MIN });
+    expect(segsOf(e)).toEqual([empty('left', S0 - 20 * MIN), empty('right', S0 - 20 * MIN)]);
+  });
+  test('F-07 a later end is a length, on the last side only', async () => {
+    const { h, entry } = await noLength(['left', 'right']);
+    const { entry: e } = await h.entries.update(entry.id, { start: S0 - 20 * MIN, end: S0 });
+    expect(segsOf(e)).toEqual([empty('left', S0 - 20 * MIN), seg('right', S0 - 20 * MIN, S0, CHI, CHI)]);
+  });
+  test('F-07 an end before the new start is refused and nothing is written', async () => {
+    const { h, entry } = await noLength(['left']);
+    await expect(h.entries.update(entry.id, { start: S0 - 20 * MIN, end: S0 - 30 * MIN })).rejects.toThrow(ValidationError);
+    expect(await h.entries.get(entry.id)).toEqual(entry);
+  });
+});
+
+describe('F-07 an end at the start of a stopped breast feed with a length (#318)', () => {
+  test('F-07 is refused as an end before the start, and nothing is written', async () => {
+    const h = await openHarness();
+    const { entry } = await h.entries.create({ kind: 'feed', details: { method: 'breast', segments: [seg('left', S0, S0 + 10 * MIN)] } });
+    const err = await h.entries.update(entry.id, { end: S0 }).catch((x: unknown) => x);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect((err as ValidationError).issues).toEqual([{ field: 'end', code: 'before-start' }]);
+    expect(await h.entries.get(entry.id)).toEqual(entry);
+  });
+});

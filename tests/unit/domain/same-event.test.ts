@@ -375,3 +375,54 @@ describe('D-12.11 deleted entries (design 2.3)', () => {
     expect(briefs([x, kept, copy], answers(kOne(x, kept), kBack(x, copy)))).toEqual([]);
   });
 });
+
+describe('D-12 breast feeds with no length logged (#318)', () => {
+  const empty = (n: number, by: string, at: number, side = 'left') => breast(n, by, at, at, side);
+  const bothSides = (n: number, by: string, at: number) =>
+    breast(n, by, at, at, 'left', {
+      details: { method: 'breast', segments: ['left', 'right'].map((side) => ({ side, start: at, startZone: NY, end: at, endZone: NY })) },
+    });
+
+  test('D-12 F-03 two without a length: starts 10 minutes apart are alike, 1 ms more is not', () => {
+    expect(alike(empty(1, A, T0), empty(2, B, T0))).toBe(true);
+    expect(alike(empty(1, A, T0), empty(2, B, T0 + SAME_TIME_MS))).toBe(true);
+    expect(alike(empty(1, A, T0), empty(2, B, T0 + SAME_TIME_MS + 1))).toBe(false);
+  });
+  test('D-12 F-03 one without a length: the starts decide, not the overlap', () => {
+    const long = breast(1, A, T0, T0 + HOUR);
+    expect(alike(long, empty(2, B, T0 - SAME_TIME_MS))).toBe(true);
+    expect(alike(long, empty(2, B, T0 + SAME_TIME_MS))).toBe(true);
+    expect(alike(long, empty(2, B, T0 + SAME_TIME_MS + 1))).toBe(false); // inside the long feed, but 10 min late
+  });
+  test('D-12 F-03 one side in common is needed', () => {
+    expect(alike(empty(1, A, T0, 'left'), empty(2, B, T0 + 3 * MIN, 'right'))).toBe(false);
+    expect(alike(breast(1, A, T0, T0 + HOUR, 'left'), empty(2, B, T0, 'right'))).toBe(false);
+    expect(alike(bothSides(1, A, T0), empty(2, B, T0 + 3 * MIN, 'right'))).toBe(true);
+    expect(alike(bothSides(1, A, T0), bothSides(2, B, T0 + 3 * MIN))).toBe(true);
+  });
+  // Holds before the feature.
+  test('D-12 two feeds with a length are still compared by overlap, not by their starts', () => {
+    expect(alike(breast(1, A, T0, T0 + 3 * MIN), breast(2, B, T0 + 5 * MIN, T0 + 8 * MIN))).toBe(false);
+  });
+  test('D-12 D-10 across home midnight and two zones only the instants count', () => {
+    const late = Date.parse('2027-01-15T04:55:00Z'); // 11:55 PM in New York
+    const chicago = breast(2, B, late + 10 * MIN, late + 10 * MIN, 'left', {
+      startZone: CHI,
+      endZone: CHI,
+      details: { method: 'breast', segments: [{ side: 'left', start: late + 10 * MIN, startZone: CHI, end: late + 10 * MIN, endZone: CHI }] },
+    });
+    expect(alike(empty(1, A, late), chicago)).toBe(true);
+  });
+  test('D-12 F-03 the same feed from two phones is asked about as "Logged twice?"; left then right is no question', () => {
+    expect(briefs([empty(1, A, T0), empty(2, B, T0 + 2 * MIN)])).toHaveLength(1);
+    expect(find([empty(1, A, T0), empty(2, B, T0 + 2 * MIN)])[0]!.ask).toBe('twice');
+    expect(find([empty(1, A, T0, 'left'), empty(2, B, T0 + 4 * MIN, 'right')])).toEqual([]);
+  });
+  test('D-12 N-10 5,000 feeds without a length at one time: still at most 20 comparisons for each', () => {
+    const list = Array.from({ length: 5_000 }, (_, i) => shown(empty(i + 1, i % 2 ? A : B, T0)));
+    let compared = 0;
+    const found = findQuestions(list, answers(), { onCompare: () => void (compared += 1) });
+    expect(found.length).toBeGreaterThan(0);
+    expect(compared).toBeLessThanOrEqual(20 * 5_000);
+  }, 60_000);
+});

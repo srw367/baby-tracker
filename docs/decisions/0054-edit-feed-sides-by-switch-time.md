@@ -66,3 +66,15 @@ A2, B3 and C2.
   types each time, and the totals show the result.
 - Parents who think in minutes have to work out the time; the live totals help check it.
 - Two sides of the same value can end up next to each other. They are left as they are.
+
+## Amendment 1 (2026-12-31, #318)
+
+A breast feed from the paper logs can have no length: every side ends when it starts. Moving
+its Start moves every side and the End by the same amount, so it still has no length. This is
+the one case in which an edit may store a side of zero length: as the moved copy of a stored
+one, and only when no side of the stored feed has a length. A length is stored when a parent
+enters an End or a side's times.
+
+The edit form goes by the stored feed and by what was entered in this edit, never by what the
+fields pass through. An entered End stays where it was put while the Start moves, and a side
+that was given a time keeps it. A feed stored with a length is edited as before #318.

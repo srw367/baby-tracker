@@ -10,7 +10,7 @@ import { createTimerCard } from '../components/timer-card';
 import type { TimerCard } from '../components/timer-card';
 import { unreadableDoseLine } from '../components/unreadable-dose-line';
 import { keepingPlaces } from '../components/wait-to-read';
-import { buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
+import { breastText, buildHomeVm, clockText, shortDurationText, sinceText, sleepText, volumeText } from '../view/home-vm';
 import { homeFlags } from '../view/twice-vm';
 import type { OlderCounts } from '../view/twice-vm';
 import { CARE_WINDOW_MS as CARE_WINDOW } from '../../repo/care-history';
@@ -224,7 +224,7 @@ export const home: Screen = (root, ctx) => {
 
     setText(feedsTitle, `Feeds · ${t.feedCount}`);
     feedCells.breast.set(String(t.breastCount));
-    setText(feedSub.breast, sleepText(t.breastMs.left + t.breastMs.right));
+    setText(feedSub.breast, breastText(t.breastMs.left + t.breastMs.right));
     feedCells.bottle.set(String(t.bottleCount));
     setText(feedSub.bottle, volumeText(t.bottleVolume));
     feedCells.solids.set(String(t.solids.count));

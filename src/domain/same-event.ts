@@ -1,4 +1,5 @@
 // D-12: when two entries look like one event, and what to ask about them (docs/design/same-event.md 2 and 8). Pure.
+import { noLength } from './feed-sides';
 import { foodKey } from './foods';
 import { CM_PER_IN } from './growth';
 import { LATEST_TIME_MS } from './limits';
@@ -117,6 +118,11 @@ export function looksAlike(x: Entry, y: Entry): boolean {
       if (Math.abs(x.start - y.start) > limit) return false;
     } else {
       if (x.end === null || y.end === null) return false;
+      // With no length logged, overlap can't say it: close starts and a side in common do (#318, design 2.1).
+      if (x.kind === 'feed' && y.kind === 'feed' && x.details.method === 'breast' && y.details.method === 'breast') {
+        const [p, q] = [x.details.segments, y.details.segments];
+        if (noLength(p) || noLength(q)) return Math.abs(x.start - y.start) <= SAME_TIME_MS && p.some((a) => q.some((b) => a.side === b.side));
+      }
       const shared = Math.min(x.end, y.end) - Math.max(x.start, y.start);
       if (!(shared > 0 && shared * 2 >= Math.min(x.end - x.start, y.end - y.start))) return false;
     }
