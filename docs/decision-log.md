@@ -435,3 +435,4 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 427 | 2026-12-30 | A night can start from 4 PM: "Last night" on Home takes night sleeps from 4 PM to noon, instead of 6 PM. S-13 reworded. | PO | #285, S-13, ADR 0030 |
 | 428 | 2026-12-30 | Chart wireframes approved: Overview, Sleep, Feeds and Health, seen in light and dark. Diapers, Outings and the comparison by place are still to be drawn. | PO | S-01 to S-12 |
 | 429 | 2026-12-30 | Charts: a sleep of no length makes no day full and is no longest stretch; a sleep ending at midnight joins one that starts then; a day's figures don't depend on the chosen range. | PM | #283, S-01 |
+| 430 | 2026-12-30 | The source scan allows the SVG namespace name `http://www.w3.org/2000/svg`, that exact string and only in `src/ui/charts/svg.ts`. It is a name, not an address the app opens; the bundle check already allows it. Every other URL in `src/` stays refused. | PM | #288, P-09 |

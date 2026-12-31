@@ -2116,13 +2116,13 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a 90 min nap and a 150 min nap that crosses midnight (22:00-00:30 EST) count in full: 2 naps, 240 min; a night, a nap from the day before and a deleted nap are left out | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.10 a running nap counts to now: started 20:00Z, now 22:00Z = 1 nap, 120 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 no night sleep in the window: null (also with only naps, only deleted ones, or no entries) | passing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 window edges by START: 17:59 EST (22:59Z) out, 18:00 EST (23:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 window edges by START: 15:59 EST (20:59Z) out, 16:00 EST (21:00Z) in, 11:59 EST (16:59Z) in, 12:00 EST (17:00Z) out | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 three sleeps 01:00-04:00Z (180), 06:00-09:30Z (210), 10:30-12:20Z (110): asleep 500 min, woke 2, longest 210, first 01:00Z, last end 12:20Z | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a single sleep: woke 0, longest = asleep | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 a running night sleep counts to now with lastEnd null: started 13:00Z, now 15:00Z = 120 min | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 tonight: at 19:00 EST (00:00Z on the 16th) a night sleep started 18:30 EST (23:30Z) is "tonight", 30 min, not last night | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 19:00 EST with no sleep yet tonight, Home still shows last night: label last, 180 min | passing |
-| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 17:59 EST (22:59Z) before 18:00 home time (17:59) Home shows the current window as last night | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.11 at 15:59 EST (20:59Z), before 16:00 home time, Home shows the current window as last night | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 PO case: two overlapping night sleeps plus one later = 536 min asleep (<= 566 min span), woke 1, longest 334, two merged segments | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 input order does not matter: the PO case reversed gives the same summary | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 an exact duplicate and a sleep fully inside another count once: 01:00-05:00Z twice plus 02:00-03:00Z = 240 min, woke 0, one segment | passing |
@@ -2130,7 +2130,7 @@ Existing #12 tests adjusted in the #33 code commit (a fourth entry kind and sche
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 a running sleep overlapping a stopped one merges up to now: 12:00-14:00Z and running from 13:00Z, now 15:00Z = 180 min, woke 0, lastEnd null | passing |
 | S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.13 sleeps with real gaps are unchanged: 01:00-04:00Z (180) and 05:00-06:30Z (90) = 270 min, woke 1, longest 180, two segments | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.13 buildHomeVm night.segments are the merged intervals: overlapping 00:26-04:16Z and 03:00-06:00Z give one segment 00:26-06:00Z | passing |
-| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 %s %s: window edges use wall-clock 18:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
+| TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 %s %s: window edges use wall-clock 16:00 and 12:00, so %s is in, one minute earlier out, %s is out, one minute earlier in (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 fall back night (Nov 1 2026, 02:00 EDT to 01:00 EST): 20:00 EDT-01:00 EST (00:00Z-06:00Z, 360) + 06:30Z-13:00Z (390) = 750 min of real sleep, not the 690 wall clock | passing |
 | TZ-04 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 spring forward night (Mar 8 2026, 02:00 EST to 03:00 EDT): 20:00 EST (01:00Z) to 06:00Z (300) + 06:30Z-12:00Z (330) = 630 min, not the 690 wall clock | passing |
 | TZ-02 | 1 | `tests/unit/domain/summary.test.ts` | TZ-02 / D-11.7 membership uses the UTC start in the HOME zone whatever zone logged it: London 01:00Z in; Tokyo 10:00Z (19:00 JST, 05:00 EST) in; Tokyo 18:00Z (13:00 EST) out | passing |
@@ -5593,3 +5593,18 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 a full day of night sleep only: night alone | passing |
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 night, nap, a day left out and a gap: all four, in this order | passing |
 | S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 nothing logged at all: only that | passing |
+
+
+## #285 The night on Home starts at 4 PM (S-13, ADR 0030 amendment 2)
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 starts at 15:59 and at noon are out; 16:00, 17:30 and 18:00 are in | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a night of three sleeps, the first at 16:30: asleep, wake-ups and longest include it; a 17:00 nap does not | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.50 a nap at 17:00 today stays in the day naps and never turns the card into "tonight" | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 "tonight" from 16:00: a night sleep started at 16:00 EST, now 16:00 and 16:10 | passing |
+| S-13 | 1 | `tests/unit/domain/summary.test.ts` | S-13.51 after 16:00 with no night sleep since 16:00 it stays last night: one started at 15:59 does not count | passing |
+| TZ-04, S-13 | 1 | `tests/unit/domain/summary.test.ts` | TZ-04 S-13.52 %s %s: "tonight" starts at wall-clock 16:00 on the change day (test.each: fall back 2026-11-01, spring forward 2026-03-08) | passing |
+| D-11, S-13 | 1 | `tests/unit/domain/summary.test.ts` | D-11 S-13.53 home zone Asia/Kolkata (UTC+5:30): the window and "tonight" use 16:00 there (10:30Z) | passing |
+| S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285) | passing |

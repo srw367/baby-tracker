@@ -19,7 +19,7 @@ Longest stretch:
 
 Night of a night sleep:
 
-- a. The window of ADR 0030, 6 PM to noon. A night sleep started between noon and 6 PM belongs to no
+- a. The window of ADR 0030, 4 PM to noon (6 PM until #285). A night sleep started between noon and 4 PM belongs to no
   night, so its rating would vanish.
 - b. Noon to noon, named after the morning. The same for every sleep in that window, and nothing is
   lost.
@@ -33,5 +33,5 @@ same day everywhere.
 
 - A day's longest stretch may be longer than its sleep total. The chart says "full length, on the
   day it ended".
-- Home keeps its 6 PM to noon window. The two differ only for a night sleep started in the
+- Home keeps its 4 PM to noon window (6 PM until #285). The two differ only for a night sleep started in the
   afternoon.

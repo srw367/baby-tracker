@@ -37,7 +37,7 @@ export interface HomeInput {
   running: Entry[];
   /** listByDay for the home day. */
   dayEntries?: Entry[];
-  /** Entries spanning yesterday 18:00 to now (listByDay for yesterday and today) for the night card. */
+  /** Entries spanning yesterday 16:00 to now (listByDay for yesterday and today) for the night card. */
   nightEntries?: Entry[];
   /** latestByKind per kind. */
   latest?: { feed?: Entry; solids?: Entry; sleep?: Entry; diaper?: Entry };

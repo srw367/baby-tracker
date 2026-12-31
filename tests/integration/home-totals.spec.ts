@@ -101,7 +101,7 @@ test('S-13.8 a second bottle adds to the card while Home stays open: 4 oz + 3 oz
   await expect(page.getByText('Diapers · 1')).toBeVisible();
 });
 
-// Fixture (EST, UTC-5), now = 2027-01-15T20:00Z = 15:00 EST. Last night window = [14 Jan 18:00, 15 Jan 12:00) = [23:00Z, 17:00Z).
+// Fixture (EST, UTC-5), now = 2027-01-15T20:00Z = 15:00 EST. Last night window = [14 Jan 16:00, 15 Jan 12:00) = [21:00Z, 17:00Z).
 //   night sleeps 01:00-04:00Z (3 h), 06:00-09:30Z (3 h 30), 10:30-12:20Z (1 h 50) = 8 h 20 m, woke 2x, longest 3 h 30, first 8:00 PM.
 //   naps today 17:30-18:30Z (1 h) and 19:00-19:30Z (30 min) = 2 naps; Awake = since 19:30Z = 30 min.
 //   feeds: bottle 18:55Z (4 oz), breast 16:00Z, solids 17:00Z = 3; last feed 65 min ago. diapers: wet, dirty, both = 3, Wet 2, Dirty 2.
@@ -150,6 +150,19 @@ test('S-13.12 Home shows right-now tiles, last night with wake-ups and bar, naps
     expect(head.y + head.height, name + ' heading above content').toBeLessThanOrEqual(body.y + 0.5);
     if (sel === '.night-bar') expect(body.width).toBeGreaterThanOrEqual(box.width * 0.8);
   }
+});
+
+test('S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285)', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW15);
+  await open(page, baseURL);
+  // 14 Jan 16:30-20:00 EST (21:30Z-01:00Z) and 15 Jan 01:00-04:00 EST: 6 h 30 m, woke once.
+  await seedSleep(page, { id: '00000001-0000-4000-8000-000000000000', start: Date.parse('2027-01-14T21:30:00Z'), end: z('01:00'), type: 'night' });
+  await seedSleep(page, { id: '00000002-0000-4000-8000-000000000000', start: z('06:00'), end: z('09:00'), type: 'night' });
+  await page.reload();
+  await ready(page);
+  await expect(page.getByText('6 h 30 m asleep')).toBeVisible();
+  await expect(page.getByText('woke 1×')).toBeVisible();
+  await expect(page.getByRole('img', { name: /4:30 PM/ })).toBeVisible();
 });
 
 test('S-13.30 N-02 each Feeds box has two lines, name with its bold count then the detail, read in that order, at 390 px and at 320 px with room to spare; with larger text nothing overflows', async ({ page, context, baseURL }) => {

@@ -70,7 +70,7 @@ Stats are computed on demand from raw entries and never stored or sent anywhere 
 | S-10 | Pumping: total volume per day, split by side | Must |
 | S-11 | Medicine: time since last dose and doses per day, per medicine | Must |
 | S-12 | Temperature: readings over time with a fever line (default 100.4 °F, adjustable) | Must |
-| S-13 | Today summary cards: last night's sleep (night sleeps starting 6 PM–noon) with wake-ups, and today's naps; feeds (breast, bottle with volume, solids) with a total; diapers total with wet and dirty; time outside so far today (Phase 3) (changed by PO 2026-12-11, decision 220) | Must |
+| S-13 | Today summary cards: last night's sleep (night sleeps starting 4 PM–noon) with wake-ups, and today's naps; feeds (breast, bottle with volume, solids) with a total; diapers total with wet and dirty; time outside so far today (Phase 3) (changed by PO 2026-12-11, decision 220; changed by PO 2026-12-30, #285) | Must |
 | S-14 | This week vs last week: change in each daily average, with an up/down indicator | Should |
 | S-15 | Settling difficulty: average put-down rating per night over 7/30 days, shown separately for nights and naps | Must |
 | S-16 | Sleep by location: Home vs away, and per location, comparing average put-down rating, time to put down and sleep length, for nights and naps separately, with the number of entries behind each figure | Must |
