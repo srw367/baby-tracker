@@ -5665,3 +5665,66 @@ Made-up entries only.
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at 320 px with <20px\|24px> text and the tables open: nothing sticks out | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days: one box from the first to the last day of each run, a single day as before | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days: one box from the first to the last day of each run, a single day as before | passing |
+
+## #290 Phase 4 piece 4a: feed and diaper figures (S-02, S-03, F-05)
+
+Design stats-and-charts.md sections 3, 4.3 and 4.4, table S-02.1 to S-02.5, S-02.7 and S-03.1. Written before the code (`src/domain/stats/feeds.ts` and `diapers.ts`). Figures only: the tabs (S-02.6, S-03.2) are not in this part. A row with `%s` or `%h` stands for each of its cases.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 wet and dirty per day, \"both\" in each | failing (no code yet) |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 the state of each day | failing (no code yet) |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 the averages use the counted days; a day with wet only has a real 0 for dirty | failing (no code yet) |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 counted days with wet only give an average of 0 dirty, not none | failing (no code yet) |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 an empty log: zeros and null averages | failing (no code yet) |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 other kinds of entries are no diapers | failing (no code yet) |
+| S-03, D-05 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-05 deleted diapers are ignored | failing (no code yet) |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 a diaper that is ahead of the clock waits until its time | failing (no code yet) |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 one minute before midnight and midnight itself are on two days | failing (no code yet) |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 TZ-04 the %s h day holds its first and last minute | failing (no code yet) |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-11 the days are those of the home zone | failing (no code yet) |
+| S-03, S-13 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 S-13 every day of the week equals summarizeDay | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the days and their states | failing (no code yet) |
+| S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 feeds per day with the split into breast, bottle and solids (F-05) | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 bottle volume per day, in oz | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 nursing time per day, left and right | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the averages use the counted days, the 10th, 11th and 13th | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 the average time between feeds, with the number of pairs | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 an empty log: zeros, null averages and no pair | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 other kinds of entries are no feeds | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair across a day without feeds does not count | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair across midnight between counted days counts | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair from a partly logged day does not count | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 the day before the range counts for the pair into its first day | failing (no code yet) |
+| S-02, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 D-11 the day before the range is a day of the home zone | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a partly logged day before the range gives no pair | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 no pair ends on the first day, on a partly logged day or today | failing (no code yet) |
+| S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 D-05 a deleted feed is in no figure and its neighbours make the pair | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 an entry that starts after now is left out until its time comes | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 nursing 2:00 to 2:20 and a bottle at 2:25 are 2 feeds, 25 min apart | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 two feeds at the same time are 2 feeds with 0 between them | failing (no code yet) |
+| S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 F-05 solids take part in the pairs | failing (no code yet) |
+| S-02, F-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.3 F-05 a day of solids alone is a logged feed day | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 the day has the known amounts and says how many bottles lack one | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 that day is not in the volume average, and is in the feeds average | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 a counted day without a bottle is a real 0 | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.4 a day whose only bottle has no amount is at least 0 and gives no volume average | failing (no code yet) |
+| S-02, F-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.5 the %s setting converts, then rounds the sum once | failing (no code yet) |
+| S-02, F-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.5 the same entries in the other unit | failing (no code yet) |
+| S-02, F-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.5 a day without bottles carries the unit of the setting | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 is cut at midnight; the feed counts on the day it started | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 the first day of a range gets its part of a feed that began before it | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a pause between two sides is not nursing time | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a feed of length 0 makes the day \"at least\" and leaves it out of the nursing average | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a feed with one side of length 0 and one with a length has a length | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer counts up to now | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running timer across midnight is split | failing (no code yet) |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a timer running exactly 24 h still counts; a longer one is left out | failing (no code yet) |
+| S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-05 a deleted nursing feed adds no time | failing (no code yet) |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 spring forward: the time between feeds is the real time | failing (no code yet) |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 fall back: the time between feeds is the real time | failing (no code yet) |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 TZ-04 nursing across the %s is 20 real minutes | failing (no code yet) |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 D-11 the days are those of the home zone, not of the computer or of the entry | failing (no code yet) |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-11 nursing time is cut at the midnight of another home zone | failing (no code yet) |
+| S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 a feed at midnight belongs to the day that starts | failing (no code yet) |
+| S-02, S-13 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.1 S-13 every day of the week equals summarizeDay (%s) | failing (no code yet) |
