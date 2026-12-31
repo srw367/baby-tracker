@@ -5573,22 +5573,23 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.1 an unreadable dose 1 h ago, newer than the readable one 5 h ago, is reported by its start | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.2 it is reported when there is no readable dose to show | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.3 a dose whose amount is not a number is as unreadable as one with no details | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.4 nothing is reported with no records, with readable doses only, or when the unreadable one is older | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.5 of several, the newest unreadable one is reported, also with an older one behind the dose shown | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.6 the 24 h border: exactly 24 h old is out, one millisecond younger is in | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.7 a record ahead of the clock does not count, one at this moment does | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.8 a deleted unreadable record does not count | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.9 a later dose that is deleted or ahead of the clock is not shown, so it does not hide the unreadable one | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.10 an unreadable temperature is not reported | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.11 asking changes no record, and a record that can be read again is no longer reported | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 an unreadable dose 1 h ago: Home keeps the 5 h dose on the tile and says a later one may be missing | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 with no dose to show, the line stands alone where the care tiles are | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line with {readable doses only, an unreadable dose older than the one shown, a deleted unreadable dose, an unreadable dose ahead of the clock, an unreadable dose 24 h old, an unreadable temperature} | passing before the code (guards the normal case) |
-| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line on a Home with no entries | passing before the code (guards the normal case) |
-| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the unreadable record is deleted | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the record can be read, and the tile then shows that dose | failing (no code yet) |
-| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes on its own at 24 elapsed hours, on the night the clocks spring forward | failing (no code yet) |
-| S-18, F-20, N-07 | 1b | `tests/integration/upgrade-tab.spec.ts` | S-18 F-20 N-07 #294 Home with the unreadable-dose line, then a refused reopen: the line is gone with the tiles | failing (no code yet) |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.1 an unreadable dose 1 h ago, newer than the readable one 5 h ago, is reported by its start | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.2 it is reported when there is no readable dose to show | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.3 a dose whose amount is not a number is as unreadable as one with no details | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.4 nothing is reported with no records, with readable doses only, or when the unreadable one is older | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.5 of several, the newest unreadable one is reported, also with an older one behind the dose shown | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.6 the 24 h border: exactly 24 h old is out, one millisecond younger is in | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.7 a record ahead of the clock does not count, one at this moment does | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.8 a deleted unreadable record does not count | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.9 a later dose that is deleted or ahead of the clock is not shown, so it does not hide the unreadable one | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.10 an unreadable temperature is not reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.11 asking changes no record, and a record that can be read again is no longer reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/latest-care.test.ts` | S-18 F-20 #294 latestCare for one product skips a record with no details and returns the readable dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 an unreadable dose 1 h ago: Home keeps the 5 h dose on the tile and says a later one may be missing | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 with no dose to show, the line stands alone where the care tiles are | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line with {readable doses only, an unreadable dose older than the one shown, a deleted unreadable dose, an unreadable dose ahead of the clock, an unreadable dose 24 h old, an unreadable temperature} | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line on a Home with no entries | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the unreadable record is deleted | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the record can be read, and the tile then shows that dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes on its own at 24 elapsed hours, on the night the clocks spring forward | passing |
+| S-18, F-20, N-07 | 1b | `tests/integration/upgrade-tab.spec.ts` | S-18 F-20 N-07 #294 Home with the unreadable-dose line, then a refused reopen: the line is gone with the tiles | passing |
