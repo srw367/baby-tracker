@@ -61,15 +61,30 @@ async function tap(page: Page, title: string, i: number, n = 7) {
   await chart(page, title).click({ position: { x: 30 + ((box.width - 30) / n) * (i + 0.5), y: 60 } });
 }
 
-/** The column that each chart of the tab marks with its line under the axis; -1 without one. */
+/**
+ * The column that each chart of the tab marks with its line under the axis; -1 without one, or if the band or the bold
+ * label is on another column, or if the band is not drawn before the grid and the bars.
+ */
 const marks = (page: Page, tab: Tab, n = 7) =>
   Promise.all(
     TITLES[tab].map((title) =>
       chart(page, title).evaluate((svg, n) => {
         const lines = svg.querySelectorAll<SVGGraphicsElement>('rect.chosen-line');
-        if (lines.length !== 1 || svg.querySelectorAll('rect.chosen').length !== 1) return -1;
-        const b = lines[0]!.getBBox();
-        return Math.floor((b.x + b.width / 2 - 30) / ((Number(svg.getAttribute('width')) - 30) / n));
+        const bands = svg.querySelectorAll<SVGGraphicsElement>('rect.chosen');
+        if (lines.length !== 1 || bands.length !== 1) return -1;
+        const column = (el: SVGGraphicsElement) => {
+          const b = el.getBBox();
+          return Math.floor((b.x + b.width / 2 - 30) / ((Number(svg.getAttribute('width')) - 30) / n));
+        };
+        const i = column(lines[0]!);
+        if (column(bands[0]!) !== i) return -1;
+        // A column without a label of its own has no bold one.
+        const bold = [...svg.querySelectorAll('text.chosen-day')].map((t) => t.getAttribute('data-column'));
+        const want = svg.querySelector(`text[data-column="${i}"]`) ? [String(i)] : [];
+        if (bold.join() !== want.join()) return -1;
+        const drawn = [...svg.querySelectorAll('line.grid, path.bar, rect.gap')];
+        if (drawn.some((el) => !(bands[0]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))) return -1;
+        return i;
       }, n),
     ),
   );
@@ -352,6 +367,22 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test("S-20.12 N-02 a later card's day line does not break inside a duration, on opening and after a choice", async ({ page, context, baseURL }) => {
+  await all(page, context, baseURL);
+  await openTab(page, baseURL, 'sleep');
+  // textContent, because toHaveText reads a no-break space as a space.
+  const raw = () => dayLine(page, 'Longest stretch').evaluate((e) => e.textContent!);
+  const whole = async () => {
+    const text = await raw();
+    expect(text).toMatch(/\d\u00a0(h\u00a0\d+\u00a0)?min/);
+    expect(text).not.toMatch(/\d+ h \d+ min|\d+ min/);
+  };
+  await whole(); // Tue 29
+  await earlier(page).click(); // Mon 28
+  await shows(page, 'sleep', 4);
+  await whole();
+});
+
 test('S-20.11 S-08 30 days and 4 cards: a choice reads nothing from the database and is drawn in under 100 ms', async ({ page, context, baseURL }) => {
   await fixClock(context, NOW);
   await open(page, baseURL);
@@ -396,7 +427,9 @@ test('S-20.11 S-08 92 columns and 4 cards: marking a day is drawn in under 100 m
     build: { write: false, minify: false, lib: { entry: 'src/ui/charts/frame.ts', formats: ['iife'], name: 'charts' } },
   });
   const code = (built as unknown as { output: { code: string }[] }[])[0]!.output[0]!.code;
-  await page.setContent('<!doctype html><main></main>');
+  // Without the viewport tag WebKit lays the page out 980 px wide, where 92 columns never need the least width of the line.
+  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><main></main>');
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBeLessThanOrEqual(430);
   await page.addScriptTag({ content: code });
   const got = await page.evaluate(async () => {
     type Frame = { el: HTMLElement; show(vm: unknown, day: string): void; mark(day: string): void };
