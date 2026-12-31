@@ -479,3 +479,27 @@ describe('F-07 moving the start of a feed with no length logged (#318)', () => {
     expect(setStart(frozen(sides), z('01:55'))).toEqual([sd('left', z('01:55'), z('02:00')), sd('right', z('02:00'), z('02:10'))]);
   });
 });
+
+describe('F-07 the rules of a moved feed with no length logged (#318)', () => {
+  const empty = (side: 'left' | 'right', at: number) => sd(side, at, at);
+  const stored = () => frozen([empty('left', z('02:00')), empty('right', z('02:00'))]);
+  test('F-07 a moved copy of each stored side passes, also with a length entered after it', () => {
+    expect(checkSides(setStart(stored(), z('02:30')), stored(), NOW)).toEqual([]);
+    expect(checkSides(setEnd(setStart(stored(), z('02:30')), z('02:40')), stored(), NOW)).toEqual([]);
+  });
+  test('F-07 one side of no length more than is stored is refused', () => {
+    expect(checkSides([...setStart(stored(), z('02:30')), empty('left', z('02:30'))], stored(), NOW)).not.toEqual([]);
+  });
+  test('F-07 a side of no length away from where the feed moved to is refused', () => {
+    expect(checkSides([sd('left', z('02:30'), z('02:40')), empty('right', z('02:40'))], stored(), NOW)).not.toEqual([]);
+  });
+  test('F-07 a feed with a length gets no moved side of no length', () => {
+    const withLength = frozen([empty('left', z('02:00')), sd('right', z('02:00'), z('02:10'))]);
+    expect(checkSides([empty('left', z('01:55')), sd('right', z('01:55'), z('02:10'))], withLength, NOW)).not.toEqual([]);
+  });
+  test('F-07 a new Start names the end too, so an End typed back to the stored time counts', () => {
+    const one = frozen([empty('left', z('02:00'))]);
+    expect(sidesPatch(one, [sd('left', z('01:30'), z('02:00'))])).toEqual({ start: z('01:30'), end: z('02:00') });
+    expect(sidesPatch(one, setStart(one, z('01:30')))).toEqual({ start: z('01:30'), end: z('01:30') });
+  });
+});
