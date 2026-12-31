@@ -4,7 +4,7 @@ import { devices, expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { eid } from '../fixtures/export-builders';
 import { NOW, est, navLink, rangeButton } from './stats-support';
-import { btn, controlled, entryOf, fixClock, main, open, putRaw, seedBottle, seedBreast, seedDiaper, seedSolids } from './support';
+import { btn, controlled, entryOf, fixClock, getAll, main, open, putRaw, seedBottle, seedBreast, seedDiaper, seedSolids } from './support';
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
@@ -287,7 +287,7 @@ for (const tab of ['feeds', 'diapers'] as const) {
   });
 
   for (const font of ['', '20px']) {
-    test(`${id} N-02 the ${tab} tab at 320 px${font ? ' with large text' : ''}: no side scrolling and targets of at least 48 px`, async ({ page, context, baseURL }) => {
+    test(`${id} S-21 the ${tab} tab at 320 px${font ? ' with large text' : ''}: no side scrolling and targets of at least 48 px`, async ({ page, context, baseURL }) => {
       await page.setViewportSize({ width: 320, height: 700 });
       await seeded(page, context, baseURL);
       await openTab(page, baseURL, tab);
@@ -368,6 +368,86 @@ for (const [id, tab, first] of [
     await seeded(page, context, baseURL);
     await openTab(page, baseURL, tab);
     await expect(card(page, first).getByRole('listitem')).toHaveText(['not in the average', 'nothing logged']);
-    await expect(main(page).getByRole('listitem')).toHaveCount(2);
+    // Saturday's dashed box of the time between feeds means something else, so that card has a key of its own.
+    const own = tab === 'feeds' ? ['no time between feeds to show'] : [];
+    if (own.length) await expect(card(page, 'Average time between feeds').getByRole('listitem')).toHaveText(own);
+    await expect(main(page).getByRole('listitem')).toHaveCount(2 + own.length);
   });
+}
+
+test('S-02.9 a hollow bar on a later card that the first card does not have is explained there', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW);
+  await open(page, baseURL);
+  let n = 500;
+  await seedBottle(page, { id: eid(n++), start: at(23, '19:00') });
+  for (const day of [24, 25, 26, 27, 28, 29]) {
+    for (const time of ['07:00', '13:00', '19:00']) await seedBottle(page, { id: eid(n++), start: at(day, time) });
+  }
+  await seedBreast(page, { id: eid(n++), start: at(29, '23:40'), end: at(30, '00:20'), side: 'left' });
+  // Today a feed begun yesterday runs into the day, and none has started.
+  await openTab(page, baseURL, 'feeds');
+  await expect(card(page, 'Feeds per day').getByRole('listitem')).toHaveText(['nothing logged']);
+  await expect(chart(page, 'Nursing time per day').locator('path.bar.hollow')).toHaveCount(1);
+  await expect(card(page, 'Nursing time per day').getByRole('listitem')).toHaveText(['not in the average']);
+  await expect(card(page, 'Average time between feeds').getByRole('listitem')).toHaveText(['no time between feeds to show']);
+});
+
+test('S-02.6 F-13 changing the units while the Feeds tab is open redraws the bottle in ml', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await openTab(page, baseURL, 'feeds');
+  await expect(says(page, 'Bottle per day', 'Average 9.2 oz · 5 full days')).toBeVisible();
+  const other = await context.newPage();
+  await open(other, baseURL, '#/settings');
+  await other.getByRole('radiogroup').and(other.locator('[data-ready="true"]')).getByRole('radio', { name: /metric/i }).check();
+  await expect.poll(async () => (await getAll<{ key: string; value: string }>(page, 'deviceMeta')).find((m) => m.key === 'units')?.value).toBe('metric');
+  await other.close();
+  await page.bringToFront();
+  await expect(card(page, 'Bottle per day').getByText(/^Average 272 m[lL] · 5 full days$/)).toBeVisible();
+  await expect(card(page, 'Bottle per day')).not.toContainText(/\d oz/);
+});
+
+test.describe('dark mode', () => {
+  test.use({ colorScheme: 'dark' });
+
+  for (const [id, tab, titles] of [
+    ['S-02.6', 'feeds', FEED_TITLES],
+    ['S-03.2', 'diapers', DIAPER_TITLES],
+  ] as const) {
+    test(`${id} S-21 the ${tab} tab in dark mode: marks at least 3:1 and text 4.5:1 with its card`, async ({ page, context, baseURL }) => {
+      await seeded(page, context, baseURL);
+      await openTab(page, baseURL, tab);
+      for (const title of titles) {
+        const seen = await card(page, title).evaluate((section) => {
+          const style = (el: Element) => getComputedStyle(el);
+          return {
+            card: style(section).backgroundColor,
+            solid: [...section.querySelectorAll('path.bar:not(.hollow)')].map((el) => style(el).fill),
+            hollow: [...section.querySelectorAll('path.bar.hollow')].map((el) => style(el).stroke),
+            gaps: [...section.querySelectorAll('rect.gap')].map((el) => style(el).stroke),
+            text: [...section.querySelectorAll('h2, svg text, .chart-average, .chart-legend li, .chart-notes p, summary')]
+              .filter((el) => el.getClientRects().length > 0)
+              .map((el) => (el instanceof SVGElement ? style(el).fill : style(el).color)),
+          };
+        });
+        expect(luminance(seen.card), `${title}: the card is dark`).toBeLessThan(0.05);
+        for (const [what, colours, least] of [['solid', seen.solid, 3], ['hollow', seen.hollow, 3], ['gaps', seen.gaps, 3], ['text', seen.text, 4.5]] as const) {
+          expect(colours.length, `${title}, ${what}`).toBeGreaterThan(0);
+          for (const c of colours) expect(contrast(c, seen.card), `${title}, ${what} ${c}`).toBeGreaterThanOrEqual(least);
+        }
+      }
+    });
+  }
+});
+
+function luminance(rgb: string): number {
+  const [r, g, b] = rgb.match(/[\d.]+/g)!.slice(0, 3).map((v) => {
+    const c = Number(v) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
 }
