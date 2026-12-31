@@ -14,6 +14,8 @@ export const PAIR_SETTINGS_MAX = 5_000; // `pair:` records on the phone, null on
 export const STORAGE_BUDGET_BYTES = 100 * 1000 * 1000; // N-10
 export const IMPORT_FUTURE_MAX_MS = 24 * 3_600_000; // plan-time "not after now + 1 day" (design 5.6)
 export const PROBLEMS_SHOWN_MAX = 50;
+/** Running timers of one kind from one creating device, in a file and after a merge (ADR 0078). */
+export const RUNNING_PER_DEVICE_MAX = 5;
 
 /**
  * The limits as one object, so tests can inject small ones. Keyed by the constant names above (decision: the test

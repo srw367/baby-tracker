@@ -11,7 +11,7 @@ import { SCHEMA_VERSION } from '../domain/schema-version';
 import type { Entry } from '../domain/types';
 import { EXPORT_FORMAT, KNOWN_KINDS, refuse } from './envelope';
 import type { CheckedFile, CheckResult, FileMeta, PlaceExport, RecordProblem, SettingExport, Table } from './envelope';
-import { resolveLimits } from './limits';
+import { resolveLimits, RUNNING_PER_DEVICE_MAX } from './limits';
 import type { ImportLimits } from './limits';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -124,12 +124,12 @@ function run(text: string, opts: { limits?: Partial<ImportLimits> | 'none' } | u
       if (table === 'entries') {
         const e = rebuilt as Entry;
         if (e.running === 1 && e.deleted === 0) {
-          // Each phone may have started one while apart, so a synced phone's backup can hold several. One phone never
-          // runs two of a kind: more than that is a damaged file (ADR 0076).
+          // Each phone may have started one while apart, so a synced phone's backup can hold several. One phone
+          // can hold a few of a kind, through sync and Undo: more than the limit is a damaged file (ADR 0078).
           const timer = `${e.kind} ${e.createdBy}`;
           const n = (running.get(timer) ?? 0) + 1;
           running.set(timer, n);
-          if (n > 1) problem('running', 'duplicate-timer');
+          if (n > RUNNING_PER_DEVICE_MAX) problem('running', 'duplicate-timer');
         }
         out.entries.push(e);
       } else if (table === 'places') out.places.push(rebuilt as PlaceExport);
