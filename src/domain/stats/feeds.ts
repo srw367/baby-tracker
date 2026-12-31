@@ -1,6 +1,7 @@
 // Feeds per day and the time between feeds (S-02, F-05; design stats-and-charts.md 4.3; ADR 0080, 0085). Pure.
 // The day's counts, bottle volume and time per side are summarizeDay's, so Home and Stats agree.
 import { addDays } from '../../time/days';
+import { noLength } from '../feed-sides';
 import { summarizeDay } from '../summary';
 import { round2 } from '../units';
 import type { DayKey, Entry, IanaZone, UtcMs } from '../types';
@@ -34,7 +35,7 @@ function feedEnd(e: Entry, now: UtcMs): UtcMs {
 }
 
 function hasNoLength(e: Entry): boolean {
-  return e.kind === 'feed' && e.details.method === 'breast' && e.running !== 1 && e.details.segments.every((s) => s.end === s.start);
+  return e.kind === 'feed' && e.details.method === 'breast' && e.running !== 1 && noLength(e.details.segments);
 }
 
 const hasNoAmount = (e: Entry): boolean => e.kind === 'feed' && e.details.method === 'bottle' && !Number.isFinite(e.details.amount?.value);

@@ -1,6 +1,7 @@
 // #57, design outings-and-growth.md 8.3 and 9.6: which instants a typed switch time can mean. Nothing is chosen for the
 // parent when two fit. Expected instants are written by hand (tests/fixtures/feed-sides.ts).
 import { describe, expect, test } from 'vitest';
+import { totalsText } from '../../../src/ui/view/feed-sides-vm';
 import { addSwitch, moveSwitch } from '../../../src/domain/feed-sides';
 import { fittingTimes, readAdd, readMove } from '../../../src/ui/view/feed-sides-vm';
 import { issueText } from '../../../src/ui/view/issue-text';
@@ -210,5 +211,18 @@ describe('F-07.51 Start and End more than 24 hours apart', () => {
 describe('F-07.43 the text of a side with no length', () => {
   test('F-07.43 details.segments/zero-length has its own sentence', () => {
     expect(issueText({ field: 'details.segments', code: 'zero-length' })).toBe('Each side must end after it starts.');
+  });
+});
+
+describe('F-03 / F-07 the totals line of a feed with no length logged (#318)', () => {
+  const at = Date.parse('2027-01-15T02:00:00Z');
+  const side = (s: 'left' | 'right') => ({ side: s, start: at, startZone: 'America/New_York', end: at, endZone: 'America/New_York' });
+  test.each<[string, Array<'left' | 'right'>, string]>([
+    ['left', ['left'], 'Left, no length logged'],
+    ['right', ['right'], 'Right, no length logged'],
+    ['both', ['right', 'left'], 'Left and right, no length logged'],
+  ])('F-07 %s: no "0:00", with the side list shut or open', (_n, sides, expected) => {
+    expect(totalsText(sides.map(side), false)).toBe(expected);
+    expect(totalsText(sides.map(side), true)).toBe(expected);
   });
 });

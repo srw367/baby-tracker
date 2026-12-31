@@ -14,7 +14,17 @@ export type SidesResult =
 export type SidesPatch = null | { start?: UtcMs; end?: UtcMs } | { details: { method: 'breast'; segments: Sides } };
 
 export const setSide = (sides: Sides, i: number, side: Side): Sides => sides.map((s, j) => (j === i ? { ...s, side } : s));
-export const setStart = (sides: Sides, at: UtcMs): Sides => sides.map((s, j) => (j === 0 ? { ...s, start: at } : s));
+/** "No length logged" (#318): every side is stopped and ends where it starts. A running feed never is. */
+export const noLength = (sides: Sides): boolean => sides.every((s) => s && s.end === s.start);
+/**
+ * A new start of a stored list. A feed with no length logged moves as a whole (#318): every side by as much, so it gets no
+ * length. The edit form moves its working list itself, by what was stored and entered (feed-sides-editor.ts).
+ */
+export const setStart = (sides: Sides, at: UtcMs): Sides => {
+  if (!noLength(sides)) return sides.map((s, j) => (j === 0 ? { ...s, start: at } : s));
+  const by = at - sides[0]!.start;
+  return sides.map((s) => ({ ...s, start: s.start + by, end: s.end! + by }));
+};
 export const setEnd = (sides: Sides, at: UtcMs): Sides => sides.map((s, j) => (j === sides.length - 1 ? { ...s, end: at } : s));
 
 /** Side i starts where the one before ends, to the millisecond; otherwise there is a break between them. */
@@ -64,10 +74,18 @@ export function removeSwitch(sides: Sides, i: number): Sides {
 export function checkSides(sides: Sides, stored: Sides, now: UtcMs): Issue[] {
   const issues: Issue[] = [];
   if (sides.length < 1 || sides.length > SEGMENTS_MAX) issues.push({ field: 'details.segments', code: 'count' });
+  // Where the sides of a feed with no length logged are when it has moved as a whole (#318): one copy of each.
+  const by = sides[0] && stored[0] && noLength(stored) ? sides[0].start - stored[0].start : null;
+  const copies = by === null ? [] : stored.map((o) => o.start + by);
   sides.forEach((s, i) => {
     if (s.end === null || s.end > s.start) return;
     // A 0-second side that is already stored never blocks a save.
     if (stored.some((o) => o?.start === s.start && o.end === s.end)) return;
+    const copy = s.end === s.start ? copies.indexOf(s.start) : -1;
+    if (copy >= 0) {
+      copies.splice(copy, 1);
+      return;
+    }
     if (i === 0) issues.push({ field: 'start', code: 'after-first-switch' });
     else if (i === sides.length - 1) issues.push({ field: 'end', code: 'after-last-switch' });
     else issues.push({ field: 'details.segments', code: 'zero-length' });
@@ -94,6 +112,8 @@ export function sidesPatch(stored: Sides, sides: Sides): SidesPatch {
   if (!outerOnly) return { details: { method: 'breast', segments: sides } };
   const patch: { start?: UtcMs; end?: UtcMs } = {};
   if (sides[0]!.start !== stored[0]!.start) patch.start = sides[0]!.start;
-  if (sides[last]!.end !== stored[last]!.end) patch.end = sides[last]!.end!;
+  // With no length stored, a new start alone moves the whole feed, so the end is always named with it (#318): an End
+  // typed back to the stored time still counts.
+  if (sides[last]!.end !== stored[last]!.end || (patch.start !== undefined && noLength(stored))) patch.end = sides[last]!.end!;
   return Object.keys(patch).length > 0 ? patch : null;
 }

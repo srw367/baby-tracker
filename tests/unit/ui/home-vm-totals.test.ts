@@ -9,7 +9,7 @@
 //   (a running feed wins: ADR 0085); totals = summarizeDay(dayEntries, dayBounds(dayKey, homeZone), now, unit).
 // Run under another host zone with: npm run test:tz -- Asia/Kolkata tests/unit/ui/home-vm-totals.test.ts
 import { describe, expect, test } from 'vitest';
-import { buildHomeVm } from '../../../src/ui/view/home-vm';
+import { buildHomeVm, breastText, sinceText, sleepText } from '../../../src/ui/view/home-vm';
 import { openHarness } from '../../fixtures/harness';
 import { buildBottle, buildDiaper, buildRunningBreast, buildSleep, buildSolids, HOUR, MIN, NOW, NY, S0 } from '../../fixtures/builders';
 
@@ -142,5 +142,25 @@ describe('S-13.54 the night card gets sleeps from 16:00 yesterday (#285)', () =>
     const nightEntries = [...prev.filter((e) => !seen.has(e.id)), ...dayEntries];
     const vm = buildHomeVm(input({ now, dayEntries, nightEntries }) as never);
     expect(vm.night).toMatchObject({ label: 'last', asleepMs: 240 * MIN, wakeCount: 2, firstStart: at('2027-01-14T21:00:00Z') });
+  });
+});
+
+describe("S-13 Home's breast minutes round as the Timeline does (#320)", () => {
+  test.each<[string, number, string]>([
+    ['no feed, or feeds with no length logged', 0, '0 min'],
+    ['1 ms', 1, '1 min'],
+    ['3 s', 3_000, '1 min'],
+    ['just under 1 min 30 s', 89_999, '1 min'],
+    ['1 min 30 s', 90_000, '2 min'],
+    ['5 min 30 s', 330_000, '6 min'],
+    ['59 min 30 s, over the hour by rounding', 3_570_000, '1 h 0 min'],
+    ['2 h 5 min', 7_500_000, '2 h 5 min'],
+  ])('S-13 breast time %s: %i ms shows "%s"', (_n, ms, expected) => {
+    expect(breastText(ms)).toBe(expected);
+  });
+  // Holds before the feature.
+  test('S-13 sleep and "ago" texts keep rounding down', () => {
+    expect(sleepText(119_999)).toBe('1 min');
+    expect(sinceText({ state: 'ago', ms: 119_999, since: 0 } as never)).toBe('1 min ago');
   });
 });
