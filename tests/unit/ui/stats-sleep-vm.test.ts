@@ -165,7 +165,7 @@ describe('S-01.10 words', () => {
       expect(chart.columns[4]!.text).toContain('partly logged');
       expect(chart.columns[6]!.text).toContain('so far');
     }
-    expect(perDay.columns[0]!.text).toContain('nothing logged');
+    expect(perDay.columns[0]!.text).toContain('no sleep counted');
     expect(longest.columns[3]!.text).toContain('nothing logged');
     expect(longest.columns[1]!.text).toContain('10 h 0 min');
   });
@@ -181,7 +181,7 @@ describe('S-01.10 words', () => {
       expect(chart.table.rows[4]!.join(' | ')).toContain('partly logged');
       expect(chart.table.rows[6]!.join(' | ')).toContain('so far');
     }
-    expect(perDay.table.rows[0]!.join(' | ')).toContain('nothing logged');
+    expect(perDay.table.rows[0]!.join(' | ')).toContain('no sleep counted');
     expect(longest.table.rows[3]!.join(' | ')).toContain('nothing logged');
     expect(perDay.table.rows[1]!.slice(1)).toEqual(['13 h 0 min', '10 h 0 min', '3 h 0 min']);
     expect(longest.table.rows[5]!.join(' | ')).toContain('6 h 0 min');
@@ -214,7 +214,7 @@ describe('S-01.10 daylight saving nights (TZ-04)', () => {
 });
 
 describe('S-01.43 S-20 the words of sleep per day', () => {
-  const TONIGHT = "Sleep since this evening's bedtime counts for tomorrow.";
+  const TONIGHT = "Night sleep that started after noon today counts for tomorrow.";
   const older = night(90, jan('05 20:00'), jan('06 06:00'));
   const evening = diaper(91, jan('12 19:00'));
   /** Night 10 h before the 12th and a nap of 2 h 45 min on it. */
@@ -261,7 +261,37 @@ describe('S-01.43 S-20 the words of sleep per day', () => {
     expect(night12.table.rows[0]!.slice(1)).toEqual(['10 h 0 min', '10 h 0 min', '0 min']);
     const empty = one([older], '15', jan('15 12:00'));
     expect(empty.columns[0]!.parts).toBeNull();
-    expect(empty.columns[0]!.text).toContain('nothing logged yet');
+    expect(empty.columns[0]!.text).toContain('no sleep counted yet');
+  });
+
+  test('S-01.43 a day with sleep logged but none in its bar says "no sleep counted", everywhere in this chart only', () => {
+    // The only sleep of the 12th is its bedtime, which is in the bar of the 13th.
+    const { perDay, longest } = vm([older, night(1, jan('12 20:00'), jan('13 06:00'))], '2027-01-12', '2027-01-12');
+    expect(perDay.columns[0]!.text).toBe('no sleep counted');
+    expect(perDay.table.rows[0]!.slice(1)).toEqual(['no sleep counted', 'no sleep counted', 'no sleep counted']);
+    expect(legendItems(perDay).map((i) => i.text)).toEqual(['no sleep counted']);
+    expect(longest.columns[0]!.text).toBe('no sleep ended, partly logged');
+    // A day with nothing at all: this chart says its own words, the longest stretch keeps "nothing logged".
+    const empty = vm([older], '2027-01-08', '2027-01-08');
+    expect(empty.perDay.columns[0]!.text).toBe('no sleep counted');
+    expect(empty.longest.columns[0]!.text).toBe('nothing logged');
+    expect(empty.longest.table.rows[0]![1]).toBe('nothing logged');
+    expect(legendItems(empty.longest).map((i) => i.text)).toEqual(['nothing logged, or no sleep ended']);
+  });
+
+  test('S-01.43 today with nothing in its bar says "no sleep counted yet"', () => {
+    const { perDay, longest } = vm([older], '2027-01-15', '2027-01-15', jan('15 12:00'));
+    expect(perDay.columns[0]!.text).toBe('no sleep counted yet');
+    expect(perDay.table.rows[0]!.slice(1)).toEqual(['no sleep counted yet', 'no sleep counted yet', 'no sleep counted yet']);
+    expect(longest.columns[0]!.text).toBe('nothing logged yet');
+  });
+
+  test('S-01.43 a night of under a minute is a night: the words go by the exact time, not the rounded one', () => {
+    const perDay = one([older, night(1, jan('11 20:00'), jan('11 20:00') + 30_000), sleep(2, jan('12 10:00'), jan('12 12:00')), evening]);
+    expect(perDay.columns[0]!.parts).toEqual([30_000, h(2)]);
+    expect(perDay.columns[0]!.text).toContain('2 h 0 min: night before 0 min, naps 2 h 0 min');
+    expect(perDay.columns[0]!.text).not.toContain('no night logged');
+    expect(perDay.table.rows[0]!.slice(1)).toEqual(['2 h 0 min', '0 min', '2 h 0 min']);
   });
 
   test('S-01.43 night and naps are rounded down, as on Home, and add up to the total; the average keeps the exact times', () => {

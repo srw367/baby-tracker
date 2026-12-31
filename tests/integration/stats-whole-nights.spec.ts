@@ -8,7 +8,7 @@ import { fixClock, main, open, seedSleep, setNow } from './support';
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
 const ABOUT = "Each bar is the night that ended that morning plus that day's naps.";
-const TONIGHT = "Sleep since this evening's bedtime counts for tomorrow.";
+const TONIGHT = "Night sleep that started after noon today counts for tomorrow.";
 const WED = WEEK[6]!;
 
 /** A raw write is not seen by the page: this makes it read again. */

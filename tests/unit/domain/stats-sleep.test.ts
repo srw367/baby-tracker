@@ -70,8 +70,8 @@ describe('S-01.1 the fixture week', () => {
 
   test('S-01.1 S-19 the state of each day of the week, in each chart', () => {
     const got = figures(WEEK);
-    // The 14th: nothing was logged in its evening.
-    expect(got.perDay.days.map((d) => d.state)).toEqual(['before', 'first', 'counted', 'counted', 'counted', 'partial', 'today']);
+    // The 12th: its nap from 11 PM runs past midnight. The 14th: nothing was logged in its evening.
+    expect(got.perDay.days.map((d) => d.state)).toEqual(['before', 'first', 'counted', 'partial', 'counted', 'partial', 'today']);
     expect(got.longest.days.map((d) => d.state)).toEqual(['first', 'counted', 'counted', 'counted', 'counted', 'partial', 'today']);
   });
 
@@ -92,10 +92,10 @@ describe('S-01.1 the fixture week', () => {
     for (const d of figures(WEEK).perDay.days) expect(d.napMs + d.nightMs, d.day).toBe(d.totalMs);
   });
 
-  test('S-01.5 the averages: sleep per day over the full days 11 to 13, the longest stretch over 10 to 13', () => {
+  test('S-01.5 the averages: sleep per day over the full days 11 and 13, the longest stretch over 10 to 13', () => {
     const got = figures(WEEK);
     const leftOut = { today: 1, first: 1, partial: 1 };
-    expect(got.perDay.average).toEqual({ mean: mean(660 + 810 + 390, 3), days: 3, leftOut }); // 620 min
+    expect(got.perDay.average).toEqual({ mean: mean(660 + 390, 2), days: 2, leftOut: { today: 1, first: 1, partial: 2 } }); // 525 min
     expect(got.longest.average).toEqual({ mean: mean(600 + 600 + 600 + 420, 4), days: 4, leftOut }); // 555 min
   });
 });
@@ -175,8 +175,9 @@ describe('S-01.2 the longest stretch is at full length on the day it ended', () 
     expect(dayOf(got.longest.days, '2027-01-13').longestMs).toBeNull();
     expect(dayOf(got.longest.days, '2027-01-14').longestMs).toBe(30 * HOUR);
     expect(got.longest.average).toMatchObject({ mean: null, days: 0 });
-    // The bar of the 13th: 18 h of night and the 12 h nap that started on it.
-    expect(got.perDay.average).toMatchObject({ mean: 30 * HOUR, days: 1 });
+    // The bar of the 13th: 18 h of night and the 12 h nap that started on it. The nap runs past midnight, so not in the average.
+    expect(dayOf(got.perDay.days, '2027-01-13')).toMatchObject({ totalMs: 30 * HOUR, state: 'partial' });
+    expect(got.perDay.average).toMatchObject({ mean: null, days: 0 });
   });
 });
 

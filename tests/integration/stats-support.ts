@@ -3,8 +3,8 @@
 //
 // Sleep per day (#312, design whole-nights-and-nap-warning.md 1 to 3): the bar of a day is the night sleeps that start
 // from noon the day before to noon, plus the naps of the day. It is in the average when it has night sleep, sleep is
-// logged the evening before (6 PM to midnight) and that morning (midnight to 6 AM), and something in its own evening.
-// The longest stretch keeps its rule (ADR 0080): sleep between 00:00 and 06:00 and between 18:00 and 24:00.
+// logged the evening before (4 PM to midnight) and that morning (midnight to 6 AM), and something in its own evening.
+// The longest stretch keeps its rule (ADR 0080): sleep between 00:00 and 06:00 and between 16:00 and 24:00.
 //
 //   day     night before                    | naps                          bar total   longest that ended that day
 //   Thu 24  23 20:00-24 06:00  10 h         | 13:00-16:00  3 h              13 h 0      10 h (23 20:00 to 24 06:00)

@@ -163,7 +163,7 @@ test('S-01.12 an empty log: both charts say that nothing is logged and draw no a
     await expect(card(page, title).getByText(/^Average /)).toHaveCount(0);
     await expect(rows(page, title)).toHaveCount(7);
   }
-  await expect(perDay(page).getByText('nothing logged', { exact: true }).locator('visible=true').first()).toBeVisible();
+  await expect(perDay(page).getByText('no sleep counted', { exact: true }).locator('visible=true').first()).toBeVisible();
   await rangeButton(page, 30).click();
   await expect(rows(page)).toHaveCount(30);
 });

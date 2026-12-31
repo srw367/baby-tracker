@@ -39,10 +39,10 @@ describe('S-01.10 legend', () => {
 
   test('S-01.10 night, nap, a day left out and a gap: all four, in this order', () => {
     const entries = [...NIGHTS, sleep(3, jan('10 12:00'), jan('10 13:00'))];
-    expect(words(entries, '2027-01-09', '2027-01-15')).toEqual(['night before', 'naps', 'not in the average', 'nothing logged']);
+    expect(words(entries, '2027-01-09', '2027-01-15')).toEqual(['night before', 'naps', 'not in the average', 'no sleep counted']);
   });
 
   test('S-01.10 nothing logged at all: only that', () => {
-    expect(words([], '2027-01-09', '2027-01-15')).toEqual(['nothing logged']);
+    expect(words([], '2027-01-09', '2027-01-15')).toEqual(['no sleep counted']);
   });
 });

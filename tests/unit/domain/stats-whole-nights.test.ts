@@ -8,6 +8,7 @@
 //   napLike belongs to piece B4 and is not tested here.
 import { describe, expect, test } from 'vitest';
 import { nightBounds, statsDays } from '../../../src/domain/stats/days';
+import { patternFigures } from '../../../src/domain/stats/pattern';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
 import type { NightDay } from '../../../src/domain/stats/sleep';
 import { summarizeDay, summarizeNight } from '../../../src/domain/summary';
@@ -450,7 +451,7 @@ describe('S-01.39 a day has the same bar in every range that holds it', () => {
 
   test.each([
     // The 12th: night 30 + 600; nap 23:00 to 00:30. The 2nd: the first bar of the log.
-    ['12th', '2027-01-12', ['2027-01-06', '2027-01-18'], ['2026-12-14', '2027-02-10'], { totalMs: 720 * MIN, nightMs: 630 * MIN, napMs: 90 * MIN, state: 'counted' }],
+    ['12th', '2027-01-12', ['2027-01-06', '2027-01-18'], ['2026-12-14', '2027-02-10'], { totalMs: 720 * MIN, nightMs: 630 * MIN, napMs: 90 * MIN, state: 'partial' }],
     ['2nd', '2027-01-02', ['2026-12-27', '2027-01-08'], ['2026-12-04', '2027-01-31'], { totalMs: 600 * MIN, nightMs: 600 * MIN, napMs: 0, state: 'first' }],
   ])('S-01.39 the %s in ranges of 1, 7 and 30 days, as first and as last day', async (_label, day, [from7, to7], [from30, to30], expected) => {
     const h = await openHarness();
@@ -489,8 +490,10 @@ describe('S-01.41 S-19 when a day is full', () => {
   const fromMidnight = night(1, jan('12 00:00'), jan('12 06:00'));
   test.each([
     ['nothing in the evening before', [], 'partial'],
-    ['a sleep that ends at 6 PM', [sleep(3, jan('11 17:00'), jan('11 18:00'))], 'partial'],
-    ['a sleep that ends at 6:01 PM', [sleep(3, jan('11 17:00'), jan('11 18:01'))], 'counted'],
+    ['a sleep that ends at 3:59 PM', [sleep(3, jan('11 15:00'), jan('11 15:59'))], 'partial'],
+    ['a sleep that ends at 4 PM', [sleep(3, jan('11 15:00'), jan('11 16:00'))], 'partial'],
+    ['a sleep that ends at 4:01 PM', [sleep(3, jan('11 15:00'), jan('11 16:01'))], 'counted'],
+    ['a sleep that starts at 4 PM', [sleep(3, jan('11 16:00'), jan('11 16:01'))], 'counted'],
     ['a sleep of no length at 8 PM', [sleep(3, jan('11 20:00'), jan('11 20:00'))], 'partial'],
   ])('S-01.41 condition 2, the evening before: %s', (_label, extra, expected) => {
     expect(state(fromMidnight, ...extra, evening)).toBe(expected);
@@ -507,8 +510,8 @@ describe('S-01.41 S-19 when a day is full', () => {
 
   test.each([
     ['nothing in the evening', [], 'partial'],
-    ['a diaper at 5:59 PM', [diaper(3, jan('12 17:59'))], 'partial'],
-    ['a diaper at 6 PM sharp', [diaper(3, jan('12 18:00'))], 'counted'],
+    ['a diaper at 3:59 PM', [diaper(3, jan('12 15:59'))], 'partial'],
+    ['a diaper at 4 PM sharp', [diaper(3, jan('12 16:00'))], 'counted'],
     ['a diaper at 11:59 PM', [diaper(3, jan('12 23:59'))], 'counted'],
     ['a diaper at midnight', [diaper(3, jan('13 00:00'))], 'partial'],
     ['a deleted diaper', [diaper(3, jan('12 19:00'), { deleted: 1 })], 'partial'],
@@ -519,8 +522,8 @@ describe('S-01.41 S-19 when a day is full', () => {
     ['a medicine', [dose(3, jan('12 19:00'))], 'counted'],
     ['a temperature', [reading(3, jan('12 19:00'))], 'counted'],
     ['a forgotten nursing timer', [nursing(3, jan('12 19:00'), null)], 'partial'],
-    ['a nap that ends at 6 PM', [sleep(3, jan('12 17:00'), jan('12 18:00'))], 'partial'],
-    ['a nap that ends at 6:01 PM', [sleep(3, jan('12 17:00'), jan('12 18:01'))], 'counted'],
+    ['a nap that ends at 4 PM', [sleep(3, jan('12 15:00'), jan('12 16:00'))], 'partial'],
+    ['a nap that ends at 4:01 PM', [sleep(3, jan('12 15:00'), jan('12 16:01'))], 'counted'],
     ['the next night from 8 PM', [night(3, jan('12 20:00'), jan('13 06:00'))], 'counted'],
     ['a sleep of no length at 8 PM', [sleep(3, jan('12 20:00'), jan('12 20:00'))], 'counted'],
   ])('S-01.41 condition 4, logging went on to the evening: %s', (_label, extra, expected) => {
@@ -547,6 +550,97 @@ describe('S-01.41 S-19 when a day is full', () => {
   test('S-01.41 yesterday just after midnight does not wait for the night now going on', () => {
     const got = figures([older, theNight, night(3, jan('12 20:00'), null)], '2027-01-12', '2027-01-13', jan('13 00:05'));
     expect(states(got.perDay.days)).toEqual(['counted', 'today']);
+  });
+});
+
+describe('S-01.41 S-19 condition 5: no nap of the day runs past its end', () => {
+  const older = night(90, jan('05 20:00'), jan('06 06:00'));
+  const theNight = night(1, jan('11 20:00'), jan('12 06:00'));
+  const evening = diaper(2, jan('12 19:00'));
+  const state = (...entries: Entry[]) => figures([older, theNight, evening, ...entries], '2027-01-12', '2027-01-12').perDay.days[0]!.state;
+
+  test('S-01.41 condition 5: a whole night logged as a nap the next evening: 20 h, partly logged and not in the average', () => {
+    const got = figures([older, theNight, sleep(3, jan('12 20:00'), jan('13 06:00'))], '2027-01-12', '2027-01-12').perDay;
+    expect(rows(got.days)).toEqual([[12, 1200, 600, 600]]);
+    expect(states(got.days)).toEqual(['partial']);
+    expect(got.average).toEqual({ mean: null, days: 0, leftOut: { today: 0, first: 0, partial: 1 } });
+  });
+
+  test.each([
+    ['ends at 11:59 PM', sleep(3, jan('12 23:00'), jan('12 23:59')), 'counted'],
+    ['ends at midnight sharp', sleep(3, jan('12 23:00'), jan('13 00:00')), 'counted'],
+    ['ends a minute after midnight', sleep(3, jan('12 23:00'), jan('13 00:01')), 'partial'],
+    ['started the day before and ran past its midnight', sleep(3, jan('11 23:00'), jan('12 01:00')), 'counted'],
+    ['starts at the midnight that ends the day', sleep(3, jan('13 00:00'), jan('13 01:00')), 'counted'],
+  ])('S-01.41 condition 5: a nap that %s', (_label, nap, expected) => {
+    expect(state(nap)).toBe(expected);
+  });
+
+  test('S-01.41 condition 5: just after midnight, a nap still running since 11 PM', () => {
+    const log = [older, theNight, evening, sleep(3, jan('12 23:00'), null)];
+    expect(states(figures(log, '2027-01-12', '2027-01-12', jan('13 00:05')).perDay.days)).toEqual(['partial']);
+  });
+
+  test('S-01.41 condition 5: a night sleep that runs past the midnight is fine', () => {
+    expect(state(night(3, jan('12 20:00'), jan('13 06:00')))).toBe('counted');
+  });
+
+  // Midnight is the home clock's, also after the 25-hour and the 23-hour day.
+  test.each([
+    ['back', 'ends at 11:30 PM', '2026-11-01', edt('2026-10-31 20:00'), est('2026-11-01 06:00'), est('2026-11-01 22:00'), est('2026-11-01 23:30'), 'counted'],
+    ['back', 'ends at midnight sharp', '2026-11-01', edt('2026-10-31 20:00'), est('2026-11-01 06:00'), est('2026-11-01 22:00'), est('2026-11-02 00:00'), 'counted'],
+    ['back', 'ends at 12:30 AM', '2026-11-01', edt('2026-10-31 20:00'), est('2026-11-01 06:00'), est('2026-11-01 22:00'), est('2026-11-02 00:30'), 'partial'],
+    ['forward', 'ends at midnight sharp', '2027-03-14', est('2027-03-13 20:00'), edt('2027-03-14 06:00'), edt('2027-03-14 22:00'), edt('2027-03-15 00:00'), 'counted'],
+    ['forward', 'ends at 12:30 AM', '2027-03-14', est('2027-03-13 20:00'), edt('2027-03-14 06:00'), edt('2027-03-14 22:00'), edt('2027-03-15 00:30'), 'partial'],
+  ])('S-01.41 / TZ-04 condition 5, the clocks go %s: a nap that %s', (_way, _label, day, nightStart, nightEnd, napStart, napEnd, expected) => {
+    const log = [night(90, edt('2026-10-05 20:00'), edt('2026-10-06 06:00')), night(1, nightStart, nightEnd), sleep(3, napStart, napEnd)];
+    expect(figures(log, day, day, edt('2027-04-01 12:00')).perDay.days[0]!.state).toBe(expected);
+  });
+});
+
+describe('S-01.41 S-19 the evening of sleep starts at 4 PM, as the night on Home does', () => {
+  const older = night(90, jan('05 20:00'), jan('06 06:00'));
+  /** The state of the 12th in sleep per day, the longest stretch and the pattern. */
+  const states3 = (entries: Entry[], day = '2027-01-12', now = NOW) => {
+    const data = statsData(entries, { now });
+    const days = statsDays(day, day, NY);
+    const got = sleepFigures(data, days, NY);
+    return [got.perDay.days[0]!.state, got.longest.days[0]!.state, patternFigures(data, days, NY).days[0]!.sleepState];
+  };
+
+  test.each([
+    ['ends at 3:59 PM', '15:00', '15:59', 'partial'],
+    ['ends at 4 PM', '15:00', '16:00', 'partial'],
+    ['starts at 3:59 PM and reaches past 4 PM', '15:59', '16:01', 'counted'],
+    ['starts at 4 PM', '16:00', '16:01', 'counted'],
+  ])('S-01.41 S-04 in all three figures, the last nap of both days %s', (_label, from, to, expected) => {
+    const log = [older, sleep(1, jan(`11 ${from}`), jan(`11 ${to}`)), night(2, jan('12 00:30'), jan('12 06:30')), sleep(3, jan(`12 ${from}`), jan(`12 ${to}`))];
+    expect(states3(log)).toEqual([expected, expected, expected]);
+  });
+
+  test('S-01.41 bedtime at 12:30 AM and a last nap ending 5:45 PM, everything logged: a full day', () => {
+    const log = [
+      older,
+      sleep(1, jan('11 09:00'), jan('11 11:00')),
+      sleep(2, jan('11 15:30'), jan('11 17:45')),
+      night(3, jan('12 00:30'), jan('12 07:30')),
+      sleep(4, jan('12 10:00'), jan('12 11:30')),
+      sleep(5, jan('12 15:30'), jan('12 17:45')),
+      night(6, jan('13 00:30'), jan('13 07:30')),
+    ];
+    expect(states3(log)).toEqual(['counted', 'counted', 'counted']);
+  });
+
+  test.each([
+    ['back', '2026-11-01', est],
+    ['forward', '2027-03-14', edt],
+  ])('S-01.41 / TZ-04 the clocks go %s: 4 PM by the clock', (_way, day, wall) => {
+    const morning = night(2, wall(`${day} 03:30`), wall(`${day} 06:00`));
+    const at = (from: string, to: string) => [night(90, edt('2026-10-05 20:00'), edt('2026-10-06 06:00')), morning, sleep(3, wall(`${day} ${from}`), wall(`${day} ${to}`))];
+    const now = edt('2027-04-01 12:00');
+    expect(states3(at('15:00', '16:00'), day, now)[1]).toBe('partial');
+    expect(states3(at('16:00', '16:01'), day, now)[1]).toBe('counted');
+    expect(statsDays(day, day, NY)[0]!.atNight).toBe(wall(`${day} 16:00`));
   });
 });
 
