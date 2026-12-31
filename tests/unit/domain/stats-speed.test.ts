@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
 import { diaperFigures } from '../../../src/domain/stats/diapers';
 import { feedFigures } from '../../../src/domain/stats/feeds';
+import { patternFigures } from '../../../src/domain/stats/pattern';
 import type { StatsData } from '../../../src/domain/stats/days';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
 import type { Entry } from '../../../src/domain/types';
@@ -42,18 +43,23 @@ describe('S-08.1 the figures for 92 days', () => {
     let best = Infinity;
     let columns = 0;
     let counted = [0, 0];
+    let drawn = [0, 0, 0];
     for (let i = 0; i < 5; i++) {
       const t0 = performance.now();
       const days = statsDays(from, to, NY);
       const vm = sleepVm(sleepFigures(data, days), 0);
       const feeds = feedFigures(data, days, NY, 'us');
       const diapers = diaperFigures(data, days);
+      const pattern = patternFigures(data, days, NY);
       best = Math.min(best, performance.now() - t0);
       columns = vm.perDay.columns.length + vm.longest.columns.length;
       counted = [feeds.averages.feeds.days, diapers.averages.wet.days];
+      drawn = [pattern.days.length, pattern.days.flatMap((d) => d.bars).length, pattern.days.flatMap((d) => d.feeds).length];
     }
     expect(columns).toBe(184);
     expect(Math.min(...counted)).toBeGreaterThan(0); // the made-up days have feeds and diapers to work on
+    expect(drawn[0]).toBe(92);
+    expect(Math.min(...drawn)).toBeGreaterThan(0); // and sleep and feeds to draw
     expect(best).toBeLessThan(LIMIT_MS);
   });
 });
