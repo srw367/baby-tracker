@@ -9,10 +9,12 @@
 #   SRW 12/30/26 - Fixes after review: times, long naps, minute columns, quotes, messages (#246)
 #   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
 #   SRW 12/31/26 - Place column, --corrects, --undo, row reader split (#246: D-05, D-09, F-16)
+#   SRW 12/31/26 - Older files refused, nothing replaced, ids checked against the entry (#246: D-05, D-09)
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import io
@@ -638,46 +640,44 @@ class RowReader:
         """
         minutes = {side: self.cells.minutes(row.get(f"{side}min", ""), f"{side.title()} min")
                    for side in ("left", "right")}
-        left, right = (bool(value) for value in minutes.values())
-        from_minutes = "both" if left and right else "left" if left else "right" if right else None
-        written = self.cells.side(row.get("side", "")) if row.get("side") or from_minutes is None else None
-        zero = any(value == 0 and written in (side, "both") for side, value in minutes.items())
-        if zero or (written and from_minutes and written != from_minutes):
-            raise Refused("Side does not agree with Left min and Right min. Correct one of them.")
-        if from_minutes is None:
-            return written
+        disagrees = Refused("Side does not agree with Left min and Right min. Correct one of them.")
+        timed = [side for side, value in minutes.items() if value]  # the sides with more than 0 minutes
+        if not timed:  # the minutes say nothing, so Side must, and not a side with 0 minutes
+            side = self.cells.side(row.get("side", ""))
+            if any(minutes[one] == 0 for one in (minutes if side == "both" else (side,))):
+                raise disagrees
+            return side
+        from_minutes = "both" if len(timed) == 2 else timed[0]
+        if row.get("side") and self.cells.side(row["side"]) != from_minutes:
+            raise disagrees
         found.warn(f"Left min and Right min only say which side. Side taken: {from_minutes}. "
                    "The minutes are not imported.")
         return from_minutes
 
 
 class EntryIds:
-    """ Makes the same id for the same row every time, so importing a table twice adds nothing and a correction
-    leaves the rows that did not change alone.
+    """ Makes an id from what an entry stores. So the same row gives the same id every time, and the id of an entry
+    in a file can be computed again from the file.
     """
 
-    def cells(self, record: Record, zone_name: str) -> str:
-        """ Everything a row says, as it was read: 3.5 and 3.50 are the same.
+    CONTENT: tuple[str, ...] = ("kind", "start", "startZone", "end", "endZone", "location", "comment", "details")
 
-            :param record: The row
-            :param zone_name: Zone of the times; another zone makes other entries
-            :return cells: One text for all of them
+    def content(self, entry: dict) -> str:
+        """ What the row says, as it is stored: 3.5 and 3.50 are the same, another zone is another entry.
+
+            :param entry: An entry, with or without its id
+            :return content: One text for all of it
         """
-        return json.dumps([record.day.isoformat(), f"{record.clock:%H:%M}",
-                           None if record.until is None else f"{record.until:%H:%M}", record.what, record.side,
-                           None if record.amount is None else f"{record.amount:.2f}", record.milk, record.place,
-                           record.comment, zone_name], ensure_ascii=False)
+        return json.dumps({key: entry[key] for key in self.CONTENT}, ensure_ascii=False, sort_keys=True)
 
-    def make(self, record: Record, zone_name: str, number: int) -> str:
-        """ Hash the cells into an id of UUID v4 form.
+    def make(self, content: str, number: int) -> str:
+        """ Hash the content into an id of UUID v4 form.
 
-            :param record: The row
-            :param zone_name: Zone of the times
+            :param content: What the entry stores
             :param number: 0 for the first such row, 1 for the second, and so on
             :return id: UUID text
         """
-        name = f"paper-log|{self.cells(record, zone_name)}|{number}"
-        digest = hashlib.sha256(name.encode("utf-8")).digest()
+        digest = hashlib.sha256(f"paper-log|{content}|{number}".encode()).digest()
         return str(uuid.UUID(bytes=digest[:16], version=4))
 
 
@@ -718,7 +718,7 @@ class Backup:
             :return result: File content and what changed
         """
         old = [] if earlier is None else earlier.entries
-        gone = {entry["id"] for entry in old if entry["deleted"]}
+        gone = frozenset() if earlier is None else earlier.gone
         before = {entry["id"] for entry in old} - gone
         entries = self._entries(records, gone)
         now = {entry["id"] for entry in entries}
@@ -750,7 +750,7 @@ class Backup:
                 "sharedSettings": []}
         return json.dumps(file, ensure_ascii=False, separators=(",", ":"))
 
-    def _entries(self, records: list[Record], gone: set[str]) -> list[dict[str, object]]:
+    def _entries(self, records: list[Record], gone: frozenset[str]) -> list[dict[str, object]]:
         """ Build the entries of the table. Equal rows are numbered. A number whose id was deleted is passed over,
         because the app never brings back a deleted entry.
 
@@ -758,22 +758,22 @@ class Backup:
             :param gone: Ids deleted by earlier files
             :return entries: One per row
         """
-        numbers: Counter[str] = Counter()  # next number to try, by the cells of the row
+        numbers: Counter[str] = Counter()  # next number to try, by content
         entries = []
         for record in records:
-            cells = self.ids.cells(record, self.zone_name)
-            number = numbers[cells]
-            while (entry_id := self.ids.make(record, self.zone_name, number)) in gone:
+            entry = self.entry(record)
+            content = self.ids.content(entry)
+            number = numbers[content]
+            while (entry_id := self.ids.make(content, number)) in gone:
                 number += 1
-            numbers[cells] = number + 1
-            entries.append(self._entry(record, entry_id))
+            numbers[content] = number + 1
+            entries.append({"id": entry_id, **entry})
         return entries
 
-    def _entry(self, record: Record, entry_id: str) -> dict[str, object]:
-        """ Build one entry with the app's fields.
+    def entry(self, record: Record) -> dict[str, object]:
+        """ Build one entry with the app's fields, all but its id.
 
             :param record: One row
-            :param entry_id: Its id
             :return entry: The entry
         """
         end = record.end
@@ -793,7 +793,7 @@ class Backup:
         else:
             kind, details = "diaper", {"type": record.what}
         made = record.start if record.end is None else record.end
-        return {"id": entry_id, "kind": kind, "schemaVersion": self.SCHEMA_VERSION, "createdBy": self.PAPER_LOG,
+        return {"kind": kind, "schemaVersion": self.SCHEMA_VERSION, "createdBy": self.PAPER_LOG,
                 "createdAt": made, "updatedAt": made, "rev": None, "deleted": 0, "start": record.start,
                 "startZone": self.zone_name, "end": end, "endZone": None if end is None else self.zone_name,
                 "running": 0, "location": self.places.location(record.place), "comment": record.comment,
@@ -809,16 +809,19 @@ class EarlierBackup:
                                         "deleted", "start", "startZone", "end", "endZone", "running", "location",
                                         "comment", "details"))
     KINDS: tuple[str, ...] = ("diaper", "feed", "sleep")
-    ID: str = r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
 
-    def __init__(self, text: str, now: datetime) -> None:
+    def __init__(self, text: str, now: datetime, ids: EntryIds | None = None) -> None:
         """ Read and check the file.
 
             :param text: File content
             :param now: Time of this run
+            :param ids: Id maker that made the file
         """
         try:
             file = json.loads(text)
+            json.dumps(file, ensure_ascii=False).encode()  # fails on half of an emoji, which can't be written back
+        except UnicodeEncodeError:
+            raise Refused("It holds a broken character.") from None
         except (ValueError, RecursionError):
             file = None
         if not isinstance(file, dict) or file.get("format") != Backup.FORMAT:
@@ -827,17 +830,43 @@ class EarlierBackup:
             raise Refused("This script did not make it: it may be a backup exported from the app.")
         if file.get("schemaVersion") != Backup.SCHEMA_VERSION:
             raise Refused("It was made by another version of this script or of the app.")
-        entries = file.get("entries")
-        if not isinstance(entries, list) or file.get("places") != [] or file.get("sharedSettings") != []:
+        entries, exported_at = file.get("entries"), file.get("exportedAt")
+        if (not isinstance(entries, list) or not entries or type(exported_at) is not int or file.get("places") != []
+                or file.get("sharedSettings") != []):
             raise Refused("It holds something this script does not write.")
         latest = int(now.timestamp() * 1000) + 24 * 3_600_000  # the app refuses a time further ahead
-        ids: set[str] = set()
         for entry in entries:
             self._check(entry, latest)
-            if entry["id"] in ids:
-                raise Refused("The same id is in it twice.")
-            ids.add(entry["id"])
+        self._check_ids(entries, ids or EntryIds())
         self.entries: list[dict] = entries
+        self.exported_at: int = exported_at
+        self.live = [entry for entry in entries if not entry["deleted"]]
+        self.all_ids = frozenset(entry["id"] for entry in entries)
+        self.gone = self.all_ids - {entry["id"] for entry in self.live}
+
+    def made_from(self, old: EarlierBackup) -> bool:
+        """ Tell a later file: every file holds all the ids of the one it was made from, the deleted ones too.
+
+            :param old: Another backup
+            :return later: True if this one holds all of it, and more entries or more deleted ones
+        """
+        return (self.all_ids >= old.all_ids and self.gone >= old.gone
+                and (self.all_ids, self.gone) != (old.all_ids, old.gone))
+
+    def _check_ids(self, entries: list[dict], ids: EntryIds) -> None:
+        """ Refuse an id this script did not give. Otherwise an edited file could delete an entry logged in the app.
+        Equal entries are numbered from 0 without a gap, so their ids are known.
+
+            :param entries: Entries that passed _check
+            :param ids: Id maker
+        """
+        found: dict[str, list[str]] = {}  # ids by content
+        for entry in entries:
+            found.setdefault(ids.content(entry), []).append(entry["id"])
+        for content, given in found.items():
+            if set(given) != {ids.make(content, number) for number in range(len(given))}:
+                raise Refused("An id in it does not fit its entry: the file was changed by hand, or an earlier "
+                              "version of this script made it.")
 
     def _check(self, entry: object, latest: int) -> None:
         """ Refuse an entry this script would not have written.
@@ -849,8 +878,7 @@ class EarlierBackup:
                 or entry["schemaVersion"] != Backup.SCHEMA_VERSION or entry["kind"] not in self.KINDS):
             raise Refused("An entry in it was not made by this script.")
         flag = entry["deleted"]
-        if (not isinstance(entry["id"], str) or not re.fullmatch(self.ID, entry["id"]) or type(flag) is not int
-                or flag not in (0, 1)):
+        if not isinstance(entry["id"], str) or type(flag) is not int or flag not in (0, 1):
             raise Refused("An entry in it has a damaged id or deleted mark.")
         times = [entry["start"], entry["createdAt"], entry["updatedAt"]]
         if entry["end"] is not None:
@@ -922,11 +950,37 @@ class Converter:
         if not rows:
             problems.append(Note(0, "The table has no rows."))
         warnings += self._warnings(records) + self.rows.places.warnings(records)
+        if earlier is not None:
+            warnings += self._fewer_of_identical(records, earlier)
         warnings.sort(key=lambda note: note.line)
         if problems:
             return Result(records, problems, warnings, None)
         backup, changes = Backup(self.zone.name, self.ids).build(records, now, earlier)
         return Result(records, problems, warnings, backup, None if earlier is None else changes)
+
+    def _fewer_of_identical(self, records: list[Record], earlier: EarlierBackup) -> list[Note]:
+        """ Point out identical rows of which the table now has fewer, but not none.
+
+            :param records: Rows without problems
+            :param earlier: The backup this table corrects
+            :return warnings: One note per group, on its first row
+        """
+        before = Counter(self.ids.content(entry) for entry in earlier.live)
+        backup = Backup(self.zone.name, self.ids)
+        now: dict[str, list[Record]] = {}  # rows by content
+        for record in records:
+            now.setdefault(self.ids.content(backup.entry(record)), []).append(record)
+        warnings = []
+        for content, rows in now.items():
+            if len(rows) < before[content]:
+                first = rows[0]
+                clock = first.clock.strftime("%I:%M %p").lstrip("0")
+                said = f"{first.day.month}/{first.day.day}/{first.day.year} {clock}"
+                warnings.append(Note(first.line, f"The old file has {before[content]} rows like this one "
+                                                 f"({first.what}, {said}) and the table now has "
+                                                 f"{len(rows)}. The script can't know which of them may have been "
+                                                 "deleted in the app, so look there after the import."))
+        return warnings
 
     def _warnings(self, records: list[Record]) -> list[Note]:
         """ Point out what is allowed but looks odd: rows out of order, long or overlapping sleeps, repeated rows.
@@ -966,6 +1020,8 @@ class Converter:
 class Command:
     """ The command line: py -3 convert.py table.csv"""
 
+    PART: str = ".paper-log-part"  # end of the temporary file's name; .gitignore has it
+
     def run(self, args: list[str] | None = None) -> int:
         """ Do what the command line asks.
 
@@ -997,6 +1053,11 @@ class Command:
             earlier = self._earlier(options.corrects)
             if earlier is None:
                 return 1
+            others = sorted({entry["startZone"] for entry in earlier.live} - {options.zone})
+            if others:
+                print(f"{options.corrects} was made with the time zone {others[0]}, and this run uses {options.zone}. "
+                      f"Run again with --zone {others[0]}. Nothing was written.")
+                return 1
         out: Path = options.output or self._default_name(table, earlier is not None)
         result = self._check(options, earlier)
         if result is None:
@@ -1006,12 +1067,10 @@ class Command:
         self._summary(result.records, options.zone)
         if result.changes is not None:
             self._changes(options.corrects, result.changes)
-        elif options.force:
-            print("Warning. Without --corrects, rows that changed since an earlier import come in a second time.")
         code = self._write(out, result.backup, options, table)
         if code == 0:
-            print("Keep this file, outside the repository folder. Once it is imported, it is the one to give to "
-                  "--corrects or --undo.")
+            print("Keep this file, outside the repository folder. It is now the one to give to --corrects or --undo, "
+                  "also if you never import it.")
         return code
 
     def _undo(self, options: argparse.Namespace) -> int:
@@ -1028,13 +1087,13 @@ class Command:
         if earlier is None:
             return 1
         out: Path = options.output or old.with_name(f"baby-tracker-undo-{old.stem.removeprefix('baby-tracker-')}.json")
-        live = sum(not entry["deleted"] for entry in earlier.entries)
-        print(f"{live} entries will be deleted when you import this file, with any changes made to them in the app.")
+        print(f"{len(earlier.live)} entries will be deleted when you import this file, with any changes made to them "
+              "in the app.")
         print("Entries logged in the app are not touched.")
         code = self._write(out, Backup.undo(earlier, int(datetime.now(UTC).timestamp() * 1000)), options)
         if code == 0:
-            print(f"Nothing is deleted until you import it. To bring the rows in again later, run your table with "
-                  f"--corrects {out}")
+            print("Nothing is deleted until you import it. To bring the rows in again later, run your table with "
+                  f"--corrects {self._quoted(out)}")
         return code
 
     def _earlier(self, path: Path) -> EarlierBackup | None:
@@ -1044,13 +1103,44 @@ class Command:
             :return earlier: The backup, or None
         """
         try:
-            return EarlierBackup(path.read_bytes().decode("utf-8-sig"), datetime.now(UTC))
+            earlier = self._read(path)
         except OSError as error:
             print(f"Can't open {path}: {error.strerror}. Nothing was written.")
         except (Refused, UnicodeDecodeError) as error:
             reason = str(error) if isinstance(error, Refused) else "It is not a baby tracker backup."
-            print(f"{path} can't be used. {reason} Give a file that convert.py wrote. Nothing was written.")
+            print(f"{path} can't be used. {reason} Nothing was written.")
+        else:
+            later = self._later(path, earlier)
+            if later is None:
+                return earlier
+            print(f"{path} is not the newest file: {self._quoted(later)} was made from it. Use that one, because with "
+                  "an older file rows can be lost or come in twice. Nothing was written.")
         return None
+
+    def _read(self, path: Path) -> EarlierBackup:
+        """ Read one backup of this script.
+
+            :param path: The file
+            :return backup: The backup; raises OSError or ValueError if it can't be used
+        """
+        return EarlierBackup(path.read_bytes().decode("utf-8-sig"), datetime.now(UTC))
+
+    def _later(self, old: Path, earlier: EarlierBackup) -> Path | None:
+        """ Look in the folder of the old file for files that were made from it.
+
+            :param old: The file given
+            :param earlier: Its content
+            :return later: The last of the chain, or None
+        """
+        later = []
+        for path in old.parent.glob("*.json", case_sensitive=False):
+            try:
+                other = self._read(path)
+            except (OSError, ValueError):  # not a file this script can read, so none of its business
+                continue
+            if other.made_from(earlier):
+                later.append((len(other.all_ids), len(other.gone), other.exported_at, path))
+        return max(later)[-1] if later else None
 
     def _default_name(self, table: Path, correction: bool) -> Path:
         """ Name the backup after the table. A correction gets the next free number, so no earlier file is replaced.
@@ -1106,11 +1196,10 @@ class Command:
         parser = argparse.ArgumentParser(description="Turn a table of paper logs into a baby tracker backup file.")
         parser.add_argument("table", type=Path, nargs="?", help="CSV file")
         parser.add_argument("--corrects", type=Path, metavar="OLD.json",
-                            help="the backup of the last import: changed and removed rows are replaced")
+                            help="the newest backup the script made: changed and removed rows are replaced")
         parser.add_argument("--undo", type=Path, metavar="OLD.json",
                             help="no table: write a file that deletes every entry of this backup")
         parser.add_argument("-o", "--output", type=Path, help="backup file to write (default: next to the table)")
-        parser.add_argument("--force", action="store_true", help="replace the backup file if it exists")
         parser.add_argument("--zone", type=str.strip, default="America/New_York",
                             help="time zone of the paper log, as Area/City (default: Eastern)")
         parser.add_argument("--24h", dest="h24", action="store_true", help="times without AM or PM are 24-hour times")
@@ -1143,36 +1232,73 @@ class Command:
         print(f"Compared with {old.name}: {changes.new} new, {changes.unchanged} unchanged, {changes.deleted} to be "
               "deleted.")
         print("A row you changed counts as one new entry and one to be deleted.")
+        if changes.deleted and not changes.unchanged:
+            print(f"Warning. Nothing in {old.name} is unchanged in this table. If this is not the table it was made "
+                  "from, don't import the new file: it deletes every entry of that one.")
 
     def _write(self, out: Path, backup: str, options: argparse.Namespace, table: Path | None = None) -> int:
-        """ Write the file without replacing anything by accident.
+        """ Write the file whole or not at all, and never in place of another.
 
             :param out: Where it goes
             :param backup: File content
             :param options: Parsed command line
-            :param table: The table file, which is never written over
+            :param table: The table file
             :return code: 0 when written
         """
         if table is not None and out.exists() and out.samefile(table):
             print("The backup can't be written over the table. Choose another name with -o.")
             return 1
+        if out.is_dir():
+            print(f"{out} is a folder. Give -o the name of a file. Nothing was written.")
+            return 1
+        part = out.with_name(f"{out.name}.{uuid.uuid4().hex[:8]}{self.PART}")
         try:
-            with out.open("w" if options.force else "x", encoding="utf-8", newline="") as file:
+            with part.open("x", encoding="utf-8", newline="") as file:
                 file.write(backup)
+            self._move(part, out)
         except FileExistsError:
             if options.corrects is None and options.undo is None:
                 print(f"{out} is already there. Nothing was written. To correct rows you already imported, run again "
-                      "with --corrects and the file you imported last: the old versions are then deleted in the app. "
-                      "To replace the file instead, add --force.")
+                      "with --corrects and the newest file the script made. Delete that file yourself only if it was "
+                      "never imported.")
             else:
-                print(f"{out} is already there. Nothing was written. Choose another name with -o, or add --force to "
-                      "replace it.")
+                print(f"{out} is already there. Nothing was written. Choose another name with -o. Delete that file "
+                      "yourself only if it was never imported.")
             return 1
         except OSError as error:
-            print(f"Can't write {out}: {error.strerror}")
+            print(f"Can't write {out}: {error.strerror}. Nothing was written.")
             return 1
+        finally:
+            with contextlib.suppress(OSError):
+                part.unlink(missing_ok=True)
         print(f"Wrote {out}")
         return 0
+
+    def _move(self, part: Path, out: Path) -> None:
+        """ Give the finished file its name, without replacing a file that is there.
+
+            :param part: The temporary file
+            :param out: Its name from now on
+        """
+        try:
+            out.hardlink_to(part)  # fails if the name is taken, on Windows and macOS
+        except FileExistsError:
+            raise
+        except OSError:  # a disk without hard links, such as a USB stick
+            if out.exists():
+                raise FileExistsError from None
+            part.rename(out)
+
+    def _quoted(self, path: Path) -> str:
+        """ Quote a path so that it can be pasted in PowerShell and in a Mac terminal.
+
+            :param path: The path
+            :return quoted: In double quotes; in single quotes if it has a sign that double quotes would change
+        """
+        text = str(path)
+        if re.search(r'[$`!"\u201c-\u201e]', text):  # PowerShell takes curly double quotes as quotes too
+            return "'" + text.replace("'", "''") + "'"
+        return f'"{text}"'
 
 
 if __name__ == "__main__":

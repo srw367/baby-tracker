@@ -1193,13 +1193,13 @@ def test_d09_a_failed_write_leaves_nothing(tmp_path: Path, monkeypatch: pytest.M
             "--undo": [mode, str(first)]}[mode]
     real = Path.open
 
-    def full(path: Path, how: str = "r", *rest: object, **named: object) -> object:
+    def full(path: Path, mode: str = "r", *rest: object, **named: object) -> object:
         """ Open as usual, but give a full disk to whoever writes.
 
             :return file: The open file
         """
-        file = real(path, how, *rest, **named)
-        return FullDisk(file) if how in ("w", "x") else file
+        file = real(path, mode, *rest, **named)
+        return FullDisk(file) if mode in ("w", "x") else file
 
     monkeypatch.setattr(Path, "open", full)
     capsys.readouterr()
