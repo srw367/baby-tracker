@@ -40,13 +40,6 @@ jobs:
           path: dist
           if-no-files-found: error
           retention-days: 1
-      # Pages gets the old copy (#275): the same source plus one line, scanned like dist.
-      - run: npm run build:old
-      - run: node scripts/check-bundle.mjs dist-old
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
-        with:
-          path: dist-old
 
   # The browser tests, split over parallel jobs (#175). Never build here.
   e2e:
@@ -84,7 +77,7 @@ jobs:
       - run: test -s dist/index.html && test -s dist/sw.js || { echo '::error::dist from the test job is missing or empty'; exit 1; }
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
 
-  # The home server (#232). Its own job: the app's jobs and the Pages deploy do not depend on it.
+  # The home server (#232). Its own job: the app's jobs do not depend on it.
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -103,7 +96,7 @@ jobs:
       - run: python -m pytest
 
   # Two phones and the real server: the sync simulation and cases (#242), which the test job skips for lack of Python.
-  # Its own job: the app's jobs and the Pages deploy do not depend on it.
+  # Its own job: the app's jobs do not depend on it.
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -126,33 +119,3 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - run: BT_SERVER_PYTHON="$(command -v python)" npm run test:home
       - run: npm run check:bundle:home
-
-  deploy:
-    # No status function here: any need that failed, was cancelled or was skipped skips this job.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, e2e]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-      # Without this a newly queued job cancels the pending one, so an older run
-      # that finishes late could cancel the newest commit's deploy (#144).
-      queue: max
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      # Publish only if this commit is still the head of main (#144).
-      - id: head
-        # A check that answers neither way fails the job instead of skipping in green.
-        run: node scripts/check-deploy-head.mjs && grep -qxE 'current=(true|false)' "$GITHUB_OUTPUT"
-      - id: deployment
-        if: steps.head.outputs.current == 'true'
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

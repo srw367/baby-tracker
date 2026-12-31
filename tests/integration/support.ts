@@ -78,7 +78,7 @@ export async function fixClock(context: BrowserContext, t: number = T) {
 }
 export const setNow = (context: BrowserContext, t: number) => context.clock.setFixedTime(new Date(t));
 /**
- * For a `fixClock` test: a raw write that an open Feed or Sleep screen must not see (#159, #163). The screen paints from a
+ * For a `fixClock` test: a raw write that an open Feed, Sleep or Outing screen must not see (#159, #163, #239). The screen paints from a
  * first read, then its live query reads again on a timer; if that read saw the write, the chooser would rightly give way to
  * the running timer before the tap. Pausing the clock runs what is due, so that read starts before the write, and nothing
  * reads again. The clock then runs again with the same fixed time.

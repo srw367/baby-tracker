@@ -129,7 +129,7 @@ task list; this file is the running status and the usage budget.
 
 ## Status
 
-As of 2026-12-30, 22:45 UTC. The real server runs on the Pi and the first phone uses it; the second phone follows. After that feature work pauses for faster tests and lower usage (decision 418). Phase 2 comes before Phase 4 (PO, 2026-12-29). GitHub Issues are the task list; this is the summary.
+As of 2026-12-31, 01:00 UTC. Both phones are on the real app on the Pi and sync both ways. Next: charts and stats (decision 419). GitHub Issues are the task list; this is the summary.
 
 | Item | State |
 | --- | --- |
@@ -137,10 +137,13 @@ As of 2026-12-30, 22:45 UTC. The real server runs on the Pi and the first phone 
 | Phase 2, piece 2: "Logged twice?" (D-12, #250) | Live (PR #251) |
 | Phase 2, pieces 3 to 7: server, sync, connect screens, backup and restore | Merged (PR #257, #261, #265, #269). The PO has read and approved the Python (decision 410) |
 | Phase 2, piece 8: on the Pi with test data (#260) | Runs; both phones synced, and the Pi came back by itself after a restart. To do: backup and restore (USB drive), time zone cases |
-| Phase 2, pieces 9 and 10: the real move (#256) | Real server installed, first phone moved. To do: second phone, backup and restore test on a USB drive, network rules, last Pages release marked as the old copy |
+| Phase 2, pieces 9 and 10: the real move (#256) | Done on both phones. To do: backup and restore test on a USB drive, network rules |
+| #275 the old address marked as the old copy | Merged (PR #276); `main` no longer deploys to Pages |
 | #266 both phones ask after a conflict | Merged (PR #269, ADR 0077) |
-| #271 faster tests | In progress (PR #272) |
-| After the pause: #270 rare sync cases first, then #246 paper logs from a table, #226 "Mixed with", Phase 4 | Waiting |
+| #271 faster tests | Points 1 and 2 merged (PR #272): a full run takes about 8 minutes. #239 and #249, unreliable tests, fixed (PR #279). Point 3 open |
+| #270 rare sync cases | Item 1 merged (PR #277), not yet on the Pi. Items 2 and 3 open |
+| Phase 4 charts and stats | Being designed (PR #278); #274 first |
+| After that: #246 paper logs, then #226 "Mixed with" once the Pi has a backup | Waiting |
 | Phase 1 features | Built and deployed; exit accepted by the PO on 2026-12-14 (#14). Home time zone setting (#133) deployed |
 | Phase 1b (medicine, temperature) | Built, reviewed and deployed; gate conditions fixed (#123). Left: PO wording for F-21 and F-10, and phone checks 1, 2, 3 and 5 |
 | #101 flaky browser tests, #113 dropped taps | Merged (PR #115, #119) and deployed |

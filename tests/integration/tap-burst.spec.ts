@@ -2,11 +2,13 @@
 // somewhere else or said something else when the burst began; steady taps do get through; normal use is not slowed.
 // The page clock is paused, so every gap between taps is exact whatever the machine load. Synthetic data only.
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { sharePlatform } from '../../src/ui/files';
+import { savedText } from '../../src/ui/view/export-vm';
 import {
   HOUR, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
   addPlaces, allEntries, boxOf, btn, deleteRaw, entryOf, getAll, goTo, goToReady, main, ofKind, open, patchRaw, ratingBtn, seedBottle, seedBreast, seedSleep, segsOf, skipBtn, sleepDetails, timers, toast, undoBtn, type Box,
 } from './support';
-import { TXT, installShareStub, sharedFiles } from './transfer-support';
+import { installShareStub, sharedFiles } from './transfer-support';
 
 test.use({ timezoneId: 'America/New_York' });
 test.describe.configure({ mode: 'parallel' }); // many short independent tests
@@ -517,8 +519,13 @@ test.describe('the sweep', () => {
   });
 
   test('D-09 quick taps on Export do not reach "Save file"', async ({ page, context, baseURL }) => {
+    // "Save file" shares on Apple devices and downloads elsewhere (ADR 0063): both ways out are counted.
     await installShareStub(page, 'share');
+    const downloads: string[] = [];
+    page.on('download', (d) => downloads.push(d.suggestedFilename()));
     await boot(page, context, baseURL, { viewport: LARGE, wide: false }, '#/settings');
+    const platform = sharePlatform(await page.evaluate(() => navigator.userAgent));
+    const files = async () => [(await sharedFiles(page)).length, downloads.length];
     const exportBtn = btn(page, 'Export backup (JSON)');
     await exportBtn.click();
     const save = btn(page, 'Save file');
@@ -530,13 +537,13 @@ test.describe('the sweep', () => {
     await burst(page, 'touch', p, [100, 300], () => expect(save).toBeVisible());
     expect(on(p, await boxOf(save, 'Save file'))).toBe(true);
     await settle(page);
-    expect(await sharedFiles(page)).toHaveLength(0);
-    // A share is asynchronous: a deliberate Save must then give exactly one file, so no tap of the burst had shared one.
+    expect(await files()).toEqual([0, 0]);
+    // A share or download is asynchronous: a deliberate Save must then give exactly one file, so no tap of the burst had made one.
     await run(page, 500);
     await save.click();
     await run(page, 500);
-    await until(page, () => main(page).getByText(TXT.checkHint).isVisible());
-    expect(await sharedFiles(page)).toHaveLength(1);
+    await until(page, () => main(page).getByText(savedText(platform, 'json'), { exact: true }).isVisible());
+    await expect.poll(files).toEqual(platform === 'apple' ? [1, 0] : [0, 1]);
   });
 });
 
@@ -590,11 +597,13 @@ test.describe('normal use', () => {
     await expect(prev).toBeVisible();
     await pause(page);
     const p = await at(prev);
-    for (const day of ['2027-01-14', '2027-01-13', '2027-01-12']) {
+    for (const [day, title] of [['2027-01-14', 'Yesterday'], ['2027-01-13', 'Wed, Jan 13'], ['2027-01-12', 'Tue, Jan 12']] as const) {
       await run(page, 200);
       await tap(page, 'touch', p);
       await expect(page).toHaveURL(new RegExp(`#/timeline/${day}$`));
-      await until(page, async () => (await main(page).locator('.day-title').textContent()) !== ''); // loaded
+      // The new day has loaded. Its title, not any title: the hash changes before the new screen is up, and until then
+      // the old screen's title is still there (Chromium, #249).
+      await until(page, async () => (await main(page).locator('.day-title').textContent()) === title);
     }
   });
 

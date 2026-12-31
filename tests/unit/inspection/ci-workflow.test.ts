@@ -42,48 +42,21 @@ describe('P-09 CI workflow hardening (#20)', () => {
     for (const l of uses) expect(l).toMatch(/uses:\s*[\w.-]+\/[\w./-]+@[0-9a-f]{40}(\s|$)/);
   });
 
-  test('P-09 the deploy job permissions are exactly contents: read, pages: write, id-token: write', () => {
-    const deploy = block(/^  deploy:\s*$/, 2);
-    const i = deploy.findIndex((l) => l === 'permissions:');
-    expect(i).toBeGreaterThanOrEqual(0);
-    const perms: string[] = [];
-    for (let j = i + 1; j < deploy.length && /^[\w-]+:\s*\w+$/.test((deploy[j] ?? '')) && !/^(concurrency|environment|steps):/.test((deploy[j] ?? '')); j++) perms.push((deploy[j] ?? ''));
-    expect(perms.sort()).toEqual(['contents: read', 'id-token: write', 'pages: write']);
+  test('P-09 #275 the only permission in the workflow is contents: read, and no job sets its own', () => {
+    expect(lines.filter((l) => /\bpermissions["']?\s*:/.test(l))).toEqual(['permissions:']);
+    expect(text).not.toMatch(/\b(pages|id-token)["']?\s*:\s*["']?write|write-all/);
   });
 });
 
-describe('#144 pages deploy order', () => {
-  const deploy = block(/^  deploy:\s*$/, 2).filter((l) => !l.startsWith('#'));
-  const steps: string[][] = [];
-  for (const l of deploy.slice(deploy.indexOf('steps:') + 1)) {
-    if (l.startsWith('- ')) steps.push([l]);
-    else steps.at(-1)?.push(l);
-  }
-  const head = steps.findIndex((s) => s[0] === '- id: head');
-  const publish = steps.findIndex((s) => s.some((l) => l.includes('actions/deploy-pages@')));
-
-  test('#144 deploys queue one behind another and none is cancelled', () => {
-    const i = deploy.indexOf('concurrency:');
-    expect(i).toBeGreaterThanOrEqual(0);
-    expect(deploy.slice(i + 1, deploy.indexOf('environment:'))).toEqual([
-      'group: pages',
-      'cancel-in-progress: false',
-      'queue: max',
-    ]);
+describe('P-01 #275 main no longer deploys to Pages', () => {
+  test('P-01 #275 the jobs are test, e2e, server and sync: none deploys', () => {
+    const all = lines.slice(lines.indexOf('jobs:') + 1);
+    expect(all.flatMap((l) => /^  ([\w-]+):/.exec(l)?.[1] ?? [])).toEqual(['test', 'e2e', 'server', 'sync']);
+    expect(text).not.toMatch(/deploy-pages|configure-pages|github-pages|gh-pages|environment:/);
   });
 
-  test('#144 the head step runs the check and fails unless it answered true or false', () => {
-    expect(steps[head]).toEqual([
-      '- id: head',
-      `run: node scripts/check-deploy-head.mjs && grep -qxE 'current=(true|false)' "$GITHUB_OUTPUT"`,
-    ]);
-  });
-
-  test('#144 the publish step comes after the head step and runs only when it said true', () => {
-    expect(head).toBeGreaterThanOrEqual(0);
-    expect(publish).toBeGreaterThan(head);
-    expect(steps[publish]).toContain("if: steps.head.outputs.current == 'true'");
-    expect(steps.filter((s) => s.some((l) => l.includes('actions/deploy-pages@')))).toHaveLength(1);
+  test('P-01 #275 no step uploads a Pages artifact or builds the old copy', () => {
+    expect(text).not.toMatch(/upload-pages-artifact|build:old|dist-old/);
   });
 });
 
@@ -91,7 +64,6 @@ describe('#175 browser tests in parallel jobs', () => {
   const job = (name: string) => block(new RegExp(`^  ${name}:\\s*$`), 2).filter((l) => !l.startsWith('#'));
   const unit = job('test');
   const e2e = job('e2e');
-  const deploy = job('deploy');
   const runs = (j: string[]) => j.flatMap((l) => /^(?:- )?run: (.*)$/.exec(l)?.[1] ?? []);
   // The lines of the one step that uses the action, from its uses: line to the next step.
   const step = (j: string[], action: string) => {
@@ -144,12 +116,7 @@ describe('#175 browser tests in parallel jobs', () => {
     expect(lines.filter((l) => /npm run build(\s|$)/.test(l))).toHaveLength(1);
   });
 
-  test('#175 deploy needs the unit job and every shard, and no condition lets it run without them', () => {
-    expect(deploy).toContain('needs: [test, e2e]');
-    // Without a status function GitHub adds success(), so a failed, cancelled or skipped need skips the job.
-    expect(deploy.slice(0, deploy.indexOf('steps:')).filter((l) => l.startsWith('if:'))).toEqual([
-      "if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
-    ]);
+  test('#175 no condition lets a job run after one it needs has failed', () => {
     expect(text).not.toMatch(/\b(always|failure|cancelled)\s*\(|continue-on-error/);
   });
 
@@ -163,14 +130,11 @@ describe('#175 browser tests in parallel jobs', () => {
       'npm run test:tz -- Pacific/Kiritimati',
       'npm run build',
       'npm run check:bundle',
-      'npm run build:old',
-      'node scripts/check-bundle.mjs dist-old',
     ]);
-    // Only the Pages upload is conditional.
-    expect(unit.filter((l) => /^(- )?if:/.test(l))).toHaveLength(1);
+    expect(unit.filter((l) => /^(- )?if:/.test(l))).toEqual([]);
   });
 
-  test('#175 #275 each upload directly follows the check of the folder it takes, so nothing can change it in between', () => {
+  test('#175 the upload directly follows check:bundle, so nothing can change it in between', () => {
     const tail = unit.slice(unit.indexOf('- run: npm run check:bundle')).map((l) => l.replace(/@[0-9a-f]{40}.*/, '@SHA'));
     expect(tail).toEqual([
       '- run: npm run check:bundle',
@@ -180,12 +144,6 @@ describe('#175 browser tests in parallel jobs', () => {
       'path: dist',
       'if-no-files-found: error',
       'retention-days: 1',
-      '- run: npm run build:old',
-      '- run: node scripts/check-bundle.mjs dist-old',
-      "- if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
-      'uses: actions/upload-pages-artifact@SHA',
-      'with:',
-      'path: dist-old',
     ]);
   });
 
@@ -194,15 +152,8 @@ describe('#175 browser tests in parallel jobs', () => {
     expect(text).not.toMatch(/\benv["']?\s*:/);
   });
 
-  test('#175 only deploy has its own permissions, and nothing runs on pull_request_target', () => {
-    // The two are the top level one and deploy's, both pinned by the P-09 tests.
-    expect(lines.filter((l) => /\bpermissions["']?\s*:/.test(l))).toHaveLength(2);
-    expect(deploy).toContain('permissions:');
+  test('#175 nothing runs on pull_request_target', () => {
     expect(text).not.toContain('pull_request_target');
-  });
-
-  test('#175 Pages publishes the default artifact, with no other name given', () => {
-    expect(text).not.toContain('artifact_name');
   });
 });
 
@@ -260,18 +211,9 @@ describe('#271 the browser shards run in the Playwright image', () => {
   });
 });
 
-describe('D-07 #275 Pages gets the old copy', () => {
+describe('D-07 #275 the old copy stays buildable', () => {
   const root = resolve(__dirname, '../../..');
   const read = (file: string) => readFileSync(resolve(root, file), 'utf8').replace(/\r\n/g, '\n');
-
-  test('D-07 P-01 #275 the only Pages artifact is dist-old, and the browser jobs never see it', () => {
-    expect(lines.filter((l) => l.includes('actions/upload-pages-artifact@'))).toHaveLength(1);
-    const i = lines.findIndex((l) => l.includes('actions/upload-pages-artifact@'));
-    expect(lines.slice(i + 1, i + 3).map((l) => l.trim())).toEqual(['with:', 'path: dist-old']);
-    expect(block(/^  e2e:\s*$/, 2).join('\n')).not.toMatch(/dist-old|build:old/);
-    expect(block(/^  deploy:\s*$/, 2)).toContain('needs: [test, e2e]');
-    expect(block(/^  deploy:\s*$/, 2).join('\n')).not.toMatch(/build:old|npm /);
-  });
 
   test('D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored', () => {
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
