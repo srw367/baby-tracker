@@ -1,6 +1,6 @@
 # Baby Tracker — Requirements
 
-Baseline as of 2026-12-09. 72 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21, F-22 wording changed by PO 2026-12-21, D-12 added 2026-12-28, D-13 added 2026-12-31). Verification for each is in
+Baseline as of 2026-12-09. 78 requirements (S-18 added 2026-12-11, F-22 added 2026-12-21, F-22 wording changed by PO 2026-12-21, D-12 added 2026-12-28, D-13, F-23 and S-19 to S-23 added 2026-12-31). Verification for each is in
 `docs/vv-plan.md`; phase assignment is in `docs/build-plan.md`.
 
 ## Purpose and scope
@@ -51,6 +51,7 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-20 | Temperature entries record an optional method: rectal, forehead, ear or armpit | Should |
 | F-21 | Medicine entries pick from a medicine list preset with Tylenol and Motrin, with others addable; each entry records the dose given (mL or mg), pre-filled with the last dose of that medicine confirmed on this phone (the plain Tylenol and Motrin presets name no strength, so their dose stays empty until typed), and can link to a temperature reading. The app never suggests a dose (changed by PO 2026-12-23 and 2026-12-30) | Must |
 | F-22 | A catch-up screen logs several past entries for one day in one go. Each row is one entry, or one side of a breast feed; side rows close together are saved as one feed. A row holds its kind, its details, and a time (or a start and end for sleep and breast feeds). All rows are checked before anything is saved, are saved together, and one Undo removes them all | Should |
+| F-23 | A sleep logged as a night that starts between noon and 4 PM gets a warning that it looks like a nap, with one tap to change it; it never blocks saving and nothing is changed by itself. Stats name the days that have such an entry (added by PO 2026-12-31) | Must |
 
 ## Statistics
 
@@ -58,7 +59,7 @@ Stats are computed on demand from raw entries and never stored or sent anywhere 
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| S-01 | Total sleep per day and longest stretch, as a chart over the last 7/30 days | Must |
+| S-01 | Total sleep per day (the whole night that ended that morning, as on Home, plus that day's naps) and longest stretch, as a chart over the last 7/30 days (whole nights: changed by PO 2026-12-31) | Must |
 | S-02 | Feeds per day, total bottle volume per day, nursing time per day, average interval between feeds, solids included (nursing time and solids added by PO 2026-12-30) | Must |
 | S-03 | Wet and dirty diaper counts per day | Must |
 | S-04 | 24-hour pattern view (when sleep and feeds happen across days) | Must |
@@ -76,6 +77,11 @@ Stats are computed on demand from raw entries and never stored or sent anywhere 
 | S-16 | Sleep by location: Home vs away, and per location, comparing average put-down rating, time to put down and sleep length, for nights and naps separately, with the number of entries behind each figure | Must |
 | S-17 | Foods list: per food, times tried, average liking, amount eaten, and any reactions, with foods that caused a reaction flagged | Should |
 | S-18 | Home shows the latest medicine (which one and time since) and the latest temperature (reading and time since), each only if logged in the last 24 hours (added by PO 2026-12-11, decision 220) | Must |
+| S-19 | Averages use only full days: today, the first day and partly logged days are drawn hollow and left out, a day with nothing logged is a gap and not a 0, and every average shows how many days it is made of (added by PO 2026-12-31) | Must |
+| S-20 | On every chart with a value per day a day can be chosen, which shows its exact figures and opens that day in the Timeline; every chart can also be shown as a table with the same figures (added by PO 2026-12-31) | Must |
+| S-21 | Stats is a screen of its own in the bottom bar, with the tabs Overview, Sleep, Feeds, Diapers, Health and Outings; no chart depends on color alone, and all are readable in light and dark (added by PO 2026-12-31) | Must |
+| S-22 | Stats say what they leave out: entries that can't be read, and a timer that has run for more than 24 hours (added by PO 2026-12-31) | Must |
+| S-23 | Solids screen, opened from the Feeds tab: solids per day, a section of its own for foods with reactions (date and size of each reaction, and out of how many times), and the foods list of S-17 (added by PO 2026-12-31) | Must |
 
 ## Sync and data storage
 

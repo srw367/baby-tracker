@@ -21,7 +21,7 @@ User needs ─────────── validates ────────�
 | UN-1 | Log any baby event in seconds, one-handed, at night | F-01 to F-07, F-14 to F-21, N-01 to N-04, N-09 |
 | UN-2 | Both parents always see the same, complete record | D-01 to D-07, D-10 to D-13, F-09 |
 | UN-3 | No one outside our household can see the data | P-01 to P-05, P-08, P-09 |
-| UN-4 | Spot patterns and answer pediatrician questions | S-01 to S-17, F-10 to F-13 |
+| UN-4 | Spot patterns and answer pediatrician questions | S-01 to S-17, S-19 to S-23, F-10 to F-13 |
 | UN-5 | Never lose data, with little upkeep and no cost | D-08, D-09, P-06, P-07, N-05 to N-08, N-10 |
 
 ## Test levels
@@ -72,7 +72,8 @@ System tests are a manual checklist rerun before each release.
 | F-20 | T | Integration | Save a reading with each method and one with none; method stored and shown in the timeline |
 | F-21 | T | Integration | Fresh install lists Tylenol and Motrin; add a third medicine; second dose pre-fills the first's amount; dose links to a temperature reading |
 | F-22 | T | Integration | Enter several rows for one day (diaper, bottle, night sleep across midnight, both sides of a breast feed close together); all are checked before anything is saved and saved together, the side rows as one feed; one Undo removes them all; a bad row saves nothing |
-| S-01 | T | Unit | Fixture week: daily sleep totals and longest stretch match a hand calculation, including sleep across midnight |
+| F-23 | T | Unit, integration | Night sleeps starting at 11:59 AM, noon, 3:59 PM and 4 PM: only the middle two give the warning; one tap makes it a nap; it can be kept and saved as a night; Stats name the day |
+| S-01 | T | Unit | Fixture week: daily sleep totals and longest stretch match a hand calculation, including a night across midnight, which counts whole on the day it ended |
 | S-02 | T | Unit | Fixture week: feed counts, bottle volume, mean interval match a hand calculation |
 | S-03 | T | Unit | Fixture week: wet and dirty counts per day correct |
 | S-04 | D | System | 24-hour pattern shows 7 days of fixture data correctly |
@@ -90,6 +91,11 @@ System tests are a manual checklist rerun before each release.
 | S-16 | T | Unit | Fixture with sleeps at Home and 2 other places: Home vs away and per-location averages and counts match a hand calculation |
 | S-17 | T | Unit | Fixture of 5 foods, one with a reaction: counts, average liking and amounts correct; reacting food flagged |
 | S-18 | T | Integration | Home shows the latest medicine and temperature with time since, each only within 24 h of the event time (across midnight and daylight saving); tile text at least 4.5:1 in light and dark; a long medicine name wraps |
+| S-19 | T | Unit, integration | Fixture with a full, a partly logged, an empty, a first and the current day: only full days are in the average, the number of days is right, and hollow bars and gaps are drawn |
+| S-20 | T | Integration | Choose a day by tap and with the step buttons: figures match the fixture and "Open day" opens that day; each chart's table equals the chart |
+| S-21 | T, D | Integration, system | Every tab opens at 390 and 320 px wide, in light and dark, with nothing cut off; contrast measured; both parents can read the charts on their own phones |
+| S-22 | T | Unit, integration | Fixture with a damaged entry and a 25-hour timer: both are left out of every figure and a line says so |
+| S-23 | T | Unit, integration | Fixture of 5 foods, one with a reaction: solids per day match a hand calculation, only that food is in the reactions section, with its dates, sizes and count |
 | D-01 | T | Integration | In airplane mode, log an entry; it is there after reload |
 | D-02 | T | Integration | SYNC-01 |
 | D-03 | I | Unit | Schema review; new entries get a UUIDv4 and timestamps |
