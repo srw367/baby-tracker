@@ -51,6 +51,20 @@ Check that you gave the right table. If it is right and every row did change (ea
 two rows), run it once with `--undo` and then again without, and import after the second run. Your edits
 in the app to the old entries are lost.
 
+## Keep these safe
+
+- The table and `baby-tracker-paper-<table name>.json` belong together. Keep them in one folder and keep
+  both names. **Never delete the backup file**: it is how the script knows what to delete. Without it a
+  changed row comes in twice and a row you took out stays in the app.
+- **If the backup file is lost,** put the copy that was last imported (it is still on the phone) back next to
+  the table under its old name, then run again.
+- **One row belongs in one table only.** Two tables with the same row share its entry, so taking it out of
+  one deletes it for both.
+- The script does not replace a file of that name that it can't trust. It says why. If it is an export from
+  the app or another file, move it to another folder. If it is damaged, edited, or from an earlier version of
+  the script, delete it only if it was never imported; if it was, keep it and correct entries in the app.
+- On the phone, pick the newest copy of the file. An older one imported after a newer one changes nothing.
+
 ## Undo
 
     py -3 convert.py "C:\paper logs\logs.csv" --undo
@@ -60,18 +74,6 @@ entries go too. The table is not read.
 
 If you run the table again afterwards, **every row comes in anew**, also ones you had deleted in the app.
 That is so even if you never imported the undo, so don't run `--undo` just to try it.
-
-## Keep these safe
-
-- The table and `baby-tracker-paper-<table name>.json` belong together. Keep them in one folder and keep
-  both names. **Never delete the backup file**: it is how the script knows what to delete. Without it a
-  changed row comes in twice and a row you took out stays in the app.
-- **One row belongs in one table only.** Two tables with the same row share its entry, so taking it out of
-  one deletes it for both.
-- The script does not replace a file of that name that it can't trust (not its own, damaged, edited, or
-  from an earlier version). It says why. Delete that file only if it was never imported; if it was, keep
-  it and correct entries in the app.
-- On the phone, pick the newest copy of the file. An older one imported after a newer one changes nothing.
 
 ## The table
 
