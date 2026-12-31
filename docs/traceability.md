@@ -705,7 +705,7 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 top level permissions is contents: read only | passing |
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 every actions/checkout step sets persist-credentials: false | passing |
 | P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 every uses: is pinned to a 40-character hex commit SHA | passing |
-| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 the deploy job permissions are exactly contents: read, pages: write, id-token: write | passing |
+| P-09 | 1 | `tests/unit/inspection/ci-workflow.test.ts` | P-09 #275 the only permission in the workflow is contents: read, and no job sets its own | passing |
 | P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 index.html CSP has connect-src 'none' | passing |
 | P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 built dist/index.html CSP has connect-src 'none' | passing |
 | P-09 | 1 | `tests/unit/inspection/csp.test.ts` | P-09 index.html CSP has require-trusted-types-for 'script' (skipped: pending iOS WebKit evaluation and PM decision) | skipped |
@@ -2998,23 +2998,19 @@ PR #146's follow-up the app's CSP refused the injected `<style>`, so those cases
 | S-13 | 1 | `tests/integration/tap-burst.spec.ts` | S-13 quick taps on the timeline's Previous day go back a day each | passing (local WebKit) |
 | F-15 | 1 | `tests/integration/tap-burst.spec.ts` | F-15 a rating tapped 150 ms after another is taken | passing (local WebKit) |
 | F-04 | 1 | `tests/integration/tap-burst.spec.ts` | F-04 a click with no press of its own, as an assistive technology sends, is never ignored | passing (local WebKit) |
-Deploy order (#144) and the parallel browser test jobs (#175) have no requirement ID; these tests are named by the issue. N-07 (data migrations) does not cover it.
+The parallel browser test jobs (#175) have no requirement ID; these tests are named by the issue. N-07 (data migrations) does not cover it. The deploy order tests (#144) went with the deploy job (#275).
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 deploys queue one behind another and none is cancelled | passing |
-| none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 the head step runs the check and fails unless it answered true or false | passing |
-| none (#144) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #144 the publish step comes after the head step and runs only when it said true | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the shard numbers cover 1 to the total with no gap | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the browser tests run only in the shards, once, and one failed shard does not cancel the rest | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 a shard never builds: it checks the downloaded dist and tests that | passing |
-| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the shards download the dist that check:bundle scanned and Pages publishes | passing |
-| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 deploy needs the unit job and every shard, and no condition lets it run without them | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the shards download the dist that check:bundle scanned | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 no condition lets a job run after one it needs has failed | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the test job runs every check, in order | passing |
-| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 both uploads directly follow check:bundle, so nothing can change dist in between | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the upload directly follows check:bundle, so nothing can change it in between | passing |
 | none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 the workflow sets no env, so CI stays set and a shard never rebuilds | passing |
-| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 only deploy has its own permissions, and nothing runs on pull_request_target | passing |
-| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 Pages publishes the default artifact, with no other name given | passing |
+| none (#175) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #175 nothing runs on pull_request_target | passing |
 | none (#180) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #180 #271 a shard is stopped after 15 minutes | passing |
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 push runs only on main, and every pull request runs | passing |
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 #144 a newer commit cancels only the older run of the same pull request, never a run on main | passing |
@@ -3022,12 +3018,6 @@ Deploy order (#144) and the parallel browser test jobs (#175) have no requiremen
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 no other job has a container | passing |
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 e2e runs in bash as the runner user, with node from setup-node | passing |
 | none (#271) | 1 | `tests/unit/inspection/ci-workflow.test.ts` | #271 e2e installs no browsers or system packages: the image has them | passing |
-| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the commit that is the head of main | passing |
-| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 skips an older commit and says so, ending green | passing |
-| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 takes only refs/heads/main, not a longer name ending the same | passing |
-| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 reads SHA-1 ids too | passing |
-| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 fails and publishes nothing when %s | passing |
-| none (#144) | 1 | `tests/unit/build/check-deploy-head.test.ts` | #144 publishes the current commit, skips an older one, fails with no origin | passing |
 
 ## #156a Preparation for weight and height (F-10, N-07, D-09)
 
@@ -3963,7 +3953,7 @@ D-09.21 (`backup-merge.test.ts`) and the D-09.10 apply case (`backup-roundtrip.t
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 every icon has another colour, at the same size | passing (#193) |
 | N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 the line keeps the top safe area and has a dark palette | passing (#193) |
 | D-07 | 3 | `tests/unit/build/trial-build.test.ts` | D-07 the trial worker precaches exactly the trial files, and is otherwise the release worker | passing (#193) |
-| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 CI publishes dist only, and dist-trial is git-ignored | passing (#193) |
+| N-07 | 3 | `tests/unit/build/trial-build.test.ts` | N-07 CI publishes no test build (and none to Pages, #275), and dist-trial is git-ignored | passing (#193) |
 | N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the line is on Home, a log form, the timeline, Settings and a running timer, and covers nothing (320, 390) | passing (#193; local only) |
 | N-07 | 3 | `tests/trial/marks.spec.ts` | N-07 the nav and Save stay reachable (320, 390) | passing (#193; local only) |
 | N-07, F-10, F-14 | 3 | `tests/trial/marks.spec.ts` | N-07 the line covers nothing on weight and height, outings, baby details and Outside today (320x568, 384x854, 390x844) | passing (#157, #158; local only) |
@@ -5415,7 +5405,7 @@ Playwright, the home build and the real local server (`npm run test:home`). Firs
 
 ## #275 The old copy on Pages (D-07, P-01, N-07)
 
-Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm scripts and the CI steps exist. The Playwright spec is run by hand (`npm run test:e2e:old`), not in CI. Step 3 of #275 (main stops deploying) has no test yet: second pull request. "Shows the line after its next start" on the real phones is a system test.
+Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm scripts and the CI steps exist. The Playwright spec is run by hand (`npm run test:e2e:old`), not in CI. Step 3 of #275 (main stops deploying) is tested by the rows added below. "Shows the line after its next start" on the real phones is a system test.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
@@ -5428,9 +5418,9 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 | D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | failing (red at the handoff) |
 | D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | failing (red at the handoff) |
 | P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | #175 #275 each upload directly follows the check of the folder it takes, so nothing can change it in between | failing (red at the handoff) |
-| D-07, P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 P-01 #275 the only Pages artifact is dist-old, and the browser jobs never see it | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored | failing (red at the handoff) |
+| D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored | passing |
+| P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 the jobs are test, e2e, server and sync: none deploys | passing |
+| P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 no step uploads a Pages artifact or builds the old copy | passing |
 | D-07, N-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 N-07 #275 the line is at the top of Home, a log form, Timeline and Settings and covers no control (320, 390) | failing (red at the handoff) |
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 an entry can be logged and is still there after a reload (320, 390) | failing (red at the handoff) |
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 the old copy works offline, line included | failing (red at the handoff) |

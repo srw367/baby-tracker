@@ -33,7 +33,7 @@ Both parents have equal rights: either can add, edit or delete any entry.
 | F-02 | Log sleep: start and end time, nap vs night | Must |
 | F-03 | Log a diaper: wet, dirty or both, with timestamp | Must |
 | F-04 | Start/stop timer for feeds and sleep that keeps running if the app is closed | Must |
-| F-05 | Home screen shows "time since last" feed, sleep and diaper | Must |
+| F-05 | Home screen shows "time since last" feed (breast, bottle or solids; solids added by PO 2026-12-30), sleep and diaper | Must |
 | F-06 | Every new entry's time defaults to now; one tap changes it to a past time (forgot to log) | Must |
 | F-07 | Edit and delete any entry | Must |
 | F-08 | Comment field (optional free text) on every entry | Must |
@@ -59,7 +59,7 @@ Stats are computed on demand from raw entries and never stored or sent anywhere 
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | S-01 | Total sleep per day and longest stretch, as a chart over the last 7/30 days | Must |
-| S-02 | Feeds per day, total bottle volume per day, average interval between feeds | Must |
+| S-02 | Feeds per day, total bottle volume per day, nursing time per day, average interval between feeds, solids included (nursing time and solids added by PO 2026-12-30) | Must |
 | S-03 | Wet and dirty diaper counts per day | Must |
 | S-04 | 24-hour pattern view (when sleep and feeds happen across days) | Must |
 | S-05 | Selectable range: today, 7 days, 30 days, custom | Should |
