@@ -6,6 +6,7 @@
 import { IDBIndex, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { describe, expect, test, vi } from 'vitest';
 import { dayStates, statsDays } from '../../../src/domain/stats/days';
+import { feedFigures } from '../../../src/domain/stats/feeds';
 import { sleepFigures } from '../../../src/domain/stats/sleep';
 import type { Entry, EntryRecord } from '../../../src/domain/types';
 import type { StatsData } from '../../../src/repo/stats-read';
@@ -144,6 +145,25 @@ describe('S-01 from the store to the sleep figures', () => {
     );
     const got = await figures(h, '2027-01-12', '2027-01-12');
     expect(got.days[0]!.naps).toEqual({ count: 1, ms: 90 * MIN });
+  });
+});
+
+describe('S-02 from the store to the feed figures', () => {
+  test('S-02.2 S-01.8 solids as the last feed of the day before the range make the pair into its first day', async () => {
+    const h = await withEntries(
+      bottle(1, est('2027-01-09 09:00')), // so that the log does not start on the day before
+      bottle(2, est('2027-01-11 07:00')),
+      bottle(3, est('2027-01-11 13:00')),
+      bottle(4, est('2027-01-11 19:00')),
+      solids(5, est('2027-01-11 22:00')),
+      bottle(6, est('2027-01-12 08:00')),
+      bottle(7, est('2027-01-12 14:00')),
+      bottle(8, est('2027-01-12 20:00')),
+    );
+    const got = feedFigures(await read(h, '2027-01-12', '2027-01-12'), statsDays('2027-01-12', '2027-01-12', NY), NY, 'us');
+    // 22:00 to 08:00 is 10 h, then 6 h and 6 h.
+    expect(got.between).toEqual({ meanMs: (22 * HOUR) / 3, pairs: 3 });
+    expect(got.days[0]!.betweenMs).toBe((22 * HOUR) / 3);
   });
 });
 
