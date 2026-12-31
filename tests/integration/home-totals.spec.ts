@@ -1,6 +1,6 @@
 import { test, expect, devices, type Page } from '@playwright/test';
 import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
-import { btn, expectNewToast, fixClock, goTo, group, HOUR, main, MIN, ofKind, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
+import { btn, expectNewToast, fixClock, goTo, group, HOUR, main, MIN, ofKind, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast, aimedTap } from './support';
 
 // #10 / #23 / #65 Home: right now (F-05), last night and today's totals (S-13, ADR 0030), home-zone day (D-11).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -269,7 +269,7 @@ test('F-05.21 solids logged after a bottle reset Last feed on Home; deleting the
   await main(page).getByRole('textbox', { name: /food/i }).fill('Pear');
   await group(page, /like/i).getByRole('button', { name: '4', exact: true }).click();
   await group(page, /eat/i).getByRole('button', { name: '3', exact: true }).click();
-  await expectNewToast(page, () => saveBtn(page).click(), /logged/);
+  await expectNewToast(page, () => aimedTap(saveBtn(page)), /logged/);
   await goTo(page, '#/');
   await expect(lastFeedTile).toHaveText(/Last feed\s*0 min ago/);
 

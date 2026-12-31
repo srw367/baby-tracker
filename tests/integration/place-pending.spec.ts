@@ -6,7 +6,7 @@ import {
   CHIP_15, CHIP_30, HOUR, ID_BOTTLE, ID_DIAPER, ID_FEED, ID_SLEEP, MIN, T,
   allEntries, btn, commentBox, entryOf, failNextEntryWrites, fixClock, getAll, goTo, group, main, open, openComment, seedBottle, seedBreast, seedDiaper, seedSleep,
   seedSolids, setTime, putRaw, writeUnseen, SAVE_FAILED, NY, STORE_DB,
-} from './support';
+  burstOver } from './support';
 import { otherTab, type Change } from './other-tab-support';
 import { stored } from '../fixtures/export-builders';
 import { temperature } from '../fixtures/phase-1b';
@@ -30,6 +30,7 @@ const rate = async (page: Page) => {
   await box(page, 'Food').fill('Banana');
   await group(page, 'How much did baby like it?').getByRole('button', { name: '3' }).click();
   await group(page, 'How much did baby eat?').getByRole('button', { name: '3' }).click();
+  await burstOver(page); // the next tap is usually Save
 };
 
 /** Every form with the location picker: made valid, so only the typed place can refuse it. */

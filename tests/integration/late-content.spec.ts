@@ -2,7 +2,7 @@ import { test, expect, devices, type BrowserContext, type Locator, type Page } f
 import {
   ID_DIAPER, ID_FEED, ID_SLEEP, HOUR, MIN, T, addCommentBtn, addPlaces, btn, commentBox, entryOf, fixClock, goTo, group, main,
   ofKind, open, patchRaw, putRaw, saveBtn, seedBreast, seedDiaper, seedSleep, seedSolids, setTime, stopBtn, toast,
-} from './support';
+  aimedTap } from './support';
 import { eid, stored } from '../fixtures/export-builders';
 import { fRunningOuting } from '../fixtures/growth-outing';
 import { medicine, product, temperature } from '../fixtures/phase-1b';
@@ -193,7 +193,7 @@ test('F-18.37 Solids: a tap for the liking while the recent foods load rates it 
   await expect.soft(foodBox(page)).toHaveValue('Rice');
   await expect.soft(liking(page, 4)).toHaveAttribute('aria-pressed', 'true');
   await amount(page, 3).click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   // Refused ("Choose how much baby liked it.") if the tap did not reach the liking.
   await expect(toast(page)).toContainText('Solids logged');
   const saved = (await ofKind(page, 'solids')).filter((e) => e.start >= T);
@@ -208,7 +208,7 @@ test('F-18.38 F-07.57 editing solids: a tap for the liking while the recent food
   await openWithHeld(page, 'foods', `#/log/solids/${ID_SOLIDS}`, builtGroup(page, /like/i));
   await tapAt(page, await aimThenLand(page, liking(page, 4), foodsLanded(page)));
   await expect.soft(foodBox(page)).toHaveValue('Pear');
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   // Refused ("Choose how much baby liked it.") if the tap did not reach the liking.
   await expect(toast(page)).toContainText('Solids updated');
   expect((await entryOf(page, ID_SOLIDS)).details).toMatchObject({ food: 'Pear', liking: 4 });
@@ -250,7 +250,7 @@ for (const [says, how] of BROKEN) {
     await foodBox(page).fill('Rice');
     await liking(page, 4).click();
     await amount(page, 3).click();
-    await saveBtn(page).click();
+    await aimedTap(saveBtn(page));
     await expect(toast(page)).toContainText('Solids logged');
     expect((await ofKind(page, 'solids')).filter((e) => e.details.food === 'Rice')).toHaveLength(1);
   });

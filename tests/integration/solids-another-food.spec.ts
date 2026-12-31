@@ -2,7 +2,7 @@ import { devices, expect, test, type BrowserContext, type Locator, type Page } f
 import {
   HOUR, MIN, NY, SAVE_FAILED, T, backBtn, boxOf, btn, darkScan, fixClock, getAll, goTo, group, main, ofKind,
   open, openComment, saveBtn, seedSolids, setNow, setTime, toast, undoBtn, type Stored,
-} from './support';
+  aimedTap } from './support';
 import { hold } from './second-tab-support';
 
 // #323 "Save and add another food" (F-18; docs/design/solids.md 17, ADR 0089, docs/wireframes/solids-another-food-dark.html).
@@ -43,14 +43,6 @@ async function start(page: Page, context: BrowserContext, baseURL: string | unde
   await open(page, baseURL);
   await goTo(page, '#/log/solids');
   await expect(heading(page, 'Solids')).toBeVisible();
-}
-/**
- * A new, aimed tap and not one more of a burst (ADR 0050): a test taps faster than a parent, and a button scrolled to the
- * spot of the last tap rightly ignores it. 400 ms is a burst.
- */
-async function aimedTap(button: Locator) {
-  await button.page().waitForTimeout(450);
-  await button.click();
 }
 /** Saves the filled form with "Save and add another food" and waits for the next form. */
 async function addAnother(page: Page, saved: string) {
@@ -351,4 +343,23 @@ test('F-18.54 a reload opens a plain form: the food is stored, no line, the time
   await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged · Applesauce');
   expect((await solidsOf(page)).map((e) => e.start)).toEqual([T - 15 * MIN, T]);
+});
+
+test('F-18.56 a form left while its write is still running hands nothing to a later Solids form', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  await group(page, 'Time').getByRole('button', { name: /^[-−]15 min/ }).click();
+  await fill(page, 'Avocado');
+  const held = await hold(page, ['entries'], 'readwrite');
+  await aimedTap(againBtn(page));
+  await expect(againBtn(page)).toBeDisabled();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(againBtn(page)).toHaveCount(0); // the form is gone while the write is still held
+  await held.release();
+  await expect(toast(page)).toContainText('Solids logged · Avocado');
+  await goTo(page, '#/log/solids'); // same page: what is held in memory is still there
+  await expect(heading(page, 'Solids')).toBeVisible();
+  await expect(anySavedLine(page)).toHaveCount(0);
+  await expect(group(page, 'Time')).toContainText('Today 10:00 PM');
+  expect(await foodsOf(page)).toEqual(['Avocado']);
 });
