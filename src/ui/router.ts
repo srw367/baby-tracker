@@ -27,8 +27,10 @@ export function parseRoute(hash: string): Route {
   }
   if (head === 'stats') {
     // An unknown tab or range is the overview (S-01.11).
-    if (a === 'sleep' && parts.length === 2) return { name: 'stats', tab: 'sleep' };
-    if (a === 'sleep' && parts.length === 3 && b === '30') return { name: 'stats', tab: 'sleep', days: 30 };
+    if (a === 'sleep' || a === 'feeds' || a === 'diapers') {
+      if (parts.length === 2) return { name: 'stats', tab: a };
+      if (parts.length === 3 && b === '30') return { name: 'stats', tab: a, days: 30 };
+    }
     return { name: 'stats' };
   }
   if (head === 'settings' && parts.length === 1) return { name: 'settings' };

@@ -1,12 +1,16 @@
 /* The Stats screen, chart cards and charts (design stats-and-charts.md 5 and 6). Text takes the text tokens, never a series colour. */
 .stats-title { margin: 0 0 var(--sp-3); padding-top: var(--sp-2); font-size: 1.3rem; }
+.stats-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .stats-range { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
-.stats-range .btn { min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
-.stats-range .btn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
+.stats-tabs .btn, .stats-range .btn { min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
+.stats-tabs .btn[aria-pressed="true"], .stats-range .btn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
 .stats-period { margin: var(--sp-2) 0; font-size: 0.9rem; }
+.stats-note { margin: 0 0 var(--sp-3); font-size: 0.9rem; }
 .chart-card { margin: 0 0 var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-2); border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .chart-title { margin: 0; font-size: 1.05rem; }
 .chart-average { margin: 2px 0 var(--sp-2); font-size: 0.9rem; }
+/* The line about what is counted sits right under the average. */
+.chart-average:not([hidden]) + .chart-average { margin-top: calc(-1 * var(--sp-2)); }
 .chart-box { height: 150px; margin-top: var(--sp-2); -webkit-tap-highlight-color: transparent; }
 .chart-box.low { height: 124px; }
 
@@ -20,6 +24,7 @@
 .bars .p0 { fill: var(--chart-night); }
 .bars .p1 { fill: var(--chart-nap); }
 .bars .hollow { fill: none; stroke-width: 1.5; }
+.bars .hollow.zero { stroke-width: 1; }
 .bars .p0.hollow { stroke: var(--chart-night); }
 .bars .p1.hollow { stroke: var(--chart-nap); }
 
@@ -45,6 +50,8 @@
 .chart-table summary { display: flex; align-items: center; min-height: 48px; color: var(--accent); list-style: none; cursor: pointer; }
 .chart-table summary::-webkit-details-marker { display: none; }
 .chart-table table { width: 100%; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: min(0.8rem, 5vw); font-variant-numeric: tabular-nums; }
+/* Five columns: large text stops growing sooner, so that the last one stays in its card at 320 px. */
+.chart-table table.wide { font-size: min(0.8rem, 4vw); }
 .chart-table th, .chart-table td { padding: 6px 2px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; font-weight: normal; }
 /* The day and its mark are two lines; large text on a narrow phone may make more, and the table's size stops at 5vw. */
 .chart-table th:first-child { text-align: left; white-space: pre-line; }

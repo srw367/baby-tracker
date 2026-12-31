@@ -2,6 +2,7 @@
 // The day's counts, bottle volume and time per side are summarizeDay's, so Home and Stats agree.
 import { addDays } from '../../time/days';
 import { summarizeDay } from '../summary';
+import { round2 } from '../units';
 import type { DayKey, Entry, IanaZone, UtcMs } from '../types';
 import { averageOf, byDay, dayIndex, dayStates, KINDS_OF, longTimers, statsDays, takesPart } from './days';
 import type { DayState, StatsData, StatsDay } from './days';
@@ -13,8 +14,10 @@ export interface FeedDay {
   breastCount: number;
   bottleCount: number;
   solidsCount: number;
-  /** The known amounts, in the unit of the setting. */
+  /** The known amounts, in the unit of the setting, rounded as Home shows them. */
   bottleVolume: { value: number; unit: 'oz' | 'ml' };
+  /** The same amounts unrounded, for the charts, which round once at the screen. */
+  bottleSum: number;
   /** Above 0, the volume is "at least". */
   bottlesWithoutAmount: number;
   breastMs: { left: number; right: number };
@@ -73,7 +76,7 @@ export function feedFigures(data: StatsData, days: readonly StatsDay[], homeZone
   const perDay = byDay(days, feeds, (e) => feedEnd(e, data.now));
 
   const rows: FeedDay[] = days.map((d, i) => {
-    const sum = summarizeDay(perDay[i]!, d, data.now, unit);
+    const sum = summarizeDay(perDay[i]!, d, data.now, unit, (v) => v); // the volume unrounded
     const started = perDay[i]!.filter((e) => e.start >= d.start);
     return {
       day: d.day,
@@ -82,7 +85,8 @@ export function feedFigures(data: StatsData, days: readonly StatsDay[], homeZone
       breastCount: sum.breastCount,
       bottleCount: sum.bottleCount,
       solidsCount: sum.solids.count,
-      bottleVolume: sum.bottleVolume,
+      bottleVolume: { ...sum.bottleVolume, value: round2(sum.bottleVolume.value) },
+      bottleSum: sum.bottleVolume.value,
       bottlesWithoutAmount: started.filter(hasNoAmount).length,
       breastMs: sum.breastMs,
       breastWithoutLength: started.filter(hasNoLength).length,
@@ -102,7 +106,7 @@ export function feedFigures(data: StatsData, days: readonly StatsDay[], homeZone
     days: rows,
     averages: {
       feeds: averageOf(rows, (d) => d.feedCount),
-      bottleVolume: averageOf(rows, (d) => (d.bottlesWithoutAmount > 0 ? null : d.bottleVolume.value)),
+      bottleVolume: averageOf(rows, (d) => (d.bottlesWithoutAmount > 0 ? null : d.bottleSum)),
       nursing: averageOf(rows, (d) => (d.breastWithoutLength > 0 ? null : d.breastMs.left + d.breastMs.right)),
     },
     between: { meanMs: meanOf(counted), pairs: counted.pairs },

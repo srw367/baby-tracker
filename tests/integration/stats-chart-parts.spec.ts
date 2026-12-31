@@ -152,6 +152,25 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(gap.texts.map((t) => t.text)).not.toContain('0');
     });
 
+    test(`S-01.13 S-21 ${scheme}: a real zero on a hollow day is a thin outlined box, not a solid mark (S-02, S-03)`, async ({ page }) => {
+      await open(page);
+      for (const state of ['today', 'first', 'partial']) {
+        for (const parts of [[0], [0, 0]]) {
+          const d = await draw(page, one(state, parts));
+          expect(filled(d, d.night), state).toHaveLength(0);
+          expect(outlined(d, d.night), state).toHaveLength(1);
+          expect(outlined(d, d.nap), state).toHaveLength(0);
+          // What is painted: the shape and half the line on each side; the hole is what the line leaves of the shape.
+          const line = await page.locator('#card path').evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth));
+          const { height } = outlined(d, d.night)[0]!;
+          expect(height + line, `${state}: height`).toBeGreaterThanOrEqual(3.5);
+          expect(height + line, `${state}: height`).toBeLessThanOrEqual(5);
+          expect(height - line, `${state}: hole`).toBeGreaterThanOrEqual(1.5);
+          expect(d.texts.map((t) => t.text)).toContain('0');
+        }
+      }
+    });
+
     test(`S-01.13 ${scheme}: marks are at least 3:1 and text 4.5:1 with the card`, async ({ page }) => {
       await open(page);
       const d = await draw(page, chart([col('2026-12-29', 'counted', [10 * HOUR, 3 * HOUR]), col('2026-12-30', 'none', null)]));

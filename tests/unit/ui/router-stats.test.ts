@@ -1,6 +1,6 @@
 // #288 piece 3b: the Stats routes (S-01.11; design stats-and-charts.md 5). `#/stats`, `#/stats/<tab>`,
-// `#/stats/<tab>/30`; an unknown tab or range is the overview, `#/stats`. Only the Sleep tab exists so far, so only
-// it is listed here. What `#/stats` shows (Sleep, 7 days, until there is an overview) is in stats-screen.spec.ts.
+// `#/stats/<tab>/30`; an unknown tab or range is the overview, `#/stats`. The Sleep routes; Feeds and Diapers are
+// below (piece 4b). What `#/stats` shows (Sleep, 7 days, until there is an overview) is in stats-screen.spec.ts.
 import { describe, expect, test } from 'vitest';
 import { formatRoute, parseRoute } from '../../../src/ui/router';
 
@@ -30,4 +30,27 @@ describe('S-01.11 Stats routes', () => {
     expect(parseRoute(hash)).toEqual(parseRoute('#/stats'));
     expect(parseRoute(hash).name).toBe('stats');
   });
+});
+
+// #290 piece 4b: the Feeds and Diapers tabs. `#/stats` stays Sleep until there is an overview.
+describe.each([
+  ['S-02.11', 'feeds'],
+  ['S-03.4', 'diapers'],
+])('%s Stats routes of the %s tab', (id, tab) => {
+  test(`${id} #/stats/${tab} is the tab with 7 days and formats back to itself`, () => {
+    expect(parseRoute(`#/stats/${tab}`)).toEqual({ name: 'stats', tab });
+    expect(formatRoute(parseRoute(`#/stats/${tab}`))).toBe(`#/stats/${tab}`);
+  });
+
+  test(`${id} #/stats/${tab}/30 is the tab with 30 days and formats back to itself`, () => {
+    expect(parseRoute(`#/stats/${tab}/30`)).toEqual({ name: 'stats', tab, days: 30 });
+    expect(formatRoute(parseRoute(`#/stats/${tab}/30`))).toBe(`#/stats/${tab}/30`);
+  });
+
+  test.each([`#/stats/${tab}/7`, `#/stats/${tab}/31`, `#/stats/${tab}/30/extra`, `#/stats/${tab}/`, `#/stats/${tab.toUpperCase()}`])(
+    `${id} %s is the overview`,
+    (hash) => {
+      expect(parseRoute(hash)).toEqual({ name: 'stats' });
+    },
+  );
 });

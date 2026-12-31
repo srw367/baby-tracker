@@ -6040,3 +6040,94 @@ After the reviews: the check now forgets a parent's answers with a wipe (and tak
 | D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.104 D-04 #297 a restore loses the newer version a phone knows of: it asks once more, and the simulation's check agrees | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
+
+## #290 Phase 4 piece 4b: the Feeds and Diapers tabs (S-02, S-03, F-13)
+
+Design stats-and-charts.md sections 3, 4.3, 4.4, 5 and 6, wireframes charts/3-feeds and 5-diapers. View models `feedsVm(figures, units, unreadable)` and `diapersVm(figures, unreadable)`, routes `#/stats/feeds` and `#/stats/diapers` (each also `/30`), and the tabs. Written before the code, except the last rows of the table (decisions of the PM on open points, written with the code). The browser specs ran on webkit-iphone-13 and, with a Pixel 7 copy of the specs, on Chromium. A row with `%s` or `<, ...>` stands for each of its cases. `tests/integration/stats-screen.spec.ts` "S-01.12 no tab leads to a screen that is not built" no longer counts Feeds and Diapers among the unbuilt tabs.
+
+S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within about a second.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 four charts with their titles and units, one column per day in order with its state | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 feeds, bottle and nursing per day; a day without a feed is a gap, a day without a bottle or nursing a 0 | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 time between feeds per day: a day without a pair of feeds is a gap, not 0 | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 the chosen day says the split of the feeds, and marks days that are not in the average | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 F-13 bottle and nursing in words, with left and right | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 the table rows are the columns, with the split of feeds and of nursing | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 averages over the full days; between feeds over all their pairs | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a bottle without an amount: "at least" in words and table, not in the volume average, the day named | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a feed without a length: "at least" in words and table, not in the nursing average, the day named | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 entries that cannot be read are said once on the tab, under the first chart | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a nursing timer over 24 hours is left out and said once, in the singular and the plural | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 an empty log: every column a gap, no average, "No full day yet" | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 thirty days give thirty columns and rows, and the days before the first feed are gaps | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 metric: ml in columns, words, table and average, with no decimals | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 a day is rounded once, not bottle by bottle | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 nursing across midnight is split between the two days | passing |
+| S-02, D-10 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 TZ-04 fall back: 00:30 and 01:30 standard time are 2 h apart, on seven distinct days | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 text from entries is in no title, column, note or table | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 two charts of counts with one column per day, in order, with its state | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 a full day with wet only is a real 0 for dirty, a day with nothing logged is a gap | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 the chosen day reads wet and dirty, and marks days that are not in the average | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 each table has the values of its bars, with gaps named | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 averages over the full days, and the days left out under each chart | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 an empty log: gaps, no average, "No full day yet" | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 thirty days give thirty columns and thirty rows | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | passing |
+| S-03, D-10 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 TZ-04 spring forward: a diaper before and one after the skipped hour are on the 23-hour day | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 text from entries is in no title, column, note or table | passing |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 #/stats/feeds is the tab with 7 days and formats back to itself | passing |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 #/stats/feeds/30 is the tab with 30 days and formats back to itself | passing |
+| S-02 | 4 | `tests/unit/ui/router-stats.test.ts` | S-02.11 %s is the overview | passing |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers is the tab with 7 days and formats back to itself | passing |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers/30 is the tab with 30 days and formats back to itself | passing |
+| S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 %s is the overview | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
+| S-02, F-13 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 F-13 the Feeds tab with metric units shows the bottle in ml | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 changing tab keeps the range and the focus, and Back leaves Stats in one step | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an empty log on the feeds tab: every chart says so and draws no average | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the feeds tab works offline | passing |
+| S-02, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 S-21 the feeds tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an empty log on the diapers tab: every chart says so and draws no average | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the diapers tab works offline | passing |
+| S-03, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 S-21 the diapers tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an incoming change redraws the open Feeds tab and keeps the chosen day and the open table | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 minutes carried into a day with no feed of its own are a hollow bar, not in the average | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 a logged day without a pair says "no time between feeds to show", with no bar and no zero | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the first card of the feeds tab explains its marks, in Sleep's words | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the first card of the diapers tab explains its marks, in Sleep's words | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a dashed day of the time between feeds has its own key, which says what the box means | passing |
+| S-02, S-21 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a hollow bar that the first card does not have gets a key on its own card | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a day with only nursing carried over midnight is named among those not in the average | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 two carried-over days are both named | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 every full day left out by "at least": no average, and not "No full day yet" | passing |
+| S-02 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 only full days are named: not the first day, a partly logged day or today | passing |
+| S-02, F-13 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.10 F-13 one bottle of %i ml reads %s oz | passing |
+| S-02, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.9 a hollow bar on a later card that the first card does not have is explained there | passing |
+| S-02, F-13 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 F-13 changing the units while the Feeds tab is open redraws the bottle in ml | passing |
+| S-02, S-21, N-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 S-21 the feeds tab in dark mode: marks at least 3:1 and text 4.5:1 with its card | passing |
+| S-03, S-21, N-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 S-21 the diapers tab in dark mode: marks at least 3:1 and text 4.5:1 with its card | passing |
+| S-02, S-03, S-21 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 S-21 <light, dark>: a real zero on a hollow day is a thin outlined box, not a solid mark (S-02, S-03) | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.8 averages over the full days; between feeds over all their pairs | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 minutes carried into a day with no feed of its own are a hollow bar, not in the average | passing |
+| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 a full day with wet only is a real 0 for dirty, a day with nothing logged is a gap | passing |
+| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 averages over the full days, and the days left out under each chart | passing |
+| S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
+| S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
+| S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
+| S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | <S-02.6, S-03.2> the first card of the <feeds, diapers> tab explains its marks, in Sleep's words | passing |
+| S-22 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 entries that cannot be read are said once on the tab, under the first chart | passing |
+| S-22 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a nursing timer over 24 hours is left out and said once, in the singular and the plural | passing |
+| S-22 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | passing |

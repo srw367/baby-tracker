@@ -30,7 +30,7 @@ test('S-01.12 Stats is the third item in the bar and opens Sleep with 7 days', a
 test('S-01.12 no tab leads to a screen that is not built', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
   await openStats(page, baseURL);
-  const unbuilt = /^(Overview|Feeds|Diapers|Health|Outings)$/;
+  const unbuilt = /^(Overview|Health|Outings)$/; // Feeds and Diapers are built (#290)
   for (const role of ['button', 'link', 'tab'] as const) await expect(main(page).getByRole(role, { name: unbuilt })).toHaveCount(0);
 });
 
