@@ -5639,7 +5639,7 @@ Tests written before the code. Made-up week: `tests/integration/stats-support.ts
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 midnight moves the range of <7\|30> days | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 coming back to the app days later moves the range, over the new year | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 Back leaves Stats in one step, also after changing the range, and focus stays on the pressed button | passing |
-| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (sleep, feeds, diapers, the 24-hour pattern and settling together, #291, #292) |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (sleep, feeds, diapers, the 24-hour pattern, settling and the Health figures together, #291, #292, #293) |
 | S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all | passing |
 | S-08 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 with 2 years of data each chart is drawn in time after the tap, on Sleep at 7 and 30 days (median of 3 under 1 s) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else | passing |
@@ -5874,53 +5874,57 @@ Design stats-and-charts.md sections 3.3, 4.6 and 4.7, table S-15.1 and S-15.2, A
 
 ## #293 Phase 4 piece 8a: the Health figures (S-11, S-12, D-10, D-11)
 
-Design stats-and-charts.md sections 3, 4.9 and 4.10, table S-11.1, S-11.2 and S-12.1, ADR 0032, decision 219. The tests were written before the code (`src/domain/stats/care.ts`). Figures only. Not in this part: the drawing and words (so S-11.3 and S-12.2 have no test yet), the fever line setting (S-12.3, S-12.4, piece 9), and the order of the medicine cards, which the design does not say.
+Design stats-and-charts.md sections 3, 4.9 and 4.10, table S-11.1, S-11.2 and S-12.1, ADR 0032, decision 219. The tests were written before the code (`src/domain/stats/care.ts`). Figures only. Not in this part: the drawing and words (so S-11.3 and S-12.2 have no test yet), the fever line setting (S-12.3, S-12.4, piece 9). The order of the medicine cards was decided after the first tests (decision 434): newest dose first, at the same moment by name, then key.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the fixture week has one row per medicine, Tylenol and Motrin, each with its name | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the time since the last dose is counted from the newest dose of each medicine | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 doses per day of each medicine, for the days of the range in order | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the figures hold the names, the newest start and the counts and nothing else: no amount, total or average | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the dose given changes no figure: amounts are never added up | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 two doses at the same moment are two doses | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose entered later for an earlier time is counted on its day and does not become the newest | failing until `care.ts` is built (#293) |
-| S-11, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-05 a deleted dose is not the newest and is not counted | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose ahead of the clock is not the newest and is not counted until its time comes | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose that starts exactly now is the newest | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 just after midnight the newest dose is still the one of the evening before | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose just before the range does not list its medicine; one at its first midnight does | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose before the range is in no day of a listed medicine | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 in a past range the time since is still from the newest dose, also one after the range | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 equal labels with different product ids stay apart | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 similar names are never merged | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 the two built-in names are one medicine each, apart from a product with the same name | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a dose with another name and no product id is not lost, nor merged with a product of that name | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a product whose name differs between doses is one medicine, named as on its newest dose | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 two doses of one product at one moment: the name is that of the one Home shows | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a logged day without a dose is counted with 0; a day with nothing logged is not | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 days before the first dose of any medicine are "before"; after it, a medicine not yet given has 0 | failing until `care.ts` is built (#293) |
-| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 with no medicine logged the list is empty | failing until `care.ts` is built (#293) |
-| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 a dose at midnight belongs to the day that begins | failing until `care.ts` is built (#293) |
-| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 TZ-04 spring forward: each dose is counted on its day of 23 hours or 24 | failing until `care.ts` is built (#293) |
-| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 TZ-04 fall back: both 1:30s and 11:30 PM are on the day of 25 hours | failing until `care.ts` is built (#293) |
-| S-11, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-11 days and midnight are those of the home zone, not of New York or the computer | failing until `care.ts` is built (#293) |
-| S-11, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-11 a dose logged in another zone goes by the home zone | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 100.3, 100.4 and 38.0 °C: at or above the line in °F, shown in the phone’s unit, US | failing until `care.ts` is built (#293) |
-| S-12, F-13 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 F-13 on a metric phone the values are in °C and the same readings are at or above the line | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the comparison is in °F rounded to 2 decimals, whatever the unit stored or shown | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a line set as 38.0 °C is the line at 100.4 °F, on both phones | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a line set in °C is converted: 37.5 °C is 99.5 °F | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the given line is used, not 100.4 | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a value stored in the phone’s unit is not rounded, as on Home | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 each reading has its time, value and method, on its day | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 two readings at the same moment are both there | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 readings before the range or ahead of the clock are not in it | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a past range holds no reading after its last day | failing until `care.ts` is built (#293) |
-| S-12, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-05 a deleted reading is left out, also from the state of its day | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the states of the days go by the first reading, not by the first dose | failing until `care.ts` is built (#293) |
-| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 with no reading every day of the range is there, empty | failing until `care.ts` is built (#293) |
-| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 a reading at midnight belongs to the day that begins | failing until `care.ts` is built (#293) |
-| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 TZ-04 spring forward: readings stay on their day of 23 hours | failing until `care.ts` is built (#293) |
-| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 TZ-04 fall back: the two 1:30s are in true order on one day | failing until `care.ts` is built (#293) |
-| S-12, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-11 the day of a reading is that of the home zone, wherever it was logged | failing until `care.ts` is built (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the fixture week has one row per medicine, Tylenol and Motrin, each with its name | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the time since the last dose is counted from the newest dose of each medicine | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 doses per day of each medicine, for the days of the range in order | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the figures hold the names, the newest start and the counts and nothing else: no amount, total or average | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the dose given changes no figure: amounts are never added up | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 two doses at the same moment are two doses | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose entered later for an earlier time is counted on its day and does not become the newest | passing (#293) |
+| S-11, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-05 a deleted dose is not the newest and is not counted | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose ahead of the clock is not the newest and is not counted until its time comes | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose that starts exactly now is the newest | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 just after midnight the newest dose is still the one of the evening before | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose just before the range does not list its medicine; one at its first midnight does | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose before the range is in no day of a listed medicine | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 in a past range the time since is still from the newest dose, also one after the range | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 equal labels with different product ids stay apart | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 similar names are never merged | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 the two built-in names are one medicine each, apart from a product with the same name | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a dose with another name and no product id is not lost, nor merged with a product of that name | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a product whose name differs between doses is one medicine, named as on its newest dose | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 two doses of one product at one moment: the name is that of the one Home shows | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a logged day without a dose is counted with 0; a day with nothing logged is not | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 days before the first dose of any medicine are "before"; after it, a medicine not yet given has 0 | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 with no medicine logged the list is empty | passing (#293) |
+| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 a dose at midnight belongs to the day that begins | passing (#293) |
+| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 TZ-04 spring forward: each dose is counted on its day of 23 hours or 24 | passing (#293) |
+| S-11, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-10 TZ-04 fall back: both 1:30s and 11:30 PM are on the day of 25 hours | passing (#293) |
+| S-11, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-11 days and midnight are those of the home zone, not of New York or the computer | passing (#293) |
+| S-11, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-11 a dose logged in another zone goes by the home zone | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 three medicines, entered in another order, come newest dose first | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 an older dose entered last does not move its medicine up | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 newest doses at the same moment go by name, then key, whenever they were entered | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a medicine with no product id and no built-in name goes by its name, apart from a product of that name | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 100.3, 100.4 and 38.0 °C: at or above the line in °F, shown in the phone’s unit, US | passing (#293) |
+| S-12, F-13 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 F-13 on a metric phone the values are in °C and the same readings are at or above the line | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the comparison is in °F rounded to 2 decimals, whatever the unit stored or shown | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a line set as 38.0 °C is the line at 100.4 °F, on both phones | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a line set in °C is converted: 37.5 °C is 99.5 °F | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the given line is used, not 100.4 | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a value stored in the phone’s unit is not rounded, as on Home | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 each reading has its time, value and method, on its day | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 two readings at the same moment are both there | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 readings before the range or ahead of the clock are not in it | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 a past range holds no reading after its last day | passing (#293) |
+| S-12, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-05 a deleted reading is left out, also from the state of its day | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 the states of the days go by the first reading, not by the first dose | passing (#293) |
+| S-12 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 with no reading every day of the range is there, empty | passing (#293) |
+| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 a reading at midnight belongs to the day that begins | passing (#293) |
+| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 TZ-04 spring forward: readings stay on their day of 23 hours | passing (#293) |
+| S-12, D-10 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-10 TZ-04 fall back: the two 1:30s are in true order on one day | passing (#293) |
+| S-12, D-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-12.1 D-11 the day of a reading is that of the home zone, wherever it was logged | passing (#293) |
