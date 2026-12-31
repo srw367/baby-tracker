@@ -4,7 +4,7 @@ import type { DayState } from '../../../domain/stats/days';
 import type { sleepFigures } from '../../../domain/stats/sleep';
 import { dayText } from '../../charts/bars';
 import type { BarsVm } from '../../charts/bars';
-import { chart, duration, leftOutNotes, minutes, nothing } from './shared';
+import { chart, duration, fullDayText, leftOutNotes, minutes, nothing } from './shared';
 
 type Figures = ReturnType<typeof sleepFigures>;
 
@@ -71,6 +71,10 @@ export function sleepVm({ perDay: bars, longest: stretches, tonight, napLike, na
   longest.gapText = 'nothing logged, or no sleep ended';
   perDay.gapText = NO_SLEEP;
   perDay.about = "Each bar is the night that ended that morning plus that day's naps.";
+  perDay.fullDay = fullDayText(
+    'Sleep per day: a day is full when its night is logged, with sleep between 4 PM and midnight the evening before and between midnight and 6 AM, and something is logged after 4 PM on the day itself. A nap that runs past midnight makes the day partly logged, because it may be a night.',
+    'Longest stretch: a day is full with sleep between midnight and 6 AM and between 4 PM and midnight.',
+  );
   if (tonight) perDay.notes.push("Night sleep that started after noon today counts for tomorrow.");
   if (napLike.length > 0) perDay.notes.push(napLikeLine(napLike, napLikeNextMorning));
   perDay.notes.push(...leftOutNotes(unreadable, longTimers, 'sleep'));
