@@ -186,9 +186,15 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 - A sleep across midnight continues on the next row.
 - When the clocks go forward, the skipped hour is empty. When they go back, both passes of the
   repeated hour are drawn in the same place. A line below names the day.
-- A day without any sleep logged has a dashed middle line and "no sleep logged"; its feeds are still
-  drawn. A partly logged day is drawn as it is, with "partly logged" beside the date.
-- Today's row ends at now.
+- A row without a bar has a dashed middle line and "no sleep logged", whatever the state of the day;
+  today's line stops at now. Its feeds are still drawn. A sleep of no length is not drawn or listed.
+- A partly logged day is drawn as it is. It says "partly logged" in the table, also when only sleep or
+  only feeds are partly logged ("sleep partly logged").
+- Today's row ends at now. In the second pass of a repeated hour, what was logged in the first pass can
+  be to the right of now (ADR 0084).
+- The table gives true start and end times. Only on a day when the clocks go back, times in the
+  repeated hour have the zone's short name: "1:30 AM EDT", "1:30 AM EST".
+- With 30 days the label of a row is the weekday and the day of the month: "Tue 29".
 
 ### 4.6 Settling [S-15]
 
