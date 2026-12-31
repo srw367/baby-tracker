@@ -1,6 +1,6 @@
 # Whole nights in "Sleep per day", and the nap warning
 
-Status: draft. Issues #312 and #313. Requirements: S-01, S-19, S-20, S-22, F-23; also F-15, N-02, N-03,
+Status: accepted. Issues #312 and #313. Requirements: S-01, S-19, S-20, S-22, F-23; also F-15, N-02, N-03,
 D-10, D-11. Decisions 445 and 446. ADR 0087, which amends ADR 0080 and 0081.
 
 Nothing stored changes: no schema version, no sync change, no server change, no new read. The longest
@@ -42,7 +42,7 @@ sleeps that take part (`stats-and-charts.md` 3.3).
 | Night sleep that starts at noon sharp on D | Bar of D+1. One that starts at 11:59 AM is in the bar of D |
 | Night sleep between noon and 4 PM on D | Bar of D+1, and the warning of section 4 |
 | Night sleep from noon on D−1 to noon on D | 24 h, all in the bar of D |
-| Nap 11 PM on D to 1 AM | 2 h, all in the bar of D |
+| Nap 11 PM on D to 1 AM | 2 h, all in the bar of D. D is not full (section 2) |
 | Nap 5 to 8 PM on D, night from 7 PM | 2 h nap in D; the hour from 7 PM is night, in D+1 |
 | Night of D runs to 1 PM; another night sleep starts 12:30 PM | The 30 shared minutes stay in D |
 | Running sleep | Counts up to now, in the bar of its start and type |
@@ -83,13 +83,21 @@ Home's code doesn't change.
 A finished day is **full** for this chart when all of these hold:
 
 1. Its bar has night minutes.
-2. A sleep of any type touches 6 PM to midnight on D−1.
+2. A sleep of any type touches 4 PM to midnight on D−1.
 3. A sleep of any type touches midnight to 6 AM on D.
-4. Something of any kind was logged from 6 PM to midnight on D: an entry that starts then, or a sleep
+4. Something of any kind was logged from 4 PM to midnight on D: an entry that starts then, or a sleep
    that touches it.
+5. No nap that started on D runs past the end of D, the midnight of the home zone. One that ends at midnight is
+   fine; one still running after it is not.
 
-For 4, a sleep of no length that starts from 6 PM on D is something logged then. It adds no minutes, and for
+4 PM is the clock hour from which a night can start on Home (`NIGHT_START_HOUR`, `domain/summary.ts`; decision
+427, #285). Both use that one constant, through `StatsDay.atNight`.
+
+For 4, a sleep of no length that starts from 4 PM on D is something logged then. It adds no minutes, and for
 2 and 3 it touches nothing.
+
+5 catches a whole night logged as a nap on the evening of D. It would stay in the bar of D with the night before,
+so the day would look full and read about 20 h. The bar still shows those minutes.
 
 1 to 3 say that the night was logged from its evening to its morning. 1 also catches a whole night
 logged as a nap by mistake. 4 says that logging went on to the end of the day; without it, a day on
@@ -117,8 +125,11 @@ States, in this order:
 - **First day of the range**: like any other day. Its night began the evening before, which is read.
 - **Yesterday, just after midnight**: judged at once. It doesn't wait for the night now going on.
 
-The longest stretch and the 24-hour pattern keep `dayStates(…, 'sleep')`. So the two charts of the
-Sleep tab can leave out different days. Each card names its own.
+The longest stretch and the 24-hour pattern keep `dayStates(…, 'sleep')`: sleep between midnight and 6 AM and
+between 4 PM and midnight. So the two charts of the Sleep tab can leave out different days. Each card names its own.
+
+**Known limit**: a day is partly logged when there is no sleep at all from 4 PM to midnight, or the baby is awake
+from midnight to 6 AM. A baby on such a rhythm gets no average.
 
 ### 2.1 What must be read
 
@@ -161,9 +172,14 @@ what earlier bars have → state → view model. `summarizeDay` stays for Home, 
 | Chosen day, today | 11 h 30 min: night before 10 h 0 min, naps 1 h 30 min, so far |
 | Chosen day without a night | 2 h 0 min: no night logged, naps 2 h 0 min, partly logged |
 | Today without a night | 1 h 30 min: no night logged, naps 1 h 30 min, so far |
+| Day whose bar has no minutes: chosen day, table, key and spoken text | no sleep counted |
+| The same, today | no sleep counted yet |
 | Table head | Day · Total · Night before · Naps |
 | Table cell without a night | none logged |
-| Note, while a night sleep has started from noon today on | Sleep since this evening's bedtime counts for tomorrow. |
+| Note, while a night sleep has started from noon today on | Night sleep that started after noon today counts for tomorrow. |
+
+"No sleep counted" and not "nothing logged": such a day may have sleep logged, for example only its bedtime, or a
+night logged as a nap the day before. The longest stretch, Feeds and Diapers keep "nothing logged".
 
 "Open day" opens day D in the Timeline. A night that began the evening before is on D−1 there. The
 words "night before" tell the parent where to look.
@@ -276,9 +292,9 @@ V is a unit test, P a browser test, M by hand. Numbers may move if one is taken.
 | S-01.38 V | For ordinary days the bar equals `summarizeNight` plus `summarizeDay().naps.ms`, at 3 PM and at 9 PM |
 | S-01.39 V | Through `statsRange`: a day has the same bar in ranges of 1, 7 and 30 days, as first and as last day |
 | S-01.40 V | Longest stretch and pattern figures are the same as before for the old fixtures |
-| S-01.41 V, S-19 | Each state; each of the four conditions missing by itself makes the day hollow; a whole night logged as a nap is not full |
+| S-01.41 V, S-19, S-04, TZ-04 | Each state; each of the five conditions missing by itself makes the day hollow; a whole night logged as a nap is not full, on the day before or on its own day; 4 PM sharp and just before it, in sleep per day, longest stretch and pattern; bedtime at 12:30 AM with a last nap to 5:45 PM is full |
 | S-01.42 V, S-19 | First sleep a night, a nap, or before 6 AM; the first bar just before the range |
-| S-01.43 V, S-20 | Words: chosen day, no night, today, table, tonight's note; night plus naps equals the total shown |
+| S-01.43 V, S-20 | Words: chosen day, no night, no sleep counted, today, table, tonight's note; a night of under a minute is a night; night plus naps equals the total shown |
 | S-01.44 P, S-20 | Sleep tab: the line under the average, the key, a chosen day and the table say the same; after bedtime today's bar stays and the note appears; after midnight the new bar is there |
 | S-01.45 P, N-02 | At 320 px with large text the new words fit; a bar over 24 h fits its axis |
 | F-23.1 V | `isNapLike` at 11:59 AM, noon, 3:59 PM and 4 PM; a nap never; 8 PM in Paris with an Eastern home doesn't warn; daylight saving days |

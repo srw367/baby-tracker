@@ -1,7 +1,7 @@
 # 0080. Which days count in an average
 
 - Date: 2026-12-30
-- Status: accepted; for "Sleep per day" amended by ADR 0087 (2026-12-31)
+- Status: accepted; for "Sleep per day" amended by ADR 0087 (2026-12-31); the evening of sleep starts at 4 PM (decision 427)
 - Requirements: S-01, S-02, S-03, S-09, S-14, S-16, D-11
 
 ## Context
@@ -24,7 +24,7 @@ feeds but no sleep.
 
 Option 3. Left out: today, days before the group's first entry, that first day, days with nothing of
 the group, and days that look partly logged. For sleep that means no sleep between midnight and
-6 AM, or none between 6 PM and midnight. For feeds and diapers it means none in the morning, the
+6 AM, or none between 4 PM and midnight (6 PM until decision 427: a night can start from 4 PM, as on Home). For feeds and diapers it means none in the morning, the
 afternoon or the evening. Outings and medicine need not happen: a day with any entry at all counts,
 with a real zero.
 

@@ -5491,7 +5491,7 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep, evening half: a sleep that %s | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 sleep, night half: a sleep that %s | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 feeds and diapers: %s | passing |
-| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 / TZ-04 on the spring-forward day the evening starts at 6 PM by the clock | passing |
+| S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 / TZ-04 on the spring-forward day the evening of sleep starts at 4 PM by the clock | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.4 / TZ-04 on the fall-back day noon and 6 PM are by the clock | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 only counted days are in the mean, and the days left out are counted | passing |
 | S-01 | 4 | `tests/unit/domain/stats-days.test.ts` | S-01.5 a counted 0 is a real value | passing |
@@ -5503,7 +5503,7 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 a nap on the last day of a range sees the night that starts the next day | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 the first day of a range gets the whole night that began before it, and its stretch | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.1 nap plus night is the total on every day of the week | passing |
-| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 the averages: sleep per day over the full days 11 to 13, the longest stretch over 10 to 13 | passing |
+| S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.5 the averages: sleep per day over the full days 11 and 13, the longest stretch over 10 to 13 | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 8 PM to 6 AM is 10 h on the morning day and not on the evening day | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 the same 10 h from two %s entries | passing |
 | S-01 | 4 | `tests/unit/domain/stats-sleep.test.ts` | S-01.2 a gap of one minute keeps two stretches | passing |
@@ -6175,6 +6175,14 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 2, the evening before: %s | passing |
 | S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 3, midnight to 6 AM: %s | passing |
 | S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 4, logging went on to the evening: %s | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 5: a whole night logged as a nap the next evening: 20 h, partly logged and not in the average | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 5: a nap that %s | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 5: just after midnight, a nap still running since 11 PM | passing |
+| S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 condition 5: a night sleep that runs past the midnight is fine | passing |
+| S-01, S-19, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 / TZ-04 condition 5, the clocks go %s: a nap that %s | passing |
+| S-01, S-19, D-10 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 / TZ-04 the clocks go %s: 4 PM by the clock | passing |
+| S-01, S-19, S-04 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 S-04 in all three figures, the last nap of both days %s | passing |
+| S-01, S-19, S-04 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 bedtime at 12:30 AM and a last nap ending 5:45 PM, everything logged: a full day | passing |
 | S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 the current day is today, even when it is full | passing |
 | S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 a day whose only sleep is the bedtime has no bar: a gap, not a 0 | passing |
 | S-01, S-19 | 4 | `tests/unit/domain/stats-whole-nights.test.ts` | S-01.41 days before the first bar are before | passing |
@@ -6201,6 +6209,9 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 night and naps are rounded down, as on Home, and add up to the total; the average keeps the exact times | passing |
 | S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 while a night sleep from noon today on exists, a note says it counts for tomorrow: %s | passing |
 | S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 no such note with %s | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a day with sleep logged but none in its bar says "no sleep counted", everywhere in this chart only | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 today with nothing in its bar says "no sleep counted yet" | passing |
+| S-01, S-20 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.43 a night of under a minute is a night: the words go by the exact time, not the rounded one | passing |
 | S-01, S-20 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.44 S-20 the line under the average, the key, a chosen day and the table say the same | passing |
 | S-01, S-20 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.44 S-01 after bedtime the bar of today stays and the note appears; after midnight the new bar is there | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-whole-nights.spec.ts` | S-01.45 N-02 at 320 px with <20px\|24px> text the new words fit | passing |

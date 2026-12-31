@@ -49,6 +49,9 @@ are all sleep, counted once.
 
 C4 is for this chart only. The longest stretch and the 24-hour pattern keep the rule of ADR 0080.
 
+The evening, here and in ADR 0080, is from 4 PM to midnight, as a night can start on Home (decision 427). A day is
+also not full here when a nap that started on it runs past its midnight: that may be a whole night logged as a nap.
+
 ## Consequences
 
 - A bar matches Home's two cards on an ordinary day. They differ for a night sleep that starts between noon and
@@ -56,6 +59,8 @@ C4 is for this chart only. The longest stretch and the 24-hour pattern keep the 
 - Tonight's sleep is in no bar until midnight. A line on the chart says so.
 - The two charts of the Sleep tab can leave out different days. If that confuses, give the longest stretch the
   same rule.
+- Known limit: a day is partly logged when there is no sleep at all from 4 PM to midnight, or the baby is awake from
+  midnight to 6 AM. A baby on such a rhythm gets no average.
 - The full-day rule is still a guess and can't notice a forgotten nap. To check after two weeks of use, with the
   rest of ADR 0080.
 - On a trip across many zones the home clock can put an evening sleep in the "wrong" night. D-11 accepts that.

@@ -72,7 +72,8 @@ from paper with feeds but no sleep then count for feeds and are gaps for sleep.
 
 A day looks partly logged when, by home-zone clock:
 
-- **sleep**: no sleep is logged between midnight and 6 AM, or none between 6 PM and midnight;
+- **sleep**: no sleep is logged between midnight and 6 AM, or none between 4 PM and midnight (4 PM is where a night
+  can start on Home, decision 427);
 - **feeds** (breast, bottle or solids) and **diapers**: one of the three stretches 6 AM to noon,
   noon to 6 PM and 6 PM to midnight has no start.
 
@@ -239,7 +240,7 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 - **Length of naps**: the average over merged naps that ended. Overlapping naps with different
   places are left out.
 - **Length of nights**: the whole night's merged sleep, not each piece between two wakings.
-  Only finished nights (after noon) with sleep logged both between 6 PM and midnight and between
+  Only finished nights (after noon) with sleep logged both between 4 PM and midnight and between
   midnight and 6 AM. A night with sleep at two places is left out, with a line that says so.
 - Each figure shows what is behind it: "9 nights (14 entries)". That meets S-16's "number of
   entries" and the wireframe's night count.
@@ -496,7 +497,7 @@ that its own test allows.
 
 | Risk | What we do |
 | --- | --- |
-| The "partly logged" rule is a guess. It leaves out a true day with an odd rhythm, or keeps a day where one nap was forgotten | The rule is in words in the app ("What is a full day?"), the days left out are visible, and it is one pure function that is easy to change |
+| The "partly logged" rule is a guess. It leaves out a true day with an odd rhythm (for sleep: none at all from 4 PM to midnight, or awake from midnight to 6 AM), or keeps a day where one nap was forgotten | The rule is in words in the app ("What is a full day?"), the days left out are visible, and it is one pure function that is easy to change |
 | Leaving out days can push an average up: a true day with few feeds or diapers, or with the last diaper before 6 PM, looks partly logged | The app says how many days were left out and shows their values. After two weeks of use the parents check whether true days are left out; if so, the rule changes |
 | Feeds and diapers logged on both phones count twice until "Logged twice?" is answered | Same as Home. Sleep and time outside are merged |
 | Location defaults to Home, so an unchanged entry away counts as Home | Numbers behind each figure; no conclusion from fewer than 3 |

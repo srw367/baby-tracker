@@ -33,5 +33,7 @@ same day everywhere.
 
 - A day's longest stretch may be longer than its sleep total. The chart says "full length, on the
   day it ended". (Since ADR 0087 this is rare: the total holds whole nights too.)
+- Where a figure asks whether the evening of a night was logged, the evening starts at 4 PM, as Home's window does
+  (decision 427; ADR 0080, 0087).
 - Home keeps its 4 PM to noon window (6 PM until #285). The two differ only for a night sleep started in the
   afternoon.
