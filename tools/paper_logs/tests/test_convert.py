@@ -915,7 +915,7 @@ def test_d05_versions_that_were_never_imported_are_all_in_the_latest(tmp_path: P
     """ D-05: so nothing is lost when only the latest one reaches the app."""
     table, out = made(tmp_path, WET + DIRTY)
     seen: set[str] = set()
-    for rows in (WET, WET.replace("1:00", "1:30"), DIRTY):
+    for rows in (DIRTY, DIRTY + WET.replace("1:00", "1:30"), DIRTY):
         seen |= {e["id"] for e in json.loads(out.read_text(encoding="utf-8"))["entries"]}
         rerun(table, rows)
     live, deleted = split(out.read_text(encoding="utf-8"))
@@ -1215,6 +1215,31 @@ def test_d09_a_failure_leaves_the_old_file_whole(tmp_path: Path, monkeypatch: py
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["logs.csv", *([out.name] if before else [])])
 
 
+def test_d09_a_file_held_for_a_moment_is_replaced_on_a_later_try(tmp_path: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    """ D-09: a virus scanner on Windows can hold a file that was just written."""
+    table, out = made(tmp_path, WET + DIRTY)
+    real = Path.replace
+    tries = []
+
+    def busy(path: Path, target: Path) -> Path:
+        """ Refuse the first two tries.
+
+            :param path: The finished temporary file
+            :param target: The backup
+            :return target: The backup
+        """
+        tries.append(path)
+        if len(tries) < 3:
+            raise PermissionError(13, "Access is denied")
+        return real(path, target)
+
+    monkeypatch.setattr(Path, "replace", busy)
+    rerun(table, WET)
+    assert len(tries) == 3 and len(split(out.read_text(encoding="utf-8"))[0]) == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
+
+
 def test_d09_git_ignores_the_temporary_file() -> None:
     """ D-09: it holds real entries until it has its name."""
     ignored = (FOLDER.parents[1] / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -1242,27 +1267,57 @@ def test_d05_another_zone_is_refused_until_an_undo(tmp_path: Path, capsys: pytes
     assert live["startZone"] == "America/New_York"
 
 
-@pytest.mark.parametrize(("rows", "warned"), [
-    (WET.replace("1:00", "1:30"), True), (WET + WET.replace("1:00", "1:30"), False), (WET, False)])
-def test_d05_nothing_unchanged_may_be_the_wrong_table(tmp_path: Path, capsys: pytest.CaptureFixture[str], rows: str,
-                                                      warned: bool) -> None:
-    """ D-05: importing the file would delete every entry of the last run."""
-    table, _ = made(tmp_path, WET + DIRTY)
+def refusal() -> str:
+    """ What the script says when no row is unchanged.
+
+        :return message: The printed line
+    """
+    return ("No row of this table is in its backup. This looks like another table under the same name. Nothing was "
+            "written. If the table is right and every row changed, run it once with --undo and then again without.")
+
+
+@pytest.mark.parametrize(("rows", "refused"), [
+    (WET.replace("1:00", "1:30"), True), (WET.replace("1:00", "1:30") + DIRTY.replace("2:00", "2:30"), True),
+    (WET + WET.replace("1:00", "1:30"), False), (WET, False)],
+    ids=["another row", "all rows changed", "one kept", "one taken out"])
+def test_d05_a_table_with_no_unchanged_row_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str], rows: str,
+                                                      refused: bool) -> None:
+    """ D-05: it may be another table under the same name, and its file would delete every entry of the last run."""
+    table, out = made(tmp_path, WET + DIRTY)
+    before = out.read_bytes()
+    table.write_text(HEAD + rows, encoding="utf-8")
     capsys.readouterr()
-    rerun(table, rows)
-    warning = ("Warning. Nothing from the last run is unchanged. Check that this is the right table; nothing in the "
-               "app changes until you import.")
-    assert (warning in capsys.readouterr().out.splitlines()) == warned
+    assert convert.Command().run([str(table)]) == (1 if refused else 0)
+    said = capsys.readouterr().out
+    assert (refusal() in said.splitlines()) == refused
+    if refused:
+        assert "Since the last run" not in said and "Wrote" not in said
+        assert out.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == [out.name, "logs.csv"]
 
 
-def test_d05_nothing_unchanged_after_an_undo_is_no_warning(tmp_path: Path,
-                                                           capsys: pytest.CaptureFixture[str]) -> None:
-    """ D-05: after an undo there is nothing live to compare with."""
-    table, _ = made(tmp_path, WET)
+def test_d05_a_table_of_one_changed_row_gets_through_by_undo(tmp_path: Path,
+                                                             capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-05: the way out the message names works, and the old entry is deleted by the file."""
+    table, out = made(tmp_path, WET)
+    [old] = split(out.read_text(encoding="utf-8"))[0]
+    table.write_text(HEAD + WET.replace("1:00", "1:30"), encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 1
     assert convert.Command().run([str(table), "--undo"]) == 0
     capsys.readouterr()
+    assert convert.Command().run([str(table)]) == 0
+    assert "Since the last run: 1 new, 0 unchanged, 0 deleted." in capsys.readouterr().out
+    live, deleted = split(out.read_text(encoding="utf-8"))
+    assert [e["start"] for e in live] == [ms(2026, 12, 1, 18, 30)]
+    assert deleted == [{**old, "deleted": 1}]
+
+
+def test_d05_after_an_undo_a_table_of_other_rows_is_taken(tmp_path: Path) -> None:
+    """ D-05: after an undo there is nothing live to compare with."""
+    table, out = made(tmp_path, WET)
+    assert convert.Command().run([str(table), "--undo"]) == 0
     rerun(table, DIRTY)
-    assert "Warning" not in capsys.readouterr().out
+    assert [e["details"]["type"] for e in split(out.read_text(encoding="utf-8"))[0]] == ["dirty"]
 
 
 @pytest.mark.parametrize(("before", "after", "says"), [
