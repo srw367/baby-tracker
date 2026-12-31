@@ -50,7 +50,9 @@ export const stats: Screen = (root, ctx, route) => {
   });
   const period = h('p', { class: 'muted stats-period' });
   const body = h('div');
-  root.append(h('h1', { class: 'stats-title' }, 'Stats'), h('div', { class: 'stats-range', role: 'group', 'aria-label': 'Range' }, ...rangeButtons), period, body);
+  // Focusable from the code only: a read that works after Try again puts the focus here.
+  const heading = h('h1', { class: 'stats-title', tabindex: '-1' }, 'Stats');
+  root.append(heading, h('div', { class: 'stats-range', role: 'group', 'aria-label': 'Range' }, ...rangeButtons), period, body);
   if (pressed === days) rangeButtons[days === 7 ? 0 : 1]!.focus({ preventScroll: true });
   pressed = null;
 
@@ -61,6 +63,22 @@ export const stats: Screen = (root, ctx, route) => {
   let watchedDay = '';
   let ready = false;
   let stopWatch: () => void = () => {};
+  // One Try again for the life of the screen. `asked`: it was pressed and its read has not answered.
+  const again = h('button', { type: 'button', class: 'btn' }, 'Try again');
+  let asked = false;
+  again.addEventListener('click', () => {
+    asked = true;
+    subscribe();
+  });
+  /**
+   * True once for the answer to a press of Try again, if the focus is still on it, or nowhere (WebKit does not focus a
+   * tapped button). A read the parent did not ask for never moves the focus.
+   */
+  const answersPress = (): boolean => {
+    const here = asked && (document.activeElement === again || document.activeElement === document.body);
+    asked = false;
+    return here;
+  };
 
   const announceReady = () => {
     if (ready) return;
@@ -74,12 +92,14 @@ export const stats: Screen = (root, ctx, route) => {
     waiting = null;
   };
   const draw = (l: Loaded) => {
+    const toHeading = answersPress();
     shown = l;
     const text = periodText(l);
     if (period.textContent !== text) period.textContent = text;
     // On the page before it is filled, so that the charts have their width.
     if (body.firstChild !== tab.cards[0]) body.replaceChildren(...tab.cards);
     tab.show(l.data, l.from, l.to, l.homeZone);
+    if (toHeading) heading.focus({ preventScroll: true });
     announceReady();
   };
   const drawWaiting = () => {
@@ -91,10 +111,12 @@ export const stats: Screen = (root, ctx, route) => {
   const fail = () => {
     stopWaiting();
     shown = null;
-    const again = h('button', { type: 'button', class: 'btn' }, 'Try again');
-    again.addEventListener('click', () => subscribe());
+    // Putting the button back takes its focus away, so it is given back.
+    const stays = document.activeElement === again;
+    const retried = answersPress();
     period.textContent = '';
     body.replaceChildren(h('p', { role: 'alert' }, FAILED_TEXT), again);
+    if (stays || retried) again.focus({ preventScroll: true });
     announceReady();
   };
 
