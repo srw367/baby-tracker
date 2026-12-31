@@ -14,6 +14,8 @@
   --now-bg: #34495e;
   --now-fg: #ffffff;
   --bar: #34495e;
+  --chart-night: #1f4e9c;
+  --chart-nap: #bd7510;
   --wet: #d6e4f5;
   --dirty: #f3e9dc;
   --wet-fg: #1c1c1e;
@@ -48,6 +50,8 @@
     --now-bg: #121b25;
     --now-fg: #9aabbb;
     --bar: #5b7fa3;
+    --chart-night: #4a7fc4;
+    --chart-nap: #b77a3c;
     --wet: #0f1b2c;
     --dirty: #1f160b;
     --wet-fg: #88a8cf;

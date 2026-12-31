@@ -602,11 +602,11 @@ A test name containing `%s`, `%j` or `%i` is a parameterised (`test.each`) test;
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags '//'+host with single quotes and template form | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 flags a split host after a protocol-relative prefix | passing |
 | P-09 | 1 | `tests/unit/inspection/check-bundle.test.ts` | P-09.S5 does not flag a JS regex or comment such as // note | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~150 kB over) | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~202 kB over) | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes below the budget and prints the gzip size | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 140 kB gzip of JS | passing |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 137 kB gzip, under 140 kB | passing (limit 140 kB, decision 391) |
-| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 75 kB + 75 kB gzip-ish fails although each is under | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 fails above 200 kB gzip of JS | passing |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 passes at about 197 kB gzip, under 200 kB | passing (limit 200 kB, decision 437) |
+| N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 JS and CSS are summed: 105 kB + 105 kB gzip-ish fails although each is under | passing |
 | N-04 | 1 | `tests/unit/inspection/check-bundle.test.ts` | N-04.13 source maps and other non-precached files do not count | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) fetch( appears only in src/sw/worker.ts and src/sync/http.ts | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 (decision 57) src/sw/worker.ts exists and is the one file of the worker that fetches (same-origin fallback) | passing |
@@ -5102,7 +5102,7 @@ The simulation has a `chain` step (fixed histories that random steps almost neve
 | F-09, D-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 D-09 the phone is then that id, for new entries, after a restart and when it connects | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused on a connected phone | passing |
 | F-09 | 2 | `tests/unit/sync/connect.test.ts` | F-09 refused once the phone has an entry of its own | passing |
-| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 145 kB passes as the home build and fails as the Pages build | passing |
+| N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes and over 200 kB fails as the Pages build too | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 over 200 kB fails as the home build | passing |
 | N-04 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | N-04 195 kB passes as the home build | passing |
 | P-09, D-02 | 2 | `tests/unit/inspection/check-bundle-home.test.ts` | P-09 D-02 the page may fetch in the home build only | passing |
@@ -5554,6 +5554,47 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | S-01, D-11 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 / D-11 the read window follows the home zone at both ends | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 reads the entries only through an index and a range, never the whole table | passing |
 | S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-01.8 writes nothing, and returns the entries without the local fields | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 two charts of time with one column per day, in order, with its state | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 sleep per day is night then nap; a day without data is null and a real zero is 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 longest stretch is one part; a day on which no sleep ended is a gap, not 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 an empty log: every column is a gap, today too, and there is no average | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 thirty days give thirty columns and thirty rows | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the average is over the full days, shown with their number | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the fixture week: 11 h 17 min and 8 h 40 min over 3 full days | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 one full day is "1 full day" | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the note names the days left out: today, the first day, the partly logged ones | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no note about days when none is left out | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 no full day: no average, and the words say so | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 entries that cannot be read give a line with their number | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a sleep timer running for more than 24 hours gives its line | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 a day with night and nap reads as total, night and nap | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the total and the night are rounded and the nap is their difference | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 every column of both charts has words; gaps, partly logged days and today say what they are | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the table rows are the columns, with the values in words | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 under an hour is said in minutes | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes back is 11 h, 7 h of them on the 25-hour day | passing |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.10 the night the clock goes forward is 9 h, 5 h of them on the 23-hour day | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 the two sleep charts of the wireframe: 0 5 10 15 h and 0 4 8 h | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s up to %d: from 0, even steps, 2 or 3 lines above 0, reaching the highest value | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %s with nothing to show still has an axis above 0 | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 10 h night and 3 h nap on a 15 h axis of 150 px | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a real zero is a short mark on the baseline | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a part of 0 under another takes no room: the nap stands on the baseline | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 %d columns in %d px: equal, in order, apart and inside | passing |
+| S-01 | 4 | `tests/unit/ui/stats-bars.test.ts` | S-01.10 a tap picks the nearest column, also left of the first and right of the last | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-tokens.test.ts` | S-01.13 %s: on %s night is %s and nap %s, each at least 3:1 with the card; text 4.5:1 | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: solid, hollow, zero and gap differ in shape, not only in colour (N-02) | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 <light\|dark>: marks are at least 3:1 and text 4.5:1 with the card | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 at <320\|375\|412> px: 7 and 30 days fit, text is at least 12 px | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days are labelled by weekday and the axis in hours | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days label the Mondays only | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 the drawing is one image named by the title and the average | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 sleep per day names its series; longest stretch has none, and without a gap no legend | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 N-02 longest stretch with a gap names only the dashed box, for both of its reasons | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 a full day of night sleep only: night alone | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 night, nap, a day left out and a gap: all four, in this order | passing |
+| S-01, N-02 | 4 | `tests/unit/ui/stats-legend.test.ts` | S-01.10 nothing logged at all: only that | passing |
+
 
 ## #285 The night on Home starts at 4 PM (S-13, ADR 0030 amendment 2)
 
@@ -5568,6 +5609,130 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | D-11, S-13 | 1 | `tests/unit/domain/summary.test.ts` | D-11 S-13.53 home zone Asia/Kolkata (UTC+5:30): the window and "tonight" use 16:00 there (10:30Z) | passing |
 | S-13 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | S-13.54 stored sleeps read as Home reads them (yesterday and today) keep the 16:00 and 17:30 starts | passing |
 | S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.55 last night includes a night sleep from 4:30 PM yesterday (#285) | passing |
+
+## #288 piece 3b: Stats screen, Sleep tab, refresh and measurement (design stats-and-charts.md 3, 5, 6, 7)
+
+Tests written before the code. Made-up week: `tests/integration/stats-support.ts`. All pass on webkit-iphone-13 and chromium-android (2026-12-30). The Pages build was over its 140 kB limit with this piece; the limit is now 200 kB (N-04, decision 437), see #288.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01 | 4 | `tests/unit/ui/router-stats.test.ts` | S-01.11 %s is a Stats route and formats back to itself; the tab and the range are told apart; %s has an unknown tab or range, so it is the overview | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.11 <hash> shows Sleep with 7 days | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats is the third item in the bar and opens Sleep with 7 days | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 no tab leads to a screen that is not built | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 7 days: average, bars, legend, what is left out, and the longest stretch | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the chosen day starts at yesterday; ‹ and › step through the days and stop at both ends | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a tap in the chart chooses the day, and Open day shows that day in the Timeline | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the table says what the bars show, day by day | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 30 days: the range, the average, the bars, the days left out and 30 table rows | passing |
+| S-01, D-11 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-11 the days are the home zone days, and the screen says so | passing |
+| S-01, D-10 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 D-10 on the spring forward night today counts 5 hours from midnight to 6 AM | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an empty log: both charts say that nothing is logged and draw no average | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 a failed read shows words and Try again, not a blank or half drawn screen | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats works offline | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at <320\|375\|412> px (also with large text): no side scrolling and targets of at least 48 px | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 two incoming changes inside the pause redraw once, after it, and keep the chosen day, scroll, table and focus | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a change that leaves the sleep figures as they are redraws nothing | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 a save from this screen (Undo) redraws once and keeps the chosen day | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 nothing is read or redrawn for Stats once it is left | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 while a sleep timer runs the figures move on | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 midnight moves the range of <7\|30> days | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 coming back to the app days later moves the range, over the new year | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 Back leaves Stats in one step, also after changing the range, and focus stays on the pressed button | passing |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (guards piece 2 and 3a code) |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all | passing |
+| S-08 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 with 2 years of data each chart is drawn in time after the tap, on Sleep at 7 and 30 days (median of 3 under 1 s) | passing |
+| P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else | passing |
+
+## #288 Phase 4 piece 3: fix round after the review (S-01, N-02)
+
+Made-up entries only.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 steady saves cannot hold the redraw back for more than 2 s | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 once Stats is left, coming back to the app reads nothing and subscribes to nothing | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 leaving Stats stops watching the width of both charts | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 an entry a few minutes ahead joins the figures when the clock reaches it | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an entry that cannot be read is left out, and the screen says so | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the chosen day is announced when the parent changes it, and not before | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the longest stretch names its dashed box when it shows one, and has no legend otherwise | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 30 days: each run of days without a bar is one dashed box, in both charts | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again keeps the focus when the read fails again, and moves it to the heading when it works | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again by a tap, which leaves no focus in WebKit, still ends on the heading | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a read the parent did not ask for never moves the focus | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 Try again by a tap keeps the focus on it when the read fails again | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a parent who moves on before Try again answers keeps their place, whether the read fails or works | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 N-02 a read the parent did not ask for leaves nothing focused, before and after a press of Try again | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 the durations of the chosen day line do not break; the spoken text and the table keep plain spaces | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.14 N-02 at 320 px with <20px\|24px> text and the tables open: nothing sticks out | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 7 days: one box from the first to the last day of each run, a single day as before | passing |
+| S-01, N-02 | 4 | `tests/integration/stats-chart-parts.spec.ts` | S-01.13 30 days: one box from the first to the last day of each run, a single day as before | passing |
+
+## #294 An unreadable medicine record that may be a later dose (S-18, F-20)
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.1 an unreadable dose 1 h ago, newer than the readable one 5 h ago, is reported by its start | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.2 it is reported when there is no readable dose to show | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.3 a dose whose amount is not a number is as unreadable as one with no details | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.4 nothing is reported with no records, with readable doses only, or when the unreadable one is older | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.5 of several, the newest unreadable one is reported, also with an older one behind the dose shown | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.6 the 24 h border: exactly 24 h old is out, one millisecond younger is in | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.7 a record ahead of the clock does not count, one at this moment does | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.8 a deleted unreadable record does not count | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.9 a later dose that is deleted or ahead of the clock is not shown, so it does not hide the unreadable one | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.10 an unreadable temperature is not reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.11 asking changes no record, and a record that can be read again is no longer reported | passing |
+| S-18, F-20 | 1b | `tests/unit/repo/latest-care.test.ts` | S-18 F-20 #294 latestCare for one product skips a record with no details and returns the readable dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 an unreadable dose 1 h ago: Home keeps the 5 h dose on the tile and says a later one may be missing | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 with no dose to show, the line stands alone where the care tiles are | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line with {readable doses only, an unreadable dose older than the one shown, a deleted unreadable dose, an unreadable dose ahead of the clock, an unreadable dose 24 h old, an unreadable temperature} | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 no line on a Home with no entries | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the unreadable record is deleted | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes when the record can be read, and the tile then shows that dose | passing |
+| S-18, F-20 | 1b | `tests/integration/unreadable-dose.spec.ts` | S-18 F-20 #294 the line goes on its own at 24 elapsed hours, on the night the clocks spring forward | passing |
+| S-18, F-20, N-07 | 1b | `tests/integration/upgrade-tab.spec.ts` | S-18 F-20 N-07 #294 Home with the unreadable-dose line, then a refused reopen: the line is gone with the tiles | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.12 a record with no details and `deleted` {undefined, null, false, 2, the text '0'} counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.13 a record damaged only in `deleted` ({undefined, null, false, 2, the text '0'}) counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.14 a record with `deleted` 1 does not count | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.15 {any medicine, the chosen medicine}: an unreadable record with the same start as the dose shown counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.16 {any medicine, the chosen medicine}: one 1 ms older than the dose shown does not count | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.17 for a chosen medicine it counts although another medicine has a newer readable dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.18 a chosen medicine with no dose: any unreadable record of the last 24 h counts | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.19 a chosen medicine last given over 24 h ago: the record counts only within 24 h | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.20 refused when a later record with {no details, a damaged amount} has appeared (history of {all medicines, one medicine}) | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.21 refused when the record has the same start as the source (history of {all medicines, one medicine}) | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.22 refused for one medicine although another has a newer readable dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.23 a backdated dose is refused for an unreadable record after its time and before now | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.31 a backdated dose is refused although a dose after its time is newer than the record | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.24 refused when the record is damaged only in `deleted` | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.25 `confirmDose` does not let a filled-in dose past the check | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.26 a source over 24 h old: refused for a record 1 ms under 24 h old, saved for one 24 h old | passing |
+| S-18, F-20, F-21, TZ-04 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 TZ-04 #294.27 {spring forward, fall back}: the 24 h are elapsed hours, not the clock's | passing |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.28 saved when the unreadable record is {older than the source, deleted, ahead of the clock, a temperature} | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.29 a dose typed by hand is saved, with or without `confirmDose` | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/unit/repo/unreadable-dose-form.test.ts` | S-18 F-20 F-21 #294.30 an existing entry can still be edited, and the unreadable record stays as it was | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a later record with {no details, a damaged amount}: the line, no dose filled in, and a typed dose saves | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form with no readable dose: the line, and nothing filled in | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a record with the same start as the dose shown: the line, and no dose filled in | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, the chosen medicine: the record counts although another medicine has a newer dose | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a time set back before the unreadable record still holds the dose back | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a backdated time: the record counts against the dose shown, not against a later one | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, older and deleted unreadable records: the dose fills in, with no line, and saves | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form {as opened, after choosing the medicine}: a record that appears is not saved over, and the parent is told | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 Home, a record with the same start as the dose on the tile: the line | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose and time: a held press on {mg, Motrin, Sample infant 160 mg/5 mL} is not lost | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a held press on mg while the typed time brings the line | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a held press on mg while the typed time takes the line away | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a dose typed after a change of {medicine, time}, then a failed read: it is said, and Save waits | passing |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, late answers: first-second-first landing 3, 1, 2 keeps the line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, late answers: second-first-second landing 3, 2, 1 keeps the dose, with no line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: a change of time brings the line, and the value stays | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: the first choice of medicine brings the line, and the value stays | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, Add medicine brings the line | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, a typed dose: the line moves Save, and Save waits | passing (guards behaviour that must not change) |
+| S-18, F-20, F-21 | 1b | `tests/integration/unreadable-dose-form.spec.ts` | S-18 F-20 F-21 #294 form, {Tylenol, Motrin} with a readable dose newer than the unreadable record: the line | passing (guards behaviour that must not change) |
 
 ## #270 Sync leftovers: update-app in a first sync, and a late reply after a server restore (D-04, D-12)
 

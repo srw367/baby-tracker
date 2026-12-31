@@ -1,0 +1,152 @@
+// Columns over days: up to 92, each with one or two parts, 3 grid lines and the average
+// (design stats-and-charts.md 6, ADR 0083). Gets finished columns and text; works out positions only.
+// Solid: in the average. Outline: shown but not in it. Dashed band: nothing logged. Short mark: a real zero.
+import type { DayState } from '../../domain/stats/days';
+import type { DayKey } from '../../domain/types';
+import { s } from './svg';
+
+export type BarUnit = 'time' | 'count' | 'volume';
+
+export interface BarsVm {
+  title: string;
+  unit: BarUnit; // time: parts and average are milliseconds
+  columns: { day: DayKey; state: DayState; parts: number[] | null; text: string }[]; // parts bottom up; null is a gap
+  series: string[]; // the name of each part, for the legend; none: no legend but for a gap with `gapText`
+  gapText?: string; // what the legend calls the dashed box, if not 'nothing logged'
+  average: { value: number; text: string } | null;
+  notes: string[];
+  table: { head: string[]; rows: string[][] };
+}
+
+export const isHollow = (state: DayState): boolean => state === 'today' || state === 'first' || state === 'partial';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// A day key is a calendar day, so it is read and written in UTC whatever the phone's zone.
+const weekday = (day: DayKey): string => WEEKDAYS[new Date(`${day}T00:00Z`).getUTCDay()]!;
+const monthDay = (day: DayKey): string => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8))}`;
+/** 'Tue, Dec 29'. */
+export const dayText = (day: DayKey): string => `${weekday(day)}, ${monthDay(day)}`;
+
+const HOUR = 3_600_000;
+const STEPS: Record<BarUnit, number[]> = {
+  time: [0.25, 0.5, 1, 2, 4, 5, 8, 10, 20, 50, 100].map((h) => h * HOUR),
+  count: [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000],
+  volume: [0.5, 1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000, 2000],
+};
+
+/** The labelled values from 0 up to at least `max`: 2 or 3 even steps. */
+export function axisSteps(max: number, unit: BarUnit): number[] {
+  const top = max > 0 ? max : unit === 'time' ? 2 * HOUR : 2;
+  const step = STEPS[unit].find((v) => Math.ceil(top / v) <= 3) ?? STEPS[unit].at(-1)!;
+  return Array.from({ length: Math.max(2, Math.ceil(top / step)) + 1 }, (_, i) => i * step);
+}
+
+const SPACE = 1.5; // between night and nap
+const ZERO_MARK = 3;
+
+/** The place of each part, bottom up, on an axis from 0 to `top` that is `height` px high. */
+export function stack(parts: readonly number[], top: number, height: number): { y: number; height: number }[] {
+  const zero = parts.every((p) => p <= 0);
+  let below = 0;
+  return parts.map((p, i) => {
+    if (zero && i === 0) return { y: height - ZERO_MARK, height: ZERO_MARK };
+    const bottom = height - (below / top) * height - (below > 0 && p > 0 ? SPACE : 0);
+    below += Math.max(0, p);
+    const y = height - (below / top) * height;
+    return { y, height: p > 0 ? Math.max(1, bottom - y) : 0 };
+  });
+}
+
+export interface Slot {
+  x: number;
+  width: number;
+}
+
+export function columnSlots(count: number, width: number): Slot[] {
+  const step = width / count;
+  const bar = Math.min(24, step * (count > 10 ? 0.7 : 0.52));
+  return Array.from({ length: count }, (_, i) => ({ x: step * i + (step - bar) / 2, width: bar }));
+}
+
+export function nearestColumn(slots: readonly Slot[], x: number): number {
+  const off = (slot: Slot) => Math.abs(slot.x + slot.width / 2 - x);
+  return slots.reduce((best, slot, i) => (off(slot) < off(slots[best]!) ? i : best), 0);
+}
+
+/** The room left of the plot for the axis labels. */
+export const GUTTER = 30;
+const TOP = 16;
+const BOTTOM = 24;
+
+/** A box with rounded top corners; radius 0 gives square ones. */
+function box(x: number, y: number, w: number, h: number, radius: number): string {
+  const r = Math.min(radius, w / 2, h);
+  return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;
+}
+
+const axisText = (v: number, unit: BarUnit): string =>
+  unit !== 'time' ? String(v) : v % HOUR === 0 ? `${v / HOUR}h` : `${v / 60_000}m`;
+
+/** `chosen` is the column to mark, `plot` the height of the axis in px. */
+export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 } = {}): SVGSVGElement {
+  const base = TOP + plot;
+  const slots = columnSlots(vm.columns.length, width - GUTTER).map((slot) => ({ x: slot.x + GUTTER, width: slot.width }));
+  const totals = vm.columns.map((c) => (c.parts ?? []).reduce((a, b) => a + b, 0));
+  const steps = axisSteps(Math.max(0, vm.average?.value ?? 0, ...totals), vm.unit);
+  const top = steps.at(-1)!;
+  const y = (v: number) => base - (v / top) * plot;
+  const name = vm.average ? `${vm.title}. ${vm.average.text}` : vm.title;
+  const svg = s('svg', { class: 'bars', width, height: base + BOTTOM, role: 'img', 'aria-label': name });
+  const text = (content: string, x: number, at: number, anchor: string, cls = '') =>
+    svg.append(s('text', { x, y: at, 'text-anchor': anchor, class: cls }, content));
+
+  const picked = slots[chosen];
+  if (picked) {
+    const w = Math.max(picked.width + 4, (width - GUTTER) / slots.length - 5);
+    svg.append(
+      s('rect', { class: 'chosen', x: picked.x + (picked.width - w) / 2, y: 0, width: w, height: base + BOTTOM - 1, rx: 6 }),
+    );
+  }
+  for (const v of steps) {
+    svg.append(s('line', { class: 'grid', x1: GUTTER, x2: width, y1: y(v), y2: y(v) }));
+    text(axisText(v, vm.unit), GUTTER - 6, y(v) + 4, 'end');
+  }
+
+  let lastLabel = -Infinity;
+  vm.columns.forEach((c, i) => {
+    const { x, width: w } = slots[i]!;
+    const centre = x + w / 2;
+    if (c.parts === null) {
+      // One box from the first to the last day of a run of gaps, drawn at its first day.
+      if (i === 0 || vm.columns[i - 1]!.parts !== null) {
+        let last = i;
+        while (vm.columns[last + 1]?.parts === null) last += 1;
+        const to = slots[last]!;
+        svg.append(s('rect', { class: 'gap', x, y: TOP - 7, width: to.x + to.width - x, height: plot + 7 }));
+      }
+    } else {
+      const hollow = isHollow(c.state);
+      const marks = stack(c.parts, top, plot);
+      const highest = marks.reduce((found, m, p) => (m.height > 0 ? p : found), 0);
+      marks.forEach((m, p) => {
+        if (m.height === 0) return;
+        const inset = hollow ? 0.75 : 0; // the outline stays inside the column
+        const d = box(x + inset, TOP + m.y + inset, w - 2 * inset, Math.max(0.5, m.height - 2 * inset), p === highest ? 4 : 0);
+        svg.append(s('path', { class: `bar p${p}${hollow ? ' hollow' : ''}`, d }));
+      });
+      if (totals[i] === 0 && w >= 16) text('0', centre, base - 7, 'middle');
+    }
+    const week = slots.length <= 10;
+    if ((week || weekday(c.day) === 'Mon') && (week || centre - lastLabel >= 44)) {
+      lastLabel = centre;
+      const atEnd = !week && centre + 22 > width; // a date near the edge ends there
+      text(week ? weekday(c.day) : monthDay(c.day), atEnd ? width : centre, base + 17, atEnd ? 'end' : 'middle', i === chosen ? 'chosen-day' : '');
+    }
+  });
+
+  if (vm.average) {
+    svg.append(s('line', { class: 'average', x1: GUTTER, x2: width, y1: y(vm.average.value), y2: y(vm.average.value) }));
+  }
+  return svg;
+}

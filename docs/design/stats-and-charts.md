@@ -351,7 +351,9 @@ interface BarsVm {
   parts have a contrast of at least 3:1 with the card, text 4.5:1, in both modes.
 - Drawn at the real width, so text stays at 12 px or more at 320, 375 and 412 px. With 30 days only
   Mondays are labelled.
-- **Choosing a day**: a tap anywhere in the chart picks the nearest column; ‹ and › (60 px) do the
+- **Gaps**: neighboring days without a bar share one dashed box; choosing, the spoken text and the table stay
+  per day. The longest stretch names its box "nothing logged, or no sleep ended".
+- **Choosing a day**: a tap anywhere in the chart picks the nearest column; ‹ and › (48 px) do the
   same step by step. Open day goes to the Timeline. A 10 px bar is never a target by itself.
 - **Screen reader**: the drawing is one image whose name is the title and the average. The table has
   every value in words: "partly logged", "nothing logged", "none logged". The line of the chosen day

@@ -1,0 +1,53 @@
+/* The Stats screen, chart cards and charts (design stats-and-charts.md 5 and 6). Text takes the text tokens, never a series colour. */
+.stats-title { margin: 0 0 var(--sp-3); padding-top: var(--sp-2); font-size: 1.3rem; }
+.stats-range { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.stats-range .btn { min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
+.stats-range .btn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
+.stats-period { margin: var(--sp-2) 0; font-size: 0.9rem; }
+.chart-card { margin: 0 0 var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-2); border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.chart-title { margin: 0; font-size: 1.05rem; }
+.chart-average { margin: 2px 0 var(--sp-2); font-size: 0.9rem; }
+.chart-box { height: 150px; margin-top: var(--sp-2); -webkit-tap-highlight-color: transparent; }
+.chart-box.low { height: 124px; }
+
+.bars { display: block; }
+.bars text { font-size: 12px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bars .chosen-day { font-weight: 700; fill: var(--text); }
+.bars .chosen { fill: var(--surface-2); }
+.bars .grid { stroke: var(--border); stroke-width: 1; }
+.bars .average { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.bars .gap { fill: none; stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.bars .p0 { fill: var(--chart-night); }
+.bars .p1 { fill: var(--chart-nap); }
+.bars .hollow { fill: none; stroke-width: 1.5; }
+.bars .p0.hollow { stroke: var(--chart-night); }
+.bars .p1.hollow { stroke: var(--chart-nap); }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
+.chart-legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+.swatch.p0 { background: var(--chart-night); }
+.swatch.p1 { background: var(--chart-nap); }
+.swatch.hollow { border: 1.5px solid var(--text); }
+.swatch.gap { border: 1px dashed var(--text-muted); }
+
+.day-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--sp-3); }
+.day-pick .btn { min-width: 48px; min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
+.day-pick .btn[aria-disabled="true"] { opacity: 0.4; }
+/* On one line the date takes the free room; an Open day that wraps takes its whole line. */
+.day-name { flex: 1000 0 5.9rem; text-align: center; }
+.day-pick .btn:last-child { flex-grow: 1; }
+.day-line { margin: var(--sp-2) 0 0; font-size: 0.95rem; }
+
+.chart-notes { font-size: 0.85rem; }
+.chart-notes p { margin: var(--sp-2) 0 0; }
+
+.chart-table summary { display: flex; align-items: center; min-height: 48px; color: var(--accent); list-style: none; cursor: pointer; }
+.chart-table summary::-webkit-details-marker { display: none; }
+.chart-table table { width: 100%; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: min(0.8rem, 5vw); font-variant-numeric: tabular-nums; }
+.chart-table th, .chart-table td { padding: 6px 2px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; font-weight: normal; }
+/* The day and its mark are two lines; large text on a narrow phone may make more, and the table's size stops at 5vw. */
+.chart-table th:first-child { text-align: left; white-space: pre-line; }
+.chart-table thead th { color: var(--text-muted); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
