@@ -1221,7 +1221,11 @@ def test_d09_the_finished_file_never_replaces_another(tmp_path: Path, monkeypatc
     real = Path.hardlink_to
 
     def link(path: Path, target: Path) -> None:
-        """ Stand in for the system: another program may write the file first, and the disk may refuse links."""
+        """ Stand in for the system: another program may write the file first, and the disk may refuse links.
+
+            :param path: The new name
+            :param target: The finished file
+        """
         if appears:
             path.write_text("theirs", encoding="utf-8")
         if not hard_links:
@@ -1384,6 +1388,7 @@ POOL = [f"12/{day}/26,{hour}:00 PM,,{rest}\n" for day in (1, 2) for hour in (1, 
 def stored(entry: dict) -> str:
     """ What an entry says, without its id.
 
+        :param entry: An entry
         :return content: One text
     """
     return convert.EntryIds().content(entry)
