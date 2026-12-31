@@ -1,24 +1,27 @@
 // Made-up sleeps for the Stats screen specs (#288, S-01.12 to S-01.16), with their hand calculation. Not a spec file.
 // Now is Wed 30 December 2026, 12:00 in New York (EST). The 7 days are Thu 24 to Wed 30.
 //
-// A day is in the average when a sleep is logged between 00:00 and 06:00 and between 18:00 and 24:00 (ADR 0080).
+// Sleep per day (#312, design whole-nights-and-nap-warning.md 1 to 3): the bar of a day is the night sleeps that start
+// from noon the day before to noon, plus the naps of the day. It is in the average when it has night sleep, sleep is
+// logged the evening before (6 PM to midnight) and that morning (midnight to 6 AM), and something in its own evening.
+// The longest stretch keeps its rule (ADR 0080): sleep between 00:00 and 06:00 and between 18:00 and 24:00.
 //
-//   day     night before 12 h | night after 12 h | naps                     total    longest that ended that day
-//   Thu 24  00:00-06:00  6 h  | 20:00-24:00 4 h  | 13:00-16:00  3 h         13 h 0   10 h (23 20:00 to 24 06:00)
-//   Fri 25  00:00-06:00  6 h  | 20:00-24:00 4 h  | 13:00-15:00  2 h         12 h 0   10 h (24 20:00 to 25 06:00)
-//   Sat 26  nothing                                                         gap      none
-//   Sun 27  00:00-07:00  7 h  | 19:00-24:00 5 h  | 12:00-13:00  1 h         13 h 0    7 h
-//   Mon 28  00:00-05:00  5 h  | 21:00-24:00 3 h  | 12:00-16:00  4 h         12 h 0   10 h (27 19:00 to 28 05:00)
-//   Tue 29  00:00-07:00  7 h  | 20:00-24:00 4 h  | 09:00-11:00, 14:00-15:20 14 h 20  10 h (28 21:00 to 29 07:00)
-//   Wed 30  00:00-06:00  6 h  | to come          | 09:00-10:30  1 h 30       7 h 30  10 h (today, so far)
+//   day     night before                    | naps                          bar total   longest that ended that day
+//   Thu 24  23 20:00-24 06:00  10 h         | 13:00-16:00  3 h              13 h 0      10 h (23 20:00 to 24 06:00)
+//   Fri 25  24 20:00-25 06:00  10 h         | 13:00-15:00  2 h              12 h 0      10 h (24 20:00 to 25 06:00)
+//   Sat 26  25 20:00-26 00:00   4 h         | none                           4 h 0      none
+//   Sun 27  27 00:00-07:00      7 h         | 12:00-13:00  1 h               8 h 0       7 h
+//   Mon 28  27 19:00-28 05:00  10 h         | 12:00-16:00  4 h              14 h 0      10 h (27 19:00 to 28 05:00)
+//   Tue 29  28 21:00-29 07:00  10 h         | 09:00-11:00, 14:00-15:20      13 h 20     10 h (28 21:00 to 29 07:00)
+//   Wed 30  29 20:00-30 06:00  10 h         | 09:00-10:30  1 h 30           11 h 30     10 h (today, so far)
 //
-// The night of Fri 25 ends at 00:00 on Sat 26 (4 h), so nothing touches Saturday. Its stretch belongs to Friday.
-// 7 days: full days Thu, Fri, Sun, Mon, Tue. Totals 780 + 720 + 780 + 720 + 860 = 3860 min, mean 772 = 12 h 52 min.
-// Longest: 600 + 600 + 420 + 600 + 600 = 2820 min, mean 564 = 9 h 24 min.
+// Sat 26 is partly logged: nothing from midnight to 6 AM, nor in its evening. So is Sun 27: nothing the evening before.
+// Sleep per day, 7 days: full days Thu, Fri, Mon, Tue. Totals 780 + 720 + 840 + 800 = 3140 min, mean 785 = 13 h 5 min.
+// Longest stretch, 7 days: full days Thu, Fri, Sun, Mon, Tue: 600 + 600 + 420 + 600 + 600 = 2820, mean 564 = 9 h 24 min.
 //
-// 30 days (Dec 1 to 30) adds: a nap on Dec 1 (the first day), Dec 10 00:00-06:00 and 18:00-24:00 (a full day of
-// 12 h, longest 6 h), and the evening of Dec 23 (partly logged). Full days 6: (3860 + 720) / 6 = 763.3 = 12 h 43 min;
-// longest (2820 + 360) / 6 = 530 = 8 h 50 min.
+// 30 days (Dec 1 to 30) adds: a nap on Dec 1 (the first day), Dec 10 00:00-06:00 and 18:00-24:00, and the evening of
+// Dec 23. Their bars: Dec 10 6 h (no sleep the evening before), Dec 11 6 h (nothing after midnight), Dec 23 none.
+// Sleep per day: still 4 full days, 13 h 5 min. Longest, full days 6: (2820 + 360) / 6 = 530 = 8 h 50 min.
 import { expect } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { eid } from '../fixtures/export-builders';
@@ -61,15 +64,15 @@ export const SLEEPS: Row[] = [
 
 /** The 7 days as the screen says them: day, the line of the chosen day, the table cells, the longest stretch. */
 export const WEEK = [
-  { day: 'Thu, Dec 24', line: '13 h 0 min: night 10 h 0 min, nap 3 h 0 min', cells: ['13 h 0 min', '10 h 0 min', '3 h 0 min'], longest: '10 h 0 min' },
-  { day: 'Fri, Dec 25', line: '12 h 0 min: night 10 h 0 min, nap 2 h 0 min', cells: ['12 h 0 min', '10 h 0 min', '2 h 0 min'], longest: '10 h 0 min' },
-  { day: 'Sat, Dec 26', line: 'nothing logged', cells: ['nothing logged', 'nothing logged', 'nothing logged'], longest: 'nothing logged' },
-  { day: 'Sun, Dec 27', line: '13 h 0 min: night 12 h 0 min, nap 1 h 0 min', cells: ['13 h 0 min', '12 h 0 min', '1 h 0 min'], longest: '7 h 0 min' },
-  { day: 'Mon, Dec 28', line: '12 h 0 min: night 8 h 0 min, nap 4 h 0 min', cells: ['12 h 0 min', '8 h 0 min', '4 h 0 min'], longest: '10 h 0 min' },
-  { day: 'Tue, Dec 29', line: '14 h 20 min: night 11 h 0 min, nap 3 h 20 min', cells: ['14 h 20 min', '11 h 0 min', '3 h 20 min'], longest: '10 h 0 min' },
-  { day: 'Wed, Dec 30', line: '7 h 30 min: night 6 h 0 min, nap 1 h 30 min, so far', cells: ['7 h 30 min', '6 h 0 min', '1 h 30 min'], longest: '10 h 0 min' },
+  { day: 'Thu, Dec 24', line: '13 h 0 min: night before 10 h 0 min, naps 3 h 0 min', cells: ['13 h 0 min', '10 h 0 min', '3 h 0 min'], longest: '10 h 0 min' },
+  { day: 'Fri, Dec 25', line: '12 h 0 min: night before 10 h 0 min, naps 2 h 0 min', cells: ['12 h 0 min', '10 h 0 min', '2 h 0 min'], longest: '10 h 0 min' },
+  { day: 'Sat, Dec 26', line: '4 h 0 min: night before 4 h 0 min, naps 0 min, partly logged', cells: ['4 h 0 min', '4 h 0 min', '0 min'], longest: 'nothing logged' },
+  { day: 'Sun, Dec 27', line: '8 h 0 min: night before 7 h 0 min, naps 1 h 0 min, partly logged', cells: ['8 h 0 min', '7 h 0 min', '1 h 0 min'], longest: '7 h 0 min' },
+  { day: 'Mon, Dec 28', line: '14 h 0 min: night before 10 h 0 min, naps 4 h 0 min', cells: ['14 h 0 min', '10 h 0 min', '4 h 0 min'], longest: '10 h 0 min' },
+  { day: 'Tue, Dec 29', line: '13 h 20 min: night before 10 h 0 min, naps 3 h 20 min', cells: ['13 h 20 min', '10 h 0 min', '3 h 20 min'], longest: '10 h 0 min' },
+  { day: 'Wed, Dec 30', line: '11 h 30 min: night before 10 h 0 min, naps 1 h 30 min, so far', cells: ['11 h 30 min', '10 h 0 min', '1 h 30 min'], longest: '10 h 0 min' },
 ];
-export const AVERAGE_7 = 'Average 12 h 52 min · 5 full days';
+export const AVERAGE_7 = 'Average 13 h 5 min · 4 full days';
 
 export async function seedAll(page: Page) {
   for (const [id, type, start, end] of SLEEPS) await seedSleep(page, { id, type, start: est(start), end: est(end) });

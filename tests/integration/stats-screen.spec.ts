@@ -48,9 +48,9 @@ test('S-01.12 7 days: average, bars, legend, what is left out, and the longest s
   await openStats(page, baseURL);
   await expect(perDay(page).getByText(AVERAGE_7, { exact: true })).toBeVisible();
   await expect(chart(page)).toHaveAttribute('aria-label', new RegExp(AVERAGE_7));
-  expect(await solidNights(page)).toBe(5);
-  await expect(perDay(page).getByRole('listitem')).toHaveText(['night', 'nap', 'not in the average', 'nothing logged']);
-  await expect(perDay(page).getByText('Not in the average: today.', { exact: true })).toBeVisible();
+  expect(await solidNights(page)).toBe(4);
+  await expect(perDay(page).getByRole('listitem')).toHaveText(['night before', 'naps', 'not in the average']); // no empty bar
+  await expect(perDay(page).getByText('Not in the average: today, 2 partly logged days.', { exact: true })).toBeVisible();
   await expect(card(page, 'Longest stretch').getByText('Average 9 h 24 min · 5 full days', { exact: true })).toBeVisible();
 });
 
@@ -119,12 +119,12 @@ test('S-01.12 30 days: the range, the average, the bars, the days left out and 3
   await expect(rangeButton(page, 30)).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/#\/stats\/sleep\/30$/);
   await expect(main(page).getByText('Dec 1 to 30 · Times in ET')).toBeVisible();
-  await expect(perDay(page).getByText('Average 12 h 43 min · 6 full days', { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText('Average 13 h 5 min · 4 full days', { exact: true })).toBeVisible();
   await expect(card(page, 'Longest stretch').getByText('Average 8 h 50 min · 6 full days', { exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(30);
   await expect(rows(page, 'Longest stretch')).toHaveCount(30);
-  expect(await solidNights(page)).toBe(6);
-  await expect(perDay(page).getByText('Not in the average: today, the first day, 1 partly logged day.', { exact: true })).toBeVisible();
+  expect(await solidNights(page)).toBe(4);
+  await expect(perDay(page).getByText('Not in the average: today, the first day, 4 partly logged days.', { exact: true })).toBeVisible();
   await rangeButton(page, 7).click();
   await expect(rows(page)).toHaveCount(7);
   await expect(perDay(page).getByText(AVERAGE_7, { exact: true })).toBeVisible();
@@ -143,7 +143,7 @@ test.describe('the phone in another zone', () => {
   });
 });
 
-test('S-01.12 D-10 on the spring forward night today counts 5 hours from midnight to 6 AM', async ({ page, context, baseURL }) => {
+test('S-01.12 D-10 on the spring forward night today counts the whole night of 9 hours', async ({ page, context, baseURL }) => {
   // Sat 13 March 2027 20:00 EST to Sun 14 March 06:00 EDT; the clocks skip 2 to 3 AM.
   await fixClock(context, Date.parse('2027-03-14T12:00:00-04:00'));
   await open(page, baseURL);
@@ -151,7 +151,7 @@ test('S-01.12 D-10 on the spring forward night today counts 5 hours from midnigh
   await openStats(page, baseURL);
   await expect(main(page).getByText('Mar 8 to 14 · Times in ET')).toBeVisible();
   await perDay(page).getByRole('button', { name: 'Later day' }).click();
-  await expect(perDay(page).getByText('5 h 0 min: night 5 h 0 min, nap 0 min, so far', { exact: true })).toBeVisible();
+  await expect(perDay(page).getByText('9 h 0 min: night before 9 h 0 min, naps 0 min, so far', { exact: true })).toBeVisible();
 });
 
 test('S-01.12 an empty log: both charts say that nothing is logged and draw no average', async ({ page, context, baseURL }) => {
@@ -267,11 +267,11 @@ test('S-01.14 the durations of the chosen day line do not break; the spoken text
   const dayLine = perDay(page).locator('.day-line');
   const NB = '\u00a0';
   expect(await dayLine.textContent()).toBe(
-    `14${NB}h${NB}20${NB}min: night 11${NB}h${NB}0${NB}min, nap 3${NB}h${NB}20${NB}min`,
+    `13${NB}h${NB}20${NB}min: night before 10${NB}h${NB}0${NB}min, naps 3${NB}h${NB}20${NB}min`,
   );
   await perDay(page).getByRole('button', { name: 'Later day' }).click();
   expect(await spoken(page).textContent()).toBe(`Wed, Dec 30: ${WEEK[6]!.line}`);
-  expect(await rows(page).nth(5).locator('td').first().textContent()).toBe('14 h 20 min');
+  expect(await rows(page).nth(5).locator('td').first().textContent()).toBe('13 h 20 min');
   expect(await card(page, 'Longest stretch').locator('tbody td').first().textContent()).toBe('10 h 0 min');
 });
 
@@ -289,8 +289,8 @@ test('S-01.13 N-02 the longest stretch names its dashed box when it shows one, a
 test('S-01.13 30 days: each run of days without a bar is one dashed box, in both charts', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
   await openStats(page, baseURL, '#/stats/sleep/30');
-  // Sleep is logged on Dec 1, 10, 23 to 25 and 27 to 30: the gaps are 2 to 9, 11 to 22 and 26.
-  await expect(chart(page).locator('rect.gap')).toHaveCount(3);
+  // Sleep per day has bars on Dec 1, 10, 11 and 24 to 30: the gaps are 2 to 9 and 12 to 23.
+  await expect(chart(page).locator('rect.gap')).toHaveCount(2);
   // No sleep ended on the 23rd: here the gaps are 2 to 9, 11 to 23 and 26.
   await expect(chart(page, 'Longest stretch').locator('rect.gap')).toHaveCount(3);
   await expect(rows(page)).toHaveCount(30);

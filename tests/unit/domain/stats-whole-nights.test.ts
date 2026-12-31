@@ -320,7 +320,7 @@ describe('S-01.36 D-11 entries logged in other zones land in the bar of the home
   test('S-01.36 D-10 D-11 the zone of the phone that logged does not move a sleep to another bar', () => {
     const entries = [
       night(1, jan('11 20:00'), jan('12 06:00'), inZone('Europe/Paris')), // 2 AM of the 12th there
-      sleep(2, jan('11 23:00'), jan('11 23:30'), 'nap', inZone('Asia/Tokyo')), // the 12th there
+      sleep(2, jan('11 17:00'), jan('11 17:30'), 'nap', inZone('Asia/Tokyo')), // 7 AM of the 12th there
       night(3, jan('12 11:00'), jan('12 11:30'), inZone('America/Los_Angeles')), // 8 AM there
       night(4, jan('12 13:00'), jan('12 13:30'), inZone('America/Los_Angeles')), // 10 AM there, after noon at home
       sleep(5, jan('13 00:30'), jan('13 01:00'), 'nap', inZone('America/Los_Angeles')), // the 12th there
