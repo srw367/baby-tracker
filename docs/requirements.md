@@ -96,7 +96,7 @@ reach it; the server is the source of truth.
 | D-10 | Every time is stored in UTC together with the time zone of the phone that logged it; durations are computed from UTC, so they stay correct across time zone changes and daylight saving switches | Must |
 | D-11 | The timeline and all stats use one home time zone (Eastern, changeable in settings) on both phones, wherever the phones are; an entry logged in another zone also shows its local time | Must |
 | D-12 | When entries logged on different phones look like the same event (same kind, at about the same time), after an import or a sync, the app flags them and lets a parent keep both or remove one. It never removes or merges entries by itself | Must |
-| D-13 | Pulling down at the top of Home, Timeline or Stats syncs with the server at once and shows the result; the automatic sync (D-02) stays as it is | Should |
+| D-13 | Pulling down at the top of Home, Timeline or Stats syncs with the server at once and shows the result; the automatic sync (D-02) stays as it is | Must |
 
 ## Privacy, security and backup
 
