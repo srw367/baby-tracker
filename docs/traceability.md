@@ -5672,7 +5672,7 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 wet and dirty per day, \"both\" in each | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 wet and dirty per day, "both" in each | passing |
 | S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 the state of each day | passing |
 | S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 the averages use the counted days; a day with wet only has a real 0 for dirty | passing |
 | S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 counted days with wet only give an average of 0 dirty, not none | passing |
@@ -5681,6 +5681,7 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-
 | S-03, D-05 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-05 deleted diapers are ignored | passing |
 | S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 a diaper that is ahead of the clock waits until its time | passing |
 | S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 one minute before midnight and midnight itself are on two days | passing |
+| S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-10 the last millisecond of the range is on its last day, the next one is outside | passing |
 | S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 TZ-04 the %s h day holds its first and last minute | passing |
 | S-03, D-10, D-11 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 D-11 the days are those of the home zone | passing |
 | S-03, S-13 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.1 S-13 every day of the week equals summarizeDay | passing |
@@ -5699,6 +5700,7 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair across midnight between counted days counts | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a pair from a partly logged day does not count | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 the day before the range counts for the pair into its first day | passing |
+| S-02, S-01 | 4 | `tests/unit/repo/stats-read.test.ts` | S-02.2 S-01.8 solids as the last feed of the day before the range make the pair into its first day | passing |
 | S-02, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 D-11 the day before the range is a day of the home zone | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 a partly logged day before the range gives no pair | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 the first day, a partly logged day and today have a value but no pair in the range average | passing |
@@ -5720,7 +5722,8 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 is cut at midnight; the feed counts on the day it started | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 the first day of a range gets its part of a feed that began before it | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a pause between two sides is not nursing time | passing |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a feed of length 0 makes the day \"at least\" and leaves it out of the nursing average | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a feed of length 0 makes the day "at least" and leaves it out of the nursing average | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a stopped feed whose sides all have length 0, with a break between them, is "without a length" | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a feed with one side of length 0 and one with a length has a length | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer counts up to now | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running timer across midnight is split | passing |
@@ -5728,8 +5731,8 @@ Design stats-and-charts.md sections 3, 4.3 and 4.4 (with decision 431), table S-
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a nursing timer over 24 h is in no figure and no day state, and is reported | passing |
 | S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a nursing timer over 24 h makes no pair with the feeds around it | passing |
 | S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-05 a deleted or a stopped long feed and a long sleep timer are not reported | passing |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer of length 0 is not \"without a length\": %s | passing |
-| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a stopped feed of length 0 today is \"without a length\" | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a running nursing timer of length 0 is not "without a length": %s | passing |
+| S-02 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 a stopped feed of length 0 today is "without a length" | passing |
 | S-02, D-05 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.7 D-05 a deleted nursing feed adds no time | passing |
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 spring forward: the time between feeds is the real time | passing |
 | S-02, D-10, D-11 | 4 | `tests/unit/domain/stats-feeds.test.ts` | S-02.2 TZ-04 fall back: the time between feeds is the real time | passing |
