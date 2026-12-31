@@ -5579,12 +5579,14 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 | D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late `%s` with a record does not bring back the old values | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late reply still lists a `lost` version that the row does not have | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late record of a newer app neither holds the row nor lists the values the row has | passing |
+| D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.6 #270 a late reply still counts the edit number on | passing |
 | D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.7 #270 a later reply with a higher rev is still taken | passing |
 | D-04 | 2 | `tests/unit/repo/sync-results.test.ts` | D-04.7 #270 the same reply applied twice changes nothing | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 an offer answered `same` with a lower rev takes it | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 then the fetch and the check: the phone agrees with the server, no mismatch is left | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a late offer reply does not lower a rev that has risen since the offer was sent | passing |
 | D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a refused offer of a row with a rev still marks it unsent | passing |
+| D-04, D-07 | 2 | `tests/unit/repo/sync-restore.test.ts` | D-04.8 #270 a late refused offer of a row whose rev has risen meanwhile still marks it unsent | passing |
 
 D-04.8 guards the fix of D-04.6: after a server restore an offer can rightly be answered with a lower rev. Ignoring every lower rev leaves the phone with a mismatch that the daily check can't repair; the simulation's fixed seeds pass all the same, so only these tests show it.
 

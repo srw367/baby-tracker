@@ -406,6 +406,15 @@ describe('D-04.6 D-07 #270 a late reply from before a server restore does not wr
     expect(await h.sync.notices()).toEqual([]);
   });
 
+  test('D-04.6 #270 a late reply still counts the edit number on', async () => {
+    const { h, first, second } = await twoRequests('entries', fDiaper(1, { comment: 'mine' }));
+    await answered(h, first, { outcome: 'stored', rev: R(30) });
+    await answered(h, second, { outcome: 'same', rev: R(20), seq: 7 }); // the server has edit 7; the row is at 2
+    expect(await row(h, ID)).toMatchObject({ rev: R(30), dirty: 0, localSeq: 8 });
+    await h.entries.update(ID, { comment: 'next edit' });
+    expect(item(await prepare(h), ID)!.seq).toBeGreaterThan(7);
+  });
+
   test('D-04.7 #270 a later reply with a higher rev is still taken', async () => {
     const { h, first, second } = await twoRequests('entries', fDiaper(1));
     await answered(h, first, { outcome: 'stored', rev: R(20) });
