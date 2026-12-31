@@ -24,6 +24,7 @@
 .bars .p0 { fill: var(--chart-night); }
 .bars .p1 { fill: var(--chart-nap); }
 .bars .hollow { fill: none; stroke-width: 1.5; }
+.bars .hollow.zero { stroke-width: 1; }
 .bars .p0.hollow { stroke: var(--chart-night); }
 .bars .p1.hollow { stroke: var(--chart-nap); }
 

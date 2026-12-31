@@ -1,6 +1,6 @@
 // Columns over days: up to 92, each with one or two parts, 3 grid lines and the average
 // (design stats-and-charts.md 6, ADR 0083). Gets finished columns and text; works out positions only.
-// Solid: in the average. Outline: shown but not in it. Dashed band: nothing logged. Short mark: a real zero.
+// Solid: in the average. Outline: shown but not in it. Dashed band: nothing logged. Short mark: a real zero, outlined if not in the average.
 import type { DayState } from '../../domain/stats/days';
 import type { DayKey } from '../../domain/types';
 import { s } from './svg';
@@ -48,6 +48,8 @@ export function axisSteps(max: number, unit: BarUnit): number[] {
 
 const SPACE = 1.5; // between night and nap
 const ZERO_MARK = 3;
+/** A zero that is in no average: an outlined box, higher than the mark, so that it has a hole. */
+const ZERO_BOX = 4;
 
 /** The place of each part, bottom up, on an axis from 0 to `top` that is `height` px high. */
 export function stack(parts: readonly number[], top: number, height: number): { y: number; height: number }[] {
@@ -131,13 +133,15 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
       }
     } else {
       const hollow = isHollow(c.state);
-      const marks = stack(c.parts, top, plot);
+      const zeroBox = hollow && totals[i] === 0;
+      const marks = zeroBox ? [{ y: plot - ZERO_BOX, height: ZERO_BOX }] : stack(c.parts, top, plot);
       const highest = marks.reduce((found, m, p) => (m.height > 0 ? p : found), 0);
       marks.forEach((m, p) => {
         if (m.height === 0) return;
-        const inset = hollow ? 0.75 : 0; // the outline stays inside the column
-        const d = box(x + inset, TOP + m.y + inset, w - 2 * inset, Math.max(0.5, m.height - 2 * inset), p === highest ? 4 : 0);
-        svg.append(s('path', { class: `bar p${p}${hollow ? ' hollow' : ''}`, d }));
+        const inset = zeroBox ? 0.5 : hollow ? 0.75 : 0; // half the line, so the outline stays inside the column
+        const radius = zeroBox ? 1 : p === highest ? 4 : 0;
+        const d = box(x + inset, TOP + m.y + inset, w - 2 * inset, Math.max(0.5, m.height - 2 * inset), radius);
+        svg.append(s('path', { class: `bar p${p}${hollow ? ' hollow' : ''}${zeroBox ? ' zero' : ''}`, d }));
       });
       if (totals[i] === 0 && w >= 16) text('0', centre, base - 7, 'middle');
     }
