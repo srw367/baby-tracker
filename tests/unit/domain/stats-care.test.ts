@@ -1,7 +1,7 @@
 // #293 piece 8a: the Health figures (S-11, S-12, D-05, D-10, D-11, F-13; design stats-and-charts.md 3, 4.9, 4.10; ADR 0032).
 //
 //   careFigures(data, days, unit, feverLine) = {   unit: the phone's ('us' | 'metric'); feverLine: { value, unit }
-//     medicines: { key,                            the product id, or the name when the dose has no product id
+//     medicines: { key,                            `id:` and the product id, or `name:` and the name of a dose without one
 //                  label,                          the name on the newest dose, as Home shows it
 //                  lastStart,                      the start of the newest dose up to now
 //                  days: { day, state, doses }[] }[],  doses that start on the day
@@ -88,6 +88,9 @@ const take = (n: number, start: number, value: TemperatureReading, method: Tempe
 const tyo = (wall: string): number => Date.parse(`${wall.replace(' ', 'T')}:00+09:00`);
 
 const keys = (got: CareFigures): string[] => got.medicines.map((m) => m.key).sort();
+/** The key of a product, and that of a name without a product id. */
+const byId = (id: string): string => `id:${id}`;
+const byName = (name: string): string => `name:${name}`;
 const med = (got: CareFigures, key: string): Medicine => {
   const found = got.medicines.filter((m) => m.key === key);
   expect(found).toHaveLength(1);
@@ -125,25 +128,25 @@ const weekFigures = () => figures(WEEK, '2027-01-09', '2027-01-15', { first: { m
 describe('S-11.1 doses of two medicines: the newest dose and the doses per day of each', () => {
   test('S-11.1 the fixture week has one row per medicine, Tylenol and Motrin, each with its name', () => {
     const got = weekFigures();
-    expect(keys(got)).toEqual(['Motrin', 'Tylenol']);
-    expect(med(got, 'Tylenol').label).toBe('Tylenol');
-    expect(med(got, 'Motrin').label).toBe('Motrin');
+    expect(keys(got)).toEqual([byName('Motrin'), byName('Tylenol')]);
+    expect(med(got, byName('Tylenol')).label).toBe('Tylenol');
+    expect(med(got, byName('Motrin')).label).toBe('Motrin');
   });
 
   test('S-11.1 the time since the last dose is counted from the newest dose of each medicine', () => {
     const got = weekFigures();
     // Tylenol: Thu 14th 3:10 PM to Fri 15th 10 PM = 24 h + 6 h 50 min = 1850 min. Motrin: 9 PM to 10 PM = 60 min.
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-14 15:10'));
-    expect((NOW - med(got, 'Tylenol').lastStart) / MIN).toBe(1850);
-    expect(med(got, 'Motrin').lastStart).toBe(est('2027-01-15 21:00'));
-    expect((NOW - med(got, 'Motrin').lastStart) / MIN).toBe(60);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-14 15:10'));
+    expect((NOW - med(got, byName('Tylenol')).lastStart) / MIN).toBe(1850);
+    expect(med(got, byName('Motrin')).lastStart).toBe(est('2027-01-15 21:00'));
+    expect((NOW - med(got, byName('Motrin')).lastStart) / MIN).toBe(60);
   });
 
   test('S-11.1 doses per day of each medicine, for the days of the range in order', () => {
     const got = weekFigures();
     for (const m of got.medicines) expect(dayNames(m.days)).toEqual(WEEK_DAYS);
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 3, 2, 0]);
-    expect(doses(med(got, 'Motrin'))).toEqual([0, 0, 0, 0, 1, 1, 1]);
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 3, 2, 0]);
+    expect(doses(med(got, byName('Motrin')))).toEqual([0, 0, 0, 0, 1, 1, 1]);
   });
 
   test('S-11.1 the figures hold the names, the newest start and the counts and nothing else: no amount, total or average', () => {
@@ -155,7 +158,7 @@ describe('S-11.1 doses of two medicines: the newest dose and the doses per day o
     expect(got).toStrictEqual({
       medicines: [
         {
-          key: PRODUCT,
+          key: byId(PRODUCT),
           label: PRODUCT_LABEL,
           lastStart: est('2027-01-14 08:00'),
           days: [
@@ -183,8 +186,8 @@ describe('S-11.1 doses of two medicines: the newest dose and the doses per day o
 
   test('S-11.1 two doses at the same moment are two doses', () => {
     const got = figures([give(1, est('2027-01-14 08:00')), give(2, est('2027-01-14 08:00'))]);
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 0, 2, 0]);
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-14 08:00'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 2, 0]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-14 08:00'));
   });
 
   test('S-11.1 a dose entered later for an earlier time is counted on its day and does not become the newest', () => {
@@ -194,8 +197,8 @@ describe('S-11.1 doses of two medicines: the newest dose and the doses per day o
       give(2, est('2027-01-15 08:00'), TYLENOL, { createdAt: est('2027-01-15 21:00'), updatedAt: est('2027-01-15 21:00') }),
       give(3, est('2027-01-14 23:00'), TYLENOL, { createdAt: est('2027-01-15 21:30'), updatedAt: est('2027-01-15 21:30') }),
     ]);
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-15 18:00'));
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 0, 1, 2]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-15 18:00'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 1, 2]);
   });
 
   test('S-11.1 D-05 a deleted dose is not the newest and is not counted', () => {
@@ -204,34 +207,34 @@ describe('S-11.1 doses of two medicines: the newest dose and the doses per day o
       give(2, est('2027-01-15 20:00'), TYLENOL, { deleted: 1 }),
       give(3, est('2027-01-14 09:00'), MOTRIN, { deleted: 1 }),
     ]);
-    expect(keys(got)).toEqual(['Tylenol']);
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-14 08:00'));
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 0, 1, 0]);
+    expect(keys(got)).toEqual([byName('Tylenol')]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-14 08:00'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 1, 0]);
   });
 
   // Design 3.3: an entry that starts after now (saving allows 5 minutes ahead) is left out until its time comes.
   test('S-11.1 a dose ahead of the clock is not the newest and is not counted until its time comes', () => {
     const entries = [give(1, est('2027-01-15 18:00')), give(2, NOW + 1), give(3, NOW + 3 * MIN), give(4, NOW + DAY, MOTRIN)];
     const before = figures(entries);
-    expect(keys(before)).toEqual(['Tylenol']);
-    expect(med(before, 'Tylenol').lastStart).toBe(est('2027-01-15 18:00'));
-    expect(doses(med(before, 'Tylenol'))).toEqual([0, 0, 0, 0, 0, 0, 1]);
+    expect(keys(before)).toEqual([byName('Tylenol')]);
+    expect(med(before, byName('Tylenol')).lastStart).toBe(est('2027-01-15 18:00'));
+    expect(doses(med(before, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 0, 1]);
 
     const later = figures(entries, '2027-01-09', '2027-01-15', { now: NOW + 3 * MIN });
-    expect(med(later, 'Tylenol').lastStart).toBe(NOW + 3 * MIN);
-    expect(doses(med(later, 'Tylenol'))).toEqual([0, 0, 0, 0, 0, 0, 3]);
+    expect(med(later, byName('Tylenol')).lastStart).toBe(NOW + 3 * MIN);
+    expect(doses(med(later, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 0, 3]);
   });
 
   test('S-11.1 a dose that starts exactly now is the newest', () => {
     const got = figures([give(1, est('2027-01-15 18:00')), give(2, NOW)]);
-    expect(med(got, 'Tylenol').lastStart).toBe(NOW);
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 0, 0, 2]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(NOW);
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 0, 2]);
   });
 
   test('S-11.1 just after midnight the newest dose is still the one of the evening before', () => {
     const got = figures([give(1, est('2027-01-15 23:50'))], '2027-01-10', '2027-01-16', { now: est('2027-01-16 00:05') });
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-15 23:50'));
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 0, 1, 0]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-15 23:50'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 0, 1, 0]);
   });
 });
 
@@ -239,14 +242,14 @@ describe('S-11.1 which medicines are listed: those with a dose since the start o
   test('S-11.1 a dose just before the range does not list its medicine; one at its first midnight does', () => {
     // statsRange also hands over the 2 days before the range.
     const got = figures([give(1, est('2027-01-08 23:59'), MOTRIN), give(2, est('2027-01-09 00:00'))]);
-    expect(keys(got)).toEqual(['Tylenol']);
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-09 00:00'));
-    expect(doses(med(got, 'Tylenol'))).toEqual([1, 0, 0, 0, 0, 0, 0]);
+    expect(keys(got)).toEqual([byName('Tylenol')]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-09 00:00'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([1, 0, 0, 0, 0, 0, 0]);
   });
 
   test('S-11.1 a dose before the range is in no day of a listed medicine', () => {
     const got = figures([give(1, est('2027-01-08 23:59')), give(2, est('2027-01-10 07:00'))]);
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 1, 0, 0, 0, 0, 0]);
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 1, 0, 0, 0, 0, 0]);
   });
 
   test('S-11.1 in a past range the time since is still from the newest dose, also one after the range', () => {
@@ -260,11 +263,11 @@ describe('S-11.1 which medicines are listed: those with a dose since the start o
       '2027-01-01',
       '2027-01-07',
     );
-    expect(keys(got)).toEqual(['Motrin', 'Tylenol']);
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-12 09:00'));
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 1, 0, 0]);
-    expect(med(got, 'Motrin').lastStart).toBe(est('2027-01-13 09:00'));
-    expect(doses(med(got, 'Motrin'))).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(keys(got)).toEqual([byName('Motrin'), byName('Tylenol')]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-12 09:00'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 1, 0, 0]);
+    expect(med(got, byName('Motrin')).lastStart).toBe(est('2027-01-13 09:00'));
+    expect(doses(med(got, byName('Motrin')))).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -275,13 +278,13 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
       give(2, est('2027-01-14 09:00'), { id: OTHER_ID, label: PRODUCT_LABEL }),
       give(3, est('2027-01-14 11:00'), SAMPLE),
     ]);
-    expect(keys(got)).toEqual([PRODUCT, OTHER_ID].sort());
-    expect(med(got, PRODUCT).label).toBe(PRODUCT_LABEL);
-    expect(med(got, OTHER_ID).label).toBe(PRODUCT_LABEL);
-    expect(med(got, PRODUCT).lastStart).toBe(est('2027-01-14 11:00'));
-    expect(med(got, OTHER_ID).lastStart).toBe(est('2027-01-14 09:00'));
-    expect(doses(med(got, PRODUCT))).toEqual([0, 0, 0, 0, 1, 1, 0]);
-    expect(doses(med(got, OTHER_ID))).toEqual([0, 0, 0, 0, 0, 1, 0]);
+    expect(keys(got)).toEqual([byId(PRODUCT), byId(OTHER_ID)].sort());
+    expect(med(got, byId(PRODUCT)).label).toBe(PRODUCT_LABEL);
+    expect(med(got, byId(OTHER_ID)).label).toBe(PRODUCT_LABEL);
+    expect(med(got, byId(PRODUCT)).lastStart).toBe(est('2027-01-14 11:00'));
+    expect(med(got, byId(OTHER_ID)).lastStart).toBe(est('2027-01-14 09:00'));
+    expect(doses(med(got, byId(PRODUCT)))).toEqual([0, 0, 0, 0, 1, 1, 0]);
+    expect(doses(med(got, byId(OTHER_ID)))).toEqual([0, 0, 0, 0, 0, 1, 0]);
   });
 
   test('S-11.2 similar names are never merged', () => {
@@ -291,7 +294,7 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
       give(3, est('2027-01-14 10:00'), { id: OTHER_ID, label: 'Sample drops' }),
       give(4, est('2027-01-14 11:00'), { id: uid(901), label: 'Sample drops 100 mg/5 mL' }),
     ]);
-    expect(keys(got)).toEqual(['Tylenol', PRODUCT, OTHER_ID, uid(901)].sort());
+    expect(keys(got)).toEqual([byName('Tylenol'), byId(PRODUCT), byId(OTHER_ID), byId(uid(901))].sort());
     for (const m of got.medicines) expect(doses(m)).toEqual([0, 0, 0, 0, 0, 1, 0]);
   });
 
@@ -303,11 +306,11 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
       // A backup can carry a product that has a built-in name (ADR 0032).
       give(4, est('2027-01-14 10:00'), { id: PRODUCT, label: 'Tylenol' }),
     ]);
-    expect(keys(got)).toEqual(['Motrin', 'Tylenol', PRODUCT].sort());
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 1, 1, 0]);
-    expect(med(got, 'Tylenol').lastStart).toBe(est('2027-01-14 08:00'));
-    expect(doses(med(got, PRODUCT))).toEqual([0, 0, 0, 0, 0, 1, 0]);
-    expect(med(got, PRODUCT).label).toBe('Tylenol');
+    expect(keys(got)).toEqual([byName('Motrin'), byName('Tylenol'), byId(PRODUCT)].sort());
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 1, 1, 0]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(est('2027-01-14 08:00'));
+    expect(doses(med(got, byId(PRODUCT)))).toEqual([0, 0, 0, 0, 0, 1, 0]);
+    expect(med(got, byId(PRODUCT)).label).toBe('Tylenol');
   });
 
   test('S-11.2 a dose with another name and no product id is not lost, nor merged with a product of that name', () => {
@@ -319,6 +322,18 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
     expect(got.medicines.map((m) => m.lastStart).sort()).toEqual([est('2027-01-13 08:00'), est('2027-01-14 08:00')]);
   });
 
+  // An import or another phone can bring a name that is the text of a product id.
+  test('S-11.2 a dose without a product id whose name is another product’s id stays apart from that product', () => {
+    const got = figures([
+      give(1, est('2027-01-13 08:00'), SAMPLE),
+      give(2, est('2027-01-14 09:00'), { id: null, label: PRODUCT }),
+    ]);
+    expect(got.medicines.map((m) => [m.label, m.lastStart, doses(m)])).toEqual([
+      [PRODUCT, est('2027-01-14 09:00'), [0, 0, 0, 0, 0, 1, 0]],
+      [PRODUCT_LABEL, est('2027-01-13 08:00'), [0, 0, 0, 0, 1, 0, 0]],
+    ]);
+  });
+
   test('S-11.2 a product whose name differs between doses is one medicine, named as on its newest dose', () => {
     const got = figures([
       give(1, est('2027-01-14 08:00'), { id: PRODUCT, label: 'Sample drops' }),
@@ -327,10 +342,10 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
       give(3, est('2027-01-15 08:00'), { id: PRODUCT, label: 'Sample other' }, { deleted: 1 }),
       give(4, NOW + MIN, { id: PRODUCT, label: 'Sample other' }),
     ]);
-    expect(keys(got)).toEqual([PRODUCT]);
-    expect(med(got, PRODUCT).label).toBe('Sample drops');
-    expect(med(got, PRODUCT).lastStart).toBe(est('2027-01-14 08:00'));
-    expect(doses(med(got, PRODUCT))).toEqual([0, 0, 0, 0, 1, 1, 0]);
+    expect(keys(got)).toEqual([byId(PRODUCT)]);
+    expect(med(got, byId(PRODUCT)).label).toBe('Sample drops');
+    expect(med(got, byId(PRODUCT)).lastStart).toBe(est('2027-01-14 08:00'));
+    expect(doses(med(got, byId(PRODUCT)))).toEqual([0, 0, 0, 0, 1, 1, 0]);
   });
 
   // As latestCare, and so Home: at one start, the later createdAt, then the greater id.
@@ -338,19 +353,19 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
     const at = est('2027-01-14 08:00');
     const early = give(2, at, { id: PRODUCT, label: 'Sample' });
     const late = give(1, at, { id: PRODUCT, label: 'Sample drops' }, { createdAt: at + MIN, updatedAt: at + MIN });
-    expect(med(figures([early, late]), PRODUCT).label).toBe('Sample drops');
-    expect(med(figures([late, early]), PRODUCT).label).toBe('Sample drops');
+    expect(med(figures([early, late]), byId(PRODUCT)).label).toBe('Sample drops');
+    expect(med(figures([late, early]), byId(PRODUCT)).label).toBe('Sample drops');
     const lowId = give(3, at, { id: PRODUCT, label: 'Sample' });
     const highId = give(4, at, { id: PRODUCT, label: 'Sample other' });
-    expect(med(figures([lowId, highId]), PRODUCT).label).toBe('Sample other');
-    expect(med(figures([highId, lowId]), PRODUCT).label).toBe('Sample other');
+    expect(med(figures([lowId, highId]), byId(PRODUCT)).label).toBe('Sample other');
+    expect(med(figures([highId, lowId]), byId(PRODUCT)).label).toBe('Sample other');
   });
 
   test('S-11.2 a logged day without a dose is counted with 0; a day with nothing logged is not', () => {
     const got = weekFigures();
     const want: DayState[] = ['counted', 'counted', 'none', 'counted', 'counted', 'counted', 'today'];
-    expect(states(med(got, 'Tylenol').days)).toEqual(want);
-    expect(states(med(got, 'Motrin').days)).toEqual(want);
+    expect(states(med(got, byName('Tylenol')).days)).toEqual(want);
+    expect(states(med(got, byName('Motrin')).days)).toEqual(want);
   });
 
   test('S-11.2 days before the first dose of any medicine are "before"; after it, a medicine not yet given has 0', () => {
@@ -361,9 +376,9 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
       give(4, est('2027-01-14 08:00'), MOTRIN),
     ]);
     const want: DayState[] = ['before', 'before', 'counted', 'counted', 'none', 'counted', 'today'];
-    expect(states(med(got, 'Tylenol').days)).toEqual(want);
-    expect(states(med(got, 'Motrin').days)).toEqual(want);
-    expect(doses(med(got, 'Motrin'))).toEqual([0, 0, 0, 0, 0, 1, 0]);
+    expect(states(med(got, byName('Tylenol')).days)).toEqual(want);
+    expect(states(med(got, byName('Motrin')).days)).toEqual(want);
+    expect(doses(med(got, byName('Motrin')))).toEqual([0, 0, 0, 0, 0, 1, 0]);
   });
 
   test('S-11.2 with no medicine logged the list is empty', () => {
@@ -375,7 +390,7 @@ describe('S-11.2 medicines stay apart, and a logged day without a dose is "none 
 describe('S-11.1 D-10 D-11 the day of a dose is that of the home zone', () => {
   test('S-11.1 D-10 a dose at midnight belongs to the day that begins', () => {
     const got = figures([give(1, est('2027-01-13 00:00') - 1), give(2, est('2027-01-13 00:00'))]);
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 1, 1, 0, 0]);
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 1, 1, 0, 0]);
   });
 
   test('S-11.1 D-10 TZ-04 spring forward: each dose is counted on its day of 23 hours or 24', () => {
@@ -392,8 +407,8 @@ describe('S-11.1 D-10 D-11 the day of a dose is that of the home zone', () => {
       '2027-03-16',
       { now: edt('2027-03-16 12:00') },
     );
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 1, 4, 1, 0]);
-    expect(med(got, 'Tylenol').lastStart).toBe(edt('2027-03-15 00:00'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 1, 4, 1, 0]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(edt('2027-03-15 00:00'));
   });
 
   test('S-11.1 D-10 TZ-04 fall back: both 1:30s and 11:30 PM are on the day of 25 hours', () => {
@@ -410,10 +425,10 @@ describe('S-11.1 D-10 D-11 the day of a dose is that of the home zone', () => {
       '2027-11-09',
       { now: est('2027-11-09 12:00') },
     );
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 1, 4, 1, 0]);
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 1, 4, 1, 0]);
     // The time since is a difference of instants: 1:30 EDT to 1:30 EST is one hour.
     const twice = figures([give(3, edt('2027-11-07 01:30'))], '2027-11-01', '2027-11-07', { now: est('2027-11-07 01:30') });
-    expect((est('2027-11-07 01:30') - med(twice, 'Tylenol').lastStart) / MIN).toBe(60);
+    expect((est('2027-11-07 01:30') - med(twice, byName('Tylenol')).lastStart) / MIN).toBe(60);
   });
 
   test('S-11.1 D-11 days and midnight are those of the home zone, not of New York or the computer', () => {
@@ -427,14 +442,14 @@ describe('S-11.1 D-10 D-11 the day of a dose is that of the home zone', () => {
       '2027-01-15',
       { now: tyo('2027-01-15 22:00'), zone: 'Asia/Tokyo' },
     );
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 1, 1, 0, 1]);
-    expect(med(got, 'Tylenol').lastStart).toBe(tyo('2027-01-15 07:00'));
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 1, 1, 0, 1]);
+    expect(med(got, byName('Tylenol')).lastStart).toBe(tyo('2027-01-15 07:00'));
   });
 
   test('S-11.1 D-11 a dose logged in another zone goes by the home zone', () => {
     // 11:30 PM on the 13th at home is the 14th in Tokyo.
     const got = figures([give(1, est('2027-01-13 23:30'), TYLENOL, { startZone: 'Asia/Tokyo' })]);
-    expect(doses(med(got, 'Tylenol'))).toEqual([0, 0, 0, 0, 1, 0, 0]);
+    expect(doses(med(got, byName('Tylenol')))).toEqual([0, 0, 0, 0, 1, 0, 0]);
   });
 });
 
@@ -623,7 +638,7 @@ describe('S-11.1 the medicine with the newest dose comes first (decision 434)', 
       give(4, est('2027-01-14 12:00'), MOTRIN),
       give(5, est('2027-01-14 20:00')),
     ];
-    const want = ['Tylenol', 'Motrin', PRODUCT];
+    const want = [byName('Tylenol'), byName('Motrin'), byId(PRODUCT)];
     expect(figures(entries).medicines.map((m) => m.key)).toEqual(want);
     expect(figures([...entries].reverse()).medicines.map((m) => m.key)).toEqual(want);
   });
@@ -639,7 +654,7 @@ describe('S-11.1 the medicine with the newest dose comes first (decision 434)', 
       give(5, est('2027-01-15 20:00'), MOTRIN, { deleted: 1 }),
       give(6, NOW + MIN, SAMPLE),
     ]);
-    expect(got.medicines.map((m) => m.key)).toEqual(['Tylenol', 'Motrin', PRODUCT]);
+    expect(got.medicines.map((m) => m.key)).toEqual([byName('Tylenol'), byName('Motrin'), byId(PRODUCT)]);
   });
 
   test('S-11.1 newest doses at the same moment go by name, then key, whenever they were entered', () => {
@@ -652,8 +667,8 @@ describe('S-11.1 the medicine with the newest dose comes first (decision 434)', 
       give(4, at, { id: OTHER_ID, label: 'Sample' }, later(2)),
       give(5, at, MOTRIN, later(1)),
     ];
-    const sample = [PRODUCT, OTHER_ID, 'Sample'].sort().map((key): [string, string] => ['Sample', key]);
-    const want: [string, string][] = [['Motrin', 'Motrin'], ...sample, ['Tylenol', 'Tylenol']];
+    const sample = [byId(PRODUCT), byId(OTHER_ID), byName('Sample')].sort().map((key): [string, string] => ['Sample', key]);
+    const want: [string, string][] = [['Motrin', byName('Motrin')], ...sample, ['Tylenol', byName('Tylenol')]];
     expect(labelsAndKeys(figures(entries))).toEqual(want);
     expect(labelsAndKeys(figures([...entries].reverse()))).toEqual(want);
   });
@@ -665,7 +680,7 @@ describe('S-11.1 the medicine with the newest dose comes first (decision 434)', 
       give(2, est('2027-01-14 08:00'), { id: PRODUCT, label: 'Sample' }),
       give(3, est('2027-01-14 09:00'), named),
     ]);
-    expect(labelsAndKeys(got)).toEqual([['Sample', 'Sample'], ['Sample', PRODUCT]]);
+    expect(labelsAndKeys(got)).toEqual([['Sample', byName('Sample')], ['Sample', byId(PRODUCT)]]);
     expect(got.medicines.map(doses)).toEqual([[0, 0, 0, 0, 1, 1, 0], [0, 0, 0, 0, 0, 1, 0]]);
   });
 });

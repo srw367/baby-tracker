@@ -14,7 +14,7 @@ export interface MedicineDay {
 }
 
 export interface Medicine {
-  /** The product id, or the name for a dose with no product id. */
+  /** `id:` and the product id, or `name:` and the name for a dose with no product id, so that neither can be the other. */
   key: string;
   /** The name on the newest dose, as on Home. */
   label: string;
@@ -53,7 +53,8 @@ function medicineRows(data: StatsData, days: readonly StatsDay[]): Medicine[] {
   const byKey = new Map<string, Doses>();
   for (const e of data.entries) {
     if (e.kind !== 'medicine' || !takesPart(e, data.now)) continue;
-    const key = e.details.medicineProductId ?? e.details.medicineName;
+    const { medicineProductId: id, medicineName: name } = e.details;
+    const key = id === null ? `name:${name}` : `id:${id}`;
     const found = byKey.get(key);
     if (!found) byKey.set(key, { newest: e, all: [e] });
     else {
