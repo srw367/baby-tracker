@@ -5888,9 +5888,12 @@ Design stats-and-charts.md sections 3, 4.9 and 4.10, table S-11.1, S-11.2 and S-
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 the dose given changes no figure: amounts are never added up | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 two doses at the same moment are two doses | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose entered later for an earlier time is counted on its day and does not become the newest | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 entries handed over in no order of time: the newest dose, its name and the counts are still right | passing (#293) |
 | S-11, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-05 a deleted dose is not the newest and is not counted | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose ahead of the clock is not the newest and is not counted until its time comes | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose that starts exactly now is the newest | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose ahead of the clock is counted as left out; one that starts exactly now is not | passing (#293) |
+| S-11, D-05 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 D-05 a deleted dose ahead of the clock and a temperature ahead of it are not counted as left out | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 just after midnight the newest dose is still the one of the evening before | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose just before the range does not list its medicine; one at its first midnight does | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.1 a dose before the range is in no day of a listed medicine | passing (#293) |
@@ -5899,6 +5902,7 @@ Design stats-and-charts.md sections 3, 4.9 and 4.10, table S-11.1, S-11.2 and S-
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 similar names are never merged | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 the two built-in names are one medicine each, apart from a product with the same name | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a dose with another name and no product id is not lost, nor merged with a product of that name | passing (#293) |
+| S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a dose without a product id whose name is another product’s id stays apart from that product | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a product whose name differs between doses is one medicine, named as on its newest dose | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 two doses of one product at one moment: the name is that of the one Home shows | passing (#293) |
 | S-11 | 4 | `tests/unit/domain/stats-care.test.ts` | S-11.2 a logged day without a dose is counted with 0; a day with nothing logged is not | passing (#293) |
