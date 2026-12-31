@@ -45,6 +45,16 @@ export function statsDays(from: DayKey, to: DayKey, homeZone: IanaZone): StatsDa
   return out;
 }
 
+/**
+ * The night of each day, from noon the day before to noon of the day (ADR 0081, 0087). `days` follow each other without
+ * a gap, and `homeZone` is theirs: it gives noon of the day before the first.
+ */
+export function nightBounds(days: readonly StatsDay[], homeZone: IanaZone): Bounds[] {
+  const eve = addDays(days[0]!.day, -1);
+  const noons = [...statsDays(eve, eve, homeZone), ...days].map((d) => d.at12);
+  return days.map((_, i) => ({ start: noons[i]!, end: noons[i + 1]! }));
+}
+
 /** The index of the day holding the instant, else -1. No time zone call. */
 export function dayIndex(days: readonly Bounds[], instant: UtcMs): number {
   let low = 0;
