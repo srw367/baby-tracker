@@ -6094,9 +6094,9 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 changing tab keeps the range and the focus, and Back leaves Stats in one step | failing (red at the handoff) |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an empty log on the feeds tab: every chart says so and draws no average | failing (red at the handoff) |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the feeds tab works offline | failing (red at the handoff) |
-| S-02, N-02, N-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 N-02 the feeds tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | failing (red at the handoff) |
+| S-02, N-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 N-02 the feeds tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | failing (red at the handoff) |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an empty log on the diapers tab: every chart says so and draws no average | failing (red at the handoff) |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the diapers tab works offline | failing (red at the handoff) |
-| S-03, N-02, N-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 N-02 the diapers tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | failing (red at the handoff) |
+| S-03, N-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 N-02 the diapers tab at 320 px<, with large text>: no side scrolling and targets of at least 48 px | failing (red at the handoff) |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an incoming change redraws the open Feeds tab and keeps the chosen day and the open table | failing (red at the handoff) |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | failing (red at the handoff) |
