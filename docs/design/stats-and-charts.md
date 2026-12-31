@@ -260,8 +260,16 @@ first (at the same moment by name, then key), so of two cards with one name the 
   - the screen's clock runs while a medicine card is shown, not only for a running timer
   - once nothing can be saved or read any more (`ctx.stopped()`), the age is hidden, as on Home
   - it is shown only when the range ends today; a past range (S-05) has the doses per day alone
-  - when entries can't be read, the tab says above the cards: "Some entries can't be read. A dose may
-    be missing here."
+  - when entries can't be read, the tab says above the cards, also when there are none: "Some entries
+    can't be read. A dose may be missing here."
+  - a dose whose time is still ahead of this phone's clock is left out, and a line says so
+  - each minute the figures are worked out again, not only the text of the age
+- Two cards whose names look the same (`medicineLabelKey`) both say that another medicine has this
+  name.
+- Names are shown as text only, isolated (`bdi`) and wrapped. No name or key goes into markup, a
+  selector or an element id.
+- At most 20 cards, the newest doses first, then "and N more medicines". An import can hold any number.
+- With no card the tab says "No medicine logged in these days", so that it can't be read as "never".
 - **Doses per day**: the count that start in the day. Amounts are not added up.
 - No average, no limit, no time for a next dose, no word that a number is high or low (CLAUDE.md,
   decision 219).
@@ -275,6 +283,9 @@ first (at the same moment by name, then key), so of two cards with one name the 
   can be changed.
 - A reading at or above the line is a larger ringed dot with its number next to it. Compared in °F,
   rounded to 2 decimals, so 38.0 °C is on the 100.4 °F line.
+
+- The scale runs from 95 to 106 °F, or 35 to 41 °C. A reading outside it is drawn at the edge with its
+  number, so that one wrong value can't flatten the chart or break the drawing.
 
 ### 4.11 The Shoulds
 
