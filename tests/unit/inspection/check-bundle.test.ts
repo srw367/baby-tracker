@@ -172,11 +172,11 @@ describe('P-09.S5 protocol-relative splits', () => {
   });
 });
 
-// ---- N-04.13: 140 kB gzip budget on precached JS + CSS (decisions 55, 267, 370, 391) ----
+// ---- N-04.13: 200 kB gzip budget on precached JS + CSS (decisions 55, 267, 370, 391, 437) ----
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
-describe('N-04.13 bundle size budget (140 kB gzip, decisions 55, 267, 370 and 391)', () => {
+describe('N-04.13 bundle size budget (200 kB gzip, decisions 55, 267, 370, 391 and 437)', () => {
   function runFiles(files: Record<string, string>) {
     const dir = mkdtempSync(join(tmpdir(), 'bundle-'));
     try {
@@ -192,30 +192,32 @@ describe('N-04.13 bundle size budget (140 kB gzip, decisions 55, 267, 370 and 39
   const blob = (bytes: number) => randomBytes(bytes).toString('base64');
   const gz = (s: string) => gzipSync(s).length;
 
-  it('N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~150 kB over)', () => {
-    expect(gz(blob(80_000))).toBeLessThan(140_000);
-    expect(gz(blob(150_000))).toBeGreaterThan(140_000);
+  it('N-04.13 fixture sizes are as intended (hand-checked: ~80 kB under, ~202 kB over)', () => {
+    expect(gz(blob(80_000))).toBeLessThan(200_000);
+    expect(gz(blob(202_000))).toBeGreaterThan(200_000);
   });
   it('N-04.13 passes below the budget and prints the gzip size', () => {
     const r = runFiles({ 'app.js': blob(80_000) });
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/gzip/i);
   });
-  it('N-04.13 passes at about 137 kB gzip, under 140 kB', () => {
-    expect(gz(blob(137_000))).toBeGreaterThan(135_000);
-    expect(runFiles({ 'app.js': blob(137_000) }).status).toBe(0);
+  it('N-04.13 passes at about 197 kB gzip, under 200 kB', () => {
+    const app = blob(197_000);
+    expect(gz(app)).toBeGreaterThan(195_000);
+    expect(gz(app)).toBeLessThan(200_000);
+    expect(runFiles({ 'app.js': app }).status).toBe(0);
   });
-  it('N-04.13 fails above 140 kB gzip of JS', () => {
-    const r = runFiles({ 'app.js': blob(150_000) });
+  it('N-04.13 fails above 200 kB gzip of JS', () => {
+    const r = runFiles({ 'app.js': blob(202_000) });
     expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/budget|140/i);
+    expect(r.stderr).toMatch(/200 kB gzip budget/);
   });
-  it('N-04.13 JS and CSS are summed: 75 kB + 75 kB gzip-ish fails although each is under', () => {
-    const r = runFiles({ 'app.js': blob(75_000), 'app.css': blob(75_000) });
+  it('N-04.13 JS and CSS are summed: 105 kB + 105 kB gzip-ish fails although each is under', () => {
+    const r = runFiles({ 'app.js': blob(105_000), 'app.css': blob(105_000) });
     expect(r.status).toBe(1);
   });
   it('N-04.13 source maps and other non-precached files do not count', () => {
-    const r = runFiles({ 'app.js': blob(10_000), 'app.js.map': blob(150_000) });
+    const r = runFiles({ 'app.js': blob(10_000), 'app.js.map': blob(202_000) });
     expect(r.status).toBe(0);
   });
 });
