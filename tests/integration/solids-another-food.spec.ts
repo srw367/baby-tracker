@@ -21,7 +21,9 @@ const foodBox = (page: Page) => main(page).getByRole('textbox', { name: /food/i 
 const volumeBox = (page: Page) => main(page).getByRole('textbox', { name: /amount/i });
 const pick = (page: Page, g: RegExp | string, name: string) => group(page, g).getByRole('button', { name, exact: true });
 const chips = (page: Page) => group(page, /recent foods/i).getByRole('button');
-const solidsOf = async (page: Page) => (await ofKind(page, 'solids')).sort((a, b) => a.createdAt - b.createdAt);
+/** In the order saved: localSeq, because the clock is fixed and createdAt can be equal. */
+type Row = Stored & { createdAt: number; localSeq: number };
+const solidsOf = async (page: Page) => ((await ofKind(page, 'solids')) as Row[]).sort((a, b) => a.localSeq - b.localSeq);
 type Details = { food: string; liking: number; reaction: string; amount: { value: number; unit: string }; mixedWith: string | null };
 const dOf = (e: Stored) => e.details as unknown as Details;
 const foodsOf = async (page: Page) => (await solidsOf(page)).map((e) => dOf(e).food);
