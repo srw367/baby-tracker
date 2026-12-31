@@ -194,6 +194,10 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
   be to the right of now (ADR 0084).
 - The table gives true start and end times. Only on a day when the clocks go back, times in the
   repeated hour have the zone's short name: "1:30 AM EDT", "1:30 AM EST".
+  `isAmbiguous`, now private in the Timeline's view model, moves to `src/time/` for this.
+- A sleep that is running, or whose logged end is still to come, is cut at now and the table gives its
+  end as "now". The Sleep tab counts a finished sleep to its logged end, so until that time has passed
+  the two can differ by those minutes.
 - With 30 days the label of a row is the weekday and the day of the month: "Tue 29".
 
 ### 4.6 Settling [S-15]
