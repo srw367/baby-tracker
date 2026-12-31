@@ -709,3 +709,34 @@ describe('S-01.42 S-19 the first day of the log', () => {
     expect(first(entries)).toEqual(['before', 'before', 'first']);
   });
 });
+
+// #315: design stats-and-charts.md piece 4b. `napPast` looks only at the naps that start on the day itself.
+describe('S-01.46 S-19 TZ-04 a nap of 24 hours or more over the spring-forward night', () => {
+  // 13 March 2027 is the day before the clocks go forward in New York; the 14th has 23 hours.
+  // Night 11 is the first sleep. The 13th has its night and its evening, so only the long nap can make it partial.
+  const before: Entry[] = [
+    night(1, est('2027-03-11 20:00'), est('2027-03-12 06:00')),
+    night(2, est('2027-03-12 20:00'), est('2027-03-13 06:00')),
+    night(3, est('2027-03-13 20:00'), est('2027-03-13 23:00')), // the night of the 14th's bar
+  ];
+  const run = (nap: Entry) => {
+    const got = figures([...before, nap], '2027-03-12', '2027-03-15', edt('2027-03-16 22:00'));
+    return got.perDay.days.map((d) => [d.day.slice(8), d.state]);
+  };
+  const from = est('2027-03-13 23:30');
+
+  test('S-01.46 TZ-04 the control: a nap that ends at midnight leaves the day it started full', () => {
+    expect(run(sleep(4, from, est('2027-03-14 00:00')))[1]).toEqual(['13', 'counted']);
+  });
+
+  test.each([
+    ['exactly 24 hours, to 12:30 AM two days on', 24],
+    ['a made-up 30 hours, which cannot be stored', 30],
+  ])('S-01.46 TZ-04 %s: the day it started is partly logged, the 23-hour day goes by its other rules', (_name, hours) => {
+    const end = from + hours * HOUR;
+    if (hours === 24) expect(end).toBe(edt('2027-03-15 00:30'));
+    const got = run(sleep(4, from, end));
+    expect(got[1]).toEqual(['13', 'partial']);
+    expect(got[2]).toEqual(['14', 'counted']);
+  });
+});

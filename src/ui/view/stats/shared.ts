@@ -1,7 +1,8 @@
-// What the view models of the Stats tabs share: durations, counts, the marks of the days, the average line and one
-// chart with its table (design stats-and-charts.md 3 and 6). Pure.
+// What the view models of the Stats tabs share: durations, counts, the marks of the days, the average line, one
+// chart with its table, the chosen day and the words about a full day (design stats-and-charts.md 3 and 6). Pure.
 import type { DayState } from '../../../domain/stats/days';
 import type { DayKey } from '../../../domain/types';
+import { addDays } from '../../../time/days';
 import { dayText } from '../../charts/bars';
 import type { BarsVm, BarUnit } from '../../charts/bars';
 
@@ -18,6 +19,23 @@ const MARK: Partial<Record<DayState, string>> = {
 };
 
 export const nothing = (state: DayState): string => (state === 'today' ? 'nothing logged yet' : 'nothing logged');
+
+/**
+ * The day a tab shows as chosen (S-20, ADR 0088): the one the parent chose if the range has it, else the newest day
+ * before today, else the last day of the range.
+ */
+export function shownDay({ from, to, today }: { from: DayKey; to: DayKey; today: DayKey }, picked: DayKey | null): DayKey {
+  if (picked !== null && picked >= from && picked <= to) return picked;
+  const before = addDays(today, -1);
+  return before >= from && before < to ? before : to;
+}
+
+/** "What is a full day?" (S-19): what holds for every tab, around the paragraphs of the tab's own rule. */
+export const fullDayText = (...own: string[]): string[] => [
+  "Averages use full days only, so that missing entries don't change them. Today, the first day and days with nothing logged are never full.",
+  ...own,
+  'Other days are partly logged. Their bars are hollow.',
+];
 
 interface Day {
   day: DayKey;

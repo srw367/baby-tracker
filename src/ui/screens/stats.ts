@@ -10,7 +10,7 @@ import { homeZoneLabel } from '../view/timeline-vm';
 import { diapersTab } from './stats/diapers';
 import { feedsTab } from './stats/feeds';
 import { sleepTab } from './stats/sleep';
-import type { Read } from './stats/tab';
+import type { DayChoice, Read } from './stats/tab';
 
 const TABS = [
   ['sleep', 'Sleep', sleepTab],
@@ -27,6 +27,12 @@ const LONGEST_WAIT_MS = 2000;
 /** A new tab or range mounts the screen again; this puts the focus back on the button that was pressed. */
 let pressed: { row: 'tab' | 'range'; tab: TabName; days: 7 | 30 } | null = null;
 
+/**
+ * The chosen day, handed to the next mount after a change of tab or range and after Open day, and forgotten when Stats
+ * is left another way (S-20, ADR 0088). Never stored.
+ */
+let kept: DayKey | null = null;
+
 const monthDay = (day: DayKey): string => dayText(day).slice(5); // 'Dec 29'
 /** 'Dec 24 to 30 · Times in ET' */
 function periodText({ from, to, homeZone, data }: Read): string {
@@ -41,13 +47,22 @@ const moves = (data: StatsData): boolean => data.entries.some((e) => e.running =
 export const stats: Screen = (root, ctx, route) => {
   const days = route.name === 'stats' && route.days === 30 ? 30 : 7;
   const name: TabName = (route.name === 'stats' && route.tab) || 'sleep';
-  const tab = TABS.find(([t]) => t === name)![2]((day) => ctx.nav.go({ name: 'timeline', day }));
+  const chosen: DayChoice = {
+    picked: kept,
+    open(day) {
+      kept = chosen.picked;
+      ctx.nav.go({ name: 'timeline', day });
+    },
+  };
+  kept = null;
+  const tab = TABS.find(([t]) => t === name)![2](chosen);
 
   const choice = (row: 'tab' | 'range', to: TabName, n: 7 | 30, on: boolean, text: string) => {
     const b = h('button', { type: 'button', class: 'btn', 'aria-pressed': String(on), 'data-nav': '' }, text);
     b.addEventListener('click', () => {
       if (on) return;
       pressed = { row, tab: to, days: n };
+      kept = chosen.picked;
       ctx.nav.finish(n === 30 ? { name: 'stats', tab: to, days: n } : { name: 'stats', tab: to });
     });
     return b;

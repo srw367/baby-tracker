@@ -18,6 +18,7 @@
 .bars text { font-size: 12px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
 .bars .chosen-day { font-weight: 700; fill: var(--text); }
 .bars .chosen { fill: var(--surface-2); }
+.bars .chosen-line { fill: var(--text); }
 .bars .grid { stroke: var(--border); stroke-width: 1; }
 .bars .average { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .bars .gap { fill: none; stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 3; }
@@ -47,8 +48,9 @@
 .chart-notes { font-size: 0.85rem; }
 .chart-notes p { margin: var(--sp-2) 0 0; }
 
-.chart-table summary { display: flex; align-items: center; min-height: 48px; color: var(--accent); list-style: none; cursor: pointer; }
-.chart-table summary::-webkit-details-marker { display: none; }
+.chart-fold p { margin: 0 0 var(--sp-2); font-size: 0.85rem; }
+.chart-fold summary, .chart-table summary { display: flex; align-items: center; min-height: 48px; color: var(--accent); list-style: none; cursor: pointer; }
+.chart-fold summary::-webkit-details-marker, .chart-table summary::-webkit-details-marker { display: none; }
 .chart-table table { width: 100%; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: min(0.8rem, 5vw); font-variant-numeric: tabular-nums; }
 /* Five columns: large text stops growing sooner, so that the last one stays in its card at 320 px. */
 .chart-table table.wide { font-size: min(0.8rem, 4vw); }
