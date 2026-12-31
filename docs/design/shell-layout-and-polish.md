@@ -178,7 +178,7 @@ The newest entry is the first row and must be visible on open.
 ┌──────────────────────────────────────────────┐
 │ Dec 10 7:44 PM – 1:46 AM            (muted)   │  .row-time   own line, 0.9rem, tabular
 │ Night sleep · 6h 2m                           │  .row-title  full width
-│ Rated 4/5 · Settled in 10 min · This phone    │  .row-details
+│ Put-down 4/5 · Settled in 10 min · This phone │  .row-details
 │ comment text                                  │  .row-comment
 └──────────────────────────────────────────────┘
 ```

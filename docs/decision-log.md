@@ -446,3 +446,5 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 438 | 2026-12-31 | Chart wireframes approved: Diapers, Outings and the comparison by place, in `docs/wireframes/charts/`. | PO | S-03, S-09, S-16 |
 | 439 | 2026-12-31 | The two messages about a medicine entry that can't be read are approved as built. | PO | #294, S-18, F-20 |
 | 441 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats to sync is a requirement of its own: D-13, Phase 2. 72 requirements. Priority Should is the PM's proposal, to be confirmed. | PO | #306, D-13, D-02 |
+| 442 | 2026-12-31 | Solids screen approved, opened from the end of the Feeds tab: solids per day, foods with reactions in a section of their own, and all foods. Drawing 8 in `docs/wireframes/charts/`. | PO | S-17, S-02 |
+| 443 | 2026-12-31 | On screen, the 1 to 5 rating of a sleep is called "Put-down" ("Put-down 3/5"), in the Timeline and on the Sleep charts. Stored data, export and scale stay as they are. | PO | #308, F-15, S-15, S-16 |
