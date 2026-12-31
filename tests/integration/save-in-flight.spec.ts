@@ -1,5 +1,5 @@
 import { test, expect, devices, type Page } from '@playwright/test';
-import { STORE_DB, btn, fixClock, goToReady, group, main, ofKind, open, saveBtn, toast } from './support';
+import { STORE_DB, btn, fixClock, goToReady, group, main, ofKind, open, saveBtn, toast, burstOver } from './support';
 
 // #101: what happens while a save is still being written. A raw read-write transaction holds the entries store, so the
 // app's own write queues behind it until release(). WebKit, `vite preview`, synthetic data only.
@@ -36,6 +36,7 @@ async function fillSolids(page: Page, food: string) {
   await main(page).getByRole('textbox', { name: /food/i }).fill(food);
   await group(page, /like/i).getByRole('button', { name: '4', exact: true }).click();
   await group(page, /eat/i).getByRole('button', { name: '3', exact: true }).click();
+  await burstOver(page); // the next tap is usually Save
 }
 const foods = async (page: Page) => (await ofKind(page, 'solids')).map((e) => (e.details as { food: string }).food).sort();
 

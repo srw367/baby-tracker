@@ -2,9 +2,9 @@
 // F-18.15 to F-18.19, P-09.S17 (pure part). Signatures are the ones in solids.md 11. Synthetic data only.
 import { describe, expect, test } from 'vitest';
 import { volumeInput } from '../../../src/ui/view/bottle-vm';
-import { buildSolidsInput, buildSolidsPatch, checkSolids, initialSolidsState, isUsableSolids, solidsSummary, solidsVolumeInput } from '../../../src/ui/view/solids-vm';
+import { buildSolidsInput, buildSolidsPatch, checkSolids, initialSolidsState, isUsableSolids, nextFoodForm, otherFoods, solidsSummary, solidsVolumeInput } from '../../../src/ui/view/solids-vm';
 import type { SolidsFormState } from '../../../src/ui/view/solids-vm';
-import { initialFormState } from '../../../src/ui/view/entry-form-vm';
+import { choiceFromRef, initialFormState } from '../../../src/ui/view/entry-form-vm';
 import { chooseOffset } from '../../../src/ui/view/time-vm';
 import { issueText } from '../../../src/ui/view/issue-text';
 import { buildSolids, HOME_LOCATION, MIN, NOW } from '../../fixtures/builders';
@@ -170,5 +170,43 @@ describe('F-18.19 issueText with ctx.kind', () => {
     ['details.liking', 'required', 'Choose how much baby liked it.'],
   ])('F-18.19 %s/%s reads "%s"', (field, code, text) => {
     expect(issueText({ field, code })).toBe(text);
+  });
+});
+
+// #323 (solids.md 17): the next food of a meal.
+//   nextFoodForm(last: SolidsEntry): FormState
+//   otherFoods(names: string[], done: SolidsEntry[], max: number): string[]   names newest first, done = the meal so far
+const food = (name: string) => buildSolids({ details: { ...buildSolids().details, food: name } });
+
+describe('F-18.45 the next food of a meal', () => {
+  const AT = NOW - 65 * MIN;
+  const saved = buildSolids({ start: AT, comment: 'made a mess', location: { placeId: null, name: 'Park' } });
+
+  test('F-18.45 F-06 F-16 F-19 the form has the saved entry\'s time as a fixed time, its place with "until I clear it" off, and no comment', () => {
+    expect(nextFoodForm(saved)).toEqual({
+      time: { mode: 'at', at: AT, via: 'picker' },
+      location: { choice: choiceFromRef({ placeId: null, name: 'Park' }), makeDefault: false },
+      comment: '',
+    });
+  });
+
+  test('F-18.45 F-19 a saved place is carried, not the default', () => {
+    const at = buildSolids({ location: HOME_LOCATION });
+    expect(nextFoodForm(at).location).toEqual({ choice: choiceFromRef(HOME_LOCATION), makeDefault: false });
+  });
+
+  test('F-18.45 the recent foods leave out the meal\'s foods by name, ignoring case and spaces; the order stays', () => {
+    const names = ['Applesauce', 'avocado ', 'Banana', 'Oatmeal'];
+    expect(otherFoods(names, [food('Avocado'), food(' APPLESAUCE')], 8)).toEqual(['Banana', 'Oatmeal']);
+  });
+
+  test('F-18.45 at most 8 others, counted after the meal\'s foods are left out', () => {
+    const names = ['Avocado', ...Array.from({ length: 10 }, (_, i) => `Food ${i + 1}`)];
+    expect(otherFoods(names, [food('Avocado')], 8)).toEqual(['Food 1', 'Food 2', 'Food 3', 'Food 4', 'Food 5', 'Food 6', 'Food 7', 'Food 8']);
+  });
+
+  test('F-18.45 with nothing done, the names are only cut to the maximum; no names give none', () => {
+    expect(otherFoods(['Pear', 'Plum', 'Fig'], [], 2)).toEqual(['Pear', 'Plum']);
+    expect(otherFoods([], [food('Avocado')], 8)).toEqual([]);
   });
 });

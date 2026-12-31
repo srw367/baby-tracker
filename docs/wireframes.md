@@ -41,6 +41,7 @@ temporary default), comment box.
 - Reaction: None | S | M | L (default None)
 - How much he ate: toggle oz | 1–5, then 1–5 buttons ("A taste" … "All of it")
 - Time · Location chips; Comment; Save
+- New entry, under Save: "Save and add another food" opens "Another food" with "Saved: <food>", the same time and place, the rest empty (F-18, `docs/wireframes/solids-another-food-dark.html`)
 
 ## Timeline
 - ‹ day › navigation, "ET" label

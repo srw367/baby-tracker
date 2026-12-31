@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Solids: save and add another food (dark, 390 px, made-up data)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #2b2b2b; color: #a6a6a6; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .phone { position: relative; width: 390px; padding: 8px 16px 72px; background: #000; }
+  h1 { margin: 0; font-size: 1.3rem; }
+  p { margin: 0; }
+  .muted { color: #858585; font-size: .9rem; }
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .saved { margin-bottom: 8px; padding: 2px 0; }
+  .field { margin-bottom: 12px; }
+  .label { margin-bottom: 4px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .scroll { flex-wrap: nowrap; overflow: hidden; gap: 4px; margin-bottom: 4px; }
+  .scroll .btn { flex: 0 0 auto; padding: 0 8px; }
+  .five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .ends { display: flex; justify-content: space-between; margin-top: 4px; }
+  .btn { display: flex; align-items: center; justify-content: center; min-width: 60px; min-height: 60px; padding: 0 16px; border: 1px solid #262626; border-radius: 12px; background: #1a1a1a; text-align: center; }
+  .on { background: #241709; color: #b77a3c; border-color: #b77a3c; }
+  .input { display: flex; flex: 1; align-items: center; min-height: 60px; margin-bottom: 8px; padding: 0 16px; border: 1px solid #262626; border-radius: 12px; background: #111; }
+  .empty { color: #858585; }
+  .typed { display: flex; gap: 8px; }
+  .actions { display: grid; gap: 12px; margin: 12px 0; }
+  .main { min-height: 72px; font-size: 1.3rem; background: #241709; color: #b77a3c; border-color: #b77a3c; }
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border: 1px solid #b77a3c; border-radius: 12px; background: #1a1a1a; }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; align-items: center; height: 52px; border-top: 1px solid #262626; background: #111; color: #858585; }
+</style>
+</head>
+<body>
+<div class="phone" id="first"></div>
+<div class="phone" id="next"></div>
+<script>
+  // Made-up data. The second phone shows the form that opens after "Save and add another food" on the first.
+  const btn = (text, on) => `<span class="btn${on ? ' on' : ''}">${text}</span>`;
+  const chips = (items, on, cls = '') => `<div class="chips ${cls}">${items.map((t) => btn(t, t === on)).join('')}</div>`;
+  const field = (label, body) => `<div class="field"><div class="label">${label}</div>${body}</div>`;
+  const five = (label, on, lo, hi) => field(label, `<div class="five">${[1, 2, 3, 4, 5].map((n) => btn(n, n === on)).join('')}</div><div class="ends muted"><span>${lo}</span><span>${hi}</span></div>`);
+  const form = ({ title, saved = '', time, day = '', line = '', food, recent, liking, amount, toast = '' }) => `
+    <div class="head">${btn('‹ Back')}<h1>${title}</h1></div>
+    ${saved && `<p class="saved">${saved}</p>`}
+    ${field('Time', `${chips([time, '−5 min', '−10 min', '−15 min', '−30 min'], day ? '' : time, 'scroll')}
+      ${chips(['Today', 'Yesterday', 'Other day…'], day)}
+      <div class="typed"><span class="input empty">7:45</span>${btn('AM')}${btn('PM')}</div>${line && `<p>${line}</p>`}`)}
+    ${field('Food', `<div class="input${food ? '' : ' empty'}">${food}</div>${chips(recent, food)}`)}
+    ${five('How much did baby like it?', liking, 'Refused it', 'Loved it')}
+    ${field('How much did baby eat?', `${chips(['1–5', 'oz'], '1–5')}<div class="five">${[1, 2, 3, 4, 5].map((n) => btn(n, n === amount)).join('')}</div><div class="ends muted"><span>A taste</span><span>All of it</span></div>`)}
+    ${field('Reaction', chips(['None', 'S', 'M', 'L'], 'None'))}
+    ${field('Mixed with (optional)', chips(['Nothing', 'Formula', 'Breast milk', 'Other']))}
+    <div class="actions"><span class="btn main">Save</span>${btn('Save and add another food')}</div>
+    <p class="muted">Optional</p>
+    ${field('Location', chips(['Home', 'Park', '+ New'], 'Home'))}
+    ${btn('Add a comment')}
+    ${toast && `<div class="toast"><span>${toast}</span>${btn('Undo')}</div>`}
+    <div class="nav"><span>Home</span><span>Timeline</span><span>Stats</span><span>Settings</span></div>`;
+
+  document.getElementById('first').innerHTML = form({
+    title: 'Solids', time: 'Now · 12:10 PM', food: 'Avocado', recent: ['Banana', 'Avocado', 'Applesauce', 'Oatmeal'], liking: 4, amount: 3,
+  });
+  // Avocado, saved, is no longer a chip. The time is the first food's, not "Now".
+  document.getElementById('next').innerHTML = form({
+    title: 'Another food', saved: 'Saved: <bdi>Avocado</bdi>', time: 'Now', day: 'Today', line: 'Today 12:10 PM · 1 min ago',
+    food: '', recent: ['Banana', 'Applesauce', 'Oatmeal', 'Pear'], liking: 0, amount: 0, toast: 'Solids logged · <bdi>Avocado</bdi> · 12:10 PM',
+  });
+</script>
+</body>
+</html>

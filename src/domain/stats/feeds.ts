@@ -52,7 +52,10 @@ const meanOf = (g: Gaps): number | null => (g.pairs === 0 ? null : g.sum / g.pai
  */
 function gapsByDay(feeds: readonly Entry[], days: readonly StatsDay[], states: readonly DayState[]): Gaps[] {
   const out = days.map((): Gaps => ({ sum: 0, pairs: 0 }));
-  const starts = feeds.map((e) => e.start).sort((a, b) => a - b);
+  // Solids with the very same start are the foods of one meal: one moment here, in whatever order they were stored
+  // (decision 463). Each is still a feed in the counts.
+  const meals = new Set(feeds.filter((e) => e.kind === 'solids').map((e) => e.start));
+  const starts = [...feeds.filter((e) => e.kind !== 'solids').map((e) => e.start), ...meals].sort((a, b) => a - b);
   for (let n = 1; n < starts.length; n++) {
     const later = dayIndex(days, starts[n]!);
     if (later < 1) continue; // outside the range

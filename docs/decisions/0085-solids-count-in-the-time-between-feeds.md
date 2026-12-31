@@ -25,3 +25,10 @@ that part of ADR 0024 is replaced.
 - Home and the charts use the same feeds.
 - "Last feed" no longer tells how long ago the last milk was. The Timeline does.
 - No storage change. Home reads one more entry.
+
+## Amendment 1 (2026-12-31, #323, decision 463)
+
+A meal with two foods is two solids entries with one start. In the average time between feeds, a
+pair of two solids with the very same start is skipped. Every food still counts as its own feed. A
+pair with any other time difference counts, also 1 minute, and so does a milk feed and a solid at
+the same start (0).

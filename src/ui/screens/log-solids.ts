@@ -2,7 +2,8 @@
 // reaction and what it was mixed with. A point in time with a Save button, no timer. New: #/log/solids; edit: #/log/solids/<id>.
 // The food name is user text: it reaches the DOM only as a text node or an input value, never as HTML.
 import { foodKey } from '../../domain/foods';
-import type { SolidsEntry } from '../../domain/types';
+import { RECENT_FOODS_MAX } from '../../domain/limits';
+import type { Entry, SolidsEntry } from '../../domain/types';
 import type { Issue } from '../../domain/validate';
 import { ConflictError, ValidationError } from '../../repo/errors';
 import { formatClock } from '../../time/format';
@@ -19,14 +20,17 @@ import { checkCommon, choiceFromRef, editBlock, resolveLocation } from '../view/
 import type { FormState } from '../view/entry-form-vm';
 import { ENTRY_GONE_TEXT, issueText } from '../view/issue-text';
 import {
+  ADD_ANOTHER_LABEL,
   AMOUNT_LABELS,
   AMOUNT_QUESTION,
+  ANOTHER_TITLE,
   LIKING_LABELS,
   LIKING_QUESTION,
   MIXED_LABEL,
   MIXED_WITH,
   REACTIONS,
   REACTION_LABEL,
+  SAVED_PREFIX,
   SCALE_VALUES,
   buildSolidsInput,
   buildSolidsPatch,
@@ -34,6 +38,8 @@ import {
   initialSolidsState,
   isSolidsDirty,
   isUsableSolids,
+  nextFoodForm,
+  otherFoods,
   solidsVolumeInput,
   stepSolidsVolume,
 } from '../view/solids-vm';
@@ -41,6 +47,12 @@ import type { SolidsFormState } from '../view/solids-vm';
 import { applyMakeDefault, SAVE_FAILED } from './log-diaper';
 
 let nextId = 0;
+
+/**
+ * The foods of the meal so far, oldest first, from "Save and add another food" to the form that opens next, which reads
+ * and clears them as it mounts. Held in memory only: a closed app forgets the meal (ADR 0089).
+ */
+let handedOver: SolidsEntry[] = [];
 
 /** Five buttons 1-5 in one row with the end labels under 1 and 5. `onPick` gets the new value. */
 function scaleRow(label: string, labels: { 1: string; 5: string }, value: () => number | null, onPick: (n: number) => void) {
@@ -55,7 +67,7 @@ function scaleRow(label: string, labels: { 1: string; 5: string }, value: () => 
   const paint = () => {
     for (const x of buttons) x.b.setAttribute('aria-pressed', String(value() === x.n));
   };
-  const row = h('div', { class: 'rating', role: 'group', 'aria-label': label }, ...buttons.map((x) => x.b));
+  const row = h('div', { class: 'rating rating-bleed', role: 'group', 'aria-label': label }, ...buttons.map((x) => x.b));
   const ends = h('div', { class: 'rating-ends' }, h('span', {}, labels[1]), h('span', {}, labels[5]));
   return { row, ends, paint, first: buttons[0]!.b };
 }
@@ -64,6 +76,8 @@ export const logSolids: Screen = (root, ctx, route) => {
   let disposed = false;
   let cleanup: () => void = () => {};
   const id = route.name === 'log' ? route.id : undefined;
+  const meal = handedOver;
+  handedOver = [];
 
   const missing = (why: keyof typeof ENTRY_GONE_TEXT) => {
     const go = h('button', { type: 'button', class: 'btn' }, 'Home');
@@ -86,11 +100,19 @@ export const logSolids: Screen = (root, ctx, route) => {
     }
     const editing: SolidsEntry | undefined = stored && isUsableSolids(stored) ? stored : undefined;
 
-    const [fallback, homeZone, units, last] = await Promise.all([
+    // The next food of a meal follows the one just saved; a plain new form, the newest solids entry.
+    const previous = editing ? undefined : meal[meal.length - 1];
+    /** The foods of the meal that are still stored: Undo may have taken one. */
+    const readMeal = async (): Promise<SolidsEntry[]> => {
+      const read = await Promise.all((editing ? [] : meal).map((e) => ctx.entries.get(e.id)));
+      return read.filter((e): e is SolidsEntry & Entry => isUsableSolids(e));
+    };
+    const [fallback, homeZone, units, last, saved] = await Promise.all([
       ctx.settings.getDefaultLocation(),
       ctx.settings.getHomeZone(),
       ctx.settings.getUnits(),
-      editing ? Promise.resolve(undefined) : ctx.entries.latestByKind('solids'),
+      editing || previous ? Promise.resolve(previous) : ctx.entries.latestByKind('solids'),
+      readMeal(),
     ]);
     if (disposed) return;
 
@@ -98,7 +120,9 @@ export const logSolids: Screen = (root, ctx, route) => {
     let s: SolidsFormState = { ...initialState };
     const initialForm: FormState | undefined = editing
       ? { time: { mode: 'at', at: editing.start, via: 'picker' }, location: { choice: choiceFromRef(editing.location), makeDefault: false }, comment: editing.comment }
-      : undefined;
+      : previous
+        ? nextFoodForm(previous)
+        : undefined;
 
     const fields = createEntryFields(ctx, {
       defaultLocation: fallback,
@@ -107,6 +131,16 @@ export const logSolids: Screen = (root, ctx, route) => {
       ...(initialForm ? { initial: initialForm } : {}),
     });
     const frame = createFormFrame(ctx, { title: editing ? 'Edit solids' : 'Solids', isDirty: () => fields.isDirty() || isSolidsDirty(s, initialState) });
+    // "Saved: Avocado, Applesauce" above Time. It stays after the toast and takes the focus, so it is read out.
+    const savedLine = h('p', { tabindex: '-1' });
+    const paintMeal = (done: SolidsEntry[]) => {
+      if (editing) return;
+      frame.setTitle(done.length > 0 ? ANOTHER_TITLE : 'Solids');
+      const names = done.flatMap((e, i) => [i > 0 ? ', ' : SAVED_PREFIX, h('bdi', {}, e.details.food)]);
+      savedLine.replaceChildren(...names); // nothing at all with no food left
+      savedLine.hidden = done.length === 0;
+    };
+    paintMeal(saved);
     const errorP = () => {
       const p = h('p', { class: 'field-error', role: 'alert' });
       p.hidden = true;
@@ -182,7 +216,19 @@ export const logSolids: Screen = (root, ctx, route) => {
     });
     const foodField = h('div', { class: 'field' }, h('label', { class: 'field-label', for: foodId }, 'Food'), foodInput, foodError, chipsEl);
     // The chips and everything below them stay hidden until the recent foods are read (#189).
-    const unwatch = watchLateList(ctx.live, foodField, () => ctx.entries.recentFoods(), renderChips);
+    // The meal's own foods are not offered again, and Undo takes a food out of the line.
+    const unwatch = watchLateList(
+      ctx.live,
+      foodField,
+      async () => {
+        const done = await readMeal();
+        return { done, names: await ctx.entries.recentFoods(RECENT_FOODS_MAX + done.length) };
+      },
+      ({ done, names }) => {
+        paintMeal(done);
+        renderChips(otherFoods(names, done, RECENT_FOODS_MAX));
+      },
+    );
 
     // Liking: five buttons, required, a tap selects (no toggle off).
     const likingError = errorP();
@@ -242,8 +288,11 @@ export const logSolids: Screen = (root, ctx, route) => {
     }
 
     const save = h('button', { type: 'button', class: 'btn btn-primary btn-action' }, 'Save');
-    const actions = h('div', { class: 'actions' }, save);
+    const again = editing ? undefined : h('button', { type: 'button', class: 'btn' }, ADD_ANOTHER_LABEL);
+    const buttons = again ? [save, again] : [save];
+    const actions = h('div', { class: 'actions' }, ...buttons);
     frame.body.append(
+      ...(editing ? [] : [savedLine]),
       ...(fields.timeEl ? [fields.timeEl] : []),
       foodField,
       h('div', { class: 'field' }, h('div', { class: 'field-label' }, LIKING_QUESTION), liking.row, liking.ends, likingError),
@@ -303,10 +352,14 @@ export const logSolids: Screen = (root, ctx, route) => {
     };
 
     let busy = false;
-    save.addEventListener('click', () => {
+    const disable = (on: boolean) => {
+      for (const b of buttons) b.disabled = on;
+    };
+    /** Both buttons save the same way; `another` then opens the form for the next food. */
+    const submit = (another: boolean) => {
       if (busy) return;
       busy = true;
-      save.disabled = true;
+      disable(true);
       frame.showError('');
       let saved = false;
       void (async () => {
@@ -345,10 +398,13 @@ export const logSolids: Screen = (root, ctx, route) => {
             const food = entry.kind === 'solids' ? entry.details.food : '';
             offerUndo(ctx, { entry, undo }, {
               parts: ['Solids logged · ', { user: food }, ` · ${formatClock(entry.start, ctx.zone())}${note}`],
-              action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'solids', id: entry.id }), opensScreen: true },
+              // Edit would leave the meal; Undo covers a slip.
+              ...(another ? {} : { action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'solids', id: entry.id }), opensScreen: true } }),
             });
+            // A screen that was left hands nothing over (#75).
+            if (another && !disposed && entry.kind === 'solids') handedOver = [...meal, entry];
           }
-          ctx.nav.finish(editing ? returnRoute(ctx) : { name: 'home' });
+          ctx.nav.finish(editing ? returnRoute(ctx) : another ? { name: 'log', kind: 'solids' } : { name: 'home' });
         } catch (e) {
           if (e instanceof ValidationError) {
             const rest = fields.showIssues(showSolidsIssues(e.issues));
@@ -359,11 +415,13 @@ export const logSolids: Screen = (root, ctx, route) => {
           if (!saved) {
             frame.repeatFieldError();
             busy = false;
-            save.disabled = false;
+            disable(false);
           }
         }
       })();
-    });
+    };
+    save.addEventListener('click', () => submit(false));
+    again?.addEventListener('click', () => submit(true));
 
     cleanup = () => {
       unwatch();
@@ -371,6 +429,7 @@ export const logSolids: Screen = (root, ctx, route) => {
       fields.dispose();
       frame.release();
     };
+    if (!savedLine.hidden && !editing) savedLine.focus({ preventScroll: true });
     root.dispatchEvent(new CustomEvent('bt:screen-ready', { bubbles: true }));
   })().catch(() => {
     if (!disposed) missing('load-error');

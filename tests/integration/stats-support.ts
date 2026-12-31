@@ -66,7 +66,7 @@ export const SLEEPS: Row[] = [
 export const WEEK = [
   { day: 'Thu, Dec 24', line: '13 h 0 min: night before 10 h 0 min, naps 3 h 0 min', cells: ['13 h 0 min', '10 h 0 min', '3 h 0 min'], longest: '10 h 0 min' },
   { day: 'Fri, Dec 25', line: '12 h 0 min: night before 10 h 0 min, naps 2 h 0 min', cells: ['12 h 0 min', '10 h 0 min', '2 h 0 min'], longest: '10 h 0 min' },
-  { day: 'Sat, Dec 26', line: '4 h 0 min: night before 4 h 0 min, naps 0 min, partly logged', cells: ['4 h 0 min', '4 h 0 min', '0 min'], longest: 'nothing logged' },
+  { day: 'Sat, Dec 26', line: '4 h 0 min: night before 4 h 0 min, naps 0 min, partly logged', cells: ['4 h 0 min', '4 h 0 min', '0 min'], longest: 'no sleep ended' },
   { day: 'Sun, Dec 27', line: '8 h 0 min: night before 7 h 0 min, naps 1 h 0 min, partly logged', cells: ['8 h 0 min', '7 h 0 min', '1 h 0 min'], longest: '7 h 0 min' },
   { day: 'Mon, Dec 28', line: '14 h 0 min: night before 10 h 0 min, naps 4 h 0 min', cells: ['14 h 0 min', '10 h 0 min', '4 h 0 min'], longest: '10 h 0 min' },
   { day: 'Tue, Dec 29', line: '13 h 20 min: night before 10 h 0 min, naps 3 h 20 min', cells: ['13 h 20 min', '10 h 0 min', '3 h 20 min'], longest: '10 h 0 min' },
