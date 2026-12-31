@@ -153,6 +153,8 @@ export interface Phone {
   did: Map<string, 'answered' | 'took back'>;
   /** Its list of notices was full at some time, so a question may have been pushed out (4.3). */
   listWasFull: boolean;
+  /** The last reply it applied stopped with `update-app`. */
+  updateStop: boolean;
   snapshot?: Record<string, Row[]>;
   /** How often this phone's parent has taken back an answer to each question. */
   takenBack: Map<string, number>;
@@ -297,6 +299,7 @@ export class World {
       takenBack: new Map(),
       answeredStill: new Set(),
       listWasFull: false,
+      updateStop: false,
     } as unknown as Phone;
   }
 
@@ -402,6 +405,7 @@ export class World {
   private async checkedApply(p: Phone, repo: SyncRepository, sent: Parameters<SyncRepository['apply']>[0], reply: SyncReply) {
     const before = await this.rows(p);
     const applied = await repo.apply(sent, reply);
+    if (applied) p.updateStop = applied.stop === 'update-app';
     if (applied?.stop === 'lost-changes') await this.owe(p);
     if (!applied || applied.stop === 'lost-changes') return applied;
     // The rows first: the other tab may be applying its own reply, and a deletion it stores is named in the same write.
@@ -1567,13 +1571,15 @@ export class World {
         this.note(new Fault('lost-edit', `the deletion of ${this.label(e.key.split('|')[1]!)} by ${e.by} is nowhere`));
     }
     // 2. Every edit a parent saved is current, part of what is current, or was told to a parent.
+    const later = new Set((await Promise.all(this.phones.map((p) => this.shownAfterUpdate(p)))).flat());
     const memo = new Map<Edit, boolean>();
     const good = (e: Edit): boolean => {
       const known = memo.get(e);
       if (known !== undefined) return known;
       memo.set(e, false);
       const v = this.current(e.key);
-      const listed = this.phones.some((p) => p.told.has(e.vals) || p.settingsTold.has(e.key.split('|')[1]!)) || this.keptSilently.has(`${e.key}\n${e.vals}`);
+      const listed = this.phones.some((p) => p.told.has(e.vals) || p.settingsTold.has(e.key.split('|')[1]!)) || this.keptSilently.has(`${e.key}\n${e.vals}`)
+        || later.has(e.vals);
       let ok =
         (this.asCame.has(e.key) && !this.model.byKey.has(e.key)) ||
         (!!v && (e.deleted ? isDel(v.record) : vals(asRead(v.table, v.record)) === e.vals)) ||
@@ -1600,6 +1606,26 @@ export class World {
         ),
       );
     }
+  }
+
+  /**
+   * The one case where a question that no parent has seen yet counts as told (4.5, accepted): the phone's first sync is
+   * stopped with `update-app`, which the phones here never get past. The question has to be stored, and to show once the
+   * app is updated and that sync is finished: played by taking `first` off for one read. Returns the values of the
+   * questions that only `first` hides.
+   */
+  private async shownAfterUpdate(p: Phone): Promise<string[]> {
+    const saved = await p.db.deviceMeta.get('sync');
+    const state = saved?.value as { first?: string[] } | undefined;
+    if (!p.updateStop || !saved || !state?.first) return [];
+    const now = new Set((await p.sync.notices()).map((n) => n.key));
+    const { first: _first, ...done } = state;
+    await p.db.deviceMeta.put({ key: 'sync', value: done });
+    const then = await p.sync.notices();
+    await p.db.deviceMeta.put(saved);
+    const only = then.filter((n) => n.type === 'changed' && !now.has(n.key));
+    if (only.length > 0) this.count('question hidden until the update');
+    return only.map((n) => vals(n.other as unknown as Row));
   }
 
   /**
