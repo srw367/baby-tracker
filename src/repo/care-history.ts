@@ -77,7 +77,7 @@ export async function latestCare<K extends CareKind>(
   db: AppDb, kind: K, at: UtcMs, opts: { after?: UtcMs; productId?: Uuid } = {},
 ): Promise<CareRecord<K> | undefined> {
   const match = (r: EntryRecord): r is CareRecord<K> =>
-    (opts.productId === undefined || r.kind === 'medicine' && r.details.medicineProductId === opts.productId) && validCare(r, kind);
+    validCare(r, kind) && (opts.productId === undefined || r.kind === 'medicine' && (r as MedicineEntry).details.medicineProductId === opts.productId);
   const index = () => db.entries.where('[kind+start]');
   const newest = await index().between([kind, opts.after ?? -Infinity], [kind, at], false, true).reverse().filter(match).first();
   if (!newest) return undefined;
