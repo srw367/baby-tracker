@@ -6153,7 +6153,7 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | failing until #315 |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | failing until #315 |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 changing tab keeps the range and the focus, and Back leaves Stats in one step | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 an empty log on the feeds tab: every chart says so and draws no average | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the feeds tab works offline | passing |
@@ -6186,7 +6186,7 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
 | S-19 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | failing until #315 |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 a chosen day on the feeds tab opens in the Timeline | passing |
-| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
+| S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | failing until #315 |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
 | S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
