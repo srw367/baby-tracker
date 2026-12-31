@@ -7,7 +7,8 @@ import { btn, controlled, fixClock, goTo, main, open, seedSleep } from './suppor
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
-const line = (page: Page, i: number) => expect(perDay(page).getByText(WEEK[i]!.line, { exact: true })).toBeVisible();
+/** The line of the chosen day is a paragraph; 'nothing logged' is also in the legend and the table. */
+const line = (page: Page, i: number) => expect(perDay(page).getByRole('paragraph').filter({ hasText: new RegExp(`^${WEEK[i]!.line}$`) })).toBeVisible();
 
 test('S-01.12 Stats is the third item in the bar and opens Sleep with 7 days', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);

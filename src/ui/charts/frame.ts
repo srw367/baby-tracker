@@ -26,6 +26,8 @@ export interface ChartFrame {
   el: HTMLElement;
   /** Draws in place: the chosen day, the open table and the focus stay. */
   show(vm: BarsVm): void;
+  /** Stops watching the width. */
+  dispose(): void;
 }
 
 /** With `openDay` a day can be chosen (a tap, ‹ and ›) and opened; without it the chart is lower and only drawn. */
@@ -97,9 +99,10 @@ export function chartFrame({ openDay }: { openDay?: (day: DayKey) => void } = {}
       choose(nearestColumn(columnSlots(vm.columns.length, drawn - GUTTER), x));
     });
   }
-  new ResizeObserver(() => {
+  const sized = new ResizeObserver(() => {
     if (chart.clientWidth !== drawn) draw();
-  }).observe(chart);
+  });
+  sized.observe(chart);
 
   return {
     el,
@@ -121,5 +124,6 @@ export function chartFrame({ openDay }: { openDay?: (day: DayKey) => void } = {}
       if (openDay) showDay();
       draw();
     },
+    dispose: () => sized.disconnect(),
   };
 }

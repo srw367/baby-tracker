@@ -34,7 +34,10 @@ export const NAP_MON = eid(104);
 
 type Row = [id: string, type: 'nap' | 'night', start: string, end: string];
 const night = (n: number, start: string, end: string): Row => [eid(n), 'night', `2026-12-${start}`, `2026-12-${end}`];
-const nap = (id: string, day: number, from: string, to: string): Row => [id, 'nap', `2026-12-${day} ${from}`, `2026-12-${day} ${to}`];
+const nap = (id: string, day: number, from: string, to: string): Row => {
+  const date = `2026-12-${String(day).padStart(2, '0')}`; // Date.parse needs two digits
+  return [id, 'nap', `${date} ${from}`, `${date} ${to}`];
+};
 
 export const SLEEPS: Row[] = [
   nap(eid(100), 1, '13:00', '14:00'),

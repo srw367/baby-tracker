@@ -25,6 +25,12 @@ export function parseRoute(hash: string): Route {
     if (parts.length === 2 && a !== undefined && validDay(a)) return { name: 'timeline', day: a };
     return HOME;
   }
+  if (head === 'stats') {
+    // An unknown tab or range is the overview (S-01.11).
+    if (a === 'sleep' && parts.length === 2) return { name: 'stats', tab: 'sleep' };
+    if (a === 'sleep' && parts.length === 3 && b === '30') return { name: 'stats', tab: 'sleep', days: 30 };
+    return { name: 'stats' };
+  }
   if (head === 'settings' && parts.length === 1) return { name: 'settings' };
   if (head === 'catch-up' && parts.length === 1) return { name: 'catch-up' };
   if (head === 'twice') {
@@ -49,6 +55,9 @@ export function formatRoute(r: Route): string {
       return '#/';
     case 'timeline':
       return r.day ? `#/timeline/${r.day}` : '#/timeline';
+    case 'stats':
+      if (!r.tab) return '#/stats';
+      return r.days ? `#/stats/${r.tab}/${r.days}` : `#/stats/${r.tab}`;
     case 'log':
       if (r.id) return `#/log/${r.kind}/${r.id}`;
       return r.variant ? `#/log/${r.kind}/${r.variant}` : `#/log/${r.kind}`;

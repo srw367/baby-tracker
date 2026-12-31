@@ -1,7 +1,7 @@
 // #288 piece 3b: S-08.2 (design stats-and-charts.md 7.3). With 2 years of made-up data in the store, the time from the
 // tap to the frame after the chart is drawn, measured in the page. S-08 asks for under 1 s on each phone, which is the
-// system test S-08.M1. A CI machine is slower and shared, so here the median of 3 is held to 1.5 s: it catches a slow
-// method, and one stalled run does not fail it. The clock is real, so the data ends 12 hours before now.
+// system test S-08.M1. Here the median of 3 is held to the same 1 s (design 7.3), so one stalled run does not fail it.
+// The clock is real, so the data ends 12 hours before now.
 import { devices, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { generateSynthetic } from '../support/synthetic-data';
@@ -10,7 +10,7 @@ import { STORE_DB, goTo, open } from './support';
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 test.setTimeout(120_000);
 
-const LIMIT_MS = 1500;
+const LIMIT_MS = 1000;
 
 async function bulkPut(page: Page, store: string, recs: unknown[]) {
   const CHUNK = 2000;
