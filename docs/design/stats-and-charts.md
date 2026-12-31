@@ -167,7 +167,9 @@ comes.
   The view model names the full days that "at least" leaves out of the volume or nursing average.
 - **Average time between feeds**: from the start of one feed to the start of the next. Breast, bottle
   and solids all count, and every feed counts separately: a bottle right after nursing is its own
-  feed. A pair counts when the later feed is on a counted day and the earlier one either is on the
+  feed. One exception (PO, decision 463): a pair of two solids with the very same start, the foods of
+  one meal, is skipped; both foods still count as feeds. Any other time difference counts, also 1 minute,
+  and a milk feed and a solid at the same start count as 0. A pair counts when the later feed is on a counted day and the earlier one either is on the
   same day, or is on the day before and that day before is `counted` or `first`. A pair across a gap in
   the log never counts. The average is over all these pairs, not over the days' averages.
   **Per day**, as in the wireframe: the average of the pairs whose later feed is on that day, by the same
@@ -504,7 +506,9 @@ line, the table and the bar can't disagree. Words, *new* where the PO has not se
 | Wet per day (first) | *5 wet* (was "5 wet, 2 dirty") | *0 wet* |
 | Dirty per day | *Tue, Dec 29: 2 dirty* | *0 dirty* |
 
-On every card but Sleep per day a day with nothing logged says "nothing logged", and today "nothing logged yet". A day
+On every card but Sleep per day a day with nothing logged says "nothing logged", and today "nothing logged yet". On Longest stretch,
+a day on which something was logged but no sleep ended says "no sleep ended" instead, in the line, the table and
+the spoken words (PO, decision 464). A day
 that is not full ends with ", so far", ", first day" or ", partly logged", judged by each card's own rule. Diapers say one
 count per card, because each card now has its own line.
 

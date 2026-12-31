@@ -1,7 +1,7 @@
 # 0089. The next food of a meal is handed over in memory
 
 - Date: 2026-12-31
-- Status: proposed
+- Status: accepted
 - Requirements: F-18, F-06, F-16, F-19
 
 ## Context

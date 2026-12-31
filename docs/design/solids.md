@@ -925,7 +925,7 @@ Each has a proposed answer, and this design already follows it.
 
 ## 17. Save and add another food [F-18, F-06, F-16, F-19, N-01, N-02, N-03, N-09] (#323)
 
-Status: proposed, 2026-12-31. A meal with two foods is two entries. No change to stored data, schema,
+Status: approved by the PO, 2026-12-31 (decisions 462 and 463). A meal with two foods is two entries. No change to stored data, schema,
 sync, export or routes. Drawing: `docs/wireframes/solids-another-food-dark.html`. Hand-over: ADR 0089.
 
 ```
@@ -957,7 +957,7 @@ new form ─"Save and add another food"─> checks as Save ─> entries.create �
 | App only in background | The form is as left, with the meal's time shown ("· 4 h ago"). No timeout | Visible, one tap to "Now" |
 | Midnight, zone change | Same UTC instant. The time line says "Yesterday"; `startZone` is the phone's zone at this save | D-10; existing time field |
 | "Logged twice?" [D-12] | No question and no warning for one food twice on one phone. Two phones: asked per food (30 min, existing) | D-12 is about two phones; the line names what is saved |
-| Home, Stats, Timeline | Each food is its own feed (PO). Rows with equal time are in the order entered | No change; see 17.4 on the time between feeds |
+| Home, Stats, Timeline | Each food is its own feed (PO). Rows with equal time are in the order entered | For the time between feeds see 17.5 item 5 |
 
 ### 17.2 Words
 
@@ -995,14 +995,15 @@ Existing tests that find "Save" by name need `exact: true`.
 | F-18.54 | P | Midnight and a zone change before the second Save; a reload opens a plain form |
 | F-18.55 | M | iPhone: two foods one-handed, with VoiceOver once |
 
-### 17.5 For the PO to approve
+### 17.5 Approved by the PO (2026-12-31)
 
 1. The words (17.2) and the drawing.
 2. The second food gets the first one's time and place, nothing else. A closed app forgets the meal.
-3. New words for F-18, to add at the end (not changed here): "Each food is its own entry. A new entry
+3. New words for F-18, to add at the end (now in `requirements.md`): "Each food is its own entry. A new entry
    can also be saved with 'Save and add another food', which opens the next food with the time and place
    of the one just saved, in place of the defaults of F-06, F-16 and F-19."
 4. The meal's foods leave the recent-food chips; the toast on this path has no Edit.
-5. S-02: foods with one time count as 0 minutes apart. Feeds at 8, 11 and 2 average 3 h apart; with two
-   foods at 11 the average is 2 h. Built as is. The alternative is to skip pairs of solids with the very
-   same time in that average only (counts unchanged; amends ADR 0085).
+5. S-02: in the average time between feeds, a pair of two solids with the very same start is skipped
+   (decision 463, ADR 0085 amendment 1). Counts are unchanged. Feeds at 8, 11 and 2 average 3 h apart,
+   also with two foods at 11.
+6. Longest stretch says "no sleep ended" for a day with something logged but no sleep ended (decision 464).
