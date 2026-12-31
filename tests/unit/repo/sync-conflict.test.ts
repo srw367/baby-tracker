@@ -615,3 +615,37 @@ describe('D-12.93 D-07 F-21 the question as Home reads it, in a live query', () 
     expect(q.counts().filter((c) => typeof c === 'string')).toEqual([]);
   });
 });
+
+// #270: a first sync that stops with `update-app` can't finish before the app is updated. Its question stays hidden until
+// then (4.5, accepted): a phone on the old version can't fetch an answer given after the newer record.
+describe('D-12.94 #270 a first sync stopped by update-app keeps its question until it is finished', () => {
+  const conflict = () => [beat(theirs(), R(3))];
+  const questions = async (h: Phone) => (await h.sync.notices()).filter((n) => n.id === ID);
+
+  async function firstSync(): Promise<Phone> {
+    const h = await connectedPhone();
+    await setState(h, { lastSyncAt: null, checkedAt: null });
+    await putSynced(h, mine(), R(5));
+    return h;
+  }
+
+  test('D-12.94 #270 stopped by update-app: the question is stored and hidden, and shows once the app is updated and the first sync is finished', async () => {
+    let h = await firstSync();
+    await round(h, { beaten: conflict(), stop: 'update-app' });
+    expect(await listed(h)).toMatchObject([{ id: ID }]);
+    expect(await questions(h)).toEqual([]);
+    h = await restart(h); // the updated app, whose first round ends the first sync
+    await round(h);
+    expect(await stored(h)).not.toHaveProperty('first');
+    expect(await questions(h)).toHaveLength(1);
+  });
+
+  test('D-12.94 #270 a first sync merely under way stays hidden after a restart, until it is finished', async () => {
+    let h = await firstSync();
+    await round(h, { beaten: conflict(), more: true });
+    h = await restart(h);
+    expect(await questions(h)).toEqual([]);
+    await round(h);
+    expect(await questions(h)).toHaveLength(1);
+  });
+});
