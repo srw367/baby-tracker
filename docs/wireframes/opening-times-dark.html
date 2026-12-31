@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Settings: opening times (dark, 390 px, made-up data)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #2b2b2b; color: #a6a6a6; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .phone { width: 390px; padding: 14px; background: #000; }
+  .narrow { width: 320px; font-size: 20px; }
+  section { display: grid; gap: 12px; }
+  h2 { margin: 0; font-size: 1.3em; }
+  p { margin: 0; }
+  .muted { color: #858585; font-size: .9em; }
+  .btn { min-height: 60px; padding: 0 20px; border: 1px solid #262626; border-radius: 12px; background: #1a1a1a; color: #a6a6a6; font: inherit; }
+  ol { margin: 0; padding: 0; list-style: none; }
+  li { padding: 5px 0; border-top: 1px solid #262626; font-variant-numeric: tabular-nums; }
+  li p + p { color: #858585; font-size: .9em; }
+  .slow { color: #b77a3c; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <section aria-labelledby="a">
+    <h2 id="a">Opening times</h2>
+    <p class="muted">How long the app took to open. Kept on this phone only.</p>
+    <button class="btn" type="button" aria-expanded="false">Show opening times</button>
+  </section>
+</div>
+
+<div class="phone">
+  <section aria-labelledby="b">
+    <h2 id="b">Opening times</h2>
+    <p class="muted">How long the app took to open. Kept on this phone only.</p>
+    <button class="btn" type="button" aria-expanded="true">Hide opening times</button>
+    <p>After a slow opening, take a screenshot of this list.</p>
+    <ol>
+      <li><p>Dec 31, 3:12 AM · <span class="slow">5.1 s, slow</span></p>
+        <p>App files 4.4 s · Update check 0.1 s · Saved data 0.4 s · First screen 0.2 s</p>
+        <p>1 file came from the server.</p></li>
+      <li><p>Dec 31, 1:40 AM · 0.6 s</p></li>
+      <li><p>Dec 30, 11:05 PM · 0.5 s</p></li>
+      <li><p>Dec 30, 9:48 PM · 0.7 s</p></li>
+      <li><p>Dec 30, 9:48 PM · 0.4 s, then started again for a new version</p></li>
+      <li><p>Dec 30, 7:20 PM · <span class="slow">4.9 s, slow</span></p>
+        <p>App files 4.3 s · Update check 0.1 s · Saved data 0.3 s · First screen 0.2 s</p>
+        <p>The phone took 4.0 s to start the app.</p></li>
+      <li><p>Dec 30, 4:02 PM · did not open, 4.0 s or more</p>
+        <p>App files 0.3 s · Update check 0.1 s · Saved data not finished</p></li>
+      <li><p>Dec 30, 2:15 PM · 0.6 s</p></li>
+      <li><p>Dec 30, 12:31 PM · left while opening, after 1.8 s</p>
+        <p>App files 0.4 s · Update check 0.1 s · Saved data not finished</p></li>
+      <li><p>Dec 30, 10:09 AM · 0.5 s</p></li>
+    </ol>
+    <p class="muted">Felt slow, but the time is short? The wait was in the phone, before the app started.</p>
+    <p class="muted">No line for that time? The app was still open and only came back. That is not measured.</p>
+    <button class="btn" type="button">Clear opening times</button>
+  </section>
+</div>
+
+<!-- 320 px with large text, after Clear -->
+<div class="phone narrow">
+  <section aria-labelledby="c">
+    <h2 id="c">Opening times</h2>
+    <p class="muted">How long the app took to open. Kept on this phone only.</p>
+    <button class="btn" type="button" aria-expanded="true">Hide opening times</button>
+    <p role="status">Cleared.</p>
+    <p>No openings recorded yet.</p>
+  </section>
+</div>
+</body>
+</html>
