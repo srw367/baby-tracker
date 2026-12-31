@@ -119,8 +119,7 @@ the script can't know which of the two you may have deleted in the app: look the
 
 ## After the import
 
-- Breast feeds have no length on paper, so the app shows them as `0m`. They still count as feeds. Don't
-  change the Start or End time of one in the app: the difference would be counted as feeding time. To
-  change its time, correct the table.
-- "Logged twice?" never asks about breast feeds without a length, so leave rows out that are already in the
-  app. It can ask about diapers, bottles and sleeps.
+- Breast feeds have no length on paper, so the app says "no length logged". They still count as feeds.
+  Moving the Start of one in the app is fine: it still has no length. Enter an End only to give it one.
+- A day logged both on paper and in the app raises "Logged twice?" questions, so leave rows out that are
+  already in the app. It can ask about breast feeds, diapers, bottles and sleeps.
