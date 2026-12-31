@@ -3,7 +3,8 @@
 `convert.py` turns a table you type from the paper logs into a backup file that the app imports.
 It needs Python 3.13 and nothing goes over the network.
 
-**Keep your real table and the file made from it outside the repository folder.** The repository is public.
+**Keep your real table and every file the script makes, outside the repository folder.** The repository is
+public. You need the last file you imported to correct or undo an import.
 
 ## Steps
 
@@ -14,8 +15,8 @@ It needs Python 3.13 and nothing goes over the network.
 
        py -3 convert.py C:\somewhere\else\logs.csv
 
-   The backup is written next to the table as `baby-tracker-paper-logs.json`. Use `-o` for another
-   place. An existing file is only replaced with `--force`.
+   The backup is written next to the table as `baby-tracker-paper-logs.json` (the name follows your
+   table's). Use `-o` for another place. An existing file is only replaced with `--force`.
 3. Move that file to the phone (AirDrop or the Files app).
 4. In the app: **Settings > Import a backup**, pick the file, check the counts, then import.
 
@@ -32,9 +33,14 @@ The first line names the columns, in any order.
 | Side | breast only: `left`, `right` or `both` (`L`, `R`, `B`) |
 | Amount (oz) | bottle only: 0.5 to 32 |
 | Milk | bottle only: `breast milk` or `formula` |
+| Place | where it was. Empty means Home, and so does `home` in any capitals. 1 to 80 characters |
 | Comment | anything |
 
-Leave a cell empty when it does not apply.
+Leave a cell empty when it does not apply. The Place column can be left out altogether: then everything is
+at Home. A place you type is shown in the app as written; it is not added to the app's list of places.
+
+The script prints how many entries it has for each place. Read that list: a slip in a name shows there.
+Capitals or spaces that differ also give a warning.
 
 Date is the day it really happened. **After midnight, write the next day's date**, for every row, not
 only night sleeps. Type the rows in the order they happened: a row that starts earlier than the row
@@ -57,17 +63,62 @@ instead. **Nothing is written until there are no problems.** Correct the table, 
 - "Python can't find the time zone": run `py -3 -m pip install tzdata` once (Windows).
 
 Warnings (a row earlier than the row above, overlapping sleeps, a night sleep of 12 hours or more,
-a nap over 5 hours, repeated rows, a row over several lines, future dates, the hour that happens
-twice in fall) don't stop the file. Read them before you import. Check the printed first and last date for a wrong year.
+a nap over 5 hours, repeated rows, a row over several lines, a place written two ways, future dates, the
+hour that happens twice in fall) don't stop the file. Read them before you import. Check the printed first
+and last date for a wrong year.
 
 ## After the import
 
 - Breast feeds have no length on paper, so the app shows them as `0m`. They still count as feeds.
   Don't change the Start or End time of one in the app: the difference would be counted as feeding time.
-- Correct mistakes **in the app**. Importing the same table again adds nothing. A row whose other
-  cells you changed is skipped, and a row whose date, time or What you changed is added as a second
-  entry. Adding new rows to the table and importing again is fine.
-- The exception is the time of an imported breast feed: delete it in the app, correct the time in the
-  table, and import again. To correct only the side, edit it in the app.
+  To change its time, correct the table (below).
+- Importing the same file again adds nothing.
 - "Logged twice?" never asks about breast feeds without a length, so leave rows out that are already
   in the app. It can ask about diapers, bottles and sleeps.
+- A small mistake in one entry is easiest to correct in the app.
+
+## Correct the table after importing it
+
+Use this to change, add or take out rows.
+
+1. Correct your copy of the table and save it as **CSV UTF-8**.
+2. Run the script with `--corrects` and **the file you imported last**:
+
+       py -3 convert.py C:\somewhere\else\logs.csv --corrects C:\somewhere\else\baby-tracker-paper-logs.json
+
+   Give the same `--zone` as the first time, if you used one. With an older file than the last one
+   imported, rows can be missing or come in twice.
+3. Read the counts: how many entries are new, unchanged and to be deleted. A row you changed counts as
+   one new and one to be deleted.
+4. The new file is `baby-tracker-paper-logs-correction-1.json`, then `-2` and so on. Nothing is replaced.
+   Move it to the phone and import it, on the same phone as before. The app shows how many entries it
+   will delete before you confirm.
+
+What happens in the app:
+
+| In the table | In the app |
+| --- | --- |
+| row unchanged | the entry stays, with anything you changed on it in the app. One you deleted stays deleted |
+| row changed | the old entry is deleted, also what you changed on it in the app, and a new one is added |
+| row taken out | the entry is deleted |
+| row added | a new entry |
+
+Entries you logged in the app are never touched.
+
+Without `--corrects` the script does not replace an earlier file. `--force` replaces it, but then rows you
+changed come in a second time, next to the old ones.
+
+## Undo an import
+
+1. Run the script with `--undo` and the file you imported last. No table is needed:
+
+       py -3 convert.py --undo C:\somewhere\else\baby-tracker-paper-logs.json
+
+2. It writes `baby-tracker-undo-paper-logs.json` next to that file. Move it to the phone and import it.
+   The app shows how many entries it will delete.
+
+Undo deletes every entry that came from your table, **also the changes you made to those entries in the
+app**. Entries you logged in the app are not touched.
+
+To bring the rows in again, run your table with `--corrects` and the undo file. They come in as new
+entries, also the ones you had deleted in the app.
