@@ -211,7 +211,12 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 - A night with sleep away from Home is marked in the chart with a sign above its bar, in the legend
   and in the table, as in the wireframe [S-16].
 - **Average for the range**: all ratings weigh the same: "2.4 of 5 · 12 ratings in 9 nights". Day
-  states play no part; tonight's rating counts at once.
+  states play no part. The average holds exactly the ratings behind the bars: one given this evening
+  belongs to tomorrow's night, so it counts from midnight on.
+- Every rated sleep counts, also one of no length, one that is running, and two that overlap. A
+  forgotten timer does not (3.3).
+- A gap here means "no rating", and the legend says so; the sleep itself may be logged. The sign for
+  away also stands above a gap.
 - The scale is named "1 went down easily, 5 very hard", as on the form. Nothing else is said of a
   value.
 
@@ -219,7 +224,9 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 
 - **Place**: the saved place's present name when `placeId` still exists, else the name on the entry;
   places with the same `placeKey` are one (`src/domain/places.ts:7`, ADR 0021). Away is everything
-  that isn't Home.
+  that isn't Home. Home is `placeId` 'home', and any place whose name, found this way, has the key of
+  Home's present name. `isHome(entry, places)` in `src/domain/places.ts` is the one test for it, for
+  4.6 too.
 - **Rating** and **time to put down**: the average over the entries that have one, with their number.
 - **Length of naps**: the average over merged naps that ended. Overlapping naps with different
   places are left out.

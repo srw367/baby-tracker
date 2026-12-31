@@ -290,8 +290,8 @@ interface PlaceRecord {
 
 Home is seeded on first open (`{ id: 'home', name: 'Home' }`) and cannot be
 deleted. Renaming a place does not rewrite old entries; entries keep the name
-snapshot, and `placeId` keeps the link (S-16 later groups by `placeId`,
-Home vs away = `placeId === 'home'`).
+snapshot, and `placeId` keeps the link. How S-16 groups places and tells Home
+from away: `stats-and-charts.md` 4.7.
 
 Default location for a new entry [F-16, F-19]:
 `tempLocation ?? { placeId: 'home', name: <current name of place 'home'> }`.
