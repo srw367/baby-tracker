@@ -431,7 +431,7 @@ describe('S-13.50 the night starts at 4 PM (PO 2026-12-30, #285, ADR 0030 amendm
 });
 
 describe('S-13.13 last night merges overlapping night sleeps (ADR 0030 amendment 1, #84)', () => {
-  // 15 Jan 2027 EST (UTC-5), now 15:00 EST. Window [2027-01-14T23:00Z, 2027-01-15T17:00Z).
+  // 15 Jan 2027 EST (UTC-5), now 15:00 EST. Window [2027-01-14T21:00Z, 2027-01-15T17:00Z).
   const NOW15 = at('2027-01-15T20:00:00Z');
   const night = (n: number, startIso: string, endIso: string | null) => sleep(n, startIso, endIso, 'night');
   const seg = (a: string, b: string, running = false) => ({ start: at(a), end: at(b), running });
