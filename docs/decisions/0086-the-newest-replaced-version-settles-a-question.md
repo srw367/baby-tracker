@@ -33,5 +33,10 @@ still writes a record for every name.
   more. 0077 already accepts this for a restore.
 - "The same one" holds once both phones have heard of the same names. If one of them knows only an older name, for example after
   a restore and a wipe, its answer doesn't settle the question on the other, which asks once more.
-- It relies on a later `rev` being higher. They are times of the server, so this fails only if its clock was set back over a restore.
+- A restore alone, without a wipe, is enough for a question to be asked once more. The parent then sees both versions, and
+  choosing the older one replaces the other parent's newer edit without a question to them.
+- It relies on a later `rev` being higher. They are times of the server, so a later conflict can get a lower one if the
+  server's clock was set back over a restore, or if the phones join another server whose clock or counter is behind the
+  old one. `main` has this case too.
+- Right after the update, questions that the old rule hid can show up.
 - No change to stored data, the protocol or the server.

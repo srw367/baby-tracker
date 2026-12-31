@@ -5409,15 +5409,15 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| N-07 | 2 | `tests/unit/build/old-build.test.ts` | N-07 #275 the release build carries no trace of the mark | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the old copy has the release files under the same names, plus one stylesheet | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 app script, assets, manifest and icons are byte-identical, so storage and backup file names are the release ones | failing (red at the handoff) |
-| D-07, P-01 | 2 | `tests/unit/build/old-build.test.ts` | D-07 P-01 #275 index.html differs only by the line above the app and its stylesheet, and keeps the CSP | failing (red at the handoff) |
-| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 neither the line nor its stylesheet holds an address or a link | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the line keeps the top safe area of the phone | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | failing (red at the handoff) |
-| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | failing (red at the handoff) |
-| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | failing (red at the handoff) |
+| N-07 | 2 | `tests/unit/build/old-build.test.ts` | N-07 #275 the release build carries no trace of the mark | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the old copy has the release files under the same names, plus one stylesheet | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 app script, assets, manifest and icons are byte-identical, so storage and backup file names are the release ones | passing |
+| D-07, P-01 | 2 | `tests/unit/build/old-build.test.ts` | D-07 P-01 #275 index.html differs only by the line above the app and its stylesheet, and keeps the CSP | passing |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 neither the line nor its stylesheet holds an address or a link | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the line keeps the top safe area of the phone | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 the worker precaches the new stylesheet and has another version than the release, so an installed app updates | passing |
+| D-07 | 2 | `tests/unit/build/old-build.test.ts` | D-07 #275 apart from version and precache list the worker is the release worker | passing |
+| P-01 | 2 | `tests/unit/build/old-build.test.ts` | P-01 #275 the old copy passes the bundle check of the Pages build, with its size limit | passing |
 | D-07 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | D-07 #275 build:old builds the app and its worker, test:e2e:old runs its browser tests, and dist-old is git-ignored | passing |
 | P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 the jobs are test, e2e, server and sync: none deploys | passing |
 | P-01 | 2 | `tests/unit/inspection/ci-workflow.test.ts` | P-01 #275 no step uploads a Pages artifact or builds the old copy | passing |
@@ -5761,6 +5761,8 @@ A first sync stopped by `update-app` keeps its question hidden (accepted, design
 
 Written before the fix: D-12.95 to D-12.100 and the seeds 5051266, 5051798 and 8800030 failed on the code before it (D-12.95, .97, .98, .99 and .100 in part of their cases); the other cases guard what the fix must not change. The simulation's check of the questions now judges "answered" by the newest name, and accepts that a phone does not ask while the server holds an Undo, but only if that parent's last word is an answer and the other phone asks. Checked with temporary mistakes on top of a trial fix, each reported by the simulation as `question-hidden`: an Undo counted as an answer, a question with two names always hidden, every conflict question hidden, and the answer not written as a `pair:gone:` record. D-12.101 covers the "other phone asks" condition. Seed 8800030 (the phones join another server after the answer) is one of the app-fault seeds: the fix makes it pass, the rule change does not.
 
+After the reviews: the check now forgets a parent's answers with a wipe (and takes the snapshot's at a whole-phone restore), looks at the newest name only, and counts as newest the newest name the phone has heard of or the server holds. D-12.102 failed with a `RangeError` before its fix; D-12.103 fails if the cut of a full list takes the name heard last; D-12.104 failed on the older check. With "any name answered" put back, seeds 5051266, 5051798 and 8800030 still fail.
+
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
 | D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.95 D-04 #297 the same JSON replaced again after an answer on %s: asked | passing |
@@ -5770,5 +5772,8 @@ Written before the fix: D-12.95 to D-12.100 and the seeds 5051266, 5051798 and 8
 | D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.99 D-12.84 D-04 #297 a full list is cut: the oldest question, with only %s version answered, %s | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.100 D-04 #297 one phone's clock was %s when it logged, the other phone %s: both ask about the new conflict | passing |
 | D-12, N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.101 #297 the simulation's check, after an Undo, with no question on %s | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.102 D-04 #297 a question that stands for 200,000 versions is read, and the answer about the newest settles it | passing |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.103 D-04 #297 a full list is cut, the newest version heard first: with only %s version answered, the question %s | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.104 D-04 #297 a restore loses the newer version a phone knows of: it asks once more, and the simulation's check agrees | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | passing |
 | D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
