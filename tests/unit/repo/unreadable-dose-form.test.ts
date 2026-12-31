@@ -149,6 +149,13 @@ describe('#294 the check before a filled-in dose is saved', () => {
     await expectRefused(h, guard, { start: NOW - 3 * HOUR });
   });
 
+  test('S-18 F-20 F-21 #294.31 a backdated dose is refused although a dose after its time is newer than the record', async () => {
+    const h = await withRecords([dose(711, NOW - 8 * HOUR), dose(715, NOW - HOUR)]);
+    const guard = await filled(h, 711, PRODUCT);
+    await put(h, damaged(713, NOW - 5 * HOUR));
+    await expectRefused(h, guard, { start: NOW - 3 * HOUR });
+  });
+
   test('S-18 F-20 F-21 #294.24 refused when the record is damaged only in `deleted`', async () => {
     const h = await withRecords([dose(711, NOW - 5 * HOUR)]);
     const guard = await filled(h, 711);

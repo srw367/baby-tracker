@@ -131,6 +131,17 @@ test('S-18 F-20 F-21 #294 form, a time set back before the unreadable record sti
   await expectHeldBack(page);
 });
 
+test('S-18 F-20 F-21 #294 form, a backdated time: the record counts against the dose shown, not against a later one', async ({ page, context, baseURL }) => {
+  await seed(page, context, baseURL, dose(T - 8 * HOUR), damaged(T - 5 * HOUR),
+    medicine(715, {}, { start: T - HOUR, doseHistoryConfirmed: 1 }));
+  await openMedicine(page);
+  await choose(page, PRODUCT_LABEL);
+  await expectFilled(page, '1.375'); // the 9 PM dose is newer than the record
+  await setTime(page, 'Time', '2027-01-15T19:00'); // now the dose to show is the one from 2 PM
+  await expect(main(page).locator('.list-pending')).toHaveCount(0);
+  await expectHeldBack(page);
+});
+
 test('S-18 F-20 F-21 #294 form, older and deleted unreadable records: the dose fills in, with no line, and saves', async ({ page, context, baseURL }) => {
   await seed(page, context, baseURL, dose(T - 5 * HOUR), damaged(T - 6 * HOUR),
     medicine(715, {}, { start: T - HOUR, details: null, deleted: 1 }), temperature(712, {}, { start: T - HOUR, details: null }));
