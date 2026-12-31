@@ -445,3 +445,4 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 437 | 2026-12-31 | The Pages build may be up to 200 kB gzip (was 140), the same as the home build. It is no longer published (422); CI still builds and checks it. | PO | #288, N-04, amends 411 |
 | 438 | 2026-12-31 | Chart wireframes approved: Diapers, Outings and the comparison by place, in `docs/wireframes/charts/`. | PO | S-03, S-09, S-16 |
 | 439 | 2026-12-31 | The two messages about a medicine entry that can't be read are approved as built. | PO | #294, S-18, F-20 |
+| 441 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats to sync is a requirement of its own: D-13, Phase 2. 72 requirements. Priority Must. | PO | #306, D-13, D-02 |

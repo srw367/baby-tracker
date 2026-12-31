@@ -19,7 +19,7 @@ User needs ─────────── validates ────────�
 | ID | Need | Requirements that realize it |
 | --- | --- | --- |
 | UN-1 | Log any baby event in seconds, one-handed, at night | F-01 to F-07, F-14 to F-21, N-01 to N-04, N-09 |
-| UN-2 | Both parents always see the same, complete record | D-01 to D-07, D-10 to D-12, F-09 |
+| UN-2 | Both parents always see the same, complete record | D-01 to D-07, D-10 to D-13, F-09 |
 | UN-3 | No one outside our household can see the data | P-01 to P-05, P-08, P-09 |
 | UN-4 | Spot patterns and answer pediatrician questions | S-01 to S-17, F-10 to F-13 |
 | UN-5 | Never lose data, with little upkeep and no cost | D-08, D-09, P-06, P-07, N-05 to N-08, N-10 |
@@ -102,6 +102,7 @@ System tests are a manual checklist rerun before each release.
 | D-10 | T | Integration | TZ-02, TZ-04 |
 | D-11 | T | System | TZ-01, TZ-03, TZ-05 |
 | D-12 | T | Integration | Import a backup with an event also logged on this phone: the pair is flagged and both entries stay until a parent chooses; keep both is remembered; removing one is a soft delete with Undo. Detailed cases come with the design (#184). A conflict of two edits: SYNC-19 |
+| D-13 | T, D | Integration, system | Pull down at the top of Home, Timeline and Stats: exactly one sync starts and its result is shown, also without a connection; a short pull, a pull from further down and a pull on a form start none; the page does not reload. On both real phones: the gesture feels right |
 | P-01 | I | System | No external URLs in the build; phone network log shows only the Pi |
 | P-02 | T | System | Plain HTTP refused; valid certificate on both phones |
 | P-03 | T | System | From cellular without Tailscale, no port on the Pi answers |
