@@ -1,12 +1,13 @@
 # Author: Sam Reed-Weidner
 # Written: 12/30/26
 #
-# Purpose: Tests of convert.py (issue #246: D-09, F-01, F-02, F-03). Made-up data only.
+# Purpose: Tests of convert.py (issue #246: D-05, D-09, F-01, F-02, F-03, F-16). Made-up data only.
 #
 # Modified:
 #   SRW 12/30/26 - First version
 #   SRW 12/30/26 - Fixes after review (#246)
 #   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
+#   SRW 12/31/26 - Place column, --corrects and --undo (#246: D-05, D-09, F-16)
 
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import UTC, date, datetime, time
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
@@ -28,27 +29,30 @@ convert = importlib.import_module("convert")
 
 FOLDER = Path(__file__).resolve().parents[1]
 FIXTURE = FOLDER.parents[1] / "tests" / "fixtures" / "exports" / "paper-logs-sample.json"
+CHAIN = FIXTURE.with_name("paper-logs-corrections.json")
 HEAD = "Date,Time,End,What,Side,Amount (oz),Milk,Comment\n"
 
 
 class CountingIds(convert.EntryIds):
-    """ Readable ids for the committed fixture, which may hold only obviously made-up ones."""
+    """ Readable ids for the committed fixtures, which may hold only obviously made-up ones. Each new id of the real
+    maker gets the next number, so the same row keeps the same readable id from one file to the next.
+    """
 
     def __init__(self) -> None:
-        """ Start at one."""
-        self.count = 0
+        """ Nothing numbered yet."""
+        self.numbers: dict[str, int] = {}
 
-    def make(self, day: date, clock: time, what: str, number: int) -> str:
-        """ Count up.
+    def make(self, record: convert.Record, zone_name: str, number: int) -> str:
+        """ Number the real id.
 
-            :param day: Not used
-            :param clock: Not used
-            :param what: Not used
-            :param number: Not used
+            :param record: The row
+            :param zone_name: Zone of the times
+            :param number: 0 for the first such row, 1 for the second, and so on
             :return id: 00000001-0000-4000-8000-000000000001 and so on
         """
-        self.count += 1
-        return f"{self.count:08d}-0000-4000-8000-{self.count:012d}"
+        real = super().make(record, zone_name, number)
+        count = self.numbers.setdefault(real, len(self.numbers) + 1)
+        return f"{count:08d}-0000-4000-8000-{count:012d}"
 
 
 def fixed_now() -> datetime:
@@ -295,7 +299,7 @@ def test_d09_comment_is_composed_again_after_marks_are_dropped() -> None:
 def test_d09_id_of_a_known_row_never_changes() -> None:
     """ D-09: a changed id formula would double the whole log on a second import of the same table."""
     [entry] = entries(run("12/1/26,1:00 PM,,wet\n"))
-    assert entry["id"] == "5d6a470e-16a2-4914-b170-4ede2ea54b93"
+    assert entry["id"] == "c43d6c6a-4f25-40cf-849b-de575ba4c799"
 
 
 def test_d09_times_on_one_day_have_their_own_ids() -> None:
@@ -608,3 +612,461 @@ def test_d09_folder_as_table_is_explained(tmp_path: Path, capsys: pytest.Capture
     assert convert.Command().run([table]) == 1
     assert "is not a CSV file" in capsys.readouterr().out
     assert [p.name for p in tmp_path.iterdir()] == ["folder"]
+
+
+# ---- places (F-16) ----
+
+PLACES = "Date,Time,End,What,Side,Amount (oz),Milk,Place,Comment\n"
+HOME = {"placeId": "home", "name": "Home"}
+
+
+@pytest.mark.parametrize("head", [HEAD, PLACES])
+def test_f16_no_place_column_or_an_empty_cell_is_home(head: str) -> None:
+    """ F-16: as in the app, an entry without a place is at Home."""
+    [entry] = entries(run("12/1/26,1:00 PM,,wet\n", head=head))
+    assert entry["location"] == HOME
+
+
+@pytest.mark.parametrize("cell", ["home", "HOME", " Home ", "Ho me", "H\u00a0OME", "\uff28\uff4f\uff4d\uff45"])
+def test_f16_home_in_any_capitals_or_spacing(cell: str) -> None:
+    """ F-16: every spelling of Home is Home."""
+    [entry] = entries(run(f"12/1/26,1:00 PM,,wet,,,,{cell}\n", head=PLACES))
+    assert entry["location"] == HOME
+
+
+@pytest.mark.parametrize(("cell", "name"), [
+    ("Example place", "Example place"),
+    ('"  Example \t\u00a0 place  "', "Example place"),
+    ('"Example\nplace"', "Example place"),
+    ("Exam\u200bple\u202e place", "Example place"),
+    ("Cafe\u0301 example", "Caf\u00e9 example"),
+    ("Example \U0001f469\u200d\U0001f37c", "Example \U0001f469\u200d\U0001f37c"),
+    ("x" * 80, "x" * 80),
+    ("\U0001f37c" * 40, "\U0001f37c" * 40),
+])
+def test_f16_typed_place_is_cleaned_as_the_app_stores_a_name(cell: str, name: str) -> None:
+    """ F-16: a typed place without an id, so nothing is added to the app's list."""
+    result = run(f"12/1/26,1:00 PM,,wet,,,,{cell}\n", head=PLACES)
+    [entry] = entries(result)
+    assert entry["location"] == {"placeId": None, "name": name}
+    assert json.loads(result.backup)["places"] == []
+
+
+@pytest.mark.parametrize("cell", ["x" * 81, "\U0001f37c" * 41, "\u200b", "\u3164", "\u0301", "\u2800 \u2800"])
+def test_f16_place_the_app_would_refuse_is_a_problem(cell: str) -> None:
+    """ F-16: 1 to 80 UTF-16 units and at least one visible character."""
+    result = run(f"12/1/26,1:00 PM,,wet,,,,{cell}\n", head=PLACES)
+    assert result.backup is None
+    assert result.problems[0].line == 2 and "Place" in result.problems[0].text
+
+
+@pytest.mark.parametrize("cells", [
+    ",wet", ",dirty", ",both", ",bottle,,3,formula", ",breast,L", "2:00 PM,nap", "2:00 PM,night"])
+def test_f16_every_kind_of_row_has_a_place(cells: str) -> None:
+    """ F-16: the Place column is for every kind."""
+    end, what, *rest = cells.split(",")
+    side, amount, milk = (rest + ["", "", ""])[:3]
+    [entry] = entries(run(f"12/1/26,1:00 PM,{end},{what},{side},{amount},{milk},Example place\n", head=PLACES))
+    assert entry["location"] == {"placeId": None, "name": "Example place"}
+
+
+@pytest.mark.parametrize("other", ["example place", "EXAMPLE PLACE", "Exampleplace", "Exa mple place"])
+def test_f16_two_spellings_of_a_place_give_one_warning(other: str) -> None:
+    """ F-16: capitals or spaces differ, so a typing slip is likely."""
+    rows = "".join(f"12/1/26,{hour}:00 PM,,wet,,,,{place}\n"
+                   for hour, place in ((1, "Example place"), (2, other), (3, other), (4, "Example place")))
+    result = run(rows, head=PLACES)
+    assert result.backup is not None
+    [warning] = result.warnings
+    assert warning.line == 3 and "line 2" in warning.text
+    assert f"'{other}'" in warning.text and "'Example place'" in warning.text
+
+
+def test_f16_different_places_and_spellings_of_home_give_no_warning() -> None:
+    """ F-16: Home is stored one way, and two places are two places."""
+    rows = "".join(f"12/1/26,{hour}:00 PM,,wet,,,,{place}\n"
+                   for hour, place in ((1, "home"), (2, "HOME"), (3, "Example place"), (4, "Example other place")))
+    assert run(rows, head=PLACES).warnings == []
+
+
+@pytest.mark.parametrize(("head", "rows", "lines"), [
+    (HEAD, "12/1/26,1:00 PM,,wet\n12/1/26,2:00 PM,,wet\n", ["Home: 2"]),
+    (PLACES, "12/1/26,1:00 PM,,wet,,,,Example place\n12/1/26,2:00 PM,,wet\n12/1/26,3:00 PM,,wet,,,,Example place\n",
+     ["Home: 1", "Example place: 2"]),
+])
+def test_f16_summary_counts_the_entries_per_place(tmp_path: Path, capsys: pytest.CaptureFixture[str], head: str,
+                                                  rows: str, lines: list[str]) -> None:
+    """ F-16: a typing slip shows, and Home is counted too."""
+    table = tmp_path / "logs.csv"
+    table.write_text(head + rows, encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 0
+    said = capsys.readouterr().out.splitlines()
+    at = said.index("Entries per place:")
+    assert [line.strip() for line in said[at + 1:at + 1 + len(lines)]] == lines
+
+
+# ---- ids from all the cells ----
+
+FULL = {"date": "12/1/26", "time": "1:00 PM", "end": "", "what": "bottle", "side": "", "amount": "3.5",
+        "milk": "formula", "place": "Example place", "comment": "Example comment"}
+
+
+def one_id(**changed: str) -> str:
+    """ The id of the full bottle row with some cells changed.
+
+        :return id: Id of the only entry
+    """
+    cells = {**FULL, **changed}
+    head = ",".join("Amount (oz)" if key == "amount" else key for key in cells)
+    [entry] = entries(run(",".join(cells.values()) + "\n", head=head + "\n"))
+    return entry["id"]
+
+
+@pytest.mark.parametrize("changed", [
+    {"date": "12/2/26"}, {"time": "1:01 PM"}, {"amount": "3"}, {"milk": "breast milk"}, {"place": ""},
+    {"place": "example place"}, {"comment": ""}, {"what": "wet", "amount": "", "milk": ""},
+])
+def test_d09_every_cell_that_matters_is_part_of_the_id(changed: dict[str, str]) -> None:
+    """ D-09: a changed row is another entry."""
+    assert one_id(**changed) != one_id()
+
+
+@pytest.mark.parametrize("changed", [
+    {"date": "2026-12-01"}, {"time": "13:00"}, {"amount": "3.50 oz"}, {"milk": "Formula"},
+    {"place": " Example  place "}, {"comment": " Example comment "}, {"what": "Bottle"},
+])
+def test_d09_the_same_value_written_another_way_keeps_the_id(changed: dict[str, str]) -> None:
+    """ D-09: the id is made from what was read, not from the characters typed."""
+    assert one_id(**changed) == one_id()
+
+
+def test_d09_end_side_and_zone_are_part_of_the_id() -> None:
+    """ D-09: also the cells a bottle does not have, and the zone the times are read in."""
+    ids = [entries(run(row, **options))[0]["id"] for row, options in (
+        ("12/1/26,1:00 PM,2:00 PM,nap\n", {}), ("12/1/26,1:00 PM,2:30 PM,nap\n", {}),
+        ("12/1/26,1:00 PM,,breast,L\n", {}), ("12/1/26,1:00 PM,,breast,R\n", {}),
+        ("12/1/26,1:00 PM,,breast,R\n", {"zone_name": "America/Chicago"}))]
+    assert len(set(ids)) == 5
+
+
+# ---- corrections and undo (D-05, D-09) ----
+
+WET, DIRTY = "12/1/26,1:00 PM,,wet\n", "12/1/26,2:00 PM,,dirty\n"
+
+
+def corrected(rows: str, old: str | None, head: str = HEAD) -> convert.Result:
+    """ Convert a table as a correction of an earlier backup.
+
+        :param rows: Lines below the header
+        :param old: Text of the earlier backup, or None
+        :return result: What the check found
+    """
+    earlier = None if old is None else convert.EarlierBackup(old, fixed_now())
+    result = convert.Converter(now=fixed_now).convert(head + rows, earlier)
+    assert result.problems == []
+    return result
+
+
+def split(text: str) -> tuple[list[dict], list[dict]]:
+    """ The entries of a backup, live and deleted apart.
+
+        :param text: Backup file
+        :return entries: Live ones, deleted ones
+    """
+    found = json.loads(text)["entries"]
+    return [e for e in found if not e["deleted"]], [e for e in found if e["deleted"]]
+
+
+def test_d05_a_row_taken_out_is_carried_as_deleted_and_otherwise_as_it_was() -> None:
+    """ D-05: the app takes it as a delete."""
+    first = corrected(WET + DIRTY, None)
+    second = corrected(WET, first.backup)
+    live, deleted = split(second.backup)
+    old = {e["details"]["type"]: e for e in entries(first)}
+    assert live == [old["wet"]]
+    assert deleted == [{**old["dirty"], "deleted": 1}]
+    assert second.changes == convert.Changes(new=0, unchanged=1, deleted=1)
+
+
+def test_d05_deleted_entries_stay_in_each_next_file() -> None:
+    """ D-05: a later file alone still says what is deleted."""
+    first = corrected(WET + DIRTY, None)
+    third = corrected(WET, corrected(WET, first.backup).backup)
+    assert [e["details"]["type"] for e in split(third.backup)[1]] == ["dirty"]
+    assert third.changes == convert.Changes(new=0, unchanged=1, deleted=0)
+
+
+def test_d05_a_row_back_in_an_earlier_form_gets_the_next_number() -> None:
+    """ D-05: the app never brings back a deleted id."""
+    first = corrected(WET, None)
+    second = corrected(DIRTY, first.backup)
+    third = corrected(WET, second.backup)
+    again = corrected(WET, second.backup)
+    assert third.backup == again.backup
+    [before], [now] = split(first.backup)[0], split(third.backup)[0]
+    assert now["id"] != before["id"] and {**now, "id": before["id"]} == before
+    assert {e["id"] for e in split(third.backup)[1]} == {before["id"], split(second.backup)[0][0]["id"]}
+    assert third.changes == convert.Changes(new=1, unchanged=0, deleted=1)
+    assert corrected(WET, third.backup).changes == convert.Changes(new=0, unchanged=1, deleted=0)
+
+
+def test_d09_identical_rows_keep_their_numbers() -> None:
+    """ D-09: one of two equal rows taken out and put back."""
+    two = corrected(WET + WET, None)
+    one = corrected(WET, two.backup)
+    assert one.changes == convert.Changes(new=0, unchanged=1, deleted=1)
+    back = corrected(WET + WET, one.backup)
+    assert back.changes == convert.Changes(new=1, unchanged=1, deleted=0)
+    assert len({e["id"] for e in json.loads(back.backup)["entries"]}) == 3
+    assert corrected(WET + WET, back.backup).changes == convert.Changes(new=0, unchanged=2, deleted=0)
+
+
+def test_d05_undo_marks_every_entry_and_a_correction_after_it_brings_new_ids() -> None:
+    """ D-05: the rows come in again as new entries."""
+    first = corrected(WET + DIRTY, None)
+    changed = corrected(WET, first.backup)
+    undo = convert.Backup.undo(convert.EarlierBackup(changed.backup, fixed_now()), 123)
+    live, deleted = split(undo)
+    assert live == [] and len(deleted) == 2
+    assert deleted == [{**e, "deleted": 1} for e in json.loads(changed.backup)["entries"]]
+    assert json.loads(undo)["exportedAt"] == 123
+    again = corrected(WET + DIRTY, undo)
+    assert again.changes == convert.Changes(new=2, unchanged=0, deleted=0)
+    assert not {e["id"] for e in split(again.backup)[0]} & {e["id"] for e in deleted}
+    assert len(split(again.backup)[1]) == 2
+
+
+def test_d09_an_older_entry_keeps_its_times_and_the_file_gets_the_time_of_this_run() -> None:
+    """ D-09: createdAt and updatedAt as they were, exportedAt is now."""
+    first = corrected(WET + DIRTY, None)
+    later = convert.Converter(now=lambda: datetime(2027, 1, 5, tzinfo=UTC))
+    second = later.convert(HEAD + WET, convert.EarlierBackup(first.backup, datetime(2027, 1, 5, tzinfo=UTC)))
+    assert json.loads(second.backup)["exportedAt"] == ms(2027, 1, 5)
+    [gone] = split(second.backup)[1]
+    assert gone["createdAt"] == gone["updatedAt"] == ms(2026, 12, 1, 19)
+
+
+def spoiled(change: str) -> str:
+    """ A backup of this script with one thing wrong.
+
+        :param change: Which thing
+        :return text: File content
+    """
+    file = json.loads(corrected(WET + DIRTY, None).backup)
+    first = file["entries"][0]
+    device = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    if change == "exported by a phone":
+        file["exportedBy"] = device
+    elif change == "one entry of a phone":
+        first["createdBy"] = device
+    elif change == "other format":
+        file["format"] = "something"
+    elif change == "other schema version":
+        file["schemaVersion"] = 3
+    elif change == "other schema version of an entry":
+        first["schemaVersion"] = 3
+    elif change == "places":
+        file["places"] = [{}]
+    elif change == "settings":
+        file["sharedSettings"] = [{}]
+    elif change == "bad id":
+        first["id"] = "one"
+    elif change == "same id twice":
+        first["id"] = file["entries"][1]["id"]
+    elif change == "bad deleted":
+        first["deleted"] = True
+    elif change == "other kind":
+        first["kind"] = "medicine"
+    elif change == "a field missing":
+        del first["comment"]
+    elif change == "time in the future":
+        first["updatedAt"] = ms(2090, 1, 1)
+    elif change == "time that is no number":
+        first["start"] = "noon"
+    elif change == "no list":
+        file["entries"] = {}
+    elif change == "entry that is no object":
+        file["entries"] = ["x"]
+    return json.dumps(file)
+
+
+SPOILED = ("exported by a phone", "one entry of a phone", "other format", "other schema version",
+           "other schema version of an entry", "places", "settings", "bad id", "same id twice", "bad deleted",
+           "other kind", "a field missing", "time in the future", "time that is no number", "no list",
+           "entry that is no object")
+
+
+@pytest.mark.parametrize("text", [
+    "", "not json", "[]", "{}", "[" * 100_000, *(spoiled(change) for change in SPOILED),
+], ids=["empty", "not json", "a list", "no format", "very deep", *SPOILED])
+def test_d05_only_a_backup_of_this_script_is_taken(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                   text: str) -> None:
+    """ D-05: nothing of anyone else is ever marked as deleted."""
+    old = tmp_path / "old.json"
+    old.write_text(text, encoding="utf-8")
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + WET, encoding="utf-8")
+    for args in (["--undo", str(old)], [str(table), "--corrects", str(old)]):
+        assert convert.Command().run(args) == 1
+        said = capsys.readouterr().out
+        assert str(old) in said and "Nothing was written." in said
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["logs.csv", "old.json"]
+
+
+@pytest.mark.parametrize("option", ["--corrects", "--undo"])
+def test_d09_missing_old_file_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str], option: str) -> None:
+    """ D-09: a message, not a traceback."""
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + WET, encoding="utf-8")
+    args = [option, str(tmp_path / "none.json")]
+    assert convert.Command().run(args if option == "--undo" else [str(table), *args]) == 1
+    assert "Can't open" in capsys.readouterr().out
+
+
+def made(tmp_path: Path, rows: str) -> tuple[Path, Path]:
+    """ A table and the backup of its first run.
+
+        :param tmp_path: Folder
+        :param rows: Lines below the header
+        :return paths: Table and backup
+    """
+    table = tmp_path / "logs.csv"
+    table.write_text(HEAD + rows, encoding="utf-8")
+    assert convert.Command().run([str(table)]) == 0
+    return table, tmp_path / "baby-tracker-paper-logs.json"
+
+
+def test_d09_corrections_go_into_numbered_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: every file is kept."""
+    table, first = made(tmp_path, WET + DIRTY)
+    before = first.read_bytes()
+    table.write_text(HEAD + WET, encoding="utf-8")
+    capsys.readouterr()
+    assert convert.Command().run([str(table), "--corrects", str(first)]) == 0
+    second = tmp_path / "baby-tracker-paper-logs-correction-1.json"
+    said = capsys.readouterr().out
+    assert "0 new, 1 unchanged, 1 to be deleted" in said and f"Wrote {second}" in said
+    assert "--corrects" in said
+    assert convert.Command().run([str(table), "--corrects", str(second)]) == 0
+    assert (tmp_path / "baby-tracker-paper-logs-correction-2.json").exists()
+    assert first.read_bytes() == before and len(split(second.read_text(encoding="utf-8"))[1]) == 1
+
+
+def test_d09_old_file_is_replaced_only_with_force(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: -o with the name of the old file."""
+    table, first = made(tmp_path, WET + DIRTY)
+    before = first.read_bytes()
+    table.write_text(HEAD + WET, encoding="utf-8")
+    args = [str(table), "--corrects", str(first), "-o", str(first)]
+    capsys.readouterr()
+    assert convert.Command().run(args) == 1
+    said = capsys.readouterr().out
+    assert "already there" in said and first.read_bytes() == before
+    assert convert.Command().run([*args, "--force"]) == 0
+    assert len(split(first.read_text(encoding="utf-8"))[1]) == 1
+    assert "come in a second time" not in capsys.readouterr().out
+
+
+def test_d09_existing_backup_names_corrects(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-09: the parent is told the way to correct."""
+    table, first = made(tmp_path, WET)
+    before = first.read_bytes()
+    capsys.readouterr()
+    assert convert.Command().run([str(table)]) == 1
+    said = capsys.readouterr().out
+    assert "--corrects" in said and "imported" in said and first.read_bytes() == before
+    assert "come in a second time" not in said
+    assert convert.Command().run([str(table), "--force"]) == 0
+    assert "come in a second time" in capsys.readouterr().out
+
+
+def test_d05_undo_writes_a_file_of_its_own_next_to_the_old_one(tmp_path: Path,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    """ D-05: no table is needed, and the old file stays."""
+    table, first = made(tmp_path, WET + DIRTY)
+    before = first.read_bytes()
+    table.unlink()
+    capsys.readouterr()
+    assert convert.Command().run(["--undo", str(first)]) == 0
+    undo = tmp_path / "baby-tracker-undo-paper-logs.json"
+    said = capsys.readouterr().out
+    assert "2 entries will be deleted" in said and f"Wrote {undo}" in said
+    assert first.read_bytes() == before
+    assert len(split(undo.read_text(encoding="utf-8"))[1]) == 2
+    assert convert.Command().run(["--undo", str(first)]) == 1
+    assert convert.Command().run(["--undo", str(first), "-o", str(first)]) == 1
+    assert first.read_bytes() == before
+    assert convert.Command().run(["--undo", str(first), "--force"]) == 0
+    other = tmp_path / "mine.json"
+    other.write_bytes(before)
+    assert convert.Command().run(["--undo", str(other)]) == 0
+    assert (tmp_path / "baby-tracker-undo-mine.json").exists()
+
+
+@pytest.mark.parametrize("args", [[], ["logs.csv", "--undo", "old.json"], ["--undo", "old.json", "--corrects", "x"],
+                                  ["--corrects", "old.json"]])
+def test_d09_table_and_options_that_do_not_go_together(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                       capsys: pytest.CaptureFixture[str], args: list[str]) -> None:
+    """ D-09: nothing is guessed."""
+    monkeypatch.chdir(tmp_path)
+    assert convert.Command().run(args) == 1
+    assert "--undo" in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == []
+
+
+# ---- the corrections fixture ----
+
+CHAIN_HEAD = "Date,Time,End,What,Side,Amount (oz),Milk,Place,Comment\n"
+# One row per thing that is tried. The last three are never changed by the corrections.
+CHAIN_ROWS: dict[str, str] = {
+    "time": "10/5/2026,8:00 AM,,wet,,,,,\n",
+    "amount": "10/5/2026,9:00 AM,,bottle,,2.5,formula,Example place,\n",
+    "comment": "10/5/2026,10:00 AM,11:00 AM,nap,,,,home,settled fast\n",
+    "removed": "10/5/2026,12:00 PM,,breast,both,,,,\n",
+    "twin": "10/5/2026,3:00 PM,,wet,,,,,\n",
+    "other twin": "10/5/2026,3:00 PM,,wet,,,,,\n",
+    "edited in the app": "10/5/2026,8:00 PM,5:00 AM,night,,,,,\n",
+    "deleted in the app": "10/6/2026,7:00 AM,,dirty,,,,,\n",
+    "odd place": '10/6/2026,8:00 AM,,both,,,,"  Example \u00a0 other\u200b place \U0001f469\u200d\U0001f37c ",\n',
+}
+
+
+def chain() -> dict[str, dict]:
+    """ One table imported, corrected step by step, undone and imported again.
+
+        :return files: Backup per step
+    """
+    converter = convert.Converter(now=fixed_now, ids=CountingIds())
+    table = dict(CHAIN_ROWS)
+    files: dict[str, str] = {}
+
+    def step(name: str, rows: dict[str, str], old: str | None) -> None:
+        """ Make one file.
+
+            :param name: Name of the step
+            :param rows: The table
+            :param old: Step it corrects
+        """
+        earlier = None if old is None else convert.EarlierBackup(files[old], fixed_now())
+        result = converter.convert(CHAIN_HEAD + "".join(rows.values()), earlier)
+        assert result.problems == []
+        files[name] = result.backup
+
+    step("first", table, None)
+    table["amount"] = table["amount"].replace(",2.5,", ",3,")
+    step("amount", table, "first")
+    table["time"] = table["time"].replace("8:00 AM", "8:15 AM")
+    step("time", table, "amount")
+    table["comment"] = table["comment"].replace("settled fast", "settled slowly")
+    step("comment", table, "time")
+    step("removed", {k: v for k, v in table.items() if k not in ("removed", "other twin")}, "comment")
+    step("back", CHAIN_ROWS, "removed")
+    files["undo"] = convert.Backup.undo(convert.EarlierBackup(files["back"], fixed_now()),
+                                        int(fixed_now().timestamp() * 1000))
+    step("again", CHAIN_ROWS, "undo")
+    return {name: json.loads(text) for name, text in files.items()}
+
+
+def test_d05_corrections_still_make_the_committed_fixture() -> None:
+    """ D-05: the Vitest test imports these files one after another."""
+    assert chain() == json.loads(CHAIN.read_text(encoding="utf-8"))
