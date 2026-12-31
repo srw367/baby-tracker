@@ -56,7 +56,11 @@ async function fromCache(key: string, request: Request, ignoreSearch: boolean, d
     // Put a missing file back (ADR 0090), in the cache opened above: opening it by name again could bring back a
     // deleted version's cache.
     const hash = __PRECACHE__.hashes[__PRECACHE__.urls.indexOf(key)];
-    if (hash) done(keepIfSame(cache, url, reply.clone(), hash));
+    try {
+      if (hash) done(keepIfSame(cache, url, reply.clone(), hash));
+    } catch {
+      // no repair; the reply goes to the page as it is
+    }
     return reply;
   } finally {
     handedAt = Date.now();
