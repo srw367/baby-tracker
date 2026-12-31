@@ -1,11 +1,13 @@
 // Time text of the medicine and temperature form (issue #116, design medicine-and-temperature.md 5.1). Pure.
 // Factual only: when it happened and how long ago. It never says anything about what comes next.
-import { readingText } from '../../domain/care-measurements';
+import { isNewerCare, readingText } from '../../domain/care-measurements';
 import type { DayKey, Entry, IanaZone, TemperatureDetails, TemperatureReading, UtcMs } from '../../domain/types';
 import { dayKeyOf } from '../../time/days';
 import { formatClock, formatInZone, needsLocalTime } from '../../time/format';
 import { sinceText } from './home-vm';
 import { clockLabel, dayTitle, homeZoneLabel, localTimeText } from './timeline-vm';
+
+export { isNewerCare };
 
 type Timed = Pick<Entry, 'start' | 'startZone' | 'end' | 'endZone' | 'running'>;
 
@@ -38,12 +40,6 @@ export function careAgedTimeText(e: Timed, homeZone: IanaZone, now: UtcMs, phone
 }
 
 type Sourced = Timed & Pick<Entry, 'id' | 'createdAt'>;
-
-/** Whether `a` comes after `b` in the history lookup's order: event time, then creation time, then ID. */
-export function isNewerCare(a: Sourced, b: Sourced): boolean {
-  if (a.start !== b.start) return a.start > b.start;
-  return a.createdAt !== b.createdAt ? a.createdAt > b.createdAt : a.id > b.id;
-}
 
 /**
  * The line about the dose the form copies from, and a second line when a newer one is recorded up to now.
