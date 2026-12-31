@@ -63,9 +63,14 @@ export function isForgotten(e: Entry, now: UtcMs): boolean {
   return e.running === 1 && now - e.start > MAX_INTERVAL_MS;
 }
 
+/** Its time has not come by this phone's clock: saving allows a little ahead (design 3.3). */
+export function isAhead(e: Entry, now: UtcMs): boolean {
+  return e.start > now;
+}
+
 /** Not deleted, not ahead of the clock and not a forgotten timer (design 3.3). */
 export function takesPart(e: Entry, now: UtcMs): boolean {
-  return e.deleted !== 1 && e.start <= now && !isForgotten(e, now);
+  return e.deleted !== 1 && !isAhead(e, now) && !isForgotten(e, now);
 }
 
 /** Running timers over 24 h among these entries: left out of the figures, and the screen says so. */

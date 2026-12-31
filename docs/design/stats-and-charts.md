@@ -251,9 +251,25 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
 ### 4.9 Medicine [S-11]
 
 One card per medicine, never merged by a similar name (ADR 0032): the product id, or for the two
-built-in names the name itself.
+built-in names the name itself. A medicine with neither goes by its name, apart from a product of the
+same name. The card has the name on its newest dose, as on Home. The card with the newest dose comes
+first (at the same moment by name, then key), so of two cards with one name the later dose is on top.
 
-- **Time since last dose**: from its newest dose up to now, refreshed each minute.
+- **Time since last dose**: from its newest dose up to now, refreshed each minute. An age that stands
+  still or misses a dose looks safer than it is, so:
+  - the screen's clock runs while a medicine card is shown, not only for a running timer
+  - once nothing can be saved or read any more (`ctx.stopped()`), the age is hidden, as on Home
+  - it is shown only when the range ends today; a past range (S-05) has the doses per day alone
+  - when entries can't be read, the tab says above the cards, also when there are none: "Some entries
+    can't be read. A dose may be missing here."
+  - a dose whose time is still ahead of this phone's clock is left out, and a line says so
+  - each minute the figures are worked out again, not only the text of the age
+- Two cards whose names look the same (`medicineLabelKey`) both say that another medicine has this
+  name.
+- Names are shown as text only, isolated (`bdi`) and wrapped. No name or key goes into markup, a
+  selector or an element id.
+- At most 20 cards, the newest doses first, then "and N more medicines". An import can hold any number.
+- With no card the tab says "No medicine logged in these days", so that it can't be read as "never".
 - **Doses per day**: the count that start in the day. Amounts are not added up.
 - No average, no limit, no time for a next dose, no word that a number is high or low (CLAUDE.md,
   decision 219).
@@ -267,6 +283,9 @@ built-in names the name itself.
   can be changed.
 - A reading at or above the line is a larger ringed dot with its number next to it. Compared in °F,
   rounded to 2 decimals, so 38.0 °C is on the 100.4 °F line.
+
+- The scale runs from 95 to 106 °F, or 35 to 41 °C. A reading outside it is drawn at the edge with its
+  number, so that one wrong value can't flatten the chart or break the drawing.
 
 ### 4.11 The Shoulds
 
@@ -601,6 +620,8 @@ Files: `domain/stats/care.ts`, `ui/charts/dots.ts`, view model, tab.
 | --- | --- |
 | S-11.1 V | Doses of 2 medicines: time since last and doses per day of each |
 | S-11.2 V | Equal labels with different ids stay apart; no dose on a logged day is "none logged" |
+| S-11.4 V | The cards are in order of the newest dose; the age is missing for a past range and after a stop; the line about entries that can't be read |
+| S-11.5 P | The age goes on by itself with no timer running |
 | S-11.3 V | None of the words "next", "safe", "limit", "max", "too" and no added-up amount in any text |
 | S-12.1 V | 100.3, 100.4 and 38.0 °C against the line; both units |
 | S-12.2 P | The line and its value are shown; readings at or above it differ in shape and carry their number; contrast in both modes |
@@ -617,6 +638,10 @@ last 48 hours with the line, as in the wireframes, below Save; it never delays t
 
 **Gate for the Musts**: verifier and security review, S-04 and S-12 looked at on both phones, and
 S-08.M2, the measurement of section 7.3 on both phones.
+
+To settle in this piece: a line set in °F on a phone that now shows °C. 99.2 °F reads as 37.33 °C, and a
+reading of 37.33 °C is just below it, so the shown numbers would contradict the ring. Proposal: when the
+unit changes, the line becomes the nearest 0.1 of the new unit. 100.4 °F and 38.0 °C are not affected.
 
 ### Piece 10. Ranges and weeks [S-05, S-14] — 3 kB, after 7
 
