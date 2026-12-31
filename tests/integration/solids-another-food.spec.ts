@@ -1,6 +1,6 @@
-import { devices, expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { devices, expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
-  HOUR, MIN, NY, SAVE_FAILED, T, backBtn, boxOf, btn, darkScan, failNextEntryWrites, fixClock, getAll, goTo, group, main, ofKind,
+  HOUR, MIN, NY, SAVE_FAILED, T, backBtn, boxOf, btn, darkScan, fixClock, getAll, goTo, group, main, ofKind,
   open, openComment, saveBtn, seedSolids, setNow, setTime, toast, undoBtn, type Stored,
 } from './support';
 import { hold } from './second-tab-support';
@@ -21,9 +21,14 @@ const foodBox = (page: Page) => main(page).getByRole('textbox', { name: /food/i 
 const volumeBox = (page: Page) => main(page).getByRole('textbox', { name: /amount/i });
 const pick = (page: Page, g: RegExp | string, name: string) => group(page, g).getByRole('button', { name, exact: true });
 const chips = (page: Page) => group(page, /recent foods/i).getByRole('button');
-/** In the order saved: localSeq, because the clock is fixed and createdAt can be equal. */
-type Row = Stored & { createdAt: number; localSeq: number };
-const solidsOf = async (page: Page) => ((await ofKind(page, 'solids')) as Row[]).sort((a, b) => a.localSeq - b.localSeq);
+/**
+ * In the order these tests save them, by name: the store keeps no order of saving (ids are random, localSeq counts the
+ * writes of one row, and with a fixed clock createdAt can be equal).
+ */
+type Row = Stored & { createdAt: number };
+const SAVE_ORDER = ['Avocado', 'Applesauce', 'Pear'];
+const place = (e: Stored) => SAVE_ORDER.indexOf((e.details as { food: string }).food);
+const solidsOf = async (page: Page) => ((await ofKind(page, 'solids')) as Row[]).sort((a, b) => place(a) - place(b));
 type Details = { food: string; liking: number; reaction: string; amount: { value: number; unit: string }; mixedWith: string | null };
 const dOf = (e: Stored) => e.details as unknown as Details;
 const foodsOf = async (page: Page) => (await solidsOf(page)).map((e) => dOf(e).food);
@@ -39,9 +44,17 @@ async function start(page: Page, context: BrowserContext, baseURL: string | unde
   await goTo(page, '#/log/solids');
   await expect(heading(page, 'Solids')).toBeVisible();
 }
+/**
+ * A new, aimed tap and not one more of a burst (ADR 0050): a test taps faster than a parent, and a button scrolled to the
+ * spot of the last tap rightly ignores it. 400 ms is a burst.
+ */
+async function aimedTap(button: Locator) {
+  await button.page().waitForTimeout(450);
+  await button.click();
+}
 /** Saves the filled form with "Save and add another food" and waits for the next form. */
 async function addAnother(page: Page, saved: string) {
-  await againBtn(page).click();
+  await aimedTap(againBtn(page));
   await expect(heading(page, 'Another food')).toBeVisible();
   await expect(savedLine(page, saved)).toBeVisible();
 }
@@ -68,7 +81,7 @@ test('F-18.47 N-01 N-02 a new entry has the button under Save: not filled, as wi
 test('F-18.47 the edit screen has Save and no "Save and add another food"', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
   await fill(page, 'Avocado');
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   const [e] = await solidsOf(page);
   await goTo(page, `#/log/solids/${e!.id}`);
@@ -102,7 +115,7 @@ test('F-18.48 F-06 after "Now", both foods store one start, though the second is
   await expect(group(page, 'Time')).toContainText('Today 10:00 PM');
   await setNow(context, T + 5 * MIN);
   await fill(page, 'Applesauce');
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged · Applesauce');
   const [a, b] = await solidsOf(page);
   expect([a!.start, b!.start]).toEqual([T, T]);
@@ -129,7 +142,7 @@ test('F-18.48 F-06 F-16 F-19 time and a just-typed place are carried, "until I c
   await expectEmpty(page);
 
   await fill(page, 'Applesauce');
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged · Applesauce');
   const [a, b] = await solidsOf(page);
   expect([a!.start, b!.start]).toEqual([T - 15 * MIN, T - 15 * MIN]);
@@ -255,7 +268,14 @@ test('F-18.52 a refused save writes nothing and opens no next form; both buttons
 test('F-18.52 a failed write keeps the form as typed; the same button then saves once', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
   await fill(page, 'Avocado');
-  await failNextEntryWrites(page);
+  // A new entry is written with `add`; failNextEntryWrites refuses `put` only.
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['add']>) {
+      IDBObjectStore.prototype.add = add; // once
+      throw new DOMException('injected write failure', 'DataError');
+    };
+  });
   await againBtn(page).click();
   await expect(main(page).getByRole('alert').filter({ hasText: SAVE_FAILED })).toBeVisible();
   await expect(heading(page, 'Solids')).toBeVisible();
@@ -295,7 +315,7 @@ test('F-18.54 midnight: a food of 11:40 PM saved at 12:10 AM stays yesterday for
   await expect(group(page, 'Time')).toContainText('Yesterday 11:40 PM');
   await setNow(context, at + HOUR);
   await fill(page, 'Applesauce');
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged · Applesauce');
   expect((await solidsOf(page)).map((e) => e.start)).toEqual([at - 30 * MIN, at - 30 * MIN]);
 });
@@ -311,7 +331,7 @@ test('F-18.54 D-10 a zone change before the second Save: the same instant, with 
     };
   });
   await fill(page, 'Applesauce');
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged · Applesauce');
   const [a, b] = await solidsOf(page);
   expect([a!.start, b!.start]).toEqual([T, T]);
@@ -328,7 +348,7 @@ test('F-18.54 a reload opens a plain form: the food is stored, no line, the time
   await expect(anySavedLine(page)).toHaveCount(0);
   await expectEmpty(page);
   await fill(page, 'Applesauce');
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged · Applesauce');
   expect((await solidsOf(page)).map((e) => e.start)).toEqual([T - 15 * MIN, T]);
 });
