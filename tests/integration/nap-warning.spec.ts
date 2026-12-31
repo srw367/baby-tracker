@@ -76,6 +76,27 @@ async function below(upper: Locator, lower: Locator) {
   expect(await place(lower)).toBeGreaterThanOrEqual((await place(upper)) + (await upper.boundingBox())!.height - 1);
 }
 
+/** A finger that stays down a moment: a box that comes on leaving a time box would move the target before the release. */
+async function heldPress(page: Page, target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  const r = (await target.boundingBox())!;
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+}
+/** Types in a form's time box and stays in it, so the next press is what leaves it. */
+async function typeAndStay(page: Page, groupName: string, text: string) {
+  const g = group(page, groupName);
+  await g.getByRole('button', { name: 'Other day…', exact: true }).click();
+  await g.getByRole('button', { name: 'Today', exact: true }).click();
+  await g.getByRole('button', { name: 'PM', exact: true }).click();
+  const input = g.locator('input[inputmode="numeric"]');
+  await input.fill(text);
+  await expect(input).toBeFocused();
+  await gone(page); // not applied yet
+}
+
 // ---------------------------------------------------------------- F-23.2 Past sleep
 
 test('F-23.2 past sleep: the box needs Night and a set start, and follows both', async ({ page, context, baseURL }) => {
@@ -172,6 +193,15 @@ test('F-23.2 D-10 past sleep: the box follows the zone the sleep will get, when 
   await expect(logged(page, 'Sleep logged')).toBeVisible();
   const [e] = await sleeps(page);
   expect([e!.startZone, e!.start]).toEqual(['Europe/Paris', at('13:00')]);
+});
+
+test('F-23.2 N-03 past sleep: one held tap on a rating works while the typed start brings the box', async ({ page, context, baseURL }) => {
+  await pastForm(page, context, baseURL);
+  await sleepType(page, 'Night').click();
+  await typeAndStay(page, 'Start', '1:30');
+  await heldPress(page, ratingBtn(page, 4));
+  await shown(page);
+  await expect(ratingBtn(page, 4)).toHaveAttribute('aria-pressed', 'true');
 });
 
 // ---------------------------------------------------------------- F-23.3 two taps, then the box
@@ -277,6 +307,26 @@ test('F-23.4 D-10 running: a start at 1 PM in Paris (7 AM here) has the box', as
   await shown(page);
 });
 
+test('F-23.4 N-03 running: one held tap on Stop works after a typed start brings the box', async ({ page, context, baseURL }) => {
+  await running(page, context, baseURL, at('11:00'));
+  await skipBtn(page).click();
+  await changeBtn(page).click();
+  await typeAndStay(page, 'Started', '1:30');
+  await heldPress(page, stopBtn(page));
+  await expect.poll(async () => (await entryOf(page, ID_SLEEP)).running).toBe(0);
+  expect((await entryOf(page, ID_SLEEP)).start).toBe(at('13:30'));
+});
+
+test('F-23.4 running: the box goes in the same moment as the Nap chip, not at the next tick', async ({ page, context, baseURL }) => {
+  await running(page, context, baseURL, at('13:00'));
+  await shown(page);
+  const stillThere = await sleepType(page, 'Nap').evaluate((el, words) => {
+    (el as HTMLButtonElement).click();
+    return document.querySelector('main')!.textContent!.includes(words);
+  }, WORDS);
+  expect(stillThere).toBe(false);
+});
+
 // ---------------------------------------------------------------- F-23.5 Edit
 
 test('F-23.5 edit: an old entry shows the box, and Back on it asks nothing and writes nothing', async ({ page, context, baseURL }) => {
@@ -344,6 +394,24 @@ test("F-23.5 D-10 D-11 edit: the box goes by the entry's own zone", async ({ pag
   await gone(page);
   await seedSleep(page, { id: ID_SLEEP, type: 'night', start: Date.parse('2027-01-15T12:00:00Z'), end: Date.parse('2027-01-15T13:00:00Z'), startZone: 'Europe/Paris' });
   await open(page, baseURL, `#/log/sleep/${ID_SLEEP}`); // 1 PM there, 7 AM here
+  await shown(page);
+});
+
+test('F-23.5 N-03 edit: one held tap on Delete works while the typed start brings the box', async ({ page, context, baseURL }) => {
+  await edit(page, context, baseURL, at('11:00'));
+  await typeAndStay(page, 'Start', '1:30');
+  await heldPress(page, main(page).getByRole('button', { name: 'Delete', exact: true }));
+  await expect(logged(page, 'Sleep deleted')).toBeVisible();
+  expect((await entryOf(page, ID_SLEEP)).deleted).toBeTruthy();
+});
+
+test('F-23.5 edit: with the start on "Now", the box comes when the clock reaches noon', async ({ page, context, baseURL }) => {
+  await app(page, context, baseURL, at('11:59'));
+  await seedSleep(page, { id: ID_SLEEP, type: 'night', start: at('09:00'), end: at('10:00') });
+  await goTo(page, `#/log/sleep/${ID_SLEEP}`);
+  await group(page, 'Start').getByRole('button', { name: 'Now', exact: true }).click();
+  await gone(page);
+  await setNow(context, at('12:00'));
   await shown(page);
 });
 
@@ -434,6 +502,23 @@ test('F-23.6 catch-up: the box follows the start and the type of its row', async
   await expect(box(row)).toBeVisible();
   await rowTime(row, 0, '1100', 'AM');
   await gone(page);
+});
+
+test('F-23.6 N-03 catch-up: one held tap on "+ Diaper" works while the typed start brings the box', async ({ page, context, baseURL }) => {
+  await catchUp(page, context, baseURL);
+  await main(page).getByRole('button', { name: /^\+\s*Sleep$/ }).click();
+  const row = rows(page).nth(0);
+  await row.getByRole('button', { name: 'Night', exact: true }).click();
+  const toggle = row.getByRole('button', { name: /^(AM|PM)$/ }).first();
+  if ((await toggle.textContent())!.trim() !== 'PM') await toggle.click();
+  const input = row.locator('input[inputmode="numeric"]').first();
+  await input.click();
+  await input.fill('1:30');
+  await expect(input).toBeFocused();
+  await gone(page);
+  await heldPress(page, main(page).getByRole('button', { name: /^\+\s*Diaper$/ }));
+  await expect(rows(page)).toHaveCount(2);
+  await expect(box(row)).toBeVisible();
 });
 
 test.describe('F-23.6 D-11 catch-up on a phone in Paris', () => {

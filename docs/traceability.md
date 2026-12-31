@@ -6307,6 +6307,7 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 past sleep: a night that is kept is saved as a night, with no extra tap | passing |
 | F-23, D-10 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 D-10 past sleep: the box follows the zone the sleep will get, when the phone changes zone | passing |
 | F-23, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 D-11 the box goes by the phone's clock: 8 PM in Paris (2 PM Eastern) has none, 1 PM in Paris has it | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.2 N-03 past sleep: one held tap on a rating works while the typed start brings the box | passing |
 | F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.3 N-03 a night at 1 PM still takes 2 taps; then one tap stores a nap and Stop asks for no rating | passing |
 | F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.3 F-15 a night kept at 1 PM stops with one tap and is asked for its rating as every night | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: the box stands below the chips, and showing it writes nothing | passing |
@@ -6315,17 +6316,22 @@ Design `docs/design/whole-nights-and-nap-warning.md` sections 1 to 3 and 6, piec
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: the box follows a type changed on another screen | passing |
 | F-23, D-10, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 D-10 D-11 running: the box goes by the entry's own zone, not by the phone's or the home zone | passing (holds before the feature; pins where no box is) |
 | F-23, D-10 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 D-10 running: a start at 1 PM in Paris (7 AM here) has the box | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 N-03 running: one held tap on Stop works after a typed start brings the box | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.4 running: the box goes in the same moment as the Nap chip, not at the next tick | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: an old entry shows the box, and Back on it asks nothing and writes nothing | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: the button changes the form; Save stores a nap | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: a second tap on the same spot, as Save moves up under it, saves nothing | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: the changed form is a changed form, so Back asks | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: the box follows the type and the start | passing |
 | F-23, D-10, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 D-10 D-11 edit: the box goes by the entry's own zone | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 N-03 edit: one held tap on Delete works while the typed start brings the box | passing |
+| F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.5 edit: with the start on "Now", the box comes when the clock reaches noon | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: the box is on its row only, below the chips, and stays when another row is opened | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: Save needs no extra tap and keeps the night | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: the button makes that row a nap | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: of two nights, the button of one row leaves the other alone | passing |
 | F-23 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 catch-up: the box follows the start and the type of its row | passing |
+| F-23, N-03 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 N-03 catch-up: one held tap on "+ Diaper" works while the typed start brings the box | passing |
 | F-23, D-11 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.6 D-11 the box goes by the zone of the draft: 8 PM has none (2 PM Eastern), 1 PM has it | passing |
 | F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.7 F-15 past sleep: a rating given before the change is kept | passing |
 | F-23, F-15 | 4 | `tests/integration/nap-warning.spec.ts` | F-23.7 F-15 past sleep: with no rating the question folds to its one optional row | passing |
