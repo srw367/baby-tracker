@@ -410,6 +410,13 @@ describe('S-01.47 longest stretch: "no sleep ended" or "nothing logged"', () => 
     expect(onDay([diaper(41, jan('12 09:00'), { deleted: 1 }), later], '01-12')).toEqual(NOTHING);
   });
 
+  test('S-01.53 a sleep timer running over 24 h is left out, and the day it started on says "no sleep ended"', () => {
+    const timer = sleep(41, jan('12 09:00'), null);
+    expect(onDay([timer], '01-12')).toEqual(NONE);
+    expect(onDay([timer], '01-11')).toEqual(NOTHING);
+    expect(onDay([sleep(41, jan('12 09:00'), null, 'nap', { deleted: 1 })], '01-12')).toEqual(NOTHING);
+  });
+
   test('S-01.49 an entry ahead of the clock is not something logged yet', () => {
     expect(onDay([diaper(41, jan('15 23:00')), later], '01-15').text).toBe('nothing logged yet');
   });

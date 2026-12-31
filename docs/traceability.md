@@ -6508,6 +6508,8 @@ S-20 was partly met until #315: only the first card of a tab showed a chosen day
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.50 today with something logged and no sleep ended says "no sleep ended", not "nothing logged" | passing (#323) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.52 a day with sleep in its bar and no entry of its own says "no sleep ended", not "nothing logged" | passing (#323) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.52 the same today: a bedtime of last evening is sleep the card shows | passing (#323) |
+| S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.53 a sleep timer running over 24 h is left out, and the day it started on says "no sleep ended" | passing (#323) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.51 sleep per day keeps its own words on such a day, and the key is unchanged | passing (guard) |
 | S-01 | 4 | `tests/unit/ui/stats-sleep-vm.test.ts` | S-01.47 a day with only %s and no sleep ended, after the first sleep | passing (#323) |
 | F-18 | 1 | manual (iPhone) | F-18.55 two foods one-handed, with VoiceOver once | open |
+| F-18 | 1 | `tests/integration/solids-another-food.spec.ts` | F-18.56 a form left while its write is still running hands nothing to a later Solids form | passing (#323) |

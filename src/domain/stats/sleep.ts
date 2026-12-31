@@ -6,7 +6,7 @@ import { addDays, dayKeyOf } from '../../time/days';
 import { merge, subtract, total } from '../intervals';
 import { isNapLike } from '../nap-like';
 import type { DayKey, IanaZone, SleepEntry } from '../types';
-import { averageOf, dayIndex, dayStates, isNapOrNight, longTimers, nightBounds, statsDays, takesPart } from './days';
+import { averageOf, dayIndex, dayStates, isNapOrNight, longTimers, nightBounds, statsDays, takesPart, isAhead } from './days';
 import type { DayState, StatsData, StatsDay } from './days';
 
 export interface NightDay {
@@ -92,11 +92,13 @@ export function sleepFigures(data: StatsData, days: readonly StatsDay[], homeZon
     if (i >= 0) longest[i] = Math.max(longest[i] ?? 0, s.end - s.start);
   }
   const states = dayStates(days, data, 'sleep');
+  // Unlike `live`, with a timer running over 24 h: left out of the figures, and still logged (decision 464).
+  const logged = data.entries.filter((e) => e.deleted !== 1 && !isAhead(e, data.now));
   const stretches = days.map((d, i): StretchDay => ({
     day: d.day,
     state: states[i]!,
     longestMs: longest[i]!,
-    somethingLogged: bars[i]!.totalMs > 0 || live.some((e) => e.start >= d.start && e.start < d.end),
+    somethingLogged: bars[i]!.totalMs > 0 || logged.some((e) => e.start >= d.start && e.start < d.end),
   }));
 
   const today = dayKeyOf(data.now, homeZone);
