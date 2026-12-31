@@ -59,12 +59,15 @@ export function sleepFigures(data: StatsData, days: readonly StatsDay[], homeZon
 
   const live = data.entries.filter((e) => takesPart(e, data.now));
   const sleptIn = (from: number, to: number) => slept.some((s) => s.end > s.start && s.start < to && s.end > from);
-  /** A night, logged from its evening to its morning, and logging that went on to the evening of the day. */
+  /** A nap of the day that runs past its end may be a whole night logged as a nap. One that ends at midnight is fine. */
+  const napPast = (d: StatsDay) => naps.some((s) => s.start >= d.start && s.start < d.end && s.end > d.end);
+  /** A night, logged from its evening to its morning, logging that went on to the evening of the day, and no such nap. */
   const isFull = (d: StatsDay, before: StatsDay, night: number) =>
     night > 0 &&
-    sleptIn(before.at18, before.end) &&
+    sleptIn(before.atNight, before.end) &&
     sleptIn(d.start, d.at6) &&
-    (sleptIn(d.at18, d.end) || live.some((e) => e.start >= d.at18 && e.start < d.end));
+    (sleptIn(d.atNight, d.end) || live.some((e) => e.start >= d.atNight && e.start < d.end)) &&
+    !napPast(d);
 
   const bars = days.map((d, i): NightDay => {
     const night = nightMs[i + 1]!;

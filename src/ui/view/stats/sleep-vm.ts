@@ -9,6 +9,9 @@ type Figures = ReturnType<typeof sleepFigures>;
 
 /** Today with nothing to show yet is a gap, not a zero. */
 const logged = (state: DayState, ms: number | null): boolean => state !== 'before' && state !== 'none' && (state !== 'today' || !!ms);
+/** Sleep per day only: a day with nothing in its bar may well have sleep logged, such as its bedtime. */
+const NO_SLEEP = 'no sleep counted';
+const noSleep = (state: DayState): string => (state === 'today' ? `${NO_SLEEP} yet` : NO_SLEEP);
 const format = (mean: number): string => duration(minutes(mean));
 /** As Home counts them. */
 const wholeMinutes = (ms: number): number => Math.floor(ms / 60_000);
@@ -26,7 +29,7 @@ export function sleepVm({ perDay: bars, longest: stretches, tonight, longTimers 
     head: ['Total', 'Night before', 'Naps'],
     cell: (d) => {
       if (!logged(d.state, d.totalMs)) {
-        const text = nothing(d.state);
+        const text = noSleep(d.state);
         return { parts: null, text, cells: [text, text, text] };
       }
       // The total is the sum of the two rounded parts, so the three add up.
@@ -58,8 +61,9 @@ export function sleepVm({ perDay: bars, longest: stretches, tonight, longTimers 
     },
   });
   longest.gapText = 'nothing logged, or no sleep ended';
+  perDay.gapText = NO_SLEEP;
   perDay.about = "Each bar is the night that ended that morning plus that day's naps.";
-  if (tonight) perDay.notes.push("Sleep since this evening's bedtime counts for tomorrow.");
+  if (tonight) perDay.notes.push("Night sleep that started after noon today counts for tomorrow.");
   perDay.notes.push(...leftOutNotes(unreadable, longTimers, 'sleep'));
   return { perDay, longest };
 }
