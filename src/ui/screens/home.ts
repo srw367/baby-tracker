@@ -26,6 +26,7 @@ interface HomeData {
   latest: { feed?: Entry; solids?: Entry; sleep?: Entry; diaper?: Entry };
   medicine: MedicineEntry | undefined;
   temperature: TemperatureEntry | undefined;
+  unreadableDose: number | undefined;
   twice: { recent: Question[]; older: OlderCounts };
   notices: SyncNotice[];
 }
@@ -64,6 +65,9 @@ export const home: Screen = (root, ctx) => {
   const temperatureTile = h('div', { class: 'tile' }, h('span', { class: 'stat-label' }, 'Last temperature'), temperatureValue, temperatureAge);
   const careTiles = h('section', { class: 'now-strip care-tiles', 'aria-label': 'Recent care' }, medicineTile, temperatureTile);
   careTiles.hidden = true;
+  // #294: an older dose on the tile, or none, must not pass for the last one. Nothing of the record itself is shown.
+  const unreadable = h('p', { class: 'warn care-unreadable' }, "A medicine entry can't be read. A later dose may be missing.");
+  unreadable.hidden = true;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const clearExpiry = () => { if (expiry !== undefined) clearTimeout(expiry); expiry = undefined; };
 
@@ -126,7 +130,7 @@ export const home: Screen = (root, ctx) => {
     setText(b.children[0] as HTMLElement, title ?? '');
     setText(b.children[1] as HTMLElement, second ?? '');
   };
-  root.append(nowBox, careTiles, medicineFlag, nightCard, feedsCard, diapersCard, quick, more, allFlag, outsideCard, timers);
+  root.append(nowBox, careTiles, unreadable, medicineFlag, nightCard, feedsCard, diapersCard, quick, more, allFlag, outsideCard, timers);
   const stopHead = ctx.server?.homeHead(root, ctx); // above everything, on a connected phone
 
   // #189: the first read brings the timer cards and care tiles, which push the buttons down. Until it has, has failed or
@@ -168,7 +172,10 @@ export const home: Screen = (root, ctx) => {
     nowCells.feed.set(sinceText(vm.since.feed));
     nowCells.diaper.set(sinceText(vm.since.diaper));
     // Once nothing can be saved nothing is refreshed either, so no care tile keeps counting an age (design 7.4.8).
-    const visible = (e: Entry | undefined): boolean => !ctx.stopped() && !!e && e.start <= now && e.start > now - CARE_WINDOW;
+    const inWindow = (start: number | undefined): boolean => !ctx.stopped() && start !== undefined && start <= now && start > now - CARE_WINDOW;
+    const visible = (e: Entry | undefined): boolean => inWindow(e?.start);
+    const unreadableStart = inWindow(data.unreadableDose) ? data.unreadableDose : undefined;
+    unreadable.hidden = unreadableStart === undefined;
     const medicine = visible(data.medicine) ? data.medicine : undefined;
     const temperature = visible(data.temperature) ? data.temperature : undefined;
     medicineTile.hidden = !medicine;
@@ -181,7 +188,7 @@ export const home: Screen = (root, ctx) => {
       setText(temperatureAge, age(temperature.start));
     }
     clearExpiry();
-    const earliest = Math.min(medicine?.start ?? Infinity, temperature?.start ?? Infinity);
+    const earliest = Math.min(medicine?.start ?? Infinity, temperature?.start ?? Infinity, unreadableStart ?? Infinity);
     if (Number.isFinite(earliest)) expiry = setTimeout(() => paint(ctx.now()), earliest + CARE_WINDOW - now);
 
     const t = vm.totals;
@@ -306,7 +313,7 @@ export const home: Screen = (root, ctx) => {
         const [homeZone, unit] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
         const now = ctx.now();
         const key = dayKeyOf(now, homeZone);
-        const [running, dayEntries, prevEntries, feed, solids, sleep, diaper, medicine, temperature, twice, notices] = await Promise.all([
+        const [running, dayEntries, prevEntries, feed, solids, sleep, diaper, medicine, temperature, unreadableDose, twice, notices] = await Promise.all([
           ctx.entries.listRunning(),
           ctx.entries.listByDay(key, homeZone),
           ctx.entries.listByDay(addDays(key, -1), homeZone),
@@ -316,12 +323,13 @@ export const home: Screen = (root, ctx) => {
           ctx.entries.latestByKind('diaper'),
           ctx.entries.latestCare('medicine', now, { after: now - CARE_WINDOW }),
           ctx.entries.latestCare('temperature', now, { after: now - CARE_WINDOW }),
+          ctx.entries.latestUnreadableDose(now, { after: now - CARE_WINDOW }),
           readTwice(now),
           readNotices(),
         ]);
         const seen = new Set(dayEntries.map((e) => e.id));
         const nightEntries = [...prevEntries.filter((e) => !seen.has(e.id)), ...dayEntries];
-        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, solids, sleep, diaper }, medicine, temperature, twice, notices };
+        return { homeZone, unit, dayKey: key, running, dayEntries, nightEntries, latest: { feed, solids, sleep, diaper }, medicine, temperature, unreadableDose, twice, notices };
       }),
       (v) => {
         data = v;

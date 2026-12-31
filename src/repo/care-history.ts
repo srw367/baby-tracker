@@ -86,6 +86,18 @@ export async function latestCare<K extends CareKind>(
   return ties.filter(match).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))[0];
 }
 
+/**
+ * The start of the newest medicine record in (after, at] that can't be read, if it is newer than the dose latestCare gives
+ * there, or there is none (#294): a later dose may be missing from what is shown.
+ */
+export async function latestUnreadableDose(db: AppDb, at: UtcMs, opts: { after: UtcMs }): Promise<UtcMs | undefined> {
+  const shown = await latestCare(db, 'medicine', at, opts);
+  const row = await db.entries.where('[kind+start]')
+    .between(['medicine', shown?.start ?? opts.after], ['medicine', at], false, true).reverse()
+    .filter((r) => r.deleted === 0 && !validCare(r, 'medicine')).first();
+  return row?.start;
+}
+
 export interface CareSaveGuard {
   history?: { source: CareRecord<'medicine'>; productId?: Uuid };
   link?: CareRecord<'temperature'>;

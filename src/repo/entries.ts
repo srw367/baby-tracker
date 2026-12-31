@@ -50,7 +50,7 @@ import type { StatsData } from './stats-read';
 import type { Deps } from './deps';
 import { isConnected } from './sync-flag';
 import { ConflictError, NotFoundError, ValidationError } from './errors';
-import { addProduct, checkCareSave, getCare, latestCare, listProducts } from './care-history';
+import { addProduct, checkCareSave, getCare, latestCare, latestUnreadableDose, listProducts } from './care-history';
 import type { CareKind, CareRecord, CareSaveGuard, Product } from './care-history';
 import type { MedicineDetails, TemperatureDetails } from '../domain/types';
 
@@ -177,6 +177,8 @@ export interface EntryRepository {
   latestGrowth(measure: 'weight' | 'height', at: UtcMs): Promise<GrowthEntry | undefined>;
   getCare<K extends CareKind>(kind: K, id: Uuid): Promise<CareRecord<K> | undefined>;
   latestCare<K extends CareKind>(kind: K, at: UtcMs, opts?: { after?: UtcMs; productId?: Uuid }): Promise<CareRecord<K> | undefined>;
+  /** The start of a medicine record in (after, at] that can't be read and may be later than the last dose (#294). */
+  latestUnreadableDose(at: UtcMs, opts: { after: UtcMs }): Promise<UtcMs | undefined>;
   listProducts(): Promise<Product[]>;
   addProduct(name: string): Promise<Product>;
   /** The newest non-deleted bottle (design 6.3), for "Repeat last bottle" and the prefill. */
@@ -1039,6 +1041,7 @@ export function createEntryRepository(db: AppDb, deps: Deps): EntryRepository {
 
     getCare: (kind, id) => getCare(db, kind, id),
     latestCare: (kind, at, opts) => db.transaction('r', db.entries, () => latestCare(db, kind, at, opts)),
+    latestUnreadableDose: (at, opts) => db.transaction('r', db.entries, () => latestUnreadableDose(db, at, opts)),
     listProducts: () => listProducts(db),
     addProduct: (name) => addProduct(db, name, deps.uuid(), deps.now()),
 
