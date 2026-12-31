@@ -9,6 +9,7 @@ import {
   type Phone,
 } from '../../fixtures/sync';
 import { medicine } from '../../fixtures/phase-1b';
+import { SCHEMA_VERSION } from '../../../src/db/schema';
 
 const ID = eid(1);
 
@@ -381,6 +382,26 @@ describe('D-04.6 D-07 #270 a late reply from before a server restore does not wr
     await answered(h, first, { outcome: 'stored', rev: R(30) });
     const after = await row(h, ID);
     await answered(h, second, { outcome, rev: R(20), record: THEIRS(), lost: second.request.push[0]!.record });
+    expect(await row(h, ID)).toEqual(after);
+    expect(await h.sync.notices()).toEqual([]);
+  });
+
+  test('D-04.6 #270 a late reply still lists a `lost` version that the row does not have', async () => {
+    const { h, first, second } = await twoRequests('entries', fDiaper(1, { comment: 'mine' }));
+    await answered(h, first, { outcome: 'stored', rev: R(30) });
+    const after = await row(h, ID);
+    await answered(h, second, { outcome: 'kept', rev: R(20), record: THEIRS(), lost: fDiaper(1, { comment: 'not taken' }) });
+    expect(await row(h, ID)).toEqual(after);
+    expect(await h.sync.notices()).toMatchObject([{ type: 'changed', id: ID, other: { comment: 'not taken' } }]);
+  });
+
+  test('D-04.6 #270 a late record of a newer app neither holds the row nor lists the values the row has', async () => {
+    const { h, first, second } = await twoRequests('entries', fDiaper(1, { comment: 'mine' }));
+    await answered(h, first, { outcome: 'stored', rev: R(30) });
+    const after = await row(h, ID);
+    const record = { ...THEIRS(), schemaVersion: SCHEMA_VERSION + 1 };
+    const applied = await answered(h, second, { outcome: 'kept', rev: R(20), record, lost: second.request.push[0]!.record });
+    expect(applied).toMatchObject({ held: [], stop: null });
     expect(await row(h, ID)).toEqual(after);
     expect(await h.sync.notices()).toEqual([]);
   });
