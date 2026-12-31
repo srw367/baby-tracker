@@ -3,6 +3,7 @@
 // hashed, so that the fixture guard accepts them).
 // paper-logs-corrections.json holds one backup per step of a table that is imported, corrected with --corrects, undone
 // with --undo and imported again; the pytest asserts that the script still writes those too.
+// Each step corrects the newest file: the script refuses an older one (its pytest), by what the files hold.
 import { describe, expect, test } from 'vitest';
 import { checkImportText } from '../../../src/io/import-check';
 import { byId, openBackupHarness, rawDump, stripLocal } from '../../fixtures/backup-harness';
@@ -87,6 +88,18 @@ describe('D-05 D-09 F-16 correcting and undoing an import of paper logs (#246)',
       if (!res.ok) throw new Error(`${step}: ${JSON.stringify(res.refusal)}`);
       expect(res.checked.entries, step).toEqual(chain[step].entries);
     }
+  });
+
+  test('D-05 each file holds all of the one before, so the script can tell an older one and refuse it', () => {
+    const steps = Object.keys(chain) as Step[];
+    steps.slice(1).forEach((step, i) => {
+      const now = byId(file(step));
+      for (const before of file(steps[i]!)) {
+        const after = now.get(before.id as string);
+        expect(after, `${step} ${String(before.id)}`).toBeDefined();
+        if (before.deleted === 1) expect(after!.deleted, `${step} ${String(before.id)}`).toBe(1);
+      }
+    });
   });
 
   test('D-05 D-09 each step imported twice leaves the phone as the table is, and nothing else is touched', async () => {
