@@ -5639,7 +5639,7 @@ Tests written before the code. Made-up week: `tests/integration/stats-support.ts
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 midnight moves the range of <7\|30> days | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 coming back to the app days later moves the range, over the new year | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.16 Back leaves Stats in one step, also after changing the range, and focus stays on the pressed button | passing |
-| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (sleep, feeds, diapers and the 24-hour pattern together, #291) |
+| S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 take under 200 ms (best of 5) | passing (sleep, feeds, diapers, the 24-hour pattern and settling together, #291, #292) |
 | S-08 | 4 | `tests/unit/domain/stats-speed.test.ts` | S-08.1 the made-up 2 years have about one outing a day, under 17,000 entries in all | passing |
 | S-08 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 with 2 years of data each chart is drawn in time after the tap, on Sleep at 7 and 30 days (median of 3 under 1 s) | passing |
 | P-09 | 1 | `tests/unit/inspection/source-scan.test.ts` | P-09 decision 430 the URL scan allows the SVG namespace in ui/charts/svg.ts and still catches everything else | passing |
@@ -5811,6 +5811,72 @@ Design stats-and-charts.md sections 3 and 4.5, table S-04.1 to S-04.3, ADR 0079,
 | S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change of 30 minutes | passing |
 | S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a day that begins at the change is one part, and 00:00 of its clock is before its start | passing |
 | S-04, D-10 | 4 | `tests/unit/time/clock-spans.test.ts` | S-04.2 D-10 a change in the last hour of a day | passing |
+
+## #292 Phase 4 piece 6a: the settling figures (S-15, D-10, D-11)
+
+Design stats-and-charts.md sections 3.3, 4.6 and 4.7, table S-15.1 and S-15.2, ADR 0081, decision 433. The tests were written before the code (`src/domain/stats/settling.ts`, and `isHome` in `src/domain/places.ts`). Figures only: the drawing, the away sign, legend and table (S-15.3) and the sleep by location figures (S-16) are not in this part; of S-16 only what counts as Home is.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the rows are the days of the range, in order | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the rating per night and the number of ratings behind it | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the rating per nap day and the number of ratings behind it | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the fixture week: the nights with sleep away from Home | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the result is exactly the days and the two range averages | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a sleep without a rating is left out and is no 0 | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 with no entries every night and day is null with no rating, and so are the averages | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a range with sleeps but no rating has null, not 0 | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 nights and naps are never mixed, also at the same hours | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a nap that overlaps a night sleep keeps its rating with the naps | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 two rated night sleeps that overlap are two ratings | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a nap is on the day it starts, up to and from midnight | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 other kinds of entries and sleep of another type are in no figure | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 one sleep away among sleeps at Home marks the night | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 an away night without a rating is marked and has no rating | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 an away nap marks no night | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 Home is the place with the id of Home, whatever name the entry kept | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 a typed place with another name is away | passing (#292) |
+| S-15, S-16 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 S-16 a night at a typed place named like Home is not marked as away | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 tonight after midnight: a running night sleep counts at once | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a night sleep rated as it starts, of no length yet, counts at once | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a stopped sleep of no length keeps its rating | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a running nap counts in today’s rating | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 the state of the day plays no part: the first day, partly logged days and today count | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a forgotten timer, over 24 h, gives no rating and marks no night | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a forgotten nap timer gives no rating | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a timer running exactly 24 h still counts | passing (#292) |
+| S-15, D-05 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 D-05 a deleted sleep gives no rating and marks no night | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.1 a sleep that starts after now is left out until its time comes | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 11:59 AM belongs to that morning’s night, noon to the next | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 3 PM, 4 PM, 11:59 PM, midnight and the next morning are one night | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the first night of the range takes the night sleeps from noon of the day before | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the last night of a past range ends at noon of its last day | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 up to midnight this evening’s rating is in no row and not in the range average | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 from midnight this evening’s rating is in the new day’s row and in the range average | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 naps of the day before and the day after the range are in no figure | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the night average is over all 8 ratings, in 5 nights | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 the fixture week: the nap average is over all 6 ratings, on 4 days | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 a 30-day range takes its ratings from the first night to the last | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 spring forward: each night still ends at noon by the clock | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 spring forward on the day before the range: its noon starts the first night | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back: each night still ends at noon by the clock, both 1:30s in it | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 fall back on the day before the range: its noon starts the first night | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 naps on the days the clocks change stay on their day | passing (#292) |
+| S-15 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 1 ms before noon belongs to that morning’s night, noon to the next | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 a range starting on the spring forward day: its first night starts at noon the day before | passing (#292) |
+| S-15, D-10 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-10 TZ-04 a range starting on the fall back day: its first night starts at noon the day before | passing (#292) |
+| S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 noon and midnight are those of the home zone, not of New York or the computer | passing (#292) |
+| S-15, D-11 | 4 | `tests/unit/domain/stats-settling.test.ts` | S-15.2 D-11 a sleep logged in another zone goes by the home zone | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 placeId home is Home, whatever name the entry carries | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a typed place with Home’s name in other case and spacing is Home | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a typed place with another name is away | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a saved place with another name is away | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a saved place whose present name is Home’s is Home | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a removed place goes by the name on the entry, not by the removed record’s | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 a placeId that is not in the list goes by the name on the entry | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 an entry with an old name of a renamed place goes by the present name | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 after Home is renamed a typed "Home" is away and the new name is Home | passing (#292) |
+| S-16 | 4 | `tests/unit/domain/places.test.ts` | S-16 with no Home record in the list only placeId home is Home | passing (#292) |
 ## #294 An unreadable medicine record that may be a later dose (S-18, F-20)
 
 | S-18, F-20 | 1b | `tests/unit/repo/unreadable-dose.test.ts` | S-18 F-20 #294.1 an unreadable dose 1 h ago, newer than the readable one 5 h ago, is reported by its start | passing |
