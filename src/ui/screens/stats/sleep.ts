@@ -5,7 +5,7 @@ import { sleepVm } from '../../view/stats/sleep-vm';
 import { chartTab } from './tab';
 
 export const sleepTab = (openDay: (day: DayKey) => void) =>
-  chartTab(openDay, 2, ({ data }, days) => {
-    const vm = sleepVm(sleepFigures(data, days), data.unreadable);
+  chartTab(openDay, 2, ({ data, homeZone }, days) => {
+    const vm = sleepVm(sleepFigures(data, days, homeZone), data.unreadable);
     return [vm.perDay, vm.longest];
   });

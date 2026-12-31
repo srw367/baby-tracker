@@ -130,12 +130,12 @@ describe('S-01.8 statsRange', () => {
 });
 
 describe('S-01 from the store to the sleep figures', () => {
-  const figures = async (h: Harness, from: string, to: string) => sleepFigures(await read(h, from, to), statsDays(from, to, NY));
+  const figures = async (h: Harness, from: string, to: string) => sleepFigures(await read(h, from, to), statsDays(from, to, NY), NY);
 
   test('S-01.6 a timer forgotten for 40 days is reported, not added', async () => {
     const got = await figures(await withEntries(sleep(1, NOW - 40 * DAY, null)), '2027-01-09', '2027-01-15');
     expect(got.longTimers).toBe(1);
-    expect(got.days.map((d: { totalMs: number }) => d.totalMs)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(got.perDay.days.map((d) => d.totalMs)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
   test('S-01.8 a nap at the end of a past range: the night that starts after the range is seen', async () => {
@@ -144,7 +144,7 @@ describe('S-01 from the store to the sleep figures', () => {
       night(2, est('2027-01-13 00:30'), est('2027-01-13 06:00')),
     );
     const got = await figures(h, '2027-01-12', '2027-01-12');
-    expect(got.days[0]!.naps).toEqual({ count: 1, ms: 90 * MIN });
+    expect([got.perDay.days[0]!.napMs, got.perDay.days[0]!.nightMs]).toEqual([90 * MIN, 0]);
   });
 });
 
@@ -168,7 +168,7 @@ describe('S-02 from the store to the feed figures', () => {
 });
 
 describe('S-01.8 the edges of the read (design 7.1)', () => {
-  const figures = async (h: Harness, from: string, to: string) => sleepFigures(await read(h, from, to), statsDays(from, to, NY));
+  const figures = async (h: Harness, from: string, to: string) => sleepFigures(await read(h, from, to), statsDays(from, to, NY), NY);
 
   test('S-01.8 of the 24 hours after the range only the naps and nights are returned, and none is counted', async () => {
     const h = await withEntries(
@@ -186,21 +186,24 @@ describe('S-01.8 the edges of the read (design 7.1)', () => {
     expect(ids(data)).toEqual([uid(1), uid(4), uid(2)]);
     expect(data.unreadable).toBe(0);
     const days = statsDays('2027-01-12', '2027-01-12', NY);
-    const got = sleepFigures(data, days);
-    expect(got.days.map((d) => [d.totalMs, d.naps.count, d.longestMs])).toEqual([[0, 0, null]]);
+    const got = sleepFigures(data, days, NY);
+    expect(got.perDay.days.map((d) => [d.totalMs, d.state])).toEqual([[0, 'before']]);
+    expect(got.longest.days.map((d) => d.longestMs)).toEqual([null]);
     expect(dayStates(days, data, 'sleep')).toEqual(['before']);
     expect(got.longTimers).toBe(0);
   });
 
   test.each([
-    ['later', '22:00', '23:00', '01:00', 1, 1 * HOUR],
+    ['later', '22:00', '23:00', '01:00', 1 * HOUR],
     // Joined without a gap: one stretch, which ended on the 13th, outside the range.
-    ['from 00:00 on', '20:00', '00:00', '00:00', 4, null],
-  ])('S-01.8 a night %s, after the range, adds to no day', async (_label, from, to, nextFrom, hours, longest) => {
+    ['from 00:00 on', '20:00', '00:00', '00:00', null],
+  ])('S-01.8 a night %s, after the range, adds to no day, nor does the evening before it', async (_label, from, to, nextFrom, longest) => {
     const end = to === '00:00' ? est('2027-01-13 00:00') : est(`2027-01-12 ${to}`);
     const h = await withEntries(night(1, est(`2027-01-12 ${from}`), end), night(2, est(`2027-01-13 ${nextFrom}`), est('2027-01-13 06:00')));
     const got = await figures(h, '2027-01-12', '2027-01-12');
-    expect(got.days.map((d) => [d.day, d.totalMs, d.longestMs])).toEqual([['2027-01-12', hours * HOUR, longest]]);
+    // Both nights are in the bar of the 13th; the stretch keeps its own rule.
+    expect(got.perDay.days.map((d) => [d.day, d.totalMs])).toEqual([['2027-01-12', 0]]);
+    expect(got.longest.days.map((d) => d.longestMs)).toEqual([longest]);
   });
 
   test.each(['night', 'nap'])('S-01.2 a %s from 00:00 gives the same longest stretches for a range of one day or two', async (type) => {
@@ -208,7 +211,7 @@ describe('S-01.8 the edges of the read (design 7.1)', () => {
       night(1, est('2027-01-11 20:00'), est('2027-01-12 00:00')),
       sleep(2, est('2027-01-12 00:00'), est('2027-01-12 06:00'), type),
     );
-    const longest = async (from: string, to: string) => (await figures(h, from, to)).days.map((d) => d.longestMs);
+    const longest = async (from: string, to: string) => (await figures(h, from, to)).longest.days.map((d) => d.longestMs);
     expect(await longest('2027-01-11', '2027-01-11')).toEqual([null]);
     expect(await longest('2027-01-11', '2027-01-12')).toEqual([null, 10 * HOUR]);
   });
@@ -217,7 +220,9 @@ describe('S-01.8 the edges of the read (design 7.1)', () => {
     const h = await withEntries(diaper(1, NOW), sleep(2, NOW, null));
     const data = await read(h);
     expect(data.first).toEqual({ ...NOTHING, diapers: NOW, sleep: NOW });
-    expect(sleepFigures(data, statsDays('2027-01-15', '2027-01-15', NY)).days[0]!.naps.count).toBe(1);
+    // The nap of no length takes part: a minute later the same read has its minute.
+    const later = sleepFigures({ ...data, now: NOW + MIN }, statsDays('2027-01-15', '2027-01-15', NY), NY);
+    expect(later.perDay.days[0]!.napMs).toBe(MIN);
   });
 
   test('S-01.8 / D-11 the read window follows the home zone at both ends', async () => {

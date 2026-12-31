@@ -1,6 +1,6 @@
 // #283 piece 2: the days of a range and their state (S-01, D-10, D-11; design stats-and-charts.md 3.1, 3.2; ADR 0080).
 //
-//   statsDays(from, to, homeZone)    both ends included; { day, start, end, at6, at12, at18 }
+//   statsDays(from, to, homeZone)    both ends included; { day, start, end, at6, at12, at18, atNight }
 //   dayIndex(days, instant)          index of the day holding the instant, else -1
 //   dayStates(days, data, group)     one DayState per day
 //   average(rows)                    { mean, days, leftOut: { today, first, partial } } over { state, value } rows
@@ -33,6 +33,7 @@ describe('S-01.3 / TZ-04 the days of a range in the home zone', () => {
       at6: utc('2027-01-09T11:00:00Z'),
       at12: utc('2027-01-09T17:00:00Z'),
       at18: utc('2027-01-09T23:00:00Z'),
+      atNight: utc('2027-01-09T21:00:00Z'),
       end: utc('2027-01-10T05:00:00Z'),
     });
     for (let i = 1; i < days.length; i++) expect(days[i]!.start).toBe(days[i - 1]!.end);
@@ -46,6 +47,7 @@ describe('S-01.3 / TZ-04 the days of a range in the home zone', () => {
       at6: utc('2027-03-14T10:00:00Z'),
       at12: utc('2027-03-14T16:00:00Z'),
       at18: utc('2027-03-14T22:00:00Z'),
+      atNight: utc('2027-03-14T20:00:00Z'),
       end: utc('2027-03-15T04:00:00Z'),
     });
     expect(day.end - day.start).toBe(23 * HOUR);
@@ -59,6 +61,7 @@ describe('S-01.3 / TZ-04 the days of a range in the home zone', () => {
       at6: utc('2027-11-07T11:00:00Z'),
       at12: utc('2027-11-07T17:00:00Z'),
       at18: utc('2027-11-07T23:00:00Z'),
+      atNight: utc('2027-11-07T21:00:00Z'),
       end: utc('2027-11-08T05:00:00Z'),
     });
     expect(day.end - day.start).toBe(25 * HOUR);
@@ -171,9 +174,10 @@ describe('S-01.4 day states', () => {
   });
 
   test.each([
-    ['ends at 6 PM', '17:00', '18:00', 'partial'],
-    ['starts at 6 PM', '18:00', '18:01', 'counted'],
-    ['reaches past 6 PM', '17:00', '18:01', 'counted'],
+    ['ends just before 4 PM', '15:00', '15:59', 'partial'],
+    ['ends at 4 PM', '15:00', '16:00', 'partial'],
+    ['starts at 4 PM', '16:00', '16:01', 'counted'],
+    ['reaches past 4 PM', '15:00', '16:01', 'counted'],
   ])('S-01.4 sleep, evening half: a sleep that %s', (_label, from, to, state) => {
     const entries = [
       night(1, est('2027-01-12 00:00'), est('2027-01-12 01:00')),
@@ -203,10 +207,10 @@ describe('S-01.4 day states', () => {
     expect(stateOn('2027-01-12', 'diapers', times.map((t, i) => diaper(i + 1, est(`2027-01-12 ${t}`))))).toBe(state);
   });
 
-  test('S-01.4 / TZ-04 on the spring-forward day the evening starts at 6 PM by the clock', () => {
+  test('S-01.4 / TZ-04 on the spring-forward day the evening of sleep starts at 4 PM by the clock', () => {
     const entries = [
       night(1, est('2027-03-14 00:00'), est('2027-03-14 01:00')),
-      sleep(2, edt('2027-03-14 18:00'), edt('2027-03-14 18:30')),
+      sleep(2, edt('2027-03-14 16:00'), edt('2027-03-14 16:30')),
     ];
     expect(stateOn('2027-03-14', 'sleep', entries)).toBe('counted');
   });

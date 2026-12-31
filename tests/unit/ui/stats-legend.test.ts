@@ -10,17 +10,17 @@ import { NY } from '../../fixtures/builders';
 import { est, night, sleep, statsData } from '../../fixtures/stats';
 
 const vm = (entries: Entry[], from: string, to: string) =>
-  sleepVm(sleepFigures(statsData(entries), statsDays(from, to, NY)), 0);
+  sleepVm(sleepFigures(statsData(entries), statsDays(from, to, NY), NY), 0);
 const words = (entries: Entry[], from: string, to: string) => legendItems(vm(entries, from, to).perDay).map((i) => i.text);
 const jan = (wall: string) => est(`2027-01-${wall}`);
 
-// Nights only, from the 9th: the 10th is a full day, today (the 15th) has nothing yet.
+// Nights only, from the evening of the 9th: the 10th is the first bar, the 11th is partly logged (nothing that evening).
 const NIGHTS = [night(1, jan('09 20:00'), jan('10 06:00')), night(2, jan('10 20:00'), jan('11 06:00'))];
 
 describe('S-01.10 legend', () => {
   test('S-01.10 sleep per day names its series; longest stretch has none, and without a gap no legend', () => {
     const { perDay, longest } = vm(NIGHTS, '2027-01-10', '2027-01-11');
-    expect([perDay.series, longest.series]).toEqual([['night', 'nap'], []]);
+    expect([perDay.series, longest.series]).toEqual([['night before', 'naps'], []]);
     expect(legendItems(longest)).toEqual([]);
   });
 
@@ -32,16 +32,17 @@ describe('S-01.10 legend', () => {
     expect(longest.table.rows[4]![1]).toBe('nothing logged');
   });
 
-  test('S-01.10 a full day of night sleep only: night alone', () => {
-    expect(words(NIGHTS, '2027-01-10', '2027-01-10')).toEqual(['night']);
+  test('S-01.10 a full day of night sleep only: night before alone', () => {
+    const entries = [...NIGHTS, night(4, jan('11 20:00'), jan('12 06:00'))];
+    expect(words(entries, '2027-01-11', '2027-01-11')).toEqual(['night before']);
   });
 
   test('S-01.10 night, nap, a day left out and a gap: all four, in this order', () => {
     const entries = [...NIGHTS, sleep(3, jan('10 12:00'), jan('10 13:00'))];
-    expect(words(entries, '2027-01-09', '2027-01-15')).toEqual(['night', 'nap', 'not in the average', 'nothing logged']);
+    expect(words(entries, '2027-01-09', '2027-01-15')).toEqual(['night before', 'naps', 'not in the average', 'no sleep counted']);
   });
 
   test('S-01.10 nothing logged at all: only that', () => {
-    expect(words([], '2027-01-09', '2027-01-15')).toEqual(['nothing logged']);
+    expect(words([], '2027-01-09', '2027-01-15')).toEqual(['no sleep counted']);
   });
 });
