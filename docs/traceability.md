@@ -5435,3 +5435,36 @@ Written before the code: failing until `old/`, `vite.old*.config.ts`, the npm sc
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 an entry can be logged and is still there after a reload (320, 390) | failing (red at the handoff) |
 | D-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 #275 the old copy works offline, line included | failing (red at the handoff) |
 | D-07, N-07 | 2 | `tests/old/old-copy.spec.ts` | D-07 N-07 #275 the update shows the line, keeps the entry and still exports it | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 night 8 PM to 6 AM and nap 5 to 7 AM: night 6 h, nap 1 h, total 7 h on the day | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 a deleted night takes nothing from the nap; a deleted nap adds nothing to the night (D-05) | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 a nap that only touches the night end (night to 6 AM, nap 6 to 7 AM) stays a whole nap | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 a night inside a long nap splits its minutes, not its count: nap 1 to 5 PM, night 2 to 3 PM = total 4 h, night 1 h, one nap of 3 h | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.40 overlapping night sleeps count once in the day too: 1 to 3 AM and 2 to 4 AM = 180 min of night | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.41 naps 1:00 to 2:00 and 1:30 to 2:30: 90 min, count 1, naps.ms 90 min | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.41 the same nap from two phones, one in Chicago time, counts once (D-10) | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.41 touching naps (1 to 2 and 2 to 3) are one nap of 2 h; a gap of 1 minute keeps two | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.41 midnight: naps 11:30 PM to 12:30 AM and 11:45 PM to 1 AM merge to 90 min of naps.ms, 30 min on the day | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.42 adds 0 min and no nap; the total is the night | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.42 a nap with the same start and end as the night is not counted either | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.42 inside two touching nights (00:00-03:00 and 03:00-06:00) a 2 to 4 AM nap is wholly inside night sleep | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.42 a nap inside a night that began the evening before is not counted | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.43 300 random sets of sleeps (seed 274), on days of 23, 24 and 25 h | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.43 a $hours h day covered twice over (two nights and a nap) is exactly $hours h | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.44 a running night since 1 AM and a running nap since 3 AM: 6 h of night, no nap | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.44 a running nap since 5 AM and a running night since 6 AM: total 2 h, night 1 h, one nap of 1 h | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.44 a nap started this moment still counts as 1, with 0 min | passing |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.45 day totals skip sleeps with a start or end that is not a number | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.45 the night card skips them too: one segment of 2 h, woke 0 | failing (red at the handoff) |
+| S-13, S-01 | 1 | `tests/unit/domain/summary-overlap.test.ts` | S-13.45 night card unchanged: overlapping 00:26-04:16Z and 03:00-06:00Z plus 06:30-09:52Z = 536 min, woke 1, longest 334; a nap over them changes nothing | passing |
+| F-05 | 1 | `tests/unit/domain/last-feed.test.ts` | F-05.20 solids after a bottle are the last feed | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/domain/last-feed.test.ts` | F-05.20 a bottle after solids is the last feed | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/domain/last-feed.test.ts` | F-05.20 the start decides, not the end: solids 9:10 PM beat nursing 9:00 to 9:25 PM | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/domain/last-feed.test.ts` | F-05.20 a running nursing timer wins over solids logged after it started | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/domain/last-feed.test.ts` | F-05.20 only one of them: that one | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/domain/last-feed.test.ts` | F-05.20 neither: undefined | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.20 view model: solids 20 min ago after a bottle 1 h ago give 20 min | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.20 view model: only solids logged: their time, not None yet | failing (red at the handoff) |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.20 view model: a running nursing timer still shows as running after later solids | passing |
+| F-05 | 1 | `tests/unit/ui/home-vm-totals.test.ts` | F-05.20 view model: solids older than the bottle change nothing | passing |
+| S-13 | 1 | `tests/integration/home-totals.spec.ts` | S-13.46 two overlapping naps show as one nap with its merged time on Home | failing (red at the handoff) |
+| F-05 | 1 | `tests/integration/home-totals.spec.ts` | F-05.21 solids logged after a bottle reset Last feed on Home; deleting them brings the bottle time back | failing (red at the handoff) |

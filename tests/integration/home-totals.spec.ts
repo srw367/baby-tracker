@@ -1,6 +1,6 @@
 import { test, expect, devices, type Page } from '@playwright/test';
 import { BURST_WAIT_MS } from '../../src/ui/components/wait-to-read';
-import { btn, expectNewToast, fixClock, goTo, HOUR, MIN, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
+import { btn, expectNewToast, fixClock, goTo, group, HOUR, main, MIN, ofKind, open, saveBtn, seedBottle, seedBreast, seedDiaper, seedSleep, seedSolids, setNow, stopBtn, T, toast } from './support';
 
 // #10 / #23 / #65 Home: right now (F-05), last night and today's totals (S-13, ADR 0030), home-zone day (D-11).
 // WebKit, iPhone profile, against `vite preview` of the production build. Synthetic data only.
@@ -227,4 +227,43 @@ test.describe('D-11.6 / #23 the phone is in Tokyo, the home zone is Eastern', ()
     await expect(page.getByText('5 oz')).toBeVisible();
     // The Tokyo day would be [01-15T15:00Z, ...): it would show 0 diapers and 0 oz.
   });
+});
+
+// #274 / ADR 0079: now = 15:00 EST (NOW15). Naps 1:00-2:00 and 1:30-2:30 PM = 18:00-19:00Z and 18:30-19:30Z: 90 min, one nap.
+test('S-13.46 two overlapping naps show as one nap with its merged time on Home', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW15);
+  await open(page, baseURL);
+  await seedSleep(page, { id: '00000001-0000-4000-8000-000000000000', start: z('18:00'), end: z('19:00'), type: 'nap' });
+  await seedSleep(page, { id: '00000002-0000-4000-8000-000000000000', start: z('18:30'), end: z('19:30'), type: 'nap' });
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('.naps-row')).toContainText('Naps today · 1');
+  await expect(page.locator('.naps-row')).toContainText(/1 h\s*30 min/);
+});
+
+// ADR 0085: bottle at 8 PM, now 10 PM (T). Solids are logged through the form, then deleted in the Timeline; offline throughout.
+test('F-05.21 solids logged after a bottle reset Last feed on Home; deleting them brings the bottle time back', async ({ page, context, baseURL }) => {
+  await fixClock(context);
+  await open(page, baseURL);
+  await seedBottle(page, { start: T - 2 * HOUR });
+  await page.reload();
+  await ready(page);
+  const lastFeedTile = page.locator('[data-now="feed"]');
+  await expect(lastFeedTile).toContainText(/2 h\s*0 min ago/);
+  await context.setOffline(true);
+
+  await goTo(page, '#/log/solids');
+  await main(page).getByRole('textbox', { name: /food/i }).fill('Pear');
+  await group(page, /like/i).getByRole('button', { name: '4', exact: true }).click();
+  await group(page, /eat/i).getByRole('button', { name: '3', exact: true }).click();
+  await expectNewToast(page, () => saveBtn(page).click(), /logged/);
+  await goTo(page, '#/');
+  await expect(lastFeedTile).toHaveText(/Last feed\s*0 min ago/);
+
+  await goTo(page, '#/timeline');
+  await main(page).locator('li').filter({ hasText: 'Pear' }).click();
+  await btn(page, 'Delete').click();
+  await expect.poll(async () => (await ofKind(page, 'solids')).length).toBe(0);
+  await goTo(page, '#/');
+  await expect(lastFeedTile).toContainText(/2 h\s*0 min ago/);
 });
