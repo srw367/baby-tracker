@@ -18,7 +18,10 @@ export interface Medicine {
   key: string;
   /** The name on the newest dose, as on Home. */
   label: string;
-  /** The start of the newest dose up to now, which can lie after the range. */
+  /**
+   * The start of the newest dose up to now among the entries given. For a past range the later doses are not read, so the
+   * screen shows an age only when the range ends today (design 4.9).
+   */
   lastStart: UtcMs;
   days: MedicineDay[];
 }
