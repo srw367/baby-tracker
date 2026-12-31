@@ -8,9 +8,8 @@
 #   SRW 12/30/26 - First version (issue #246: D-09, F-01, F-02, F-03)
 #   SRW 12/30/26 - Fixes after review: times, long naps, minute columns, quotes, messages (#246)
 #   SRW 12/30/26 - Second fix round: row order, long nights, zero minutes, --24h, --zone, folders (#246)
-#   SRW 12/31/26 - Place column, --corrects, --undo, row reader split (#246: D-05, D-09, F-16)
-#   SRW 12/31/26 - Older files refused, nothing replaced, ids checked against the entry (#246: D-05, D-09)
-#   SRW 12/31/26 - No -o: a correction goes next to the file it corrects (#246: D-09)
+#   SRW 12/31/26 - Place column, ids from the stored content, row reader split (#246: D-05, D-09, F-16)
+#   SRW 12/31/26 - One table, one backup file that is replaced on each run; --undo (#246: D-05, D-09)
 
 from __future__ import annotations
 
@@ -20,6 +19,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -684,11 +684,11 @@ class EntryIds:
 
 @dataclass(frozen=True)
 class Changes:
-    """ How a corrected table differs from the backup it corrects, in entries."""
+    """ How the table differs from what the backup held after the last run, in entries."""
 
     new: int
     unchanged: int
-    deleted: int  # to be deleted by this file; entries already deleted before are not counted
+    deleted: int  # marked as deleted by this run; entries already deleted before are not counted
 
 
 class Backup:
@@ -802,8 +802,8 @@ class Backup:
 
 
 class EarlierBackup:
-    """ A backup this script wrote before, read for --corrects and --undo. Anything else is refused: its entries are
-    marked as deleted, and that must never happen to an entry logged in the app.
+    """ The table's backup as the last run wrote it, read before it is replaced. Anything else is refused: its entries
+    are marked as deleted, and that must never happen to an entry logged in the app.
     """
 
     FIELDS: frozenset[str] = frozenset(("id", "kind", "schemaVersion", "createdBy", "createdAt", "updatedAt", "rev",
@@ -840,19 +840,8 @@ class EarlierBackup:
             self._check(entry, latest)
         self._check_ids(entries, ids or EntryIds())
         self.entries: list[dict] = entries
-        self.exported_at: int = exported_at
         self.live = [entry for entry in entries if not entry["deleted"]]
-        self.all_ids = frozenset(entry["id"] for entry in entries)
-        self.gone = self.all_ids - {entry["id"] for entry in self.live}
-
-    def made_from(self, old: EarlierBackup) -> bool:
-        """ Tell a later file: every file holds all the ids of the one it was made from, the deleted ones too.
-
-            :param old: Another backup
-            :return later: True if this one holds all of it, and more entries or more deleted ones
-        """
-        return (self.all_ids >= old.all_ids and self.gone >= old.gone
-                and (self.all_ids, self.gone) != (old.all_ids, old.gone))
+        self.gone = frozenset(entry["id"] for entry in entries if entry["deleted"])
 
     def _check_ids(self, entries: list[dict], ids: EntryIds) -> None:
         """ Refuse an id this script did not give. Otherwise an edited file could delete an entry logged in the app.
@@ -896,7 +885,7 @@ class Result:
     problems: list[Note]
     warnings: list[Note]
     backup: str | None  # None when there is a problem
-    changes: Changes | None = None  # only for a correction
+    changes: Changes | None = None  # only when there is an earlier backup
 
 
 class Converter:
@@ -920,7 +909,7 @@ class Converter:
         """ Check every row, then build the backup.
 
             :param text: The CSV file
-            :param earlier: The backup this table corrects, if any
+            :param earlier: The backup of the last run, if any
             :return result: Records, problems, warnings and the backup
         """
         records: list[Record] = []
@@ -963,7 +952,7 @@ class Converter:
         """ Point out identical rows of which the table now has fewer, but not none.
 
             :param records: Rows without problems
-            :param earlier: The backup this table corrects
+            :param earlier: The backup of the last run
             :return warnings: One note per group, on its first row
         """
         before = Counter(self.ids.content(entry) for entry in earlier.live)
@@ -977,7 +966,7 @@ class Converter:
                 first = rows[0]
                 clock = first.clock.strftime("%I:%M %p").lstrip("0")
                 said = f"{first.day.month}/{first.day.day}/{first.day.year} {clock}"
-                warnings.append(Note(first.line, f"The old file has {before[content]} rows like this one "
+                warnings.append(Note(first.line, f"At the last run there were {before[content]} rows like this one "
                                                  f"({first.what}, {said}) and the table now has "
                                                  f"{len(rows)}. The script can't know which of them may have been "
                                                  "deleted in the app, so look there after the import."))
@@ -1024,154 +1013,92 @@ class Command:
     PART: str = ".paper-log-part"  # end of the temporary file's name; .gitignore has it
 
     def run(self, args: list[str] | None = None) -> int:
-        """ Do what the command line asks.
+        """ Do what the command line asks. A table has one backup file, next to it: it is replaced on each run.
 
             :param args: Command line arguments; None reads them from the system
-            :return code: 0 when a file was written, 1 otherwise
+            :return code: 0 when the backup was written, 1 otherwise
         """
         if isinstance(sys.stdout, io.TextIOWrapper):
             sys.stdout.reconfigure(errors="backslashreplace")  # a redirected Windows output lacks most characters
         options = self._options(args)
-        if options.undo is not None:
-            return self._undo(options)
-        if options.table is None:
-            print("Give the CSV file of your table. To undo an import, give --undo and the backup file instead.")
-            return 1
-        return self._convert(options)
-
-    def _convert(self, options: argparse.Namespace) -> int:
-        """ Check the table, report, and write the backup.
-
-            :param options: Parsed command line
-            :return code: 0 when the backup was written
-        """
         table: Path = options.table
         if table.is_dir() or not table.name:  # '.', '..' and a drive give no name for the backup
             print(f"'{table}' is not a CSV file. Give the path of the table itself.")
             return 1
-        earlier = None
-        if options.corrects is not None:
-            earlier = self._earlier(options.corrects)
-            if earlier is None:
-                return 1
-            others = sorted({entry["startZone"] for entry in earlier.live} - {options.zone})
-            if others:
-                print(f"{options.corrects} was made with the time zone {others[0]}, and this run uses {options.zone}. "
-                      f"Run again with --zone {others[0]}. Nothing was written.")
-                return 1
-        out = self._default_name(table, options.corrects)
-        result = self._check(options, earlier)
-        if result is None:
-            if out.exists():
-                print(f"{out} is an older file that is still there. It does not hold this table.")
+        out = table.with_name(f"baby-tracker-paper-{table.stem}.json")
+        try:
+            earlier = self._earlier(out)
+        except Refused as error:
+            print(error)
             return 1
-        self._summary(result.records, options.zone)
-        if result.changes is not None:
-            self._changes(options.corrects, result.changes)
-        if options.corrects is None:  # by name only: a later file counts, also when the first backup is gone
-            name = rf"baby-tracker-(undo-)*paper-{re.escape(table.stem)}(-correction-\d+)?\.json"
-            made = [path for path in table.parent.glob("*.json", case_sensitive=False)
-                    if re.fullmatch(name, path.name, re.IGNORECASE)]
-            if made:
-                print(f"{min(made, key=lambda path: len(path.name))} is already there. Nothing was written. To correct "
-                      "rows you already imported, run again with --corrects and the newest file the script made. "
-                      "Delete that file yourself only if it was never imported.")
-                return 1
-        code = self._write(out, result.backup)
-        if code == 0:
-            print("Keep this file, outside the repository folder. It is now the one to give to --corrects or --undo, "
-                  "also if you never import it.")
-        return code
+        return self._undo(out, earlier) if options.undo else self._convert(options, out, earlier)
 
-    def _undo(self, options: argparse.Namespace) -> int:
-        """ Write the file that deletes every entry of an earlier backup.
+    def _earlier(self, out: Path) -> EarlierBackup | None:
+        """ Read the table's backup. Raises Refused if a file is there that must not be replaced.
 
-            :param options: Parsed command line
-            :return code: 0 when the file was written
-        """
-        if options.table is not None or options.corrects is not None:
-            print("--undo takes only the backup to undo: no table and no --corrects. Nothing was written.")
-            return 1
-        old: Path = options.undo
-        earlier = self._earlier(old)
-        if earlier is None:
-            return 1
-        out = old.with_name(f"baby-tracker-undo-{old.stem.removeprefix('baby-tracker-')}.json")
-        print(f"{len(earlier.live)} entries will be deleted when you import this file, with any changes made to them "
-              "in the app.")
-        print("Entries logged in the app are not touched.")
-        code = self._write(out, Backup.undo(earlier, int(datetime.now(UTC).timestamp() * 1000)))
-        if code == 0:
-            print("Nothing is deleted until you import it. To bring the rows in again later, run your table with "
-                  f"--corrects {self._quoted(out)}")
-        return code
-
-    def _earlier(self, path: Path) -> EarlierBackup | None:
-        """ Read the backup given to --corrects or --undo, printing why it can't be used.
-
-            :param path: The file
-            :return earlier: The backup, or None
+            :param out: Where the backup is
+            :return earlier: The backup, or None if there is no file
         """
         try:
-            earlier = self._read(path)
+            return EarlierBackup(out.read_bytes().decode("utf-8-sig"), datetime.now(UTC))
+        except FileNotFoundError:
+            return None
         except OSError as error:
-            print(f"Can't open {path}: {error.strerror}. Nothing was written.")
+            raise Refused(f"Can't open {out}: {error.strerror}. Nothing was written.") from None
         except (Refused, UnicodeDecodeError) as error:
             reason = str(error) if isinstance(error, Refused) else "It is not a baby tracker backup."
-            print(f"{path} can't be used. {reason} Nothing was written.")
-        else:
-            later = self._later(path, earlier)
-            if later is None:
-                return earlier
-            print(f"{path} is not the newest file: {self._quoted(later)} was made from it. Use that one, because with "
-                  "an older file rows can be lost or come in twice. Nothing was written.")
-        return None
+            raise Refused(f"{out} can't be used, and it is not replaced. {reason} Nothing was written. Delete it only "
+                          "if it was never imported.") from None
 
-    def _read(self, path: Path) -> EarlierBackup:
-        """ Read one backup of this script.
+    def _convert(self, options: argparse.Namespace, out: Path, earlier: EarlierBackup | None) -> int:
+        """ Check the table, report, and write the backup.
 
-            :param path: The file
-            :return backup: The backup; raises OSError or ValueError if it can't be used
+            :param options: Parsed command line
+            :param out: Where the backup goes
+            :param earlier: The backup of the last run, if any
+            :return code: 0 when the backup was written
         """
-        return EarlierBackup(path.read_bytes().decode("utf-8-sig"), datetime.now(UTC))
+        if earlier is not None:
+            others = sorted({entry["startZone"] for entry in earlier.live} - {options.zone})
+            if others:
+                print(f"{out} was made with the time zone {others[0]}, and this run uses {options.zone}. Run again "
+                      f"with --zone {others[0]}. Nothing was written.")
+                return 1
+        result = self._check(options, earlier)
+        if result is None:
+            if earlier is not None:
+                print(f"{out} was not changed: it does not hold the table as it is now.")
+            return 1
+        self._summary(result.records, options.zone)
+        changes = result.changes
+        if changes is not None:
+            self._changes(changes)
+            if changes.deleted and not changes.unchanged:
+                print("Warning. Nothing from the last run is unchanged. Check that this is the right table; nothing "
+                      "in the app changes until you import.")
+        return self._write(out, result.backup)
 
-    def _later(self, old: Path, earlier: EarlierBackup) -> Path | None:
-        """ Look in the folder of the old file for files that were made from it.
+    def _undo(self, out: Path, earlier: EarlierBackup | None) -> int:
+        """ Rewrite the backup with every entry deleted. The table is not read.
 
-            :param old: The file given
-            :param earlier: Its content
-            :return later: The last of the chain, or None
+            :param out: Where the backup is
+            :param earlier: The backup of the last run, if any
+            :return code: 0 when the backup was written
         """
-        later = []
-        for path in old.parent.glob("*.json", case_sensitive=False):
-            try:
-                other = self._read(path)
-            except (OSError, ValueError):  # not a file this script can read, so none of its business
-                continue
-            if other.made_from(earlier):
-                later.append((len(other.all_ids), len(other.gone), other.exported_at, path))
-        return max(later)[-1] if later else None
-
-    def _default_name(self, table: Path, old: Path | None) -> Path:
-        """ Name the backup after the table. A correction gets the next free number, so no earlier file is replaced.
-
-            :param table: The table file
-            :param old: The file given to --corrects, if any
-            :return out: Path next to the table, or for a correction next to the old file
-        """
-        name = f"baby-tracker-paper-{table.stem}"
-        if old is None:
-            return table.with_name(f"{name}.json")
-        number = 1
-        while (out := old.with_name(f"{name}-correction-{number}.json")).exists():
-            number += 1
-        return out
+        if earlier is None:
+            print(f"There is no file {out}, so there is nothing to undo. Give the path of the table it was made from.")
+            return 1
+        self._changes(Changes(new=0, unchanged=0, deleted=len(earlier.live)))
+        print("The file now marks every entry of this table as deleted, also ones you changed in the app. Entries "
+              "logged in the app are not in it.")
+        print("To bring the rows in again, run your table without --undo and import once more.")
+        return self._write(out, Backup.undo(earlier, int(datetime.now(UTC).timestamp() * 1000)))
 
     def _check(self, options: argparse.Namespace, earlier: EarlierBackup | None) -> Result | None:
         """ Read and check the table, printing what is wrong or odd.
 
             :param options: Parsed command line
-            :param earlier: The backup this table corrects, if any
+            :param earlier: The backup of the last run, if any
             :return result: A result with a backup, or None
         """
         table: Path = options.table
@@ -1204,11 +1131,9 @@ class Command:
             :return options: Parsed options
         """
         parser = argparse.ArgumentParser(description="Turn a table of paper logs into a baby tracker backup file.")
-        parser.add_argument("table", type=Path, nargs="?", help="CSV file")
-        parser.add_argument("--corrects", type=Path, metavar="OLD.json",
-                            help="the newest backup the script made: changed and removed rows are replaced")
-        parser.add_argument("--undo", type=Path, metavar="OLD.json",
-                            help="no table: write a file that deletes every entry of this backup")
+        parser.add_argument("table", type=Path, help="CSV file")
+        parser.add_argument("--undo", action="store_true",
+                            help="mark every entry of this table's backup as deleted; the table is not read")
         parser.add_argument("--zone", type=str.strip, default="America/New_York",
                             help="time zone of the paper log, as Area/City (default: Eastern)")
         parser.add_argument("--24h", dest="h24", action="store_true", help="times without AM or PM are 24-hour times")
@@ -1232,21 +1157,20 @@ class Command:
             print(f"    {name}: {count}")
         print(f"Times read in the time zone {zone_name}.")
 
-    def _changes(self, old: Path, changes: Changes) -> None:
-        """ Say what a correction does.
+    def _changes(self, changes: Changes) -> None:
+        """ Say how this run differs from the last one.
 
-            :param old: The backup that is corrected
             :param changes: Counts of entries
         """
-        print(f"Compared with {old.name}: {changes.new} new, {changes.unchanged} unchanged, {changes.deleted} to be "
-              "deleted.")
-        print("A row you changed counts as one new entry and one to be deleted.")
-        if changes.deleted and not changes.unchanged:
-            print(f"Warning. Nothing in {old.name} is unchanged in this table. If this is not the table it was made "
-                  "from, don't import the new file: it deletes every entry of that one.")
+        print(f"Since the last run: {changes.new} new, {changes.unchanged} unchanged, {changes.deleted} deleted.")
+        if not changes.new and not changes.deleted:
+            print("Nothing changed since the last run.")
+        elif changes.new and changes.deleted:
+            print("A changed row counts as one new and one deleted.")
 
     def _write(self, out: Path, backup: str) -> int:
-        """ Write the file whole or not at all, and never in place of another.
+        """ Replace the backup in one step, so that a failure leaves the old one whole. It is the only record of what
+        earlier runs made.
 
             :param out: Where it goes
             :param backup: File content
@@ -1256,10 +1180,9 @@ class Command:
         try:
             with part.open("x", encoding="utf-8", newline="") as file:
                 file.write(backup)
-            self._move(part, out)
-        except FileExistsError:
-            print(f"{out} is already there. Nothing was written. Delete it yourself only if it was never imported.")
-            return 1
+                file.flush()
+                os.fsync(file.fileno())  # on the disk before it takes the old one's place
+            part.replace(out)
         except OSError as error:
             print(f"Can't write {out}: {error.strerror}. Nothing was written.")
             return 1
@@ -1267,33 +1190,9 @@ class Command:
             with contextlib.suppress(OSError):
                 part.unlink(missing_ok=True)
         print(f"Wrote {out}")
+        print("Import this file in the app: the app shows what it will add and delete before it does so.")
+        print("Keep it next to your table and don't delete it: the next run needs it.")
         return 0
-
-    def _move(self, part: Path, out: Path) -> None:
-        """ Give the finished file its name, without replacing a file that is there.
-
-            :param part: The temporary file
-            :param out: Its name from now on
-        """
-        try:
-            out.hardlink_to(part)  # fails if the name is taken, on Windows and macOS
-        except FileExistsError:
-            raise
-        except OSError:  # a disk without hard links, such as a USB stick
-            if out.exists():
-                raise FileExistsError from None
-            part.rename(out)
-
-    def _quoted(self, path: Path) -> str:
-        """ Quote a path so that it can be pasted in PowerShell and in a Mac terminal.
-
-            :param path: The path
-            :return quoted: In double quotes; in single quotes if it has a sign that double quotes would change
-        """
-        text = str(path)
-        if re.search(r'[$`!"\u201c-\u201e]', text):  # PowerShell takes curly double quotes as quotes too
-            return "'" + text.replace("'", "''") + "'"
-        return f'"{text}"'
 
 
 if __name__ == "__main__":

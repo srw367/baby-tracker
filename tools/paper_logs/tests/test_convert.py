@@ -897,12 +897,11 @@ def test_d05_each_run_replaces_the_backup_with_every_entry_ever_made(tmp_path: P
     """ D-05 D-09: one file, which is also the memory of what was there before."""
     table, out = made(tmp_path, WET + DIRTY)
     first = {e["id"] for e in split(out.read_text(encoding="utf-8"))[0]}
-    rerun(table, WET)
     capsys.readouterr()
-    rerun(table, WET + DIRTY)
+    rerun(table, WET + DIRTY.replace("2:00", "2:30"))
     said = capsys.readouterr().out
     assert said.endswith(
-        "Since the last run: 1 new, 1 unchanged, 0 deleted.\n"
+        "Since the last run: 1 new, 1 unchanged, 1 deleted.\n"
         "A changed row counts as one new and one deleted.\n"
         f"Wrote {out}\n"
         "Import this file in the app: the app shows what it will add and delete before it does so.\n"
