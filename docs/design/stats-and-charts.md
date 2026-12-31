@@ -639,6 +639,10 @@ last 48 hours with the line, as in the wireframes, below Save; it never delays t
 **Gate for the Musts**: verifier and security review, S-04 and S-12 looked at on both phones, and
 S-08.M2, the measurement of section 7.3 on both phones.
 
+To settle in this piece: a line set in °F on a phone that now shows °C. 99.2 °F reads as 37.33 °C, and a
+reading of 37.33 °C is just below it, so the shown numbers would contradict the ring. Proposal: when the
+unit changes, the line becomes the nearest 0.1 of the new unit. 100.4 °F and 38.0 °C are not affected.
+
 ### Piece 10. Ranges and weeks [S-05, S-14] — 3 kB, after 7
 
 | ID | Test |
