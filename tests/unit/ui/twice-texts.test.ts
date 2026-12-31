@@ -3,6 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { buildTwiceVm } from '../../../src/ui/view/twice-vm';
+import { A, B, MIN, NOW, NY, T0, asEntry, breast, shown } from '../../fixtures/twice';
 import type { Route } from '../../../src/ui/context';
 import { formatRoute, parseRoute } from '../../../src/ui/router';
 
@@ -38,5 +40,18 @@ describe('D-12.44 the routes of the screen', () => {
   test('D-12.44 anything else under it goes Home', () => {
     expect(parseRoute('#/twice/nonsense')).toEqual({ name: 'home' });
     expect(parseRoute(`#/twice/${ID}/more`)).toEqual({ name: 'home' });
+  });
+});
+
+describe('D-12 F-07 the "Logged twice?" cards of feeds with no length logged (#318)', () => {
+  test('D-12 F-07 each card is titled as in the Timeline', () => {
+    const x = breast(1, A, T0, T0, 'left');
+    const y = breast(2, B, T0 + 3 * MIN, T0 + 3 * MIN, 'right');
+    const vm = buildTwiceVm({
+      question: { ask: 'twice', a: shown(x), b: shown(y), nearby: [asEntry(breast(3, A, T0 + 20 * MIN, T0 + 20 * MIN))] },
+      homeZone: NY, now: NOW, deviceId: A, names: new Map(), units: 'us',
+    });
+    expect(vm.cards.map((c) => c.title)).toEqual([['Breast, left, no length logged'], ['Breast, right, no length logged']]);
+    expect(vm.beside[0]!.items[0]!.slice(1)).toEqual(['Breast, left, no length logged']);
   });
 });

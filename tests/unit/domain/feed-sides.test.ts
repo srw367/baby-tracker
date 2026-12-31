@@ -466,3 +466,16 @@ describe('F-07.55 sidesPatch sends no more than what changed', () => {
     expect(Object.keys(patch!)).toEqual(['details']);
   });
 });
+
+describe('F-07 moving the start of a feed with no length logged (#318)', () => {
+  const empty = (side: 'left' | 'right', at: number) => sd(side, at, at);
+  test.each([['later', z('02:30')], ['earlier', z('01:30')]])('F-07 %s: every side starts and ends at the new time', (_n, to) => {
+    expect(setStart(frozen([empty('left', z('02:00'))]), to)).toEqual([empty('left', to)]);
+    expect(setStart(frozen([empty('left', z('02:00')), empty('right', z('02:00'))]), to)).toEqual([empty('left', to), empty('right', to)]);
+  });
+  // Holds before the feature.
+  test('F-07 a feed with a length keeps its end and its other sides', () => {
+    const sides = [empty('left', z('02:00')), sd('right', z('02:00'), z('02:10'))];
+    expect(setStart(frozen(sides), z('01:55'))).toEqual([sd('left', z('01:55'), z('02:00')), sd('right', z('02:00'), z('02:10'))]);
+  });
+});
