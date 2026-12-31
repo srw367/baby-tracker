@@ -1109,7 +1109,7 @@ The product owner (PO) approved the words below on 2026-12-31 (decision 465).
 | Row, opened | Dec 31, 3:12 AM · 0.6 s |
 | Row, 2 s or more | Dec 31, 3:12 AM · 5.1 s, slow |
 | Second line, from 1 s | App files 4.4 s · Update check 0.1 s · Saved data 0.4 s · First screen 0.2 s |
-| Row, new version | Dec 31, 3:12 AM · 0.4 s, then started again for a new version |
+| Row, new version | Dec 31, 3:12 AM · 0.4 s, then started again for a new version (under 1 s, so no second line) |
 | Row, left (fewer than four marks) | Dec 31, 3:12 AM · left while opening, after 1.8 s |
 | Row, error screen | Dec 31, 3:12 AM · did not open, 4.0 s or more |
 | Row, other unfinished | Dec 31, 3:12 AM · did not finish, 1.0 s or more |

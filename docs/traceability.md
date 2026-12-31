@@ -6483,23 +6483,25 @@ S-20 was partly met until #315: only the first card of a tab showed a chosen day
 | N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.31 localStorage that throws on <access, reading and writing>: the app still reaches ready, with no error screen | passing |
 | N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.32 <wait, read, server, silent, none> (8 tests) | passing |
 | N-04 | 1 | `tests/unit/sw/worker.test.ts` | N-04.32 <before any page, shellAt and handedAt, the last file of a start, server count> (4 tests) | passing |
-| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.34 another page holds the data for 3 s: that opening is on record as slow, with "Saved data" as the long part | passing (stored row; the Settings part is the row below) |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.34 another page holds the data for 3 s: that opening is on record as slow, with "Saved data" as the long part | passing (stored row; the Settings part has its own row) |
 | N-04 | 1 | `tests/unit/sw/worker.test.ts` | N-04.37 waitUntil settles for <a cache hit, the 503, a body that breaks off> | passing |
 | P-09 | 1 | `tests/unit/ui/opening-log.test.ts` | P-09.S50 a stored row has only the listed keys, with numbers and the fixed words, whatever the worker sends | passing |
 | P-09 | 1 | `tests/unit/ui/opening-log.test.ts` | P-09.S50 other keys in a stored row are not read back or written again | passing |
 | P-09, D-09 | 1 | `tests/integration/opening-times.spec.ts` | P-09.S51 neither export holds the record of openings, and an import leaves it as it was | passing |
 | P-09 | 1 | `tests/home-app/opening-times.spec.ts` | P-09.S51 after some openings, no request to the home server holds the record of them | passing |
-| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <empty list, quick, slow> (3 tests) | failing (#325) |
-| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 the limits of 1, 2 and 100 s: <7 cases> | failing (#325) |
-| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <new version, left, error screen, did not finish, 100 s or more> (8 tests) | failing (#325) |
-| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <third line: server, wait and read at 0.5 s, silent, none, blocked, left, several, no second line> (19 tests) | failing (#325) |
-| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <dates by the phone's clock: midnight, noon, new year, daylight saving nights, other zones, order> (10 tests) | failing (#325) |
-| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 closed at first, then the list with its words; Hide closes it | failing (#325) |
-| N-04, N-02 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 at 320 px with 200 % text: no sideways scroll, buttons of 60 px; Clear empties, says so and moves the focus | failing (#325) |
-| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 no openings on record: the list says so | failing (#325) |
-| N-04, D-01 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 D-01 a stored list with <5 broken or impossible lists> does not break Settings | failing (#325) |
-| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 the section stands after the other sections and above the Baby section | failing (#325) |
-| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.34 another page holds the data for 3 s: Settings shows that opening as slow, with "Saved data" as the long part | failing (#325) |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <empty list, quick, slow> (3 tests) | passing |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 the limits of 1, 2 and 100 s: <7 cases> | passing |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <new version, left, error screen, did not finish, 100 s or more> (8 tests) | passing |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <third line: server, wait and read at 0.5 s, silent, none, blocked, left, several, no second line> (19 tests) | passing |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 <dates by the phone's clock: midnight, noon, new year, daylight saving nights, other zones, order> (10 tests) | passing |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 closed at first, then the list with its words; Hide closes it | passing |
+| N-04, N-02 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 at 320 px with 200 % text: no sideways scroll, buttons of 60 px; Clear empties, says so and moves the focus | passing |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 no openings on record: the list says so | passing |
+| N-04, D-01 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 D-01 a stored list with <5 broken or impossible lists> does not break Settings | passing |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 the section stands after the other sections and above the Baby section | passing |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 not shown before the other sections | passing |
+| N-04 | 1 | `tests/home-app/opening-times.spec.ts` | N-04.35 in the home build the section stands right after "Home server" | passing |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.34 another page holds the data for 3 s: Settings shows that opening as slow, with "Saved data" as the long part | passing |
 | N-04 | 1 | manual (iPhone) | N-04.36 after a slow opening, screenshot and compare with pwa-shell.md 14.1; coming back from the background adds no row | open |
 | F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-06 F-16 F-19 the form has the saved entry's time as a fixed time, its place with "until I clear it" off, and no comment | passing (#323) |
 | F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-19 a saved place is carried, not the default | passing (#323) |
