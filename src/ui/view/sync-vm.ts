@@ -40,6 +40,9 @@ function whenText(t: UtcMs, c: Clock): string {
   return dayKeyOf(t, c.homeZone) === dayKeyOf(c.now, c.homeZone) ? clock : `${dayText(t, c.homeZone)}, ${clock}`;
 }
 
+/** Pull down to sync (D-13). The result's words are headerLine's. */
+export const PULL_TEXT = { pull: 'Pull down to sync', ready: 'Let go to sync', syncing: 'Syncing\u2026' };
+
 /** The line at the top of Home; null on a phone that was never connected, or that a parent disconnected. */
 export function headerLine(s: SyncStatus, c: Clock): string | null {
   const waiting = s.waiting > 0 ? ` \u00b7 ${s.waiting} waiting` : '';
@@ -51,6 +54,14 @@ export function headerLine(s: SyncStatus, c: Clock): string | null {
   if (s.lastSyncAt === null) return `Not synced yet${waiting}`;
   const ago = Math.max(0, c.now - s.lastSyncAt);
   return `Synced ${ago < MIN ? 'just now' : `${sleepText(ago)} ago`}${waiting}`;
+}
+
+/**
+ * What a pull says once it has ended (D-13). `through`: the sync happened. One that did not, with no problem named (the
+ * phone's storage refused the write), reads as not synced: never as the success before it.
+ */
+export function pullResultText(s: SyncStatus, through: boolean, c: Clock): string | null {
+  return headerLine(through || !s.connected || s.problem !== null ? s : { ...s, problem: 'offline' }, c);
 }
 
 const NO_BACKUP_TEXT = 'The server has no backup yet.';

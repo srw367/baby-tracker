@@ -62,6 +62,11 @@ export interface SyncEngine {
   saved(): void;
   /** Rounds until nothing is left to send or fetch, or one fails. Never rejects. */
   syncNow(): Promise<void>;
+  /**
+   * A parent's pull (D-13): as `syncNow`, but a failed try leaves the automatic retries as they were. Resolves to whether
+   * the sync happened. Never rejects.
+   */
+  pull(): Promise<boolean>;
   /** Resolves when the rounds started so far have ended. */
   settled(): Promise<void>;
   /**
@@ -104,6 +109,8 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
   let cancelSaved: (() => void) | null = null;
   let running: Promise<void> | null = null;
   let again = false;
+  let automatic = false; // a trigger of section 3.1 asks for the next round, not only a pull
+  let through = false; // whether the last round ran through
   const underWay = new Set<Promise<void>>();
   // Both until the next start: records the server refused, and rows whose newer version this app can't read.
   const refused = new Map<string, RefusedRecord>();
@@ -131,16 +138,18 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     });
   }
 
-  function fail(word: SyncProblem | null): void {
+  /** `quiet`: only a pull asked for the try, so the retries stay as they were (D-13). */
+  function fail(word: SyncProblem | null, quiet = false): false {
     if (word) problem = word;
     if (word === 'not-connected' || word === 'other-server') {
       halted = true;
       cancelTimers();
-    } else {
+    } else if (!quiet) {
       failures += 1;
       schedule(RETRY_MS[failures - 1] ?? EVERY_MS);
     }
     tell();
+    return false;
   }
 
   async function halt(sent: PreparedRequest, reason: Halt): Promise<Halt> {
@@ -194,7 +203,7 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
   }
 
   /** One request after another until nothing is left to send or fetch, or one fails (3.2). */
-  async function round(): Promise<void> {
+  async function round(quiet: boolean): Promise<boolean> {
     let limit: number | undefined;
     let tooBig = Infinity;
     let newNumbers = 0;
@@ -204,31 +213,34 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
       try {
         sent = await repo.prepare({ appVersion, skip: skip(), limit });
       } catch {
-        return fail(null); // the request id could not be saved: nothing is sent
+        return fail(null, quiet); // the request id could not be saved: nothing is sent
       }
-      if (!sent) return cancelTimers();
+      if (!sent) {
+        cancelTimers();
+        return false;
+      }
       halted = false;
       let wire: WireReply;
       try {
         wire = await send({ call: 'sync', body: JSON.stringify(sent.request), token: sent.token });
       } catch {
-        return fail('offline');
+        return fail('offline', quiet);
       }
       const taken = await take(sent, wire);
       const size = sent.request.push.length;
       if (taken === null) continue;
       if (taken === 'new-number') {
-        if (++newNumbers > NEW_NUMBERS_MAX) return fail('bad-reply');
+        if (++newNumbers > NEW_NUMBERS_MAX) return fail('bad-reply', quiet);
         continue;
       }
       if (taken === 'too-big') {
         // Half as many, as long as that still makes the request smaller.
-        if (size <= 1 || size >= tooBig) return fail(taken);
+        if (size <= 1 || size >= tooBig) return fail(taken, quiet);
         tooBig = size;
         limit = Math.floor(size / 2);
         continue;
       }
-      if (typeof taken === 'string') return fail(taken);
+      if (typeof taken === 'string') return fail(taken, quiet);
       failures = 0;
       problem = taken.stop === 'update-app' ? 'update-app' : null;
       tell();
@@ -243,9 +255,11 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
       idleSince = size === 0 ? sent.request.since : null;
     }
     schedule(EVERY_MS);
+    return true;
   }
 
-  function syncNow(): Promise<void> {
+  /** One run at a time: a call during one makes it go round once more. */
+  function run(): Promise<void> {
     if (running) {
       again = true;
       return running;
@@ -253,10 +267,12 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     const work = (async () => {
       do {
         again = false;
+        const quiet = !automatic;
+        automatic = false;
         try {
-          await round();
+          through = await round(quiet);
         } catch {
-          fail(null);
+          through = fail(null, quiet);
         }
       } while (again);
       running = null;
@@ -264,6 +280,11 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     running = work;
     track(work);
     return work;
+  }
+
+  function syncNow(): Promise<void> {
+    automatic = true;
+    return run();
   }
 
   /** What is unsent, once, with keepalive: the app is being left. */
@@ -358,6 +379,8 @@ export function createSyncEngine(deps: EngineDeps): SyncEngine {
     },
 
     syncNow,
+
+    pull: () => run().then(() => through),
 
     async settled() {
       while (underWay.size > 0) await Promise.all([...underWay]);

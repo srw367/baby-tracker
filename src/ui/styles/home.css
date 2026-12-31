@@ -1,0 +1,22 @@
+/* The home build only (src/home.ts). Pull down to sync (D-13). */
+
+/* Android's own pull to reload stays away; the page still bounces within itself. */
+html { overscroll-behavior-y: contain; }
+
+/* Over the top of the page, so that nothing below it moves; under the "nothing can be saved" notice. */
+.pull-line {
+  position: fixed;
+  top: calc(var(--view-top, 0px) + var(--stopped-h, 0px));
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  z-index: 25;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.pull-line[hidden] { display: none; }
+/* The read-aloud result: out of the flow, so that the page is no higher for it. */
+.pull-said { position: fixed; top: 0; left: 0; }

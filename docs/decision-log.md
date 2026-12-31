@@ -445,6 +445,7 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 437 | 2026-12-31 | The Pages build may be up to 200 kB gzip (was 140), the same as the home build. It is no longer published (422); CI still builds and checks it. | PO | #288, N-04, amends 411 |
 | 438 | 2026-12-31 | Chart wireframes approved: Diapers, Outings and the comparison by place, in `docs/wireframes/charts/`. | PO | S-03, S-09, S-16 |
 | 439 | 2026-12-31 | The two messages about a medicine entry that can't be read are approved as built. | PO | #294, S-18, F-20 |
+| 440 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats syncs at once. | PO | #306, D-13 |
 | 441 | 2026-12-31 | Pulling down at the top of Home, Timeline or Stats to sync is a requirement of its own: D-13, Phase 2. 72 requirements. Priority Must. | PO | #306, D-13, D-02 |
 | 442 | 2026-12-31 | Solids screen approved, opened from the end of the Feeds tab: solids per day, foods with reactions in a section of their own, and all foods. Drawing 8 in `docs/wireframes/charts/`. | PO | S-17, S-02 |
 | 443 | 2026-12-31 | On screen, the 1 to 5 rating of a sleep is called "Put-down" ("Put-down 3/5"), in the Timeline and on the Sleep charts. Stored data, export and scale stay as they are. | PO | #308, F-15, S-15, S-16 |
@@ -455,5 +456,6 @@ smaller ones. "PO" is the product owner, "PM" the main Claude session.
 | 448 | 2026-12-31 | One chosen day for a whole Stats tab: chosen on the first card, marked in every chart, and each card shows its exact figure for that day. | PO | #315, S-20 |
 | 449 | 2026-12-31 | Design of whole nights in Sleep per day and of the nap warning: a night runs from noon to noon, each minute of sleep is in one bar, a day is full with sleep logged from evening to morning and any entry in its own evening, and the warning uses the clock of the phone that logged the sleep. | PM | #312, #313, S-01, S-19, F-23, ADR 0087 |
 | 450 | 2026-12-31 | The words of the nap warning, of its button "Change to nap" and of the line on the Sleep tab are approved as designed. | PO | #313, F-23, `docs/design/whole-nights-and-nap-warning.md` 4.2 and 5 |
+| 451 | 2026-12-31 | A failed pull to sync leaves the automatic retries as they were. A pull that did not sync, with no problem to name (the phone's storage refused the write), says "Not synced since …" and never "Synced just now". | PM | #306, D-13, D-02 |
 | 452 | 2026-12-31 | The evening starts at 4 PM (decision 427) also where the sleep charts judge whether a day is fully logged; it was 6 PM by mistake. Feeds and Diapers keep noon to 6 PM and 6 PM to midnight, which only find gaps in logging. | PO | #312, S-19, ADR 0080, ADR 0087 |
 | 453 | 2026-12-31 | Sleep per day: a day with a nap that runs past midnight is not full (a night logged as a nap); "no sleep counted" in place of "nothing logged"; the line about tonight says "Night sleep that started after noon today counts for tomorrow." | PM | #312, S-19, S-20 |
