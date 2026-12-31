@@ -18,7 +18,7 @@ import type { AppContext, CheckItem, ServerParts, Takeover } from '../context';
 import { h } from '../dom';
 import { watch } from '../live';
 import { parseRoute } from '../router';
-import { ANSWER_DONE, backupNotice, checkFlags, headerLine, NOTICE_LEFT_TEXT, noticeVm, samePhoneQuestion } from '../view/sync-vm';
+import { ANSWER_DONE, backupNotice, checkFlags, headerLine, NOTICE_LEFT_TEXT, noticeVm, pullResultText, samePhoneQuestion } from '../view/sync-vm';
 import { UNDO_DONE_TEXT, undoFailureText } from '../view/undo-vm';
 import { CHANGED_TEXT, SAVE_FAILED_TEXT } from '../view/twice-vm';
 import { serverSettings } from './settings-section';
@@ -195,9 +195,9 @@ export async function createServerParts(db: AppDb, deps: Deps, app: ServerApp): 
       onScreen,
       allowed: () => onScreen() && view?.status.connected === true,
       async sync() {
-        await engine.syncNow();
+        const through = await engine.pull();
         const { status, homeZone } = await read();
-        return headerLine(status, { now: deps.now(), homeZone });
+        return pullResultText(status, through, { now: deps.now(), homeZone });
       },
     });
   }

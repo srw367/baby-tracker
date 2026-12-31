@@ -24,6 +24,7 @@
 import { describe, expect, test } from 'vitest';
 import { createPullGesture, PULL_MARK_PX } from '../../../src/ui/components/pull-to-sync';
 import * as syncVm from '../../../src/ui/view/sync-vm';
+import type { SyncStatus } from '../../../src/sync/engine';
 
 const at = (x: number, y: number, identifier = 1) => ({ identifier, clientX: x, clientY: y });
 /** A finger put down at (100, 200) on a page at its top. */
@@ -146,5 +147,40 @@ describe('D-13 the words', () => {
       ready: 'Let go to sync',
       syncing: 'Syncing\u2026',
     });
+  });
+});
+
+describe('D-13 the result of a pull', () => {
+  const NOW_T = Date.UTC(2026, 0, 16, 3, 0); // 10:00 PM on Jan 15 in Eastern time
+  const clock = { now: NOW_T, homeZone: 'America/New_York' };
+  const status = (over: Partial<SyncStatus> = {}): SyncStatus => ({
+    connected: true,
+    problem: null,
+    lastSyncAt: NOW_T,
+    waiting: 0,
+    refused: [],
+    damaged: 0,
+    clockFastMs: null,
+    backupAt: null,
+    mismatch: null,
+    ...over,
+  });
+  const text = (s: SyncStatus, through: boolean) =>
+    (syncVm as unknown as { pullResultText(s: SyncStatus, through: boolean, c: typeof clock): string | null }).pullResultText(s, through, clock);
+
+  test("D-13.46 a sync that happened has the header line's words", () => {
+    expect(text(status(), true)).toBe('Synced just now');
+  });
+
+  test('D-13.47 a sync that did not happen never reads as the one before it', () => {
+    expect(text(status(), false)).toBe('Not synced since 10:00 PM');
+    expect(text(status({ waiting: 2 }), false)).toBe('Not synced since 10:00 PM \u00b7 2 waiting');
+    expect(text(status({ lastSyncAt: null }), false)).toBe('Not synced yet');
+  });
+
+  test('D-13.48 a problem keeps its own words, and a phone that is not connected says nothing new', () => {
+    expect(text(status({ problem: 'bad-reply' }), false)).toBe('Sync problem (bad-reply)');
+    expect(text(status({ connected: false, problem: 'not-connected' }), false)).toBe('This phone is not connected to the home server.');
+    expect(text(status({ connected: false }), false)).toBeNull();
   });
 });

@@ -56,6 +56,14 @@ export function headerLine(s: SyncStatus, c: Clock): string | null {
   return `Synced ${ago < MIN ? 'just now' : `${sleepText(ago)} ago`}${waiting}`;
 }
 
+/**
+ * What a pull says once it has ended (D-13). `through`: the sync happened. One that did not, with no problem named (the
+ * phone's storage refused the write), reads as not synced: never as the success before it.
+ */
+export function pullResultText(s: SyncStatus, through: boolean, c: Clock): string | null {
+  return headerLine(through || !s.connected || s.problem !== null ? s : { ...s, problem: 'offline' }, c);
+}
+
 const NO_BACKUP_TEXT = 'The server has no backup yet.';
 
 /**
