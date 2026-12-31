@@ -5589,3 +5589,19 @@ Design stats-and-charts.md sections 3, 4.1, 4.2 and 7.1, table S-01.1 to S-01.9.
 D-04.8 guards the fix of D-04.6: after a server restore an offer can rightly be answered with a lower rev. Ignoring every lower rev leaves the phone with a mismatch that the daily check can't repair; the simulation's fixed seeds pass all the same, so only these tests show it.
 
 A first sync stopped by `update-app` keeps its question hidden (accepted, design 4.5, decision 435). The simulation (`tests/unit/sync/simulation.test.ts`, SYNC D-04 D-05 D-07 nothing is lost, silently changed or brought back) counts that one hidden question as told, and only if it is stored and shows once the first sync is no longer under way (seeds 266040, 267356).
+
+## #297 The newest replaced version settles a question (ADR 0086)
+
+Written before the fix. "failing" is the result on the code before it; the other rows guard what the fix must not change. The simulation's check of the questions now judges "answered" by the newest name, and accepts that a phone does not ask while the server holds an Undo, but only if that parent's last word is an answer and the other phone asks. Checked with temporary mistakes on top of a trial fix, each reported by the simulation as `question-hidden`: an Undo counted as an answer, a question with two names always hidden, every conflict question hidden, and the answer not written as a `pair:gone:` record. D-12.101 covers the "other phone asks" condition.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.95 D-04 #297 the same JSON replaced again after an answer on %s: asked | failing on "the other phone" |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.96 D-04 #297 a new phone told of both versions at once, only the older answered: it asks, and one tap settles both | failing (#297) |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.97 D-04 #297 %s, heard %s: %i questions shown | failing where the older is answered and the newest is not |
+| D-12, D-04, N-09 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.98 D-04 N-09 #297 %s: an answer, then Undo, and the question is back on this phone and on the other | failing on "the older version answered before" |
+| D-12, D-04 | 2 | `tests/unit/repo/sync-conflict.test.ts` | D-12.99 D-12.84 D-04 #297 a full list is cut: the oldest question, with only %s version answered, %s | failing on "the older" |
+| D-12, D-04 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.100 D-04 #297 one phone's clock was %s when it logged, the other phone %s: both ask about the new conflict | failing on "3 hours ahead" |
+| D-12, N-09 | 2 | `tests/unit/sync/conflict-sync.test.ts` | D-12.101 #297 the simulation's check, after an Undo, with no question on %s | passing |
+| D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: a later conflict with the same version is asked | failing (#297) |
+| D-12, D-04 | 2 | `tests/unit/sync/simulation.test.ts` | SYNC D-04 D-12 #297 seed %i: after a whole-phone restore only the restored phone asks | passing |
