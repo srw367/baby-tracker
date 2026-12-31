@@ -256,3 +256,38 @@ describe('F-01.3 (unchanged) a feed with method solids is still rejected', () =>
     expect((err as ValidationError).issues).toContainEqual({ field: 'details.method', code: 'bad-value' });
   });
 });
+
+describe('F-18.46 recentFoods with equal start times (#323, F-06)', () => {
+  /** Rows with one start. The ids run against the order of saving, so an order by id gives the wrong answer. */
+  const seed = async (foods: string[], start = NOW) => {
+    const h = await openHarness();
+    await h.entries.create(solids({ food: 'Seed' }, { start: NOW - HOUR }));
+    const proto = (await h.db.entries.toArray())[0]!;
+    const rows = foods.map((food, i) => ({
+      ...proto,
+      id: `00000000-0000-4000-8000-${String(900 - i).padStart(12, '0')}`,
+      start,
+      createdAt: NOW + i * MIN,
+      updatedAt: NOW + i * MIN,
+      localSeq: 10 + i,
+      details: { ...(proto.details as object), food },
+    }));
+    await h.db.entries.bulkPut(rows as never);
+    return h;
+  };
+
+  test('F-18.46 F-06 foods of one time come newest saved first', async () => {
+    const h = await seed(['Avocado', 'Applesauce', 'Pear']);
+    expect(await h.entries.recentFoods()).toEqual(['Pear', 'Applesauce', 'Avocado', 'Seed']);
+  });
+
+  test('F-18.46 one food saved twice with one time keeps the spelling saved last', async () => {
+    const h = await seed(['avocado', 'Avocado']);
+    expect(await h.entries.recentFoods()).toEqual(['Avocado', 'Seed']);
+  });
+
+  test('F-18.46 a later start still comes before a later save', async () => {
+    const h = await seed(['Plum'], NOW - 2 * HOUR); // saved after "Seed", for an earlier time
+    expect(await h.entries.recentFoods()).toEqual(['Seed', 'Plum']);
+  });
+});

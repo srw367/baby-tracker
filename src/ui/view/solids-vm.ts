@@ -2,6 +2,7 @@
 // (a 1-5 scale or a volume, whichever is entered), a reaction and what it was mixed with. The repository's validateEntry
 // stays the authority; these checks only let the form show a message next to the field.
 import { FOOD_NAME_MAX, SCALE_MAX, SOLIDS_VOLUME_MAX, SOLIDS_VOLUME_MIN } from '../../domain/limits';
+import { foodKey } from '../../domain/foods';
 import { hasVisibleChar, normalizeFoodName } from '../../domain/text';
 import type { LocationRef, SolidsDetails, SolidsEntry } from '../../domain/types';
 import { solidsDetailsIssues, validateEntry } from '../../domain/validate';
@@ -9,6 +10,7 @@ import type { Issue } from '../../domain/validate';
 import type { EntryPatch, NewEntryInput } from '../../repo/entries';
 import { parseVolumeText } from './bottle-vm';
 import type { FormState } from './entry-form-vm';
+import { choiceFromRef } from './entry-form-vm';
 import { resolveTime } from './time-vm';
 import { normalizeComment } from '../../domain/text';
 
@@ -27,6 +29,22 @@ export const REACTION_LABEL: Record<Reaction, string> = { none: 'None', s: 'S', 
 export const MIXED_WITH: readonly MixedWith[] = ['nothing', 'formula', 'breast_milk', 'other'];
 export const MIXED_LABEL: Record<MixedWith, string> = { nothing: 'Nothing', formula: 'Formula', breast_milk: 'Breast milk', other: 'Other' };
 const MIXED_SUMMARY: Record<MixedWith, string> = { nothing: 'Not mixed', formula: 'With formula', breast_milk: 'With breast milk', other: 'Mixed with other' };
+
+/** #323 (solids.md 17): the words of "Save and add another food". */
+export const ADD_ANOTHER_LABEL = 'Save and add another food';
+export const ANOTHER_TITLE = 'Another food';
+export const SAVED_PREFIX = 'Saved: ';
+
+/** The form for the next food of a meal: the time and place of the one just saved, nothing else. */
+export function nextFoodForm(last: SolidsEntry): FormState {
+  return { time: { mode: 'at', at: last.start, via: 'picker' }, location: { choice: choiceFromRef(last.location), makeDefault: false }, comment: '' };
+}
+
+/** The recent foods without those of the meal so far (`done`), at most `max`. */
+export function otherFoods(names: string[], done: SolidsEntry[], max: number): string[] {
+  const eaten = new Set(done.map((e) => foodKey(e.details.food)));
+  return names.filter((n) => !eaten.has(foodKey(n))).slice(0, max);
+}
 
 export interface SolidsFormState {
   food: string; // raw input text

@@ -12,7 +12,7 @@ import type { Entry } from '../../../src/domain/types';
 import { legendItems } from '../../../src/ui/charts/frame';
 import { sleepVm } from '../../../src/ui/view/stats/sleep-vm';
 import { HOUR, MIN, NOW, NY } from '../../fixtures/builders';
-import { diaper, edt, est, night, sleep, statsData } from '../../fixtures/stats';
+import { bottle, diaper, dose, edt, est, night, outing, reading, sleep, solids, statsData } from '../../fixtures/stats';
 
 const vm = (entries: Entry[], from = '2027-01-09', to = '2027-01-15', now = NOW, unreadable = 0) => {
   const data = { ...statsData(entries, { now }), unreadable };
@@ -22,7 +22,7 @@ const h = (hours: number, minutes = 0) => hours * HOUR + minutes * MIN;
 const jan = (wall: string) => est(`2027-01-${wall}`);
 
 // Sat 9 to Fri 15 (today, 10 PM). Each line says which bar of sleep per day gets it. The longest stretch of a day is
-// the sleep that ended on it: none, 10h, 10h, nothing logged, 1h, 6h, 6h.
+// the sleep that ended on it: none, 10h, 10h, no sleep ended (its bar has the night of the 11th), 1h, 6h, 6h.
 const WEEK: Entry[] = [
   night(1, jan('09 20:00'), jan('10 06:00')), //   bar 10, night 600
   sleep(2, jan('10 12:00'), jan('10 15:00')), //   bar 10, nap 180
@@ -166,7 +166,7 @@ describe('S-01.10 words', () => {
       expect(chart.columns[6]!.text).toContain('so far');
     }
     expect(perDay.columns[0]!.text).toContain('no sleep counted');
-    expect(longest.columns[3]!.text).toContain('nothing logged');
+    expect(longest.columns[3]!.text).toBe('no sleep ended');
     expect(longest.columns[1]!.text).toContain('10 h 0 min');
   });
 
@@ -182,7 +182,7 @@ describe('S-01.10 words', () => {
       expect(chart.table.rows[6]!.join(' | ')).toContain('so far');
     }
     expect(perDay.table.rows[0]!.join(' | ')).toContain('no sleep counted');
-    expect(longest.table.rows[3]!.join(' | ')).toContain('nothing logged');
+    expect(longest.table.rows[3]!.slice(1)).toEqual(['no sleep ended']);
     expect(perDay.table.rows[1]!.slice(1)).toEqual(['13 h 0 min', '10 h 0 min', '3 h 0 min']);
     expect(longest.table.rows[5]!.join(' | ')).toContain('6 h 0 min');
   });
@@ -350,5 +350,97 @@ describe('S-19.1 "What is a full day?" on the Sleep tab', () => {
     const made = sleepVm(sleepFigures(data, statsDays('2027-01-09', '2027-01-15', zone), zone), 0);
     expect(made.perDay.fullDay).toEqual(FULL_DAY);
     expect(made.longest.fullDay).toBeUndefined();
+  });
+});
+
+// #323, decision 464: "nothing logged" only if no entry starts on the day and sleep per day has no sleep for it.
+describe('S-01.47 longest stretch: "no sleep ended" or "nothing logged"', () => {
+  const later = sleep(40, jan('14 12:00'), jan('14 13:00')); // the only sleep: the days before it are before the sleep log
+  const onDay = (entries: Entry[], d: string, now = NOW) => {
+    const { longest } = vm(entries, `2027-${d}`, `2027-${d}`, now);
+    return { text: longest.columns[0]!.text, cell: longest.table.rows[0]![1] };
+  };
+  const NONE = { text: 'no sleep ended', cell: 'no sleep ended' };
+  const NOTHING = { text: 'nothing logged', cell: 'nothing logged' };
+
+  test.each([
+    ['a diaper', diaper(41, jan('12 09:00'))],
+    ['a bottle', bottle(41, jan('12 09:00'))],
+    ['solids', solids(41, jan('12 09:00'))],
+    ['an outing', outing(41, jan('12 09:00'))],
+    ['a medicine dose', dose(41, jan('12 09:00'))],
+    ['a temperature', reading(41, jan('12 09:00'))],
+  ])('S-01.47 a day with only %s and no sleep ended, after the first sleep', (_what, entry) => {
+    const first = sleep(39, jan('10 12:00'), jan('10 13:00'));
+    expect(onDay([first, entry, later], '01-12')).toEqual(NONE);
+    expect(onDay([first, entry, later], '01-11')).toEqual(NOTHING);
+  });
+
+  test('S-01.47 the same before the first sleep of the log', () => {
+    expect(onDay([diaper(41, jan('12 09:00')), later], '01-12')).toEqual(NONE);
+    expect(onDay([diaper(41, jan('12 09:00')), later], '01-11')).toEqual(NOTHING);
+  });
+
+  test('S-01.47 an empty log says "nothing logged"', () => {
+    expect(onDay([], '01-12')).toEqual(NOTHING);
+  });
+
+  test('S-01.48 D-11 midnight: 00:00 is the new day, the millisecond before is the old one', () => {
+    const at = jan('12 00:00');
+    expect(onDay([diaper(41, at), later], '01-12')).toEqual(NONE);
+    expect(onDay([diaper(41, at), later], '01-11')).toEqual(NOTHING);
+    expect(onDay([diaper(41, at - 1), later], '01-11')).toEqual(NONE);
+    expect(onDay([diaper(41, at - 1), later], '01-12')).toEqual(NOTHING);
+  });
+
+  test('S-01.48 D-10 D-11 a diaper logged at 10 PM in Los Angeles counts on the next day of the home zone', () => {
+    const entry = diaper(41, Date.parse('2027-01-11T22:00:00-08:00'), { startZone: 'America/Los_Angeles' });
+    expect(onDay([entry, later], '01-12')).toEqual(NONE);
+    expect(onDay([entry, later], '01-11')).toEqual(NOTHING);
+  });
+
+  test('S-01.48 the 23 hour day of 14 March 2027: 12:30 AM on the 15th is not on the 14th', () => {
+    const now = edt('2027-03-20 12:00');
+    const entry = diaper(41, edt('2027-03-15 00:30'));
+    expect(onDay([entry], '03-15', now)).toEqual(NONE);
+    expect(onDay([entry], '03-14', now)).toEqual(NOTHING);
+  });
+
+  test('S-01.49 D-05 a deleted entry is not something logged', () => {
+    expect(onDay([diaper(41, jan('12 09:00'), { deleted: 1 }), later], '01-12')).toEqual(NOTHING);
+  });
+
+  test('S-01.53 a sleep timer running over 24 h is left out, and the day it started on says "no sleep ended"', () => {
+    const timer = sleep(41, jan('12 09:00'), null);
+    expect(onDay([timer], '01-12')).toEqual(NONE);
+    expect(onDay([timer], '01-11')).toEqual(NOTHING);
+    expect(onDay([sleep(41, jan('12 09:00'), null, 'nap', { deleted: 1 })], '01-12')).toEqual(NOTHING);
+  });
+
+  test('S-01.49 an entry ahead of the clock is not something logged yet', () => {
+    expect(onDay([diaper(41, jan('15 23:00')), later], '01-15').text).toBe('nothing logged yet');
+  });
+
+  test('S-01.50 today with something logged and no sleep ended says "no sleep ended", not "nothing logged"', () => {
+    const got = onDay([diaper(41, jan('15 09:00')), later], '01-15');
+    expect(got).toEqual({ text: 'no sleep ended yet', cell: 'no sleep ended yet' });
+  });
+
+  test('S-01.52 a day with sleep in its bar and no entry of its own says "no sleep ended", not "nothing logged"', () => {
+    const bedtime = night(39, jan('11 21:00'), jan('11 23:30')); // in the bar of the 12th, ended on the 11th
+    const { perDay, longest } = vm([bedtime, later], '2027-01-12', '2027-01-12');
+    expect(perDay.columns[0]!.text).toBe('2 h 30 min: night before 2 h 30 min, naps 0 min, first day');
+    expect([longest.columns[0]!.text, longest.table.rows[0]![1]]).toEqual(['no sleep ended', 'no sleep ended']);
+  });
+
+  test('S-01.52 the same today: a bedtime of last evening is sleep the card shows', () => {
+    const bedtime = night(39, jan('14 21:00'), jan('14 23:30'));
+    expect(onDay([bedtime], '01-15')).toEqual({ text: 'no sleep ended yet', cell: 'no sleep ended yet' });
+  });
+
+  test('S-01.51 sleep per day keeps its own words on such a day, and the key is unchanged', () => {
+    const { perDay, longest } = vm([diaper(41, jan('12 09:00')), later], '2027-01-12', '2027-01-12');
+    expect(perDay.columns[0]!.text).toBe('no sleep counted');
+    expect(legendItems(longest).map((i) => i.text)).toEqual(['nothing logged, or no sleep ended']);
   });
 });

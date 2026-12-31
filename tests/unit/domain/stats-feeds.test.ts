@@ -645,3 +645,70 @@ describe('S-02.1 S-13 the figures of a day are those Home shows', () => {
     });
   });
 });
+
+// #323, decision 463 (ADR 0085 amendment 1): a pair of two solids with the very same start is not a time between feeds.
+describe('S-02.13 the foods of one meal are no pair of their own', () => {
+  const at = (hhmm: string) => est(`2027-01-12 ${hhmm}`);
+  const older = oz(1, est('2027-01-10 09:00'), 4); // two days back: no pair comes from the day before the 12th
+  const one = (entries: Entry[]) => figures(entries, '2027-01-12', '2027-01-12');
+
+  test('S-02.13 feeds at 8, 11, 11 (two foods) and 2 PM are 4 feeds, 3 h apart', () => {
+    const got = one([older, oz(2, at('08:00'), 4), solids(3, at('11:00')), solids(4, at('11:00')), oz(5, at('14:00'), 4)]);
+    expect(counts(got.days[0]!)).toEqual([4, 0, 2, 2]);
+    expect(perDay(got)).toEqual([180]);
+  });
+
+  test('S-02.13 the range average and the pairs count follow the same rule on a full day', () => {
+    // 8:00, 11:00 (two foods), 2 PM, 8 PM: pairs 180, 180, 360 = 720 min / 3 = 4 h. With the meal as a pair: 3 h.
+    const got = one([older, oz(2, at('08:00'), 4), solids(3, at('11:00')), solids(4, at('11:00')), oz(5, at('14:00'), 4), oz(6, at('20:00'), 4)]);
+    expect([got.days[0]!.state, got.days[0]!.feedCount]).toEqual(['counted', 5]);
+    expectBetween(got, 720, 3);
+    expect(perDay(got)).toEqual([240]);
+  });
+
+  test('S-02.14 two solids 1 minute apart are a pair, as before', () => {
+    // 180 + 1 + 179 = 360 min / 3 = 2 h.
+    const got = one([older, oz(2, at('08:00'), 4), solids(3, at('11:00')), solids(4, at('11:01')), oz(5, at('14:00'), 4)]);
+    expect(perDay(got)).toEqual([120]);
+  });
+
+  test('S-02.15 a breast feed and a solid at the same start count as 0, as before; so do two bottles', () => {
+    for (const milk of [nursing(3, at('11:00'), at('11:15')), oz(3, at('11:00'), 2)]) {
+      const other = milk.kind === 'feed' && milk.details.method === 'bottle' ? oz(4, at('11:00'), 2) : solids(4, at('11:00'));
+      // 180 + 0 + 180 = 360 min / 3 = 2 h.
+      expect(perDay(one([older, oz(2, at('08:00'), 4), milk, other, oz(5, at('14:00'), 4)]))).toEqual([120]);
+    }
+  });
+
+  test('S-02.16 three foods at one time are one moment: 8, 11 (three foods) and 2 PM average 3 h', () => {
+    const got = one([older, oz(2, at('08:00'), 4), solids(3, at('11:00')), solids(4, at('11:00')), solids(5, at('11:00')), oz(6, at('14:00'), 4)]);
+    expect(got.days[0]!.feedCount).toBe(5);
+    expect(perDay(got)).toEqual([180]);
+  });
+
+  test('S-02.17 a bottle and two foods at one time give one 0, whichever was stored first', () => {
+    // 8:00, then bottle and two foods at 11:00, then 2 PM: pairs 180, 0 (the bottle and the meal), 180 = 2 h.
+    const milk = oz(3, at('11:00'), 2);
+    const a = solids(4, at('11:00'));
+    const b = solids(5, at('11:00'));
+    for (const atEleven of [[milk, a, b], [a, milk, b], [a, b, milk]]) {
+      const got = one([older, oz(2, at('08:00'), 4), ...atEleven, oz(6, at('14:00'), 4)]);
+      expect(perDay(got), atEleven.map((e) => e.kind).join()).toEqual([120]);
+    }
+  });
+
+  test('S-02.18 a meal alone on the first day has no time between feeds: null, not 0', () => {
+    const got = one([solids(2, at('11:00')), solids(3, at('11:00'))]);
+    expect([got.days[0]!.feedCount, got.days[0]!.betweenMs, got.between.pairs]).toEqual([2, null, 0]);
+  });
+
+  test('S-02.18 a meal at midnight pairs once with the last feed of the logged day before (D-11)', () => {
+    const got = one([oz(1, est('2027-01-11 23:00'), 4), solids(2, at('00:00')), solids(3, at('00:00'))]);
+    expect(perDay(got)).toEqual([60]);
+  });
+
+  test('S-02.18 D-10 a meal is one time also when the two foods were logged in different zones', () => {
+    const got = one([older, oz(2, at('08:00'), 4), solids(3, at('11:00')), solids(4, at('11:00'), { startZone: 'America/Los_Angeles' }), oz(5, at('14:00'), 4)]);
+    expect(perDay(got)).toEqual([180]);
+  });
+});

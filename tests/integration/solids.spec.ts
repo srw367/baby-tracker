@@ -3,7 +3,7 @@ import { test, expect, devices, type Page } from '@playwright/test';
 import {
   CHIP_15, COULDNT_LOAD, HOUR, MIN, NY, T, allEntries, backBtn, boxOf, btn, darkScan, entryOf, expectNewToast, fixClock, getAll, goTo, group, main, ofKind,
   open, openComment, putRaw, saveBtn, seedDiaper, toast, type Stored, measureControls,
-} from './support';
+  aimedTap, burstOver } from './support';
 
 // #33 log solids (F-01 solids part, F-18; docs/design/solids.md 6, 13). WebKit, iPhone profile, `vite preview` of the production build.
 // Synthetic data only. Stored data is read and seeded with the raw IndexedDB API (no test hooks in the app).
@@ -35,6 +35,7 @@ async function fillRequired(page: Page, food = 'Banana', liking = 4, scale = 3) 
   await foodBox(page).fill(food);
   await likingBtn(page, liking).click();
   await scaleBtn(page, scale).click();
+  await burstOver(page); // the next tap is usually Save
 }
 async function seedSolidsRaw(page: Page, id: string, details: unknown, over: Record<string, unknown> = {}) {
   const meta = (await getAll<{ key: string; value: string }>(page, 'deviceMeta')).find((x) => x.key === 'deviceId');
@@ -69,7 +70,7 @@ test('F-18.21 each reaction None, S, M, L stores none, s, m, l; all other fields
     await open(page, baseURL, '#/log/solids');
     await fillRequired(page, `Food ${i}`, 2, 5);
     await reactionBtn(page, label).click();
-    await saveBtn(page).click();
+    await aimedTap(saveBtn(page));
     await expect(toast(page)).toContainText('Solids logged');
   }
   const stored = (await solidsOf(page)).sort((a, b) => dOf(a).food.localeCompare(dOf(b).food));
@@ -107,7 +108,7 @@ test('F-18.23 scale 3 and oz 1.5 store as entered; typing 2 oz then choosing 4 o
   await volumeBox(page).fill('2');
   await btn(page, '1–5').click();
   await scaleBtn(page, 4).click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   const by = Object.fromEntries((await solidsOf(page)).map((e) => [dOf(e).food, dOf(e).amount]));
   expect(by).toEqual({ Pear: { value: 3, unit: 'scale' }, Peas: { value: 1.5, unit: 'oz' }, Rice: { value: 4, unit: 'scale' } });
@@ -132,7 +133,7 @@ test('F-18.24a mixed-with Nothing saves', async ({ page, context, baseURL }) => 
   await open(page, baseURL, '#/log/solids');
   await fillRequired(page, 'Food');
   await mixedBtn(page, 'Nothing').click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['nothing']);
 });
@@ -142,7 +143,7 @@ test('F-18.24b mixed-with Formula saves', async ({ page, context, baseURL }) => 
   await open(page, baseURL, '#/log/solids');
   await fillRequired(page, 'Food');
   await mixedBtn(page, 'Formula').click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['formula']);
 });
@@ -152,7 +153,7 @@ test('F-18.24c mixed-with Breast milk saves', async ({ page, context, baseURL })
   await open(page, baseURL, '#/log/solids');
   await fillRequired(page, 'Food');
   await mixedBtn(page, 'Breast milk').click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['breast_milk']);
 });
@@ -162,7 +163,7 @@ test('F-18.24d mixed-with Other saves', async ({ page, context, baseURL }) => {
   await open(page, baseURL, '#/log/solids');
   await fillRequired(page, 'Food');
   await mixedBtn(page, 'Other').click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   expect((await solidsOf(page)).map((e) => dOf(e).mixedWith)).toEqual(['other']);
 });
@@ -204,7 +205,7 @@ test('F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; t
     await open(page, baseURL, '#/log/solids');
     await fillRequired(page, food);
     await group(page, 'Time').getByRole('button', { name: new RegExp(`^[-−]${mins} min`) }).click();
-    await saveBtn(page).click();
+    await aimedTap(saveBtn(page));
     await expect(toast(page)).toContainText('Solids logged');
   }
   await open(page, baseURL, '#/log/solids');
@@ -214,7 +215,7 @@ test('F-18.26 after logging Banana then Oatmeal the chips are Oatmeal, Banana; t
   await expect(chips(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
   await likingBtn(page, 2).click();
   await scaleBtn(page, 1).click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   expect((await solidsOf(page)).filter((e) => dOf(e).food === 'Banana')).toHaveLength(2);
 });
@@ -336,7 +337,7 @@ test('F-18.27 "-15 min" stores start = now - 15 min; "Now" stores the current ti
   await open(page, baseURL, '#/log/solids');
   await fillRequired(page, 'Past');
   await group(page, 'Time').getByRole('button', { name: CHIP_15 }).click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids logged');
   await open(page, baseURL, '#/log/solids');
   await fillRequired(page, 'Now');
@@ -372,7 +373,7 @@ test('F-18.29 toast "Solids logged · Banana · 10:00 PM"; Edit opens "Edit soli
   await expect(likingBtn(page, 4)).toHaveAttribute('aria-pressed', 'true');
   await context.clock.setFixedTime(new Date(T + MIN));
   await likingBtn(page, 2).click();
-  await saveBtn(page).click();
+  await aimedTap(saveBtn(page));
   await expect(toast(page)).toContainText('Solids updated');
   const all = await solidsOf(page);
   expect(all).toHaveLength(1);

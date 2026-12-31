@@ -261,6 +261,15 @@ export async function expectNewToast(page: Page, act: () => Promise<unknown>, te
 }
 export const timers = (page: Page) => page.locator('section[aria-label="Running timers"]');
 export const saveBtn = (page: Page) => btn(page, 'Save');
+/**
+ * A test taps faster than a parent. Save scrolled to the spot of the last tap on a chip or rating, within 400 ms, is
+ * one more tap of a burst and the app rightly ignores it (ADR 0050): wait it out before the next aimed tap.
+ */
+export const burstOver = (page: Page) => page.waitForTimeout(450);
+export async function aimedTap(button: Locator) {
+  await burstOver(button.page());
+  await button.click();
+}
 export const stopBtn = (page: Page) => main(page).getByRole('button', { name: /^Stop/ });
 export const backBtn = (page: Page) => page.getByRole('button', { name: /back/i });
 export const changeBtn = (page: Page) => btn(page, 'Change');
