@@ -76,7 +76,8 @@ function patternVm(data: StatsData, days: readonly StatsDay[], homeZone: IanaZon
     // Only when the clocks go back can a clock time be one of two.
     const clock = (t: UtcMs) => (d.clockChange === 'back' ? clockLabel(t, homeZone) : formatClock(t, homeZone)).replace(/ (?=[AP]M)/, '\u00a0');
     // A sleep cut at now is running, or ends later.
-    const sleeps = d.sleeps.map((p) => `${clock(p.start)} to ${p.end === data.now ? 'now' : clock(p.end)}`);
+    // A narrow column breaks before "to", so the second line is seen to belong to the first.
+    const sleeps = d.sleeps.map((p) => `${clock(p.start)} to\u00a0${p.end === data.now ? 'now' : clock(p.end)}`);
     const feeds = d.feeds.map((f) => `${clock(f.start)}${f.solids ? ' solids' : ''}`);
     const mark = markOf(d);
     return [

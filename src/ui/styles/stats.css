@@ -77,9 +77,9 @@
 .pattern .feed.solids { fill: none; stroke: var(--text); stroke-width: 1.2; }
 .pattern .no-sleep { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 3; }
 .pattern .now { stroke: var(--accent); stroke-width: 1.5; }
-/* Words over lines keep a rim of the card's colour, of the band's on the chosen row. */
-.pattern .over { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
-.pattern .chosen-row .over { stroke: var(--surface-2); }
+/* Behind words on a line: the card's colour, the band's on the chosen row. */
+.pattern .behind { fill: var(--surface); }
+.pattern .chosen-row .behind { fill: var(--surface-2); }
 .swatch.dot, .swatch.ring { width: 8px; height: 8px; border-radius: 50%; }
 .swatch.dot { background: var(--text); }
 .swatch.ring { border: 1.5px solid var(--text); }

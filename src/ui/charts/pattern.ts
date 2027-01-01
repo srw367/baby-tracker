@@ -28,9 +28,12 @@ const HOURS = ['12 AM', '6 AM', '12 PM', '6 PM'];
 /** A short sleep stays visible. */
 const LEAST_BAR = 1.5;
 
-/** `gutter` holds the day's label and the mark of the chosen day. */
+/** The width behind "no sleep logged" that the dashed line and the grid don't cross. */
+const WORDS = 94;
+
+/** `gutter` holds the day's label and the mark of the chosen day, `pad` is the band's room around a row. */
 const sizeOf = (rows: number) =>
-  rows > 7 ? { pitch: 18, bar: 8, dot: 2.5, gutter: 56 } : { pitch: 27, bar: 12, dot: 3, gutter: 44 };
+  rows > 7 ? { pitch: 18, bar: 8, dot: 2.5, gutter: 56, pad: 2 } : { pitch: 27, bar: 12, dot: 3, gutter: 44, pad: 3 };
 
 function legend(vm: PatternVm): LegendItem[] {
   const feeds = vm.rows.flatMap((r) => r.feeds);
@@ -44,11 +47,12 @@ function legend(vm: PatternVm): LegendItem[] {
 
 /** `row` is the place in the drawing, from the top. */
 function markRow(svg: SVGSVGElement, rows: number, row: number): void {
-  const { pitch, bar, dot } = sizeOf(rows);
+  const { pitch, bar, dot, pad } = sizeOf(rows);
   const top = TOP + row * pitch;
   const band = svg.querySelector('rect.chosen')!;
-  band.setAttribute('y', String(top - 1));
-  band.setAttribute('height', String(pitch - 1));
+  // A row's marks reach from 1 px under its top to the foot of the bar.
+  band.setAttribute('y', String(top + 1 - pad));
+  band.setAttribute('height', String(2 * dot + 2 + bar + 2 * pad));
   const line = svg.querySelector('rect.chosen-line')!;
   line.setAttribute('y', String(top + 1));
   line.setAttribute('height', String(2 * dot + 2 + bar));
@@ -61,7 +65,7 @@ function markRow(svg: SVGSVGElement, rows: number, row: number): void {
 function draw(vm: PatternVm, width: number, chosen: number): SVGSVGElement {
   const count = vm.rows.length;
   const { pitch, bar, dot, gutter } = sizeOf(count);
-  const right = width - 1;
+  const right = width - dot - 1; // a dot just before midnight stays whole
   const x = (minute: number) => gutter + (minute / DAY_MIN) * (right - gutter);
   const bottom = TOP + count * pitch;
   const svg = s('svg', { class: 'pattern', width, height: bottom, role: 'img', 'aria-label': vm.title });
@@ -92,14 +96,16 @@ function draw(vm: PatternVm, width: number, chosen: number): SVGSVGElement {
     }
     if (nowX !== null) {
       g.append(s('line', { class: 'now', x1: nowX, x2: nowX, y1: top, y2: barTop + bar + 1 }));
-      // Right of the line there is nothing logged yet; near midnight there is no room for the word.
+      // Right of the line there is nothing logged yet. Near midnight there is no room for the word there, and left of
+      // the line it would be on the day's sleep: it goes up beside the hours (today is the top row).
       const after = nowX + 30 <= width;
-      g.append(s('text', { class: 'over', x: after ? nowX + 4 : nowX - 4, y: middle + 4, 'text-anchor': after ? 'start' : 'end' }, 'now'));
+      g.append(s('text', after ? { x: nowX + 4, y: middle + 4 } : { x: width, y: top - TOP + 11, 'text-anchor': 'end' }, 'now'));
     }
     if (r.bars.length === 0) {
       // Early in the day the line of now would cross the words.
-      const from = nowX !== null && nowX < gutter + 100 ? nowX + 34 : gutter + 8;
-      g.append(s('text', { class: 'over', x: from, y: middle + 4 }, 'no sleep logged'));
+      const from = nowX !== null && nowX < gutter + WORDS + 6 ? nowX + 34 : gutter + 8;
+      g.append(s('rect', { class: 'behind', x: from - 3, y: middle - 7, width: WORDS, height: 14 }));
+      g.append(s('text', { x: from, y: middle + 4 }, 'no sleep logged'));
     }
     svg.append(g);
   });

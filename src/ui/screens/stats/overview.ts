@@ -9,6 +9,9 @@ import { overviewVm } from '../../view/stats/overview-vm';
 import { shownDay } from '../../view/stats/shared';
 import type { DayChoice, StatsTab } from './tab';
 
+/** A value that does not fit on a line breaks between wet and dirty, not between a word and its number. */
+const value = (text: string): string => unbroken(text).replace(/(Wet|Dirty) /g, '$1\u00a0').replace(/ a day$/, '\u00a0a\u00a0day');
+
 export function overviewTab(choice: DayChoice): StatsTab {
   const pattern = cardFrame(patternCard, {
     choose(day: DayKey) {
@@ -42,7 +45,7 @@ export function overviewTab(choice: DayChoice): StatsTab {
           h(
             'div',
             { class: 'average-row' },
-            h('p', { class: 'average-value' }, h('span', {}, r.label), ' ', h('strong', {}, unbroken(r.value))),
+            h('p', { class: 'average-value' }, h('span', {}, r.label), ' ', h('strong', {}, value(r.value))),
             ...r.detail.map((d) => h('p', { class: 'muted' }, d)),
           ),
         ),
