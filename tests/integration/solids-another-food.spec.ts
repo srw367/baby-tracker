@@ -363,3 +363,32 @@ test('F-18.56 a form left while its write is still running hands nothing to a la
   await expect(group(page, 'Time')).toContainText('Now · 10:00 PM');
   expect(await foodsOf(page)).toEqual(['Avocado']);
 });
+
+test('F-18.47 a second tap on "Save and add another food" does not take the focus from "Saved: ..." (#316)', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  await fill(page, 'Avocado');
+  await addAnother(page, 'Avocado');
+  const food = (await foodBox(page).boundingBox())!;
+  await fill(page, 'Applesauce');
+  // Scrolled so that the button is where the next form has its Food field.
+  const y = food.y + food.height / 2;
+  await againBtn(page).evaluate((el, y) => {
+    document.body.style.paddingBottom = '1000px';
+    const r = el.getBoundingClientRect();
+    window.scrollBy(0, r.top + r.height / 2 - y);
+  }, y);
+  const at = (await againBtn(page).boundingBox())!;
+  const x = at.x + at.width / 2;
+  await page.touchscreen.tap(x, at.y + at.height / 2);
+  await page.waitForTimeout(150);
+  await expect(heading(page, 'Another food')).toBeVisible();
+  const under = await page.evaluate(([x, y]) => (document.elementFromPoint(x!, y!) as HTMLElement).tagName, [x, at.y + at.height / 2]);
+  expect(under, 'the second tap lands on the Food field').toBe('INPUT');
+  await page.touchscreen.tap(x, at.y + at.height / 2);
+  await expect(foodBox(page)).not.toBeFocused();
+  await expect(savedLine(page, 'Avocado, Applesauce')).toBeFocused();
+  // A tap meant for the field, later, works as ever.
+  await page.waitForTimeout(900);
+  await page.touchscreen.tap(x, at.y + at.height / 2);
+  await expect(foodBox(page)).toBeFocused();
+});

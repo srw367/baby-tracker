@@ -53,6 +53,10 @@ let nextId = 0;
  * and clears them as it mounts. Held in memory only: a closed app forgets the meal (ADR 0089).
  */
 let handedOver: SolidsEntry[] = [];
+/** Where and when that button was tapped: a second tap there must not put the focus in the next form's Food field. */
+let handedTap: { x: number; y: number; at: number } | null = null;
+const SECOND_TAP_MS = 800;
+const SECOND_TAP_PX = 24;
 
 /** Five buttons 1-5 in one row with the end labels under 1 and 5. `onPick` gets the new value. */
 function scaleRow(label: string, labels: { 1: string; 5: string }, value: () => number | null, onPick: (n: number) => void) {
@@ -78,6 +82,8 @@ export const logSolids: Screen = (root, ctx, route) => {
   const id = route.name === 'log' ? route.id : undefined;
   const meal = handedOver;
   handedOver = [];
+  const tapped = handedTap;
+  handedTap = null;
 
   const missing = (why: keyof typeof ENTRY_GONE_TEXT) => {
     const go = h('button', { type: 'button', class: 'btn' }, 'Home');
@@ -214,7 +220,17 @@ export const logSolids: Screen = (root, ctx, route) => {
       showErr(foodError, '');
       paintChips();
     });
-    const foodField = h('div', { class: 'field' }, h('label', { class: 'field-label', for: foodId }, 'Food'), foodInput, foodError, chipsEl);
+    const foodLabel = h('label', { class: 'field-label', for: foodId }, 'Food');
+    // The text field is outside the tap-burst guard (ADR 0050), so this one tap is refused here (#316).
+    const refuseSecondTap = (e: MouseEvent) => {
+      if (!tapped || performance.now() - tapped.at >= SECOND_TAP_MS) return;
+      if (Math.abs(e.clientX - tapped.x) <= SECOND_TAP_PX && Math.abs(e.clientY - tapped.y) <= SECOND_TAP_PX) e.preventDefault();
+    };
+    for (const el of [foodLabel, foodInput] as HTMLElement[]) {
+      el.addEventListener('mousedown', refuseSecondTap);
+      el.addEventListener('click', refuseSecondTap);
+    }
+    const foodField = h('div', { class: 'field' }, foodLabel, foodInput, foodError, chipsEl);
     // The chips and everything below them stay hidden until the recent foods are read (#189).
     // The meal's own foods are not offered again, and Undo takes a food out of the line.
     const unwatch = watchLateList(
@@ -356,7 +372,8 @@ export const logSolids: Screen = (root, ctx, route) => {
       for (const b of buttons) b.disabled = on;
     };
     /** Both buttons save the same way; `another` then opens the form for the next food. */
-    const submit = (another: boolean) => {
+    const submit = (another: boolean, tap: MouseEvent) => {
+      const at = { x: tap.clientX, y: tap.clientY, at: performance.now() };
       if (busy) return;
       busy = true;
       disable(true);
@@ -402,7 +419,10 @@ export const logSolids: Screen = (root, ctx, route) => {
               ...(another ? {} : { action: { label: 'Edit', run: () => ctx.nav.go({ name: 'log', kind: 'solids', id: entry.id }), opensScreen: true } }),
             });
             // A screen that was left hands nothing over (#75).
-            if (another && !disposed && entry.kind === 'solids') handedOver = [...meal, entry];
+            if (another && !disposed && entry.kind === 'solids') {
+              handedOver = [...meal, entry];
+              handedTap = at;
+            }
           }
           ctx.nav.finish(editing ? returnRoute(ctx) : another ? { name: 'log', kind: 'solids' } : { name: 'home' });
         } catch (e) {
@@ -420,8 +440,8 @@ export const logSolids: Screen = (root, ctx, route) => {
         }
       })();
     };
-    save.addEventListener('click', () => submit(false));
-    again?.addEventListener('click', () => submit(true));
+    save.addEventListener('click', (e) => submit(false, e));
+    again?.addEventListener('click', (e) => submit(true, e));
 
     cleanup = () => {
       unwatch();
