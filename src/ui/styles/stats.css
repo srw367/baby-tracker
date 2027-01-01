@@ -93,16 +93,18 @@
 /* Home and away, and by place (4.7). A narrow card, or large text in it, puts each place above its three figures. */
 .place-box { container-type: inline-size; }
 .place-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: min(0.85rem, 4.4vw); font-variant-numeric: tabular-nums; }
-.place-table th, .place-table td { padding: 6px 2px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; font-weight: normal; }
+/* The line is the row's, so that it is one line across, also beside the empty first cell. */
+.place-table tr { border-top: 1px solid var(--border); }
+.place-table th, .place-table td { padding: 6px 2px; text-align: left; vertical-align: top; font-weight: normal; }
 .place-table thead th { color: var(--text-muted); font-weight: 600; vertical-align: bottom; }
 .place-table th:first-child { width: 27%; overflow-wrap: anywhere; }
 .place-table tbody th { font-weight: 600; }
 .place-table .behind { display: block; font-size: 0.85em; }
 @container (max-width: 17.5em) {
   .place-table, .place-table thead, .place-table tbody { display: block; }
-  .place-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
-  .place-table th, .place-table td { border-top: 0; }
+  .place-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 6px; }
   .place-table th:first-child { grid-column: 1 / -1; width: auto; padding-bottom: 0; }
+  .place-table tbody td { padding-top: 2px; }
   .place-table thead th:first-child { display: none; }
 }
 .compare { margin: var(--sp-2) 0; }

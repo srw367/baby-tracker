@@ -43,7 +43,7 @@ export function sleepPlacesVm(figures: PlaceFigures, which: Which): { compare: P
     // The difference of the two figures as shown.
     const difference = Math.round(a.mean! * 10) - Math.round(h.mean! * 10);
     const was = difference === 0 ? 'the same' : `${Math.abs(difference) / 10} ${difference > 0 ? 'higher' : 'lower'}`;
-    sentence = `Away, put-down was ${was} (${score(a.mean!)} ${held(`from ${a.entries}`)}, ${held(`Home ${score(h.mean!)}`)} ${held(`from ${h.entries}`)}).`;
+    sentence = `Away, put-down was ${was} (${held(`${score(a.mean!)} from ${a.entries}`)}, ${held(`Home ${score(h.mean!)} from ${h.entries}`)}).`;
   }
 
   const left = naps ? 0 : figures.night.twoPlaces;
