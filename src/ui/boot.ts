@@ -14,6 +14,8 @@ import type { ServerParts } from './context';
 import { BootTimeoutError, classifyBootError, createWatchdog } from './boot-error';
 import type { BootErrorKind } from './boot-error';
 import { createFormGuard } from './form-guard';
+import { startOpeningLog } from './opening-log';
+import type { OpeningEnv } from './opening-log';
 import { watch } from './live';
 import { createReloadRule } from './reload-rule';
 import { parseRoute } from './router';
@@ -75,6 +77,20 @@ export async function boot(env: BootEnv): Promise<void> {
     onKept: () => void update?.check(),
   });
 
+  // The record of this opening (#325, design pwa-shell.md 14.3). Its calls never throw and, when the start is quick,
+  // touch no storage before ready.
+  let restarting = false; // the update client has asked for its reload: it may have stopped waiting for it since
+  const openings = startOpeningLog({
+    storage: () => localStorage,
+    now: env.now,
+    elapsed: () => performance.now(),
+    doc: document,
+    win: window,
+    worker: () => (env.container?.controller ?? null) as ReturnType<OpeningEnv['worker']>,
+    applying: () => restarting || update?.state() === 'applying',
+  });
+  openings.mark(); // app files: the page, style and script are here
+
   // Design 7.4.2: until openDb settles no screen is final, and while an upgrade runs nothing may reload.
   let step: OpenStep = 'open';
   let opening = false; // openDb has not settled
@@ -87,6 +103,7 @@ export async function boot(env: BootEnv): Promise<void> {
       if (!upgrading) env.reload(); // a tap already on its way to a screen the upgrade has replaced
     };
     renderError(root, kind, retry, e instanceof BootTimeoutError ? e.step : undefined);
+    openings.failed();
     return kind;
   };
   // Shows the timeout screen and goes on waiting for the same openDb.
@@ -95,6 +112,7 @@ export async function boot(env: BootEnv): Promise<void> {
   });
   const onStep = (s: OpenStep) => {
     step = s;
+    if (s === 'blocked') openings.blocked();
     if (s === 'upgrade') {
       upgrading = true;
       watchdog.stop(); // a running upgrade is not timed
@@ -142,13 +160,17 @@ export async function boot(env: BootEnv): Promise<void> {
     update = createUpdateClient({
       container: env.container,
       session: env.session,
-      reload: rule.autoReload,
+      reload: () => {
+        restarting = true;
+        rule.autoReload();
+      },
       now: env.now,
       forms,
       writes,
       screen: () => (['log', 'catch-up'].includes(parseRoute(location.hash).name) ? 'form' : 'main'),
     });
     await update.applyAtBoot();
+    openings.mark(); // update check
 
     opening = true;
     watchdog.start();
@@ -160,6 +182,7 @@ export async function boot(env: BootEnv): Promise<void> {
       watchdog.stop();
       updating.end();
     }
+    openings.mark(); // saved data
     // The device id is stored by openDb's seeding; the dependency here is never used for writes.
     const deviceId = await createSettingsRepository(db, defaultDeps('00000000-0000-4000-8000-000000000000')).getDeviceId();
     const deps = defaultDeps(deviceId);
@@ -178,6 +201,7 @@ export async function boot(env: BootEnv): Promise<void> {
     if (done) return;
     root.dataset.state = 'ready';
     performance.mark('bt:usable');
+    openings.ready(); // first screen; saved after this, not in it
     done = true;
     running = true;
     window.removeEventListener('unhandledrejection', onRejection);

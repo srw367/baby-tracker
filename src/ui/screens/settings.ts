@@ -7,6 +7,7 @@ import type { BabyState } from '../../repo/settings';
 import { createConfirmBar } from '../components/confirm-bar';
 import { createExportPanel } from '../components/export-panel';
 import { createHomeZoneField } from '../components/home-zone-field';
+import { createOpeningTimes } from '../components/opening-times';
 import { SHOW_LIMIT_MS } from '../components/late-list';
 import { renderTempStatus } from '../components/temp-location-banner';
 import type { Screen } from '../context';
@@ -290,6 +291,8 @@ export const settings: Screen = (root, ctx) => {
   // The home server (home build only). Above Baby's box, so it is shown with the other sections.
   const server = ctx.server?.settingsSection(ctx);
   if (server) root.append(server.el);
+
+  root.append(createOpeningTimes()); // how long the app took to open (#325)
 
   // Birth date and sex (design outings-and-growth.md 2.3): shown only when something is stored, so that it can be cleared.
   // The screen is told that it is there and never what it says.

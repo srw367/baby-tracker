@@ -145,7 +145,7 @@ async function pauseClock(page: Page) {
 const sections = (page: Page) => page.locator('main > section');
 const shown = (page: Page) => page.locator('main > section:visible');
 const babySection = (page: Page) => page.locator('main section[aria-labelledby="baby-h"]');
-const SECTIONS = 5; // Location, Units, Home time zone, This phone's name, Data
+const SECTIONS = 6; // Location, Units, Home time zone, This phone's name, Data, Opening times (#325)
 // Moves the stopped clock on 1 ms at each try until `done` holds. A read that ends late leaves a timer behind (liveQuery
 // delivers on one), so one single run of the clock can miss it. At 20 ms a try, a poll's 5 s hold at most 251 tries, so
 // the two calls a test makes at most stay well short of the app's 1 s limit, however slow the machine is.

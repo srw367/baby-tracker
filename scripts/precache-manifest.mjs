@@ -20,9 +20,10 @@ function included(path) {
 /** files: Array<{ path, bytes }>, path relative to dist/ with '/' separators. */
 export function computeManifest(files) {
   const kept = files.filter((f) => included(f.path)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  const lines = kept.map((f) => `${f.path}\t${sha(f.bytes)}`);
+  const hashes = kept.map((f) => sha(f.bytes)); // the worker puts back a missing file only if it matches (#325)
+  const lines = kept.map((f, i) => `${f.path}\t${hashes[i]}`);
   const version = createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16);
-  return { version, urls: kept.map((f) => f.path) };
+  return { version, urls: kept.map((f) => f.path), hashes };
 }
 
 export function listDist(dir) {

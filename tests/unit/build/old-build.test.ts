@@ -105,7 +105,7 @@ describe('D-07 P-01 N-07 the old copy (#275)', () => {
     const plain = (files: Files, dir: string) =>
       text(files, 'sw.js')
         .replaceAll((computeManifest(listDist(dir)) as { version: string }).version, 'VERSION')
-        .replace(/\[[^\]]*index\.html[^\]]*\]/g, 'LIST');
+        .replace(/\[[^\]]*index\.html[^\]]*\]/g, 'LIST').replace(/\[(?:[`'"][0-9a-f]{64}[`'"],?)+\]/g, 'HASHES') /* #325: the list's hashes */;
     expect(plain(old, oldDir)).toBe(plain(release, releaseDir));
   });
 
