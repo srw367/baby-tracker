@@ -236,6 +236,50 @@ describe('when the record is saved', () => {
     expect(w.rows()[0]!.why).toBeUndefined();
   });
 
+  it('N-04.30 ready while the update\u2019s reload is under way: why "update" stays, saved at once, the worker is not asked', async () => {
+    const w = world();
+    const log = start(w);
+    await at(300);
+    log.mark();
+    w.applying = true;
+    for (const ms of [1400, 1500]) {
+      await at(ms);
+      log.mark();
+    }
+    await at(1600);
+    log.ready();
+    expect(w.rows()[0], 'at once: the page may be gone before a later save').toMatchObject({ marks: [300, 1400, 1500, 1600], why: 'update' });
+    w.fire('pagehide');
+    await at(5000);
+    expect(w.rows()).toHaveLength(1);
+    expect(w.rows()[0]!.why).toBe('update');
+    expect(w.asked, 'the worker of the new version knows nothing of this start').toEqual([]);
+  });
+
+  it.each(['pagehide', 'visibilitychange'])('N-04.30 "Try again" after the error screen, seen as %s: the row stays an error', async (event) => {
+    const w = world();
+    const log = start(w);
+    await at(400);
+    log.failed();
+    w.visibility = 'hidden';
+    w.fire(event);
+    expect(w.rows()[0]!.why).toBe('error');
+  });
+
+  it('N-04.31 a start under way when the list is cleared is not written again', async () => {
+    const w = world();
+    const log = start(w);
+    await at(1500); // late: on record already
+    expect(w.rows()).toHaveLength(1);
+    lib.clearOpenings(w.env.storage);
+    log.mark();
+    log.blocked();
+    w.fire('pagehide');
+    log.ready();
+    await at(5000);
+    expect(w.rows()).toEqual([]);
+  });
+
   it('N-04.30 a blocked database is marked on the row', async () => {
     const w = world();
     const log = start(w);
@@ -393,6 +437,16 @@ describe('what the worker says', () => {
   it('N-04.32 a page asked for up to 1 s before t is this start, with wait 0', async () => {
     const w = await answered(reply({ shellAt: T - 1000, handedAt: T - 500 }));
     expect(w.rows()[0]!.worker).toEqual({ wait: 0, read: 500, server: 0 });
+  });
+
+  it('N-04.32 a page asked for after boot() began is another window\u2019s: "silent"', async () => {
+    const w = await answered(reply({ shellAt: T + 401, handedAt: T + 450 })); // the first mark is at 400 ms
+    expect(w.rows()[0]!.worker).toBe('silent');
+  });
+
+  it('N-04.32 a page asked for as boot() began is this start', async () => {
+    const w = await answered(reply({ shellAt: T + 400, handedAt: T + 400 }));
+    expect(w.rows()[0]!.worker).toEqual({ wait: 400, read: 0, server: 0 });
   });
 
   it('N-04.32 no handedAt gives read 0', async () => {

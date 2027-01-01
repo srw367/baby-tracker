@@ -71,6 +71,39 @@ describe('N-04.33 first and second line of an opening', () => {
     expect(await one(opened(marks as [number, number, number, number]))).toEqual({ first: `${AT} · ${total}`, second, third: [] });
   });
 
+  test.each([
+    ['999 ms shows 1.0 s and has its parts', [700, 800, 900, 999], '1.0 s', 'App files 0.7 s · Update check 0.1 s · Saved data 0.1 s · First screen 0.1 s'],
+    ['1,949 ms is not slow', [1600, 1700, 1800, 1949], '1.9 s', 'App files 1.6 s · Update check 0.1 s · Saved data 0.1 s · First screen 0.1 s'],
+    ['1,999 ms shows 2.0 s and is slow', [1700, 1800, 1900, 1999], '2.0 s, slow', 'App files 1.7 s · Update check 0.1 s · Saved data 0.1 s · First screen 0.1 s'],
+  ])('N-04.33 "slow" and the parts go by the tenth that is shown: %s', async (_name, marks, total, second) => {
+    expect(await one(opened(marks as [number, number, number, number]))).toEqual({ first: `${AT} · ${total}`, second, third: [] });
+  });
+
+  test('N-04.33 a number never wraps away from its "s": a non-breaking space in every line', async () => {
+    vi.resetModules();
+    const { openingLines } = await import('../../../src/ui/view/opening-vm');
+    const all = openingLines([
+      opened(SLOW, { ...answer(4000, 4000, 0) }),
+      opened([99700, 99800, 99900, 130000]),
+      unfinished([300], 400, { why: 'update' }),
+      unfinished([400, 500], 1800, { why: 'left' }),
+      unfinished([300, 400], 4000, { why: 'error' }),
+      unfinished([], 1000),
+    ])
+      .flatMap((l) => [l.first, l.second ?? '', ...l.third])
+      .join('\n');
+    expect(all.match(/\d s\b/g)).toBeNull();
+    expect(all.match(/\d\u00a0s\b/g)).toHaveLength(20);
+  });
+
+  test('N-04.33 a new version after the first screen was drawn: the same words, with the parts from 1 s', async () => {
+    expect(await one(opened([300, 1400, 1500, 1600], { why: 'update' }))).toEqual({
+      first: `${AT} · 1.6 s, then started again for a new version`,
+      second: 'App files 0.3 s · Update check 1.1 s · Saved data 0.1 s · First screen 0.1 s',
+      third: [],
+    });
+  });
+
   test('N-04.33 a new version: started again, and under 1 s no second line', async () => {
     expect(await one(unfinished([300], 400, { why: 'update' }))).toEqual({
       first: `${AT} · 0.4 s, then started again for a new version`,

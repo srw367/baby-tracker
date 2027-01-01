@@ -1,65 +1,9 @@
 // #325, design pwa-shell.md 14.5: a file missing from the worker's cache is put back, only as its own version's.
-// Each test serves the built app itself (dist/, port of the system's choosing), so that it can change or hold what the
-// server answers: a browser test can't reach the worker's requests in WebKit otherwise. Made-up data only.
-import { readFileSync, readdirSync } from 'node:fs';
-import { createServer, type Server, type ServerResponse } from 'node:http';
-import { extname, join, relative } from 'node:path';
-import { expect, test as base, type Page } from '@playwright/test';
+// Each test serves the built app itself (site-support.ts), so that it can change, hold or stall what the server answers.
+// Made-up data only.
+import { expect, type Page } from '@playwright/test';
+import { PRECACHED, SCRIPT, fileText, test, type Site } from './site-support';
 import { claimed, controlled } from './support';
-
-const TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.png': 'image/png',
-  '.webmanifest': 'application/manifest+json',
-  '.woff2': 'font/woff2',
-};
-
-const FILES = readdirSync('dist', { recursive: true, withFileTypes: true })
-  .filter((f) => f.isFile())
-  .map((f) => relative('dist', join(f.parentPath, f.name)).replaceAll('\\', '/'));
-const PRECACHED = FILES.filter((f) => f !== 'sw.js').sort();
-const SCRIPT = PRECACHED.find((f) => f.startsWith('assets/') && f.endsWith('.js'))!;
-
-interface Site {
-  url: string;
-  /** Answered instead of the built file, by path under the app. */
-  other: Map<string, string>;
-  /** The next request for this path is not answered until the returned function is called. */
-  holdOnce(path: string): { asked: Promise<void>; release(): void };
-}
-
-const test = base.extend<{ site: Site }>({
-  site: async ({}, use) => {
-    const other = new Map<string, string>();
-    const holds = new Map<string, (res: ServerResponse, send: () => void) => void>();
-    const server: Server = createServer((req, res) => {
-      const path = new URL(req.url!, 'http://x').pathname.replace(/^\/baby-tracker\//, '') || 'index.html';
-      const send = () => {
-        const body = other.get(path) ?? (FILES.includes(path) ? readFileSync(join('dist', path)) : undefined);
-        res.writeHead(body === undefined ? 404 : 200, { 'content-type': TYPES[extname(path)] ?? 'text/plain', 'cache-control': 'no-store' });
-        res.end(body ?? 'not found');
-      };
-      const hold = holds.get(path);
-      if (!hold) return send();
-      holds.delete(path);
-      hold(res, send);
-    });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    await use({
-      url: `http://127.0.0.1:${(server.address() as { port: number }).port}/baby-tracker/`,
-      other,
-      holdOnce(path) {
-        let release = () => {};
-        const asked = new Promise<void>((done) => void holds.set(path, (_res, send) => ((release = send), done())));
-        return { asked, release: () => release() };
-      },
-    });
-    server.closeAllConnections();
-    await new Promise((done) => server.close(done));
-  },
-});
 
 const ready = (page: Page) => expect(page.locator('#app[data-state="ready"]')).toBeVisible();
 
@@ -90,7 +34,6 @@ const remove = async (page: Page, path: string) => {
   }, path);
   expect(gone, `${path} was cached`).toBe(true);
 };
-const fileText = (path: string) => readFileSync(join('dist', path), 'utf8');
 
 test('N-04.26 the script deleted from the cache: the app opens, the file is back, and then it opens offline', async ({ page, context, site }) => {
   await install(page, site);
@@ -160,4 +103,29 @@ test('N-04.28 a repair still running while a new version is applied: only the ne
   await page.waitForTimeout(1000); // a late put into the old cache would bring it back by now
   expect(await cacheNames(page)).toEqual([next]);
   expect(await cachedPaths(page)).toEqual(PRECACHED);
+});
+
+test('N-04.37 a download that stalls in a repair does not hold back a waiting new version for more than 10 s', async ({ page, site }) => {
+  test.setTimeout(60_000);
+  await install(page, site);
+  const [old] = await cacheNames(page);
+  const version = old!.replace('baby-tracker-shell-', '');
+  await remove(page, SCRIPT);
+
+  const stalled = site.stallOnce(SCRIPT);
+  await page.evaluate((p) => void (new Image().src = p), SCRIPT); // as in N-04.28
+  await stalled.asked;
+
+  site.other.set('sw.js', fileText('sw.js').replaceAll(version, 'ffffffffffffffff').replaceAll(SCRIPT, `${SCRIPT}?next`));
+  await page.evaluate(async () => {
+    const reg = (await navigator.serviceWorker.getRegistration())!;
+    await reg.update();
+    while (!reg.waiting) await new Promise((r) => setTimeout(r, 50));
+    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+  });
+  const asked = Date.now();
+  await expect.poll(() => cacheNames(page), { timeout: 30_000 }).toEqual(['baby-tracker-shell-ffffffffffffffff']);
+  const took = Date.now() - asked;
+  console.log(`N-04.37 the new version took over after ${took} ms`);
+  expect(took).toBeLessThan(20_000);
 });

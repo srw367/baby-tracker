@@ -149,6 +149,30 @@ describe('the repair', () => {
     expect(stored.size).toBe(0);
   });
 
+  it('N-04.37 a download that stalls holds the worker for 10 s, no longer', async () => {
+    network = async () =>
+      basic(
+        new Response(
+          new ReadableStream({
+            start(s) {
+              s.enqueue(new TextEncoder().encode('scr'));
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const { answer, waits } = request('assets/a.js');
+    await answer;
+    let settled: string[] | undefined;
+    void Promise.allSettled(waits).then((r) => (settled = r.map((x) => x.status)));
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(settled, 'the repair still has its time').toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toEqual(waits.map(() => 'fulfilled'));
+    expect(stored.size).toBe(0);
+  });
+
   it('N-04.37 waitUntil settles for a body that breaks off, and nothing is stored', async () => {
     network = async () =>
       basic(

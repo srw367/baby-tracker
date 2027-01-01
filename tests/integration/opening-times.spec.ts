@@ -2,7 +2,8 @@
 // Made-up data only.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ALL_STORES, hold } from './second-tab-support';
+import { ALL_STORES, hold, openAtV2, v2Records } from './second-tab-support';
+import { fileText, test as siteTest } from './site-support';
 import {
   asFile,
   envelope,
@@ -27,6 +28,7 @@ interface Row {
   marks: number[];
   seen: number;
   why?: string;
+  blocked?: number;
   worker?: unknown;
 }
 const rows = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '[]') as Row[], KEY);
@@ -49,6 +51,59 @@ test('N-04.29 one opening of the built app leaves one row with four rising marks
   expect(Math.abs(Date.now() - row!.t)).toBeLessThan(60_000);
   expect(row!.why).toBeUndefined();
   expect(row!.worker).toEqual({ wait: expect.any(Number), read: expect.any(Number), server: 0 });
+});
+
+// The new version's worker answers the page at once, or only after the app has stopped waiting for its reload.
+for (const [when, late] of [
+  ['at once', 0],
+  ['1.5 s late', 1500],
+] as const) {
+  siteTest(`N-04.30 an opening that ends in the update’s reload says so, with the new version’s page ${when}`, async ({ page, site }) => {
+    await page.goto(site.url);
+    await claimed(page);
+    await controlled(page);
+    const version = /baby-tracker-shell-(\w+)/.exec((await page.evaluate(() => caches.keys())).join())![1]!;
+    const held = late
+      ? `const answer = FetchEvent.prototype.respondWith;
+         FetchEvent.prototype.respondWith = function (r) {
+           answer.call(this, this.request.mode === 'navigate' ? new Promise((done) => setTimeout(done, ${late})).then(() => r) : r);
+         };\n`
+      : '';
+    expect(fileText('sw.js'), 'the version is in sw.js').toContain(version);
+    site.other.set('sw.js', held + fileText('sw.js').replaceAll(version, 'ffffffffffffffff'));
+    await page.evaluate(async () => {
+      const reg = (await navigator.serviceWorker.getRegistration())!;
+      await reg.update();
+      while (!reg.waiting) await new Promise((r) => setTimeout(r, 50));
+    });
+    await page.evaluate((k) => localStorage.removeItem(k), KEY);
+
+    await page.reload(); // the old version's page: it finds the new one waiting, asks it to take over and reloads
+    const both = async () => {
+      const list = await rows(page).catch(() => []); // the page may be in the middle of its reload
+      return list.length === 2 && list[0]!.marks.length === 4;
+    };
+    await expect.poll(both, { message: 'the row of the update and the finished row of the start after it', timeout: 15_000 }).toBe(true);
+    const [next, update] = await rows(page);
+    expect(update!.why).toBe('update');
+    expect(next!.why).toBeUndefined();
+
+    await page.evaluate(() => (location.hash = '#/settings'));
+    await showButton(page).click();
+    await expect(items(page).nth(1)).toContainText(' s, then started again for a new version');
+    await expect(items(page).nth(0)).not.toContainText('new version');
+  });
+}
+
+test('N-04.30 an opening held up by an older open copy is on record as blocked', async ({ page, context, baseURL }) => {
+  const holder = await context.newPage();
+  await openAtV2(holder, baseURL, v2Records());
+  await page.goto(baseURL!);
+  await expect.poll(async () => (await rows(page))[0]?.blocked, { message: 'saved while it waits' }).toBe(1);
+  await holder.close();
+  await ready(page);
+  await expect.poll(async () => (await rows(page))[0]?.marks.length).toBe(4);
+  expect((await rows(page))[0]!.blocked).toBe(1);
 });
 
 test('N-04.30 a start that ends on the error screen is on record with why "error"', async ({ page, baseURL }) => {
@@ -306,7 +361,7 @@ test.describe('Settings', () => {
       await showButton(page).click();
       await expect(items(page)).toHaveCount(count);
       if (count === 0) await expect(section(page).getByText(NO_ROWS)).toBeVisible();
-      else await expect(items(page)).toHaveText(/Dec 31, 1:40\sAM · 0\.6 s/);
+      else await expect(items(page)).toHaveText(/Dec 31, 1:40\sAM · 0\.6\ss/);
       await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
       expect(errors).toEqual([]);
     });
@@ -359,7 +414,7 @@ test.describe('Settings', () => {
     await showButton(page).click();
     const first = items(page).first();
     await expect(first).toContainText(' s, slow');
-    const seconds = /Saved data (\d+\.\d) s/.exec(await first.innerText());
+    const seconds = /Saved data (\d+\.\d)\ss/.exec(await first.innerText());
     expect(Number(seconds?.[1])).toBeGreaterThanOrEqual(2);
   });
 });
