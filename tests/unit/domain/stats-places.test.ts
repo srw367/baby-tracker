@@ -276,6 +276,75 @@ describe('S-16.3 the whole night’s sleep', () => {
   });
 });
 
+describe('S-16 naps that overlap or only touch', () => {
+  const homeLength = (got: PlaceFigures) => short(got.nap.home.length, MIN);
+
+  test('S-16.1 a nap that only touches a pair at two places has its own length, after the pair or before it', () => {
+    const pair = [nap('2026-12-24 10:00', '2026-12-24 11:00'), nap('2026-12-24 10:30', '2026-12-24 11:30', { place: BLUE })];
+    const after = figures([...pair, nap('2026-12-24 11:30', '2026-12-24 12:00')]);
+    expect([homeLength(after), after.nap.home.length.entries]).toEqual([[30, 1], 1]);
+    const before = figures([nap('2026-12-24 09:30', '2026-12-24 10:00'), ...pair]);
+    expect([homeLength(before), before.nap.home.length.entries]).toEqual([[30, 1], 1]);
+    expect(short(before.nap.away.length, MIN)).toEqual([null, 0]);
+  });
+
+  test('S-16.1 naps at two places that touch are two naps, each with its length', () => {
+    const got = figures([nap('2026-12-24 10:00', '2026-12-24 11:00'), nap('2026-12-24 11:00', '2026-12-24 11:45', { place: BLUE })]);
+    expect([homeLength(got), short(got.nap.away.length, MIN)]).toEqual([[60, 1], [45, 1]]);
+  });
+
+  test('S-16.1 naps at one place that touch are one nap', () => {
+    const got = figures([nap('2026-12-24 10:00', '2026-12-24 11:00'), nap('2026-12-24 11:00', '2026-12-24 12:00')]);
+    expect([homeLength(got), got.nap.home.length.entries]).toEqual([[120, 1], 2]);
+  });
+
+  test('S-16.1 a nap inside a longer nap adds nothing and does not cut it short', () => {
+    const got = figures([nap('2026-12-24 10:00', '2026-12-24 12:00'), nap('2026-12-24 10:30', '2026-12-24 11:00')]);
+    expect([homeLength(got), got.nap.home.length.entries]).toEqual([[120, 1], 2]);
+  });
+
+  test('S-16.1 a nap from before the range keeps its day: one in the range that overlaps it is part of it', () => {
+    const got = figures([nap('2026-12-23 23:00', '2026-12-24 01:00'), nap('2026-12-24 00:30', '2026-12-24 02:00', { rating: 2 })]);
+    expect(homeLength(got)).toEqual([null, 0]);
+    expect(short(got.nap.home.putDown)).toEqual([2, 1]);
+  });
+});
+
+describe('S-16.2 which saved place names a row', () => {
+  const OTHER = 'bbbbbbb4-4444-4444-8444-444444444444';
+  const typed = { placeId: null, name: 'BLUE  ROOM' };
+
+  test('S-16.2 D-05 a removed place with an equal name, though older, names no row', () => {
+    const places = [record('home', 'Home'), record(OTHER, 'blue room', { deleted: 1, createdAt: est('2026-10-01 12:00') }), record(BLUE.placeId, BLUE.name)];
+    expect(names(figures([nap('2026-12-24 09:00', '2026-12-24 10:00', { place: typed })], { places }).nap)).toEqual(['Blue Room']);
+  });
+
+  test('S-16.2 of two saved places with an equal name, the older names the row', () => {
+    const places = [record('home', 'Home'), record(BLUE.placeId, BLUE.name), record(OTHER, 'blue room', { createdAt: est('2026-10-01 12:00') })];
+    expect(names(figures([nap('2026-12-24 09:00', '2026-12-24 10:00', { place: BLUE })], { places }).nap)).toEqual(['blue room']);
+  });
+});
+
+describe('S-16.3 the hours that make a night logged', () => {
+  const length = (got: PlaceFigures) => of(got.night.home.length, MIN);
+
+  test('S-16.3 S-19 the evening is from 4 PM: a piece from 4 to 5 PM is one', () => {
+    expect(length(figures([night('2026-12-24 16:00', '2026-12-24 17:00'), night('2026-12-25 01:00', '2026-12-25 05:00')]))).toEqual([300, 1, 2]);
+  });
+
+  test('S-16.3 S-19 the morning is until 6 AM: a piece from 5:30 is in it, one from 6 is not', () => {
+    const evening = night('2026-12-24 20:00', '2026-12-24 23:00');
+    expect(length(figures([evening, night('2026-12-25 05:30', '2026-12-25 07:00')]))).toEqual([270, 1, 2]);
+    expect(length(figures([evening, night('2026-12-25 06:00', '2026-12-25 08:00')]))).toEqual([null, 0, 0]);
+  });
+
+  test('S-16.3 a finished night with a later sleep of it still running is not finished', () => {
+    const running = made({ type: 'night', start: at('2026-12-30 05:30'), end: null });
+    const got = figures([night('2026-12-29 20:00', '2026-12-30 05:00'), running], { now: at('2026-12-30 12:30') });
+    expect(length(got)).toEqual([null, 0, 0]);
+  });
+});
+
 describe('S-16, S-22, D-05 what takes no part', () => {
   const nothing = { putDown: [null, 0], settle: [null, 0], length: [null, 0] };
 

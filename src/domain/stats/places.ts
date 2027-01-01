@@ -103,27 +103,43 @@ function collection(place: ReturnType<typeof whereOf>) {
 interface Nap {
   start: number;
   end: number;
-  keys: Set<string>;
   where: Where;
+  /** Its naps overlap and are at two places or more. */
+  mixed: boolean;
   entries: number;
   running: boolean;
 }
 
-/** Naps that overlap are one nap, as are two that touch at one place. */
+/**
+ * Naps that overlap are one nap. Naps that only touch are one too when each is at the same single place; touching is not
+ * overlapping, so a nap of two places takes in no nap that it touches (design 4.7).
+ */
 function mergedNaps(naps: readonly SleepEntry[], place: ReturnType<typeof whereOf>, now: number): Nap[] {
-  const out: Nap[] = [];
+  const overlapping: Nap[] = [];
   for (const e of naps) {
     const end = e.end ?? now;
     if (end <= e.start) continue; // no length: no sleep
     const where = place.of(e);
-    const top = out[out.length - 1];
-    if (top && (e.start < top.end || (e.start === top.end && top.keys.has(where.key)))) {
+    const top = overlapping[overlapping.length - 1];
+    if (top && e.start < top.end) {
       top.end = Math.max(top.end, end);
-      top.keys.add(where.key);
+      top.mixed ||= where.key !== top.where.key;
       top.entries += 1;
       top.running ||= e.end === null;
     } else {
-      out.push({ start: e.start, end, keys: new Set([where.key]), where, entries: 1, running: e.end === null });
+      overlapping.push({ start: e.start, end, where, mixed: false, entries: 1, running: e.end === null });
+    }
+  }
+  // Only now is it known which are of two places.
+  const out: Nap[] = [];
+  for (const n of overlapping) {
+    const top = out[out.length - 1];
+    if (top && n.start === top.end && !top.mixed && !n.mixed && n.where.key === top.where.key) {
+      top.end = n.end;
+      top.entries += n.entries;
+      top.running ||= n.running;
+    } else {
+      out.push(n);
     }
   }
   return out;
@@ -165,7 +181,7 @@ export function placeFigures(data: StatsData, days: readonly StatsDay[], homeZon
   for (const list of byDay(days, napSleeps) as SleepEntry[][]) for (const e of list) nap.sleep(e, unit++);
   // All naps read are merged, so that one from before the range keeps its length and its day.
   for (const n of mergedNaps(napSleeps, place, data.now)) {
-    if (n.running || n.keys.size > 1 || dayIndex(days, n.start) < 0) continue;
+    if (n.running || n.mixed || dayIndex(days, n.start) < 0) continue;
     nap.add(n.where, 'length', n.end - n.start, unit++, n.entries);
   }
 
