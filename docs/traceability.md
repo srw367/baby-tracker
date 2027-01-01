@@ -6641,9 +6641,11 @@ S-08 on the phones (S-08.M1) and how the drawing looks in both modes are system 
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 three rows: sleep, feeds, wet and dirty, each with its full days and what is left out | passing |
+| S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 three rows: sleep, feeds, diapers in total with wet and dirty, each with its full days and what is left out | passing |
 | S-19, S-01, S-02, S-03 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 S-01 S-02 S-03 the figures, counts and left-out lines are those of the other tabs | passing |
 | S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 one full day is "1 full day" | passing |
+| S-03, S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-03 S-19 the Diapers value counts each diaper once: one that is both is once in the total and in wet and dirty | passing |
+| S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 diapers with no full day: no figure and no wet and dirty line, only what is left out | passing |
 | S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 an empty log: every row says no full day yet | passing |
 | S-22 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-22 entries that can't be read are said once for the card | passing |
 | S-22 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-22 forgotten sleep and nursing timers are each said, and not drawn | passing |

@@ -25,13 +25,13 @@ export interface AveragesVm {
 
 type Average = ReturnType<typeof average>;
 
-/** One line of the card. `a` gives the days and what is left out; `value` is asked only when there is a full day. */
-function row(label: string, a: Average, value: () => string): AveragesVm['rows'][number] {
+/** One line of the card. `a` gives the days and what is left out; `value` and `first`, the detail line above them, are asked only when there is a full day. */
+function row(label: string, a: Average, value: () => string, first?: () => string): AveragesVm['rows'][number] {
   const none = a.mean === null;
   return {
     label,
     value: none ? NO_FULL_DAY : value(),
-    detail: [...(none ? [] : [fullDays(a.days)]), ...notInAverage(a.leftOut)],
+    detail: [...(none ? [] : [...(first ? [first()] : []), fullDays(a.days)]), ...notInAverage(a.leftOut)],
   };
 }
 
@@ -44,8 +44,13 @@ function averagesVm(data: StatsData, days: readonly StatsDay[], homeZone: IanaZo
     rows: [
       row('Sleep', perDay.average, () => `${duration(minutes(perDay.average.mean!))} a day`),
       row('Feeds', feeds.averages.feeds, () => `${feeds.averages.feeds.mean!.toFixed(1)} a day`),
-      // Wet and dirty have the same days.
-      row('Diapers', diapers.wet, () => `Wet ${diapers.wet.mean!.toFixed(1)} · Dirty ${diapers.dirty.mean!.toFixed(1)} a day`),
+      // Total, wet and dirty have the same days.
+      row(
+        'Diapers',
+        diapers.total,
+        () => `${diapers.total.mean!.toFixed(1)} a day`,
+        () => `Wet ${diapers.wet.mean!.toFixed(1)} · Dirty ${diapers.dirty.mean!.toFixed(1)}`,
+      ),
     ],
     notes: [...leftOutNotes(data.unreadable, sleep.longTimers, 'sleep'), ...leftOutNotes(0, feeds.longTimers, 'nursing')],
     fullDay: fullDayText(SLEEP_FULL_DAY, FEEDS_FULL_DAY, DIAPERS_FULL_DAY),
