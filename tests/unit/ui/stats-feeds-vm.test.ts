@@ -426,7 +426,7 @@ describe('S-19.1 "What is a full day?" on the Feeds tab', () => {
       const v = vm(entries);
       expect(v.perDay.fullDay).toEqual([
         FIRST,
-        'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count.',
+        'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. A part with less than 2 hours awake needs none.',
         'Other days are partly logged. Their bars are hollow.',
       ]);
       for (const c of [v.bottle, v.nursing, v.between]) expect(c.fullDay).toBeUndefined();

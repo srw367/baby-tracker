@@ -1,8 +1,8 @@
 // #290 piece 4a: the diaper figures (S-03, D-05, D-10, D-11; design stats-and-charts.md 3, 4.4; ADR 0080).
 //
 //   diaperFigures(data, days) = {
-//     days: { day, state, wet, dirty }[],   by start; "both" counts in each
-//     averages: { wet, dirty },             each as average() of days.ts
+//     days: { day, state, total, wet, dirty }[],   by start; "both" counts in wet and in dirty, once in total (#329)
+//     averages: { total, wet, dirty },             each as average() of days.ts
 //   }
 import { describe, expect, test } from 'vitest';
 import { statsDays } from '../../../src/domain/stats/days';
@@ -16,12 +16,13 @@ import { bottle, diaper, edt, est, statsData } from '../../fixtures/stats';
 interface DiaperDay {
   day: DayKey;
   state: DayState;
+  total: number;
   wet: number;
   dirty: number;
 }
 interface DiaperFigures {
   days: DiaperDay[];
-  averages: { wet: Average; dirty: Average };
+  averages: { total: Average; wet: Average; dirty: Average };
 }
 
 const figures = (entries: Entry[], from = '2027-01-09', to = '2027-01-15', now = NOW, zone: IanaZone = NY): DiaperFigures =>
@@ -125,6 +126,54 @@ describe('S-03.1 D-10 D-11 midnight, clock changes and the home zone', () => {
     ];
     expect(rows(figures(entries, '2027-01-12', '2027-01-13', NOW, 'Asia/Tokyo'))).toEqual([[1, 0], [0, 1]]);
     expect(rows(figures(entries, '2027-01-12', '2027-01-13'))).toEqual([[1, 1], [0, 0]]);
+  });
+});
+
+const totals = (got: DiaperFigures) => got.days.map((d) => d.total);
+
+describe('S-03.5 diapers in total (#329)', () => {
+  test('S-03.5 each diaper once; one that is both also counts once, and once in wet and in dirty', () => {
+    const got = figures(WEEK);
+    expect(totals(got)).toEqual([1, 4, 3, 0, 4, 2, 1]);
+    expect([got.days[6]!.total, got.days[6]!.wet, got.days[6]!.dirty]).toEqual([1, 1, 1]); // one "both"
+  });
+
+  test('S-03.5 the average of the total uses the counted days', () => {
+    const { total } = figures(WEEK).averages;
+    expect(total).toMatchObject({ days: 3, leftOut: { today: 1, first: 1, partial: 1 } });
+    expect(total.mean).toBeCloseTo(11 / 3, 6); // 4 + 3 + 4
+  });
+
+  test('S-03.5 an empty log: zeros and a null average', () => {
+    const got = figures([]);
+    expect(totals(got)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(got.averages.total).toMatchObject({ mean: null, days: 0 });
+  });
+
+  test('S-03.5 D-05 deleted diapers, other kinds and one ahead of the clock are not counted', () => {
+    const entries = [wet(1, NOW), both(2, NOW + 2 * MIN), diaper(3, est('2027-01-15 08:00'), { deleted: 1 }), bottle(4, est('2027-01-15 09:00'))];
+    expect(totals(figures(entries, '2027-01-15', '2027-01-15'))).toEqual([1]);
+  });
+
+  test('S-03.5 D-10 D-11 midnight, and the days of the home zone', () => {
+    const entries = [both(1, est('2027-01-11 23:59')), both(2, est('2027-01-12 00:00')), wet(3, est('2027-01-12 18:00'))];
+    expect(totals(figures(entries, '2027-01-11', '2027-01-12'))).toEqual([1, 2]);
+    // 6 PM in New York on the 12th is 8 AM on the 13th in Tokyo.
+    expect(totals(figures(entries, '2027-01-12', '2027-01-13', NOW, 'Asia/Tokyo'))).toEqual([2, 1]);
+  });
+
+  test.each([
+    ['23', '2027-03-14', '2027-03-15', est('2027-03-14 00:00'), edt('2027-03-14 23:59'), edt('2027-03-15 00:00'), '2027-03-20T12:00:00Z'],
+    ['25', '2027-11-07', '2027-11-08', edt('2027-11-07 00:00'), est('2027-11-07 23:59'), est('2027-11-08 00:00'), '2027-11-20T12:00:00Z'],
+  ])('S-03.5 TZ-04 the %s h day holds its first and last minute', (_hours, day, next, first, last, after, now) => {
+    expect(totals(figures([both(1, first), both(2, last), both(3, after)], day, next, Date.parse(now)))).toEqual([2, 1]);
+  });
+
+  test('S-03.5 S-13 the total of every day is the one Home shows', () => {
+    const data = statsData(WEEK);
+    const days = statsDays('2027-01-09', '2027-01-15', NY);
+    const got: DiaperFigures = diaperFigures(data, days);
+    expect(totals(got)).toEqual(days.map((d) => summarizeDay(data.entries, d, data.now, 'us').diapers.total));
   });
 });
 
