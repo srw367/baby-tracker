@@ -3,6 +3,7 @@
 import type { Bounds } from '../../time/days';
 import { addDays, dayBounds } from '../../time/days';
 import { fromLocal } from '../../time/zones';
+import { clip, merge, total } from '../intervals';
 import { MAX_INTERVAL_MS } from '../limits';
 import { NIGHT_START_HOUR } from '../summary';
 import type { DayKey, Entry, EntryKind, IanaZone, UtcMs } from '../types';
@@ -114,6 +115,9 @@ export function isNapOrNight(e: Entry): boolean {
   return e.kind === 'sleep' && (e.details.type === 'nap' || e.details.type === 'night');
 }
 
+/** For feeds and diapers: a part of the day with less than this awake needs no entry (#328). */
+const AWAKE_NEEDS_ENTRY_MS = 2 * 3_600_000;
+
 export type DayState = 'today' | 'before' | 'first' | 'none' | 'partial' | 'counted';
 
 export function dayStates(days: readonly StatsDay[], data: StatsData, group: Group): DayState[] {
@@ -124,7 +128,8 @@ export function dayStates(days: readonly StatsDay[], data: StatsData, group: Gro
     .map((e) => ({ start: e.start, end: e.kind === 'sleep' ? (e.end ?? data.now) : e.start }));
   const has = (from: UtcMs, to: UtcMs) => spans.some((s) => s.start < to && (s.end > from || s.start >= from));
   const first = data.first[group];
-  return days.map((d) => {
+  const sleeps = byDay(days, live.filter(isNapOrNight), (e) => e.end ?? data.now);
+  return days.map((d, i) => {
     if (data.now < d.end) return 'today';
     if (first === null || first >= d.end) return 'before';
     // Outings and care need not happen: a day on which anything was logged is a real zero.
@@ -133,9 +138,10 @@ export function dayStates(days: readonly StatsDay[], data: StatsData, group: Gro
     }
     if (!has(d.start, d.end)) return 'none';
     if (first >= d.start) return 'first';
-    const full =
-      group === 'sleep' ? has(d.start, d.at6) && has(d.atNight, d.end) : has(d.at6, d.at12) && has(d.at12, d.at18) && has(d.at18, d.end);
-    return full ? 'counted' : 'partial';
+    if (group === 'sleep') return has(d.start, d.at6) && has(d.atNight, d.end) ? 'counted' : 'partial';
+    const asleep = merge(sleeps[i]!.map((e) => ({ start: e.start, end: e.end ?? data.now })));
+    const done = (start: UtcMs, end: UtcMs) => has(start, end) || end - start - total(clip(asleep, { start, end })) < AWAKE_NEEDS_ENTRY_MS;
+    return done(d.at6, d.at12) && done(d.at12, d.at18) && done(d.at18, d.end) ? 'counted' : 'partial';
   });
 }
 

@@ -75,7 +75,7 @@ System tests are a manual checklist rerun before each release.
 | F-23 | T | Unit, integration | Night sleeps starting at 11:59 AM, noon, 3:59 PM and 4 PM, by the clock of the phone that logged them: only the middle two give the warning, on the past, running, edit and catch-up screens; one tap makes it a nap; it can be kept and saved as a night without an extra tap; Stats name the day |
 | S-01 | T | Unit, integration | Fixture week: daily sleep totals and longest stretch match a hand calculation, including a night across midnight, which counts whole on the day it ended; with random sleeps, every minute of sleep is in exactly one day's total |
 | S-02 | T | Unit | Fixture week: feed counts, bottle volume, mean interval match a hand calculation |
-| S-03 | T | Unit | Fixture week: wet and dirty counts per day correct |
+| S-03 | T | Unit | Fixture week: diapers per day in total (one that is both counts once), wet and dirty counts correct |
 | S-04 | D | System | 24-hour pattern shows 7 days of fixture data correctly |
 | S-05 | T | Integration | Each range choice filters to the right dates |
 | S-06 | D | System | Generate and print a 14-day pediatrician summary |
