@@ -66,7 +66,7 @@ export function feedsVm(
   perDay.about = 'Breast, bottle and solids, each on its own';
   perDay.marks = true;
   perDay.fullDay = fullDayText(
-    'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count.',
+    'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. A part with less than 2 hours awake needs none.',
   );
   perDay.notes.push(...leftOutNotes(unreadable, longTimers, 'nursing'));
 
