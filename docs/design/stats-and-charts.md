@@ -396,15 +396,17 @@ Six tabs in two rows of three, each at least 48 px high:
 
 The first tab, and what `#/stats` shows; `#/stats/overview/30` is its 30 days. Two cards: the averages
 (`section.averages`, each line an `.average-row`), then "24 hours". A row of the averages is the same mean and count of
-full days as its tab (Sleep per day, Feeds per day, Wet and Dirty per day), with that chart's "Not in the average: …" line
-below; with no full day the value is "No full day yet". Entries that can't be read and forgotten sleep and nursing timers
+full days as its tab (Sleep per day, Feeds per day, Diapers per day), with that chart's "Not in the average: …" line
+below; with no full day the value is "No full day yet". The Diapers value is the total, each diaper once; the line under it
+gives Wet and Dirty per day, of the same days (one that is both counts in each), and is left out with no full day. Entries that can't be read and forgotten sleep and nursing timers
 are said once at the foot of the card. The Sleep tab's lines about tonight and about nights that look like naps are not
 repeated here. "What is a full day?" is on this card (6.2).
 
 ```
 │ Sleep      13 h 20 min a day  │  5 full days
 │ Feeds      7.4 a day          │  6 full days
-│ Wet 5.8 · Dirty 2.1 a day     │  6 full days
+│ Diapers    6.6 a day          │  Wet 5.8 · Dirty 2.1
+│                               │  6 full days
 │ ── 24 hours ───────────────── │
 │       12   6 AM   12   6 PM 12│
 │ Wed   ▬▬▬▬▬  •▬ •  ▬▬•        │  today, to now

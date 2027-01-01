@@ -160,12 +160,13 @@ test('S-19 the averages card says the same as the other tabs', async ({ page, co
   await expect(averages(page).locator('.average-row')).toHaveCount(3);
   expect(await line(0)).toMatch(/^Sleep 13 h 5 min a day 4 full days Not in the average: /);
   expect(await line(1)).toMatch(/^Feeds 3\.4 a day 5 full days /);
-  expect(await line(2)).toMatch(/^Diapers Wet 3\.8 · Dirty 1\.4 a day 5 full days /);
+  expect(await line(2)).toMatch(/^Diapers 4\.0 a day Wet 3\.8 · Dirty 1\.4 5 full days /);
   await button(page, 'Sleep').click();
   await expect(main(page).getByText(AVERAGE_7, { exact: true })).toBeVisible();
   await button(page, 'Feeds').click();
   await expect(main(page).getByText('Average 3.4 · 5 full days', { exact: true })).toBeVisible();
   await button(page, 'Diapers').click();
+  await expect(main(page).getByText('Average 4.0 · 5 full days', { exact: true })).toBeVisible();
   await expect(main(page).getByText('Average 3.8 · 5 full days', { exact: true })).toBeVisible();
 });
 

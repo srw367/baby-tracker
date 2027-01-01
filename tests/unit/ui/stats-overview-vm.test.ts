@@ -52,7 +52,7 @@ const nightOf = (n: number, from: string, to: string) => night(n, jan(from), jan
 //   13 10 h         10 h   counted                     19:00            partial     dirty 09                    partial
 //   14 nap 1 h             partial (no night before)   7 10s 13 19      4           none                        gap
 //   15 10 h                today                       07:00            today       wet 07                      today
-// Sleep per day counts from its first bar (ADR 0087): (11 + 13 + 10) / 3 = 11 h 20 min. Feeds (4 + 3 + 3 + 4) / 4 = 3.5. Wet 9 / 3 = 3.0, dirty 4 / 3 = 1.3.
+// Sleep per day counts from its first bar (ADR 0087): (11 + 13 + 10) / 3 = 11 h 20 min. Feeds (4 + 3 + 3 + 4) / 4 = 3.5. Diapers 9 / 3 = 3.0 in total (both once), wet 9 / 3 = 3.0, dirty 4 / 3 = 1.3.
 const SLEEPS = [
   nightOf(1, '09 20:00', '10 06:00'),
   nightOf(2, '10 20:00', '11 06:00'),
@@ -77,11 +77,11 @@ const WEEK = [...SLEEPS, ...FEEDS, ...DIAPERS];
 describe('S-04 S-19 the averages on the Overview', () => {
   const NOT = (partial: string) => `Not in the average: today, the first day, ${partial}.`;
 
-  test('S-19 three rows: sleep, feeds, wet and dirty, each with its full days and what is left out', () => {
+  test('S-19 three rows: sleep, feeds, diapers in total with wet and dirty, each with its full days and what is left out', () => {
     expect(plain(vm(WEEK).averages.rows)).toEqual([
       { label: 'Sleep', value: '11 h 20 min a day', detail: ['3 full days', NOT('1 partly logged day')] },
       { label: 'Feeds', value: '3.5 a day', detail: ['4 full days', NOT('1 partly logged day')] },
-      { label: 'Diapers', value: 'Wet 3.0 · Dirty 1.3 a day', detail: ['3 full days', NOT('1 partly logged day')] },
+      { label: 'Diapers', value: '3.0 a day', detail: ['Wet 3.0 · Dirty 1.3', '3 full days', NOT('1 partly logged day')] },
     ]);
   });
 
@@ -90,19 +90,34 @@ describe('S-04 S-19 the averages on the Overview', () => {
     const tabs = [
       sleepVm(sleepFigures(data, days, NY), 0).perDay,
       feedsVm(feedFigures(data, days, NY, 'us'), 'us', 0).perDay,
+      diapersVm(diaperFigures(data, days), 0).total,
       diapersVm(diaperFigures(data, days), 0).wet,
       diapersVm(diaperFigures(data, days), 0).dirty,
     ];
-    const [sl, fe, wet, dirty] = tabs.map((t) => /^Average (.+) · (.+)$/.exec(plain(t.average!.text))!);
+    const [sl, fe, total, wet, dirty] = tabs.map((t) => /^Average (.+) · (.+)$/.exec(plain(t.average!.text))!);
     const rows = plain(vm(WEEK).averages.rows);
-    expect(rows.map((r) => r.value)).toEqual([`${sl![1]} a day`, `${fe![1]} a day`, `Wet ${wet![1]} · Dirty ${dirty![1]} a day`]);
-    expect(rows.map((r) => r.detail[0])).toEqual([sl![2], fe![2], wet![2]]);
-    expect(rows.map((r) => r.detail[1])).toEqual(tabs.slice(0, 3).map((t) => t.notes.find((n) => n.startsWith('Not in the average'))));
+    expect(rows.map((r) => r.value)).toEqual([`${sl![1]} a day`, `${fe![1]} a day`, `${total![1]} a day`]);
+    expect(rows[2]!.detail[0]).toBe(`Wet ${wet![1]} · Dirty ${dirty![1]}`);
+    expect([rows[0]!.detail[0], rows[1]!.detail[0], rows[2]!.detail[1]]).toEqual([sl![2], fe![2], total![2]]);
+    expect([rows[0]!.detail[1], rows[1]!.detail[1], rows[2]!.detail[2]]).toEqual(tabs.slice(0, 3).map((t) => t.notes.find((n) => n.startsWith('Not in the average'))));
   });
 
   test('S-19 one full day is "1 full day"', () => {
     const rows = plain(vm(WEEK, { from: '2027-01-09', to: '2027-01-12', now: jan('12 22:00') }).averages.rows);
-    expect(rows.map((r) => r.detail[0])).toEqual(['1 full day', '2 full days', '2 full days']);
+    expect([rows[0]!.detail[0], rows[1]!.detail[0], rows[2]!.detail[1]]).toEqual(['1 full day', '2 full days', '2 full days']);
+  });
+
+  test('S-03 S-19 the Diapers value counts each diaper once: one that is both is once in the total and in wet and dirty', () => {
+    // One more dirty on the 11th: total 3, 4, 3 = 10 / 3 = 3.3; wet 9 / 3 = 3.0; dirty 1, 1, 3 = 5 / 3 = 1.7.
+    const diapers = plain(vm([...WEEK, ...diapersAt(260, 'dirty', '11 21:00')]).averages.rows[2]!);
+    expect(diapers.value).toBe('3.3 a day');
+    expect(diapers.detail.slice(0, 2)).toEqual(['Wet 3.0 · Dirty 1.7', '3 full days']);
+  });
+
+  test('S-19 diapers with no full day: no figure and no wet and dirty line, only what is left out', () => {
+    const row = plain(vm(diapersAt(270, 'both', '09 07:00', '15 07:00')).averages.rows[2]!);
+    expect(row.value).toBe('No full day yet');
+    expect(row.detail).toEqual([expect.stringMatching(/^Not in the average: today, the first day/)]);
   });
 
   test('S-19 an empty log: every row says no full day yet', () => {

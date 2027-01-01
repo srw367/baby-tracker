@@ -27,7 +27,7 @@ import { fixClock, open, seedBottle, seedBreast, seedDiaper, seedSolids } from '
 //   28  wet 07, 10, dirty 13, wet 16, 19             4    1
 //   29  b 07, 13, 19, wet 20, 21, 22                 6    3
 //   30  wet 07                                       1    0
-// Wet 19 / 5 = 3.8. Dirty 7 / 5 = 1.4.
+// Total 20 / 5 = 4.0 (b once). Wet 19 / 5 = 3.8. Dirty 7 / 5 = 1.4.
 
 export const BOTTLES: [day: number, time: string, oz: number][] = [
   [23, '19:00', 4],
