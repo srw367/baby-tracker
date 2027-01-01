@@ -220,6 +220,22 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
   the two can differ by those minutes.
 - With 30 days the label of a row is the weekday and the day of the month: "Tue 29".
 
+Piece 5b (#291), the view and the words. Words the PO has not seen are marked *new*.
+
+- `ui/view/stats/overview-vm.ts`: `overviewVm(data, days, homeZone)` gives `averages` (rows of `label`, `value`, `detail`;
+  `notes`; `fullDay`) and `pattern` (rows of `day`, `label`, `bars`, `feeds`, `now`, `text`; `notes`; `table`).
+- Rows and table rows are newest first, so ‹ (Earlier day) moves down. Hour labels: 12 AM, 6 AM, 12 PM, 6 PM; now has an
+  upright line and "now". The key names only the marks the drawing has: "asleep", "breast or bottle", "solids".
+- Table: Day | Asleep | Feeds (*new* heads). One line per merged sleep, "9:00 PM to 12:00 AM", and one per feed,
+  "7:00 AM", "10:00 AM solids". Empty cells: "no sleep logged", "none logged". Under the day: "so far", "first day" (either
+  group's first day), "partly logged" (both), "sleep partly logged" or *new* "feeds partly logged".
+- The line of the chosen day (*new*): counts of merged sleeps and of feeds, then the same mark: "3 sleeps, 4 feeds",
+  "1 sleep, 1 feed, so far", "no sleep logged, no feeds logged". No lengths are added up here.
+- Clock change, a line below the chart (*new*): "Sun, Mar 14: the clocks went forward", "Sun, Nov 7: the clocks went back".
+- Drawing, for the tests: `g.row[data-day]` per day holding `text.row-label`, `rect.sleep`, `circle.feed` (also `.solids`,
+  no fill), `line.no-sleep` and `line.now`; 5 upright `line.grid` at 0, 6, 12, 18 and 24 h; `rect.chosen`, `rect.chosen-line`
+  (3 px wide, left of the plot) and `text.chosen-day`. The image's name starts "24 hours".
+
 ### 4.6 Settling [S-15]
 
 - A night is named after its morning: every night sleep that starts from noon on day D−1 to noon on
@@ -351,6 +367,13 @@ Six tabs in two rows of three, each at least 48 px high:
 
 **Overview** [S-04, with the averages of S-01 to S-03]
 
+The first tab, and what `#/stats` shows; `#/stats/overview/30` is its 30 days. Two cards: the averages
+(`section.averages`, each line an `.average-row`), then "24 hours". A row of the averages is the same mean and count of
+full days as its tab (Sleep per day, Feeds per day, Wet and Dirty per day), with that chart's "Not in the average: …" line
+below; with no full day the value is "No full day yet". Entries that can't be read and forgotten sleep and nursing timers
+are said once at the foot of the card. The Sleep tab's lines about tonight and about nights that look like naps are not
+repeated here. "What is a full day?" is on this card (6.2).
+
 ```
 │ Sleep      13 h 20 min a day  │  5 full days
 │ Feeds      7.4 a day          │  6 full days
@@ -448,7 +471,7 @@ follows from it: `picked` if the range has it, else the newest day before today,
 | Other tab, other range | Stays |
 | Open day, then Back | Stays |
 | Stats left and opened again, or the app started again | Forgotten: the newest day before today. Only after Open day the next opening of Stats still has it, whichever way it is opened |
-| Stats tapped in the bottom bar while Stats is open | Forgotten: Sleep, 7 days, the newest day before today, as a fresh opening, also when the address is already `#/stats` (decision 468) |
+| Stats tapped in the bottom bar while Stats is open | Forgotten: Overview, 7 days, the newest day before today, as a fresh opening (Overview since piece 5; 461 said Sleep while there was none), also when the address is already `#/stats` (decision 468) |
 | The range doesn't have it (30 to 7 days, or midnight moved the range) | The newest day before today is shown. `picked` is kept, so going back to 30 days shows it again, until another day is chosen |
 | Midnight, nothing chosen | The shown day moves on by one |
 | Midnight, a day chosen | Stays, as long as the range has it |
@@ -545,6 +568,8 @@ A closed fold on the first card of each tab, above "Show as a table" and looking
 | All, last | Other days are partly logged. Their bars are hollow. |
 
 `BarsVm` gets `fullDay?: string[]`, one paragraph each.
+
+On the Overview the fold is on the averages card: "All, first", Sleep per day, Feeds, Diapers, "All, last".
 
 ### 6.3 Very small outlined bars [S-19, N-02]
 

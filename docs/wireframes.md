@@ -51,7 +51,7 @@ temporary default), comment box.
 - Tap a row to edit or delete
 
 ## Stats overview (Phase 4)
-- Tabs: Overview, Sleep, Feeding, Health, Outings
+- Tabs: Overview, Sleep, Feeds, Diapers, Health, Outings (`docs/design/stats-and-charts.md` 5)
 - Range: 7 days | 30 days | Custom
 - This week vs last week table with ▲ / ▼ / —
 - Sleep per day bar chart

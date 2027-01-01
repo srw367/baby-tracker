@@ -36,17 +36,18 @@ async function bulkPut(page: Page, store: string, recs: unknown[]) {
 }
 
 /** Does `tap` in the page and waits for the chart of `days` days; returns the milliseconds to the frame after it. */
-const timed = (page: Page, tap: 'nav' | 'range', days: 7 | 30) =>
+const timed = (page: Page, tap: 'nav' | 'range' | 'tab', days: 7 | 30, drawing: 'overview' | 'sleep' = 'sleep') =>
   page.evaluate(
-    ([tap, days]) =>
+    ([tap, days, drawing]) =>
       new Promise<number>((resolve, reject) => {
         const target =
           tap === 'nav'
             ? [...document.querySelectorAll<HTMLElement>('nav a')].find((a) => a.textContent === 'Stats')
-            : [...document.querySelectorAll<HTMLElement>('main button')].find((b) => b.textContent === `${days} days`);
+            : [...document.querySelectorAll<HTMLElement>('main button')].find((b) => b.textContent === (tap === 'tab' ? 'Sleep' : `${days} days`));
         if (!target) return reject(new Error('nothing to tap'));
         const main = document.querySelector('main')!;
-        const drawn = () => main.querySelector('svg[aria-label^="Sleep per day"]')?.closest('section')?.querySelectorAll('tbody tr').length === days;
+        const title = drawing === 'sleep' ? 'Sleep per day' : '24 hours';
+        const drawn = () => main.querySelector(`svg[aria-label^="${title}"]`)?.closest('section')?.querySelectorAll('tbody tr').length === days;
         const limit = setTimeout(() => reject(new Error('the chart was not drawn in 15 s')), 15_000);
         const t0 = performance.now();
         const observer = new MutationObserver(() => {
@@ -58,7 +59,7 @@ const timed = (page: Page, tap: 'nav' | 'range', days: 7 | 30) =>
         observer.observe(main, { childList: true, subtree: true });
         target.click();
       }),
-    [tap, days] as const,
+    [tap, days, drawing] as const,
   );
 
 const median = (all: number[]) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)]!;
@@ -77,10 +78,33 @@ test('S-08.2 with 2 years of data each chart is drawn in time after the tap, on 
   for (let i = 0; i < 3; i++) {
     await goTo(page, '#/');
     await expect(page.getByRole('region', { name: 'Quick log' })).toBeVisible();
-    week.push(await timed(page, 'nav', 7));
+    await goTo(page, '#/stats');
+    await expect(page.getByRole('img', { name: /^24 hours/ })).toBeVisible();
+    week.push(await timed(page, 'tab', 7));
     month.push(await timed(page, 'range', 30));
   }
   console.log(`S-08.2 tap to chart, ms: Stats (7 days) ${week.map(Math.round)}; 30 days ${month.map(Math.round)}`);
+  expect(median(week), `7 days: ${week}`).toBeLessThan(LIMIT_MS);
+  expect(median(month), `30 days: ${month}`).toBeLessThan(LIMIT_MS);
+});
+
+test('S-08.2 S-04.4 with 2 years of data the Overview is drawn in time after the tap, at 7 and 30 days', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const { entries, places, sharedSettings } = generateSynthetic(Date.now() - 12 * 3_600_000);
+  await bulkPut(page, 'places', places.filter((p) => p.id !== 'home'));
+  await bulkPut(page, 'entries', entries);
+  await bulkPut(page, 'sharedSettings', sharedSettings);
+  await open(page, baseURL);
+
+  const week: number[] = [];
+  const month: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    await goTo(page, '#/');
+    await expect(page.getByRole('region', { name: 'Quick log' })).toBeVisible();
+    week.push(await timed(page, 'nav', 7, 'overview'));
+    month.push(await timed(page, 'range', 30, 'overview'));
+  }
+  console.log(`S-08.2 tap to Overview, ms: 7 days ${week.map(Math.round)}; 30 days ${month.map(Math.round)}`);
   expect(median(week), `7 days: ${week}`).toBeLessThan(LIMIT_MS);
   expect(median(month), `30 days: ${month}`).toBeLessThan(LIMIT_MS);
 });

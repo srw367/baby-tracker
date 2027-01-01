@@ -166,10 +166,12 @@ test('S-20.4 after Open day the next opening of Stats has the day, by the bar to
   await expect(page).toHaveURL(/#\/timeline\/2026-12-28$/);
   await navLink(page, 'Home').click();
   await navLink(page, 'Stats').click();
+  await tabButton(page, 'Sleep').click();
   await shows(page, 'sleep', 4);
   await navLink(page, 'Home').click();
   await expect(btn(page, 'Diaper')).toBeVisible();
   await navLink(page, 'Stats').click();
+  await tabButton(page, 'Sleep').click();
   await shows(page, 'sleep', 5);
 });
 
@@ -182,6 +184,7 @@ test('S-20.4 a chosen day is forgotten when Stats is left by the bar, and when t
   await navLink(page, 'Timeline').click();
   await expect(btn(page, 'Previous day')).toBeVisible();
   await navLink(page, 'Stats').click();
+  await tabButton(page, 'Sleep').click();
   await shows(page, 'sleep', 5);
   await earlier(page).click();
   await shows(page, 'sleep', 4);
@@ -526,12 +529,13 @@ for (const tab of ['sleep', 'feeds', 'diapers'] as const) {
 test('S-20.4 Stats tapped in the bar while Stats is open at #/stats forgets the chosen day, without a reload (#316)', async ({ page, context, baseURL }) => {
   await all(page, context, baseURL);
   await open(page, baseURL, '#/stats');
-  await expect(chart(page, TITLES.sleep[0]!)).toBeVisible();
+  const name = main(page).locator('.day-name');
+  await expect(name).toHaveText(DAYS[5]!);
   await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
   await earlier(page).click();
-  await shows(page, 'sleep', 4);
+  await expect(name).toHaveText(DAYS[4]!);
   await navLink(page, 'Stats').click();
-  await shows(page, 'sleep', 5);
+  await expect(name).toHaveText(DAYS[5]!);
   await expect(page).toHaveURL(/#\/stats$/);
   expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true);
 });

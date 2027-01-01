@@ -5625,7 +5625,7 @@ Tests written before the code. Made-up week: `tests/integration/stats-support.ts
 | --- | --- | --- | --- | --- |
 | S-01 | 4 | `tests/unit/ui/router-stats.test.ts` | S-01.11 %s is a Stats route and formats back to itself; the tab and the range are told apart; %s has an unknown tab or range, so it is the overview | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.11 <hash> shows Sleep with 7 days | passing |
-| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats is the third item in the bar and opens Sleep with 7 days | passing |
+| S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 Stats is the third item in the bar and opens the Overview with 7 days | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 no tab leads to a screen that is not built | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 7 days: average, bars, legend, what is left out, and the longest stretch | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 the chosen day starts at yesterday; ‹ and › step through the days and stop at both ends | passing |
@@ -6146,7 +6146,7 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers is the tab with 7 days and formats back to itself | passing |
 | S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 #/stats/diapers/30 is the tab with 30 days and formats back to itself | passing |
 | S-03 | 4 | `tests/unit/ui/router-stats.test.ts` | S-03.4 %s is the overview | passing |
-| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
+| S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Overview, Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tab: averages, bars, the chosen day with its split, and what is left out | passing |
 | S-02 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
 | S-02, F-13 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 F-13 the Feeds tab with metric units shows the bottle in ml | passing |
@@ -6189,7 +6189,7 @@ S-08.M1 passed: on the product owner's phone, 2026-12-31, Stats opens within abo
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 a chosen day on the diapers tab opens in the Timeline | passing |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the Feeds tables say what the bars show, with the gap named | passing |
 | S-20 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
-| S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
+| S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | S-02.6 the tabs that exist are Overview, Sleep, Feeds and Diapers, in that order, with the open one pressed | passing |
 | S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | <S-02.6, S-03.2> the first card of the <feeds, diapers> tab explains its marks, in Sleep's words | passing |
 | S-22 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 entries that cannot be read are said once on the tab, under the first chart | passing |
 | S-22 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-02.9 a nursing timer over 24 hours is left out and said once, in the singular and the plural | passing |
@@ -6628,8 +6628,62 @@ Decisions 466 and 467; design stats-and-charts.md 3.2, 4.4 and 6.2. The tests we
 | N-02, N-01, F-15 | 1 | `tests/integration/sleep.spec.ts` | N-02 N-01.3 F-15 sleep form at ${width} px, ${font} text: five rating buttons in one row, labels under 1 and 5 (#316) | passing |
 | N-02, N-01, F-15 | 1 | `tests/integration/sleep.spec.ts` | N-02 N-01.3 F-15 Home's question at ${width} px, ${font} text: five rating buttons in one row, labels under 1 and 5 (#316) | passing |
 | N-02, F-22 | 3 | `tests/integration/catch-up.spec.ts` | N-02 F-22.47 at 320 px${font} the five rating buttons of a row are inside it and at least 44 px (#316) | passing |
-| N-02, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | N-02 S-21 at 320 px with 26 px text every tab button holds its word, also with three more tabs (#316) | passing |
+| N-02, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | N-02 S-21 at 320 px with 26 px text every tab button holds its word, also with two more tabs (#316) | passing |
 | S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 Stats tapped in the bar while Stats is open at #/stats forgets the chosen day, without a reload (#316) | passing |
 | F-18 | 3 | `tests/integration/solids-another-food.spec.ts` | F-18.47 a second tap on "Save and add another food" does not take the focus from "Saved: ..." (#316) | passing |
 | D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.49 a small touch at the top leaves a result that is still showing; it goes when its time is up (#316) | passing |
 | D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.50 a sync that ends while a form is open is announced when the parent returns in time (#316) | passing |
+
+## #291 Phase 4 piece 5b: the Overview tab and the 24-hour pattern (S-04, S-19 to S-22)
+
+Design stats-and-charts.md 4.5, 5 and 6.1. Written before the code. A row with `%s` or `${…}` stands for each of its cases.
+S-08 on the phones (S-08.M1) and how the drawing looks in both modes are system tests.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 three rows: sleep, feeds, wet and dirty, each with its full days and what is left out | failing |
+| S-19, S-01, S-02, S-03 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 S-01 S-02 S-03 the figures, counts and left-out lines are those of the other tabs | failing |
+| S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 one full day is "1 full day" | failing |
+| S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 an empty log: every row says no full day yet | failing |
+| S-22 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-22 entries that can't be read are said once for the card | failing |
+| S-22 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-22 forgotten sleep and nursing timers are each said, and not drawn | failing |
+| S-19 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-19 the words about a full day: the rules of sleep per day, feeds and diapers | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.4 one row per day, newest first, with bars, feeds by the clock and now on today only | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.4 7 days label a row with the weekday, 30 days with weekday and day of the month | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.3 the words of each row: counts of sleeps and feeds, with the mark of the day | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.3 feeds partly logged beside full sleep is said as such | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.3 feeds without sleep: "no sleep logged" and the feeds are kept | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.3 an empty log: every row has no sleep and no feeds, today too | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.4 day with its mark, every sleep with start and end, every feed with its time | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.4 a running sleep ends "now" | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.4 a finished sleep whose logged end is still to come ends "now" | failing |
+| S-04 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.4 midnight: a sleep up to it and a feed at it | failing |
+| S-04, D-11 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.2 D-11 rows and times follow the home zone, not the zone of the phone that logged | failing |
+| S-04, D-10 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.2 D-10 spring: the skipped hour is empty, it is still one sleep, and a line names the day | failing |
+| S-04, D-10 | 4 | `tests/unit/ui/stats-overview-vm.test.ts` | S-04.2 D-10 fall: 1:30 twice is one place; the table and only it says EDT and EST | failing |
+| S-04, D-10 | 4 | `tests/unit/time/ambiguous.test.ts` | S-04.4 D-10 both passes of 1:30 on the night the clocks go back are ambiguous | failing |
+| S-04, D-10 | 4 | `tests/unit/time/ambiguous.test.ts` | S-04.4 D-10 the repeated hour is 1:00 up to 2:00, not the minutes around it | failing |
+| S-04, D-10 | 4 | `tests/unit/time/ambiguous.test.ts` | S-04.4 D-10 no time is ambiguous on a spring night, an ordinary day or in a zone without a change | failing |
+| S-21, S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-21 S-04.4 Stats opens the Overview, the first of four tabs, with 7 days and the newest day before today | failing |
+| S-21 | 4 | `tests/integration/stats-overview.spec.ts` | S-21 ${hash} shows the Overview with 7 days | failing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 7 fixture days are drawn right: rows newest first, sleep, feeds, solids open, no sleep dashed, now | failing |
+| S-04, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 N-02 the key names every mark, and solids differ by shape, not color | failing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 the table is equal to the drawing | failing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 30 days fit: 30 rows labelled with weekday and day | failing |
+| S-19 | 4 | `tests/integration/stats-overview.spec.ts` | S-19 the averages card says the same as the other tabs | failing |
+| S-19 | 4 | `tests/integration/stats-overview.spec.ts` | S-19 "What is a full day?" is on the averages card, closed at first | failing |
+| S-20 | 4 | `tests/integration/stats-overview.spec.ts` | S-20 a day is chosen by ‹ ›, and by a tap on the nearest row, with its line said once | failing |
+| S-20, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-20 N-02 ${scheme}: the chosen row has a band, an upright line and a bold label | failing |
+| S-21, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-21 N-02 ${scheme}: sleep, feeds and the mark have 3:1 on the card | failing |
+| S-20 | 4 | `tests/integration/stats-overview.spec.ts` | S-20 the chosen day holds between Overview and Sleep, and Open day with Back keeps it | failing |
+| S-20, S-21 | 4 | `tests/integration/stats-overview.spec.ts` | S-20.4 S-21 Stats tapped in the bar on ${from} gives Overview, 7 days, the newest day before today | failing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 an empty log: every row says no sleep logged and the averages say no full day | failing |
+| S-22 | 4 | `tests/integration/stats-overview.spec.ts` | S-22 an entry that can't be read is said on the Overview | failing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 a read that fails shows words and Try again, and nothing half drawn | failing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 a change from another page redraws the pattern and averages and keeps the day, saying nothing | failing |
+| S-04, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 N-02 at 320 px with 26 px text nothing runs out, and the drawing keeps readable text | failing |
+| S-04, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 N-02 no inline style on the Overview, which the home build's CSP would block | failing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 the Overview works offline | failing |
+| S-21 | 4 | `tests/unit/ui/router-stats.test.ts` | S-21 %s is a Stats route and formats back to itself | failing |
+| S-21 | 4 | `tests/unit/ui/router-stats.test.ts` | S-21 %s is the Overview with 7 days | failing |
+| S-08, S-04 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 S-04.4 with 2 years of data the Overview is drawn in time after the tap, at 7 and 30 days | failing |

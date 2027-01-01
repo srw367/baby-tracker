@@ -55,10 +55,10 @@ async function tableSays(page: Page, title: string, expected: string[][]) {
 
 const gap = (cells: number) => Array<string>(cells).fill('nothing logged');
 
-test('S-02.6 the tabs that exist are Sleep, Feeds and Diapers, in that order, with the open one pressed', async ({ page, context, baseURL }) => {
+test('S-02.6 the tabs that exist are Overview, Sleep, Feeds and Diapers, in that order, with the open one pressed', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
-  await open(page, baseURL, '#/stats');
-  await expect(main(page).getByRole('button', { name: /^(Overview|Sleep|Feeds|Diapers|Health|Outings)$/ })).toHaveText(['Sleep', 'Feeds', 'Diapers']);
+  await open(page, baseURL, '#/stats/sleep');
+  await expect(main(page).getByRole('button', { name: /^(Overview|Sleep|Feeds|Diapers|Health|Outings)$/ })).toHaveText(['Overview', 'Sleep', 'Feeds', 'Diapers']);
   await expect(tabButton(page, 'Sleep')).toHaveAttribute('aria-pressed', 'true');
   await expect(chart(page, 'Sleep per day')).toBeVisible();
   await tabButton(page, 'Feeds').click();
@@ -186,6 +186,7 @@ test('S-02.6 changing tab keeps the range and the focus, and Back leaves Stats i
   await seeded(page, context, baseURL);
   await open(page, baseURL);
   await navLink(page, 'Stats').click();
+  await tabButton(page, 'Sleep').click();
   await rangeButton(page, 30).click();
   await expect(page).toHaveURL(/#\/stats\/sleep\/30$/);
   for (const [name, hash, title] of [
@@ -399,7 +400,7 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test('N-02 S-21 at 320 px with 26 px text every tab button holds its word, also with three more tabs (#316)', async ({ page, context, baseURL }) => {
+test('N-02 S-21 at 320 px with 26 px text every tab button holds its word, also with two more tabs (#316)', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await seeded(page, context, baseURL);
   await openTab(page, baseURL, 'diapers');
@@ -412,7 +413,7 @@ test('N-02 S-21 at 320 px with 26 px text every tab button holds its word, also 
     });
   expect(await fits()).toEqual([]);
   await row.evaluate((el) => {
-    for (const name of ['Overview', 'Health', 'Outings']) {
+    for (const name of ['Health', 'Outings']) {
       const b = el.firstElementChild!.cloneNode() as HTMLElement;
       b.textContent = name;
       el.append(b);
