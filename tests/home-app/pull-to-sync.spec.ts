@@ -760,3 +760,33 @@ test('D-13.39 not while a date or time field has the focus; a box that opens no 
   expect(await focused('checkbox')).toBe(true);
   await works(page);
 });
+
+test('D-13.49 a small touch at the top leaves a result that is still showing; it goes when its time is up (#316)', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  await ready(server, page);
+  await pull(page);
+  await expect(line(page)).toHaveText(DONE);
+  await put(page);
+  await to(page, 5);
+  await lift(page, 5);
+  await expect(line(page)).toHaveText(DONE);
+  await expect(line(page)).toBeHidden();
+});
+
+test('D-13.50 a sync that ends while a form is open is announced when the parent returns in time (#316)', async ({ server, newPhone }) => {
+  const { page } = await newPhone();
+  const sent = await ready(server, page);
+  const held = await hold(page);
+  await pull(page);
+  await expect.poll(() => sent.length).toBe(1);
+  await page.locator('[data-log-kind="diaper"]').click();
+  await expect(btn(page, 'Wet')).toBeVisible();
+  const answered = page.waitForResponse((r) => r.url().includes('/api/'));
+  held.release();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(page.locator('.pull-said')).toHaveText('');
+  await go(page, '#/');
+  await expect(line(page)).toHaveText(DONE);
+  await expect(page.locator('.pull-said')).toHaveText(DONE);
+});
