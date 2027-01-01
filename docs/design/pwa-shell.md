@@ -989,6 +989,10 @@ is a tool for this search and can be taken out again (§14.8).
 | d | A waiting new version is applied: two starts | Two rows; the first says "then started again for a new version" |
 | e | The app was still open and came back from the background | **No row** for that time |
 
+Two things the record does not show. `read` ends when the worker hands a file over, not when its bytes have
+arrived: a script whose body is slow to read shows only as a long "App files", with no reason beside it. And the
+record begins when our script runs: a start that is left, or killed, before that is not noted at all.
+
 Read in the code: with a complete cache, nothing before the first screen uses the network. Registration, the update
 check and sync all start after `bt:usable`. A cache with one file missing should be rare, since `addAll` stores all
 files or none; the repair is a safeguard, not a proven fix.
@@ -1013,7 +1017,8 @@ interface OpeningRow {
   marks: number[];    // ms since t at the end of each finished part, in order: app files, update check, saved data,
                       // first screen. Four marks = opened; the last one is the total
   seen: number;       // ms since t at the last save
-  why?: 'update' | 'error' | 'left';   // how a start ended, or was disturbed. Reaching ready drops 'update' and 'error'
+  why?: 'update' | 'error' | 'left';   // how a start ended, or was disturbed. Reaching ready drops 'error', and 'update'
+                      // unless the update's reload is under way
   blocked?: 1;        // openDb reported 'blocked'
   worker?: 'none' | 'silent' | { wait: number; read: number; server: number };
                       // none: no worker controlled the page. silent: one did, but had not answered 2 s after ready.
@@ -1047,7 +1052,8 @@ boot() ── mark 1 ── 2 ── 3 ── 4 = usable ── setTimeout 0: sa
              │
              ├─ 1 s after t and not usable: save; from then on also at each mark
              ├─ error or timeout screen: why = 'error', save
-             └─ page hidden or 'pagehide' before usable: why = 'update' if the update client is applying, else 'left'; save
+             ├─ page hidden or 'pagehide' before usable: why = 'update' if the update is applying, else 'left'; save
+             └─ usable while the update is applying: why = 'update', save at once, the worker is not asked
 ```
 
 - **A quick start does not touch `localStorage` before it is usable.** A slow one does at 1 s, when it is late anyway.
@@ -1055,11 +1061,18 @@ boot() ── mark 1 ── 2 ── 3 ── 4 = usable ── setTimeout 0: sa
   start that iOS kills within its first second without any event is lost.
 - A start that recovers behind the timeout screen gets its fourth mark and loses `why: 'error'`. `why: 'left'` stays,
   because the total then contains time away.
+- **An update is "applying" from `SKIP_WAITING` until the page is gone.** The update client waits 1 s for its reload
+  and then lets the start go on, but the reload it has asked for still happens, once the new worker answers the page.
+  So `boot` notes that the client has called `reload`, and `applying()` says yes from then on. Such a start can still
+  reach the first screen. It keeps `why: 'update'`, is saved inside `ready()` because the page may go before a later
+  task runs, and does not ask the worker, which by then is the new one. What the update does is not changed.
 - Each save reads the list again and replaces or adds the row with its `t`. Two windows starting at the same moment
   could lose one row; accepted.
 - The worker is asked once, after the save, over a `MessageChannel` as for `GET_VERSION`. No usable reply within 2 s
-  after ready gives `'silent'` (an older or a restarted worker). A reply whose `shellAt` is null, or more than 1 s
-  before `t` (another start), is not usable. `wait` and `read` are never below 0; `handedAt: null` gives `read` 0.
+  after ready gives `'silent'` (an older or a restarted worker). A reply is not usable if its `shellAt` is null, more
+  than 1 s before `t`, or later than `t + marks[0]`: this page was asked for before `boot` began, so that is another
+  start's, such as a second window opened while this one was held. `wait` and `read` are never below 0;
+  `handedAt: null` gives `read` 0.
 - Everything in the log is inside `try/catch`, the access to `localStorage` itself included. If it fails, there is no
   row, no message, and the app opens as before.
 - An uncaught error in one of the log's timers or listeners would reach `boot`'s page error handlers and raise the
@@ -1075,7 +1088,7 @@ export interface OpeningEnv {
   doc: { readonly visibilityState: string; addEventListener(t: 'visibilitychange', cb: () => void): void };
   win: { addEventListener(t: 'pagehide', cb: () => void): void };
   worker(): { postMessage(m: unknown, ports: MessagePort[]): void } | null;   // the controller
-  applying(): boolean;                                              // the update client is applying a version
+  applying(): boolean;                                              // a new version is being applied, reload included
 }
 // Called as boot() begins. mark(): end of parts 1, 2 and 3. ready(): end of part 4. failed(): the error screen.
 export function startOpeningLog(env: OpeningEnv): { mark(): void; blocked(): void; failed(): void; ready(): void };
@@ -1109,7 +1122,7 @@ The product owner (PO) approved the words below on 2026-12-31 (decision 465).
 | Row, opened | Dec 31, 3:12 AM · 0.6 s |
 | Row, 2 s or more | Dec 31, 3:12 AM · 5.1 s, slow |
 | Second line, from 1 s | App files 4.4 s · Update check 0.1 s · Saved data 0.4 s · First screen 0.2 s |
-| Row, new version | Dec 31, 3:12 AM · 0.4 s, then started again for a new version (under 1 s, so no second line) |
+| Row, new version (any number of marks) | Dec 31, 3:12 AM · 0.4 s, then started again for a new version (under 1 s, so no second line) |
 | Row, left (fewer than four marks) | Dec 31, 3:12 AM · left while opening, after 1.8 s |
 | Row, error screen | Dec 31, 3:12 AM · did not open, 4.0 s or more |
 | Row, other unfinished | Dec 31, 3:12 AM · did not finish, 1.0 s or more |
@@ -1136,7 +1149,9 @@ The product owner (PO) approved the words below on 2026-12-31 (decision 465).
   nothing scrolls sideways.
 - The clock is the phone's, not the home zone: it has to match the clock in the screenshot, and it needs no read. These
   are not entries (D-11 does not apply).
-- Seconds with one decimal; from 100 s, whole seconds.
+- Seconds with one decimal; from 100 s, whole seconds. "slow" (2 s) and the second line (1 s) go by the tenth that
+  is shown, so 1,999 ms is "2.0 s, slow".
+- The space between a number and its "s" is a non-breaking one, in every line.
 - "slow" is a word, not only a colour. The list is an `<ol>`, one `<li>` a row, so a screen reader says the count.
 - Clearing asks nothing, since only this record is lost. The button is at the end, away from "Show", so a second tap
   can't hit it (ADR 0050). After it, the focus goes to "Hide opening times". The start under way is not written again.
@@ -1189,12 +1204,17 @@ names is needed, and the shell can be repaired like any other file while the ser
 - Install, activate, `SKIP_WAITING` and the update policy do not change. Offline is as now.
 - `version` is worked out as before, so `hashes` alone gives no new version.
 
-**No limit on waiting.** Without the cached file there is no other copy to show, so a limit would only turn a slow
-opening into an error page.
+**No limit on the page's wait.** Without the cached file there is no other copy to show, so a limit would only turn a
+slow opening into an error page.
+
+**The repair holds the worker for 10 s at most.** What `waitUntil` is given keeps a waiting new version from taking
+over, and a download that stalls after its headers would do so for about a minute (seen in WebKit). So `waitUntil` gets
+the repair or 10 s, whichever ends first (`atMost` in `routing.ts`). The repair is not cancelled: it may still store
+the file, in this version's cache only, or be lost when the worker stops.
 
 **For the record** the worker keeps three values in memory: `shellAt`, the time the last page was asked of it,
-`handedAt`, the time it handed over the last file of this start so far (not only the page, so a slow read of the
-script shows too), and `server`, the files fetched since the page was asked (all reset with each page).
+`handedAt`, the time it handed over the last file of this start so far (not only the page, so a slow search of the
+cache for the script shows too; §14.1), and `server`, the files fetched since the page was asked (all reset with each page).
 To `{ type: 'OPENING' }` it answers `{ type: 'OPENING', shellAt: number | null, handedAt: number | null, server }` on
 the port it was given. The values are lost when the worker stops; the row is then `'silent'`.
 
@@ -1203,7 +1223,7 @@ the port it was given. The values are lost when the worker stops; the row is the
 | File | Change |
 | --- | --- |
 | `scripts/precache-manifest.mjs` | `computeManifest` also returns `hashes` |
-| `src/sw/routing.ts` | `keepIfSame` |
+| `src/sw/routing.ts` | `keepIfSame`, `atMost` |
 | `src/sw/worker.ts` | the repair; `shellAt`, `handedAt`, `server`; the `OPENING` message |
 | `src/ui/opening-log.ts` (new) | the record, `readOpenings()`, `clearOpenings()`; storage, clocks and worker injected |
 | `src/ui/boot.ts` | the marks, `blocked` from `onStep`, the error screen, the ready save |
@@ -1218,6 +1238,11 @@ No schema change, no dependency, no server change, CSP as now. The code counts a
 ### 14.7 Tests to write
 
 V = Vitest, P = Playwright, M = on the iPhone.
+
+Added after review, under the IDs below: an opening that ends in the update's reload, with the new version's page at
+once and 1.5 s late (N-04.30, P); "blocked" as `boot` reports it (N-04.30, P); "Try again" keeps `error` and a cleared
+start is not written again (N-04.30, N-04.31, V); another window's `shellAt` (N-04.32, V); the rounding and the
+non-breaking space (N-04.33, V).
 
 | ID | Level | Behaviour |
 | --- | --- | --- |
@@ -1236,7 +1261,7 @@ V = Vitest, P = Playwright, M = on the iPhone.
 | N-04.35 | P | Settings at 320 px and with 200 % text: no sideways scroll, buttons at least 60 px, `aria-expanded`, Clear empties the list, says "Cleared." and moves the focus; the sections above do not move |
 | P-09.S50 | V | A stored row has only the keys of §14.2, with numbers and the fixed words |
 | P-09.S51 | P | After some openings, neither export, nor a sync request, holds the record; an import leaves it as it was |
-| N-04.37 | V | The worker's `waitUntil` settles, without rejecting, for a cache hit, the 503 and a body that breaks off |
+| N-04.37 | V, P | The worker's `waitUntil` settles, without rejecting, for a cache hit, the 503 and a body that breaks off, and after 10 s for one that stalls (P: a waiting new version takes over) |
 | N-04.36 | M | After a slow opening on the iPhone: screenshot, and compare with §14.1. Also once after coming back from the background: no new row |
 
 N-04.8 to N-04.11, F-04.U4 to U6 and P-09.S7 to S9 must pass unchanged.

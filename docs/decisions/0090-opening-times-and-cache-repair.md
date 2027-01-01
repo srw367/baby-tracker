@@ -48,7 +48,8 @@ Coming back from the background:
   finishes is on record too. A failure of the storage is silent.
 - The worker answers the page first. Beside that, it stores the reply only if it is a plain 200 from our own server,
   not redirected, and its hash is the one built in for that file. The stored copy drops `content-encoding` and `content-length`.
-- There is no limit on waiting for the network: without the cached file there is nothing else to show.
+- There is no limit on the page's wait for the network: without the cached file there is nothing else to show. The
+  worker is held for the repair for 10 s at most, so that a stalled download does not keep a new version waiting.
 
 Details: `docs/design/pwa-shell.md` §14.
 

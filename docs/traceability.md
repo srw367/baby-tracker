@@ -6502,6 +6502,18 @@ S-20 was partly met until #315: only the first card of a tab showed a chosen day
 | N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.35 not shown before the other sections | passing |
 | N-04 | 1 | `tests/home-app/opening-times.spec.ts` | N-04.35 in the home build the section stands right after "Home server" | passing |
 | N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.34 another page holds the data for 3 s: Settings shows that opening as slow, with "Saved data" as the long part | passing |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.30 ready while the update’s reload is under way: why "update" stays, saved at once, the worker is not asked | passing |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.30 an opening that ends in the update’s reload says so, with the new version’s page <at once, 1.5 s late> | passing |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.30 "Try again" after the error screen, seen as <pagehide, visibilitychange>: the row stays an error | passing |
+| N-04 | 1 | `tests/integration/opening-times.spec.ts` | N-04.30 an opening held up by an older open copy is on record as blocked | passing |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.31 a start under way when the list is cleared is not written again | passing |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.32 a page asked for after boot() began is another window’s: "silent" | passing |
+| N-04 | 1 | `tests/unit/ui/opening-log.test.ts` | N-04.32 a page asked for as boot() began is this start | passing |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 "slow" and the parts go by the tenth that is shown: <999, 1,949, 1,999 ms> | passing |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 a number never wraps away from its "s": a non-breaking space in every line | passing |
+| N-04 | 1 | `tests/unit/ui/opening-vm.test.ts` | N-04.33 a new version after the first screen was drawn: the same words, with the parts from 1 s | passing |
+| N-04 | 1 | `tests/unit/sw/worker.test.ts` | N-04.37 a download that stalls holds the worker for 10 s, no longer | passing |
+| N-04 | 1 | `tests/integration/cache-repair.spec.ts` | N-04.37 a download that stalls in a repair does not hold back a waiting new version for more than 10 s | passing |
 | N-04 | 1 | manual (iPhone) | N-04.36 after a slow opening, screenshot and compare with pwa-shell.md 14.1; coming back from the background adds no row | open |
 | F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-06 F-16 F-19 the form has the saved entry's time as a fixed time, its place with "until I clear it" off, and no comment | passing (#323) |
 | F-18, F-06, F-16, F-19 | 1 | `tests/unit/ui/solids-vm.test.ts` | F-18.45 F-19 a saved place is carried, not the default | passing (#323) |
