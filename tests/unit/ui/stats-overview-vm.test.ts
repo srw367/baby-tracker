@@ -89,7 +89,7 @@ describe('S-04 S-19 the averages on the Overview', () => {
     const { data, days } = read(WEEK);
     const tabs = [
       sleepVm(sleepFigures(data, days, NY), 0).perDay,
-      feedsVm(feedFigures(data, days), 'us', 0).perDay,
+      feedsVm(feedFigures(data, days, NY, 'us'), 'us', 0).perDay,
       diapersVm(diaperFigures(data, days), 0).wet,
       diapersVm(diaperFigures(data, days), 0).dirty,
     ];
@@ -129,7 +129,7 @@ describe('S-04 S-19 the averages on the Overview', () => {
   test('S-19 the words about a full day: the rules of sleep per day, feeds and diapers', () => {
     const { data, days } = read(WEEK);
     const sleepWords = sleepVm(sleepFigures(data, days, NY), 0).perDay.fullDay!;
-    const feedWords = feedsVm(feedFigures(data, days), 'us', 0).perDay.fullDay!;
+    const feedWords = feedsVm(feedFigures(data, days, NY, 'us'), 'us', 0).perDay.fullDay!;
     const diaperWords = diapersVm(diaperFigures(data, days), 0).total.fullDay!;
     expect(vm(WEEK).averages.fullDay).toEqual([sleepWords[0], sleepWords[1], feedWords[1], diaperWords[1], sleepWords.at(-1)]);
   });
