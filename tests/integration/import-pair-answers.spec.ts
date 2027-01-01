@@ -35,11 +35,11 @@ const storedPairs = async (page: Page) =>
     .map((s) => [s.key, s.value]);
 
 test('D-09.93 the preview shows the line last, offline; the import succeeds and no other screen shows the records', async ({ page, context, baseURL }) => {
-  const { errors } = watchPage(page);
+  const { errors, goOffline } = watchPage(page);
   await fixClock(context);
   await open(page, baseURL, '#/settings');
   await openImport(page, baseURL);
-  await context.setOffline(true);
+  await goOffline();
   const before = await dumpAll(page);
   const file = fileOf(
     [fileDiaper(DIAPER, T - HOUR)],

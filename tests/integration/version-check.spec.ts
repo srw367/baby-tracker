@@ -9,6 +9,7 @@ import {
   blankPage,
   expectNewerScreen,
   loads,
+  loadsSoon,
   makeNewer,
   opens,
   retry,
@@ -49,7 +50,7 @@ for (const drop of [undefined, 'places'] as const) {
     expect(await snapshot(page)).toEqual(before);
 
     await retry(page).click();
-    await expect.poll(() => loads(page)).toBe(2);
+    await expect.poll(() => loadsSoon(page)).toBe(2);
     await expectNewerScreen(page);
     expect(await snapshot(page)).toEqual(before);
   });

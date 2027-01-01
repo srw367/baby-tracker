@@ -127,13 +127,26 @@ export function watchPage(page: Page) {
   const messages: string[] = [];
   const errors: string[] = [];
   const dialogs: string[] = [];
+  let beenOffline = false;
   page.on('console', (m) => messages.push(m.text()));
-  page.on('pageerror', (e) => errors.push(String(e.message ?? e)));
+  page.on('pageerror', (e) => {
+    const text = String(e.message ?? e);
+    // WebKit reports a service worker script load that failed or was cut off as a page error, although the app catches the
+    // rejected update() and register() (src/sw/client.ts check, src/ui/boot.ts; #331). Playwright splits the text at the
+    // URL's first colon, hence the slice. Only this message, and only once the test has gone offline.
+    if (beenOffline && text === `${new URL('/baby-tracker/sw.js', page.url()).href.slice('http:/'.length)} due to access control checks.`) return;
+    errors.push(text);
+  });
   page.on('dialog', (d) => {
     dialogs.push(d.message());
     void d.dismiss();
   });
-  return { messages, errors, dialogs };
+  /** Use instead of context.setOffline(true). */
+  const goOffline = () => {
+    beenOffline = true;
+    return page.context().setOffline(true);
+  };
+  return { messages, errors, dialogs, goOffline };
 }
 
 // ---------------------------------------------------------------- files to pick

@@ -144,6 +144,13 @@ export const opens = (page: Page) => page.evaluate(() => (window as unknown as {
 export const transactions = (page: Page) => page.evaluate(() => (window as unknown as { __tx: string[] }).__tx);
 export const loads = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('loads') ?? 0));
 
+/** `loads` for a poll across a reload the test asked for: undefined (not yet) while the navigation takes the page. */
+export const loadsSoon = (page: Page) =>
+  loads(page).catch((e: unknown) => {
+    if (String(e).includes('Execution context was destroyed')) return undefined;
+    throw e;
+  });
+
 export async function expectNewerScreen(page: Page) {
   await expect(errorScreen(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
