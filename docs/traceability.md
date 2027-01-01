@@ -6784,3 +6784,24 @@ Design stats-and-charts.md 4.6, 4.7, 6.1 and "Piece 6" (S-15.3, S-16.1 to S-16.5
 | S-21, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 N-02 dark: the words are at least 4.5:1 with their card and the away sign 3:1 | passing |
 | S-21, P-09 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 P-09 the cards have no inline style and break no rule of the page’s content policy | passing |
 | S-08, S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-08.2 S-16.5 with 2 years of data the Sleep tab with its places is drawn in under 1 s at 30 days | passing |
+
+### Review fixes of piece 6b (#292)
+
+A night figure says its entries only where they differ from its nights; a nap that only touches a pair at two places keeps its length; an open Sleep tab redraws at noon of the home zone. The tests of the other rules of `places.ts` were each seen to fail with that rule broken.
+
+| Requirement | Phase | Test file | Test name | Status |
+| --- | --- | --- | --- | --- |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 a nap that only touches a pair at two places has its own length, after the pair or before it | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 naps at two places that touch are two naps, each with its length | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 naps at one place that touch are one nap | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 a nap inside a longer nap adds nothing and does not cut it short | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 a nap from before the range keeps its day: one in the range that overlaps it is part of it | passing |
+| S-16, D-05 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 D-05 a removed place with an equal name, though older, names no row | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 of two saved places with an equal name, the older names the row | passing |
+| S-16, S-19 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 S-19 the evening is from 4 PM: a piece from 4 to 5 PM is one | passing |
+| S-16, S-19 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 S-19 the morning is until 6 AM: a piece from 5:30 is in it, one from 6 is not | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 a finished night with a later sleep of it still running is not finished | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 it is the 3 entries on a side that count, also when they are of one night | passing |
+| S-16, S-01, D-11 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.3 S-01.15 an open Sleep tab redraws at noon and keeps Nights, focus, chosen day, table and scroll | passing |
+| S-16, S-01, D-11 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.3 S-01.15 with Naps pressed over noon, Nights has last night | passing |
+| S-16, S-01, D-11 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.3 S-01.15 a phone that wakes after noon has last night | passing |

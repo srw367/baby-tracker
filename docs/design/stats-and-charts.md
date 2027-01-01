@@ -662,7 +662,9 @@ open Stats ─ live query ─ statsRange, settings, places
   are fixed. No message is shown.
 - Each minute, only while a timer runs or a "time since" is on the screen, and on the Overview always (it
   draws "now"), the figures are worked
-  out again from the data already read. The first tick after midnight, and coming back to the app,
+  out again from the data already read. The Sleep tab also does so once when noon of the home zone passes, because
+  last night's length counts from then (4.7). No other time of day changes a figure of the Sleep, Feeds or Diapers
+  tab: 4 PM and 6 AM test the entries, not the clock, and midnight moves the range. The first tick after midnight, and coming back to the app,
   subscribe again, as Home does (`home.ts:347-354`).
 - If the read fails: "Stats couldn't be loaded" with Try again. Nothing half drawn.
 

@@ -310,6 +310,69 @@ test.describe('S-15 S-16 empty states', () => {
   });
 });
 
+// The phone is in Chicago and the home zone is Eastern, so noon comes at 11:00 on this phone.
+test.describe('S-16.3 D-11 last night counts from noon of the home zone', () => {
+  test.use({ timezoneId: 'America/Chicago' });
+  const BEFORE = '9 h 30 min|2 nights (3 entries)';
+  const AFTER = '9 h 40 min|3 nights (4 entries)';
+  const homeLength = async (page: Page) => (await grid(page, 'home-away'))[0]![3];
+
+  async function openAtNoonEve(page: Page, context: BrowserContext, baseURL: string | undefined) {
+    await context.clock.install({ time: new Date(AT('2026-12-30 11:50')) });
+    await open(page, baseURL);
+    for (const p of [BLUE, MAPLE]) await place(page, p.placeId, p.name);
+    // Without the running nap: a timer would redraw the tab every minute by itself.
+    await seedRows(page, [...NIGHTS, ...NAPS.filter((r) => r.end !== null)]);
+    await openSleep(page, baseURL);
+    await page.clock.pauseAt(new Date(AT('2026-12-30 11:59')));
+    expect(await homeLength(page)).toBe(BEFORE);
+  }
+
+  test('S-16.3 S-01.15 an open Sleep tab redraws at noon and keeps Nights, focus, chosen day, table and scroll', async ({ page, context, baseURL }) => {
+    await openAtNoonEve(page, context, baseURL);
+    await main(page).getByRole('button', { name: 'Earlier day' }).click();
+    await went(page).getByText('Show as a table').click();
+    await switchButton(page, 'Nights').click(); // has the focus from here
+    await page.evaluate(() => window.scrollTo(0, 300));
+    const scrolled = await page.evaluate(() => window.scrollY);
+    expect(scrolled).toBeGreaterThan(0);
+
+    await page.clock.runFor(58_000);
+    expect(await homeLength(page), 'not before noon').toBe(BEFORE);
+    await page.clock.runFor(3_000);
+    expect(await homeLength(page)).toBe(AFTER);
+
+    await expect(switchButton(page, 'Nights')).toHaveAttribute('aria-pressed', 'true');
+    await expect(switchButton(page, 'Nights')).toBeFocused();
+    await expect(went(page).locator('.day-line')).toHaveText('Mon, Dec 28: 3 of 5, away from Home');
+    await expect(chartRows(page).first()).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  });
+
+  test('S-16.3 S-01.15 with Naps pressed over noon, Nights has last night', async ({ page, context, baseURL }) => {
+    await openAtNoonEve(page, context, baseURL);
+    await switchButton(page, 'Naps').click();
+    await page.clock.runFor(61_000);
+    await expect(switchButton(page, 'Naps')).toHaveAttribute('aria-pressed', 'true');
+    await switchButton(page, 'Nights').click();
+    expect(await homeLength(page)).toBe(AFTER);
+  });
+
+  test('S-16.3 S-01.15 a phone that wakes after noon has last night', async ({ page, context, baseURL }) => {
+    await openAtNoonEve(page, context, baseURL);
+    const show = (state: 'hidden' | 'visible') =>
+      page.evaluate((to) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => to });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, state);
+    await show('hidden');
+    await page.clock.fastForward('04:03:00'); // 16:02
+    await show('visible');
+    await page.clock.resume();
+    await expect.poll(() => homeLength(page)).toBe(AFTER);
+  });
+});
+
 test('S-22 an entry that can’t be read is in no figure, and the tab says it once', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
   await seedSleep(page, { id: eid(999), type: 'night', start: AT('2026-12-26 21:00'), end: AT('2026-12-26 22:00'), rating: 9, settle: 5, location: MAPLE });

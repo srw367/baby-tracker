@@ -1,5 +1,6 @@
 // Stats (design stats-and-charts.md 5, 7.2; ADR 0082): the tab, the range, the one read and when to draw again. A tab
 // draws from what was read here. The row has the tabs that are built.
+import { statsDays } from '../../domain/stats/days';
 import type { StatsData } from '../../domain/stats/days';
 import type { DayKey, IanaZone, UtcMs } from '../../domain/types';
 import { addDays, dayKeyOf } from '../../time/days';
@@ -98,6 +99,11 @@ export const stats: Screen = (root, ctx, route) => {
 
   let shown: Read | null = null;
   let waiting: Read | null = null; // read, and held back until the store is quiet
+  /**
+   * On the Sleep tab, today's noon in the home zone: last night's length counts from then, with nothing saved (design
+   * 4.7). No other time of day changes a figure: 4 PM and 6 AM test the entries, and midnight moves the range.
+   */
+  let noon = Infinity;
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let longest: ReturnType<typeof setTimeout> | undefined;
   let watchedDay = '';
@@ -134,6 +140,7 @@ export const stats: Screen = (root, ctx, route) => {
   const draw = (l: Read) => {
     const toHeading = answersPress();
     shown = l;
+    if (name === 'sleep') noon = statsDays(l.to, l.to, l.homeZone)[0]!.at12;
     const text = periodText(l);
     if (period.textContent !== text) period.textContent = text;
     // On the page before it is filled, so that the charts have their width.
@@ -192,7 +199,8 @@ export const stats: Screen = (root, ctx, route) => {
   subscribe();
 
   // Midnight changes no stored data, so the new range is read on the first tick after it. The Overview draws "now", so
-  // it follows the clock each minute; the other tabs only while their figures move. The ticker stops while hidden.
+  // it follows the clock each minute; the other tabs only while their figures move, and Sleep once at noon. The ticker
+  // stops while hidden.
   const stopTick = ctx.ticker.onTick((now) => {
     if (!shown) return;
     const today = dayKeyOf(now, shown.homeZone);
@@ -200,7 +208,7 @@ export const stats: Screen = (root, ctx, route) => {
       watchedDay = today;
       shown = null;
       subscribe();
-    } else if (!waiting && minuteOf(now) !== minuteOf(shown.data.now) && (name === 'overview' || moves(shown.data))) {
+    } else if (!waiting && minuteOf(now) !== minuteOf(shown.data.now) && (name === 'overview' || moves(shown.data) || (shown.data.now < noon && now >= noon))) {
       draw({ ...shown, data: { ...shown.data, now } });
     }
   });
