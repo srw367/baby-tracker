@@ -448,7 +448,7 @@ follows from it: `picked` if the range has it, else the newest day before today,
 | Other tab, other range | Stays |
 | Open day, then Back | Stays |
 | Stats left and opened again, or the app started again | Forgotten: the newest day before today. Only after Open day the next opening of Stats still has it, whichever way it is opened |
-| Stats tapped in the bottom bar while Stats is open | Forgotten: Sleep, 7 days, the newest day before today, as a fresh opening. Only while no tab or range button was pressed since Stats was opened from the bar, the tap does nothing and the day stays |
+| Stats tapped in the bottom bar while Stats is open | Forgotten: Sleep, 7 days, the newest day before today, as a fresh opening, also when the address is already `#/stats` (decision 468) |
 | The range doesn't have it (30 to 7 days, or midnight moved the range) | The newest day before today is shown. `picked` is kept, so going back to 30 days shows it again, until another day is chosen |
 | Midnight, nothing chosen | The shown day moves on by one |
 | Midnight, a day chosen | Stays, as long as the range has it |
