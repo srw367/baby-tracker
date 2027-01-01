@@ -1574,3 +1574,21 @@ test('F-07.19 a running sleep edit form has no End control (it is stopped with S
   await expect(page.getByRole('button', { name: /^Stop/ }).first()).toBeVisible();
   await expect(main(page).getByRole('group', { name: 'End', exact: true })).toHaveCount(0);
 });
+
+for (const font of ['', '26px']) {
+  test(`N-02 N-01.3 at 320 px${font ? ' with 26 px text' : ''} all five rating buttons are inside the prompt card and at least 60 x 60 px (#316)`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await fixClock(context);
+    await open(page, baseURL);
+    await startSleep(page, 'Night');
+    await page.evaluate((f) => (document.documentElement.style.fontSize = document.body.style.fontSize = f), font);
+    const card = (await page.locator('.rating-prompt').boundingBox())!;
+    for (const n of [1, 2, 3, 4, 5]) {
+      const b = (await ratingBtn(page, n).boundingBox())!;
+      expect(b.width, `rating ${n} width`).toBeGreaterThanOrEqual(60);
+      expect(b.height, `rating ${n} height`).toBeGreaterThanOrEqual(60);
+      expect(b.x, `rating ${n} left`).toBeGreaterThanOrEqual(card.x);
+      expect(b.x + b.width, `rating ${n} right`).toBeLessThanOrEqual(card.x + card.width + 0.5);
+    }
+  });
+}

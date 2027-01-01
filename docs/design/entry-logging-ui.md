@@ -727,6 +727,8 @@ writes go through one queue per screen, in tap order, with Stop last (§6.6,
   buttons, toast action, banner Clear) is at least `--tap-min` (60 px) tall.
   Action buttons that save (Wet/Dirty/Both, Left/Right, Nap/Night, Repeat
   bottle) and the Home quick-log buttons use `--tap-quick` (72 px) or more.
+- On a screen too narrow for five in a row, the last ones go to a second row
+  and fill it; a catch-up row keeps five, at 44 px or more (#316).
 - Rating buttons 1–5: five 60 × 60 px (or wider) buttons in one row on a
   393 px viewport, with the end labels under 1 and 5.
 - Text: body stays 17 px; action buttons 1.3 rem; the running timer 3 rem with
