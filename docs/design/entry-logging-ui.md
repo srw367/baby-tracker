@@ -727,10 +727,11 @@ writes go through one queue per screen, in tap order, with Stop last (§6.6,
   buttons, toast action, banner Clear) is at least `--tap-min` (60 px) tall.
   Action buttons that save (Wet/Dirty/Both, Left/Right, Nap/Night, Repeat
   bottle) and the Home quick-log buttons use `--tap-quick` (72 px) or more.
-- On a screen too narrow for five in a row, the last ones go to a second row
-  and fill it; a catch-up row keeps five, at 44 px or more (#316).
 - Rating buttons 1–5: five 60 × 60 px (or wider) buttons in one row on a
   393 px viewport, with the end labels under 1 and 5.
+  They stay in one row from 320 px up (#316). Below 390 px the rating rows use
+  less card padding and margin and a 3 px gap; where five 60 px buttons do
+  not fit, they are as wide as fits, never under 44 px, and 60 px high.
 - Text: body stays 17 px; action buttons 1.3 rem; the running timer 3 rem with
   `tabular-nums`; inputs at least 16 px.
 - Colours only from `tokens.css`; no new colour tokens. Selected chip / toggle:
