@@ -5659,7 +5659,7 @@ Made-up entries only.
 | --- | --- | --- | --- | --- |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 steady saves cannot hold the redraw back for more than 2 s | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 once Stats is left, coming back to the app reads nothing and subscribes to nothing | passing |
-| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 leaving Stats stops watching the width of both charts | passing |
+| S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 leaving Stats stops watching the width of all charts | passing |
 | S-01 | 4 | `tests/integration/stats-refresh.spec.ts` | S-01.15 an entry a few minutes ahead joins the figures when the clock reaches it | passing |
 | S-01 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.12 an entry that cannot be read is left out, and the screen says so | passing |
 | S-01, N-02 | 4 | `tests/integration/stats-screen.spec.ts` | S-01.13 N-02 the chosen day is announced when the parent changes it, and not before | passing |
@@ -6703,84 +6703,84 @@ S-08 on the phones (S-08.M1) and how the drawing looks in both modes are system 
 
 ## #292 Phase 4 piece 6b: settling and sleep by location on the Sleep tab (S-15, S-16)
 
-Design stats-and-charts.md 4.6, 4.7, 6.1 and "Piece 6" (S-15.3, S-16.1 to S-16.5; S-15.1 and S-15.2 are the piece 6a rows above), decisions 438 and 443. Fixture and hand calculation: `tests/fixtures/stats-places.ts`. Written before the code. `%s` stands for the cases of one table test.
+Design stats-and-charts.md 4.6, 4.7, 6.1 and "Piece 6" (S-15.3, S-16.1 to S-16.5; S-15.1 and S-15.2 are the piece 6a rows above), decisions 438 and 443. Fixture and hand calculation: `tests/fixtures/stats-places.ts`. Written before the code; all pass. `%s` stands for the cases of one table test.
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 nights at Home: put-down, time to put down and whole night, with their nights and entries | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 nights away, both places together | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 nights per place, Home first, then the place with more sleeps | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 naps at Home and away, kept apart from nights | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 naps per place | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 places with as many sleeps are in the order of their names | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 to put down 0 minutes is a value, not a missing one | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a renamed, a removed and a typed place with the same name are one row, under the saved name | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a place that is not saved is named as on its newest sleep | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a place typed with the name of Home is Home | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a night at two places is in no night length, and is reported once | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 one place spelled two ways in one night is not two places | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a partly logged night at two places is not reported: it was left out anyway | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 naps at two places that overlap are in no nap length; their put-downs count | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 overlapping entries, as from two phones, count their minutes once | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 a night is the sum of its pieces, without the time awake between them | failing until built (#292) |
-| S-16, S-19 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 S-19 a partly logged night is left out of the length: %s | failing until built (#292) |
-| S-16, S-19 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 S-19 sleep of one minute on each side of midnight makes the night logged | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 a night sleep of no length makes no night logged and puts no 0 in the average | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 tonight is left out until noon of its morning | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 this evening’s sleep belongs to tomorrow: it is in no figure of today | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 a night with a sleep still running is not finished | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 the night of the eve of the range is the first night; the next evening’s is not in it | failing until built (#292) |
-| S-16, D-10 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 D-10 TZ-04 the night the clocks go forward is 9 h from 8 PM to 6 AM | failing until built (#292) |
-| S-16, D-10 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 D-10 TZ-04 the night the clocks go back is 11 h from 8 PM to 6 AM | failing until built (#292) |
-| S-16, D-11 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 D-11 midnight and 4 PM are those of the home zone | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 with no sleep every figure is empty and no place is listed | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 with sleep only at Home, Away is empty and Home is the one place | failing until built (#292) |
-| S-16, D-05 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 D-05 deleted, forgotten and other entries are in no figure | failing until built (#292) |
-| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 two phones that logged the same nap make one nap of it | failing until built (#292) |
-| S-08 | 4 | `tests/unit/domain/stats-places.test.ts` | S-08.1 sleep by location over 92 days of a large log takes under 200 ms (best of 5) | failing until built (#292) |
-| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 nights: the card, the scale in words and the average with what is behind it | failing until built (#292) |
-| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 naps have their own average | failing until built (#292) |
-| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 one rating is said in the singular | failing until built (#292) |
-| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 the words of each night, with the away nights named | failing until built (#292) |
-| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 the words of each day of naps never say away | failing until built (#292) |
-| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 a night without a rating is a gap, not a 0; the others have the mean as their bar | failing until built (#292) |
-| S-15, N-02 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.3 N-02 an away night without a rating is a gap that still says away | failing until built (#292) |
-| S-15, S-20 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.3 S-20 the table has each day with the words of its column, also where the night was away | failing until built (#292) |
-| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 with sleep but no rating the card says none logged, and draws gaps | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 nights: Home and Away with put-down, time to put down and whole night, and what is behind each | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 nights by place, with a dash where there is nothing | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 naps: the third figure is the nap length, and the number behind each is in naps | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.2 a night left out for two places is said, for nights only | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.2 two such nights are said in the plural | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 with no sleep both rows are dashes, no place is listed and nothing is compared | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 with sleep only at Home, Away is dashes and nothing is compared | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 it names the difference, each side and its number of entries | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 lower, and the same | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 the difference is that of the two figures shown | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 no sentence with fewer than 3 on a side: %s | failing until built (#292) |
-| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 no words judge a place or a parent | failing until built (#292) |
-| S-15, S-16, F-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 S-16.4 F-15 the word "rating" is nowhere on screen | failing until built (#292) |
-| S-15, S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 S-16.5 the cards follow Longest stretch; Nights is pressed, with the scale, the average and the sentence | failing until built (#292) |
-| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 S-16.1 nights: Home and Away, and by place, with the number behind each figure | failing until built (#292) |
-| S-16, S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 S-15.1 Naps switches the chart, both tables and the sentence, and Nights switches back | failing until built (#292) |
-| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 the switch is a target of 48 px | failing until built (#292) |
-| S-15, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 N-02 the drawing: 0 to 5, a bar of each night at its value, a sign above each away night | failing until built (#292) |
-| S-15, S-20 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 S-20 the table is equal to the drawing, and names the away nights | failing until built (#292) |
-| S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 an away night without a put-down has its sign above the gap | failing until built (#292) |
-| S-20, S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-20 S-15.3 the chosen day of the tab is marked here, with its words, and a tap in this chart does nothing | failing until built (#292) |
-| S-21, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 N-02 spoken words: the drawing is one image named by the card and its average; one live region on the tab | failing until built (#292) |
-| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 Naps stays over 30 days, and over a change of tab | failing until built (#292) |
-| S-15, S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.1 S-16.1 30 days takes in the older nights | failing until built (#292) |
-| S-16, S-08 | 4 | `tests/integration/stats-settling.spec.ts` | S-16 S-08 a change from the other phone redraws the cards and keeps Naps, without a word | failing until built (#292) |
-| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.1 no sleep at all: dashes, no sentence and no By place card | failing until built (#292) |
-| S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.1 sleep without a put-down: none logged, gaps, and the other figures stay | failing until built (#292) |
-| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.1 only Home: Away is dashes, By place has Home alone, and no away sign or word | failing until built (#292) |
-| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.3 no whole night: the night’s sleep is a dash, the put-downs are there | failing until built (#292) |
-| S-22 | 4 | `tests/integration/stats-settling.spec.ts` | S-22 an entry that can’t be read is in no figure, and the tab says it once | failing until built (#292) |
-| S-16, N-02, P-09 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 N-02 P-09 place names are shown as text | failing until built (#292) |
-| S-16, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 N-02 at 320 px long place names wrap and everything stays in its card | failing until built (#292) |
-| S-16, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 N-02 at 320 px with 26 px text long place names wrap and everything stays in its card | failing until built (#292) |
-| S-21, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 N-02 light: the words are at least 4.5:1 with their card and the away sign 3:1 | failing until built (#292) |
-| S-21, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 N-02 dark: the words are at least 4.5:1 with their card and the away sign 3:1 | failing until built (#292) |
-| S-21, P-09 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 P-09 the cards have no inline style and break no rule of the page’s content policy | failing until built (#292) |
-| S-08, S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-08.2 S-16.5 with 2 years of data the Sleep tab with its places is drawn in under 1 s at 30 days | failing until built (#292) |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 nights at Home: put-down, time to put down and whole night, with their nights and entries | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 nights away, both places together | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 nights per place, Home first, then the place with more sleeps | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 naps at Home and away, kept apart from nights | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 naps per place | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 places with as many sleeps are in the order of their names | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 to put down 0 minutes is a value, not a missing one | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a renamed, a removed and a typed place with the same name are one row, under the saved name | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a place that is not saved is named as on its newest sleep | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a place typed with the name of Home is Home | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a night at two places is in no night length, and is reported once | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 one place spelled two ways in one night is not two places | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 a partly logged night at two places is not reported: it was left out anyway | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.2 naps at two places that overlap are in no nap length; their put-downs count | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 overlapping entries, as from two phones, count their minutes once | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 a night is the sum of its pieces, without the time awake between them | passing |
+| S-16, S-19 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 S-19 a partly logged night is left out of the length: %s | passing |
+| S-16, S-19 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 S-19 sleep of one minute on each side of midnight makes the night logged | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 a night sleep of no length makes no night logged and puts no 0 in the average | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 tonight is left out until noon of its morning | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 this evening’s sleep belongs to tomorrow: it is in no figure of today | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 a night with a sleep still running is not finished | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 the night of the eve of the range is the first night; the next evening’s is not in it | passing |
+| S-16, D-10 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 D-10 TZ-04 the night the clocks go forward is 9 h from 8 PM to 6 AM | passing |
+| S-16, D-10 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 D-10 TZ-04 the night the clocks go back is 11 h from 8 PM to 6 AM | passing |
+| S-16, D-11 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.3 D-11 midnight and 4 PM are those of the home zone | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 with no sleep every figure is empty and no place is listed | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 with sleep only at Home, Away is empty and Home is the one place | passing |
+| S-16, D-05 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 D-05 deleted, forgotten and other entries are in no figure | passing |
+| S-16 | 4 | `tests/unit/domain/stats-places.test.ts` | S-16.1 two phones that logged the same nap make one nap of it | passing |
+| S-08 | 4 | `tests/unit/domain/stats-places.test.ts` | S-08.1 sleep by location over 92 days of a large log takes under 200 ms (best of 5) | passing |
+| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 nights: the card, the scale in words and the average with what is behind it | passing |
+| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 naps have their own average | passing |
+| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 one rating is said in the singular | passing |
+| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 the words of each night, with the away nights named | passing |
+| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 the words of each day of naps never say away | passing |
+| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 a night without a rating is a gap, not a 0; the others have the mean as their bar | passing |
+| S-15, N-02 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.3 N-02 an away night without a rating is a gap that still says away | passing |
+| S-15, S-20 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.3 S-20 the table has each day with the words of its column, also where the night was away | passing |
+| S-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 with sleep but no rating the card says none logged, and draws gaps | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 nights: Home and Away with put-down, time to put down and whole night, and what is behind each | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 nights by place, with a dash where there is nothing | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 naps: the third figure is the nap length, and the number behind each is in naps | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.2 a night left out for two places is said, for nights only | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.2 two such nights are said in the plural | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 with no sleep both rows are dashes, no place is listed and nothing is compared | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.1 with sleep only at Home, Away is dashes and nothing is compared | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 it names the difference, each side and its number of entries | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 lower, and the same | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 the difference is that of the two figures shown | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 no sentence with fewer than 3 on a side: %s | passing |
+| S-16 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-16.4 no words judge a place or a parent | passing |
+| S-15, S-16, F-15 | 4 | `tests/unit/ui/stats-settling-vm.test.ts` | S-15.1 S-16.4 F-15 the word "rating" is nowhere on screen | passing |
+| S-15, S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 S-16.5 the cards follow Longest stretch; Nights is pressed, with the scale, the average and the sentence | passing |
+| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 S-16.1 nights: Home and Away, and by place, with the number behind each figure | passing |
+| S-16, S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 S-15.1 Naps switches the chart, both tables and the sentence, and Nights switches back | passing |
+| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 the switch is a target of 48 px | passing |
+| S-15, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 N-02 the drawing: 0 to 5, a bar of each night at its value, a sign above each away night | passing |
+| S-15, S-20 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 S-20 the table is equal to the drawing, and names the away nights | passing |
+| S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.3 an away night without a put-down has its sign above the gap | passing |
+| S-20, S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-20 S-15.3 the chosen day of the tab is marked here, with its words, and a tap in this chart does nothing | passing |
+| S-21, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 N-02 spoken words: the drawing is one image named by the card and its average; one live region on the tab | passing |
+| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 Naps stays over 30 days, and over a change of tab | passing |
+| S-15, S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.1 S-16.1 30 days takes in the older nights | passing |
+| S-16, S-08 | 4 | `tests/integration/stats-settling.spec.ts` | S-16 S-08 a change from the other phone redraws the cards and keeps Naps, without a word | passing |
+| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.1 no sleep at all: dashes, no sentence and no By place card | passing |
+| S-15 | 4 | `tests/integration/stats-settling.spec.ts` | S-15.1 sleep without a put-down: none logged, gaps, and the other figures stay | passing |
+| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.1 only Home: Away is dashes, By place has Home alone, and no away sign or word | passing |
+| S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.3 no whole night: the night’s sleep is a dash, the put-downs are there | passing |
+| S-22 | 4 | `tests/integration/stats-settling.spec.ts` | S-22 an entry that can’t be read is in no figure, and the tab says it once | passing |
+| S-16, N-02, P-09 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 N-02 P-09 place names are shown as text | passing |
+| S-16, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 N-02 at 320 px long place names wrap and everything stays in its card | passing |
+| S-16, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-16.5 N-02 at 320 px with 26 px text long place names wrap and everything stays in its card | passing |
+| S-21, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 N-02 light: the words are at least 4.5:1 with their card and the away sign 3:1 | passing |
+| S-21, N-02 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 N-02 dark: the words are at least 4.5:1 with their card and the away sign 3:1 | passing |
+| S-21, P-09 | 4 | `tests/integration/stats-settling.spec.ts` | S-21 P-09 the cards have no inline style and break no rule of the page’s content policy | passing |
+| S-08, S-16 | 4 | `tests/integration/stats-settling.spec.ts` | S-08.2 S-16.5 with 2 years of data the Sleep tab with its places is drawn in under 1 s at 30 days | passing |
