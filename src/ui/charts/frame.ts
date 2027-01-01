@@ -1,5 +1,6 @@
 // What every chart card shares (design stats-and-charts.md 6): title, average, chart, legend, the line of the
-// chosen day, the notes, "What is a full day?" and "Show as a table". It knows nothing of what the columns mean.
+// chosen day, the notes, "What is a full day?" and "Show as a table". What is drawn is the card's `CardKind`: columns
+// over days (bars.ts) or rows of days (pattern.ts). It knows nothing of what they mean.
 // The chosen day is the tab's: a card is told it, and only the card with the chooser asks for another one (6.1).
 import type { DayKey } from '../../domain/types';
 import { h } from '../dom';
@@ -7,12 +8,12 @@ import { barsChart, columnSlots, dayText, GUTTER, isHollow, markColumn, nearestC
 import type { BarsVm } from './bars';
 
 export interface LegendItem {
-  look: 'p0' | 'p1' | 'hollow' | 'gap';
+  look: 'p0' | 'p1' | 'hollow' | 'gap' | 'dot' | 'ring';
   text: string;
 }
 
 /** A line may not break inside a duration such as '3 h 20 min'. */
-const unbroken = (text: string): string => text.replace(/\d+ h \d+ min|\d+ min/g, (d) => d.replaceAll(' ', '\u00a0'));
+export const unbroken = (text: string): string => text.replace(/\d+ h \d+ min|\d+ min/g, (d) => d.replaceAll(' ', '\u00a0'));
 
 /** Every mark the chart has, with its words. */
 function marksOf(vm: BarsVm): LegendItem[] {
@@ -38,22 +39,51 @@ export function legendItems(vm: BarsVm, first?: BarsVm): LegendItem[] {
   return vm.gapText ? marksOf(vm).filter((i) => i.look === 'gap') : [];
 }
 
-export interface ChartFrame {
+export interface ChartFrame<V = BarsVm> {
   el: HTMLElement;
   /** Draws in place: the open folds and the focus stay. `day`: the chosen one. `first`: see `legendItems`. */
-  show(vm: BarsVm, day: DayKey, first?: BarsVm): void;
+  show(vm: V, day: DayKey, first?: V): void;
   /** Moves the mark and changes the lines, from the view model it already has. */
   mark(day: DayKey): void;
   /** Stops watching the width. */
   dispose(): void;
 }
 
+/** What a card says around its drawing. */
+export interface CardVm {
+  title: string;
+  average: { text: string } | null;
+  about?: string;
+  notes: string[];
+  fullDay?: string[];
+  table: { head: string[]; rows: string[][] };
+}
+
+/** What a card draws. A day is named by its place in `days`, oldest first. */
+export interface CardKind<V extends CardVm> {
+  /** The classes of the chart's box and of its table. */
+  box: string;
+  table: string;
+  /** "What is a full day?" has its place on this card. */
+  fold: boolean;
+  days(vm: V): readonly { day: DayKey; text: string }[];
+  legend(vm: V, first?: V): LegendItem[];
+  draw(vm: V, width: number, chosen: number): SVGSVGElement;
+  /** Moves the mark of the chosen day in a drawing of `vm`. */
+  mark(svg: SVGSVGElement, vm: V, chosen: number): void;
+  /** The day under a tap at `x`, `y` of the chart's box. */
+  at(vm: V, x: number, y: number, width: number): number;
+}
+
 /**
- * With a `chooser` (the first card of a tab) a day can be chosen (a tap, ‹ and ›) and opened; without it the chart is
- * lower and a tap does nothing.
+ * With a `chooser` (the first card of a tab) a day can be chosen (a tap, ‹ and ›) and opened; without it a tap does
+ * nothing.
  */
-export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayKey): void }): ChartFrame {
-  let vm: BarsVm | null = null;
+export function cardFrame<V extends CardVm>(
+  kind: CardKind<V>,
+  chooser?: { choose(day: DayKey): void; open(day: DayKey): void },
+): ChartFrame<V> {
+  let vm: V | null = null;
   let chosen: DayKey | null = null;
   let svg: SVGSVGElement | null = null;
   let drawn = 0;
@@ -61,12 +91,12 @@ export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayK
   const title = h('h2', { class: 'chart-title' });
   const average = h('p', { class: 'chart-average muted' });
   const about = h('p', { class: 'chart-average muted' });
-  const chart = h('div', { class: chooser ? 'chart-box' : 'chart-box low' });
+  const chart = h('div', { class: kind.box });
   const legend = h('ul', { class: 'chart-legend' });
   const notes = h('div', { class: 'chart-notes muted' });
   const fullDay = h('div', { class: 'muted' });
   const fold = h('details', { class: 'chart-fold' }, h('summary', {}, 'What is a full day?'), fullDay);
-  const table = h('table');
+  const table = h('table', { class: kind.table });
   const details = h('details', { class: 'chart-table' }, h('summary', {}, 'Show as a table'), table);
 
   const button = (label: string, text: string, onTap: () => void) => {
@@ -82,20 +112,21 @@ export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayK
   const spoken = h('p', { class: 'sr-only', 'aria-live': 'polite' }); // filled only when the parent chooses
   const dayPart = chooser ? [h('div', { class: 'day-pick' }, prev, dayName, next, open), line, spoken] : [line];
 
-  const el = h('section', { class: 'chart-card' }, title, average, about, chart, legend, ...dayPart, notes, ...(chooser ? [fold] : []), details);
+  const el = h('section', { class: 'chart-card' }, title, average, about, chart, legend, ...dayPart, notes, ...(chooser && kind.fold ? [fold] : []), details);
 
-  const index = (): number => vm!.columns.findIndex((c) => c.day === chosen);
+  const index = (): number => kind.days(vm!).findIndex((c) => c.day === chosen);
 
   function draw(): void {
     drawn = chart.clientWidth;
     if (!vm || drawn === 0) return; // not on the page yet: the observer calls again
-    svg = barsChart(vm, drawn, { chosen: index(), plot: chooser ? 110 : 84 });
+    svg = kind.draw(vm, drawn, index());
     chart.replaceChildren(svg);
   }
 
   function showDay(): void {
     const i = index();
-    const column = vm!.columns[i]!;
+    const days = kind.days(vm!);
+    const column = days[i]!;
     if (!chooser) {
       line.textContent = unbroken(`${dayText(column.day)}: ${column.text}`);
       return;
@@ -104,11 +135,11 @@ export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayK
     line.textContent = unbroken(column.text);
     // aria-disabled keeps the focus on a button that reached the end.
     prev.setAttribute('aria-disabled', String(i === 0));
-    next.setAttribute('aria-disabled', String(i === vm!.columns.length - 1));
+    next.setAttribute('aria-disabled', String(i === days.length - 1));
   }
 
   function choose(i: number): void {
-    const column = vm?.columns[i];
+    const column = vm ? kind.days(vm)[i] : undefined;
     if (!column) return;
     chooser!.choose(column.day); // marks every card of the tab, this one too
     spoken.textContent = `${dayText(column.day)}: ${column.text}`;
@@ -117,8 +148,8 @@ export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayK
   if (chooser) {
     chart.addEventListener('click', (e) => {
       if (!vm) return;
-      const x = e.clientX - chart.getBoundingClientRect().left - GUTTER;
-      choose(nearestColumn(columnSlots(vm.columns.length, drawn - GUTTER), x));
+      const box = chart.getBoundingClientRect();
+      choose(kind.at(vm, e.clientX - box.left, e.clientY - box.top, drawn));
     });
   }
   const sized = new ResizeObserver(() => {
@@ -136,7 +167,7 @@ export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayK
       average.hidden = !vm.average;
       about.textContent = vm.about ?? '';
       about.hidden = !vm.about;
-      const items = legendItems(vm, first);
+      const items = kind.legend(vm, first);
       legend.replaceChildren(...items.map((i) => h('li', {}, h('span', { class: `swatch ${i.look}` }), i.text)));
       legend.hidden = items.length === 0;
       notes.replaceChildren(...vm.notes.map((n) => h('p', {}, n)));
@@ -156,8 +187,23 @@ export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayK
       chosen = day;
       if (!vm) return;
       showDay();
-      if (svg) markColumn(svg, vm.columns.length, index());
+      if (svg) kind.mark(svg, vm, index());
     },
     dispose: () => sized.disconnect(),
   };
+}
+
+/** Columns over days. The first card of a tab has the higher plot. */
+export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayKey): void }): ChartFrame {
+  const bars: CardKind<BarsVm> = {
+    box: chooser ? 'chart-box' : 'chart-box low',
+    table: '',
+    fold: true,
+    days: (vm) => vm.columns,
+    legend: legendItems,
+    draw: (vm, width, chosen) => barsChart(vm, width, { chosen, plot: chooser ? 110 : 84 }),
+    mark: (svg, vm, chosen) => markColumn(svg, vm.columns.length, chosen),
+    at: (vm, x, _y, width) => nearestColumn(columnSlots(vm.columns.length, width - GUTTER), x - GUTTER),
+  };
+  return cardFrame(bars, chooser);
 }

@@ -9,6 +9,9 @@ type Figures = ReturnType<typeof diaperFigures>;
 const logged = (d: DiaperDay): boolean =>
   d.state !== 'before' && d.state !== 'none' && (d.state !== 'today' || d.total > 0);
 
+export const DIAPERS_FULL_DAY =
+  'A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. A part with less than 2 hours awake needs none.';
+
 /** `unreadable` is the read's count of entries left out. */
 export function diapersVm({ days, averages }: Figures, unreadable: number): { total: BarsVm; wet: BarsVm; dirty: BarsVm } {
   const of = (title: string, head: string, kind: 'total' | 'wet' | 'dirty'): BarsVm =>
@@ -27,9 +30,7 @@ export function diapersVm({ days, averages }: Figures, unreadable: number): { to
     });
   const total = of('Diapers per day', 'Diapers', 'total');
   total.marks = true;
-  total.fullDay = fullDayText(
-    'A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. A part with less than 2 hours awake needs none.',
-  );
+  total.fullDay = fullDayText(DIAPERS_FULL_DAY);
   total.notes.push(...leftOutNotes(unreadable, 0, 'nursing'));
   return { total, wet: of('Wet per day', 'Wet', 'wet'), dirty: of('Dirty per day', 'Dirty', 'dirty') };
 }

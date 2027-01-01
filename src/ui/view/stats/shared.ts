@@ -48,17 +48,24 @@ export interface Average {
   leftOut: { today: number; first: number; partial: number };
 }
 
-function averaged(a: Average, format: (mean: number) => string, alsoOut: string[]): Pick<BarsVm, 'average' | 'notes'> {
-  const { today, first, partial } = a.leftOut;
+export const NO_FULL_DAY = 'No full day yet';
+export const fullDays = (n: number): string => count(n, 'full day', 'full days');
+
+/** "Not in the average: …", or no line when nothing is left out. */
+export function notInAverage({ today, first, partial }: Average['leftOut'], alsoOut: string[] = []): string[] {
   const out = [
     today ? 'today' : '',
     first ? 'the first day' : '',
     partial ? count(partial, 'partly logged day', 'partly logged days') : '',
     ...alsoOut,
   ].filter(Boolean);
-  const notes = out.length ? [`Not in the average: ${out.join(', ')}.`] : [];
-  if (a.mean === null) return { average: null, notes: [...notes, 'No full day yet'] };
-  return { average: { value: a.mean, text: `Average ${format(a.mean)} · ${count(a.days, 'full day', 'full days')}` }, notes };
+  return out.length ? [`Not in the average: ${out.join(', ')}.`] : [];
+}
+
+function averaged(a: Average, format: (mean: number) => string, alsoOut: string[]): Pick<BarsVm, 'average' | 'notes'> {
+  const notes = notInAverage(a.leftOut, alsoOut);
+  if (a.mean === null) return { average: null, notes: [...notes, NO_FULL_DAY] };
+  return { average: { value: a.mean, text: `Average ${format(a.mean)} · ${fullDays(a.days)}` }, notes };
 }
 
 /** One chart. `logged`: something is shown for the day, so it gets the mark of its state. */
