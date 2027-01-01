@@ -9,10 +9,12 @@ import { h } from '../dom';
 import { homeZoneLabel } from '../view/timeline-vm';
 import { diapersTab } from './stats/diapers';
 import { feedsTab } from './stats/feeds';
+import { overviewTab } from './stats/overview';
 import { sleepTab } from './stats/sleep';
 import type { DayChoice, Read } from './stats/tab';
 
 const TABS = [
+  ['overview', 'Overview', overviewTab],
   ['sleep', 'Sleep', sleepTab],
   ['feeds', 'Feeds', feedsTab],
   ['diapers', 'Diapers', diapersTab],
@@ -46,7 +48,7 @@ const moves = (data: StatsData): boolean => data.entries.some((e) => e.running =
 
 export const stats: Screen = (root, ctx, route) => {
   const days = route.name === 'stats' && route.days === 30 ? 30 : 7;
-  const name: TabName = (route.name === 'stats' && route.tab) || 'sleep';
+  const name: TabName = (route.name === 'stats' && route.tab) || 'overview';
   const chosen: DayChoice = {
     picked: kept,
     open(day) {

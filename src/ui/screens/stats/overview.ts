@@ -1,0 +1,56 @@
+// The Overview tab (S-04; design stats-and-charts.md 5): the averages card, then the 24-hour pattern. The pattern has
+// the chooser of the day; the averages are of the whole range and don't follow it (6.1).
+import { statsDays } from '../../../domain/stats/days';
+import type { DayKey } from '../../../domain/types';
+import { cardFrame, unbroken } from '../../charts/frame';
+import { patternCard } from '../../charts/pattern';
+import { h } from '../../dom';
+import { overviewVm } from '../../view/stats/overview-vm';
+import { shownDay } from '../../view/stats/shared';
+import type { DayChoice, StatsTab } from './tab';
+
+export function overviewTab(choice: DayChoice): StatsTab {
+  const pattern = cardFrame(patternCard, {
+    choose(day: DayKey) {
+      choice.picked = day;
+      pattern.mark(day);
+    },
+    open: (day) => choice.open(day),
+  });
+  const rows = h('div');
+  const notes = h('div', { class: 'chart-notes muted' });
+  const fullDay = h('div', { class: 'muted' });
+  const averages = h(
+    'section',
+    { class: 'chart-card averages' },
+    rows,
+    notes,
+    h('details', { class: 'chart-fold' }, h('summary', {}, 'What is a full day?'), fullDay),
+  );
+  const paragraphs = (texts: string[]) => texts.map((t) => h('p', {}, t));
+
+  let shown = '';
+  return {
+    cards: [averages, pattern.el],
+    show(read) {
+      const vm = overviewVm(read.data, statsDays(read.from, read.to, read.homeZone), read.homeZone);
+      const next = JSON.stringify(vm);
+      if (next === shown) return;
+      shown = next;
+      rows.replaceChildren(
+        ...vm.averages.rows.map((r) =>
+          h(
+            'div',
+            { class: 'average-row' },
+            h('p', { class: 'average-value' }, h('span', {}, r.label), ' ', h('strong', {}, unbroken(r.value))),
+            ...r.detail.map((d) => h('p', { class: 'muted' }, d)),
+          ),
+        ),
+      );
+      notes.replaceChildren(...paragraphs(vm.averages.notes));
+      fullDay.replaceChildren(...paragraphs(vm.averages.fullDay));
+      pattern.show(vm.pattern, shownDay({ from: read.from, to: read.to, today: read.to }, choice.picked)); // a range ends today
+    },
+    dispose: () => pattern.dispose(),
+  };
+}
