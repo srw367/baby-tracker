@@ -6520,52 +6520,52 @@ Decisions 466 and 467; design stats-and-charts.md 3.2, 4.4 and 6.2. The tests we
 
 | Requirement | Phase | Test file | Test name | Status |
 | --- | --- | --- | --- | --- |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 asleep from 5 PM to past midnight, logged before that: the day is full | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 %s with %s awake (asleep Jan %s to %s): %s | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a %s counts as sleep | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 awake before and after a sleep is added up: 59 min and 1 h is enough, 1 h and 1 h is not | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 two naps add up: 2 h 30 and 2 h leave 1 h 30 awake; either alone is not enough | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 two naps of 2 h each leave exactly 2 h awake: not enough | passing (guard) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 overlapping sleeps count once: 6 to 9 and 7 to 10 are 4 h asleep, not 6 | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 one sleep logged on both phones counts once | passing (guard) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 D-05 a deleted sleep does not count | passing (guard) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a sleep that is neither nap nor night does not count, as in the sleep figures | passing (guard) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a running sleep counts up to now | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a sleep timer still counts at 24 h; over 24 h it is left out | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 one entry at 3 AM and asleep from 6 AM to midnight: all three parts are complete | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a day with none logged stays "nothing logged", however long the baby slept | passing (guard) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 today stays today until midnight; at 00:00 the day is full | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 the first day and the days before it stay as they are | passing (guard) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 TZ-04 %s | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 D-11 the parts are those of the home zone, not of the zone the entries were logged in | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 asleep from 5 PM to past midnight is still partly logged for sleep without sleep before 6 AM | passing (guard) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.4 S-03 wet and dirty per day | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.4 S-02 feeds per day, and the time between feeds with the pairs of that day and the next | failing (#328) |
-| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.4 S-03 the Diapers cards: the day is not marked "partly logged" and is in the average | failing (#328) |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 each diaper once; one that is both also counts once, and once in wet and in dirty | failing (#329) |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 the average of the total uses the counted days | failing (#329) |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 an empty log: zeros and a null average | failing (#329) |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 D-05 deleted diapers, other kinds and one ahead of the clock are not counted | failing (#329) |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 D-10 D-11 midnight, and the days of the home zone | failing (#329) |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 TZ-04 the %s h day holds its first and last minute | failing (#329) |
-| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 S-13 the total of every day is the one Home shows | failing (#329) |
-| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 a chart of counts like the others, each diaper once | failing (#329) |
-| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 S-20.2 the line of the chosen day: "1 diaper", "3 diapers", with the mark of the day | failing (#329) |
-| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 the table is headed "Diapers" and has the values of the bars | failing (#329) |
-| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 the average, and the days left out | failing (#329) |
-| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 an empty log: gaps, no average, "No full day yet" | failing (#329) |
-| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | changed, failing (#329) |
-| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | changed, failing (#328, #329) |
-| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | changed, failing (#328) |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.6 "Diapers per day" is the first card: average, bars, the chosen day and its table (#329) | failing (#329) |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | changed for #329 |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | changed for #329 |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | changed for #329 |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | ${id} a chosen day on the ${tab} tab opens in the Timeline | changed for #329 |
-| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | ${id} the first card of the ${tab} tab explains its marks, in Sleep's words | changed for #329 |
-| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.3 ${tab}: a tap, ‹ and › on the first card mark the same day in every chart, with its figures | changed for #328, #329 |
-| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 nothing chosen: the shown day moves on by one | changed for #328, #329 |
-| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.9 N-02 ${tab}: one live region, filled once per choice with the first card's words | changed for #328, #329 |
-| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.10 N-02 ${scheme}: the line is clear, 8 px wide or more and inside the plot on every kind of day; no style attribute | changed for #328, #329 |
-| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 ${tab}: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | changed for #328, #329 |
-| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 ${tab} at 320 px with large text: the lines and the open fold fit | changed for #328, #329 |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 asleep from 5 PM to past midnight, logged before that: the day is full | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 %s with %s awake (asleep Jan %s to %s): %s | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a %s counts as sleep | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 awake before and after a sleep is added up: 59 min and 1 h is enough, 1 h and 1 h is not | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 two naps add up: 2 h 30 and 2 h leave 1 h 30 awake; either alone is not enough | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 two naps of 2 h each leave exactly 2 h awake: not enough | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 overlapping sleeps count once: 6 to 9 and 7 to 10 are 4 h asleep, not 6 | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 one sleep logged on both phones counts once | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 D-05 a deleted sleep does not count | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a sleep that is neither nap nor night does not count, as in the sleep figures | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a running sleep counts up to now | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a sleep timer still counts at 24 h; over 24 h it is left out | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 one entry at 3 AM and asleep from 6 AM to midnight: all three parts are complete | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 a day with none logged stays "nothing logged", however long the baby slept | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 today stays today until midnight; at 00:00 the day is full | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 the first day and the days before it stay as they are | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 TZ-04 %s | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 D-11 the parts are those of the home zone, not of the zone the entries were logged in | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.3 asleep from 5 PM to past midnight is still partly logged for sleep without sleep before 6 AM | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.4 S-03 wet and dirty per day | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.4 S-02 feeds per day, and the time between feeds with the pairs of that day and the next | passing |
+| S-19 | 4 | `tests/unit/domain/stats-full-days-awake.test.ts` | S-19.4 S-03 the Diapers cards: the day is not marked "partly logged" and is in the average | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 each diaper once; one that is both also counts once, and once in wet and in dirty | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 the average of the total uses the counted days | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 an empty log: zeros and a null average | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 D-05 deleted diapers, other kinds and one ahead of the clock are not counted | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 D-10 D-11 midnight, and the days of the home zone | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 TZ-04 the %s h day holds its first and last minute | passing |
+| S-03 | 4 | `tests/unit/domain/stats-diapers.test.ts` | S-03.5 S-13 the total of every day is the one Home shows | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 a chart of counts like the others, each diaper once | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 S-20.2 the line of the chosen day: "1 diaper", "3 diapers", with the mark of the day | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 the table is headed "Diapers" and has the values of the bars | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 the average, and the days left out | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.5 an empty log: gaps, no average, "No full day yet" | passing |
+| S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | passing |
+| S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.6 "Diapers per day" is the first card: average, bars, the chosen day and its table (#329) | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | ${id} a chosen day on the ${tab} tab opens in the Timeline | passing |
+| S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | ${id} the first card of the ${tab} tab explains its marks, in Sleep's words | passing |
+| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.3 ${tab}: a tap, ‹ and › on the first card mark the same day in every chart, with its figures | passing |
+| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.6 D-10 nothing chosen: the shown day moves on by one | passing |
+| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.9 N-02 ${tab}: one live region, filled once per choice with the first card's words | passing |
+| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.10 N-02 ${scheme}: the line is clear, 8 px wide or more and inside the plot on every kind of day; no style attribute | passing |
+| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 ${tab}: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | passing |
+| S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 ${tab} at 320 px with large text: the lines and the open fold fit | passing |
