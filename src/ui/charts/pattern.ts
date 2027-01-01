@@ -27,6 +27,8 @@ const DAY_MIN = 1440;
 const HOURS = ['12 AM', '6 AM', '12 PM', '6 PM'];
 /** A short sleep stays visible. */
 const LEAST_BAR = 1.5;
+/** The open ring of solids is wider than a dot by this, so a dot at or near the same time shows inside it. */
+const RING = 2;
 
 /** The width behind "no sleep logged" that the dashed line and the grid don't cross. */
 const WORDS = 94;
@@ -65,7 +67,7 @@ function markRow(svg: SVGSVGElement, rows: number, row: number): void {
 function draw(vm: PatternVm, width: number, chosen: number): SVGSVGElement {
   const count = vm.rows.length;
   const { pitch, bar, dot, gutter } = sizeOf(count);
-  const right = width - dot - 1; // a dot just before midnight stays whole
+  const right = width - dot - RING - 1; // a ring just before midnight stays whole
   const x = (minute: number) => gutter + (minute / DAY_MIN) * (right - gutter);
   const bottom = TOP + count * pitch;
   const svg = s('svg', { class: 'pattern', width, height: bottom, role: 'img', 'aria-label': vm.title });
@@ -92,7 +94,8 @@ function draw(vm: PatternVm, width: number, chosen: number): SVGSVGElement {
       g.append(s('rect', { class: 'sleep', x: x(b.from), y: barTop, width: Math.max(LEAST_BAR, x(b.to) - x(b.from)), height: bar, rx: 2 }));
     }
     for (const f of r.feeds) {
-      g.append(s('circle', { class: f.solids ? 'feed solids' : 'feed', cx: x(f.at), cy: top + dot + 1, r: dot }));
+      const size = f.solids ? dot + RING : dot;
+      g.append(s('circle', { class: f.solids ? 'feed solids' : 'feed', cx: x(f.at), cy: top + dot + 1, r: size }));
     }
     if (nowX !== null) {
       g.append(s('line', { class: 'now', x1: nowX, x2: nowX, y1: top, y2: barTop + bar + 1 }));

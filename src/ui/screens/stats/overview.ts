@@ -2,7 +2,7 @@
 // the chooser of the day; the averages are of the whole range and don't follow it (6.1).
 import { statsDays } from '../../../domain/stats/days';
 import type { DayKey } from '../../../domain/types';
-import { cardFrame, unbroken } from '../../charts/frame';
+import { cardFrame, refill, unbroken } from '../../charts/frame';
 import { patternCard } from '../../charts/pattern';
 import { h } from '../../dom';
 import { overviewVm } from '../../view/stats/overview-vm';
@@ -40,8 +40,8 @@ export function overviewTab(choice: DayChoice): StatsTab {
       const next = JSON.stringify(vm);
       if (next === shown) return;
       shown = next;
-      rows.replaceChildren(
-        ...vm.averages.rows.map((r) =>
+      refill(rows, vm.averages.rows, () =>
+        vm.averages.rows.map((r) =>
           h(
             'div',
             { class: 'average-row' },
@@ -50,8 +50,8 @@ export function overviewTab(choice: DayChoice): StatsTab {
           ),
         ),
       );
-      notes.replaceChildren(...paragraphs(vm.averages.notes));
-      fullDay.replaceChildren(...paragraphs(vm.averages.fullDay));
+      refill(notes, vm.averages.notes, () => paragraphs(vm.averages.notes));
+      refill(fullDay, vm.averages.fullDay, () => paragraphs(vm.averages.fullDay));
       pattern.show(vm.pattern, shownDay({ from: read.from, to: read.to, today: read.to }, choice.picked)); // a range ends today
     },
     dispose: () => pattern.dispose(),

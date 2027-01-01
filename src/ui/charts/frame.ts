@@ -15,6 +15,15 @@ export interface LegendItem {
 /** A line may not break inside a duration such as '3 h 20 min'. */
 export const unbroken = (text: string): string => text.replace(/\d+ h \d+ min|\d+ min/g, (d) => d.replaceAll(' ', '\u00a0'));
 
+const filled = new WeakMap<Element, string>();
+/** New children only if `data` differs: what stays the same is not replaced under a screen reader. */
+export function refill(el: Element, data: unknown, make: () => Node[]): void {
+  const key = JSON.stringify(data);
+  if (filled.get(el) === key) return;
+  filled.set(el, key);
+  el.replaceChildren(...make());
+}
+
 /** Every mark the chart has, with its words. */
 function marksOf(vm: BarsVm): LegendItem[] {
   const items: LegendItem[] = [];
@@ -174,11 +183,11 @@ export function cardFrame<V extends CardVm>(
       fullDay.replaceChildren(...(vm.fullDay ?? []).map((p) => h('p', {}, p)));
       fold.hidden = !vm.fullDay;
       table.classList.toggle('wide', vm.table.head.length > 4);
-      table.replaceChildren(
-        h('caption', { class: 'sr-only' }, vm.title),
-        h('thead', {}, h('tr', {}, ...vm.table.head.map((c) => h('th', { scope: 'col' }, c)))),
-        h('tbody', {}, ...vm.table.rows.map(([first, ...rest]) => h('tr', {}, h('th', { scope: 'row' }, first), ...rest.map((c) => h('td', {}, c))))),
-      );
+      refill(table, [model.title, model.table], () => [
+        h('caption', { class: 'sr-only' }, model.title),
+        h('thead', {}, h('tr', {}, ...model.table.head.map((c) => h('th', { scope: 'col' }, c)))),
+        h('tbody', {}, ...model.table.rows.map(([first, ...rest]) => h('tr', {}, h('th', { scope: 'row' }, first), ...rest.map((c) => h('td', {}, c))))),
+      ]);
       spoken.textContent = '';
       showDay();
       draw();

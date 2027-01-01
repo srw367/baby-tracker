@@ -6684,6 +6684,15 @@ S-08 on the phones (S-08.M1) and how the drawing looks in both modes are system 
 | S-04, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 N-02 at 320 px with 26 px text nothing runs out, and the drawing keeps readable text | passing |
 | S-04, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 N-02 no inline style on the Overview, which the home build's CSP would block | passing |
 | S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 the Overview works offline | passing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 with no timer the Overview follows the clock: now moves, and a sleep that has ended says its end | passing |
+| S-04, S-20 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 S-20 a redraw by the clock keeps focus, day, table, fold and scroll, and says nothing | passing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 the clock redraws the Overview at most once a minute | passing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 another tab with nothing running is not redrawn by the clock | passing |
+| S-04, N-02 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 N-02 ${width} px, ${days} days: solids at a bottle's time, or 5 minutes from it, leave both marks seen | passing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 a sleep of one minute is still seen | passing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 today's dashed line stops at now | passing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 near midnight "now" stays whole, above today's row | passing |
+| S-04 | 4 | `tests/integration/stats-overview.spec.ts` | S-04.4 early in the day "no sleep logged" stands clear of the line of now and its word | passing |
 | S-21 | 4 | `tests/unit/ui/router-stats.test.ts` | S-21 %s is a Stats route and formats back to itself | passing |
 | S-21 | 4 | `tests/unit/ui/router-stats.test.ts` | S-21 %s is the Overview with 7 days | passing |
 | S-08, S-04 | 4 | `tests/integration/stats-speed.spec.ts` | S-08.2 S-04.4 with 2 years of data the Overview is drawn in time after the tap, at 7 and 30 days | passing |

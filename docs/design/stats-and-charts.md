@@ -201,7 +201,9 @@ dirty counts once in the total, once in wet and once in dirty."
 ### 4.5 24-hour pattern [S-04] (ADR 0084)
 
 One row per day, newest first, midnight to midnight by the home clock. Merged sleep is a thick bar;
-a feed is a dot above the row at its start, filled for breast and bottle, open for solids.
+a feed is a dot above the row at its start, filled for breast and bottle, open for solids. The open
+ring of solids is 2 px wider in radius than a dot: at the time of a bottle,
+or a few minutes from it, the dot shows inside the ring. No mark is moved from its time.
 
 - A sleep across midnight continues on the next row.
 - When the clocks go forward, the skipped hour is empty. When they go back, both passes of the
@@ -630,7 +632,8 @@ open Stats ─ live query ─ statsRange, settings, places
   through the same database, so nothing new tells Stats about sync.
 - A redraw keeps the chosen day, the open table, the scroll position and the focus. Chart heights
   are fixed. No message is shown.
-- Each minute, only while a timer runs or a "time since" is on the screen, the figures are worked
+- Each minute, only while a timer runs or a "time since" is on the screen, and on the Overview always (it
+  draws "now"), the figures are worked
   out again from the data already read. The first tick after midnight, and coming back to the app,
   subscribe again, as Home does (`home.ts:347-354`).
 - If the read fails: "Stats couldn't be loaded" with Try again. Nothing half drawn.

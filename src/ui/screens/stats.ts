@@ -183,7 +183,8 @@ export const stats: Screen = (root, ctx, route) => {
   }
   subscribe();
 
-  // Midnight changes no stored data, so the new range is read on the first tick after it.
+  // Midnight changes no stored data, so the new range is read on the first tick after it. The Overview draws "now", so
+  // it follows the clock each minute; the other tabs only while their figures move. The ticker stops while hidden.
   const stopTick = ctx.ticker.onTick((now) => {
     if (!shown) return;
     const today = dayKeyOf(now, shown.homeZone);
@@ -191,7 +192,7 @@ export const stats: Screen = (root, ctx, route) => {
       watchedDay = today;
       shown = null;
       subscribe();
-    } else if (!waiting && minuteOf(now) !== minuteOf(shown.data.now) && moves(shown.data)) {
+    } else if (!waiting && minuteOf(now) !== minuteOf(shown.data.now) && (name === 'overview' || moves(shown.data))) {
       draw({ ...shown, data: { ...shown.data, now } });
     }
   });

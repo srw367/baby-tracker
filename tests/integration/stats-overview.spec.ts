@@ -13,9 +13,9 @@
 import { devices, expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { eid } from '../fixtures/export-builders';
-import { AVERAGE_7, NAP_MON, est, navLink, rangeButton, seeded } from './stats-support';
+import { AVERAGE_7, NAP_MON, NOW, est, navLink, rangeButton, seeded } from './stats-support';
 import { seed as seedRest } from './stats-tabs-support';
-import { btn, controlled, entryOf, goTo, main, open, putRaw } from './support';
+import { btn, controlled, entryOf, fixClock, goTo, main, open, putRaw, seedBottle, seedSleep, seedSolids, setNow } from './support';
 
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
@@ -369,4 +369,156 @@ test('S-04.4 the Overview works offline', async ({ page, context, baseURL }) => 
   await page.reload();
   await goTo(page, '#/stats');
   await expect(chart(page).locator('g.row')).toHaveCount(7);
+});
+
+// The clock (design 7.2): the Overview follows it also with nothing running.
+/** 12:00, one made-up nap from 11:40 whose logged end, 12:04, is still to come. No timer. */
+async function napAhead(page: Page, context: BrowserContext, baseURL: string | undefined, hash = '#/stats') {
+  await fixClock(context, NOW);
+  await open(page, baseURL);
+  await seedSleep(page, { id: eid(900), type: 'nap', start: est('2026-12-30 11:40'), end: est('2026-12-30 12:04') });
+  await open(page, baseURL, hash);
+  await expect(main(page).getByRole('img').first()).toBeVisible();
+}
+const nowMinute = async (page: Page) => (await drawn(page))[0]!.now;
+const todaySleep = async (page: Page) => plain(await rows(page).nth(0).locator('td').first().textContent());
+
+test('S-04.4 with no timer the Overview follows the clock: now moves, and a sleep that has ended says its end', async ({ page, context, baseURL }) => {
+  await napAhead(page, context, baseURL);
+  expect(await nowMinute(page)).toBe(720);
+  expect(await todaySleep(page)).toBe('11:40 AM to now');
+  await setNow(context, est('2026-12-30 15:10'));
+  await expect.poll(() => nowMinute(page)).toBe(910);
+  expect(await todaySleep(page)).toBe('11:40 AM to 12:04 PM');
+});
+
+test('S-04.4 S-20 a redraw by the clock keeps focus, day, table, fold and scroll, and says nothing', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await napAhead(page, context, baseURL);
+  await button(page, 'Earlier day').click();
+  await card(page).getByText('Show as a table').click();
+  await averages(page).getByText('What is a full day?').click();
+  await button(page, 'Earlier day').focus();
+  await page.evaluate(() => window.scrollTo(0, 250));
+  await page.evaluate(() => {
+    const live = document.querySelector('[aria-live].sr-only')!;
+    live.textContent = '';
+    const w = window as unknown as { said: string[]; average: Element };
+    w.said = [];
+    w.average = document.querySelector('section.averages .average-row')!;
+    new MutationObserver(() => live.textContent && w.said.push(live.textContent)).observe(live, { childList: true, characterData: true, subtree: true });
+  });
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(0);
+  await setNow(context, est('2026-12-30 15:10'));
+  await expect.poll(() => nowMinute(page)).toBe(910);
+  await expect(button(page, 'Earlier day')).toBeFocused();
+  await expect(dayName(page)).toHaveText('Mon, Dec 28');
+  await expect(card(page).locator('details.chart-table')).toHaveAttribute('open', '');
+  await expect(averages(page).locator('details')).toHaveAttribute('open', '');
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([]);
+  // Words that stay the same are left in place, so a screen reader does not lose its spot in them.
+  expect(await page.evaluate(() => (window as unknown as { average: Element }).average.isConnected)).toBe(true);
+});
+
+test('S-04.4 the clock redraws the Overview at most once a minute', async ({ page, context, baseURL }) => {
+  await napAhead(page, context, baseURL);
+  const svg = await chart(page).elementHandle();
+  await setNow(context, NOW + 50_000);
+  await page.waitForTimeout(2500); // two ticks and more
+  expect(await svg!.evaluate((e) => e.isConnected)).toBe(true);
+  await setNow(context, NOW + 60_000);
+  await expect.poll(() => nowMinute(page)).toBe(721);
+});
+
+test('S-04.4 another tab with nothing running is not redrawn by the clock', async ({ page, context, baseURL }) => {
+  await napAhead(page, context, baseURL, '#/stats/sleep');
+  const svg = await main(page).getByRole('img').first().elementHandle();
+  await setNow(context, est('2026-12-30 15:10'));
+  await page.waitForTimeout(2500);
+  expect(await svg!.evaluate((e) => e.isConnected)).toBe(true);
+});
+
+// Solids beside a bottle (design 4.5): the open ring is around the filled dot, so both are seen.
+for (const width of [320, 390]) {
+  for (const days of [7, 30]) {
+    test(`S-04.4 N-02 ${width} px, ${days} days: solids at a bottle's time, or 5 minutes from it, leave both marks seen`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await fixClock(context, NOW);
+      await open(page, baseURL);
+      for (const [i, [day, bottle, solids]] of ([[29, '08:00', '08:00'], [28, '12:00', '12:05'], [27, '18:05', '18:00'], [26, '23:59', '23:59']] as const).entries()) {
+        await seedBottle(page, { id: eid(910 + i), start: est(`2026-12-${day} ${bottle}`), oz: 4 });
+        await seedSolids(page, { id: eid(920 + i), start: est(`2026-12-${day} ${solids}`), food: 'Zzfood' });
+      }
+      await openOverview(page, baseURL, days === 30 ? '#/stats/overview/30' : '#/stats');
+      const got = await chart(page).evaluate((svg) =>
+        [29, 28, 27, 26].map((day) => {
+          const all = [...svg.querySelector(`g.row[data-day="2026-12-${day}"]`)!.querySelectorAll('circle.feed')];
+          const ring = all.find((c) => c.classList.contains('solids'))!;
+          const dot = all.find((c) => !c.classList.contains('solids'))!;
+          const n = (e: Element, a: string) => Number(e.getAttribute(a));
+          const stroke = parseFloat(getComputedStyle(ring).strokeWidth);
+          return {
+            // Clear card between the dot and the ring's line, all the way round.
+            gap: n(ring, 'r') - stroke / 2 - n(dot, 'r') - Math.abs(n(ring, 'cx') - n(dot, 'cx')),
+            whole: n(ring, 'cx') + n(ring, 'r') + stroke / 2 <= n(svg as Element, 'width'),
+          };
+        }),
+      );
+      for (const m of got) {
+        expect(m.gap).toBeGreaterThan(0.2);
+        expect(m.whole).toBe(true);
+      }
+    });
+  }
+}
+
+// The small rules of the drawing.
+test('S-04.4 a sleep of one minute is still seen', async ({ page, context, baseURL }) => {
+  await fixClock(context, NOW);
+  await open(page, baseURL);
+  await seedSleep(page, { id: eid(930), type: 'nap', start: est('2026-12-29 10:00'), end: est('2026-12-29 10:01') });
+  await openOverview(page, baseURL);
+  const width = await chart(page).locator('g.row[data-day="2026-12-29"] rect.sleep').getAttribute('width');
+  expect(Number(width)).toBeGreaterThanOrEqual(1.5);
+});
+
+/** Today's row at `time`, with nothing logged at all. */
+async function emptyToday(page: Page, context: BrowserContext, baseURL: string | undefined, time: string) {
+  await fixClock(context, est(`2026-12-30 ${time}`));
+  await openOverview(page, baseURL);
+  return chart(page).evaluate((svg) => {
+    const row = svg.querySelector('g.row[data-day="2026-12-30"]')!;
+    const box = (e: Element) => {
+      const b = (e as SVGGraphicsElement).getBBox();
+      return { x: b.x, right: b.x + b.width, y: b.y, bottom: b.y + b.height };
+    };
+    const texts = [...row.querySelectorAll('text')];
+    return {
+      width: Number(svg.getAttribute('width')),
+      line: Number(row.querySelector('line.now')!.getAttribute('x1')),
+      top: Number(row.querySelector('line.now')!.getAttribute('y1')),
+      dashedTo: Number(row.querySelector('line.no-sleep')!.getAttribute('x2')),
+      now: box(texts.find((t) => t.textContent === 'now')!),
+      words: box(texts.find((t) => t.textContent === 'no sleep logged')!),
+    };
+  });
+}
+
+test("S-04.4 today's dashed line stops at now", async ({ page, context, baseURL }) => {
+  const m = await emptyToday(page, context, baseURL, '12:00');
+  expect(m.dashedTo).toBe(m.line);
+});
+
+test('S-04.4 near midnight "now" stays whole, above today\'s row', async ({ page, context, baseURL }) => {
+  const m = await emptyToday(page, context, baseURL, '23:30');
+  expect(m.now.right).toBeLessThanOrEqual(m.width + 0.5);
+  expect((m.now.y + m.now.bottom) / 2).toBeLessThan(m.top);
+});
+
+test('S-04.4 early in the day "no sleep logged" stands clear of the line of now and its word', async ({ page, context, baseURL }) => {
+  const m = await emptyToday(page, context, baseURL, '02:00');
+  expect(m.words.x).toBeGreaterThan(m.line);
+  expect(m.words.x).toBeGreaterThanOrEqual(m.now.right);
 });
