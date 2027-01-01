@@ -137,7 +137,7 @@ test('S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about
   }
   await expect(dayLine(page, 'Wet per day')).toHaveText('Tue, Dec 29: 6 wet');
   await expect(dayLine(page, 'Dirty per day')).toHaveText('Tue, Dec 29: 3 dirty');
-  await expect(main(page).getByText('A diaper that is wet and dirty counts in both charts.', { exact: true })).toBeVisible();
+  await expect(main(page).getByText('A diaper that is wet and dirty counts once in the total, and in both charts below.', { exact: true })).toBeVisible();
 });
 
 test('S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it', async ({ page, context, baseURL }) => {
