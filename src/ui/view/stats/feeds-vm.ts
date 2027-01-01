@@ -116,8 +116,8 @@ export function feedsVm(
     unit: 'time',
     days,
     logged,
-    // The mean is over the pairs; the days beside it are those of feeds per day.
-    average: { ...averages.feeds, mean: between.meanMs },
+    // The mean is over the pairs, so the full days beside it are those with a pair (S-19).
+    average: { ...averages.feeds, mean: between.meanMs, days: days.filter((d) => d.state === 'counted' && d.betweenMs !== null).length },
     format: time,
     head: ['Between feeds'],
     cell: (d) => {
@@ -132,6 +132,10 @@ export function feedsVm(
   });
 
   apart.gapText = 'no time between feeds to show';
+  // Full days, each with one feed and none before it to pair with.
+  if (between.meanMs === null && averages.feeds.days > 0) {
+    apart.notes = apart.notes.map((n) => (n === 'No full day yet' ? 'No time between feeds to show' : n));
+  }
 
   return { perDay, bottle, nursing, between: apart };
 }

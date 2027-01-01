@@ -6557,6 +6557,10 @@ Decisions 466 and 467; design stats-and-charts.md 3.2, 4.4 and 6.2. The tests we
 | S-03 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-03.3 entries that cannot be read are said once on the tab | passing |
 | S-19 | 4 | `tests/unit/ui/stats-diapers-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | passing |
 | S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.1 the first card has the three paragraphs, with or without entries; the later cards none | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.5 a full day without a pair: no "No full day yet", no full day counted, and not called partly logged | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.5 the day before is the first day, so the full day has a pair and counts | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.5 of two full days only the one with a pair is counted, and the mean is over the pairs | passing |
+| S-19 | 4 | `tests/unit/ui/stats-feeds-vm.test.ts` | S-19.5 with no full day at all the card keeps "No full day yet" | passing |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.6 "Diapers per day" is the first card: average, bars, the chosen day and its table (#329) | passing |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about wet and dirty | passing |
 | S-03 | 4 | `tests/integration/stats-tabs.spec.ts` | S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it | passing |

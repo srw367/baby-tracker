@@ -178,8 +178,9 @@ comes.
   **Per day**, as in the wireframe: the average of the pairs whose later feed is on that day, by the same
   rule for the earlier feed, also for a hollow day (today, first, partly logged). Such a day's bar is
   hollow and its pairs are not in the average. A day without a pair has no value (null), not 0. The
-  "6 full days" beside this average are those of feeds per day: a counted day has 3 feeds or more, so it
-  always has a pair. A logged day without a pair says "no time between feeds to show"; its box is dashed, and
+  "N full days" beside this average are the full days with a pair: a full day can have one feed and no pair, since
+  a part slept through needs no feed (S-19). With full days but no pair, the card says "No time between feeds to
+  show"; with no full day at all, "No full day yet". A logged day without a pair says "no time between feeds to show"; its box is dashed, and
   the key of this chart calls the dashed box that. The key's words also cover the days with nothing logged, which
   share the same dashed box; the line of the chosen day and the table call those "nothing logged".
 - **A carried-over nursing day**: nursing that runs over midnight into a day without a feed start of its own
@@ -194,7 +195,8 @@ Three small charts, one below the other, by start (`summary.ts` `diapers`): **Di
 diaper once (#329, decision 467), then wet and dirty, where "both" counts in each. Not stacked, because
 stacking would count "both" twice. Average of each: counted days for diapers. A counted day with wet
 diapers only has a real 0 for dirty. The first card has the day choice (S-20), "What is a full day?" and
-the left-out notes.
+the left-out notes. Under the charts: "A diaper that is wet and
+dirty counts once in the total, once in wet and once in dirty."
 
 ### 4.5 24-hour pattern [S-04] (ADR 0084)
 

@@ -13,5 +13,5 @@ export const diapersTab = (choice: DayChoice) =>
       const vm = diapersVm(diaperFigures(data, days), data.unreadable);
       return [vm.total, vm.wet, vm.dirty];
     },
-    h('p', { class: 'muted stats-note' }, 'A diaper that is wet and dirty counts once in the total, and in both charts below.'),
+    h('p', { class: 'muted stats-note' }, 'A diaper that is wet and dirty counts once in the total, once in wet and once in dirty.'),
   );
