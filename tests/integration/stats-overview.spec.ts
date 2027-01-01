@@ -183,7 +183,9 @@ test('S-20 a day is chosen by ‹ ›, and by a tap on the nearest row, with its
   await expect(dayName(page)).toHaveText('Tue, Dec 29');
   await expect(dayLine(page)).toHaveText('4 sleeps, 4 feeds');
   await expect(spoken).toHaveText('');
-  await button(page, 'Earlier day').click();
+  // By the keyboard: WebKit gives a clicked button no focus, so only a focused one shows that the focus is kept.
+  await button(page, 'Earlier day').focus();
+  await page.keyboard.press('Enter');
   await expect(dayName(page)).toHaveText('Mon, Dec 28');
   await expect(dayLine(page)).toHaveText('3 sleeps, 4 feeds');
   await expect(spoken).toHaveText('Mon, Dec 28: 3 sleeps, 4 feeds');
