@@ -17,7 +17,7 @@ import { expectBy } from './by-button';
 import { abortNextWrites, hold } from './second-tab-support';
 import {
   CHIP_15, CHIP_30, HOUR, ID_FEED, ID_SLEEP, MIN, T, UUID, addPlaces, btn, commentBox, entryOf, expectBefore, fixClock,
-  getAll, goTo, group, main, ofKind, open, openComment, patchRaw, putRaw, seedBreast, seedSleep, setNow, setTime,
+  getAll, goTo, goToReady, group, main, ofKind, open, openComment, patchRaw, putRaw, seedBreast, seedSleep, setNow, setTime,
   startedChip, stopBtn, timers, toast, undoBtn, writeUnseen, type Stored,
 } from './support';
 
@@ -86,7 +86,7 @@ async function fillPast(page: Page, type: 'Outing' | 'Walk / hike' = 'Walk / hik
 
 /** From any screen: the chooser, then Outing. */
 async function startFromChooser(page: Page) {
-  await goTo(page, '#/log/outing');
+  await goToReady(page, '#/log/outing'); // Home has an Outing button too (#331)
   await expect(btn(page, 'Outing')).toBeVisible();
   await pastBurst(page);
   await btn(page, 'Outing').click();
@@ -149,7 +149,8 @@ test.describe('F-14.2 two taps start an outing', () => {
 
   test('F-14.5 a start refused because a walk runs already (another tab) shows its card instead of the two types', async ({ page, context, baseURL }) => {
     await start(page, context, baseURL);
-    await goTo(page, '#/log/outing');
+    // Home has an Outing button too, so a visible one does not show that the chooser is up (#331).
+    await goToReady(page, '#/log/outing');
     await expect(btn(page, 'Outing')).toBeVisible();
     // Written past the app's own store, and after the screen's live query has read: the screen has not seen it (#239).
     await writeUnseen(page, () => putRaw(page, 'entries', running()));
