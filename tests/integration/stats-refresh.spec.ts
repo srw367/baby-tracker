@@ -234,7 +234,7 @@ test('S-01.15 once Stats is left, coming back to the app reads nothing and subsc
   expect(await reads(), 'no subscription was made').toBe(0);
 });
 
-test('S-01.15 leaving Stats stops watching the width of both charts', async ({ page, context, baseURL }) => {
+test('S-01.15 leaving Stats stops watching the width of all charts', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
   await open(page, baseURL);
   await page.evaluate(() => {
@@ -253,7 +253,7 @@ test('S-01.15 leaving Stats stops watching the width of both charts', async ({ p
   const watching = () => page.evaluate(() => (window as unknown as { watching: () => number }).watching());
   await goTo(page, '#/stats/sleep');
   await expect(chart(page)).toBeVisible();
-  expect(await watching()).toBe(2);
+  expect(await watching()).toBe(3); // sleep per day, longest stretch and how it went
   await navLink(page, 'Home').click();
   await expect(btn(page, 'Diaper')).toBeVisible();
   expect(await watching()).toBe(0);

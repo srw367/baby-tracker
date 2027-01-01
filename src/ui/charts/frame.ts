@@ -8,7 +8,7 @@ import { barsChart, columnSlots, dayText, GUTTER, isHollow, markColumn, nearestC
 import type { BarsVm } from './bars';
 
 export interface LegendItem {
-  look: 'p0' | 'p1' | 'hollow' | 'gap' | 'dot' | 'ring';
+  look: 'p0' | 'p1' | 'hollow' | 'gap' | 'dot' | 'ring' | 'away';
   text: string;
 }
 
@@ -32,6 +32,7 @@ function marksOf(vm: BarsVm): LegendItem[] {
   });
   if (vm.columns.some((c) => c.parts !== null && isHollow(c.state))) items.push({ look: 'hollow', text: 'not in the average' });
   if (vm.columns.some((c) => c.parts === null)) items.push({ look: 'gap', text: vm.gapText ?? 'nothing logged' });
+  if (vm.columns.some((c) => c.away)) items.push({ look: 'away', text: 'away from Home' });
   return items;
 }
 
@@ -75,6 +76,9 @@ export interface CardKind<V extends CardVm> {
   table: string;
   /** "What is a full day?" has its place on this card. */
   fold: boolean;
+  /** What the card has besides: under its title, and after its table. With `top`, the line about comes before the average. */
+  top?: Node[];
+  tail?: Node[];
   days(vm: V): readonly { day: DayKey; text: string }[];
   legend(vm: V, first?: V): LegendItem[];
   draw(vm: V, width: number, chosen: number): SVGSVGElement;
@@ -121,7 +125,8 @@ export function cardFrame<V extends CardVm>(
   const spoken = h('p', { class: 'sr-only', 'aria-live': 'polite' }); // filled only when the parent chooses
   const dayPart = chooser ? [h('div', { class: 'day-pick' }, prev, dayName, next, open), line, spoken] : [line];
 
-  const el = h('section', { class: 'chart-card' }, title, average, about, chart, legend, ...dayPart, notes, ...(chooser && kind.fold ? [fold] : []), details);
+  const words = kind.top ? [...kind.top, about, average] : [average, about];
+  const el = h('section', { class: 'chart-card' }, title, ...words, chart, legend, ...dayPart, notes, ...(chooser && kind.fold ? [fold] : []), details, ...(kind.tail ?? []));
 
   const index = (): number => kind.days(vm!).findIndex((c) => c.day === chosen);
 
@@ -203,8 +208,12 @@ export function cardFrame<V extends CardVm>(
 }
 
 /** Columns over days. The first card of a tab has the higher plot. */
-export function chartFrame(chooser?: { choose(day: DayKey): void; open(day: DayKey): void }): ChartFrame {
+export function chartFrame(
+  chooser?: { choose(day: DayKey): void; open(day: DayKey): void },
+  more?: Pick<CardKind<BarsVm>, 'top' | 'tail'>,
+): ChartFrame {
   const bars: CardKind<BarsVm> = {
+    ...more,
     box: chooser ? 'chart-box' : 'chart-box low',
     table: '',
     fold: true,

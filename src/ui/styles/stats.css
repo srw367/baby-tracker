@@ -3,13 +3,14 @@
 /* Any number of tabs: as many to a row as hold their words (#316). */
 .stats-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .stats-tabs .btn { flex: 1 0 5em; }
-.stats-range { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
-.stats-tabs .btn, .stats-range .btn { min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
-.stats-tabs .btn[aria-pressed="true"], .stats-range .btn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
+.stats-range, .settle-switch { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.stats-tabs .btn, .stats-range .btn, .settle-switch .btn { min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
+.stats-tabs .btn[aria-pressed="true"], .stats-range .btn[aria-pressed="true"], .settle-switch .btn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
 .stats-period { margin: var(--sp-2) 0; font-size: 0.9rem; }
 .stats-note { margin: 0 0 var(--sp-3); font-size: 0.9rem; }
 .chart-card { margin: 0 0 var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-2); border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .chart-title { margin: 0; font-size: 1.05rem; }
+.settle-switch { margin: var(--sp-2) 0; }
 .chart-average { margin: 2px 0 var(--sp-2); font-size: 0.9rem; }
 /* The line about what is counted sits right under the average. */
 .chart-average:not([hidden]) + .chart-average { margin-top: calc(-1 * var(--sp-2)); }
@@ -30,6 +31,7 @@
 .bars .hollow.zero { stroke-width: 1; }
 .bars .p0.hollow { stroke: var(--chart-night); }
 .bars .p1.hollow { stroke: var(--chart-nap); }
+.bars .away { fill: var(--text); }
 
 .chart-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
 .chart-legend li { display: flex; align-items: center; gap: 6px; }
@@ -38,6 +40,7 @@
 .swatch.p1 { background: var(--chart-nap); }
 .swatch.hollow { border: 1.5px solid var(--text); }
 .swatch.gap { border: 1px dashed var(--text-muted); }
+.swatch.away { border-radius: 0; background: var(--text); clip-path: polygon(50% 8%, 100% 92%, 0 92%); }
 
 .day-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--sp-3); }
 .day-pick .btn { min-width: 48px; min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
@@ -86,5 +89,22 @@
 .swatch.ring { border: 1.5px solid var(--text); }
 /* A cell of the pattern's table is one line per sleep or feed. */
 .chart-table table.lines td { white-space: pre-line; }
+
+/* Home and away, and by place (4.7). A narrow card, or large text in it, puts each place above its three figures. */
+.place-box { container-type: inline-size; }
+.place-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: min(0.85rem, 4.4vw); font-variant-numeric: tabular-nums; }
+.place-table th, .place-table td { padding: 6px 2px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; font-weight: normal; }
+.place-table thead th { color: var(--text-muted); font-weight: 600; vertical-align: bottom; }
+.place-table th:first-child { width: 27%; overflow-wrap: anywhere; }
+.place-table tbody th { font-weight: 600; }
+.place-table .behind { display: block; font-size: 0.85em; }
+@container (max-width: 17.5em) {
+  .place-table, .place-table thead, .place-table tbody { display: block; }
+  .place-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+  .place-table th, .place-table td { border-top: 0; }
+  .place-table th:first-child { grid-column: 1 / -1; width: auto; padding-bottom: 0; }
+  .place-table thead th:first-child { display: none; }
+}
+.compare { margin: var(--sp-2) 0; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
