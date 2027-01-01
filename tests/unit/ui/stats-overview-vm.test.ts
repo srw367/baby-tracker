@@ -46,13 +46,13 @@ const nightOf = (n: number, from: string, to: string) => night(n, jan(from), jan
 //
 // Sleep per day (night before + naps of the day)       Feeds                        Diapers (wet, dirty)
 //   9  first                                           19:00            first       wet 19                      first
-//   10 10 h + 2 h = 12 h   counted                     7 13 19 21       4           wet 07, both 13, wet 19     3 1
+//   10 10 h + 2 h = 12 h   first bar                    7 13 19 21       4           wet 07, both 13, wet 19     3 1
 //   11 10 h + 1 h = 11 h   counted                     7 13 19          3           wet 07 13 19                3 0
 //   12 10 h + 3 h = 13 h   counted                     7 13 19          3           both 07 13 19               3 3
 //   13 10 h         10 h   counted                     19:00            partial     dirty 09                    partial
 //   14 nap 1 h             partial (no night before)   7 10s 13 19      4           none                        gap
 //   15 10 h                today                       07:00            today       wet 07                      today
-// Sleep (12 + 11 + 13 + 10) / 4 = 11 h 30 min. Feeds (4 + 3 + 3 + 4) / 4 = 3.5. Wet 9 / 3 = 3.0, dirty 4 / 3 = 1.3.
+// Sleep per day counts from its first bar (ADR 0087): (11 + 13 + 10) / 3 = 11 h 20 min. Feeds (4 + 3 + 3 + 4) / 4 = 3.5. Wet 9 / 3 = 3.0, dirty 4 / 3 = 1.3.
 const SLEEPS = [
   nightOf(1, '09 20:00', '10 06:00'),
   nightOf(2, '10 20:00', '11 06:00'),
@@ -79,7 +79,7 @@ describe('S-04 S-19 the averages on the Overview', () => {
 
   test('S-19 three rows: sleep, feeds, wet and dirty, each with its full days and what is left out', () => {
     expect(plain(vm(WEEK).averages.rows)).toEqual([
-      { label: 'Sleep', value: '11 h 30 min a day', detail: ['4 full days', NOT('1 partly logged day')] },
+      { label: 'Sleep', value: '11 h 20 min a day', detail: ['3 full days', NOT('1 partly logged day')] },
       { label: 'Feeds', value: '3.5 a day', detail: ['4 full days', NOT('1 partly logged day')] },
       { label: 'Diapers', value: 'Wet 3.0 · Dirty 1.3 a day', detail: ['3 full days', NOT('1 partly logged day')] },
     ]);
@@ -101,8 +101,8 @@ describe('S-04 S-19 the averages on the Overview', () => {
   });
 
   test('S-19 one full day is "1 full day"', () => {
-    const rows = plain(vm(WEEK, { from: '2027-01-09', to: '2027-01-11', now: jan('11 22:00') }).averages.rows);
-    expect(rows.map((r) => r.detail[0])).toEqual(['1 full day', '1 full day', '1 full day']);
+    const rows = plain(vm(WEEK, { from: '2027-01-09', to: '2027-01-12', now: jan('12 22:00') }).averages.rows);
+    expect(rows.map((r) => r.detail[0])).toEqual(['1 full day', '2 full days', '2 full days']);
   });
 
   test('S-19 an empty log: every row says no full day yet', () => {
