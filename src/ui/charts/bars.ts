@@ -5,18 +5,20 @@ import type { DayState } from '../../domain/stats/days';
 import type { DayKey } from '../../domain/types';
 import { s } from './svg';
 
-export type BarUnit = 'time' | 'count' | 'volume';
+export type BarUnit = 'time' | 'count' | 'volume' | 'scale'; // scale: a value of 1 to 5
 
 export interface BarsVm {
   title: string;
   unit: BarUnit; // time: parts and average are milliseconds
-  columns: { day: DayKey; state: DayState; parts: number[] | null; text: string }[]; // parts bottom up; null is a gap
+  // parts bottom up; null is a gap. away: a sign above the column (a night away from Home).
+  columns: { day: DayKey; state: DayState; parts: number[] | null; text: string; away?: boolean }[];
+  tone?: 'p1'; // the colour of the bars, if not that of their part
   series: string[]; // the name of each part, for the legend; none: no legend but for `marks` or a gap with `gapText`
   marks?: boolean; // without series names: the legend still explains the hollow bar and the dashed box
   about?: string; // a line under the average that says what is counted
   fullDay?: string[]; // the paragraphs of "What is a full day?"; only the first card of a tab has them
   gapText?: string; // what the legend calls the dashed box, if not 'nothing logged'
-  average: { value: number; text: string } | null;
+  average: { value?: number; text: string } | null; // without a value: words only, no line
   notes: string[];
   table: { head: string[]; rows: string[][] };
 }
@@ -34,7 +36,8 @@ const monthDay = (day: DayKey): string => `${MONTHS[Number(day.slice(5, 7)) - 1]
 export const dayText = (day: DayKey): string => `${weekday(day)}, ${monthDay(day)}`;
 
 const HOUR = 3_600_000;
-const STEPS: Record<BarUnit, number[]> = {
+const SCALE = [0, 1, 3, 5];
+const STEPS: Record<Exclude<BarUnit, 'scale'>, number[]> = {
   time: [0.25, 0.5, 1, 2, 4, 5, 8, 10, 20, 50, 100].map((h) => h * HOUR),
   count: [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000],
   volume: [0.5, 1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000, 2000],
@@ -42,6 +45,7 @@ const STEPS: Record<BarUnit, number[]> = {
 
 /** The labelled values from 0 up to at least `max`: 2 or 3 even steps. */
 export function axisSteps(max: number, unit: BarUnit): number[] {
+  if (unit === 'scale') return [...SCALE];
   const top = max > 0 ? max : unit === 'time' ? 2 * HOUR : 2;
   const step = STEPS[unit].find((v) => Math.ceil(top / v) <= 3) ?? STEPS[unit].at(-1)!;
   return Array.from({ length: Math.max(2, Math.ceil(top / step)) + 1 }, (_, i) => i * step);
@@ -49,6 +53,8 @@ export function axisSteps(max: number, unit: BarUnit): number[] {
 
 const SPACE = 1.5; // between night and nap
 const ZERO_MARK = 3;
+const SIGN = 7; // the height of the sign of a column away from Home
+
 /** A zero that is in no average: an outlined box, higher than the mark, so that it has a hole. */
 const ZERO_BOX = 4;
 
@@ -141,7 +147,7 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
   const steps = axisSteps(Math.max(0, vm.average?.value ?? 0, ...totals), vm.unit);
   const top = steps.at(-1)!;
   const y = (v: number) => base - (v / top) * plot;
-  const name = vm.average ? `${vm.title}. ${vm.average.text}` : vm.title;
+  const name = vm.average ? `${vm.title}. ${vm.average.text.replaceAll('\u00a0', ' ')}` : vm.title;
   const svg = s('svg', { class: 'bars', width, height: base + BOTTOM, role: 'img', 'aria-label': name });
   const text = (content: string, x: number, at: number, anchor: string, attrs: Record<string, number> = {}) =>
     svg.append(s('text', { x, y: at, 'text-anchor': anchor, ...attrs }, content));
@@ -158,6 +164,7 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
   vm.columns.forEach((c, i) => {
     const { x, width: w } = slots[i]!;
     const centre = x + w / 2;
+    let highestY = TOP - 7; // the top of what is drawn in the column: a gap's box
     if (c.parts === null) {
       // One box from the first to the last day of a run of gaps, drawn at its first day.
       if (i === 0 || vm.columns[i - 1]!.parts !== null) {
@@ -176,9 +183,16 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
         const inset = zeroBox ? 0.5 : hollow ? 0.75 : 0; // half the line, so the outline stays inside the column
         const radius = zeroBox ? 1 : p === highest ? 4 : 0;
         const d = box(x + inset, TOP + m.y + inset, w - 2 * inset, Math.max(0.5, m.height - 2 * inset), radius);
-        svg.append(s('path', { class: `bar p${p}${hollow ? ' hollow' : ''}${zeroBox ? ' zero' : ''}`, d }));
+        svg.append(s('path', { class: `bar ${vm.tone ?? `p${p}`}${hollow ? ' hollow' : ''}${zeroBox ? ' zero' : ''}`, d }));
       });
+      highestY = TOP + Math.min(...marks.map((m) => m.y));
       if (totals[i] === 0 && w >= 16) text('0', centre, base - 7, 'middle');
+    }
+    if (c.away) {
+      // A triangle just above, narrow enough that two neighbours of 30 stay apart.
+      const half = Math.max(6, Math.min(9, (width - GUTTER) / slots.length - 1.5)) / 2;
+      const foot = highestY - 2;
+      svg.append(s('path', { class: 'away', d: `M${centre} ${foot - SIGN}L${centre + half} ${foot}H${centre - half}Z` }));
     }
     const week = slots.length <= 10;
     if ((week || weekday(c.day) === 'Mon') && (week || centre - lastLabel >= 44)) {
@@ -188,7 +202,7 @@ export function barsChart(vm: BarsVm, width: number, { chosen = -1, plot = 110 }
     }
   });
 
-  if (vm.average) {
+  if (vm.average?.value !== undefined) {
     svg.append(s('line', { class: 'average', x1: GUTTER, x2: width, y1: y(vm.average.value), y2: y(vm.average.value) }));
   }
   if (marked) {

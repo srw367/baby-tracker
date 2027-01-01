@@ -1,5 +1,6 @@
 // Stats (design stats-and-charts.md 5, 7.2; ADR 0082): the tab, the range, the one read and when to draw again. A tab
 // draws from what was read here. The row has the tabs that are built.
+import { statsDays } from '../../domain/stats/days';
 import type { StatsData } from '../../domain/stats/days';
 import type { DayKey, IanaZone, UtcMs } from '../../domain/types';
 import { addDays, dayKeyOf } from '../../time/days';
@@ -34,6 +35,8 @@ let pressed: { row: 'tab' | 'range'; tab: TabName; days: 7 | 30 } | null = null;
  * is left another way (S-20, ADR 0088). Never stored.
  */
 let kept: DayKey | null = null;
+/** Nights or Naps on the Sleep tab, handed on and forgotten with the chosen day. */
+let keptNaps = false;
 
 const monthDay = (day: DayKey): string => dayText(day).slice(5); // 'Dec 29'
 /** 'Dec 24 to 30 · Times in ET' */
@@ -51,12 +54,18 @@ export const stats: Screen = (root, ctx, route) => {
   const name: TabName = (route.name === 'stats' && route.tab) || 'overview';
   const chosen: DayChoice = {
     picked: kept,
+    naps: keptNaps,
     open(day) {
-      kept = chosen.picked;
+      keep();
       ctx.nav.go({ name: 'timeline', day });
     },
   };
   kept = null;
+  keptNaps = false;
+  const keep = () => {
+    kept = chosen.picked;
+    keptNaps = chosen.naps;
+  };
   const tab = TABS.find(([t]) => t === name)![2](chosen);
 
   const choice = (row: 'tab' | 'range', to: TabName, n: 7 | 30, on: boolean, text: string) => {
@@ -64,7 +73,7 @@ export const stats: Screen = (root, ctx, route) => {
     b.addEventListener('click', () => {
       if (on) return;
       pressed = { row, tab: to, days: n };
-      kept = chosen.picked;
+      keep();
       ctx.nav.finish(n === 30 ? { name: 'stats', tab: to, days: n } : { name: 'stats', tab: to });
     });
     return b;
@@ -90,6 +99,11 @@ export const stats: Screen = (root, ctx, route) => {
 
   let shown: Read | null = null;
   let waiting: Read | null = null; // read, and held back until the store is quiet
+  /**
+   * On the Sleep tab, today's noon in the home zone: last night's length counts from then, with nothing saved (design
+   * 4.7). No other time of day changes a figure: 4 PM and 6 AM test the entries, and midnight moves the range.
+   */
+  let noon = Infinity;
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let longest: ReturnType<typeof setTimeout> | undefined;
   let watchedDay = '';
@@ -126,6 +140,7 @@ export const stats: Screen = (root, ctx, route) => {
   const draw = (l: Read) => {
     const toHeading = answersPress();
     shown = l;
+    if (name === 'sleep') noon = statsDays(l.to, l.to, l.homeZone)[0]!.at12;
     const text = periodText(l);
     if (period.textContent !== text) period.textContent = text;
     // On the page before it is filled, so that the charts have their width.
@@ -153,10 +168,10 @@ export const stats: Screen = (root, ctx, route) => {
   };
 
   const load = async (): Promise<Read> => {
-    const [homeZone, units] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits()]);
+    const [homeZone, units, places] = await Promise.all([ctx.settings.getHomeZone(), ctx.settings.getUnits(), ctx.settings.listPlaces()]);
     const to = dayKeyOf(ctx.now(), homeZone);
     const from = addDays(to, 1 - days);
-    return { homeZone, units, from, to, data: await ctx.entries.statsRange(from, to, homeZone) };
+    return { homeZone, units, places, from, to, data: await ctx.entries.statsRange(from, to, homeZone) };
   };
 
   /** The first answer is drawn at once; later ones wait for the pause. */
@@ -184,7 +199,8 @@ export const stats: Screen = (root, ctx, route) => {
   subscribe();
 
   // Midnight changes no stored data, so the new range is read on the first tick after it. The Overview draws "now", so
-  // it follows the clock each minute; the other tabs only while their figures move. The ticker stops while hidden.
+  // it follows the clock each minute; the other tabs only while their figures move, and Sleep once at noon. The ticker
+  // stops while hidden.
   const stopTick = ctx.ticker.onTick((now) => {
     if (!shown) return;
     const today = dayKeyOf(now, shown.homeZone);
@@ -192,7 +208,7 @@ export const stats: Screen = (root, ctx, route) => {
       watchedDay = today;
       shown = null;
       subscribe();
-    } else if (!waiting && minuteOf(now) !== minuteOf(shown.data.now) && (name === 'overview' || moves(shown.data))) {
+    } else if (!waiting && minuteOf(now) !== minuteOf(shown.data.now) && (name === 'overview' || moves(shown.data) || (shown.data.now < noon && now >= noon))) {
       draw({ ...shown, data: { ...shown.data, now } });
     }
   });

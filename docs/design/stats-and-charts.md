@@ -252,15 +252,25 @@ Piece 5b (#291), the view and the words. Words the PO has not seen are marked *n
   gap.
 - A night with sleep away from Home is marked in the chart with a sign above its bar, in the legend
   and in the table, as in the wireframe [S-16].
-- **Average for the range**: all ratings weigh the same: "2.4 of 5 · 12 ratings in 9 nights". Day
+- **Average for the range**: all ratings weigh the same: "Put-down per night: 2.4 of 5 · 12 entries in 9 nights"
+  (decision 443: never "rating" on screen). Day
   states play no part. The average holds exactly the ratings behind the bars: one given this evening
   belongs to tomorrow's night, so it counts from midnight on.
 - Every rated sleep counts, also one of no length, one that is running, and two that overlap. A
   forgotten timer does not (3.3).
-- A gap here means "no rating", and the legend says so; the sleep itself may be logged. The sign for
+- A gap here means no put-down, and the legend says "no put-down logged"; the sleep itself may be logged. The sign for
   away also stands above a gap.
 - The scale is named "1 went down easily, 5 very hard", as on the form. Nothing else is said of a
   value.
+- **The card** "How it went": the Nights and Naps buttons (48 px, Nights first and pressed), the scale, the average,
+  the chart, its key, the line of the chosen day, "Show as a table", then Home and Away (4.7). The choice of Nights or
+  Naps is kept and forgotten with the chosen day (6.1).
+- **Chart**: 0 to 5, labelled 0, 1, 3 and 5, no average line. A mean has one decimal, without ".0". All bars are solid,
+  also today's. The chart's name is "How it went. " and the average line.
+- **Words** of a column, the table ("Day", "Put-down") and the line: "2.5 of 5", "no put-down logged", and for an away
+  night ", away from Home" after either. The key has "away from Home" with the sign.
+- With no put-down in the range the average line is "Put-down per night: none logged" (naps: "Put-down per day of
+  naps: none logged"). Naps: "Put-down per day of naps: 2.9 of 5 · 10 entries in 7 days".
 
 ### 4.7 Sleep by location [S-16]
 
@@ -271,14 +281,25 @@ Piece 5b (#291), the view and the words. Words the PO has not seen are marked *n
   4.6 too.
 - **Put-down** (the 1 to 5 rating, named so on screen, decision 443) and **time to put down**: the average over the entries that have one, with their number.
 - **Length of naps**: the average over merged naps that ended. Overlapping naps with different
-  places are left out.
+  places are left out. Touching is not overlapping (one nap ends at the minute the next starts): a nap that only touches
+  such a pair keeps its own length, and naps at two places that touch are two naps. Naps that touch at one place are one
+  nap, as everywhere in Stats (4.1).
 - **Length of nights**: the whole night's merged sleep, not each piece between two wakings.
-  Only finished nights (after noon) with sleep logged both between 4 PM and midnight and between
-  midnight and 6 AM. A night with sleep at two places is left out, with a line that says so.
-- Each figure shows what is behind it: "9 nights (14 entries)". That meets S-16's "number of
-  entries" and the wireframe's night count.
-- A sentence compares only when both sides have 3 or more: "Away, the rating was 0.6 higher (3.1
-  from 8, Home 2.5 from 41)."
+  Only finished nights (after noon, no sleep of it still running) with sleep logged both between 4 PM and midnight and
+  between midnight and 6 AM. A night with sleep at two places (two away places too) is left out of this figure only,
+  with a line that says so: "Whole night's sleep leaves out 1 night with sleep at two places." Put-down and time to put
+  down keep each entry at its own place.
+- **Nights of the range**: the nights of 4.6, so this evening's sleep counts from midnight.
+- Each figure shows what is behind it: nights "9 nights (14 entries)", or "5 nights" where that is also the number of
+  entries; naps "30 naps". That meets S-16's "number of entries" and the wireframe's night count. A figure with nothing
+  behind it is "–".
+- **Layout**, as in the later drawing `charts/7-by-place-*.png` (decision 438): rows Home and Away, columns
+  "Put-down", "To put down" and "Whole night's sleep" (naps: "Nap length"). The card "By place" has the same columns,
+  with a row for each place that has a sleep of the kind shown: Home first, then by number of sleeps, then by name. A
+  place that is not saved is named as on its newest sleep. With no such sleep there is no "By place" card.
+- A sentence compares put-down only, and only when both sides have 3 or more entries. The difference is that of the two
+  figures shown: "Away, put-down was 0.6 higher (3.1 from 8, Home 2.5 from 41).", "lower", or "put-down was the
+  same".
 
 ### 4.8 Outings [S-09]
 
@@ -550,7 +571,10 @@ per day is the night before. The line, the table and the spoken words are alike 
 that is not full ends with ", so far", ", first day" or ", partly logged", judged by each card's own rule. Diapers say one
 count per card, because each card now has its own line.
 
-The words for the pattern, put-down, outings, doses, temperature and solids are proposed with their pieces.
+How it went (4.6) has *Tue, Dec 29: 2.5 of 5*, *no put-down logged*, and for an away night *, away from Home* after
+either. It has no ", so far" or other day state, because every put-down counts.
+
+The words for the pattern, outings, doses, temperature and solids are proposed with their pieces.
 
 **Screen reader and keyboard.** Only the first card has a live region. After a tap, ‹ or › it reads the day and the first
 card's line, once. The lines of the other cards are plain text, read when one gets there. ‹ and › keep the focus, also
@@ -638,7 +662,9 @@ open Stats ─ live query ─ statsRange, settings, places
   are fixed. No message is shown.
 - Each minute, only while a timer runs or a "time since" is on the screen, and on the Overview always (it
   draws "now"), the figures are worked
-  out again from the data already read. The first tick after midnight, and coming back to the app,
+  out again from the data already read. The Sleep tab also does so once when noon of the home zone passes, because
+  last night's length counts from then (4.7). No other time of day changes a figure of the Sleep, Feeds or Diapers
+  tab: 4 PM and 6 AM test the entries, not the clock, and midnight moves the range. The first tick after midnight, and coming back to the app,
   subscribe again, as Home does (`home.ts:347-354`).
 - If the read fails: "Stats couldn't be loaded" with Try again. Nothing half drawn.
 
@@ -803,7 +829,8 @@ opens here.
 
 ### Piece 6. Settling and sleep by location [S-15, S-16] — 3.5 kB, after 3
 
-Files: `domain/stats/settling.ts`, `places.ts`, view model, `stats/sleep.ts` (second part).
+Files: `domain/stats/settling.ts` (built), `domain/stats/places.ts`, `ui/view/stats/settling-vm.ts` and
+`sleep-places-vm.ts`, `ui/screens/stats/sleep.ts` (second part).
 
 | ID | Test |
 | --- | --- |

@@ -30,7 +30,7 @@ export interface StretchDay {
  * The length of each bar: the sleeps of `list` that start in it, merged, without the time that `taken` has or that a
  * sleep of `list` from before the bar has. So a shared minute is in the earliest bar only.
  */
-function lengths(bars: readonly Bounds[], list: readonly Bounds[], taken: readonly Bounds[]): number[] {
+export function lengths(bars: readonly Bounds[], list: readonly Bounds[], taken: readonly Bounds[]): number[] {
   return bars.map((bar) => {
     const own = list.filter((s) => s.start >= bar.start && s.start < bar.end);
     const earlier = list.filter((s) => s.start < bar.start);
