@@ -225,7 +225,7 @@ Piece 5b (#291), the view and the words. Words the PO has not seen are marked *n
 - `ui/view/stats/overview-vm.ts`: `overviewVm(data, days, homeZone)` gives `averages` (rows of `label`, `value`, `detail`;
   `notes`; `fullDay`) and `pattern` (rows of `day`, `label`, `bars`, `feeds`, `now`, `text`; `notes`; `table`).
 - Rows and table rows are newest first, so ‹ (Earlier day) moves down. Hour labels: 12 AM, 6 AM, 12 PM, 6 PM; now has an
-  upright line and "now". The key names only the marks the drawing has: "asleep", "breast or bottle", "solids".
+  upright line and "now"; near midnight, with no room right of the line, "now" stands beside the hour labels. The key names only the marks the drawing has: "asleep", "breast or bottle", "solids".
 - Table: Day | Asleep | Feeds (*new* heads). One line per merged sleep, "9:00 PM to 12:00 AM", and one per feed,
   "7:00 AM", "10:00 AM solids". Empty cells: "no sleep logged", "none logged". Under the day: "so far", "first day" (either
   group's first day), "partly logged" (both), "sleep partly logged" or *new* "feeds partly logged".
