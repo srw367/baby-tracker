@@ -28,7 +28,7 @@ export const isHollow = (state: DayState): boolean =>
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // A day key is a calendar day, so it is read and written in UTC whatever the phone's zone.
-const weekday = (day: DayKey): string => WEEKDAYS[new Date(`${day}T00:00Z`).getUTCDay()]!;
+export const weekday = (day: DayKey): string => WEEKDAYS[new Date(`${day}T00:00Z`).getUTCDay()]!;
 const monthDay = (day: DayKey): string => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8))}`;
 /** 'Tue, Dec 29'. */
 export const dayText = (day: DayKey): string => `${weekday(day)}, ${monthDay(day)}`;

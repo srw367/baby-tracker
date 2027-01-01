@@ -201,13 +201,19 @@ dirty counts once in the total, once in wet and once in dirty."
 ### 4.5 24-hour pattern [S-04] (ADR 0084)
 
 One row per day, newest first, midnight to midnight by the home clock. Merged sleep is a thick bar;
-a feed is a dot above the row at its start, filled for breast and bottle, open for solids.
+a feed is a dot above the row at its start, filled for breast and bottle, open for solids. The open
+ring of solids is 2 px wider in radius than a dot: at the time of a bottle,
+or a few minutes from it, the dot shows inside the ring. No mark is moved from its time.
 
 - A sleep across midnight continues on the next row.
 - When the clocks go forward, the skipped hour is empty. When they go back, both passes of the
   repeated hour are drawn in the same place. A line below names the day.
 - A row without a bar has a dashed middle line and "no sleep logged", whatever the state of the day;
-  today's line stops at now. Its feeds are still drawn. A sleep of no length is not drawn or listed.
+  today's line stops at now. Its feeds are still drawn, whole: the words' background is under them.
+  A sleep of no length is not drawn or listed.
+- On today's row without a bar the words stand left of now; early in the day right of "now"; where neither
+  has room, right of the line, and "now" stands left of it, with the dashed line ending before it. The words are whole at every time of day.
+- The drawing takes no pointer events: a tap lands on the chart's box, so a redraw by the clock loses none.
 - A partly logged day is drawn as it is. It says "partly logged" in the table, also when only sleep or
   only feeds are partly logged ("sleep partly logged").
 - Today's row ends at now. In the second pass of a repeated hour, what was logged in the first pass can
@@ -219,6 +225,22 @@ a feed is a dot above the row at its start, filled for breast and bottle, open f
   end as "now". The Sleep tab counts a finished sleep to its logged end, so until that time has passed
   the two can differ by those minutes.
 - With 30 days the label of a row is the weekday and the day of the month: "Tue 29".
+
+Piece 5b (#291), the view and the words. Words the PO has not seen are marked *new*.
+
+- `ui/view/stats/overview-vm.ts`: `overviewVm(data, days, homeZone)` gives `averages` (rows of `label`, `value`, `detail`;
+  `notes`; `fullDay`) and `pattern` (rows of `day`, `label`, `bars`, `feeds`, `now`, `text`; `notes`; `table`).
+- Rows and table rows are newest first, so ‹ (Earlier day) moves down. Hour labels: 12 AM, 6 AM, 12 PM, 6 PM; now has an
+  upright line and "now"; near midnight, with no room right of the line, "now" stands beside the hour labels. The key names only the marks the drawing has: "asleep", "breast or bottle", "solids".
+- Table: Day | Asleep | Feeds (*new* heads). One line per merged sleep, "9:00 PM to 12:00 AM", and one per feed,
+  "7:00 AM", "10:00 AM solids". Empty cells: "no sleep logged", "none logged". Under the day: "so far", "first day" (either
+  group's first day), "partly logged" (both), "sleep partly logged" or *new* "feeds partly logged".
+- The line of the chosen day (*new*): counts of merged sleeps and of feeds, then the same mark: "3 sleeps, 4 feeds",
+  "1 sleep, 1 feed, so far", "no sleep logged, no feeds logged". No lengths are added up here.
+- Clock change, a line below the chart (*new*): "Sun, Mar 14: the clocks went forward", "Sun, Nov 7: the clocks went back".
+- Drawing, for the tests: `g.row[data-day]` per day holding `text.row-label`, `rect.sleep`, `circle.feed` (also `.solids`,
+  no fill), `line.no-sleep` and `line.now`; 5 upright `line.grid` at 0, 6, 12, 18 and 24 h; `rect.chosen`, `rect.chosen-line`
+  (3 px wide, left of the plot) and `text.chosen-day`. The image's name starts "24 hours".
 
 ### 4.6 Settling [S-15]
 
@@ -351,6 +373,13 @@ Six tabs in two rows of three, each at least 48 px high:
 
 **Overview** [S-04, with the averages of S-01 to S-03]
 
+The first tab, and what `#/stats` shows; `#/stats/overview/30` is its 30 days. Two cards: the averages
+(`section.averages`, each line an `.average-row`), then "24 hours". A row of the averages is the same mean and count of
+full days as its tab (Sleep per day, Feeds per day, Wet and Dirty per day), with that chart's "Not in the average: …" line
+below; with no full day the value is "No full day yet". Entries that can't be read and forgotten sleep and nursing timers
+are said once at the foot of the card. The Sleep tab's lines about tonight and about nights that look like naps are not
+repeated here. "What is a full day?" is on this card (6.2).
+
 ```
 │ Sleep      13 h 20 min a day  │  5 full days
 │ Feeds      7.4 a day          │  6 full days
@@ -448,7 +477,7 @@ follows from it: `picked` if the range has it, else the newest day before today,
 | Other tab, other range | Stays |
 | Open day, then Back | Stays |
 | Stats left and opened again, or the app started again | Forgotten: the newest day before today. Only after Open day the next opening of Stats still has it, whichever way it is opened |
-| Stats tapped in the bottom bar while Stats is open | Forgotten: Sleep, 7 days, the newest day before today, as a fresh opening, also when the address is already `#/stats` (decision 468) |
+| Stats tapped in the bottom bar while Stats is open | Forgotten: Overview, 7 days, the newest day before today, as a fresh opening (Overview since piece 5; 461 said Sleep while there was none), also when the address is already `#/stats` (decision 468) |
 | The range doesn't have it (30 to 7 days, or midnight moved the range) | The newest day before today is shown. `picked` is kept, so going back to 30 days shows it again, until another day is chosen |
 | Midnight, nothing chosen | The shown day moves on by one |
 | Midnight, a day chosen | Stays, as long as the range has it |
@@ -546,6 +575,8 @@ A closed fold on the first card of each tab, above "Show as a table" and looking
 
 `BarsVm` gets `fullDay?: string[]`, one paragraph each.
 
+On the Overview the fold is on the averages card: "All, first", Sleep per day, Feeds, Diapers, "All, last".
+
 ### 6.3 Very small outlined bars [S-19, N-02]
 
 An outlined part of 1 or 2 minutes is all outline and looks solid. An outlined part above 0 is drawn at least 6 px high, so
@@ -605,7 +636,8 @@ open Stats ─ live query ─ statsRange, settings, places
   through the same database, so nothing new tells Stats about sync.
 - A redraw keeps the chosen day, the open table, the scroll position and the focus. Chart heights
   are fixed. No message is shown.
-- Each minute, only while a timer runs or a "time since" is on the screen, the figures are worked
+- Each minute, only while a timer runs or a "time since" is on the screen, and on the Overview always (it
+  draws "now"), the figures are worked
   out again from the data already read. The first tick after midnight, and coming back to the app,
   subscribe again, as Home does (`home.ts:347-354`).
 - If the read fails: "Stats couldn't be loaded" with Try again. Nothing half drawn.

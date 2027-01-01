@@ -61,4 +61,30 @@
 .chart-table th:first-child { text-align: left; white-space: pre-line; }
 .chart-table thead th { color: var(--text-muted); }
 
+/* The Overview: one block per average, and the 24-hour pattern (design stats-and-charts.md 4.5 and 5). */
+.average-row { padding-bottom: var(--sp-2); border-bottom: 1px solid var(--border); margin-bottom: var(--sp-2); }
+.average-row p { margin: 0; font-size: 0.85rem; }
+.average-row .average-value { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-3); font-size: 1rem; }
+.chart-box.rows { height: auto; }
+/* A tap lands on the box: the drawing is replaced by the clock, which in WebKit loses a click that spans it. */
+.pattern { display: block; pointer-events: none; }
+.pattern text { font-size: 12px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pattern .chosen-day { font-weight: 700; fill: var(--text); }
+.pattern .chosen { fill: var(--surface-2); }
+.pattern .chosen-line { fill: var(--text); }
+.pattern .grid { stroke: var(--border); stroke-width: 1; }
+.pattern .sleep { fill: var(--chart-night); }
+.pattern .feed { fill: var(--text); }
+.pattern .feed.solids { fill: none; stroke: var(--text); stroke-width: 1.2; }
+.pattern .no-sleep { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.pattern .now { stroke: var(--accent); stroke-width: 1.5; }
+/* Behind words on a line: the card's colour, the band's on the chosen row. */
+.pattern .behind { fill: var(--surface); }
+.pattern .chosen-row .behind { fill: var(--surface-2); }
+.swatch.dot, .swatch.ring { width: 8px; height: 8px; border-radius: 50%; }
+.swatch.dot { background: var(--text); }
+.swatch.ring { border: 1.5px solid var(--text); }
+/* A cell of the pattern's table is one line per sleep or feed. */
+.chart-table table.lines td { white-space: pre-line; }
+
 .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

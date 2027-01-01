@@ -135,3 +135,15 @@ export function instantsAt(p: LocalWall, zone: IanaZone): UtcMs[] {
 export function fromLocal(p: LocalWall, zone: IanaZone): UtcMs {
   return instantsAt(p, zone)[0]!;
 }
+
+/** True when this wall-clock face also happens at another instant of the same zone (a fall-back overlap). */
+export function isAmbiguous(t: UtcMs, zone: IanaZone): boolean {
+  const off = offsetMinutes(t, zone);
+  const wall = t + off * MIN_MS;
+  for (const other of new Set([offsetMinutes(t - DAY_MS, zone), offsetMinutes(t + DAY_MS, zone)])) {
+    if (other === off) continue;
+    const u = wall - other * MIN_MS;
+    if (offsetMinutes(u, zone) === other) return true;
+  }
+  return false;
+}

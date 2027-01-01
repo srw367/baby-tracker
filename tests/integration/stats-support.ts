@@ -97,7 +97,7 @@ export const seen = (page: Page, text: string) => perDay(page).getByText(text, {
 export const rangeButton = (page: Page, days: 7 | 30) => main(page).getByRole('button', { name: `${days} days`, exact: true });
 export const navLink = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 
-export async function openStats(page: Page, baseURL: string | undefined, hash = '#/stats') {
+export async function openStats(page: Page, baseURL: string | undefined, hash = '#/stats/sleep') {
   await open(page, baseURL, hash);
   await expect(chart(page)).toBeVisible();
 }

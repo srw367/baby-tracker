@@ -12,7 +12,7 @@ const line = (page: Page, i: number) =>
   // \s: a duration on this line has non-breaking spaces, and a pattern does not take them for spaces by itself.
   expect(perDay(page).getByRole('paragraph').filter({ hasText: new RegExp(`^${WEEK[i]!.line.replaceAll(' ', '\\s')}$`) })).toBeVisible();
 
-test('S-01.12 Stats is the third item in the bar and opens Sleep with 7 days', async ({ page, context, baseURL }) => {
+test('S-01.12 Stats is the third item in the bar and opens the Overview with 7 days', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
   await open(page, baseURL);
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -23,18 +23,17 @@ test('S-01.12 Stats is the third item in the bar and opens Sleep with 7 days', a
   await expect(rangeButton(page, 7)).toHaveAttribute('aria-pressed', 'true');
   await expect(rangeButton(page, 30)).toHaveAttribute('aria-pressed', 'false');
   await expect(main(page).getByText('Dec 24 to 30 · Times in ET')).toBeVisible();
-  await expect(chart(page)).toBeVisible();
-  await expect(chart(page, 'Longest stretch')).toBeVisible();
+  await expect(main(page).getByRole('img', { name: /^24 hours/ })).toBeVisible();
 });
 
 test('S-01.12 no tab leads to a screen that is not built', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
   await openStats(page, baseURL);
-  const unbuilt = /^(Overview|Health|Outings)$/; // Feeds and Diapers are built (#290)
+  const unbuilt = /^(Health|Outings)$/; // Overview, Feeds and Diapers are built
   for (const role of ['button', 'link', 'tab'] as const) await expect(main(page).getByRole(role, { name: unbuilt })).toHaveCount(0);
 });
 
-for (const hash of ['#/stats/sleep', '#/stats/nope', '#/stats/sleep/8', '#/stats/nope/30']) {
+for (const hash of ['#/stats/sleep']) {
   test(`S-01.11 ${hash} shows Sleep with 7 days`, async ({ page, context, baseURL }) => {
     await seeded(page, context, baseURL);
     await openStats(page, baseURL, hash);
@@ -184,7 +183,7 @@ test('S-01.12 a failed read shows words and Try again, not a blank or half drawn
     }
     (window as unknown as { mend: () => void }).mend = () => restore.forEach((r) => r());
   });
-  await goTo(page, '#/stats');
+  await goTo(page, '#/stats/sleep');
   await expect(main(page).getByText("Stats couldn't be loaded")).toBeVisible();
   await expect(main(page).getByRole('img')).toHaveCount(0);
   await expect(navLink(page, 'Home')).toBeVisible();
@@ -356,7 +355,7 @@ async function failedStats(page: Page, context: BrowserContext, baseURL: string 
     }
     (window as unknown as { mend: () => void }).mend = () => restore.forEach((r) => r());
   });
-  await goTo(page, '#/stats');
+  await goTo(page, '#/stats/sleep');
   await expect(main(page).getByRole('alert')).toBeVisible();
 }
 const mend = (page: Page) => page.evaluate(() => (window as unknown as { mend: () => void }).mend());

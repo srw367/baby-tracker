@@ -14,6 +14,8 @@ const logged = (state: DayState, ms: number | null): boolean => state !== 'befor
 const NO_SLEEP = 'no sleep counted';
 const noSleep = (state: DayState): string => (state === 'today' ? `${NO_SLEEP} yet` : NO_SLEEP);
 const format = (mean: number): string => duration(minutes(mean));
+export const SLEEP_FULL_DAY =
+  'Sleep per day: a day is full when its night is logged, with sleep between 4 PM and midnight the evening before and between midnight and 6 AM, and something is logged after 4 PM on the day itself. A nap that runs past midnight makes the day partly logged, because it may be a night.';
 /** As Home counts them. */
 const wholeMinutes = (ms: number): number => Math.floor(ms / 60_000);
 
@@ -72,7 +74,7 @@ export function sleepVm({ perDay: bars, longest: stretches, tonight, napLike, na
   perDay.gapText = NO_SLEEP;
   perDay.about = "Each bar is the night that ended that morning plus that day's naps.";
   perDay.fullDay = fullDayText(
-    'Sleep per day: a day is full when its night is logged, with sleep between 4 PM and midnight the evening before and between midnight and 6 AM, and something is logged after 4 PM on the day itself. A nap that runs past midnight makes the day partly logged, because it may be a night.',
+    SLEEP_FULL_DAY,
     'Longest stretch: a day is full with sleep between midnight and 6 AM and between 4 PM and midnight.',
   );
   if (tonight) perDay.notes.push("Night sleep that started after noon today counts for tomorrow.");

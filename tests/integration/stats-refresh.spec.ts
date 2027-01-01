@@ -118,7 +118,7 @@ test('S-01.15 a save from this screen (Undo) redraws once and keeps the chosen d
   await open(page, baseURL, `#/log/sleep/${NAP_MON}`);
   await btn(page, 'Delete').click();
   await expect(undoBtn(page)).toBeVisible();
-  await navLink(page, 'Stats').click();
+  await goTo(page, '#/stats/sleep'); // the toast stays; the bar opens the Overview
   await perDay(page).getByRole('button', { name: 'Earlier day' }).click(); // Tue to Mon
   await expect(perDay(page).getByText(MON_WITHOUT_NAP, { exact: true })).toBeVisible();
   await countDraws(page);
@@ -251,7 +251,7 @@ test('S-01.15 leaving Stats stops watching the width of both charts', async ({ p
     };
   });
   const watching = () => page.evaluate(() => (window as unknown as { watching: () => number }).watching());
-  await navLink(page, 'Stats').click();
+  await goTo(page, '#/stats/sleep');
   await expect(chart(page)).toBeVisible();
   expect(await watching()).toBe(2);
   await navLink(page, 'Home').click();
@@ -276,7 +276,7 @@ for (const [days, before, after] of [
 ] as const) {
   test(`S-01.16 midnight moves the range of ${days} days`, async ({ page, context, baseURL }) => {
     await context.clock.install({ time: new Date(est('2026-12-30 23:59')) });
-    await openStats(page, baseURL, days === 7 ? '#/stats' : '#/stats/sleep/30');
+    await openStats(page, baseURL, days === 7 ? '#/stats/sleep' : '#/stats/sleep/30');
     await expect(main(page).getByText(`${before} · Times in ET`)).toBeVisible();
     await page.clock.fastForward('02:00');
     await expect(main(page).getByText(`${after} · Times in ET`)).toBeVisible();
@@ -299,6 +299,7 @@ test('S-01.16 Back leaves Stats in one step, also after changing the range, and 
   await seeded(page, context, baseURL);
   await open(page, baseURL);
   await navLink(page, 'Stats').click();
+  await main(page).getByRole('button', { name: 'Sleep', exact: true }).click();
   await expect(chart(page)).toBeVisible();
   const entries = await page.evaluate(() => history.length);
   for (const days of [30, 7, 30] as const) {

@@ -19,6 +19,9 @@ const gap = (d: FeedDay, cells: number) => {
   return { parts: null, text, cells: Array<string>(cells).fill(text) };
 };
 
+export const FEEDS_FULL_DAY =
+  'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. A part with less than 2 hours awake needs none.';
+
 /** Names the full days that "at least" keeps out of a chart's average. */
 function nameAtLeast(vm: BarsVm, days: readonly FeedDay[], atLeast: (d: FeedDay) => boolean, why: string): void {
   const named = days.filter((d) => d.state === 'counted' && atLeast(d)).map((d) => dayText(d.day));
@@ -65,9 +68,7 @@ export function feedsVm(
   });
   perDay.about = 'Breast, bottle and solids, each on its own';
   perDay.marks = true;
-  perDay.fullDay = fullDayText(
-    'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. A part with less than 2 hours awake needs none.',
-  );
+  perDay.fullDay = fullDayText(FEEDS_FULL_DAY);
   perDay.notes.push(...leftOutNotes(unreadable, longTimers, 'nursing'));
 
   const bottle = chart<FeedDay>({

@@ -11,7 +11,7 @@ import { validateEntry } from '../../domain/validate';
 import type { DamagedRecord, TimelineDayData } from '../../repo/entries';
 import { addDays, dayKeyOf } from '../../time/days';
 import { formatClock, needsLocalTime, zoneAbbrev } from '../../time/format';
-import { fixedOffsetMinutes, offsetMinutes } from '../../time/zones';
+import { fixedOffsetMinutes, isAmbiguous } from '../../time/zones';
 import type { Route } from '../context';
 import { MILK_TEXT } from './bottle-vm';
 import { solidsSummary } from './solids-vm';
@@ -111,18 +111,6 @@ export function homeZoneLabel(zone: IanaZone, at: UtcMs): string {
     // fall through to the abbreviation
   }
   return zoneAbbrev(at, zone);
-}
-
-/** True when this wall-clock face also happens at another instant of the same zone (a fall-back overlap). */
-function isAmbiguous(t: UtcMs, zone: IanaZone): boolean {
-  const off = offsetMinutes(t, zone);
-  const wall = t + off * MIN_MS;
-  for (const other of new Set([offsetMinutes(t - DAY_MS, zone), offsetMinutes(t + DAY_MS, zone)])) {
-    if (other === off) continue;
-    const u = wall - other * MIN_MS;
-    if (offsetMinutes(u, zone) === other) return true;
-  }
-  return false;
 }
 
 /** "9:41 PM" in the home zone; "1:30 AM EDT" when that clock face occurs twice that day. */
