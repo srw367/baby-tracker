@@ -120,8 +120,8 @@ describe('S-16 Home and away, and by place', () => {
     const { compare } = places('night');
     expect(head(compare)).toEqual(['Put-down', 'To put down', 'Whole night’s sleep'.replace('’', "'")]);
     expect(grid(compare)).toEqual([
-      ['Home', '2.4 | 4 nights (5 entries)', '11 min | 5 nights (5 entries)', '9 h 40 min | 3 nights (4 entries)'],
-      ['Away', '4.3 | 3 nights (3 entries)', '23 min | 2 nights (2 entries)', '10 h 0 min | 2 nights (2 entries)'],
+      ['Home', '2.4 | 4 nights (5 entries)', '11 min | 5 nights', '9 h 40 min | 3 nights (4 entries)'],
+      ['Away', '4.3 | 3 nights', '23 min | 2 nights', '10 h 0 min | 2 nights'],
     ]);
   });
 
@@ -129,9 +129,9 @@ describe('S-16 Home and away, and by place', () => {
     const { byPlace } = places('night');
     expect(head(byPlace)).toEqual(head(places('night').compare));
     expect(grid(byPlace)).toEqual([
-      ['Home', '2.4 | 4 nights (5 entries)', '11 min | 5 nights (5 entries)', '9 h 40 min | 3 nights (4 entries)'],
-      ['Blue Room', '4 | 2 nights (2 entries)', '23 min | 2 nights (2 entries)', '9 h 0 min | 1 night (1 entry)'],
-      ['Maple Cottage', '5 | 1 night (1 entry)', '–', '11 h 0 min | 1 night (1 entry)'],
+      ['Home', '2.4 | 4 nights (5 entries)', '11 min | 5 nights', '9 h 40 min | 3 nights (4 entries)'],
+      ['Blue Room', '4 | 2 nights', '23 min | 2 nights', '9 h 0 min | 1 night'],
+      ['Maple Cottage', '5 | 1 night', '–', '11 h 0 min | 1 night'],
     ]);
   });
 
@@ -210,6 +210,19 @@ describe('S-16.4 the sentence', () => {
   test('S-16.4 the difference is that of the two figures shown', () => {
     // 7/3 is shown as 2.3 and 11/4 as 2.8: 0.5, although the difference of the means is 0.42.
     expect(sentence([2, 2, 3], [2, 3, 3, 3])).toBe('Away, put-down was 0.5 higher (2.8 from 4, Home 2.3 from 3).');
+  });
+
+  test('S-16.4 it is the 3 entries on a side that count, also when they are of one night', () => {
+    const piece = (n: number, start: string, end: string, rating: number, place: Where): PlacedSleep => ({ n, type: 'night', start, end, rating, settle: null, place });
+    const rows = [
+      piece(950, '2026-12-23 20:00', '2026-12-23 22:00', 1, HOME),
+      piece(951, '2026-12-23 23:00', '2026-12-24 00:00', 1, HOME),
+      piece(952, '2026-12-24 01:00', '2026-12-24 05:00', 1, HOME),
+      piece(953, '2026-12-24 20:00', '2026-12-24 22:00', 3, BLUE),
+      piece(954, '2026-12-24 23:00', '2026-12-25 00:00', 3, BLUE),
+      piece(955, '2026-12-25 01:00', '2026-12-25 05:00', 3, BLUE),
+    ];
+    expect(plain(places('night', rows).sentence!)).toBe('Away, put-down was 2 higher (3 from 3, Home 1 from 3).');
   });
 
   test.each([

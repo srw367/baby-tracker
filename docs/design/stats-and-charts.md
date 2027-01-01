@@ -281,15 +281,18 @@ Piece 5b (#291), the view and the words. Words the PO has not seen are marked *n
   4.6 too.
 - **Put-down** (the 1 to 5 rating, named so on screen, decision 443) and **time to put down**: the average over the entries that have one, with their number.
 - **Length of naps**: the average over merged naps that ended. Overlapping naps with different
-  places are left out.
+  places are left out. Touching is not overlapping (one nap ends at the minute the next starts): a nap that only touches
+  such a pair keeps its own length, and naps at two places that touch are two naps. Naps that touch at one place are one
+  nap, as everywhere in Stats (4.1).
 - **Length of nights**: the whole night's merged sleep, not each piece between two wakings.
   Only finished nights (after noon, no sleep of it still running) with sleep logged both between 4 PM and midnight and
   between midnight and 6 AM. A night with sleep at two places (two away places too) is left out of this figure only,
   with a line that says so: "Whole night's sleep leaves out 1 night with sleep at two places." Put-down and time to put
   down keep each entry at its own place.
 - **Nights of the range**: the nights of 4.6, so this evening's sleep counts from midnight.
-- Each figure shows what is behind it: nights "9 nights (14 entries)", naps "30 naps". That meets S-16's "number of
-  entries" and the wireframe's night count. A figure with nothing behind it is "–".
+- Each figure shows what is behind it: nights "9 nights (14 entries)", or "5 nights" where that is also the number of
+  entries; naps "30 naps". That meets S-16's "number of entries" and the wireframe's night count. A figure with nothing
+  behind it is "–".
 - **Layout**, as in the later drawing `charts/7-by-place-*.png` (decision 438): rows Home and Away, columns
   "Put-down", "To put down" and "Whole night's sleep" (naps: "Nap length"). The card "By place" has the same columns,
   with a row for each place that has a sleep of the kind shown: Home first, then by number of sleeps, then by name. A

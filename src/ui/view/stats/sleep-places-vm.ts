@@ -26,8 +26,12 @@ export function sleepPlacesVm(figures: PlaceFigures, which: Which): { compare: P
   const { home, away, places } = figures[which];
   const head = ['', 'Put-down', 'To put down', naps ? 'Nap length' : "Whole night's sleep"];
 
-  const behind = (f: Figure): string =>
-    naps ? held(count(f.count, 'nap', 'naps')) : `${held(count(f.count, 'night', 'nights'))} (${held(count(f.entries, 'entry', 'entries'))})`;
+  // A night's entries are said only where they are not one to a night.
+  const behind = (f: Figure): string => {
+    if (naps) return held(count(f.count, 'nap', 'naps'));
+    const nights = held(count(f.count, 'night', 'nights'));
+    return f.entries === f.count ? nights : `${nights} (${held(count(f.entries, 'entry', 'entries'))})`;
+  };
   const cell = (f: Figure, value: (mean: number) => string): PlaceCell =>
     f.mean === null ? { value: '–', behind: null } : { value: value(f.mean), behind: behind(f) };
   // "9 h 40 min" may break between the hours and the minutes only.

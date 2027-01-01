@@ -25,13 +25,13 @@ const NIGHT_TEXTS = [
 ];
 const NAP_TEXTS = ['2 of 5', '4 of 5', '2.5 of 5', '3 of 5', '3.5 of 5', '1 of 5', '4 of 5'];
 const NIGHT_HOME_AWAY = [
-  ['Home', '2.4|4 nights (5 entries)', '11 min|5 nights (5 entries)', '9 h 40 min|3 nights (4 entries)'],
-  ['Away', '4.3|3 nights (3 entries)', '23 min|2 nights (2 entries)', '10 h 0 min|2 nights (2 entries)'],
+  ['Home', '2.4|4 nights (5 entries)', '11 min|5 nights', '9 h 40 min|3 nights (4 entries)'],
+  ['Away', '4.3|3 nights', '23 min|2 nights', '10 h 0 min|2 nights'],
 ];
 const NIGHT_BY_PLACE = [
   NIGHT_HOME_AWAY[0]!,
-  ['Blue Room', '4|2 nights (2 entries)', '23 min|2 nights (2 entries)', '9 h 0 min|1 night (1 entry)'],
-  ['Maple Cottage', '5|1 night (1 entry)', '–', '11 h 0 min|1 night (1 entry)'],
+  ['Blue Room', '4|2 nights', '23 min|2 nights', '9 h 0 min|1 night'],
+  ['Maple Cottage', '5|1 night', '–', '11 h 0 min|1 night'],
 ];
 const NAP_HOME_AWAY = [
   ['Home', '2.6|5 naps', '11 min|3 naps', '53 min|3 naps'],
@@ -288,7 +288,7 @@ test.describe('S-15 S-16 empty states', () => {
   test('S-15.1 sleep without a put-down: none logged, gaps, and the other figures stay', async ({ page, context, baseURL }) => {
     await fresh(page, context, baseURL, NIGHTS.map((r) => ({ ...r, rating: null })));
     await expect(went(page).getByText('Put-down per night: none logged', { exact: true })).toBeVisible();
-    expect((await grid(page, 'home-away'))[0]).toEqual(['Home', '–', '11 min|5 nights (5 entries)', '9 h 40 min|3 nights (4 entries)']);
+    expect((await grid(page, 'home-away'))[0]).toEqual(['Home', '–', '11 min|5 nights', '9 h 40 min|3 nights (4 entries)']);
     await expect(sentence(page)).toHaveCount(0);
     expect((await drawing(page)).bars).toEqual([]);
   });
@@ -305,7 +305,7 @@ test.describe('S-15 S-16 empty states', () => {
   test('S-16.3 no whole night: the night’s sleep is a dash, the put-downs are there', async ({ page, context, baseURL }) => {
     const evening: PlacedSleep = { n: 901, type: 'night', start: '2026-12-28 20:00', end: '2026-12-28 23:00', rating: 2, settle: 9, place: HOME };
     await fresh(page, context, baseURL, [evening]);
-    expect((await grid(page, 'home-away'))[0]).toEqual(['Home', '2|1 night (1 entry)', '9 min|1 night (1 entry)', '–']);
+    expect((await grid(page, 'home-away'))[0]).toEqual(['Home', '2|1 night', '9 min|1 night', '–']);
     await expect(went(page)).not.toContainText('two places');
   });
 });
