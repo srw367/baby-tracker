@@ -13,7 +13,7 @@ import type { BarsVm } from '../../../src/ui/charts/bars';
 import { legendItems } from '../../../src/ui/charts/frame';
 import { feedsVm } from '../../../src/ui/view/stats/feeds-vm';
 import { HOUR, MIN, NOW, NY, seg, feedFromSegments } from '../../fixtures/builders';
-import { bottle, edt, est, nursing, solids, statsData, uid } from '../../fixtures/stats';
+import { bottle, edt, est, nursing, sleep, solids, statsData, uid } from '../../fixtures/stats';
 
 type Units = 'us' | 'metric';
 interface Opts {
@@ -426,7 +426,7 @@ describe('S-19.1 "What is a full day?" on the Feeds tab', () => {
       const v = vm(entries);
       expect(v.perDay.fullDay).toEqual([
         FIRST,
-        'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count.',
+        'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. A part with less than 2 hours awake needs none.',
         'Other days are partly logged. Their bars are hollow.',
       ]);
       for (const c of [v.bottle, v.nursing, v.between]) expect(c.fullDay).toBeUndefined();
@@ -445,5 +445,39 @@ describe('S-02.19 the meal rule reaches the words, the table and the average (#3
     expect(cells(v.between)[0]![0]).toBe('4 h 0 min');
     expect(v.between.average?.text).toBe('Average 4 h 0 min · 1 full day');
     expect(texts(v.perDay)).toEqual(['5 feeds: 0 breast, 3 bottle, 2 solids']);
+  });
+});
+
+describe('S-19.5 the full days beside the time between feeds are those with a pair (#328)', () => {
+  const NONE = 'No time between feeds to show';
+  // One feed at 7 AM on Jan 10 and 11, and asleep from 11 AM on Jan 11: that day is full with one feed.
+  const TWO = [oz(1, jan('10 07:00'), 4), oz(2, jan('11 07:00'), 4), sleep(3, jan('11 11:00'), jan('11 23:59'))];
+  const ORDINARY = oz(4, jan('09 07:00'), 4);
+
+  test('S-19.5 a full day without a pair: no "No full day yet", no full day counted, and not called partly logged', () => {
+    const v = vm([ORDINARY, ...TWO], { from: day(9), to: day(11) });
+    expect(v.perDay.average?.text).toBe('Average 1.0 · 1 full day');
+    expect(v.between.average).toBeNull();
+    expect(v.between.notes).toEqual(['Not in the average: the first day, 1 partly logged day.', NONE]);
+  });
+
+  test('S-19.5 the day before is the first day, so the full day has a pair and counts', () => {
+    const v = vm(TWO, { from: day(10), to: day(11) });
+    expect(v.between.average?.text).toBe('Average 24 h 0 min · 1 full day');
+    expect(v.between.notes).toEqual(['Not in the average: the first day.']);
+  });
+
+  test('S-19.5 of two full days only the one with a pair is counted, and the mean is over the pairs', () => {
+    // Jan 13 is full with three feeds, Jan 11 without a pair (Jan 10 is partly logged).
+    const more = [oz(5, jan('13 07:00'), 4), oz(6, jan('13 13:00'), 4), oz(7, jan('13 19:00'), 4)];
+    const v = vm([ORDINARY, ...TWO, ...more], { from: day(9), to: day(13) });
+    expect(v.perDay.average?.text).toBe('Average 2.0 · 2 full days');
+    expect(v.between.average?.text).toBe('Average 6 h 0 min · 1 full day');
+  });
+
+  test('S-19.5 with no full day at all the card keeps "No full day yet"', () => {
+    const v = vm([ORDINARY, oz(1, jan('10 07:00'), 4)], { from: day(9), to: day(10) });
+    expect(v.between.notes).toContain('No full day yet');
+    expect(v.between.notes).not.toContain(NONE);
   });
 });

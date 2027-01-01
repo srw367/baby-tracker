@@ -10,7 +10,7 @@ import { btn, controlled, entryOf, fixClock, getAll, main, open, putRaw, seedBot
 test.use({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
 
 const FEED_TITLES = ['Feeds per day', 'Bottle per day', 'Nursing time per day', 'Average time between feeds'];
-const DIAPER_TITLES = ['Wet per day', 'Dirty per day'];
+const DIAPER_TITLES = ['Diapers per day', 'Wet per day', 'Dirty per day'];
 const card = (page: Page, title: string) => main(page).locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 const chart = (page: Page, title: string) => card(page, title).getByRole('img', { name: new RegExp(`^${title}`) });
 const rows = (page: Page, title: string) => card(page, title).locator('tbody tr');
@@ -135,9 +135,9 @@ test('S-03.2 the Diapers tab: averages, bars, the chosen day, and the line about
     await expect(chart(page, title).locator('rect.gap'), title).toHaveCount(1);
     await expect(says(page, title, 'Not in the average: today.')).toBeVisible();
   }
-  await expect(dayLine(page, 'Wet per day')).toHaveText('6 wet');
+  await expect(dayLine(page, 'Wet per day')).toHaveText('Tue, Dec 29: 6 wet');
   await expect(dayLine(page, 'Dirty per day')).toHaveText('Tue, Dec 29: 3 dirty');
-  await expect(main(page).getByText('A diaper that is wet and dirty counts in both charts.', { exact: true })).toBeVisible();
+  await expect(main(page).getByText('A diaper that is wet and dirty counts once in the total, once in wet and once in dirty.', { exact: true })).toBeVisible();
 });
 
 test('S-03.2 the Diapers tables say what the bars show, with the gap named and the zero apart from it', async ({ page, context, baseURL }) => {
@@ -147,9 +147,27 @@ test('S-03.2 the Diapers tables say what the bars show, with the gap named and t
   await tableSays(page, 'Dirty per day', [['1'], ['0'], gap(1), ['2'], ['1'], ['3'], ['0']]);
 });
 
+// Totals, a "both" once: Thu 3, Fri 3, Sat none, Sun 3, Mon 5, Tue 6, Wed 1. (3 + 3 + 3 + 5 + 6) / 5 = 4.0.
+test('S-03.6 "Diapers per day" is the first card: average, bars, the chosen day and its table (#329)', async ({ page, context, baseURL }) => {
+  await seeded(page, context, baseURL);
+  await openTab(page, baseURL, 'diapers');
+  await expect(main(page).getByRole('heading', { level: 2 }).first()).toHaveText('Diapers per day');
+  await expect(says(page, 'Diapers per day', 'Average 4.0 · 5 full days')).toBeVisible();
+  await expect(says(page, 'Diapers per day', 'Not in the average: today.')).toBeVisible();
+  await barsShow(page, 'Diapers per day', [3, 3, 3, 5, 6]);
+  await expect(chart(page, 'Diapers per day').locator('path.bar.hollow')).toHaveCount(1);
+  await expect(chart(page, 'Diapers per day').locator('rect.gap')).toHaveCount(1);
+  await expect(dayLine(page, 'Diapers per day')).toHaveText('6 diapers');
+  await expect(card(page, 'Diapers per day').getByRole('button', { name: 'Open day', exact: true })).toBeVisible();
+  await expect(card(page, 'Diapers per day').locator('summary')).toHaveText(['What is a full day?', 'Show as a table']);
+  for (const title of ['Wet per day', 'Dirty per day']) await expect(card(page, title).locator('summary')).toHaveText(['Show as a table']);
+  await tableSays(page, 'Diapers per day', [['3'], ['3'], gap(1), ['3'], ['5'], ['6'], ['1']]);
+  await expect(card(page, 'Diapers per day').locator('thead th')).toHaveText(['Day', 'Diapers']);
+});
+
 for (const [id, tab, first, chosen] of [
   ['S-02.6', 'feeds', 'Feeds per day', /^3\sfeeds\b/],
-  ['S-03.2', 'diapers', 'Wet per day', /^3\swet$/],
+  ['S-03.2', 'diapers', 'Diapers per day', /^3\sdiapers$/],
 ] as const) {
   test(`${id} a chosen day on the ${tab} tab opens in the Timeline`, async ({ page, context, baseURL }) => {
     await seeded(page, context, baseURL);
@@ -279,18 +297,19 @@ test('S-02.6 an incoming change redraws the open Feeds tab and keeps the chosen 
 test('S-03.2 an incoming change redraws the open Diapers tab and keeps the chosen day', async ({ page, context, baseURL }) => {
   await seeded(page, context, baseURL);
   await openTab(page, baseURL, 'diapers');
-  await card(page, 'Wet per day').getByRole('button', { name: 'Earlier day' }).click(); // Mon 28
-  await expect(dayLine(page, 'Wet per day')).toHaveText('4 wet');
+  await card(page, 'Diapers per day').getByRole('button', { name: 'Earlier day' }).click(); // Mon 28
+  await expect(dayLine(page, 'Diapers per day')).toHaveText('5 diapers');
   await deleteElsewhere(page, context, baseURL, 'diaper', TUE_LAST_WET);
   // 18 wet / 5 = 3.6.
   await expect(says(page, 'Wet per day', 'Average 3.6 · 5 full days')).toBeVisible();
-  await expect(says(page, 'Wet per day', 'Mon, Dec 28')).toBeVisible();
+  await expect(says(page, 'Diapers per day', 'Average 3.8 · 5 full days')).toBeVisible(); // 19 / 5
+  await expect(says(page, 'Diapers per day', 'Mon, Dec 28')).toBeVisible();
   await expect(tabButton(page, 'Diapers')).toHaveAttribute('aria-pressed', 'true');
 });
 
 for (const [id, tab, first] of [
   ['S-02.6', 'feeds', 'Feeds per day'],
-  ['S-03.2', 'diapers', 'Wet per day'],
+  ['S-03.2', 'diapers', 'Diapers per day'],
 ] as const) {
   test(`${id} the first card of the ${tab} tab explains its marks, in Sleep's words`, async ({ page, context, baseURL }) => {
     await seeded(page, context, baseURL);

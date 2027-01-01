@@ -19,7 +19,7 @@ type Tab = 'sleep' | 'feeds' | 'diapers';
 const TITLES: Record<Tab, string[]> = {
   sleep: ['Sleep per day', 'Longest stretch'],
   feeds: ['Feeds per day', 'Bottle per day', 'Nursing time per day', 'Average time between feeds'],
-  diapers: ['Wet per day', 'Dirty per day'],
+  diapers: ['Diapers per day', 'Wet per day', 'Dirty per day'],
 };
 const DAYS = ['Thu, Dec 24', 'Fri, Dec 25', 'Sat, Dec 26', 'Sun, Dec 27', 'Mon, Dec 28', 'Tue, Dec 29', 'Wed, Dec 30'];
 const none = 'nothing logged';
@@ -42,6 +42,7 @@ const LINES: Record<Tab, string[][]> = {
     ['8 h 0 min', '8 h 0 min', none, '6 h 0 min', '6 h 0 min', '6 h 0 min', '12 h 0 min, so far'],
   ],
   diapers: [
+    ['3 diapers', '3 diapers', none, '3 diapers', '5 diapers', '6 diapers', '1 diaper, so far'],
     ['3 wet', '3 wet', none, '3 wet', '4 wet', '6 wet', '1 wet, so far'],
     ['1 dirty', '0 dirty', none, '2 dirty', '1 dirty', '3 dirty', '0 dirty, so far'],
   ],
@@ -220,7 +221,7 @@ test.describe('midnight', () => {
     await expect(main(page).getByText('Dec 25 to 31 · Times in ET')).toBeVisible();
   }
   // In the range Dec 25 to 31, Wed 30 has only its 07:00 diaper: partly logged.
-  const WED = ['1 wet, partly logged', '0 dirty, partly logged'];
+  const WED = ['1 diaper, partly logged', '1 wet, partly logged', '0 dirty, partly logged'];
 
   test('S-20.6 D-10 nothing chosen: the shown day moves on by one', async ({ page, context, baseURL }) => {
     await lateAtNight(page, context, baseURL, 0);
@@ -229,7 +230,7 @@ test.describe('midnight', () => {
 
   test('S-20.6 D-10 a chosen day stays', async ({ page, context, baseURL }) => {
     await lateAtNight(page, context, baseURL, 1);
-    await shows(page, 'diapers', 3, ['4 wet', '1 dirty'], 'Mon, Dec 28');
+    await shows(page, 'diapers', 3, ['5 diapers', '4 wet', '1 dirty'], 'Mon, Dec 28');
   });
 
   test('S-20.6 D-10 a chosen day that leaves the range gives way, and is there again at 30 days', async ({ page, context, baseURL }) => {
@@ -280,7 +281,7 @@ test('S-20.8 a tap on a later chart changes nothing, and there is one Open day o
   }
 });
 
-for (const [tab, title] of [['feeds', 'Feeds per day'], ['diapers', 'Wet per day']] as const) {
+for (const [tab, title] of [['feeds', 'Feeds per day'], ['diapers', 'Diapers per day']] as const) {
   test(`S-20.9 N-02 ${tab}: one live region, filled once per choice with the first card's words`, async ({ page, context, baseURL }) => {
     await seeded(page, context, baseURL);
     await openTab(page, baseURL, tab);
@@ -349,8 +350,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await openTab(page, baseURL, 'diapers');
       // First day of the range, Friday (a real zero for dirty), Saturday (a gap), Tuesday, Wednesday (hollow, the last).
       for (const i of [0, 1, 2, 5, 6]) {
-        await tap(page, 'Wet per day', i);
-        await expect.poll(() => marks(page, 'diapers')).toEqual([i, i]);
+        await tap(page, 'Diapers per day', i);
+        await expect.poll(() => marks(page, 'diapers')).toEqual([i, i, i]);
         await lineIsGood(page, DAYS[i]!);
         await expect(chart(page, 'Dirty per day').locator('text.chosen-day')).toHaveText(DAYS[i]!.slice(0, 3));
       }
@@ -358,8 +359,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: 320, height: 700 });
       await rangeButton(page, 30).click();
       for (const i of [0, 29]) {
-        await tap(page, 'Wet per day', i, 30);
-        await expect.poll(() => marks(page, 'diapers', 30)).toEqual([i, i]);
+        await tap(page, 'Diapers per day', i, 30);
+        await expect.poll(() => marks(page, 'diapers', 30)).toEqual([i, i, i]);
         await lineIsGood(page, `30 days, column ${i}`);
       }
       await expect(main(page).locator('[style]')).toHaveCount(0);
@@ -470,8 +471,8 @@ const FULL_DAY: Record<Tab, string[]> = {
     'Longest stretch: a day is full with sleep between midnight and 6 AM and between 4 PM and midnight.',
     LAST,
   ],
-  feeds: [FIRST, 'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count.', LAST],
-  diapers: [FIRST, 'A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight.', LAST],
+  feeds: [FIRST, 'A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. A part with less than 2 hours awake needs none.', LAST],
+  diapers: [FIRST, 'A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. A part with less than 2 hours awake needs none.', LAST],
 };
 const fold = (page: Page) => main(page).locator('details').filter({ has: page.locator('summary', { hasText: 'What is a full day?' }) });
 

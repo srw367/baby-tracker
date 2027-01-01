@@ -61,7 +61,7 @@ Stats are computed on demand from raw entries and never stored or sent anywhere 
 | --- | --- | --- |
 | S-01 | Total sleep per day (the whole night that ended that morning, as on Home, plus that day's naps) and longest stretch, as a chart over the last 7/30 days (whole nights: changed by PO 2026-12-31) | Must |
 | S-02 | Feeds per day, total bottle volume per day, nursing time per day, average interval between feeds, solids included (nursing time and solids added by PO 2026-12-30) | Must |
-| S-03 | Wet and dirty diaper counts per day | Must |
+| S-03 | Diapers per day, in total and as wet and dirty counts; one that is both counts once in the total (changed by PO 2026-12-31, #329) | Must |
 | S-04 | 24-hour pattern view (when sleep and feeds happen across days) | Must |
 | S-05 | Selectable range: today, 7 days, 30 days, custom | Should |
 | S-06 | Pediatrician summary for a date range (one screen, printable) | Should |
