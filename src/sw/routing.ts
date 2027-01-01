@@ -54,3 +54,15 @@ export async function keepIfSame(cache: Pick<Cache, 'put'>, url: string, copy: R
     return false;
   }
 }
+
+/** Settles when `work` does, or after `ms` if that comes first: how long the worker is held for a repair. Never rejects. */
+export function atMost(ms: number, work: Promise<unknown>): Promise<void> {
+  return new Promise((resolve) => {
+    const limit = setTimeout(resolve, ms);
+    const done = () => {
+      clearTimeout(limit);
+      resolve();
+    };
+    work.then(done, done);
+  });
+}

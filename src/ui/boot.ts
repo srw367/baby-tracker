@@ -79,6 +79,7 @@ export async function boot(env: BootEnv): Promise<void> {
 
   // The record of this opening (#325, design pwa-shell.md 14.3). Its calls never throw and, when the start is quick,
   // touch no storage before ready.
+  let restarting = false; // the update client has asked for its reload: it may have stopped waiting for it since
   const openings = startOpeningLog({
     storage: () => localStorage,
     now: env.now,
@@ -86,7 +87,7 @@ export async function boot(env: BootEnv): Promise<void> {
     doc: document,
     win: window,
     worker: () => (env.container?.controller ?? null) as ReturnType<OpeningEnv['worker']>,
-    applying: () => update?.state() === 'applying',
+    applying: () => restarting || update?.state() === 'applying',
   });
   openings.mark(); // app files: the page, style and script are here
 
@@ -159,7 +160,10 @@ export async function boot(env: BootEnv): Promise<void> {
     update = createUpdateClient({
       container: env.container,
       session: env.session,
-      reload: rule.autoReload,
+      reload: () => {
+        restarting = true;
+        rule.autoReload();
+      },
       now: env.now,
       forms,
       writes,

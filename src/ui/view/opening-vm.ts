@@ -12,11 +12,14 @@ const SECOND_FROM_MS = 1000;
 const SLOW_FROM_MS = 2000;
 const THIRD_FROM_MS = 500;
 
-/** One decimal; from 100 s, whole seconds. */
+/** One decimal; from 100 s, whole seconds. The space is one a line can't break at. */
 function seconds(ms: number): string {
   const tenths = Math.round(ms / 100);
-  return tenths < 1000 ? `${(tenths / 10).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
+  return `${tenths < 1000 ? (tenths / 10).toFixed(1) : Math.round(ms / 1000)}\u00a0s`;
 }
+
+/** The time as the line shows it, in ms: "slow" and the parts must agree with the number next to them. */
+const shown = (ms: number) => Math.round(ms / 100) * 100;
 
 /** The phone's own clock, not the home zone's: it has to match the clock in a screenshot. */
 function clockText(t: number): string {
@@ -27,8 +30,8 @@ function clockText(t: number): string {
 
 function outcome(row: OpeningRow, done: boolean, total: number): string {
   const time = seconds(total);
-  if (done) return total >= SLOW_FROM_MS ? `${time}, slow` : time;
   if (row.why === 'update') return `${time}, then started again for a new version`;
+  if (done) return shown(total) >= SLOW_FROM_MS ? `${time}, slow` : time;
   if (row.why === 'left') return `left while opening, after ${time}`;
   return `${row.why === 'error' ? 'did not open' : 'did not finish'}, ${time} or more`;
 }
@@ -59,7 +62,7 @@ export function openingLines(rows: OpeningRow[]): OpeningLine[] {
   return rows.map((row) => {
     const done = row.marks.length === PARTS.length;
     const total = done ? row.marks[PARTS.length - 1]! : row.seen;
-    const long = total >= SECOND_FROM_MS;
+    const long = shown(total) >= SECOND_FROM_MS;
     return {
       first: `${clockText(row.t)} · ${outcome(row, done, total)}`,
       second: long ? partsText(row.marks) : null,

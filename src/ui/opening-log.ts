@@ -92,9 +92,10 @@ export function clearOpenings(storage: OpeningEnv['storage']): void {
 }
 
 /** What the worker answered, or null if it says nothing about this start. */
-function fromReply(data: unknown, t: number): OpeningWorker | null {
+function fromReply(data: unknown, t: number, begun: number): OpeningWorker | null {
   const r = data as { type?: unknown; shellAt?: unknown; handedAt?: unknown; server?: unknown } | null;
-  if (r?.type !== 'OPENING' || !num(r.shellAt) || r.shellAt < t - 1000 || !num(r.server)) return null;
+  // Asked for before boot() began and no more than 1 s before the page: anything else is another start's page.
+  if (r?.type !== 'OPENING' || !num(r.shellAt) || r.shellAt < t - 1000 || r.shellAt > t + begun || !num(r.server)) return null;
   const read = num(r.handedAt) ? r.handedAt - r.shellAt : 0;
   return { wait: Math.max(0, Math.round(r.shellAt - t)), read: Math.max(0, Math.round(read)), server: r.server };
 }
@@ -155,7 +156,7 @@ export function startOpeningLog(env: OpeningEnv) {
       save();
     };
     const limit = setTimeout(quietly(() => answer('silent')), REPLY_MS);
-    port1.onmessage = (ev) => quietly(() => answer(fromReply(ev.data, row.t) ?? 'silent'))();
+    port1.onmessage = (ev) => quietly(() => answer(fromReply(ev.data, row.t, row.marks[0] ?? 0) ?? 'silent'))();
     controller.postMessage({ type: 'OPENING' }, [port2]);
   };
 
@@ -178,6 +179,11 @@ export function startOpeningLog(env: OpeningEnv) {
       clearTimeout(timer);
       usable = true;
       row.marks.push(ms());
+      if (env.applying()) {
+        // The update's reload is under way: this page goes soon, and the worker now in charge knows nothing of its start.
+        row.why = 'update';
+        return save();
+      }
       if (left) row.why = 'left';
       else delete row.why;
       setTimeout(
