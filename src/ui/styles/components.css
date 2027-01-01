@@ -156,12 +156,13 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .past-row { padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .segments { display: block; }
 .segments p { margin: 0 0 4px; }
-.rating { display: grid; grid-template-columns: repeat(5, minmax(var(--tap-min), 1fr)); gap: 8px; }
-/* Five 60 px buttons need 332 px: on a narrower phone the solids rows use the page's margins (#323, F-18.47). */
-@media (max-width: 363px) { .rating-bleed { margin-inline: -12px; gap: 3px; } }
+/* Always one row, so that the end labels stay under 1 and 5. Buttons are 60 px where five fit, never under 44 (#316). */
+.rating { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 8px; }
+/* Five 60 px buttons fit the card's 324 px on a 390 px screen. */
+.rating-prompt .rating { gap: 6px; }
 .rating-btn {
   min-height: var(--tap-min);
-  min-width: var(--tap-min);
+  min-width: 44px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-2);
@@ -176,8 +177,14 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .rating-open { width: 100%; text-align: left; }
 .rating-ask { margin: 8px 16px 0; padding: 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); }
 .rating-ask[hidden] { display: none; }
-.rating-ask .rating-prompt { padding: 0; border: 0; }
-.rating-ask .rating { gap: 6px; } /* five 60 px buttons fit a 390 px screen */
+.rating-ask .rating-prompt { margin: 0; padding: 0; border: 0; }
+/* Narrower phones: the rating rows use the page's margins and less card padding (#323, #316, F-18.47). */
+@media (max-width: 389px) {
+  .rating, .rating-prompt .rating { gap: 3px; }
+  .rating-bleed, .rating-bleed + .rating-ends, .rating-field > .rating, .rating-field > .rating-ends { margin-inline: -12px; }
+  .rating-prompt { margin-inline: -12px; padding-inline: 4px; }
+  .rating-ask { margin-inline: 4px; padding-inline: 4px; }
+}
 /* #34: half-width pairs (Left | Right, Bottle... | Past feed...) and the "Optional" group under Save. */
 .btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btn-pair .btn { width: 100%; padding: 0 8px; }
@@ -357,7 +364,12 @@ textarea.input { padding: 12px 16px; min-height: 96px; }
 .nap-warn-text { display: flex; gap: 8px; margin-bottom: 8px; }
 .nap-warn-text p { margin: 0; min-width: 0; }
 .nap-warn .btn { width: 100%; padding: 0 8px; }
-.catch-details .rating { grid-template-columns: repeat(5, minmax(44px, 1fr)); }
+/* A catch-up row is narrower. */
+.catch-details .rating-prompt { padding-inline: 8px; }
+@media (max-width: 389px) {
+  .catch-details .rating-prompt { margin-inline: -8px; padding-inline: 4px; }
+  .catch-details .rating-field > .rating, .catch-details .rating-field > .rating-ends { margin-inline: -8px; }
+}
 
 /* #68: filter chips are not quick-log buttons */
 .filter-chips { gap: 6px; }

@@ -176,7 +176,8 @@ or a field with a keyboard or picker has the focus (`isTextEntry`, shared with t
 its very top and moves more down than sideways; letting go after 72 px of finger travel starts one sync, and a pull while that one
 runs starts no second. A screen change or the app being hidden cancels a pull under way; a screen that redraws under the finger
 does not (the moves and the end are also heard on the touched element, until the finger lifts). A line over the top of the page
-says `Pull down to sync`, `Let go to sync`, `Syncing…`, then the header line's words for about 2 s; only the result is announced.
+says `Pull down to sync`, `Let go to sync`, `Syncing…`, then the header line's words for about 2 s; only the result is announced,
+also when the parent comes back from a form while it is due. A touch that syncs nothing leaves it (#316).
 The line follows the running sync back from a form. Neither the line nor the announced result adds to the page's height. The
 listeners are passive, and `overscroll-behavior-y` on the root keeps Android's pull to reload out. No new request and no server
 change.

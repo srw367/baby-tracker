@@ -9,8 +9,12 @@ const ITEMS: Array<{ label: string; route: Route }> = [
   { label: 'Settings', route: { name: 'settings' } },
 ];
 
-export function createNavBar(): { el: HTMLElement; update(current: Route): void } {
+/** `again`: Stats was tapped while the address is already its own, so no hashchange comes (S-20, decision 461). */
+export function createNavBar(again: (r: Route) => void): { el: HTMLElement; update(current: Route): void } {
   const links = ITEMS.map((i) => ({ i, a: h('a', { href: formatRoute(i.route) }, i.label) }));
+  for (const { i, a } of links) {
+    if (i.route.name === 'stats') a.addEventListener('click', () => location.hash === a.getAttribute('href') && again(i.route));
+  }
   const el = h('nav', { class: 'nav', 'aria-label': 'Main' }, ...links.map((l) => l.a));
   return {
     el,

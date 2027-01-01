@@ -333,3 +333,27 @@ test('F-22.67 Home shows a direct "Catch up" button; one tap opens #/catch-up; n
   await btn.click();
   await expect(page).toHaveURL(/#\/catch-up$/);
 });
+
+for (const font of ['', '26px']) {
+  test(`N-02 F-22.47 at 320 px${font ? ' with 26 px text' : ''} the five rating buttons of a row are inside it and at least 44 px (#316)`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openCatchUp(page, context, baseURL);
+    await add(page, 'Sleep');
+    const row = rows(page).first();
+    await chip(row, 'Night').click();
+    await page.evaluate((f) => (document.documentElement.style.fontSize = document.body.style.fontSize = f), font);
+    const group = row.getByRole('group', { name: 'Put-down rating' });
+    if (!(await group.isVisible())) await row.getByRole('button', { name: /^Rate put-down/ }).click();
+    const outer = (await group.boundingBox())!;
+    const tops = await group.getByRole('button').evaluateAll((all) => new Set(all.map((b) => Math.round(b.getBoundingClientRect().top))).size);
+    expect(tops, 'one row').toBe(1);
+    for (const b of await group.getByRole('button').all()) {
+      const r = (await b.boundingBox())!;
+      expect(r.width).toBeGreaterThanOrEqual(44);
+      expect(r.height).toBeGreaterThanOrEqual(44);
+      expect(r.x).toBeGreaterThanOrEqual(outer.x);
+      expect(r.x + r.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+    }
+    await expect(group.getByRole('button')).toHaveCount(5);
+  });
+}

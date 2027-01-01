@@ -6625,3 +6625,11 @@ Decisions 466 and 467; design stats-and-charts.md 3.2, 4.4 and 6.2. The tests we
 | S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.10 N-02 ${scheme}: the line is clear, 8 px wide or more and inside the plot on every kind of day; no style attribute | passing |
 | S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-19.1 ${tab}: "What is a full day?" on the first card, closed at first, and it stays open over a redraw | passing |
 | S-19, S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.12 N-02 ${tab} at 320 px with large text: the lines and the open fold fit | passing |
+| N-02, N-01, F-15 | 1 | `tests/integration/sleep.spec.ts` | N-02 N-01.3 F-15 sleep form at ${width} px, ${font} text: five rating buttons in one row, labels under 1 and 5 (#316) | passing |
+| N-02, N-01, F-15 | 1 | `tests/integration/sleep.spec.ts` | N-02 N-01.3 F-15 Home's question at ${width} px, ${font} text: five rating buttons in one row, labels under 1 and 5 (#316) | passing |
+| N-02, F-22 | 3 | `tests/integration/catch-up.spec.ts` | N-02 F-22.47 at 320 px${font} the five rating buttons of a row are inside it and at least 44 px (#316) | passing |
+| N-02, S-21 | 4 | `tests/integration/stats-tabs.spec.ts` | N-02 S-21 at 320 px with 26 px text every tab button holds its word, also with three more tabs (#316) | passing |
+| S-20 | 4 | `tests/integration/stats-chosen-day.spec.ts` | S-20.4 Stats tapped in the bar while Stats is open at #/stats forgets the chosen day, without a reload (#316) | passing |
+| F-18 | 3 | `tests/integration/solids-another-food.spec.ts` | F-18.47 a second tap on "Save and add another food" does not take the focus from "Saved: ..." (#316) | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.49 a small touch at the top leaves a result that is still showing; it goes when its time is up (#316) | passing |
+| D-13 | 2 | `tests/home-app/pull-to-sync.spec.ts` | D-13.50 a sync that ends while a form is open is announced when the parent returns in time (#316) | passing |

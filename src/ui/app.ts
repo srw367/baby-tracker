@@ -40,7 +40,7 @@ export function createApp(
     if (ctx.forms.guardLeave(reload)) reload(); // typed input is asked about first
   });
   const rateAsk = createRatingAsk({ entries: ctx.entries, toast });
-  const nav = createNavBar();
+  const nav = createNavBar((r) => replaceWith(formatRoute(r)));
   const main = h('main', { class: 'screen' });
 
   let current: Route = parseRoute(location.hash);

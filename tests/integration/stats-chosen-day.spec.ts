@@ -522,3 +522,16 @@ for (const tab of ['sleep', 'feeds', 'diapers'] as const) {
     expect((await fold(page).locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
   });
 }
+
+test('S-20.4 Stats tapped in the bar while Stats is open at #/stats forgets the chosen day, without a reload (#316)', async ({ page, context, baseURL }) => {
+  await all(page, context, baseURL);
+  await open(page, baseURL, '#/stats');
+  await expect(chart(page, TITLES.sleep[0]!)).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
+  await earlier(page).click();
+  await shows(page, 'sleep', 4);
+  await navLink(page, 'Stats').click();
+  await shows(page, 'sleep', 5);
+  await expect(page).toHaveURL(/#\/stats$/);
+  expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true);
+});

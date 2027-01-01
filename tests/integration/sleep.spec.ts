@@ -1574,3 +1574,58 @@ test('F-07.19 a running sleep edit form has no End control (it is stopped with S
   await expect(page.getByRole('button', { name: /^Stop/ }).first()).toBeVisible();
   await expect(main(page).getByRole('group', { name: 'End', exact: true })).toHaveCount(0);
 });
+
+/** One row, the end labels under 1 and 5, each button 60 px high and at least 44 px wide, nothing outside the screen. */
+async function expectOneRow(page: Page, width: number) {
+  const buttons: { x: number; y: number; width: number; height: number }[] = [];
+  for (const n of [1, 2, 3, 4, 5]) buttons.push((await ratingBtn(page, n).boundingBox())!);
+  expect(new Set(buttons.map((b) => Math.round(b.y))).size, 'one row').toBe(1);
+  for (const [i, b] of buttons.entries()) {
+    // Five 60 px buttons fit from 360 px up; narrower, they are as wide as fits.
+    expect(b.width, `rating ${i + 1} width`).toBeGreaterThanOrEqual(width >= 360 ? 60 : 44);
+    expect(b.height, `rating ${i + 1} height`).toBeGreaterThanOrEqual(60);
+    expect(b.x, `rating ${i + 1} left`).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width, `rating ${i + 1} right`).toBeLessThanOrEqual(width);
+  }
+  const ends = page.locator('.rating-ends:visible > span');
+  const low = (await ends.first().boundingBox())!;
+  const high = (await ends.last().boundingBox())!;
+  const [one, five] = [buttons[0]!, buttons[4]!];
+  expect(low.y, 'label of 1 below').toBeGreaterThanOrEqual(one.y + one.height);
+  expect(low.x, 'label of 1 starts under 1').toBeGreaterThanOrEqual(one.x - 0.5);
+  expect(low.x, 'label of 1 starts under 1').toBeLessThan(one.x + one.width);
+  expect(high.y, 'label of 5 below').toBeGreaterThanOrEqual(five.y + five.height);
+  expect(high.x + high.width, 'label of 5 ends under 5').toBeGreaterThan(five.x);
+  expect(high.x + high.width, 'label of 5 ends under 5').toBeLessThanOrEqual(five.x + five.width + 0.5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scroll').toBeLessThanOrEqual(width);
+}
+
+const textSize = (page: Page, size: string) => page.evaluate((f) => (document.documentElement.style.fontSize = document.body.style.fontSize = f), size);
+
+for (const width of [320, 360, 375, 390]) {
+  for (const font of ['16px', '20px', '26px']) {
+    test(`N-02 N-01.3 F-15 sleep form at ${width} px, ${font} text: five rating buttons in one row, labels under 1 and 5 (#316)`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await fixClock(context);
+      await open(page, baseURL);
+      await startSleep(page, 'Night');
+      await textSize(page, font);
+      await expectOneRow(page, width);
+      await skipBtn(page).click();
+      await rateRow(page).click(); // the same five without the question's card
+      await expectOneRow(page, width);
+    });
+
+    test(`N-02 N-01.3 F-15 Home's question at ${width} px, ${font} text: five rating buttons in one row, labels under 1 and 5 (#316)`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await fixClock(context);
+      await open(page, baseURL);
+      await seedSleep(page, { id: SEEDED, start: T - HOUR, type: 'night' });
+      await page.reload();
+      await textSize(page, font);
+      await timers(page).getByRole('button', { name: 'Stop', exact: true }).click();
+      await expect(askCard(page)).toBeVisible();
+      await expectOneRow(page, width);
+    });
+  }
+}

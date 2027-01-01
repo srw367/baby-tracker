@@ -73,17 +73,23 @@ export function mountPullToSync(o: PullOptions): () => void {
   let words: string | null = null;
   let pulling = false; // the words are the gesture's
   let busy = false;
+  // The last sync's words, while they are due; `unsaid` until they reach the live region.
+  let result: { words: string; unsaid: boolean } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const paint = () => {
     line.hidden = words === null || !o.onScreen();
     if (words !== null) line.textContent = words;
+    // A form may be open when the sync ends: said when the line is first seen.
+    if (result?.unsaid && words === result.words && !line.hidden) {
+      said.textContent = words;
+      result.unsaid = false;
+    }
   };
-  const show = (next: string | null, result = false) => {
-    clearTimeout(timer);
+  const show = (next: string | null) => {
     words = next;
+    said.textContent = '';
     paint();
-    said.textContent = result && !line.hidden ? next : '';
   };
   const apply = (phase: PullPhase) => {
     if (phase === 'pull' || phase === 'ready') {
@@ -91,7 +97,7 @@ export function mountPullToSync(o: PullOptions): () => void {
       if (words !== PULL_TEXT[phase]) show(PULL_TEXT[phase]);
     } else if (pulling) {
       pulling = false;
-      show(null);
+      show(result?.words ?? null); // a touch that synced nothing leaves the last result
     }
   };
   // While a finger is down, its moves and its end are also heard on the element it is on: a screen may redraw under the
@@ -109,11 +115,18 @@ export function mountPullToSync(o: PullOptions): () => void {
   async function run(): Promise<void> {
     busy = true;
     pulling = false;
+    clearTimeout(timer);
+    result = null;
     show(PULL_TEXT.syncing);
-    const result = await o.sync().catch(() => null);
+    const got = await o.sync().catch(() => null);
     busy = false;
-    show(result, true);
-    if (result !== null) timer = setTimeout(() => show(null), RESULT_MS);
+    result = got === null ? null : { words: got, unsaid: true };
+    show(got);
+    if (got === null) return;
+    timer = setTimeout(() => {
+      result = null;
+      if (!pulling) show(null);
+    }, RESULT_MS);
   }
 
   const start = (e: TouchEvent) => {

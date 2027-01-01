@@ -398,3 +398,25 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
+
+test('N-02 S-21 at 320 px with 26 px text every tab button holds its word, also with three more tabs (#316)', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await seeded(page, context, baseURL);
+  await openTab(page, baseURL, 'diapers');
+  await page.evaluate(() => (document.documentElement.style.fontSize = document.body.style.fontSize = '26px'));
+  const row = main(page).getByRole('group', { name: 'Figures' });
+  const fits = () =>
+    row.evaluate((el) => {
+      const right = el.getBoundingClientRect().right;
+      return [...el.children].filter((b) => b.scrollWidth > b.clientWidth || b.getBoundingClientRect().right > right + 0.5).map((b) => b.textContent);
+    });
+  expect(await fits()).toEqual([]);
+  await row.evaluate((el) => {
+    for (const name of ['Overview', 'Health', 'Outings']) {
+      const b = el.firstElementChild!.cloneNode() as HTMLElement;
+      b.textContent = name;
+      el.append(b);
+    }
+  });
+  expect(await fits()).toEqual([]);
+});

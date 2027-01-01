@@ -729,6 +729,9 @@ writes go through one queue per screen, in tap order, with Stop last (§6.6,
   bottle) and the Home quick-log buttons use `--tap-quick` (72 px) or more.
 - Rating buttons 1–5: five 60 × 60 px (or wider) buttons in one row on a
   393 px viewport, with the end labels under 1 and 5.
+  They stay in one row from 320 px up (#316). Below 390 px the rating rows use
+  less card padding and margin and a 3 px gap; where five 60 px buttons do
+  not fit, they are as wide as fits, never under 44 px, and 60 px high.
 - Text: body stays 17 px; action buttons 1.3 rem; the running timer 3 rem with
   `tabular-nums`; inputs at least 16 px.
 - Colours only from `tokens.css`; no new colour tokens. Selected chip / toggle:

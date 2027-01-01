@@ -1,6 +1,8 @@
 /* The Stats screen, chart cards and charts (design stats-and-charts.md 5 and 6). Text takes the text tokens, never a series colour. */
 .stats-title { margin: 0 0 var(--sp-3); padding-top: var(--sp-2); font-size: 1.3rem; }
-.stats-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-2); }
+/* Any number of tabs: as many to a row as hold their words (#316). */
+.stats-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.stats-tabs .btn { flex: 1 0 5em; }
 .stats-range { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
 .stats-tabs .btn, .stats-range .btn { min-height: 48px; padding: 0 8px; background: var(--surface); font-weight: 600; }
 .stats-tabs .btn[aria-pressed="true"], .stats-range .btn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--accent); }
