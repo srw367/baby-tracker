@@ -75,8 +75,11 @@ A day looks partly logged when, by home-zone clock:
 
 - **sleep**: no sleep is logged between midnight and 6 AM, or none between 4 PM and midnight (4 PM is where a night
   can start on Home, decision 427);
-- **feeds** (breast, bottle or solids) and **diapers**: one of the three stretches 6 AM to noon,
-  noon to 6 PM and 6 PM to midnight has no start.
+- **feeds** (breast, bottle or solids) and **diapers**: one of the three parts 6 AM to noon,
+  noon to 6 PM and 6 PM to midnight has no start **and** the baby was awake for 2 hours or more of it
+  (#328, decision 466; ADR 0080 amendment 1). Awake is the part less the logged naps and nights in it:
+  overlapping ones merged, a running one up to now, deleted ones and a timer over 24 hours left out (3.3).
+  The parts are home-zone clock times. A day with no feed (diaper) at all is `none`, however long the sleep.
 
 The rule for **sleep** above is for the longest stretch and the 24-hour pattern. "Sleep per day" has its
 own, because its night began the evening before: `whole-nights-and-nap-warning.md` 2 (ADR 0087).
@@ -187,9 +190,11 @@ comes.
 
 ### 4.4 Diapers [S-03]
 
-Wet and dirty per day, by start; "both" counts in each (`summary.ts:93-95`). Two small charts, one
-below the other, because stacking would count "both" twice. Average: counted days for diapers. A
-counted day with wet diapers only has a real 0 for dirty.
+Three small charts, one below the other, by start (`summary.ts` `diapers`): **Diapers per day**, each
+diaper once (#329, decision 467), then wet and dirty, where "both" counts in each. Not stacked, because
+stacking would count "both" twice. Average of each: counted days for diapers. A counted day with wet
+diapers only has a real 0 for dirty. The first card has the day choice (S-20), "What is a full day?" and
+the left-out notes.
 
 ### 4.5 24-hour pattern [S-04] (ADR 0084)
 
@@ -376,7 +381,7 @@ Six tabs in two rows of three, each at least 48 px high:
 
 **Feeds** [S-02]: feeds per day, bottle volume per day, nursing time per day, average time between
 feeds.
-**Diapers** [S-03]: wet per day, dirty per day.
+**Diapers** [S-03]: diapers per day, wet per day, dirty per day.
 **Health** [S-12, S-11]: temperature, then one card per medicine.
 **Outings** [S-09]: time outside per day, weeks, places.
 
@@ -503,7 +508,8 @@ line, the table and the bar can't disagree. Words, *new* where the PO has not se
 | Bottle per day | *Tue, Dec 29: 7.5 oz* | *Tue, Dec 29: 0.0 oz* (no bottle that day) · *at least 7.5 oz, 1 bottle without an amount* |
 | Nursing time per day | *Tue, Dec 29: 1 h 25 min: left 45 min, right 40 min* | *0 min: left 0 min, right 0 min* · *at least 45 min: left 45 min, right 0 min, 1 feed without a length* · carried over midnight: *5 min: left 5 min, right 0 min, not in the average* |
 | Average time between feeds | *Tue, Dec 29: 2 h 55 min* | *no time between feeds to show* |
-| Wet per day (first) | *5 wet* (was "5 wet, 2 dirty") | *0 wet* |
+| Diapers per day (first) | *7 diapers*, *1 diaper* | not on a full day: it has a diaper |
+| Wet per day | *Tue, Dec 29: 5 wet* | *0 wet* |
 | Dirty per day | *Tue, Dec 29: 2 dirty* | *0 dirty* |
 
 On every card but Sleep per day a day with nothing logged says "nothing logged", and today "nothing logged yet". On Longest stretch
@@ -532,8 +538,8 @@ A closed fold on the first card of each tab, above "Show as a table" and looking
 | All, first | Averages use full days only, so that missing entries don't change them. Today, the first day and days with nothing logged are never full. |
 | Sleep | Sleep per day: a day is full when its night is logged, with sleep between 4 PM and midnight the evening before and between midnight and 6 AM, and something is logged after 4 PM on the day itself. A nap that runs past midnight makes the day partly logged, because it may be a night. |
 | Sleep | Longest stretch: a day is full with sleep between midnight and 6 AM and between 4 PM and midnight. |
-| Feeds | A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. |
-| Diapers | A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. |
+| Feeds | A day is full when a feed starts in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. Breast, bottle and solids all count. A part with less than 2 hours awake needs none. |
+| Diapers | A day is full when a diaper is logged in each of these: 6 AM to noon, noon to 6 PM, and 6 PM to midnight. A part with less than 2 hours awake needs none. |
 | All, last | Other days are partly logged. Their bars are hollow. |
 
 `BarsVm` gets `fullDay?: string[]`, one paragraph each.
@@ -619,8 +625,8 @@ that its own test allows.
 
 | Risk | What we do |
 | --- | --- |
-| The "partly logged" rule is a guess. It leaves out a true day with an odd rhythm (for sleep: none at all from 4 PM to midnight, or awake from midnight to 6 AM), or keeps a day where one nap was forgotten | The rule is in words in the app ("What is a full day?"), the days left out are visible, and it is one pure function that is easy to change |
-| Leaving out days can push an average up: a true day with few feeds or diapers, or with the last diaper before 6 PM, looks partly logged | The app says how many days were left out and shows their values. After two weeks of use the parents check whether true days are left out; if so, the rule changes |
+| The "partly logged" rule is a guess. It leaves out a true day with an odd rhythm (for sleep: none at all from 4 PM to midnight, or awake from midnight to 6 AM), or keeps a day where one nap was forgotten. For feeds and diapers, a sleep timer left running by mistake (up to 24 hours) makes parts complete that nobody logged | The rule is in words in the app ("What is a full day?"), the days left out are visible, and it is one pure function that is easy to change |
+| Leaving out days can push an average up: a true day with few feeds or diapers, or with the last diaper before 6 PM and the baby awake for 2 hours or more after it, looks partly logged | The app says how many days were left out and shows their values. After two weeks of use the parents check whether true days are left out; if so, the rule changes |
 | Feeds and diapers logged on both phones count twice until "Logged twice?" is answered | Same as Home. Sleep and time outside are merged |
 | Location defaults to Home, so an unchanged entry away counts as Home | Numbers behind each figure; no conclusion from fewer than 3 |
 | Reading is slow on a real phone | Measured with the first chart piece, before the others build on it |
@@ -712,6 +718,10 @@ Files: `domain/stats/feeds.ts`, `diapers.ts`, their view models and tabs.
 | S-02.5 V | oz and mL mixed, both units, rounded once |
 | S-03.1 V | Fixture week: wet and dirty; "both" in each; a day with wet only has a real 0 for dirty |
 | S-02.6 P, S-03.2 P | The tabs show the fixture; gaps are named in the table |
+| S-19.3 V, TZ-04 | #328: each part with 1 h 59 and 2 h awake; naps add up; overlaps once; running, 24 h, deleted; nothing logged, today, first day; both clock-change days; home zone; sleep rule unchanged |
+| S-19.4 V | #328: such a day is in the averages of diapers, feeds and time between feeds, and not marked on the cards |
+| S-03.5 V | #329: total per day, "both" once; average, empty, midnight, clock changes, equal to Home's total; the card's title, lines, table and notes |
+| S-03.6 P | #329: "Diapers per day" is the first card, with average, bars, chosen day, table and the fold |
 
 ### Piece 4b. One chosen day, and what a full day is (#315) [S-19, S-20] — 1 kB, after 4 and before 5
 

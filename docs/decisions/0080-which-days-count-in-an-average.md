@@ -38,3 +38,19 @@ day and a gap.
 - It can push averages up when a true day with few feeds or diapers is left out. The number of days
   left out is always shown.
 - As the baby grows and naps, feeds and diapers get fewer, the parts of the day may need a change.
+
+## Amendment 1 (2026-12-31, #328, decision 466)
+
+A baby who sleeps through an evening needs no feed and no diaper then, and the day looked partly
+logged. For feeds and diapers, each of the three parts of the day now also counts as complete when
+the baby was awake for less than 2 hours of it (exactly 2 hours is not enough). The parts are clock
+times in the home zone.
+
+Asleep means naps and nights as in the sleep figures: overlapping ones count once, a running one up
+to now, and a deleted one or a timer running over 24 hours not at all.
+
+A day with no feed (or diaper) at all stays "nothing logged". Today, the first day and the days
+before it, the rule for sleep, and outings, medicine and temperature are unchanged.
+
+Consequence: these two states now depend on the sleep log. A feed forgotten while a sleep was
+wrongly left running is not noticed until the timer is 24 hours old.
