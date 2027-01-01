@@ -209,7 +209,11 @@ or a few minutes from it, the dot shows inside the ring. No mark is moved from i
 - When the clocks go forward, the skipped hour is empty. When they go back, both passes of the
   repeated hour are drawn in the same place. A line below names the day.
 - A row without a bar has a dashed middle line and "no sleep logged", whatever the state of the day;
-  today's line stops at now. Its feeds are still drawn. A sleep of no length is not drawn or listed.
+  today's line stops at now. Its feeds are still drawn, whole: the words' background is under them.
+  A sleep of no length is not drawn or listed.
+- On today's row without a bar the words stand left of now; early in the day right of "now"; where neither
+  has room, right of the line, and "now" stands left of it, with the dashed line ending before it. The words are whole at every time of day.
+- The drawing takes no pointer events: a tap lands on the chart's box, so a redraw by the clock loses none.
 - A partly logged day is drawn as it is. It says "partly logged" in the table, also when only sleep or
   only feeds are partly logged ("sleep partly logged").
 - Today's row ends at now. In the second pass of a repeated hour, what was logged in the first pass can

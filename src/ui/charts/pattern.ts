@@ -30,7 +30,7 @@ const LEAST_BAR = 1.5;
 /** The open ring of solids is wider than a dot by this, so a dot at or near the same time shows inside it. */
 const RING = 2;
 
-/** The width behind "no sleep logged" that the dashed line and the grid don't cross. */
+/** The width behind "no sleep logged" that the dashed line and the grid don't cross; it starts 3 px before the words. */
 const WORDS = 94;
 
 /** `gutter` holds the day's label and the mark of the chosen day, `pad` is the band's room around a row. */
@@ -87,8 +87,18 @@ function draw(vm: PatternVm, width: number, chosen: number): SVGSVGElement {
     const g = s('g', { class: 'row', 'data-day': r.day });
     g.append(s('text', { class: 'row-label', x: gutter - 8, y: middle + 4, 'text-anchor': 'end' }, r.label));
     const nowX = r.now === null ? null : x(r.now);
+    // Where "no sleep logged" starts. On today's row it is left of the line of now; early in the day right of "now";
+    // and where neither has room, right of the line, with "now" on the other side of it.
+    let from = gutter + 8;
+    let nowLeft = false;
     if (r.bars.length === 0) {
-      g.append(s('line', { class: 'no-sleep', x1: gutter, x2: nowX ?? right, y1: middle, y2: middle }));
+      if (nowX !== null && nowX < from - 3 + WORDS + 1) {
+        nowLeft = nowX + 34 - 3 + WORDS > right;
+        from = nowX + (nowLeft ? 6 : 34);
+      }
+      g.append(s('line', { class: 'no-sleep', x1: gutter, x2: nowLeft ? nowX! - 30 : (nowX ?? right), y1: middle, y2: middle }));
+      // Before the feeds, so that it cuts none of them.
+      g.append(s('rect', { class: 'behind', x: from - 3, y: middle - 7, width: WORDS, height: 14 }));
     }
     for (const b of r.bars) {
       g.append(s('rect', { class: 'sleep', x: x(b.from), y: barTop, width: Math.max(LEAST_BAR, x(b.to) - x(b.from)), height: bar, rx: 2 }));
@@ -102,14 +112,14 @@ function draw(vm: PatternVm, width: number, chosen: number): SVGSVGElement {
       // Right of the line there is nothing logged yet. Near midnight there is no room for the word there, and left of
       // the line it would be on the day's sleep: it goes up beside the hours (today is the top row).
       const after = nowX + 30 <= width;
-      g.append(s('text', after ? { x: nowX + 4, y: middle + 4 } : { x: width, y: top - TOP + 11, 'text-anchor': 'end' }, 'now'));
+      const at: Record<string, string | number> = nowLeft
+        ? { x: nowX - 4, y: middle + 4, 'text-anchor': 'end' }
+        : after
+          ? { x: nowX + 4, y: middle + 4 }
+          : { x: width, y: top - TOP + 11, 'text-anchor': 'end' };
+      g.append(s('text', at, 'now'));
     }
-    if (r.bars.length === 0) {
-      // Early in the day the line of now would cross the words.
-      const from = nowX !== null && nowX < gutter + WORDS + 6 ? nowX + 34 : gutter + 8;
-      g.append(s('rect', { class: 'behind', x: from - 3, y: middle - 7, width: WORDS, height: 14 }));
-      g.append(s('text', { x: from, y: middle + 4 }, 'no sleep logged'));
-    }
+    if (r.bars.length === 0) g.append(s('text', { x: from, y: middle + 4 }, 'no sleep logged'));
     svg.append(g);
   });
 

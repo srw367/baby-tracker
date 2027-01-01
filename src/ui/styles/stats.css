@@ -66,7 +66,8 @@
 .average-row p { margin: 0; font-size: 0.85rem; }
 .average-row .average-value { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-3); font-size: 1rem; }
 .chart-box.rows { height: auto; }
-.pattern { display: block; }
+/* A tap lands on the box: the drawing is replaced by the clock, which in WebKit loses a click that spans it. */
+.pattern { display: block; pointer-events: none; }
 .pattern text { font-size: 12px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
 .pattern .chosen-day { font-weight: 700; fill: var(--text); }
 .pattern .chosen { fill: var(--surface-2); }

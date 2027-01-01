@@ -12,6 +12,7 @@
 //   Thu 24  0-360, 780-960, 1200-1440               420 780 1140
 import { devices, expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
+import { build } from 'vite';
 import { eid } from '../fixtures/export-builders';
 import { AVERAGE_7, NAP_MON, NOW, est, navLink, rangeButton, seeded } from './stats-support';
 import { seed as seedRest } from './stats-tabs-support';
@@ -521,4 +522,118 @@ test('S-04.4 early in the day "no sleep logged" stands clear of the line of now 
   const m = await emptyToday(page, context, baseURL, '02:00');
   expect(m.words.x).toBeGreaterThan(m.line);
   expect(m.words.x).toBeGreaterThanOrEqual(m.now.right);
+});
+
+for (const width of [320, 390]) {
+  for (const days of [7, 30]) {
+    test(`S-04.4 N-02 ${width} px, ${days} days: "no sleep logged" is not drawn over a feed of its day`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await fixClock(context, NOW);
+      await open(page, baseURL);
+      await seedBottle(page, { id: eid(930), start: est('2026-12-29 02:00'), oz: 4 });
+      await seedSolids(page, { id: eid(931), start: est('2026-12-29 04:00'), food: 'Zzfood' });
+      await openOverview(page, baseURL, days === 30 ? '#/stats/overview/30' : '#/stats');
+      const got = await chart(page).evaluate((svg) => {
+        const row = svg.querySelector('g.row[data-day="2026-12-29"]')!;
+        const behind = row.querySelector<SVGGraphicsElement>('rect.behind')!;
+        const b = behind.getBBox();
+        const feeds = [...row.querySelectorAll<SVGGraphicsElement>('circle.feed')];
+        // Painted after a circle and over a part of it.
+        const cut = feeds.filter((c) => {
+          const f = c.getBBox();
+          const after = c.compareDocumentPosition(behind) & Node.DOCUMENT_POSITION_FOLLOWING;
+          return after && f.x < b.x + b.width && f.x + f.width > b.x && f.y < b.y + b.height && f.y + f.height > b.y;
+        });
+        return { feeds: feeds.length, cut: cut.length };
+      });
+      expect(got).toEqual({ feeds: 2, cut: 0 });
+    });
+  }
+}
+
+/** The pattern's drawing code on its own, so that every minute of a day can be drawn in the page. */
+async function patternCode(): Promise<string> {
+  const out = await build({
+    configFile: false,
+    logLevel: 'silent',
+    build: { write: false, minify: false, lib: { entry: 'src/ui/charts/pattern.ts', formats: ['iife'], name: 'btPattern' } },
+  });
+  return [out].flat().flatMap((o) => ('output' in o ? o.output : [])).find((c) => c.type === 'chunk')!.code;
+}
+
+for (const width of [320, 390]) {
+  for (const font of ['', '26px']) {
+    test(`S-04.4 N-02 ${width} px${font && `, ${font} text`}: today's "no sleep logged" is whole and clear of now at every minute`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await fixClock(context, NOW);
+      await openOverview(page, baseURL);
+      if (font) await page.evaluate((f) => (document.documentElement.style.fontSize = document.body.style.fontSize = f), font);
+      await page.evaluate(`${await patternCode()}; window.btPattern = btPattern;`);
+      const bad = await chart(page).evaluate((real) => {
+        type Draw = (vm: unknown, width: number, chosen: number) => SVGSVGElement;
+        const draw = (window as unknown as { btPattern: { patternCard: { draw: Draw } } }).btPattern.patternCard.draw;
+        const box = real.parentElement!;
+        const found: string[] = [];
+        for (const days of [7, 30]) {
+          for (let now = 0; now < 1440; now++) {
+            const rows = Array.from({ length: days }, (_, i) => ({ day: `d${i}`, label: days > 7 ? 'Wed 30' : 'Wed', bars: [], feeds: [], now: i ? null : now, text: '' }));
+            const svg = draw({ title: '24 hours', rows }, box.clientWidth, 0);
+            box.replaceChildren(svg);
+            const row = svg.querySelector('g.row')!;
+            const texts = [...row.querySelectorAll('text')];
+            const words = texts.find((t) => t.textContent === 'no sleep logged')!.getBBox();
+            const word = texts.find((t) => t.textContent === 'now')!.getBBox();
+            const line = Number(row.querySelector('line.now')!.getAttribute('x1'));
+            const grid = [...svg.querySelectorAll('line.grid')].map((l) => Number(l.getAttribute('x1')));
+            const [left, right] = [grid[0]!, grid.at(-1)!];
+            const end = words.x + words.width;
+            const meet = words.x < word.x + word.width && end > word.x && words.y < word.y + word.height && words.y + words.height > word.y;
+            const faults = [
+              (words.x < left || end > right) && 'words outside the plot',
+              words.x < line + 1 && end > line - 1 && 'words on the line',
+              meet && 'words on "now"',
+              (word.x < left || word.x + word.width > Number(svg.getAttribute('width')) + 0.5) && '"now" outside',
+              word.x < line && word.x + word.width > line && word.y + word.height > 18 && '"now" on the line',
+              word.x < Number(row.querySelector('line.no-sleep')!.getAttribute('x2')) && word.y + word.height > 18 && word.x < line && 'dashes through "now"',
+            ].filter(Boolean);
+            if (faults.length) found.push(`${days} days, minute ${now}: ${faults.join(', ')}`);
+          }
+        }
+        return found;
+      });
+      expect({ count: bad.length, first: bad.slice(0, 5) }).toEqual({ count: 0, first: [] });
+    });
+  }
+}
+
+test('S-20 a click that the minute redraw falls into still chooses its day', async ({ page, context, baseURL }) => {
+  await napAhead(page, context, baseURL);
+  const svg = await chart(page).elementHandle();
+  await chart(page).scrollIntoViewIfNeeded();
+  const label = (await chart(page).locator('g.row[data-day="2026-12-26"] text.row-label').boundingBox())!;
+  const box = (await chart(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, label.y + label.height / 2);
+  await page.mouse.down();
+  await setNow(context, NOW + 60_000);
+  await expect.poll(() => svg!.evaluate((e) => e.isConnected)).toBe(false);
+  await page.mouse.up();
+  await expect(dayName(page)).toHaveText('Sat, Dec 26');
+});
+
+test('S-20 N-02 a tap anywhere on a row chooses its day: label, sleep, feed, words, line of now', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  const row = (day: number) => chart(page).locator(`g.row[data-day="2026-12-${day}"]`);
+  const targets = [
+    [row(28).locator('text.row-label'), 'Mon, Dec 28'],
+    [row(27).locator('rect.sleep').first(), 'Sun, Dec 27'],
+    [row(25).locator('circle.feed').first(), 'Fri, Dec 25'],
+    [row(26).getByText('no sleep logged'), 'Sat, Dec 26'],
+    [row(30).locator('text', { hasText: /^now$/ }), 'Wed, Dec 30'],
+  ] as const;
+  for (const [target, name] of targets) {
+    await chart(page).scrollIntoViewIfNeeded();
+    const b = (await target.boundingBox())!;
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await expect(dayName(page)).toHaveText(name);
+  }
 });
